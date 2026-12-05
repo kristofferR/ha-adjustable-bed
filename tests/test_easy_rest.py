@@ -1,7 +1,7 @@
 """Frozen Easy Rest P1 frames, receiver admission and release ordering."""
 
 import asyncio
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
@@ -11,7 +11,9 @@ from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType, InvalidData
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
@@ -45,6 +47,11 @@ from custom_components.adjustable_bed.paired_coordinator import (
 from custom_components.adjustable_bed.paired_topology import PairedSideError
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
 from custom_components.adjustable_bed.profiles import easy_rest as app
+from custom_components.adjustable_bed.profiles.easy_rest import Receiver
+from custom_components.adjustable_bed.profiles.easy_rest_feedback import (
+    cb25_feedback,
+    cb37_feedback,
+)
 from custom_components.adjustable_bed.services import async_register_services
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate, _patch_gate
@@ -166,12 +173,40 @@ def test_p1_packet_classifier(name, payload, expected):
     assert app.is_p1(name, payload) is expected
 
 
-def test_discovery_only_offers_p1_as_an_app_choice():
+def test_discovery_offers_the_app_for_proven_receivers():
     p1 = detect_new_bed(_advertisement())
     alternate = detect_new_bed(_advertisement("STAR254202"))
+    seating = detect_new_bed(_advertisement("AS_BLE_S"))
     assert const.BED_TYPE_EASY_REST in p1.ambiguous_types
     assert _confident_auto_detect(p1) != const.BED_TYPE_EASY_REST
-    assert const.BED_TYPE_EASY_REST not in (alternate.ambiguous_types or ())
+    assert const.BED_TYPE_EASY_REST in alternate.ambiguous_types
+    assert _confident_auto_detect(alternate) != const.BED_TYPE_EASY_REST
+    assert const.BED_TYPE_EASY_REST not in (seating.ambiguous_types or ())
+
+
+@pytest.mark.parametrize(("name", "receiver"), [
+    ("sTaR254201", Receiver.CB254202),
+    ("STAR254202-extra", Receiver.CB254202),
+    ("STAR25100", Receiver.CB25_STAR),
+    ("STAR254257", Receiver.J47),
+    ("STAR254203", Receiver.F23),
+    ("STAR254205", Receiver.F23),
+    ("STAR255401", Receiver.F23),
+    ("STAR255402", Receiver.KNEADING),
+    ("STAR255403", Receiver.KNEADING),
+    ("elevate42", Receiver.ELEVATE),
+    ("SmartBed7999", Receiver.CB37),
+    ("SmartBedA2", Receiver.CB37),
+    ("SmartBedD6", Receiver.CB37),
+    ("SmartBed7404", Receiver.DOT),
+    ("SmartBed7405", Receiver.DOT),
+    ("SmartBed7406", Receiver.CB37),
+    ("Dot_BLE_00", None),
+    ("topskytv0", None),
+    ("unclassified", None),
+])
+def test_alternate_identifiers_and_precedence(name, receiver):
+    assert app.identify(name, {0x2A: b"DOT\x00\x00"}) == receiver
 
 
 @pytest.mark.parametrize("selector_in_packet", [False, True])
@@ -212,7 +247,7 @@ def test_cached_bluez_name_does_not_qualify_after_rssi_update(hass):
     assert merged.advertisement.platform_data
     with (
         patch.object(bluetooth, "async_last_service_info", return_value=merged),
-        pytest.raises(BedNotConnectedError, match="Easy Rest ER-800"),
+        pytest.raises(BedNotConnectedError, match="Easy Rest receiver"),
     ):
         resolve_receiver(hass, ADDRESS, _uart())
 
@@ -244,12 +279,12 @@ async def test_runtime_and_probe_share_the_same_fail_closed_gate(hass, mismatch)
 
     with (
         patch.object(bluetooth, "async_last_service_info", side_effect=observed * 2),
-        pytest.raises(BedNotConnectedError, match="Easy Rest ER-800"),
+        pytest.raises(BedNotConnectedError, match="Easy Rest receiver"),
     ):
         resolve_receiver(hass, ADDRESS, client)
     with (
         patch.object(bluetooth, "async_last_service_info", side_effect=observed),
-        pytest.raises(BedNotConnectedError, match="Easy Rest ER-800"),
+        pytest.raises(BedNotConnectedError, match="Easy Rest receiver"),
     ):
         await controller.async_discover_capabilities()
     client.start_notify.assert_not_awaited()
@@ -312,8 +347,8 @@ async def test_easy_rest_qualifies_fresh_proxy_writer(
         client.write_gatt_char.assert_not_awaited()
 
 
-async def _connect(controller, coordinator):
-    with patch.object(bluetooth, "async_last_service_info", return_value=_advertisement()):
+async def _connect(controller, coordinator, local_name="SMARTBED0"):
+    with patch.object(bluetooth, "async_last_service_info", return_value=_advertisement(local_name)):
         await controller.async_discover_capabilities()
     coordinator.connection_generation += 1
     await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
@@ -326,6 +361,298 @@ def runtime():
     coordinator.connection_generation = 0
     coordinator.record_command_trace = MagicMock()
     return EasyRestController(coordinator), coordinator, coordinator.client
+
+
+def _device_info(client, *, manufacturer=b"StAr", version=b"150"):
+    software = const.DEVICE_INFO_CHARS["software_revision"]
+    maker = const.DEVICE_INFO_CHARS["manufacturer_name"]
+    values = {software: version}
+    if manufacturer is not None:
+        values[maker] = manufacturer
+    chars = {uuid: SimpleNamespace(uuid=uuid, properties=["read"]) for uuid in values}
+    device_info = SimpleNamespace(uuid=const.DEVICE_INFO_SERVICE_UUID, get_characteristic=chars.get)
+    services = {service.uuid: service for service in client.services}
+    services[device_info.uuid] = device_info
+    client.services.get_service.side_effect = services.get
+    client.read_gatt_char.side_effect = lambda char: values[char.uuid]
+
+
+def _wire(client):
+    return [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+
+
+@pytest.mark.parametrize(("manufacturer", "version", "startup", "move", "flat", "stop"), [
+    (b"StAr", b"149", ["5a0b00a5", "5a14074a0c0607173b3aa5"],
+     "5a0103103008a5", "5a0103103010a5", "5a010310300fa5"),
+    (None, b"150", ["5a14074a0c0607173b3aa5"],
+     "05020000004000", "05020800000000", "05020000000000"),
+    (b"star ", b"199", ["5a14074a0c0607173b3aa5"],
+     "05020000004000", "05020800000000", "05020000000000"),
+    (b"", b"200", ["074a0c0607173b3a"],
+     "05020000004000", "05020800000000", "05020000000000"),
+    (BleakError("manufacturer read rejected"), b"invalid", ["074a0c0607173b3a"],
+     "05020000004000", "05020800000000", "05020000000000"),
+])
+async def test_cb254202_uses_independent_manufacturer_and_version_gates(
+    runtime, manufacturer, version, startup, move, flat, stop,
+):
+    controller, coordinator, client = runtime
+    _device_info(client, manufacturer=manufacturer, version=version)
+    if isinstance(manufacturer, BleakError):
+        client.read_gatt_char.side_effect = [manufacturer, version]
+    with virtual_clock(), patch.object(
+        dt_util, "now", return_value=datetime(2026, 12, 6, 23, 59, 58),
+    ):
+        await _connect(controller, coordinator, "STAR254202")
+        assert _wire(client) == startup
+        await controller.hold_control("lumbar_up", 250)
+        await controller.preset_flat()
+    assert _wire(client) == [*startup, move, move, stop, flat, flat, flat, stop]
+    assert all(not call.kwargs["response"] for call in client.write_gatt_char.await_args_list)
+
+
+@pytest.mark.parametrize(("name", "startup", "alarm"), [
+    ("STAR25100", "074a0c0607173b3a", True),
+    ("STAR254203", "5a14074a0c0607173b3aa5", False),
+    ("STAR254257", "5a14074a0c0607173b3aa5", False),
+    ("STAR255402", "5a14074a0c0607173b3aa5", False),
+])
+async def test_cb25_alternates_have_the_app_feature_gates(runtime, name, startup, alarm):
+    controller, coordinator, client = runtime
+    _device_info(client, manufacturer=b"Other")
+    with virtual_clock(), patch.object(
+        dt_util, "now", return_value=datetime(2026, 12, 6, 23, 59, 58),
+    ):
+        await _connect(controller, coordinator, name)
+        assert controller.supports_clock_sync is alarm
+        assert (controller.alarm_capability is not None) is alarm
+        assert controller.has_lumbar_support and controller.supports_massage
+        assert not controller.supports_memory_programming and not controller.supports_lights
+        with pytest.raises(ServiceValidationError):
+            await controller.preset_zero_g()
+        with pytest.raises(ServiceValidationError):
+            await controller.lights_toggle()
+        if not alarm:
+            with pytest.raises(ServiceValidationError):
+                await controller.configure_alarm(AlarmRequest(
+                    enabled=False, reference_time=dt_util.now(),
+                ))
+        await controller.massage_head_up()
+        await controller.massage_foot_up()
+        await controller.massage_mode_step()
+    assert _wire(client) == [
+        startup,
+        "5a0100000800a5", "05020000000000", "00b0",
+        "5a0100000400a5", "05020000000000", "00b0",
+        "05021000000000", "05020000000000", "00b0",
+    ]
+
+
+async def test_cb25_rereads_manufacturer_and_ignores_notifications_from_retired_link(runtime):
+    controller, coordinator, client = runtime
+    _device_info(client, manufacturer=b"star")
+    with virtual_clock():
+        await _connect(controller, coordinator, "STAR254202")
+        sender, old_receive = client.start_notify.await_args.args
+        client.write_gatt_char.reset_mock()
+        _device_info(client, manufacturer=b"OTHER")
+        await _connect(controller, coordinator, "STAR254202")
+        old_receive(sender, bytearray.fromhex("a5 0c 00 00 ff 08 06 1e 00 01 00 00 00 00 00 00 00"))
+        assert "alarm" not in controller.protocol_diagnostics
+        await controller.move_head_up()
+    assert _wire(client)[-2:] == ["05020000000100", "05020000000000"]
+    assert "5a0b00a5" not in _wire(client)
+
+
+def test_alternate_motion_and_stop_literals():
+    star = (
+        "5a0103103000a5", "5a0103103001a5", "5a0103103002a5", "5a0103103003a5",
+        "5a010310300ca5", "5a010310300da5", "5a0103103008a5", "5a0103103009a5",
+    )
+    cb37 = (
+        "aa000001010401000000", "aa000001010402000000",
+        "aa000001010404000000", "aa000001010408000000",
+        "aa000001010404000000", "aa000001010408000000",
+        "aa000001010440000000", "aa000001010480000000",
+    )
+    elevate = (
+        "5a0103103040a5", "5a0103103041a5", "5a0103103042a5", "5a0103103043a5",
+        "5a0103103044a5", "5a0103103045a5",
+    )
+    assert tuple(app.movement_frame(Receiver.CB254202, True, key).hex() for key in app.MOVEMENT) == star
+    assert tuple(app.movement_frame(Receiver.CB37, False, key).hex() for key in app.MOVEMENT) == cb37
+    assert tuple(app.movement_frame(Receiver.ELEVATE, False, key).hex() for key in app.ELEVATE_MOVEMENT) == elevate
+
+
+@pytest.mark.parametrize(("state", "expected"), [
+    ("000000", ["5ab000a5"]),
+    ("000121", ["5ae00407020000a5", "5a010310300fa5", "5ab000a5"]),
+    ("025921", ["5ae00407030000a5", "5a010310300fa5", "5ab000a5"]),
+    ("04b121", ["5ae00407010000a5", "5a010310300fa5", "5ab000a5"]),
+    ("070921", ["5a010310306fa5", "5a010310306fa5", "5a010310300fa5", "5ab000a5"]),
+])
+async def test_cb25_star_timer_depends_on_reported_on_state_and_time(runtime, state, expected):
+    controller, coordinator, client = runtime
+    _device_info(client)
+    with virtual_clock():
+        await _connect(controller, coordinator, "STAR254201")
+        client.write_gatt_char.reset_mock()
+        sender, receive = client.start_notify.await_args.args
+        receive(sender, bytearray.fromhex(f"a50b0000{state[:4]}03{state[4:]}") + bytearray(12))
+        timer = next(spec for spec in controller.controller_button_specs if spec.key == "easy_rest_massage_timer")
+        await timer.press_fn(controller)
+    assert _wire(client) == expected
+
+
+@pytest.mark.parametrize("report_available", [True, False])
+async def test_cb25_star_timer_queries_before_sending_without_a_session_report(runtime, report_available):
+    controller, coordinator, client = runtime
+    _device_info(client)
+    with virtual_clock():
+        await _connect(controller, coordinator, "STAR254201")
+        client.write_gatt_char.reset_mock()
+        sender, receive = client.start_notify.await_args.args
+        report = bytearray.fromhex("a50b000002590321") + bytearray(12)
+
+        async def write(_char, data, *, response):
+            if report_available and data == bytes.fromhex("5ab000a5"):
+                receive(sender, report)
+
+        client.write_gatt_char.side_effect = write
+        timer = next(spec for spec in controller.controller_button_specs if spec.key == "easy_rest_massage_timer")
+        await timer.press_fn(controller)
+    assert _wire(client) == ([
+        "5ab000a5", "5ae00407030000a5", "5a010310300fa5", "5ab000a5",
+    ] if report_available else ["5ab000a5"])
+
+
+async def test_cb25_alarm_uses_retained_slot_zero_and_release_uses_position_stop(runtime):
+    controller, coordinator, client = runtime
+    _device_info(client)
+    now = datetime(2026, 12, 6, 23, 59, 58)
+    with virtual_clock(), patch.object(dt_util, "now", return_value=now):
+        await _connect(controller, coordinator, "STAR254202")
+        client.write_gatt_char.reset_mock()
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=6, minute=30, wake_action="memory_1", reference_time=now,
+        ))
+        sender, receive = client.start_notify.await_args.args
+        receive(sender, bytearray.fromhex("a50c00003f080719000100ff0106150000"))
+        await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
+        await controller.massage_head_up()
+        await controller.massage_foot_up()
+        await controller.massage_mode_step()
+        await controller.stop_all()
+    assert _wire(client) == [
+        "5a14074a0c0607173b3aa5", "0705ff05061e0001a5", *["5ac000a5"] * 3,
+        "07053f0807190000a5", *["5ac000a5"] * 3,
+        "5a0103103066a5", "5a010310300fa5", "5ab000a5",
+        "5a0103103068a5", "5a010310300fa5", "5ab000a5",
+        "5a0103103058a5", "5a010310300fa5", "5ab000a5", "5a010310300fa5",
+    ]
+
+
+async def test_cb37_sends_one_motion_frame_then_stops_on_release_and_supports_alarm(runtime):
+    controller, coordinator, client = runtime
+    now = datetime(2026, 12, 6, 23, 59, 58, tzinfo=timezone(-timedelta(hours=3, minutes=30)))
+    with virtual_clock(), patch.object(dt_util, "now", return_value=now):
+        await _connect(controller, coordinator, "SMARTBED7123")
+        assert _wire(client) == [
+            "2a000005810901ffff00002225124b", "aa00000301081a0c0607173b3afd",
+            "2a0000058200",
+        ]
+        assert controller.has_lumbar_support and not controller.supports_massage
+        assert not controller.supports_memory_presets and not controller.supports_lights
+        assert controller.alarm_capability is not None
+        await controller.hold_control("head_foot_up", 550)
+        await controller.preset_flat()
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=6, minute=30, wake_action="massage", reference_time=now,
+        ))
+        await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
+        controller.on_disconnect()
+        await asyncio.sleep(0)
+    assert _wire(client)[3:] == [
+        "aa000001010404000000", "aa0000010200", "aa000001030109", "aa0000010200",
+        "aa000003020800ff0801061e0000", *["2a000003810100"] * 3,
+        "aa00000302080000090000000000", *["2a000003810100"] * 3,
+    ]
+
+
+@pytest.mark.parametrize("answered", [True, False])
+async def test_cb37_configuration_retry_runs_once_only_without_a_reply(runtime, answered):
+    controller, coordinator, client = runtime
+    with virtual_clock():
+        await _connect(controller, coordinator, "SMARTBED7123")
+        if answered:
+            sender, receive = client.start_notify.await_args.args
+            receive(sender, bytearray.fromhex("2a000005810003010b020102020000000000000000"))
+        await asyncio.sleep(13)
+        controller.on_disconnect()
+    assert _wire(client).count("2a000005810901ffff00002225124b") == (1 if answered else 2)
+
+
+async def test_elevate_motion_without_lumbar_or_nonmotion_controls(runtime):
+    controller, coordinator, client = runtime
+    with virtual_clock():
+        await _connect(controller, coordinator, "ELEVATE-TEST")
+        assert not controller.has_lumbar_support and not controller.supports_massage
+        assert not controller.supports_clock_sync and not controller.supports_lights
+        assert not controller.controller_button_specs and controller.alarm_capability is None
+        with pytest.raises(ServiceValidationError):
+            await controller.move_lumbar_up()
+        await controller.hold_control("head_foot_down", 250)
+        await controller.preset_flat()
+    assert _wire(client) == [
+        "5a0b00a5", "5a0103103045a5", "5a0103103045a5", "5a010310300fa5",
+        "5a0103103046a5", "5a010310300fa5",
+    ]
+
+
+def test_cb25_feedback_is_length_checked_and_scoped_to_the_receiver():
+    raw = bytes.fromhex("a50b000002593321020258430500390f11223300")
+    status = cb25_feedback(Receiver.CB254202, 150, raw)
+    assert status["massage"] == {
+        "working": True, "timer_index": 2, "mode": 3, "head_intensity": 1, "foot_intensity": 2,
+    }
+    assert status["rgb_light"] == {"on": True, "color_index": 9, "brightness": 3, "mode": 0, "rgb": (17, 34, 51)}
+    assert status["sonic_massage"]["timer"] == 600
+    assert set(cb25_feedback(Receiver.CB254202, 150, raw, duplicate_base=True)) == {"sonic_massage"}
+    assert cb25_feedback(Receiver.CB254202, 150, raw[:19]) == {}
+    motor = bytes.fromhex("a50d0000ff001011121314")
+    assert cb25_feedback(Receiver.CB25_STAR, 0, motor)["motor_progress"] == (100, 16, 18, 20, 0, 17)
+    assert cb25_feedback(Receiver.CB25_STAR, 0, motor, duplicate_base=True) == {}
+
+    alarms = bytes.fromhex("a5 0c 00 ff 01 00 00 02 01 01 06 1c 00 01 ff 05 00 00 00 01 01 07 1d 00 01")
+    assert len(alarms) == 25
+    old = cb25_feedback(Receiver.CB254202, 149, alarms)
+    new = cb25_feedback(Receiver.CB254202, 150, alarms)
+    assert len(old["alarm_slots"]) == 2 and "advanced_alarms" not in old
+    assert new["advanced_alarms"][0]["wake_duration"] == 1
+    assert new["advanced_alarms"][1]["enabled"] is True
+    assert cb25_feedback(Receiver.J47, 0, alarms) == {"advanced_alarms": new["advanced_alarms"]}
+    assert cb25_feedback(Receiver.F23, 0, alarms[:24]) == {}
+    assert cb25_feedback(Receiver.J47, 0, bytes.fromhex("5abc100202a5")) == {"box_model_code": 2}
+    kneading = bytes.fromhex("a50f000100ff0203")
+    assert cb25_feedback(Receiver.KNEADING, 0, kneading)["kneading"] == {
+        "head_active": True, "foot_active": False, "mode": 2, "channel_values": (2, 3),
+    }
+    assert cb25_feedback(Receiver.KNEADING, 0, kneading[:7]) == {}
+
+
+def test_cb37_feedback_decodes_the_known_direct_bed_reports():
+    assert cb37_feedback(bytes.fromhex("2a000001030102")) == {"memory_confirmed_code": 2}
+    assert cb37_feedback(bytes.fromhex("2a000002810101")) == {"massage_on": True}
+    assert cb37_feedback(bytes.fromhex("2a0000048106030011223304")) == {
+        "rgb_light": {"on": True, "mode": 1, "rgb": (17, 34, 51), "brightness": 4},
+    }
+    assert cb37_feedback(bytes.fromhex("2a000003810800ff0001061e000000"))["alarm"] == {
+        "repeat_mask": 255, "hour": 6, "minute": 30, "enabled": True,
+    }
+    config = bytes.fromhex("2a000005810003010b020102020000000000000000")
+    assert cb37_feedback(config)["configuration_pages"][1]["motor_mask"] == 11
+    assert cb37_feedback(config[:19]) == {}
+    assert cb37_feedback(b"\x2a\0\0\x05\x82\x0d OKIN-1.2    ") == {"software_version": "OKIN-1.2"}
 
 
 async def test_status_and_clock_are_explicit_and_use_admitted_link(runtime):

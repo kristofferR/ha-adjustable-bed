@@ -2220,8 +2220,13 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type,
             entry_data={const.CONF_HILDING_ANDERS_RECEIVER_ADDRESS: FakeClient.address},
         )
-    if bed_type in {"calma", "easy_rest"}:
+    if bed_type == "calma":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed")
+    if bed_type == "easy_rest":
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="ultramatic_smart_bed",
+            entry_data={"ble_device_name": "SMARTBED0"},
+        )
     if bed_type == "banville":
         return _banville_scenario(bed_type, "p1_2")
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
@@ -4364,6 +4369,33 @@ def build_scenarios() -> list[Scenario]:
                  replies={"write:f1f100020100037e": "f2f201050a141e2840007e"}),
     ))
     scenarios.extend((
+        *(
+            Scenario(id=f"easy_rest:{route}", bed_type="easy_rest", layout_id="beyond_sleep",
+                     entry_data={"ble_device_name": name}, replies={
+                         f"read:{const.DEVICE_INFO_CHARS['manufacturer_name']}": manufacturer,
+                         f"read:{const.DEVICE_INFO_CHARS['software_revision']}": version,
+                         **({"before:button:easy_rest_massage_timer":
+                             "a50b000002590321000000000000000000000000"} if manufacturer else {}),
+                     })
+            for route, name, manufacturer, version in (
+                ("cb254202:star", "STAR254202", "53746172", "313530"),
+                ("cb254202:default", "STAR254201", "", "313530"),
+                ("cb25_star", "STAR25100", "", "313530"),
+                ("f23_star", "STAR254205", "53746172", "313530"),
+                ("j47", "STAR254257", "", "313530"),
+                ("kneading", "STAR255402", "53746172", "313530"),
+            )
+        ),
+        Scenario(
+            id="easy_rest:cb37", bed_type="easy_rest", layout_id="ultramatic_smart_bed",
+            entry_data={"ble_device_name": "SMARTBED7123"},
+            replies={"write:2a000005810901ffff00002225124b":
+                     "2a000005810003010b020102020000000000000000"},
+        ),
+        Scenario(
+            id="easy_rest:elevate", bed_type="easy_rest", layout_id="ultramatic_smart_bed",
+            entry_data={"ble_device_name": "ELEVATE0"},
+        ),
         _ar_connect_scenario("ar_connect:standard", mask=None),
         _ar_connect_scenario("ar_connect:td3", mask=0),
         _ar_connect_scenario("ar_connect:alarm", mask=0xf0, alarm=True),
@@ -5223,10 +5255,11 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
 
             address = controller._coordinator.address
+            name = controller._coordinator.entry.data.get("ble_device_name", "SMARTBED0").encode()
             advertisement = SimpleNamespace(
                 address=address,
                 device=SimpleNamespace(address=address),
-                raw=b"\x0a\x09SMARTBED0",
+                raw=bytes((len(name) + 1, 9)) + name,
                 manufacturer_data={},
                 rssi=-60,
                 time=advertisement_time_marker(),

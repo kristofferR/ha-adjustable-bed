@@ -361,6 +361,7 @@ class OkinUartController(OkinNFrameController):
         self, frame: bytes, duration_ms: int, *, single: bool = False, max_writes: int | None = None,
         initial_writes: int = 1, release_delay_ms: int = 0,
         release_frame: bytes | None = None,
+        wait_for_release_after_write: bool = False,
     ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
@@ -454,6 +455,9 @@ class OkinUartController(OkinNFrameController):
                 if dispatched:
                     writes += 1
                     if single or writes == max_writes:
+                        if wait_for_release_after_write:
+                            while not cancel.is_set() and loop.time() + 1e-9 < deadline():
+                                await _wait(cancel, deadline() - loop.time())
                         break
                     if writes < initial_writes:
                         continue

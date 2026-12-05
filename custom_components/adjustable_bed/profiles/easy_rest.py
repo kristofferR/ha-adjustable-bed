@@ -1,13 +1,15 @@
-"""Easy Rest 1.1.1 CB24 Dot selection and position controls."""
+"""Easy Rest 1.1.1 receiver selection and controls."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from enum import StrEnum
 from types import MappingProxyType
-from typing import TYPE_CHECKING, Final, TypedDict
+from typing import TYPE_CHECKING, Final, NotRequired, TypedDict
 
 from bluetooth_data_tools import parse_advertisement_data
 
+from ..codec import okin_5a, okin_cb37
 from ..codec import okin_nframe as codec
 
 if TYPE_CHECKING:
@@ -52,6 +54,44 @@ _PREFIX: Final = "smartbed"
 _DOT_SELECTORS: Final = (b"DOT\x00\x00", b"DOT\x00\x01", b"DOT\x00\x02", b"DOT\x00\x04", b"DOT\x00\x31")
 
 
+class Receiver(StrEnum):
+    DOT = "cb24_dot"
+    CB254202 = "cb254202"
+    CB25_STAR = "cb25_star"
+    F23 = "f23_star"
+    J47 = "j47"
+    KNEADING = "cb2554_kneading"
+    CB37 = "cb37_common"
+    ELEVATE = "star_elevate"
+
+    @property
+    def cb25(self) -> bool:
+        return self not in {Receiver.DOT, Receiver.CB37, Receiver.ELEVATE}
+
+    @property
+    def normal_alarm(self) -> bool:
+        return self in {Receiver.DOT, Receiver.CB254202, Receiver.CB25_STAR, Receiver.CB37}
+
+    @property
+    def basic_massage(self) -> bool:
+        return self == Receiver.DOT or self.cb25
+
+
+STAR_PREFIX: Final = "STAR25"
+ELEVATE_PREFIX: Final = "ELEVATE"
+# The specific creators precede the catch-all STAR25 identifier.
+STAR_RECEIVERS: Final = (
+    (("STAR254257",), Receiver.J47),
+    (("STAR254205", "STAR255401", "STAR254203"), Receiver.F23),
+    (("STAR254202", "STAR254201"), Receiver.CB254202),
+    (("STAR255402", "STAR255403"), Receiver.KNEADING),
+    ((STAR_PREFIX,), Receiver.CB25_STAR),
+    ((ELEVATE_PREFIX,), Receiver.ELEVATE),
+)
+STAR_MOVEMENT: Final = dict(zip(MOVEMENT, (0, 1, 2, 3, 12, 13, 8, 9), strict=True))
+ELEVATE_MOVEMENT: Final = dict(zip(tuple(MOVEMENT)[:6], range(0x40, 0x46), strict=True))
+
+
 def _is_cb37(suffix: str) -> bool:
     """The bedding classifier checks CB37 before considering CB24 Dot."""
     return (
@@ -79,29 +119,110 @@ def is_p1(local_name: str | None, manufacturer_data: Mapping[int, bytes]) -> boo
     ) or suffix[:1] in {"0", "1", "2", "4", "5", "8"}
 
 
-def advertises_p1(info: BluetoothServiceInfoBleak) -> bool:
-    """Classify a raw advertisement carrying the observed local name."""
+def identify(local_name: str, manufacturer_data: Mapping[int, bytes]) -> Receiver | None:
+    """Identify the receiver from the app's ordered bedding branches."""
+    name = local_name.upper()
+    for prefixes, receiver in STAR_RECEIVERS:
+        if name.startswith(prefixes):
+            return receiver
+    if name.startswith("SMARTBED") and _is_cb37(name[len(_PREFIX):].lower()):
+        return Receiver.CB37
+    return Receiver.DOT if is_p1(local_name, manufacturer_data) else None
+
+
+def advertised_receiver(info: BluetoothServiceInfoBleak) -> Receiver | None:
+    """Classify the local name and manufacturer data from the same packet."""
     raw = getattr(info, "raw", None)
     if not isinstance(raw, bytes):
-        return False
+        return None
     packet = parse_advertisement_data((raw,))
-    return is_p1(packet.local_name, packet.manufacturer_data)
+    return identify(packet.local_name or "", packet.manufacturer_data)
 
 
-def clock_frame(now: datetime) -> bytes:
-    """Encode the app's local date and time, with Sunday numbered zero."""
-    return codec.clock((
-        (now.year - 2000) & 0xFF, now.month, now.day, now.isoweekday() % 7,
-        now.hour, now.minute, now.second,
-    ))
+def movement_frame(receiver: Receiver, star: bool, control: str) -> bytes:
+    if receiver == Receiver.ELEVATE:
+        return okin_5a.command(ELEVATE_MOVEMENT[control])
+    if receiver == Receiver.CB37:
+        # The app selects the highest set part bit. Combined selects Foot.
+        if control.startswith("head_foot"):
+            control = control.removeprefix("head_")
+        return okin_cb37.motion(MOVEMENT[control])
+    return okin_5a.command(STAR_MOVEMENT[control]) if star else codec.frame40(MOVEMENT[control])
+
+
+def flat_frame(receiver: Receiver, star: bool) -> bytes:
+    if receiver == Receiver.CB37:
+        return okin_cb37.FLAT
+    if receiver == Receiver.ELEVATE:
+        return okin_5a.command(0x46)
+    return okin_5a.command(0x10) if star else codec.frame40(FLAT)
+
+
+def stop_frame(receiver: Receiver, star: bool) -> bytes:
+    if receiver == Receiver.CB37:
+        return okin_cb37.STOP
+    return okin_5a.STOP if star or receiver == Receiver.ELEVATE else codec.frame40(STOP)
+
+
+def massage_query(star: bool) -> bytes:
+    return okin_5a.request(0xB0) if star else STATUS_QUERIES[0]
+
+
+def alarm_query(receiver: Receiver, star: bool) -> bytes:
+    if receiver == Receiver.CB37:
+        return okin_cb37.QUERY_ALARM
+    return okin_5a.request(0xC0) if star else STATUS_QUERIES[1]
+
+
+def cb25_massage_frames(star: bool, control: str, on: bool, seconds: int) -> tuple[bytes, ...]:
+    if control == "timer" and star:
+        if not on:
+            return ()
+        bucket = timer_bucket(seconds)
+        if bucket:
+            return (okin_5a.extended(7, (2, 3, 1)[bucket - 1]),)
+        return (okin_5a.command(0x6F),) * 2
+    if star:
+        return (okin_5a.command({"head": 0x66, "foot": 0x68, "mode": 0x58}[control]),)
+    if control in {"head", "foot"}:
+        # The app uses a Star carrier with the unmodified intensity word.
+        return (okin_5a.normal(MASSAGE_KEYS[control]),)
+    return (codec.frame40(MASSAGE_KEYS[control]),)
+
+
+def timer_bucket(seconds: int) -> int:
+    return (seconds + 599) // 600 if 0 < seconds <= 1800 else 0
+
+
+def clock_frame(
+    now: datetime, receiver: Receiver = Receiver.DOT, *, star: bool = False, version: int = 0,
+) -> bytes:
+    """Encode the local calendar using the selected receiver's field order."""
+    fields = (
+        (now.year - (4000 if receiver.cb25 else 2000)) & 0xFF,
+        now.month, now.day, now.isoweekday(), now.hour, now.minute, now.second,
+    )
+    if receiver == Receiver.CB37:
+        offset = now.utcoffset()
+        return okin_cb37.clock(fields, int(offset.total_seconds() / 3600) if offset else 0)
+    if receiver.cb25:
+        if star or not receiver.normal_alarm or advanced_cb254202(receiver, version):
+            return okin_5a.clock(fields)
+        return okin_5a.cb25_clock(fields)
+    year, month, day, weekday, hour, minute, second = fields
+    return codec.clock((year, month, day, weekday % 7, hour, minute, second))
+
+
+def advanced_cb254202(receiver: Receiver, version: int) -> bool:
+    return receiver == Receiver.CB254202 and 150 <= version <= 199
 
 
 class AlarmStatus(TypedDict):
     repeat_mask: int
-    wake_code: int
+    wake_code: NotRequired[int]
     hour: int
     minute: int
-    second: int
+    second: NotRequired[int]
     enabled: bool
 
 
@@ -117,15 +238,38 @@ class BedStatus(TypedDict, total=False):
     alarm: AlarmStatus
     massage: MassageStatus
     under_bed_light_on: bool
+    massage_seconds: int
+    motor_progress: tuple[int, ...]
+    rgb_light: dict[str, object]
+    sonic_massage: dict[str, object]
+    alarm_slots: dict[int, AlarmStatus]
+    advanced_alarms: tuple[dict[str, object], ...]
+    box_model_code: int
+    kneading: dict[str, object]
+    software_version: str
+    configuration_pages: dict[int, dict[str, int | str]]
+    memory_confirmed_code: int
+    massage_on: bool
 
 
-def alarm_frame(alarm: AlarmRequest, reported: AlarmStatus | None) -> bytes:
+def alarm_frame(
+    alarm: AlarmRequest, reported: AlarmStatus | None, receiver: Receiver = Receiver.DOT,
+) -> bytes:
     """Enable the daily schedule or disable it while retaining known fields."""
+    if receiver == Receiver.CB37:
+        return okin_cb37.alarm(
+            alarm.enabled, wake=WAKE_ACTIONS.get(alarm.wake_action, 9),
+            hour=alarm.hour, minute=alarm.minute,
+        )
+    trailer = 0xA5 if receiver.cb25 else 0
     if alarm.enabled:
-        return codec.alarm((0xFF, WAKE_ACTIONS[alarm.wake_action], alarm.hour, alarm.minute, 0, 1, 0))
+        return codec.alarm((0xFF, WAKE_ACTIONS[alarm.wake_action], alarm.hour, alarm.minute, 0, 1, trailer))
     if reported is None:
-        return codec.alarm((0, 0, 0, 0, 0, 0, 0))
-    return codec.alarm((reported["repeat_mask"], reported["wake_code"], reported["hour"], reported["minute"], 0, 0, 0))
+        return codec.alarm((0, 0, 0, 0, 0, 0, trailer))
+    return codec.alarm((
+        reported["repeat_mask"], reported.get("wake_code", 0),
+        reported["hour"], reported["minute"], 0, 0, trailer,
+    ))
 
 
 def status_fields(data: bytes) -> BedStatus:
@@ -140,7 +284,7 @@ def status_fields(data: bytes) -> BedStatus:
     status: BedStatus = {"under_bed_light_on": bool(data[13] & 1)}
     if data[1] == 0x0B:
         timer = int.from_bytes(data[4:6], "big")
-        bucket = (timer + 599) // 600 if 0 < timer <= 1800 else 0
+        bucket = timer_bucket(timer)
         status["massage"] = {
             "timer_index": bucket, "working": timer > 0, "mode": data[6],
             "head_intensity": (data[7] + 1) // 2, "foot_intensity": (data[8] + 1) // 2,

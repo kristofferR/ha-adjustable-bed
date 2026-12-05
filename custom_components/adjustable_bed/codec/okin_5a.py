@@ -100,6 +100,13 @@ def raw_clock(fields: Sequence[int]) -> bytes:
     return bytes((0x07, 0x04, *fields))
 
 
+def cb25_clock(fields: Sequence[int]) -> bytes:
+    """Encode the CB25 fallback's count followed directly by date and time."""
+    if len(fields) != 7:
+        raise ValueError("A clock frame carries exactly seven fields")
+    return bytes((0x07, *fields))
+
+
 STOP: Final = command(0x0F)
 WAKE: Final = request(0x0B)
 MATTRESSFIRM_HANDSHAKE: Final = bytes.fromhex("09050A23050000")
