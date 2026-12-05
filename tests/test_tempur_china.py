@@ -43,6 +43,7 @@ from tests.test_config_flow import _advance_progress, _fresh_gate
 from tests.test_dynasty_base_a import ADDRESS, gatt, written
 from tests.test_langjue import register_bed_device
 
+STARTUP_CLOCK_DELAY_S = app.CLOCK_STARTUP_DELAY_S
 BED_TYPE = const.BED_TYPE_TEMPUR_CHINA
 CONFIRMED_ADDRESS = const.CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS
 OTHER_ADDRESS = "AA:BB:CC:DD:EE:01"
@@ -123,6 +124,7 @@ def _configure(client, *, properties=("write-without-response",), native=True):
 
 @pytest.fixture
 def tempur_entry(hass, monkeypatch, mock_coordinator_connected, mock_async_ble_device_from_address):
+    monkeypatch.setattr(app, "CLOCK_STARTUP_DELAY_S", 0)
     _advertise(monkeypatch)
     mock_async_ble_device_from_address.return_value.address = ADDRESS
     mock_async_ble_device_from_address.return_value.details = {"source": "hci0"}
@@ -477,6 +479,7 @@ async def test_public_controls_emit_only_frozen_frames(runtime, hass, monkeypatc
 
 
 async def test_dual_properties_use_write_command_for_startup_clock(runtime, monkeypatch):
+    monkeypatch.setattr(app, "CLOCK_STARTUP_DELAY_S", STARTUP_CLOCK_DELAY_S)
     target, client = runtime
     _configure(client, properties=("write", "write-without-response"))
     now, expected = CLOCKS[0]
