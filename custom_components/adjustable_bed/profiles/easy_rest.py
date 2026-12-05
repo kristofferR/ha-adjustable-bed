@@ -257,9 +257,10 @@ def alarm_frame(
 ) -> bytes:
     """Enable the daily schedule or disable it while retaining known fields."""
     if receiver == Receiver.CB37:
+        if not alarm.enabled:
+            return okin_cb37.alarm((0, 0, 9), False, 0, 0)
         return okin_cb37.alarm(
-            alarm.enabled, wake=WAKE_ACTIONS.get(alarm.wake_action, 9),
-            hour=alarm.hour, minute=alarm.minute,
+            (0, 0xFF, WAKE_ACTIONS.get(alarm.wake_action, 9)), True, alarm.hour, alarm.minute,
         )
     trailer = 0xA5 if receiver.cb25 else 0
     if alarm.enabled:

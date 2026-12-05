@@ -1129,6 +1129,23 @@ def render_calma() -> str:
     return _block(_table(("Control", "Okin N-frame"), rows))
 
 
+def render_calma_alternate() -> str:
+    routes = (
+        (calma.Receiver.CB25_STAR, False), (calma.Receiver.CB25_STAR, True),
+        (calma.Receiver.CB37, False), (calma.Receiver.ELEVATE, True),
+    )
+    return _block(_table(
+        ("Control", "CB25", "CB25 StarCode", "CB37", "Elevate"),
+        (
+            (key.replace("_", " ").capitalize(), *(
+                _hex(calma.alternate_motion(receiver, key, star=star))
+                for receiver, star in routes
+            ))
+            for key in (*calma.MOVEMENT, "stop", "flat")
+        ),
+    ))
+
+
 def render_dandy_home() -> str:
     from custom_components.adjustable_bed.alarm import AlarmRequest
     from custom_components.adjustable_bed.const import (
@@ -1681,6 +1698,7 @@ def render_okin_smart_remote() -> str:
 BLOCKS: list[Block] = [
     (GUIDE, "dandy-home-controls", render_dandy_home),
     (GUIDE, "calma-controls", render_calma),
+    (GUIDE, "calma-alternate-controls", render_calma_alternate),
     (GUIDE, "hastens-controls", render_hastens),
     (GUIDE, "dewert-smart-remote-controls", render_dewert_smart_remote),
     (GUIDE, "hilding-anders-controls", render_hilding_anders),

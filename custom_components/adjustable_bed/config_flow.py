@@ -9531,15 +9531,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         report.via_proxy = bool(
             evidence.path is not None and evidence.path.transport is TransportClass.PROXY
         )
+        calma_requires_revision = False
         if bed_type == BED_TYPE_CALMA:
-            from .profiles.calma import is_other_receiver, receiver_name
+            from .profiles.calma import alternate_receiver, receiver_name
 
             info = bluetooth.async_last_service_info(self.hass, address, connectable=True)
             advertised_name = advertised_local_name(info) or (info.name if info else None)
-            if is_other_receiver(receiver_name(advertised_name, device.name)):
-                report.calma_uart_valid = False
-                report.error = "calma_incompatible_receiver"
-                return report
+            if route := alternate_receiver(receiver_name(advertised_name, device.name)):
+                calma_requires_revision = route.needs_revision
 
         client: BleakClient | None = None
         m_firm_scanner = None
@@ -10384,10 +10383,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         require_app_roles(client, "restful")
                     if bed_type == BED_TYPE_CALMA and report.connected and client.is_connected:
                         await async_import_modules(self.hass, "beds.uart_roles")
-                        from .beds.uart_roles import gatt_roles
+                        from .beds.uart_roles import device_info_characteristic, gatt_roles
 
                         if (service_table := client.services) and len(list(service_table)):
-                            report.calma_uart_valid = gatt_roles(service_table) is not None
+                            revision = device_info_characteristic(service_table, "software_revision")
+                            report.calma_uart_valid = gatt_roles(service_table) is not None and (
+                                not calma_requires_revision
+                                or (revision is not None and "read" in revision.properties)
+                            )
                             if not report.calma_uart_valid:
                                 report.error = str(BedNotConnectedError("calma_gatt"))
                                 return report

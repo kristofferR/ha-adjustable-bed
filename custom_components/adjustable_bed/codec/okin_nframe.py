@@ -138,6 +138,13 @@ def clock(fields: Sequence[int]) -> bytes:
     return record(0x04, fields)
 
 
+def unprefixed_clock(fields: Sequence[int]) -> bytes:
+    """The CB25 clock carries only a field count before its seven bytes."""
+    if len(fields) != 7:
+        raise ValueError("A clock frame carries exactly seven fields")
+    return bytes((7, *fields))
+
+
 def alarm(fields: Sequence[int], slot: int = 1, *, reserved: int | None = None) -> bytes:
     """Encode a slot record: opcodes ``05``/``06``/``07`` for slots 1/2/3.
 

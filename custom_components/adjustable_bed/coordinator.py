@@ -75,6 +75,7 @@ from .const import (
     BED_MOTOR_PULSE_DEFAULTS,
     BED_TYPE_AMBIENT,
     BED_TYPE_BEDTECH,
+    BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CHEERS_SMART_BED,
     BED_TYPE_COMFORT_MOTION,
@@ -1245,6 +1246,11 @@ class AdjustableBedCoordinator(
             octo_snapshot_from_descriptor(self.entry.data) if bed_type in {BED_TYPE_OCTO, BED_TYPE_COSYWORLD} else None
         )
         capabilities = self.entry.data.get("capabilities")
+        calma_mintable = False
+        if bed_type == BED_TYPE_CALMA and isinstance(capabilities, dict):
+            from .profiles.calma import snapshot_route
+
+            calma_mintable = snapshot_route(capabilities.get(BED_TYPE_CALMA)) is not None
         linak_snapshot = (
             capabilities.get("linak")
             if bed_type == BED_TYPE_LINAK and isinstance(capabilities, dict)
@@ -1301,6 +1307,7 @@ class AdjustableBedCoordinator(
             or variant_mintable
             or ore_mintable
             or remacro
+            or calma_mintable
             # FSM Relax mints from its exact stored capability body (entry data).
             # With no snapshot its action/memory descriptors remain empty.
             or bed_type == BED_TYPE_FSM_RELAX
