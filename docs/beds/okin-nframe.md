@@ -6801,7 +6801,9 @@ offline vectors in `tests/test_morpheus_vectors.py`.
 
 Select **Meisemobell / 마이저모벨 app** and explicitly choose **15_22_15A**
 (FFE5/FFE9 write, FFE0/FFE4 notify) or **24_XX_XX** (Nordic UART).
-The integration does not choose this app or its route from a Bluetooth name.
+The shared `okin` and `smartbed` prefixes can suggest Meisemobell when a
+recognized bed advertises a compatible service and its app is uncertain.
+Name prefixes and GATT UUIDs match regardless of case.
 Both routes require a write-without-response characteristic and notifications
 or indications. Setup rejects a mismatched GATT table. There is no PIN, account,
 in-frame side selector or single-address split-bed mode. Two separately addressed
@@ -6893,10 +6895,11 @@ both raw alarm records on the current connection so it can preserve the other
 slot. Missing readback refuses the write. UI cache/default overlays from the
 phone app do not substitute for bed readback.
 
-Only complete, unfragmented notification chunks are decoded. A 20-byte chunk
-and its following chunk are discarded from parsing, as their exact buffer
-combination is unresolved. Short frames are rejected. Duplicate chunks are
-ignored, and old connection callbacks cannot restore state. The 24_XX_XX
+Each 20-byte notification replaces the saved fragment. A later chunk of at
+least three bytes is appended to that fragment. The current chunk selects
+the parser and the joined bytes supply the fields. Alarm parsing also checks
+the joined header. Duplicate candidates are ignored. The saved fragment is
+cleared when the subscription ends. The 24_XX_XX
 massage report is diagnostic only: timer is rounded up from raw units of 600,
 wave is raw, and nonzero strength is integer division by three plus one.
 The 15_22_15A massage header is rejected by the app's length rule.

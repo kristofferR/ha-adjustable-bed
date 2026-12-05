@@ -133,6 +133,7 @@ class NameHint:
     detection also accepts a pattern after the start of the name, which the
     prefix-indexed gate cannot express.
     ``packet_name_only`` requires the local name from the advertisement itself.
+    A hint with ``manifest=False`` matches during detection without starting it.
     """
 
     patterns: tuple[str, ...]
@@ -140,6 +141,7 @@ class NameHint:
     case: Case = Case.EXACT
     anywhere: bool = False
     packet_name_only: bool = False
+    manifest: bool = True
     connectable: bool | None = None
     _regex: re.Pattern[str] = field(init=False, repr=False, compare=False)
 
@@ -176,6 +178,8 @@ class NameHint:
 
     def matchers(self) -> tuple[Matcher, ...]:
         """The manifest matchers, leaving out the ``TOO_BROAD`` patterns."""
+        if not self.manifest:
+            return ()
         return tuple(
             _connectable({"local_name": glob}, self.connectable)
             for glob in dict.fromkeys(
@@ -214,6 +218,7 @@ def names(
     case: Case = Case.EXACT,
     anywhere: bool = False,
     packet_name_only: bool = False,
+    manifest: bool = True,
     connectable: bool | None = None,
 ) -> NameHint:
     """A name hint over one or more patterns that share their bed types and case."""
@@ -223,6 +228,7 @@ def names(
         case=case,
         anywhere=anywhere,
         packet_name_only=packet_name_only,
+        manifest=manifest,
         connectable=connectable,
     )
 

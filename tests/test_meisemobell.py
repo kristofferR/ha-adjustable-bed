@@ -116,6 +116,10 @@ async def test_session_admission_retry_late_callbacks_and_fragments(route):
     c, coord, client = controller(route)
     with pytest.raises(ConnectionError):
         await c.move_head_up()
+    for service in client.services:
+        service.uuid = service.uuid.upper()
+        for characteristic in service.characteristics:
+            characteristic.uuid = characteristic.uuid.upper()
     await c.async_discover_capabilities()
     client.start_notify.side_effect = [BleakError("retry"), None]
     await c.async_on_connect(
@@ -148,6 +152,66 @@ async def test_session_admission_retry_late_callbacks_and_fragments(route):
     client.services[0].characteristics[0].properties = ["write"]
     with pytest.raises(ServiceValidationError):
         await c.async_discover_capabilities()
+
+
+@pytest.mark.parametrize(
+    ("route", "reply", "tail"),
+    [
+        ("15_22_15a", "ed8003061e8211072d001300", "ed8003"),
+        ("24_xx_xx", "a50c00008205061e0001", "a50d00"),
+    ],
+)
+async def test_fragments_use_current_header_and_deduplicate_joined_alarm(route, reply, tail):
+    c, coord, client = controller(route)
+    await ready(c)
+    sender, notify = client.start_notify.await_args.args
+    saved = bytes.fromhex(reply).ljust(20, b"\x00")
+    tail = bytes.fromhex(tail)
+    unknown = b"\x00\x01\x02"
+
+    notify(sender, bytearray(saved))
+    notify(sender, bytearray(unknown))
+    # The saved header cannot dispatch a reply. The rejected candidate is still last.
+    notify(sender, bytearray(saved + unknown))
+    assert coord.controller_state[s.ALARM_1] is None
+
+    notify(sender, bytearray(20))
+    notify(sender, bytearray(saved))
+    notify(sender, bytearray(tail[:2]))
+    notify(sender, bytearray(tail))
+    assert coord.controller_state[s.ALARM_1] == "06:30"
+
+    coord.handle_controller_state_updates.reset_mock()
+    notify(sender, bytearray(saved))
+    notify(sender, bytearray(tail))
+    coord.handle_controller_state_updates.assert_not_called()
+
+
+async def test_fragmented_massage_reads_fields_from_saved_bytes():
+    c, coord, client = controller("24_xx_xx")
+    await ready(c)
+    sender, notify = client.start_notify.await_args.args
+    saved = bytes.fromhex("0000000004b0040609").ljust(20, b"\x00")
+    notify(sender, bytearray(saved))
+    notify(sender, bytearray.fromhex("a50b00000259000303"))
+    assert coord.controller_state[s.MASSAGE_TIME] == 2
+    assert coord.controller_state[s.MASSAGE_WAVE] == 4
+    assert coord.controller_state[s.MASSAGE_HEAD] == 3
+    assert coord.controller_state[s.MASSAGE_FOOT] == 4
+
+
+async def test_stopped_subscription_cannot_supply_a_fragment_to_its_replacement():
+    c, coord, client = controller()
+    await ready(c)
+    sender, old_notify = client.start_notify.await_args.args
+    saved = bytes.fromhex("ed8003061e8211072d001300").ljust(20, b"\x00")
+    old_notify(sender, bytearray(saved))
+    await c.stop_notify()
+    await c.start_notify()
+    sender, notify = client.start_notify.await_args.args
+    old_notify(sender, bytearray(saved))
+    notify(sender, bytearray.fromhex("ed8003"))
+    assert coord.controller_state[s.ALARM_1] is None
 
 
 @pytest.mark.parametrize("route", p.PROFILES)

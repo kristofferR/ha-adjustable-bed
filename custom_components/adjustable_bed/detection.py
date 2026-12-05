@@ -165,6 +165,7 @@ from .const import (
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MATTRESS1ST,
+    BED_TYPE_MEISEMOBELL,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -474,6 +475,7 @@ from .profiles.luna import CHOICES as LUNA_CHOICES
 from .profiles.luna import Route as LunaRoute
 from .profiles.luna import advertised_route as advertised_luna_route
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
+from .profiles.meisemobell import SERVICE_UUIDS as MEISEMOBELL_SERVICE_UUIDS
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_classic import VARIANTS as MLILY_CLASSIC_FACEPLATES
@@ -2686,6 +2688,18 @@ def _detect_shared_app_candidates(
     ):
         result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_EASY_REST]
         result.signals.append("advertisement:easy_rest_p1_candidate")
+    if (
+        result.bed_type not in (None, BED_TYPE_MEISEMOBELL)
+        and result.confidence < 0.7
+        and first.name(BED_TYPE_MEISEMOBELL)
+        and any(
+            str(uuid).lower() in MEISEMOBELL_SERVICE_UUIDS
+            for uuid in service_info.service_uuids or ()
+        )
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        result.ambiguous_types = [*(result.ambiguous_types or ()), BED_TYPE_MEISEMOBELL]
+        result.signals.append("name:meisemobell_app_candidate")
     return result
 
 

@@ -49,7 +49,7 @@ class _Link:
     listener: object | None = None
     ready: bool = False
     last: bytes = b""
-    fragment_pending: bool = False
+    fragment: bytes = b""
 
 
 async def _pause(cancel: asyncio.Event, seconds: float) -> None:
@@ -106,8 +106,6 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
         write = notify = None
         for service in client.services or ():
             for char in service.characteristics:
-                # UUID canonicalization here is HA/Bleak transport handling, not
-                # a claim about the app's unresolved String GDT normalization.
                 if (
                     service.uuid.lower() == transport.service
                     and char.uuid.lower() == transport.write
@@ -170,6 +168,7 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
             return
         subscribed = link.listener is not None
         link.listener, link.ready = None, False
+        link.fragment = b""
         if subscribed and self._live(link):
             await link.client.stop_notify(link.notify)
 
@@ -576,17 +575,20 @@ class MeisemobellController(ProfileExecution[OkinNFrameProfile], OkinNFrameContr
         self.forward_raw_notification(link.notify.uuid, data)
         if len(data) < 3:
             return
-        # D2: discard the ambiguous pair, rather than inventing assembly behavior.
-        pending, link.fragment_pending = link.fragment_pending, len(data) == 20
-        if pending or link.fragment_pending or data == link.last:
+        if len(data) == app.FRAGMENT_BYTES:
+            link.fragment = data
             return
-        link.last = data
-        for slot, alarm in app.parse_alarms(self.route, data):
+        candidate = link.fragment + data
+        link.fragment = b""
+        if candidate == link.last:
+            return
+        link.last = candidate
+        for slot, alarm in app.parse_alarms(self.route, candidate, current=data):
             self._alarms[slot] = alarm
             self._publish(slot, alarm, "reported")
         if len(self._alarms) == 2:
             self._reply.set()
-        if (massage := app.parse_massage(self.route, data)) is not None:
+        if (massage := app.parse_massage(self.route, candidate, current=data)) is not None:
             self.forward_controller_state_updates(
                 s.MASSAGE_TIME(massage[0]),
                 s.MASSAGE_WAVE(massage[1]),
