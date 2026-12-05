@@ -2546,10 +2546,11 @@ part of the integration.
 
 | Field | Name | Meaning |
 |-------|------|---------|
-| `operation` | Operation | What to set or read. One of `query` (Read current settings), `alarm` (One-time alarm), `cancel_alarm`, `rgb` (Light color), `lamp_slider` (Lamp brightness), `lamp_save` (Save lamp setting), `aroma`, `massage_timer`, `massage_popup` (Massage menu), `desk_target` (Desk target height), `desk_unit` (Desk height unit), `desk_recall` or `desk_reset`. |
+| `operation` | Operation | What to set or read. One of `query` (Read current settings), `alarm` (One-time alarm), `cancel_alarm`, `rgb` (Light color), `lamp_slider` (Lamp brightness), `lamp_save` (Save lamp setting), `lamp_timeout`, `aroma`, `massage_timer`, `massage_popup` (Massage menu), `desk_target` (Desk target height), `desk_unit` (Desk height unit), `desk_recall` or `desk_reset`. |
 | `action` | Alarm action | For One-time alarm: what the alarm does, a name such as node_1. The Richmat guide lists the names for the common layouts; for other layouts, the bed's diagnostics do. |
 | `time` | Alarm time | For One-time alarm: the time it goes off, at its next occurrence, in whole minutes. |
 | `minutes` | Lamp minutes | For Lamp brightness and Save lamp setting: minutes, 0 to 15. |
+| `seconds` | Lamp seconds | For Lamp timeout: seconds, 0 to 300. For SVEN & SON, zero selects automatic mode. |
 | `rgb_color` | Light color | For Light color: the color. |
 | `aroma_times` | Aroma times | For Aroma: three numbers, 1 to 60 minutes, 1 to 60 minutes and 1 to 12 hours. |
 | `progress` | Massage timer slider | For Massage timer: slider position, 0 to 5. Only models with the massage timer slider accept it. |
@@ -2593,6 +2594,12 @@ timeout and layout-dependent massage timers.
 
 
 TSS Remote uses `richmat_classic` only for `query` and `rgb`, with lighting writes gated by the receiver's current capability reply. RGB reconnects idle receivers and checks every selected connection before the first color write. Use the shared light and timer entities and `set_alarm` for its other settings. See [TSS Remote](beds/richmat.md#tss-remote).
+
+[SVEN & SON 2.0.1](beds/richmat.md#sven--son-201) accepts `query`, `rgb`,
+`lamp_timeout` and `aroma`. The bed must confirm each accessory before its
+settings can be written. Use [Set alarm](#set_alarm) to schedule or cancel the
+bed's countdown alarm. The selected handset determines the wake actions and
+massage zones it accepts.
 
 ## Richmat app
 

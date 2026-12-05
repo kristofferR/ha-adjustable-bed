@@ -1,14 +1,18 @@
 """SVEN & SON 2.0.1 layout, wire and runtime admission."""
 
 import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 import voluptuous as vol
+from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.richmat.svenson import SvenSonController, select_link
 from custom_components.adjustable_bed.beds.richmat_classic.discovery import matching_apps
+from custom_components.adjustable_bed.beds.richmat_classic.requests import Request
 from custom_components.adjustable_bed.beds.richmat_classic.transport import ROUTES
 from custom_components.adjustable_bed.const import BED_TYPE_RICHMAT_CLASSIC_APPS
 from custom_components.adjustable_bed.errors import BedNotConnectedError
@@ -106,9 +110,15 @@ async def test_svenson_reset_offers_only_a_confirmed_clear_action():
         ("MPE_HJ002", ("TWRM",)),
         ("MPE_HJ006-1", ("BNRM",)),
         ("ZRS3-101", ("APRM", "AQRM")),
+        ("F6RM-101", ("F6RM",)),
+        ("6CRM-legacy", ("6CRM",)),
+        ("OTRM-101", ("OTRM", "O0RM")),
         ("B6RU", ()),
+        ("ZR90", ()),
         ("L&P ADJBED", ()),
         ("COOL", ()),
+        ("6HRM", ()),
+        ("WFRM", ()),
     ],
 )
 def test_ordinary_name_and_picker_cases(name, layouts):
@@ -117,10 +127,19 @@ def test_ordinary_name_and_picker_cases(name, layouts):
 
 
 def test_code_entry_needs_the_concrete_saved_layout():
+    assert len(svenson.LAYOUTS) == 563
     for name in ("209A05", "Cool Touch", "QRRM"):
         assert "A8RM" in svenson.layouts_for_name(name)
         assert "QRRM" not in svenson.layouts_for_name(name)
     assert "svenson" not in matching_apps("A8RM")
+
+
+@pytest.mark.parametrize("layout", ("DTRM", "F6RM", "F4RM", "FRRM"))
+def test_once_only_and_hidden_lock_nodes_do_not_publish_controls(layout):
+    controller, _ = controller_for(client_for(route(0)), layout=layout, name=layout)
+    assert controller.motor_control_specs
+    assert all("lock" not in button.key and "volume" not in button.key
+               for button in controller.controller_button_specs)
 
 
 async def test_richmat_family_requires_explicit_svenson_layout(hass):
@@ -140,6 +159,23 @@ async def test_richmat_family_requires_explicit_svenson_layout(hass):
     assert saved["bed_type"] == BED_TYPE_RICHMAT_CLASSIC_APPS
     assert saved["protocol_variant"] == "svenson"
     assert saved["product_type"] == "A8RM"
+
+
+async def test_layout_picker_uses_advertisement(hass):
+    flow = setup_flow(hass, "ZRS3")
+    flow._discovery_info.raw = b"\x05\x09ZRS3"
+    result, _finish = await answer(flow, "svenson")
+    assert {option["value"] for option in next(iter(result["data_schema"].schema.values())).config["options"]} == {
+        "APRM", "AQRM",
+    }
+
+
+@pytest.mark.parametrize(("index", "expected"), ((0, "6e01002493"), (2, "34")))
+def test_catalog_layout_preserves_distinct_motor_bytes(index, expected):
+    client = client_for(route(index))
+    controller, _ = controller_for(client, layout="6CRM", name="6CRM-legacy")
+    assert controller.panel.motors[0][0] == "back"
+    assert controller._encode(select_link(client, ADDRESS), controller.panel.motors[0][1]).hex() == expected
 
 
 @pytest.mark.parametrize("index", range(4))
@@ -786,3 +822,91 @@ async def test_registered_bnrm_flat_uses_the_signed_one_shot(hass, load_svenson,
         assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == expected
     finally:
         assert await hass.config_entries.async_unload(target.entry.entry_id)
+
+
+@pytest.mark.parametrize("index", (0, 2))
+async def test_live_alarm_uses_layout_operand_and_atomic_link(index, monkeypatch):
+    from homeassistant.util import dt as dt_util
+
+    client = client_for(route(index))
+    controller, session = controller_for(client, layout="P4RM", name="P4RM")
+    now = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
+    monkeypatch.setattr(dt_util, "now", lambda: now)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+    client.write_gatt_char.reset_mock()
+    receive = client.start_notify.call_args.args[1]
+
+    async def write(char, data, **_kwargs):
+        if data.hex() == "6e08010178":
+            receive(char, bytearray.fromhex("6e0901"))
+            receive(char, bytearray.fromhex("0078"))
+
+    client.write_gatt_char.side_effect = write
+    assert controller.alarm_capability is not None
+    assert controller.alarm_capability.live_check
+    with virtual_clock() as clock:
+        start = clock.now
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=10, minute=0, wake_action="memory_2",
+            massage=True, massage_zone="both", reference_time=now,
+        ))
+        assert clock.now - start == pytest.approx(0.3)
+        await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
+    assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == [
+        "6e08010178", "6e05a00013", "6e0605a61f", "6e05000073", "6e06000074",
+    ]
+
+
+async def test_direct_alarm_and_aroma_through_registered_actions(hass, load_svenson, monkeypatch):
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed.const import DOMAIN
+
+    now = datetime(2026, 12, 5, 10, 0, tzinfo=UTC)
+    monkeypatch.setattr(dt_util, "now", lambda: now)
+    target, client, device, _ = await load_svenson("BCRM", "BCRM-direct")
+    receive = client.start_notify.call_args.args[1]
+
+    async def write(char, data, **_kwargs):
+        if data.hex() == "6e1a000088":
+            receive(char, bytearray.fromhex("6e1a000189"))
+        if data.hex() == "6e0a000179":
+            receive(char, bytearray.fromhex("6e0e00017d"))
+
+    client.write_gatt_char.side_effect = write
+    try:
+        with virtual_clock():
+            await hass.services.async_call(DOMAIN, "set_alarm", {
+                "device_id": device, "enabled": True, "time": "10:00:00", "wake_action": "zero_g",
+            }, blocking=True)
+            await hass.services.async_call(DOMAIN, "richmat_classic", {
+                "device_id": device, "operation": "aroma", "aroma_times": (44, 10, 1),
+            }, blocking=True)
+            await hass.services.async_call(DOMAIN, "richmat_classic", {
+                "device_id": device, "operation": "lamp_timeout", "seconds": 300,
+            }, blocking=True)
+            await hass.services.async_call(DOMAIN, "richmat_classic", {
+                "device_id": device, "operation": "rgb", "rgb_color": (0x12, 0x34, 0x56),
+            }, blocking=True)
+        assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == [
+            "6e05a00013", "6e060545be", "6e1a000088", "6e1b002cb5", "6e1c000a94",
+            "6e1d00018c", "6e0a000179", "6e0b012ca6", "6e0cff128b6e0d345605",
+        ]
+    finally:
+        assert await hass.config_entries.async_unload(target.entry.entry_id)
+
+
+async def test_invalid_lamp_reply_cannot_admit_rgb():
+    client = client_for(route(2))
+    controller, session = controller_for(client)
+    await controller.async_on_connect(session)
+    receive = client.start_notify.call_args.args[1]
+
+    async def write(char, _data, **_kwargs):
+        receive(char, bytearray.fromhex("6e0e00017e"))
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock(), pytest.raises(ServiceValidationError):
+        await controller.async_execute_richmat_classic_request(Request("rgb", color=(1, 2, 3)))
+    assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == ["6e0a000179"]

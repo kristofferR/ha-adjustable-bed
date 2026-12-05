@@ -7,6 +7,7 @@ from typing import Final
 from ..codec import richmat as codec
 from ..const import BED_TYPE_RICHMAT_CLASSIC_APPS
 from ..execution import STREAM_HOLD
+from . import svenson_catalog as catalog
 from .richmat import CLASSIC_TRANSPORTS, Button, RichmatProfile
 
 APP: Final = "svenson"
@@ -55,12 +56,13 @@ def is_route(bed_type: str | None, variant: str | None) -> bool:
 
 
 type Axis = tuple[str, int, int]
-type Preset = tuple[int, int]
+type Preset = tuple[int, int | None]
 type MassageControl = tuple[str, str, int]
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
 class Layout:
+    back: tuple[int, int] | None = (0x24, 0x25)
     axes: tuple[Axis, ...] = ()
     flat: int | None = None
     light: bool = False
@@ -77,28 +79,37 @@ class Layout:
     massage: tuple[MassageControl, ...] = ()
     massage_power: tuple[int, int] | None = None
     timers: bool = False
+    timer_codes: tuple[tuple[int, int], ...] = ()
+    immediate_saves: tuple[int, ...] = ()
     raw_overrides: tuple[tuple[int, int], ...] = ()
     modes: int = 1
 
     @property
     def motors(self) -> tuple[Axis, ...]:
-        return (("back", 0x24, 0x25), *self.axes)
+        return self.axes if self.back is None else (("back", *self.back), *self.axes)
 
     def profile(self) -> RichmatProfile:
         axes = {key: (up, down) for key, up, down in self.motors}
-        codes: dict[Button, int] = {"head_up": 0x24, "head_down": 0x25}
+        codes: dict[Button, int] = {}
+        if self.back is not None:
+            codes["head_up"], codes["head_down"] = self.back
         if "legs" in axes:
             codes["feet_up"], codes["feet_down"] = axes["legs"]
+        if "head_feet" in axes:
+            codes["head_feet_up"], codes["head_feet_down"] = axes["head_feet"]
         if self.flat is not None:
             codes["flat"] = self.flat
         if self.light:
             codes["light_toggle"] = LIGHT_TOGGLE
-        if self.zero_g:
-            codes["zero_g"], codes["save_zero_g"] = self.zero_g
-        if self.anti_snore:
-            codes["anti_snore"], codes["save_anti_snore"] = self.anti_snore
-        if self.lounge:
-            codes["lounge"], codes["save_lounge"] = self.lounge
+        for preset, recall, save in (
+            (self.zero_g, "zero_g", "save_zero_g"),
+            (self.anti_snore, "anti_snore", "save_anti_snore"),
+            (self.lounge, "lounge", "save_lounge"),
+        ):
+            if preset is not None:
+                codes[recall] = preset[0]
+                if preset[1] is not None:
+                    codes[save] = preset[1]
         if self.tv:
             codes["tv"] = self.tv[0]
         return RichmatProfile(
@@ -146,7 +157,7 @@ RESET_LAYOUTS: Final = frozenset({"B9TT", "D7RM", "I4RM", "I5RM", "ZRI0", "DHRM"
 # Layout-specific exceptions matter. BNRM's Flat-labelled button carries 2F,
 # WPRM's three preset labels repurpose the M1/M2/TV pairs, and GGRM reverses
 # the third motor's artwork identifiers and binds its Off-looking control to the timer.
-LAYOUTS: Final[Mapping[str, Layout]] = {
+HAND_TUNED_LAYOUTS: Final[Mapping[str, Layout]] = {
     "6BRM": Layout(axes=(_LEGS, _BOTH), raw_overrides=_LEGACY),
     "A0RM": Layout(
         axes=(_LEGS, _THIRD),
@@ -442,20 +453,74 @@ LAYOUTS: Final[Mapping[str, Layout]] = {
         timers=True,
     ),
 }
-SCAN_PREFIXES: Final = (*ALIASES, *PICKERS, *LAYOUTS, "209A05", "COOL TOUCH", "QRRM")
+
+
+def _catalog_layout(code: str) -> Layout:
+    motors, flat, presets, light, massage_codes, timers, repeat, saves_now, raw = (
+        catalog.PANELS[catalog.LAYOUT_PANEL[code]]
+    )
+    zero_g, anti_snore, lounge, tv, *memory = presets
+    return Layout(
+        back=next(((up, down) for axis, up, down in motors if axis == "back"), None),
+        axes=tuple(axis for axis in motors if axis[0] != "back"),
+        flat=flat,
+        zero_g=zero_g,
+        anti_snore=anti_snore,
+        lounge=lounge,
+        tv=tv,
+        memory=tuple(memory),
+        light=light,
+        massage=tuple(catalog.MASSAGE_CONTROLS[key] for key in massage_codes),
+        timer_codes=timers,
+        held_recall=repeat,
+        immediate_saves=saves_now,
+        raw_overrides=raw,
+        modes=catalog.NUMBERED_MODES.get(code, 1),
+    )
+
+
+LAYOUTS: Final[Mapping[str, Layout]] = {
+    code: HAND_TUNED_LAYOUTS.get(code) or _catalog_layout(code)
+    for code in sorted(catalog.LAYOUT_PANEL)
+}
+# Shared classic services already discover the other handset prefixes. Keep the
+# distinct name hints for the previous routes and for the named aliases.
+SCAN_PREFIXES: Final = (*ALIASES, *PICKERS, *HAND_TUNED_LAYOUTS, "209A05", "COOL TOUCH", "QRRM")
+ALARM_LAYOUTS: Final = catalog.ALARM_LAYOUTS
+DIRECT_ALARM_LAYOUTS: Final = frozenset({"BCRM", "O0RM", "OTRM", "P1RM"})
+ALARM_OPERANDS: Final = catalog.ALARM_OPERANDS
+ALARM_COMBINATIONS: Final = {
+    0x58: (0x77, 0x7A, 0x7D),
+    0x46: (0x78, 0x7B, 0x7E),
+    0x45: (0x79, 0x7C, 0x7F),
+    0x59: (0xAC, 0xAD, 0xAE),
+    0x2E: (0x81, 0x82, 0x83),
+    0x2F: (0xA6, 0xA7, 0xA8),
+    0x30: (0xA9, 0xAA, 0xAB),
+}
+
+
+def supports_reset(layout: str) -> bool:
+    if layout in HAND_TUNED_LAYOUTS:
+        return layout in RESET_LAYOUTS
+    return layout in catalog.RESET_LAYOUTS
 
 
 def layouts_for_name(name: str | None) -> tuple[str, ...]:
     """Return supported final choices after the ordinary app's scan gate."""
     upper = (name or "").upper()
-    if len(upper.strip()) < 4 or not upper.startswith(SCAN_PREFIXES):
+    if len(upper.strip()) < 4:
         return ()
-    if upper.startswith(("209A05", "COOL TOUCH", "QRRM")):
-        return tuple(LAYOUTS)
+    code = upper[:4]
+    if code not in LAYOUTS and code not in PICKERS and not upper.startswith(SCAN_PREFIXES):
+        return ()
     for width in range(9, 3, -1):
         if layout := ALIASES.get(upper[:width]):
             return (layout,)
-    code = upper[:4]
+    if "209A05" in upper or upper.startswith(("COOL TOUCH", "QRRM")):
+        return tuple(LAYOUTS)
+    if code == "OTRM":
+        return ("OTRM", "O0RM")
     return PICKERS.get(code, (code,) if code in LAYOUTS else ())
 
 

@@ -18820,6 +18820,15 @@
     "svenson_gatt": {
       "message": "The receiver is missing the matching command and notification characteristics for SVEN & SON 2.0.1."
     },
+    "svenson_accessory": {
+      "message": "The bed did not report support for this setting on the current Bluetooth connection."
+    },
+    "svenson_alarm": {
+      "message": "Choose an alarm preset and massage combination offered by this layout."
+    },
+    "svenson_settings": {
+      "message": "Choose an available lamp or aroma setting and provide all its values."
+    },
     "sven_gatt": {
       "message": "No writable bed characteristic was found. Check that this is the correct Bluetooth device."
     },

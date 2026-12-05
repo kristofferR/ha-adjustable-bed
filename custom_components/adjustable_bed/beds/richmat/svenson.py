@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING
 
+from homeassistant.util import dt as dt_util
+
+from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CardRole, memory_card, motor_card
 from ...codec import richmat as codec
-from ...command_scheduler import current_command_context
+from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
@@ -24,6 +28,10 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
+from ..richmat_classic import protocol as settings
+from ..richmat_classic.receive import MalformedFrame, ReceiveState
+from ..richmat_classic.requests import BEFORE_SETTINGS_WRITE, Request
+from ..richmat_classic.resource_protocol import alarm_action
 from ..richmat_classic.transport import ROUTES
 from .fixed import FixedRichmatAppController, _Link
 
@@ -39,6 +47,12 @@ if TYPE_CHECKING:
 _MASSAGE_ON = StateKey[bool | None]("svenson_massage_on")
 _REMOTE_MODE = StateKey[str | None]("svenson_mode")
 _COMBINED_RAISE = "svenson_combined_raise"
+_ACCESSORY_QUERIES = {
+    "alarm": settings.ALARM_QUERY,
+    "light": settings.LAMP_QUERY,
+    "aroma": settings.AROMA_QUERY,
+}
+_SETTINGS_ACCESSORY = {"rgb": "light", "lamp_timeout": "light", "aroma": "aroma"}
 
 
 def select_link(client: BleakClient, address: str) -> _Link:
@@ -76,6 +90,9 @@ class SvenSonController(FixedRichmatAppController):
         self._device_name = device_name
         self._raw_overrides = dict(self.panel.raw_overrides)
         self._mode = 0
+        self._receive = ReceiveState()
+        self._accessories = {name: asyncio.Event() for name in _ACCESSORY_QUERIES}
+        self._lamp_on: bool | None = None
 
     @property
     def persisted_app_state_key(self) -> str:
@@ -128,10 +145,145 @@ class SvenSonController(FixedRichmatAppController):
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
+        self._receive = ReceiveState()
+        for event in self._accessories.values():
+            event.clear()
+        self._lamp_on = None
         if self.panel.modes > 1:
             self.forward_controller_state_update(_REMOTE_MODE, None)
         if self.supports_synchro:
             self.forward_controller_state_update(SYNCHRO_MODE, None)
+
+    def _receive_notification(self, sender: str, data: bytes) -> None:
+        super()._receive_notification(sender, data)
+        receiver = self._receive
+        try:
+            receiver.feed(data, app=p.APP, layout=self.layout, desk_bound=False, table_controls_bound=False)
+        except MalformedFrame:
+            receiver.buffer = "6e" if data.endswith(b"\x6e") else ""
+            return
+        if receiver.alarm_capable:
+            self._accessories["alarm"].set()
+        if receiver.light_capable:
+            self._accessories["light"].set()
+        if receiver.aroma_capable:
+            self._accessories["aroma"].set()
+        if receiver.value_event in ("6e0e00017d", "6e0e00037f"):
+            self._lamp_on = receiver.value_event == "6e0e00037f"
+
+    async def _require_accessory(self, link: _Link, name: str) -> None:
+        ready = self._accessories[name]
+        if not ready.is_set():
+            cancel = self._coordinator.cancel_command
+            await self._write_on(link, _ACCESSORY_QUERIES[name], cancel, track_command_write=False)
+            try:
+                async with asyncio.timeout(settings.QUERY_SPACING_MS / 1000):
+                    await cancellable(ready.wait(), cancel)
+            except TimeoutError as err:
+                raise invalid("svenson_accessory") from err
+        self._current_link(link)
+
+    async def _write_settings(
+        self, link: _Link, frames: tuple[bytes, ...], spacing_ms: int
+    ) -> None:
+        cancel = self._coordinator.cancel_command
+        before = BEFORE_SETTINGS_WRITE.get()
+        alarm_admission = ALARM_WRITE_ADMISSION.get()
+
+        def admit() -> None:
+            if before is not None:
+                before()
+            if alarm_admission is not None:
+                alarm_admission()
+
+        for index, frame in enumerate(frames):
+            if index:
+                try:
+                    await cancellable(asyncio.sleep(spacing_ms / 1000), cancel)
+                except asyncio.CancelledError:
+                    note_frame_skipped()
+                    raise
+            await self._write_on(link, frame, cancel, before_write=admit)
+
+    @property
+    def settings_transport(self) -> _Link | None:
+        try:
+            return self._current_link()
+        except BedNotConnectedError:
+            return None
+
+    def settings_session(self, request: Request) -> _Link:
+        link = self._current_link()
+        name = _SETTINGS_ACCESSORY.get(request.operation)
+        if name is not None and not self._accessories[name].is_set():
+            raise invalid("svenson_accessory")
+        return link
+
+    def _accessory_frames(self, request: Request) -> tuple[bytes, ...]:
+        if request.operation == "query":
+            queries = (settings.ALARM_QUERY,) if self.layout in p.ALARM_LAYOUTS else ()
+            return (*queries, settings.LAMP_QUERY, settings.AROMA_QUERY)
+        if request.operation == "rgb" and request.color is not None:
+            return (codec.rgb(*request.color),)
+        if request.operation == "lamp_timeout" and request.seconds is not None and 0 <= request.seconds <= 300:
+            return (codec.light_timer(request.seconds >> 8, request.seconds & 0xFF),)
+        if request.operation == "aroma":
+            return tuple(settings.aroma_settings(request.aroma_values))
+        raise invalid("svenson_settings")
+
+    def validate_richmat_classic_request(self, request: Request) -> None:
+        try:
+            self._accessory_frames(request)
+        except ValueError as err:
+            raise invalid("svenson_settings") from err
+
+    async def async_prepare_settings(self, request: Request) -> _Link:
+        link = self._current_link()
+        if (name := _SETTINGS_ACCESSORY.get(request.operation)) is not None:
+            await self._require_accessory(link, name)
+        return self.settings_session(request)
+
+    async def async_execute_richmat_classic_request(self, request: Request) -> None:
+        self.validate_richmat_classic_request(request)
+        link = await self.async_prepare_settings(request)
+        spacing = settings.QUERY_SPACING_MS if request.operation == "query" else settings.SETTINGS_SPACING_MS
+        await self._write_settings(link, self._accessory_frames(request), spacing)
+
+    def _alarm_actions(self) -> dict[str, int]:
+        return {f"{code:02x}": code for code in p.ALARM_OPERANDS.get(self.layout, ())}
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        capability = settings.alarm_capability(self._alarm_actions())
+        if capability is not None and self.layout not in p.DIRECT_ALARM_LAYOUTS:
+            return replace(capability, live_check=True)
+        return capability
+
+    def _alarm_operand(self, request: AlarmRequest) -> int:
+        if not request.enabled:
+            return 0
+        available = self._alarm_actions()
+        try:
+            choices = settings.alarm_choices(available, request)
+            return alarm_action(available, choices, combinations=p.ALARM_COMBINATIONS)
+        except (KeyError, ValueError) as err:
+            raise invalid("svenson_alarm") from err
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        self._alarm_operand(alarm)
+
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        if self.layout not in p.DIRECT_ALARM_LAYOUTS:
+            await self._require_accessory(self._current_link(), "alarm")
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        link = self._current_link()
+        operand = self._alarm_operand(alarm)
+        await self.check_alarm(alarm)
+        now = dt_util.now()
+        time = alarm.hour * 60 + alarm.minute if alarm.time_provided else None
+        minutes = settings.alarm_delay(now.hour * 60 + now.minute, time) if alarm.enabled else 0
+        await self._write_settings(link, settings.alarm(minutes, operand), settings.ALARM_SPACING_MS)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -162,6 +314,10 @@ class SvenSonController(FixedRichmatAppController):
         return {
             "layout": self.layout,
             "transport": ("raw" if link.single else "framed") if link else None,
+            "alarm_capable": self._receive.alarm_capable,
+            "alarm_acknowledged": self._receive.alarm_enabled,
+            "lamp_on": self._lamp_on,
+            "aroma_capable": self._receive.aroma_capable,
         }
 
     @property
@@ -178,6 +334,10 @@ class SvenSonController(FixedRichmatAppController):
             self._device_name,
             raw=link is not None and link.single,
         )
+
+    @property
+    def supports_motor_control(self) -> bool:
+        return bool(self.panel.motors)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -220,7 +380,7 @@ class SvenSonController(FixedRichmatAppController):
         link = self._current_link()
         cancel = self._coordinator.cancel_command
         context = current_command_context()
-        if long_press or (save and not self.panel.separate_save):
+        if long_press or (save and not self.panel.separate_save and code not in self.panel.immediate_saves):
             tick = self.motor_pulse_settings()[1]
             threshold = tick if self.panel.armed_save else p.SAVE_MS // tick * tick
             await cancellable(asyncio.sleep(threshold / 1000), cancel)
@@ -266,7 +426,7 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def supports_memory_programming(self) -> bool:
-        return self.supports_memory_presets
+        return any(pair is not None and pair[1] is not None for pair in self.panel.memory)
 
     @property
     def memory_programming_requires_confirmation(self) -> bool:
@@ -281,11 +441,13 @@ class SvenSonController(FixedRichmatAppController):
         return self._memory_pair(memory_num) is not None
 
     def is_memory_slot_programmable(self, memory_num: int) -> bool:
-        return self.is_memory_slot_recallable(memory_num)
+        return (pair := self._memory_pair(memory_num)) is not None and pair[1] is not None
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
-        return frozenset(slot for slot, pair in enumerate(self.panel.memory, 1) if pair is not None)
+        return frozenset(
+            slot for slot, pair in enumerate(self.panel.memory, 1) if pair is not None and pair[1] is not None
+        )
 
     async def preset_memory(self, memory_num: int) -> None:
         if (pair := self._memory_pair(memory_num)) is None:
@@ -296,7 +458,7 @@ class SvenSonController(FixedRichmatAppController):
         raise invalid("button_confirmation_required")
 
     async def program_memory_confirmed(self, memory_num: int) -> None:
-        if (pair := self._memory_pair(memory_num)) is None:
+        if (pair := self._memory_pair(memory_num)) is None or pair[1] is None:
             raise self.not_supported(f"Memory {memory_num}")
         await self._tap(pair[1], save=True)
 
@@ -353,7 +515,7 @@ class SvenSonController(FixedRichmatAppController):
     def _massage_timers(self) -> dict[int, int]:
         if self.layout == "APRM":
             return p.APRM_MASSAGE_TIMERS
-        return p.MASSAGE_TIMERS if self.panel.timers else {}
+        return p.MASSAGE_TIMERS if self.panel.timers else dict(self.panel.timer_codes)
 
     @property
     def massage_timer_options(self) -> list[int]:
@@ -438,9 +600,9 @@ class SvenSonController(FixedRichmatAppController):
                 ("tv", "TV", self.panel.tv),
                 ("lounge", "lounge", self.panel.lounge),
             )
-            if preset is not None
+            if preset is not None and preset[1] is not None
         ]
-        if self.layout in p.RESET_LAYOUTS:
+        if p.supports_reset(self.layout):
             reset = catalog_button(
                 "svenson_reset", "Reset bed settings", partial(self._button, code=0x62),
                 requires_confirmation=True, enforce_confirmation=True,
@@ -478,7 +640,7 @@ class SvenSonController(FixedRichmatAppController):
                 card=memory_card(slot, save=True),
             )
             for slot, pair in enumerate(self.panel.memory, 1)
-            if pair is not None
+            if pair is not None and pair[1] is not None
         )
         if (code := self.panel.combined_raise) is not None:
             buttons.append(
@@ -500,4 +662,15 @@ class SvenSonController(FixedRichmatAppController):
                 kind=Kind.MASSAGE,
             ):
                 buttons.append(spec)
+        if self.layout in ("DYRM", "OURM"):
+            for key, label, code in (
+                ("opposed_raise_head", "Raise head and lower legs", 0x21),
+                ("opposed_raise_legs", "Raise legs and lower head", 0x22),
+            ):
+                spec = catalog_button(
+                    f"svenson_{key}", label, partial(self._button, code=code),
+                    kind=Kind.EXTRA,
+                )
+                assert spec is not None
+                buttons.append(replace(spec, invalidates_position=True))
         return tuple(buttons)
