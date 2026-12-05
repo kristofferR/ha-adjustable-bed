@@ -3867,6 +3867,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
         title=lambda _data: "Sophie",
     ),
+    "solace:sleep_sophie": SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_PROTOCOL_VARIANT: "sleep_sophie"},
+        questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
+        title=lambda _data: "Sleep Sophie",
+    ),
     "dorsal": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
               CONF_MOTOR_PULSE_DELAY_MS: 100},

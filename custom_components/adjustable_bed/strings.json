@@ -5302,6 +5302,9 @@
       "sophie_program_anti_snore": {
         "name": "Save or clear anti-snore position"
       },
+      "sleep_sophie_refresh": {
+        "name": "Refresh bed status"
+      },
       "flexirest_program_tv": {
         "name": "Save or clear TV position"
       },
@@ -19199,6 +19202,7 @@
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls",
         "sophie": "Sophie app",
+        "sleep_sophie": "Sleep Sophie app",
         "flexirest": "Sealy FlexiRest app"
       }
     },

@@ -2296,11 +2296,13 @@ NAME_RULE_VARIANTS_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
 }
 SOLACE_VARIANT_FLEXIREST: Final = "flexirest"
 SOLACE_VARIANT_SOPHIE: Final = "sophie"
+SOLACE_VARIANT_SLEEP_SOPHIE: Final = "sleep_sophie"
 SOLACE_VARIANT_WOOSA: Final = "woosa"
 SOLACE_VARIANTS: Final = {
     VARIANT_AUTO: AUTOMATIC_LABEL,
     SOLACE_VARIANT_WOOSA: "Woosa Sleep app",
     SOLACE_VARIANT_SOPHIE: "Sophie app",
+    SOLACE_VARIANT_SLEEP_SOPHIE: "Sleep Sophie app",
     SOLACE_VARIANT_FLEXIREST: "Sealy FlexiRest app",
 }
 # The multi-service profile is stored as ``auto``, as v4.0.2 entries hold it.

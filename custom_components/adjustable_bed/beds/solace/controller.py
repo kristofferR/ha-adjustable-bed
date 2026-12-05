@@ -18,7 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import ff_frame as codec
-from ...const import SOLACE_CHAR_UUID, SOLACE_VARIANT_WOOSA
+from ...const import SOLACE_CHAR_UUID, SOLACE_VARIANT_SLEEP_SOPHIE, SOLACE_VARIANT_WOOSA
 from ...controller_state import StateKey, StateUpdate
 from ...profiles.ff_frame import (
     SolaceCommands,
@@ -901,6 +901,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
         from .flexirest import FlexirestController
 
         return FlexirestController(ctx.coordinator)
+    if ctx.variant == SOLACE_VARIANT_SLEEP_SOPHIE:
+        await ctx.preload("solace.sleep_sophie")
+        from .sleep_sophie import SleepSophieController
+
+        return SleepSophieController(ctx.coordinator)
     if ctx.variant == "sophie":
         await ctx.preload("solace.sophie")
         from .sophie import SophieController
