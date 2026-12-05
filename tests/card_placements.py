@@ -231,6 +231,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.dreamsense.likimio import LikimioController
     from custom_components.adjustable_bed.beds.dreamsense.muuegm import MuuegmController
     from custom_components.adjustable_bed.beds.ergobq.controller import ErgoBQController
+    from custom_components.adjustable_bed.beds.fsm_relax.caresse import CaresseController
+    from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxSetup
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
     from custom_components.adjustable_bed.beds.langjue import LangjueController
     from custom_components.adjustable_bed.beds.moteck_tba3 import MoteckTba3Controller
@@ -312,6 +314,15 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
 
     dorsal_catalog_covered = False
     for controller in controllers:
+        if isinstance(controller, CaresseController):
+            for keys in (2, 4, 6, 8):
+                capabilities = bytes((2, keys, 1, 0, 8))
+                yield variant(controller, _capabilities=capabilities, setup=FsmRelaxSetup("chair"))
+                for flags in range(4):
+                    yield variant(
+                        controller, _capabilities=capabilities,
+                        setup=FsmRelaxSetup("bed", bool(flags & 1), bool(flags & 2)),
+                    )
         if isinstance(controller, MoteckTba3Controller):
             yield variant(controller, _layout=moteck_tba3.LAYOUTS["4"])
         if isinstance(controller, NativeController):

@@ -39,6 +39,7 @@ from .state import (
 )
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
@@ -83,7 +84,10 @@ def _action(opcode: int) -> Callable[[BedController], Coroutine[Any, Any, None]]
 
 
 class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
-    """Separate app semantics, with opaque signed memories and bounded sessions."""
+    """Shared Limoss keyboard session with opaque signed memories."""
+
+    profile: LimossProfile = FSM_RELAX
+    _release_after_empty_hold = True
 
     def __init__(
         self,
@@ -94,13 +98,12 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
         names: tuple[str, ...] | None = None,
     ) -> None:
         super().__init__(coordinator)
-        self.profile = FSM_RELAX
         self.setup = setup or FsmRelaxSetup()
         self.session = session
         self.names = names or validate_names([""] * 8)
         self._write_lock = asyncio.Lock()
         self._memory_lock = session.memory_lock
-        self._parser = codec.StreamParser(verify=True)
+        self._parser = codec.StreamParser(verify=self.profile.verify_notifications)
         self._generation = 0
         self._subscribed = False
         self._quarantined = False
@@ -145,7 +148,7 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
         capabilities = self._coordinator.entry.data.get("capabilities")
         if not isinstance(capabilities, Mapping):
             return None
-        return validate_capability_body(capabilities.get("fsm_relax"))
+        return validate_capability_body(capabilities.get(self.profile.key))
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -223,9 +226,13 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
         )
         return tuple(op for op in self.profile.layouts[layout] if op is not None)
 
+    @staticmethod
+    def _control_key(opcode: int) -> str:
+        return f"command_{opcode:02x}"
+
     @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(f"command_{op:02x}" for op in self.action_opcodes)
+        return tuple(self._control_key(op) for op in self.action_opcodes)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -316,6 +323,9 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
         event = cancel_event if cancel_event is not None else self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         start = loop.time()
+        client, generation = self.client, self._generation
+        if client is None or not client.is_connected:
+            raise ConnectionError("Limoss keyboard disconnected")
         for index in range(repeat_count):
             if event.is_set():
                 note_frame_skipped()
@@ -325,18 +335,27 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
                 note_frame_skipped()
                 return
             async with self._write_lock:
-                role = self._role()
-                packet = codec.frame(command, self._counter)
-                self._counter = (self._counter + 1) & 255
-                client = self.client
-                if client is None:
-                    raise ConnectionError("FSM Relax disconnected")
-                self._record_command_trace(
-                    LIMOSS_CHAR_UUID, packet, response=False, characteristic=role
-                )
-                # Source forces no-response; properties are not a protocol gate.
-                await client.write_gatt_char(role, packet, response=False)
-                note_frame_written(event)
+                if self.client is not client or self._generation != generation:
+                    raise ConnectionError("Limoss keyboard connection changed")
+                if event.is_set():
+                    note_frame_skipped()
+                    return
+                await self._write_frame(client, self._role(), command, event)
+
+    def _encode(self, command: bytes) -> bytes:
+        packet = codec.frame(command, self._counter)
+        self._counter = (self._counter + 1) & 255
+        return packet
+
+    async def _write_frame(
+        self, client: BleakClient, role: BleakGATTCharacteristic, command: bytes,
+        event: asyncio.Event,
+    ) -> None:
+        packet = self._encode(command)
+        self._record_command_trace(LIMOSS_CHAR_UUID, packet, response=False, characteristic=role)
+        # The FSM app forces no-response; properties are not a protocol gate.
+        await client.write_gatt_char(role, packet, response=False)
+        note_frame_written(event)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         if self._subscribed:
@@ -478,7 +497,7 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
             body = await self._query(codec.query(codec.QUERY_CAPABILITIES))
         if len(body) != 5 or body[0] != 2:
             raise ValueError("Invalid capability record")
-        self._coordinator.remember_fsm_relax_capabilities(body)
+        self._remember_capabilities(body)
         loaded = self._coordinator.hass.config_entries.async_get_entry(
             self._coordinator.entry.entry_id
         )
@@ -495,6 +514,9 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
                 "fsm_relax_optional_information",
             )
 
+    def _remember_capabilities(self, body: bytes) -> None:
+        self._coordinator.remember_fsm_relax_capabilities(body)
+
     async def _optional_information(self) -> None:
         try:
             for opcode in (codec.QUERY_HARDWARE, codec.QUERY_SOFTWARE):
@@ -507,8 +529,11 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
     def _default_hold_ms(self) -> int:
         return max(1, self._coordinator.motor_pulse_count) * self._tick_ms
 
-    async def _cleanup(self, burst: Burst) -> None:
+    async def _cleanup(
+        self, burst: Burst, *, expected_link: tuple[BleakClient | None, int] | None = None,
+    ) -> None:
         body = codec.release(burst.opcode, self.setup.reversals)
+        client, generation = expected_link or (self.client, self._generation)
 
         async def release() -> None:
             loop = asyncio.get_running_loop()
@@ -519,6 +544,8 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
                 await asyncio.sleep(
                     max(0, started + (index + 1) * self._tick_ms / 1000 - loop.time())
                 )
+                if self.client is not client or self._generation != generation:
+                    raise ConnectionError("Limoss keyboard connection changed before release")
                 try:
                     await self.write_command(body, cancel_event=event)
                 except Exception as error:
@@ -544,21 +571,27 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
             raise ValueError("Action is not present in the selected FSM Relax table")
         if type(duration_ms) is not int or not 1 <= duration_ms <= 120000:
             raise ValueError("Hold must be 1..120000 ms")
-        opcode = int(control.removeprefix("command_"), 16)
+        opcode = next(op for op in self.action_opcodes if self._control_key(op) == control)
         event = self._coordinator.cancel_command
         loop = asyncio.get_running_loop()
         start = loop.time()
         index = 1
         tick = self._tick_ms
+        link = (self.client, self._generation)
+        attempted = False
         try:
             while index * tick <= duration_ms:
                 await asyncio.sleep(max(0, start + index * tick / 1000 - loop.time()))
                 if event.is_set():
                     break
+                if link != (self.client, self._generation):
+                    raise ConnectionError("Limoss keyboard connection changed during hold")
+                attempted = True
                 await self.write_command(codec.flagged(opcode, self.setup.reversals))
                 index += 1
         finally:
-            await self._cleanup(self.profile.stop)
+            if attempted or self._release_after_empty_hold:
+                await self._cleanup(self.profile.stop, expected_link=link)
 
     async def stop_all(self) -> None:
         await self._cleanup(self.profile.stop)
@@ -632,6 +665,7 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
             loop = asyncio.get_running_loop()
             start = loop.time()
             event = self._coordinator.cancel_command
+            link = (self.client, self._generation)
             try:
                 tick = 1
                 for index in range(self.key_count // 2):
@@ -643,6 +677,8 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
                     if event.is_set():
                         self._quarantine()
                         break
+                    if link != (self.client, self._generation):
+                        raise ConnectionError("Limoss keyboard connection changed during recall")
                     await self.write_command(codec.set_position(index + 1, positions[index]))
                     tick += 1
                 if not event.is_set():
@@ -659,7 +695,7 @@ class FsmRelaxController(ProfileExecution[LimossProfile], BedController):
             finally:
                 assert self.profile.recall_release is not None
                 try:
-                    await self._cleanup(self.profile.recall_release)
+                    await self._cleanup(self.profile.recall_release, expected_link=link)
                 except BaseException:
                     self._quarantine()
                     raise

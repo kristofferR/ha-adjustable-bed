@@ -58,11 +58,18 @@ async def test_sequential_pair_offline_memory_buttons_keep_each_sides_eight_name
         assert entity._attr_name == (f"Save {expected}" if description.is_program_button else expected)
 
 
+@pytest.mark.parametrize(
+    ("bed_type", "error_key", "detail"),
+    (
+        (const.BED_TYPE_FSM_RELAX, "fsm_relax_invalid", "each of the eight memories"),
+        (const.BED_TYPE_CARESSE_LIMOSS, "caresse_limoss_invalid", "all eight memory name fields"),
+    ),
+)
 async def test_public_options_invalid_names_has_renderable_explanatory_translation(
-    hass: HomeAssistant, enable_custom_integrations: None,
+    hass: HomeAssistant, enable_custom_integrations: None, bed_type: str, error_key: str, detail: str,
 ) -> None:
     entry = MockConfigEntry(domain=const.DOMAIN, data={
-        CONF_ADDRESS: "AA:BB:CC:DD:EE:FF", const.CONF_BED_TYPE: const.BED_TYPE_FSM_RELAX,
+        CONF_ADDRESS: "AA:BB:CC:DD:EE:FF", const.CONF_BED_TYPE: bed_type,
         const.CONF_FSM_RELAX_MEMORY_NAMES: ["Sleep"] + [""] * 7,
     })
     entry.add_to_hass(hass)
@@ -71,12 +78,13 @@ async def test_public_options_invalid_names_has_renderable_explanatory_translati
         menu["flow_id"], {"next_step_id": "settings"},
     )
     result = await hass.config_entries.options.async_configure(
-        shown["flow_id"], {const.CONF_FSM_RELAX_MEMORY_NAMES: [""] * 7},
+        shown["flow_id"],
+        {const.CONF_PRODUCT_TYPE: "chair", const.CONF_FSM_RELAX_MEMORY_NAMES: [""] * 7},
     )
-    assert result["errors"] == {"base": "fsm_relax_invalid"}
+    assert result["errors"] == {"base": error_key}
     translations = await async_get_translations(hass, "en", "options", {const.DOMAIN})
-    message = translations[f"component.{const.DOMAIN}.options.error.fsm_relax_invalid"]
-    assert "each of the eight memories" in message
+    message = translations[f"component.{const.DOMAIN}.options.error.{error_key}"]
+    assert detail in message
     assert entry.data[const.CONF_FSM_RELAX_MEMORY_NAMES] == ["Sleep"] + [""] * 7
     hass.config_entries.options.async_abort(result["flow_id"])
 

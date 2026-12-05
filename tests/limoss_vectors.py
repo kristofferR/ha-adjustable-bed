@@ -9,7 +9,14 @@ fields (reversal flags, positions) at zero: the report's command table for the
 apps, and every body the pre-v5 controller sent for the legacy route.
 """
 
+import json
+from pathlib import Path
+
+CARESSE_VECTORS = json.loads((Path(__file__).parent / "fixtures/limoss-caresse-vectors.json").read_text())
+
+
 WIRE_FRAMES: dict[str, tuple[tuple[str, int, str], ...]] = {
+    "caresse_limoss": tuple((body, counter, frame) for _, body, counter, frame in CARESSE_VECTORS),
     # pre-v5 LimossController
     "legacy": (
         ("1200000000", 0, "dd87610d9cee77514c70"),
@@ -110,6 +117,12 @@ WIRE_FRAMES: dict[str, tuple[tuple[str, int, str], ...]] = {
 }
 
 FROZEN_BODIES: dict[str, frozenset[str]] = {
+    "caresse_limoss": frozenset(
+        hex_body[:2] + "00000000" if hex_body[:2] in {"05", "11", "21", "31", "41", "80"} else hex_body
+        for name, body, _, _ in CARESSE_VECTORS
+        if name.startswith("V-tx")
+        for hex_body in (bytes.fromhex(body).hex(),)
+    ),
     "legacy": frozenset(
         {
             "0200000003",
