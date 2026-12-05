@@ -43,6 +43,7 @@ from tests.test_config_flow import _advance_progress, _fresh_gate
 from tests.test_dynasty_base_a import ADDRESS, gatt, written
 from tests.test_langjue import register_bed_device
 
+STARTUP_CLOCK_DELAY_S = app.CLOCK_STARTUP_DELAY_S
 BED_TYPE = const.BED_TYPE_TEMPUR_CHINA
 CONFIRMED_ADDRESS = const.CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS
 OTHER_ADDRESS = "AA:BB:CC:DD:EE:01"
@@ -57,6 +58,7 @@ BUTTONS = {
     "preset_zero_g": bytes.fromhex("e5 fe 16 00 10 00 00 f6"),
     "preset_tv": bytes.fromhex("e5 fe 16 00 40 00 00 c6"),
     "preset_spa": bytes.fromhex("e5 fe 16 00 00 00 40 c6"),
+    "preset_anti_snore": bytes.fromhex("e5 fe 16 00 80 00 00 86"),
     "head_massage": bytes.fromhex("e5 fe 16 00 08 00 00 fe"),
     "foot_massage": bytes.fromhex("e5 fe 16 00 04 00 00 02"),
     "massage_timer": bytes.fromhex("e5 fe 16 00 02 00 00 04"),
@@ -70,9 +72,7 @@ CLOCKS = (
 )
 
 
-def test_advanced_vectors_share_codec_without_enabling_their_runtime_paths():
-    assert codec.frame(0x8000) == bytes.fromhex("e5 fe 16 00 80 00 00 86")
-    assert codec.frame(app.PRESETS["flat"][0]) == BUTTONS["preset_flat"]
+def test_alarm_table_vectors():
     # The four sealed alarm cases, after the app has translated and selected its records.
     rows = [
         ([], "ed 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8f"),
@@ -124,6 +124,7 @@ def _configure(client, *, properties=("write-without-response",), native=True):
 
 @pytest.fixture
 def tempur_entry(hass, monkeypatch, mock_coordinator_connected, mock_async_ble_device_from_address):
+    monkeypatch.setattr(app, "CLOCK_STARTUP_DELAY_S", 0)
     _advertise(monkeypatch)
     mock_async_ble_device_from_address.return_value.address = ADDRESS
     mock_async_ble_device_from_address.return_value.details = {"source": "hci0"}
@@ -198,7 +199,7 @@ async def test_reconfigure_probes_live_roles_without_writes(hass, enable_custom_
     mock_bleak_client.start_notify.assert_not_awaited()
 
 
-@pytest.mark.parametrize("defect", ["stale", "name", "peer", "route", "backend", "parent", "duplicate", "dual", "read"])
+@pytest.mark.parametrize("defect", ["stale", "name", "peer", "route", "backend", "parent", "duplicate", "read"])
 async def test_runtime_failure_sends_no_frame(runtime, monkeypatch, defect):
     target, client = runtime
     writer = _configure(client)
@@ -217,8 +218,6 @@ async def test_runtime_failure_sends_no_frame(runtime, monkeypatch, defect):
         client.services[0].uuid = "unrelated"
     elif defect == "duplicate":
         client.services[0].characteristics.append(writer)
-    elif defect == "dual":
-        writer.properties.append("write")
     else:
         writer.properties = ["read"]
     assert not await target.async_connect()
@@ -252,12 +251,16 @@ async def test_proxy_must_refresh_the_gatt_table(runtime, mock_establish_connect
     assert await target.async_connect() is fresh_table
     assert clear.await_args.kwargs["require_device_clear"] is True
     initial.write_gatt_char.assert_not_awaited()
-    refreshed.write_gatt_char.assert_not_awaited()
     if fresh_table:
+        assert refreshed.write_gatt_char.await_count == 1
+        assert refreshed.write_gatt_char.await_args.args[1].startswith(bytes.fromhex("e7 80 01"))
+        refreshed.write_gatt_char.reset_mock()
         assert mock_establish_connection.await_count == 2
         assert all(call.kwargs["use_services_cache"] is False for call in mock_establish_connection.await_args_list)
         await target.async_execute_controller_command(lambda ctrl: ctrl.preset_flat())
         refreshed.write_gatt_char.assert_awaited_once_with(writer, BUTTONS["preset_flat"], response=False)
+    else:
+        refreshed.write_gatt_char.assert_not_awaited()
 
 
 async def test_hold_skips_busy_refresh_before_neutral(runtime):
@@ -428,11 +431,14 @@ async def test_public_controls_emit_only_frozen_frames(runtime, hass, monkeypatc
     assert not _position_number_specs(target)
     assert not controller.supports_lights and not controller.supports_massage
     assert controller.alarm_capability is None
-    bus.call.assert_not_awaited()
+    assert bus.call.await_args.args[0].body[0].startswith(bytes.fromhex("e7 80 01"))
+    bus.call.reset_mock()
 
     device_id = register_bed_device(hass, target, ADDRESS)
     await async_register_services(hass)
     for spec in controller.controller_button_specs:
+        if spec.key not in BUTTONS:
+            continue
         entity = ControllerActionButton(target, spec)
         entity.hass = hass
         await entity.async_press()
@@ -472,6 +478,61 @@ async def test_public_controls_emit_only_frozen_frames(runtime, hass, monkeypatc
     client.read_gatt_char.assert_not_awaited()
 
 
+async def test_dual_properties_use_write_command_for_startup_clock(runtime, monkeypatch):
+    monkeypatch.setattr(app, "CLOCK_STARTUP_DELAY_S", STARTUP_CLOCK_DELAY_S)
+    target, client = runtime
+    _configure(client, properties=("write", "write-without-response"))
+    now, expected = CLOCKS[0]
+    monkeypatch.setattr(qualified.dt_util, "now", lambda: now)
+    bus = client._backend._bus
+    writes = []
+
+    async def record(message):
+        writes.append((asyncio.get_running_loop().time(), message.body[0], message.body[1]["type"].value))
+        return bus.call.return_value
+
+    bus.call.side_effect = record
+    with virtual_clock() as clock:
+        start = clock.time()
+        assert await target.async_connect()
+    assert [(payload, mode) for _, payload, mode in writes] == [(expected, "command")]
+    assert writes[0][0] - start == pytest.approx(0.3)
+    target._cancel_disconnect_timer()
+
+
+@pytest.mark.parametrize("cancel_repeat", [False, True])
+async def test_snore_restoration_repeats_flat_after_120_seconds(runtime, cancel_repeat):
+    target, client = runtime
+    _configure(client)
+    with virtual_clock() as clock:
+        assert await target.async_connect()
+        controller = target.controller
+        assert isinstance(controller, TempurChinaController)
+        restore = next(spec for spec in controller.controller_button_specs
+                       if spec.key == "tempur_china_restore_flat")
+        start = clock.time()
+        writes = []
+        bus = client._backend._bus
+
+        async def record(message):
+            writes.append((round(clock.time() - start), message.body[0]))
+            return bus.call.return_value
+
+        bus.call.side_effect = record
+
+        async def stop():
+            await asyncio.sleep(1)
+            await target.async_stop_command()
+
+        if cancel_repeat:
+            await asyncio.gather(target.async_execute_controller_command(restore.press_fn), stop())
+        else:
+            await target.async_execute_controller_command(restore.press_fn)
+    offsets = [0] if cancel_repeat else [0, 120]
+    assert writes == [(offset, BUTTONS["preset_flat"]) for offset in offsets]
+    target._cancel_disconnect_timer()
+
+
 @pytest.mark.parametrize("end", ["stop", "caller", "new_link"])
 async def test_release_settles_only_the_original_submitted_write(runtime, end):
     target, client = runtime
@@ -479,6 +540,7 @@ async def test_release_settles_only_the_original_submitted_write(runtime, end):
     # Setup normally clears the proxy GATT cache and reconnects before admitting it.
     target._async_refresh_proxy_gatt_client = AsyncMock()
     assert await target.async_connect()
+    client.write_gatt_char.reset_mock()
     submitted, finish = asyncio.Event(), asyncio.Event()
     replacement = Mock(is_connected=True, write_gatt_char=AsyncMock())
 

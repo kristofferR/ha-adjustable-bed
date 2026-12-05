@@ -3,15 +3,17 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
 from collections.abc import Callable
 from contextvars import ContextVar
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...codec import ergobq as codec
+from ...codec import ergobq_schedule as schedule_codec
 from ...command_scheduler import current_command_context
 from ...controller_state import StateKey
 from ...errors import invalid
@@ -50,6 +52,13 @@ PARTNER_BROADCAST: Final = StateKey[bool | None]("ergobq_partner_broadcast")
 LIGHT_MINUTES: Final = StateKey[int | None]("ergobq_light_minutes")
 LIGHT_REMAINING: Final = StateKey[int | None]("ergobq_light_remaining")
 DIY_REMAINING: Final = StateKey[int | None]("ergobq_diy_remaining")
+SCHEDULE_COUNT: Final = StateKey[int | None]("ergobq_schedule_count")
+SCHEDULES: Final = StateKey[list[dict[str, object]] | None]("ergobq_reported_schedules")
+DEVICE_INFO: Final = tuple(
+    StateKey[str | None](f"ergobq_{field}")
+    for field in ("product_id", "hardware_version", "firmware_version")
+)
+_WEEKDAYS: Final = ("sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday")
 MASSAGE_FIELDS: Final = {
     (zone, field): StateKey[int | None](f"ergobq_{zone}_{field}")
     for zone in ("head", "legs")
@@ -84,7 +93,8 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._massage_sync: bool | None = None
         self._sync_revision = 0
         self._private_write = ContextVar("ergobq_private_write", default=False)
-        self._metadata: dict[int, bytes] = {}
+        self._schedules: tuple[schedule_codec.Schedule, ...] | None = None
+        self._pending_schedules: Counter[int] = Counter()
         self._partner: bytes | None = None
         self._diy: tuple[int, tuple[codec.Segment, ...]] | None = None
 
@@ -319,7 +329,34 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         await self._send(self._live(), command, cancel_event or self._coordinator.cancel_command)
 
     async def publish(self, entries: tuple[codec.DP, ...]) -> None:
-        await self.write_command(codec.publish(entries))
+        packet = codec.publish(entries)
+        task = next((dp.value[0] for dp in entries if dp.id == 41 and dp.kind is codec.Kind.RAW
+                     and len(dp.value) >= 2), None)
+        if task is None:
+            await self.write_command(packet)
+            return
+
+        link = self._live()
+        registered = False
+
+        def submitted() -> None:
+            nonlocal registered
+            if not registered:
+                self._pending_schedules[task] += 1
+                registered = True
+
+        try:
+            await self._send(link, packet, self._coordinator.cancel_command, on_submit=submitted)
+        except BaseException:
+            if registered and self._link is link:
+                self._finish_schedule_write(task)
+            raise
+
+    def _finish_schedule_write(self, task: int) -> None:
+        if self._pending_schedules[task] > 1:
+            self._pending_schedules[task] -= 1
+        else:
+            self._pending_schedules.pop(task, None)
 
     async def _wait(
         self, future: asyncio.Future[codec.Frame], seconds: float, cancel: asyncio.Event
@@ -441,8 +478,10 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
                         self._status(codec.parse_dps(packet.payload))
                     except ValueError:
                         continue
-                elif packet.command == 1:
-                    self._metadata = codec.parse_info(packet.payload)
+                elif packet.command == 1 and self._authorized:
+                    self.forward_controller_state_updates(*(
+                        key(value) for key, value in zip(DEVICE_INFO, codec.device_info(packet.payload), strict=True)
+                    ))
 
         try:
             await client.start_notify(notify, receive)
@@ -457,7 +496,8 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         self._receiver = codec.Receiver()
         self._massages.clear()
         self._massage_sync = None
-        self._metadata.clear()
+        self._schedules = None
+        self._pending_schedules.clear()
         self._partner = None
         self._diy = None
         for _, waiter in self._waiters:
@@ -473,6 +513,9 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
             LIGHT_MINUTES,
             LIGHT_REMAINING,
             DIY_REMAINING,
+            SCHEDULE_COUNT,
+            SCHEDULES,
+            *DEVICE_INFO,
             *MASSAGE_FIELDS.values(),
             *MASSAGE_ON.values(),
             *MASSAGE_MODE.values(),
@@ -583,7 +626,49 @@ class ErgoBQController(ProfileExecution[app.ErgoBQProfile], BedController):
         diy = values.get(61)
         if isinstance(diy, bytes) and len(diy) >= 4:
             self.forward_controller_state_update(DIY_REMAINING, int.from_bytes(diy[2:4], "big"))
-        # DP41 is intentionally not interpreted, including deletion/clearAll.
+        schedule = values.get(41)
+        if isinstance(schedule, bytes) and self._authorized:
+            self._update_schedules(schedule_codec.parse_schedule(schedule))
+
+    def _update_schedules(self, report: schedule_codec.ScheduleReport) -> None:
+        current = self._schedules or ()
+        if (deleted := report.deleted_task) is not None:
+            current = () if deleted == 255 else tuple(item for item in current if item.task != deleted)
+        elif len(report.schedules) == 1 and report.schedules[0].task in self._pending_schedules:
+            updated = report.schedules[0]
+            current = (*(item for item in current if item.task != updated.task), updated)
+        else:
+            current = report.schedules[:5]
+        if deleted == 255:
+            self._pending_schedules.clear()
+        elif deleted is not None:
+            self._finish_schedule_write(deleted)
+        else:
+            for item in report.schedules:
+                self._finish_schedule_write(item.task)
+        self._schedules = tuple(sorted(current, key=lambda item: item.hour * 60 + item.minute))
+        summary: list[dict[str, object]] = [
+            {
+                "task": item.task,
+                "enabled": item.enabled,
+                "time": f"{item.hour:02d}:{item.minute:02d}",
+                "weekdays": [day for index, day in enumerate(_WEEKDAYS, 1) if item.repeat & 1 << index],
+            }
+            for item in self._schedules
+        ]
+        self.forward_controller_state_updates(SCHEDULE_COUNT(len(summary)), SCHEDULES(summary))
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        if self._schedules is None:
+            return {}
+        rows = []
+        for item in self._schedules:
+            record = asdict(item)
+            if isinstance(item.actions, schedule_codec.DiyAction) and item.actions.program is not None:
+                record["actions"]["program"] = item.actions.program.hex()
+            rows.append(record)
+        return {"schedules": rows}
 
     async def target(self, motor: int, value: int) -> None:
         if motor not in self.axes:

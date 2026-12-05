@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, ClassVar, Final, cast
 
 from homeassistant.util import dt as dt_util
 
+from ...address_lock import async_get_connect_lock
 from ...codec import keeson as codec
 from ...command_scheduler import (
     capture_caller_cancellation,
@@ -28,9 +29,11 @@ from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+from ..proxy_write import esphome_peer, write_proxy_response
 
 if TYPE_CHECKING:
     from bleak import BleakClient
+    from bleak_esphome.backend.client import ESPHomeClient
 
     from ..lifecycle import ControllerSession
 
@@ -43,6 +46,7 @@ class _Link:
     generation: int
     roles: Roles
     backend: object
+    proxy: ESPHomeClient | None
 
 
 class _HoldEnded(Exception):
@@ -91,6 +95,7 @@ class QualifiedKeesonController(BedController):
         roles = self.receiver.resolve_roles(client, self._coordinator.address)
         link = self._link = _Link(
             client, self._coordinator.connection_generation, roles, getattr(client, "_backend", None),
+            esphome_peer(client, self._coordinator.address) if self.receiver.proxy_response_writes else None,
         )
         if self.supports_clock_sync and self._sync_clock_on_connect:
             await self._write_clock(link, startup=True)
@@ -107,6 +112,10 @@ class QualifiedKeesonController(BedController):
             or not link.client.is_connected
             or self._coordinator.connection_generation != link.generation
         ):
+            raise BedNotConnectedError
+        if self.receiver.proxy_response_writes and esphome_peer(
+            link.client, self._coordinator.address,
+        ) is not link.proxy:
             raise BedNotConnectedError
         if self.receiver.bounded_writes and (
             link.client.address.upper() != self._coordinator.address.upper()
@@ -172,6 +181,8 @@ class QualifiedKeesonController(BedController):
                 on_submit()
 
         backend = native_bluez_backend(link.client) if guarded else None
+        proxy = link.proxy if link.roles.response else None
+        owner = asyncio.current_task()
 
         def reject_refresh() -> None:
             # A definite InProgress reply ends this tick before BlueZ can retry it.
@@ -186,6 +197,16 @@ class QualifiedKeesonController(BedController):
                 track_command_write=track,
             )
 
+        async def proxy_write(outbound: bytes) -> None:
+            assert proxy is not None
+            lock = async_get_connect_lock(self._coordinator.hass, self._coordinator.address)
+            await write_proxy_response(
+                link.client, proxy, lock, link.roles.writer, outbound,
+                asyncio.get_running_loop().time() + WRITE_TIMEOUT,
+                admit=check, on_submit=on_submit, owner=owner,
+            )
+
+        writer = bluez_write if backend is not None else proxy_write if proxy is not None else None
         await self._write_gatt_with_retry(
             link.roles.writer.uuid,
             data,
@@ -197,9 +218,9 @@ class QualifiedKeesonController(BedController):
             command_factory=command_factory,
             track_command_write=track,
             settle_write=True,
-            write_timeout=WRITE_TIMEOUT,
-            on_submit=dispatch if backend is None else None,
-            write_operation=bluez_write if backend is not None else None,
+            write_timeout=WRITE_TIMEOUT if proxy is None else None,
+            on_submit=dispatch if writer is None else None,
+            write_operation=writer,
         )
 
     async def write_command(

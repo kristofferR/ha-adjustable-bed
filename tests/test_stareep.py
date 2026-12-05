@@ -367,16 +367,14 @@ async def test_registered_mi_stop_keeps_idle_delivery_on_admitted_link(
 
 
 @pytest.mark.parametrize(
-    "problem", ["peer", "two_services", "wrong_mode", "no_notify", "wifi", "capacity"]
+    "problem", ["peer", "wrong_mode", "no_notify", "wifi", "capacity"]
 )
-async def test_probe_refuses_wrong_or_ambiguous_endpoints(problem):
+async def test_probe_refuses_unusable_endpoints(problem):
     client = _client(20 if problem == "capacity" else 21)
     service = client.services[0]
     tx, rx = service.characteristics
     if problem == "peer":
         client.address = "AA:BB:CC:DD:EE:01"
-    elif problem == "two_services":
-        client.services.append(service)
     elif problem == "wrong_mode":
         tx.properties = ["write"]
     elif problem == "no_notify":
@@ -386,6 +384,29 @@ async def test_probe_refuses_wrong_or_ambiguous_endpoints(problem):
     with virtual_clock(), pytest.raises(BedNotConnectedError):
         await runtime.probe_receiver(client, ADDRESS, "mi20")
     client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("split", [False, True])
+def test_gatt_selection_matches_the_app_property_order(split):
+    client = _client()
+    service = client.services[0]
+    first_writer, first_notify = service.characteristics
+    last = "00000000-0000-0000-0000-000000000250"
+    later_writer = SimpleNamespace(**(vars(first_writer) | {"handle": 4, "service_uuid": last}))
+    later_notify = SimpleNamespace(**(vars(first_notify) | {"handle": 5, "service_uuid": last}))
+    extra_writer = SimpleNamespace(**(vars(later_writer) | {"handle": 6}))
+    extra_notify = SimpleNamespace(**(vars(later_notify) | {"handle": 7}))
+    if split:
+        service.characteristics = [first_writer]
+        client.services.append(SimpleNamespace(uuid=last, characteristics=[later_notify, extra_notify]))
+        client.services.append(SimpleNamespace(uuid=last, characteristics=[later_writer, extra_writer]))
+    else:
+        client.services.append(SimpleNamespace(
+            uuid=last, characteristics=[later_writer, extra_writer, later_notify, extra_notify],
+        ))
+    link = runtime._bind(client, ADDRESS)
+    assert link.writer is (first_writer if split else later_writer)
+    assert link.notify is later_notify
 
 
 @pytest.mark.parametrize(("mtu", "replaced"), [(64, False), (23, False), (64, True)])

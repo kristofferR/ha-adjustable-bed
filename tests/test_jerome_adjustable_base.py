@@ -20,6 +20,7 @@ from custom_components.adjustable_bed.beds.richmat_app.receive import EXACT, Fra
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import jerome_adjustable_base as p
 from tests.error_helpers import raises_key
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import state_writer
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/jerome_adjustable_base.json").read_text())
@@ -242,6 +243,41 @@ async def test_live_picker_models_and_transport_startup(create, model, transport
     assert writes(coordinator) == (
         ["31", "2b"] if transport == "n1" else ["6e010031a0", "6e01002b9a"]
     )
+
+
+@pytest.mark.parametrize(
+    ("model", "transport", "side", "expected"),
+    [("HARN", "n1", None, "00"), ("HDRN", "w1", None, "6e0100006f"),
+     ("JERN", "w2", "right", "6e01010070")],
+)
+async def test_flat_long_press_writes_once_at_three_seconds(create, monkeypatch, model, transport, side, expected):
+    with virtual_clock() as clock:
+        monkeypatch.setattr(bed, "monotonic", clock.time)
+        coordinator, controller = await create(model, transport)
+        if side is not None:
+            controller._select_side(side)
+        button = next(spec for spec in controller.controller_button_specs
+                      if spec.key == "jerome_adjustable_base_flat_long_press")
+        assert button.hold is None
+        sent = []
+        start = clock.time()
+        coordinator.client.write_gatt_char.side_effect = (
+            lambda _char, data, **_: sent.append((clock.time() - start, data.hex()))
+        )
+        await button.press_fn(controller)
+    assert sent == [(3, expected)]
+
+
+async def test_cancelled_flat_long_press_sends_no_frame(create, monkeypatch):
+    with virtual_clock() as clock:
+        monkeypatch.setattr(bed, "monotonic", clock.time)
+        coordinator, controller = await create("HERN", "w1")
+        coordinator.client.write_gatt_char.reset_mock()
+        button = next(spec for spec in controller.controller_button_specs
+                      if spec.key == "jerome_adjustable_base_flat_long_press")
+        asyncio.get_running_loop().call_later(2.999, coordinator.cancel_command.set)
+        await button.press_fn(controller)
+    assert writes(coordinator) == []
 
 
 async def test_side_change_and_early_release_keep_admitted_end(create, monkeypatch):

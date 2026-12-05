@@ -6,12 +6,14 @@ import asyncio
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
+from datetime import timedelta
 from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.util import dt as dt_util
 
+from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import (
     CARD_HIDDEN,
     CARD_LIGHT_TOGGLE,
@@ -41,11 +43,13 @@ from ..entity_specs import (
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerSelectSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorCommandCallable,
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from .clock_reply import queue_clock_reply
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -57,8 +61,12 @@ if TYPE_CHECKING:
 
 COUNTDOWN: Final = StateKey[int | None]("sleep_assist_pro_massage_countdown")
 RGB_LEVEL: Final = StateKey[str | None]("sleep_assist_pro_rgb_intensity")
+SLEEP_ROUTINE: Final = StateKey[bool | None]("sleep_assist_pro_sleep_routine")
+ANTI_SNORE: Final = StateKey[str | None]("sleep_assist_pro_anti_snore_sensitivity")
 _RGB_LEVELS: Final = {"20": 0.2, "60": 0.6, "100": 1.0}
 _ALARM_REPORT_COUNT: Final = 6
+_ALARM_POSITIONS: Final = {"zero_g": "0", "flat": "2", "massage": "5"}
+_EXTENDED_ALARM_POSITIONS: Final = {"zero_g": 0x10, "flat": 0x80, "massage": 0x03, "backrest": 0x90}
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,9 +98,12 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         self.profile = profile
         self._link: _Link | None = None
         self._subscription: object | None = None
+        self._clock_reply: asyncio.Task[None] | None = None
         self._lamp: bool | None = None
         self._lamp_reported = asyncio.Event()
         self._hardware_218 = False
+        self._extended_alarm_clear = False
+        self._anti_snore: codec.AntiSnoreSettings | None = None
         self._versions: dict[str, str | None] = {}
         self._mcu_capacity_marker: int | None = None
         self._pending_alarms: _AlarmRead | None = None
@@ -177,6 +188,22 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
                 frame = bytes(data)
                 self.forward_raw_notification(link.receive.uuid, frame)
                 self._receive(frame)
+                if (
+                    self.profile.route == "p3"
+                    and len(frame) == 11 and frame[0] == 0x88
+                    and (self._clock_reply is None or self._clock_reply.done())
+                ):
+                    def current() -> bool:
+                        return self._subscription is token and self._link is link
+
+                    async def reply(controller: BedController) -> None:
+                        if controller is self and current():
+                            await self._send(
+                                link, sleep_assistant.local_clock(dt_util.now()),
+                                self._coordinator.cancel_command, track=False,
+                            )
+
+                    self._clock_reply = queue_clock_reply(self._coordinator, current, reply)
 
         try:
             if self.profile.indication:
@@ -193,6 +220,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         link = self._link
         subscribed = self._subscription is not None
         self._subscription = None
+        self._clock_reply = None
         self._close_alarm_read()
         if (
             subscribed
@@ -205,9 +233,12 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
     def on_disconnect(self) -> None:
         self._link = None
         self._subscription = None
+        self._clock_reply = None
         self._lamp = None
         self._lamp_reported.clear()
         self._hardware_218 = False
+        self._extended_alarm_clear = False
+        self._anti_snore = None
         self._versions.clear()
         self._mcu_capacity_marker = None
         self._close_alarm_read()
@@ -222,6 +253,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
             MASSAGE_TIMER_MINUTES(None),
             RGB_LEVEL(None),
             COUNTDOWN(None),
+            SLEEP_ROUTINE(None),
+            ANTI_SNORE(None),
         )
 
     async def async_resume_session(self) -> None:
@@ -309,6 +342,8 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
             diagnostics["legacy_alarm_records"] = [
                 asdict(record) if record.action_code else None for record in records
             ]
+        if self._anti_snore is not None:
+            diagnostics["anti_snore_trigger"] = self._anti_snore.trigger
         return diagnostics
 
     def _receive(self, data: bytes) -> None:
@@ -331,6 +366,12 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
                         and float(bt) >= 2.18
                         and float(mcu) >= 2.05
                     )
+                    self._extended_alarm_clear = (
+                        bt is not None and mcu is not None and float(bt) >= 2.17 and float(mcu) > 2
+                    )
+                if (settings := codec.anti_snore_settings(frame)) is not None:
+                    self._anti_snore = settings
+                    self.forward_controller_state_updates(ANTI_SNORE(settings.sensitivity))
                 if self.profile.ergosportive and (marker := codec.mcu_capacity_marker(frame)) is not None:
                     self._mcu_capacity_marker = marker
                 if (
@@ -350,6 +391,11 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
                     is not None
                 ):
                     self.forward_controller_state_updates(COUNTDOWN(seconds))
+            active, timer = codec.composite_feedback(data)
+            if active is not None:
+                self.forward_controller_state_updates(SLEEP_ROUTINE(active))
+            if timer is not None and self.supports_massage:
+                self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(timer))
 
     def _publish_feedback(self, feedback: codec.Feedback) -> None:
         if feedback.lamp is not None and self.profile.light:
@@ -601,6 +647,17 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
                     card=CARD_HIDDEN,
                 )
             )
+            specs.append(ControllerButtonSpec(
+                "sleep_assist_pro_refresh_anti_snore",
+                "Refresh anti-snore sensitivity",
+                lambda ctrl: require_controller(ctrl, SleepAssistProController).write_bed_setting(
+                    sleep_assistant.ANTI_SNORE_QUERY
+                ),
+                translation_key="ergoguest_anti_snore_query",
+                cancel_movement=False,
+                inspection=True,
+                diagnostic=True,
+            ))
         if self.supports_light_state_feedback:
             specs.append(
                 ControllerButtonSpec(
@@ -634,6 +691,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
         presets = {
             **app.PRESETS,
             "demonstration": "Demonstration",
+            "sleep_routine": "Sleep routine",
             "bed_in": "Bed in",
             "bed_out": "Bed out",
             "bed_up": "Bed up",
@@ -659,8 +717,15 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        settings = ()
+        if self.profile.route == "p3":
+            settings = (
+                ControllerStateSensorSpec(
+                    ANTI_SNORE, "ergoguest_anti_snore_sensitivity", ANTI_SNORE, "mdi:sleep",
+                ),
+            )
         if not self.supports_massage or self.profile.indication:
-            return ()
+            return settings
         timer = massage_timer_sensor_spec(
             "sleep_assist_pro_massage_timer",
             "sleep_assist_pro_massage_timer",
@@ -671,6 +736,7 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
             return (timer,)
         return (
             timer,
+            *settings,
             ControllerStateSensorSpec(
                 "sleep_assist_pro_massage_countdown",
                 "sleep_assist_pro_massage_countdown",
@@ -680,6 +746,14 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
                 device_class=SensorDeviceClass.DURATION,
             ),
         )
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if self.profile.route != "p3":
+            return ()
+        return (ControllerStateBinarySensorSpec(
+            SLEEP_ROUTINE, SLEEP_ROUTINE, SLEEP_ROUTINE, "mdi:sleep",
+        ),)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -710,6 +784,56 @@ class SleepAssistProController(ProfileExecution[app.Profile], BedController):
             sleep_assistant.local_clock(dt_util.now()),
             self._coordinator.cancel_command,
         )
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if self.profile.route != "p3":
+            return None
+        actions = _EXTENDED_ALARM_POSITIONS if self.profile.ergosportive else _ALARM_POSITIONS
+        return AlarmCapability(wake_actions=tuple(actions), weekdays=True, slots=5, requires_slot=True)
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        if self.alarm_capability is None or not 1 <= alarm.slot <= 5:
+            raise invalid("sleep_assist_pro_control_unavailable")
+        slot = alarm.slot
+        if alarm.enabled:
+            week = sum(1 << ((day + 1) % 7) for day in set(alarm.weekdays))
+            action = "zero_g" if alarm.wake_action == "none" else alarm.wake_action
+            frame = (
+                codec.extended_alarm(slot, alarm.hour, alarm.minute, _EXTENDED_ALARM_POSITIONS[action], week)
+                if self.profile.ergosportive
+                else sleep_assistant.alarm(slot, alarm.hour, alarm.minute, _ALARM_POSITIONS[action], week, True)
+            )
+        elif self.profile.ergosportive or self._extended_alarm_clear:
+            frame = codec.clear_extended_alarm(slot)
+        else:
+            frame = sleep_assistant.clear_alarm(slot)
+        await self._write_alarm_setting(frame, ALARM_WRITE_ADMISSION.get())
+
+    async def set_timed_flat(self, minutes: int) -> None:
+        when = dt_util.now() + timedelta(minutes=minutes)
+        frame = (
+            sleep_assistant.alarm(6, when.hour, when.minute, "2", 0, True)
+            if minutes else sleep_assistant.clear_alarm(6)
+        )
+        await self._write_alarm_setting(frame)
+
+    async def _write_alarm_setting(
+        self, frame: bytes, admission: Callable[[], None] | None = None
+    ) -> None:
+        def started() -> None:
+            if admission is not None:
+                admission()
+            self._alarm_records = None
+
+        await self.write_bed_setting(frame, on_start=started)
+
+    async def write_bed_setting(
+        self, frame: bytes, *, on_start: Callable[[], None] | None = None
+    ) -> None:
+        if self.profile.route != "p3" or self._subscription is None:
+            raise invalid("sleep_assist_pro_control_unavailable")
+        await self._send(self._live(), frame, self._coordinator.cancel_command, on_start=on_start)
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:

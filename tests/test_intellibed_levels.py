@@ -125,7 +125,10 @@ async def test_native_number_routes_each_level_to_a_frozen_literal(native):
     assert actual["number:massage_head_intensity"] == fixture["number:massage_head_intensity"]
     assert actual["number:massage_foot_intensity"] == fixture["number:massage_foot_intensity"]
     buttons = {s.key for s in native.bed.controller_button_specs}
-    assert len(buttons) == 5
+    assert buttons == {
+        "intellibed_hhc_head_up", "intellibed_hhc_head_down", "intellibed_hhc_feet_up",
+        "intellibed_hhc_feet_down", "intellibed_hhc_massage_off", "intellibed_hhc_timer_cycle",
+    }
     assert all(f"intellibed_hhc_{prefix}_{label}" not in buttons
                for prefix in ("head", "feet") for label in LEVELS)
     assert {f"intellibed_hhc_{prefix}_{direction}" for prefix in ("head", "feet")
