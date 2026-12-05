@@ -24,7 +24,8 @@ A profile id names the route an entry runs:
   and `auto` are the same route, because the coordinator has always passed `auto`
   for both.
 - The app profile appears for bed types that pick one with an app key, read
-  from that key.
+  from that key. Stareep 1.0.6 adds `@v106`. Stareep 1.1.0 keeps the original
+  profile id.
 - `%`, `:` and `@` inside a saved value are escaped as `%25`, `%3A` and `%40`, so
   every id round-trips. Other characters, including spaces, stay as saved.
 

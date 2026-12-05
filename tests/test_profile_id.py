@@ -31,6 +31,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_OCTO,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_RONDURE,
+    BED_TYPE_STAREEP,
     BED_TYPE_TALY,
     BED_TYPE_ZINUS,
     CONF_BED_TYPE,
@@ -53,6 +54,7 @@ from custom_components.adjustable_bed.const import (
     CONF_PROTOCOL_VARIANT,
     CONF_RICHMAT_CLASSIC_THIRD_SERVICE,
     CONF_SIDE,
+    CONF_STAREEP_APP_PROFILE,
     CONF_VIBRADORM_APP_PROFILE,
     DOMAIN,
     JIECANG_APP_PROFILES,
@@ -61,6 +63,7 @@ from custom_components.adjustable_bed.const import (
     MALOUF_APP_PROFILES,
     PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
+    STAREEP_APP_PROFILE_106,
     SUPPORTED_BED_TYPES,
     VARIANT_AUTO,
     VIBRADORM_APP_PROFILES,
@@ -106,6 +109,7 @@ _APP_CHOICES = {
     CONF_LEGGETT_APP_PROFILE: LEGGETT_APP_PROFILES,
     CONF_LOGICDATA_APP_PROFILE: LOGICDATA_APP_PROFILES,
     CONF_MALOUF_APP_PROFILE: MALOUF_APP_PROFILES,
+    CONF_STAREEP_APP_PROFILE: (STAREEP_APP_PROFILE_106,),
     CONF_VIBRADORM_APP_PROFILE: VIBRADORM_APP_PROFILES,
 }
 
@@ -141,6 +145,14 @@ def test_every_former_route_resolves_to_its_own_round_tripping_id() -> None:
     assert len(seen) > 1000
     # The id space covers every supported bed type.
     assert set(SUPPORTED_BED_TYPES) <= {route.bed_type for route in seen.values()}
+
+
+def test_stareep_106_only_changes_the_opt_in_profile_id() -> None:
+    fi21 = {CONF_BED_TYPE: BED_TYPE_STAREEP, CONF_PROTOCOL_VARIANT: "fi21"}
+    assert resolve_profile_id(fi21) == "stareep:fi21"
+    assert resolve_profile_id({**fi21, CONF_STAREEP_APP_PROFILE: "global"}) == "stareep:fi21"
+    old_app = {**fi21, CONF_STAREEP_APP_PROFILE: STAREEP_APP_PROFILE_106}
+    assert resolve_profile_id(old_app) == "stareep:fi21@v106"
 
 
 @pytest.mark.parametrize(

@@ -3983,6 +3983,12 @@
   "card_role": "up",
   "card_motor": "starcode_union"
  },
+ "button:stareep_106_query_child_lock": {
+  "card_section": "hidden"
+ },
+ "button:stareep_106_query_version": {
+  "card_section": "hidden"
+ },
  "button:stop": {
   "card_section": "motors",
   "card_role": "stop"

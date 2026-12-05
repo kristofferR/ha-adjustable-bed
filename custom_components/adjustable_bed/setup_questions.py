@@ -339,6 +339,7 @@ from .const import (
     CONF_STARCODE_M5X5_PROFILE,
     CONF_STARCODE_TRANSPORT_SELECTOR,
     CONF_STARCODE_UI_SELECTOR,
+    CONF_STAREEP_APP_PROFILE,
     CONF_STAREEP_RECEIVER,
     CONF_SYMPHONY_SIDE,
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
@@ -427,6 +428,7 @@ from .profiles import (
     smart_life_base,
     softide_335,
     softide_eebb,
+    stareep_106,
     svenson,
     vispring,
     wellness_retreat,
@@ -3737,6 +3739,29 @@ def _stareep_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {CONF_STAREEP_RECEIVER: "stareep_confirmation_required"}
 
 
+def _stareep_selection(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
+    data = {**previous, **answers}
+    if (
+        data.get(CONF_PROTOCOL_VARIANT) == stareep_app.THERMAL_MODEL
+        or data.get(CONF_STAREEP_APP_PROFILE) != stareep_106.VERSION_106
+    ):
+        data.pop(CONF_STAREEP_APP_PROFILE, None)
+    return data
+
+
+def _stareep_title(data: Mapping[str, Any]) -> str:
+    version = (
+        stareep_106.VERSION_106
+        if data.get(CONF_STAREEP_APP_PROFILE) == stareep_106.VERSION_106
+        else stareep_106.GLOBAL
+    )
+    app_name = stareep_106.APP_CHOICES[version]
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    if isinstance(variant, str) and (model := stareep_app.CHOICES.get(variant)) is not None:
+        return f"{app_name}, {model}"
+    return app_name
+
+
 def _zinus_errors(data: Mapping[str, Any]) -> dict[str, str]:
     from .profiles.zinus import MODELS, receiver_confirmed
 
@@ -6257,12 +6282,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(
             Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_STAREEP), REQUIRED),
             Question(
+                CONF_STAREEP_APP_PROFILE, stareep_106.APP_CHOICES, stareep_106.GLOBAL,
+                when={
+                    "field": CONF_PROTOCOL_VARIANT,
+                    "operator": ConditionOperator.IN,
+                    "value": [model for model in stareep_app.CHOICES if model != stareep_app.THERMAL_MODEL],
+                },
+            ),
+            Question(
                 CONF_STAREEP_RECEIVER,
                 lambda data: {data[CONF_ADDRESS]: "Yes, this address controls one standalone bed in Stareep"},
                 REQUIRED,
             ),
         ),
+        normalize=_stareep_selection,
         validate=_stareep_errors,
+        title=_stareep_title,
         derive=lambda data: {
             CONF_MOTOR_COUNT: 4 if data.get(CONF_PROTOCOL_VARIANT) in stareep_app.FI_EXTRA_MOTORS else 2,
         },

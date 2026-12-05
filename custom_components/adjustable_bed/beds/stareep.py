@@ -21,11 +21,12 @@ from ..command_scheduler import (
     note_frame_skipped,
     note_write_not_counted,
 )
-from ..const import CONF_STAREEP_RECEIVER
+from ..const import CONF_STAREEP_APP_PROFILE, CONF_STAREEP_RECEIVER
 from ..controller_state import StateKey
 from ..errors import BedNotConnectedError, bluetooth_errors_translated, invalid
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import stareep as app
+from ..profiles import stareep_106 as app106
 from ..state_keys import (
     AUTOMATIC_LIGHT,
     LIGHT_LEVEL,
@@ -63,7 +64,9 @@ _FI_WIFI_SERVICE: Final = "00000001-0000-1000-8000-00805f9b34fb"
 _WRITE_TIMEOUT: Final = 1.0
 _BASE_TIMEOUT: Final = 3.0
 _MOTORS: Final = ("back", "legs")
-_MI_PRESETS: Final = frozenset(codec.recall(preset) for preset in codec.Preset)
+_MI_PRESETS: Final = frozenset(
+    codec.recall(preset) for preset in (codec.Preset.FLAT, codec.Preset.ZERO_G, codec.Preset.CRADLE_SLEEP)
+)
 _FI_PRESETS: Final = frozenset({app.FI_FLAT, app.FI_ZERO_G})
 _CHILD_LOCK: Final = StateKey[bool | None]("stareep_child_lock")
 _SNORE_MODE: Final = StateKey[str | None]("stareep_snore_mode")
@@ -103,6 +106,7 @@ class _Link:
     generation: int = 0
     ready: bool = False
     base_present: bool = False
+    massage_revision: int = 0
     snore: tuple[str, str | None] | None = None
     snore_received: asyncio.Event = field(default_factory=asyncio.Event)
     night_on: bool | None = None
@@ -180,6 +184,7 @@ async def _qualify(
     variant: str,
     raw_notify: Callable[[str, bytes], None] | None = None,
     mi_notify: Callable[[codec.Elements], None] | None = None,
+    query_delay_ms: int = 0,
 ) -> None:
     """Subscribe to the selected link and check the selected MI role."""
     mi = variant.startswith("mi")
@@ -239,6 +244,8 @@ async def _qualify(
         link.require_capacity(app.FI_MASSAGE_QUERY)
         link.base_present = link.ready = True
         return
+    if query_delay_ms:
+        await asyncio.sleep(query_delay_ms / 1000)
     try:
         async with asyncio.timeout(_BASE_TIMEOUT):
             await poll(open_reply_window)
@@ -254,6 +261,8 @@ async def probe_receiver(
     client: BleakClient,
     address: str,
     variant: str | None,
+    *,
+    version_106: bool = False,
 ) -> None:
     """Check the live GATT roles and send the selected MI read-only poll."""
     if variant is None or variant not in app.CHOICES:
@@ -270,16 +279,22 @@ async def probe_receiver(
         await client.write_gatt_char(link.writer, query, response=False)
 
     # The setup probe owns the connection and disconnects it before returning.
-    await _qualify(link, link.is_current, poll, variant=variant)
+    await _qualify(
+        link, link.is_current, poll, variant=variant,
+        query_delay_ms=app106.MI_QUERY_DELAY_MS if version_106 and variant != app.THERMAL_MODEL else 0,
+    )
 
 
 class StareepController(BedController):
     """One press and its matching release on a current, selected link."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator, variant: str) -> None:
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, variant: str, *, version_106: bool = False
+    ) -> None:
         super().__init__(coordinator)
         self._variant = variant
         self._thermal = variant == app.THERMAL_MODEL
+        self._version_106 = version_106 and not self._thermal
         self._mi = variant.startswith("mi")
         self._motors = (*_MOTORS, "head", "waist") if variant in app.FI_EXTRA_MOTORS else _MOTORS
         self._link: _Link | None = None
@@ -287,6 +302,10 @@ class StareepController(BedController):
         self._mi_night_level = 0
         self._massage_programs = dict.fromkeys(_MASSAGE_ZONES, (1, 10))
         self._massage_levels = dict.fromkeys(_MASSAGE_ZONES, 2)
+
+    @property
+    def persisted_app_state_key(self) -> str | None:
+        return f"{self._variant}@{app106.VERSION_106}" if self._version_106 else None
 
     @property
     def persisted_app_state(self) -> Mapping[str, object] | None:
@@ -350,6 +369,14 @@ class StareepController(BedController):
         return not self._thermal
 
     @property
+    def supports_preset_tv(self) -> bool:
+        return self._version_106
+
+    @property
+    def supports_preset_anti_snore(self) -> bool:
+        return self._version_106 and not self._mi
+
+    @property
     def execution(self) -> ExecutionCapabilities:
         return ExecutionCapabilities() if self._thermal else ExecutionCapabilities(hold="latched")
 
@@ -403,12 +430,17 @@ class StareepController(BedController):
                 variant=self._variant,
                 raw_notify=receive,
                 mi_notify=lambda elements: self._receive_mi(link, elements),
+                query_delay_ms=app106.MI_QUERY_DELAY_MS if self._version_106 else 0,
             )
             if self.supports_light_timer:
                 self.forward_controller_state_updates(LIGHT_TIMER_OPTION(self._light_timer))
             if self.supports_massage:
                 self._publish_massage_programs()
-            if not self._mi:
+            if self._version_106 and not self._mi:
+                await self._write(link, app.FI_MASSAGE_QUERY, asyncio.Event(), probe=True)
+                await asyncio.sleep(app106.FI_QUERY_GAP_MS / 1000)
+                await self._write(link, app.FI_LIGHT_QUERY, asyncio.Event(), probe=True)
+            elif not self._mi:
                 queries = [app.FI_LIGHT_QUERY, app.FI_CHILD_LOCK_QUERY]
                 if self._variant in app.FI_SNORE_MODELS:
                     queries.append(app.FI_SNORE_QUERY)
@@ -442,15 +474,19 @@ class StareepController(BedController):
     def _receive_fi(self, link: _Link, data: bytes) -> None:
         if (level := app.fi_light_level(data)) is not None:
             link.night_on = level > 0
+            link.night_revision += 1
             self.forward_controller_state_updates(
                 LIGHT_LEVEL(level), UNDER_BED_LIGHTS_ON(level > 0)
             )
-        if (timer := app.fi_light_timer(data)) is not None:
+        if (timer := app.fi_light_timer(data)) is not None and timer in self.light_timer_options:
             self._light_timer = timer
             self.forward_controller_state_updates(LIGHT_TIMER_OPTION(timer))
-        if (locked := app.fi_child_lock(data)) is not None:
+        if not self._version_106 and (locked := app.fi_child_lock(data)) is not None:
             self.forward_controller_state_updates(_CHILD_LOCK(locked))
-        if self._variant in app.FI_SNORE_MODELS and (snore := app.fi_snore_state(data)) is not None:
+        if (
+            not self._version_106 and self._variant in app.FI_SNORE_MODELS
+            and (snore := app.fi_snore_state(data)) is not None
+        ):
             mode, sensitivity = snore
             link.snore = snore
             link.snore_received.set()
@@ -458,10 +494,11 @@ class StareepController(BedController):
                 _SNORE_MODE(mode), _SNORE_SENSITIVITY(sensitivity)
             )
         if self._variant in app.FI_SENSOR_MASSAGE_MODELS:
-            if (sensor := app.fi_sensor_light(data)) is not None:
+            if not self._version_106 and (sensor := app.fi_sensor_light(data)) is not None:
                 self.forward_controller_state_updates(AUTOMATIC_LIGHT(sensor))
             if (massage := app.fi_massage_state(data)) is not None:
                 back, legs, frequency, timer = massage
+                link.massage_revision += 1
                 for zone, level in (("head", back), ("foot", legs)):
                     if level:
                         self._massage_levels[zone] = level
@@ -486,7 +523,7 @@ class StareepController(BedController):
                             _THERMAL_TARGET[index](state.target),
                             _THERMAL_ACTUAL[index](state.actual),
                         )
-        elif self._variant == app.MI_NIGHT_MODEL:
+        elif self.supports_lights:
             for opcode, payload in elements:
                 if opcode == 0xAC and (state := codec.night_state(payload)) is not None:
                     on, level, minutes = state
@@ -747,8 +784,19 @@ class StareepController(BedController):
 
     async def start_stretch(self) -> None:
         """Run the app's finite stretch program in the normal command lane."""
-        if self._thermal:
+        if self._thermal or (self._mi and self._version_106):
             raise self.not_supported("stretch")
+        if self._mi:
+            groups = ((codec.STRETCH_RAISE,), (codec.STRETCH_FLAT,)) * app.STRETCH_CYCLES
+            interval = app.MI_STRETCH_INTERVAL_MS
+        else:
+            groups = app.fi_stretch_steps(self._variant)
+            interval = app.FI_STRETCH_INTERVAL_MS
+        await self._run_motion_program(groups, interval, app.STRETCH_SETTLE_MS)
+
+    async def _run_motion_program(
+        self, groups: tuple[tuple[bytes, ...], ...], interval_ms: int, settle_ms: int = 0
+    ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
         context = current_command_context()
@@ -774,12 +822,6 @@ class StareepController(BedController):
                 context.cleanup_stop_sent = True
                 context.cleanup_covers_motor = lambda _resource: self._is_current(link)
 
-        if self._mi:
-            groups = ((codec.STRETCH_RAISE,), (codec.STRETCH_FLAT,)) * app.STRETCH_CYCLES
-            interval = app.MI_STRETCH_INTERVAL_MS
-        else:
-            groups = app.fi_stretch_steps(self._variant)
-            interval = app.FI_STRETCH_INTERVAL_MS
         async with self.releasing(stop):
             for index, group in enumerate(groups):
                 for part, frame in enumerate(group):
@@ -789,7 +831,7 @@ class StareepController(BedController):
                         note_frame_skipped()
                         return
                     await self._write(link, frame, cancel, on_submit=mark_submitted)
-                delay = interval if index + 1 < len(groups) else app.STRETCH_SETTLE_MS
+                delay = interval_ms if index + 1 < len(groups) else settle_ms
                 if await _cancelled_after(cancel, delay):
                     if index + 1 < len(groups):
                         note_frame_skipped()
@@ -820,9 +862,40 @@ class StareepController(BedController):
     async def preset_zero_g(self) -> None:
         await self.write_command(codec.recall(codec.Preset.ZERO_G) if self._mi else app.FI_ZERO_G)
 
+    async def preset_tv(self) -> None:
+        if not self.supports_preset_tv:
+            await super().preset_tv()
+            return
+        frame = app106.MI_TV if self._mi else app106.FI_TV
+        await self._write(self._live(), frame, self._coordinator.cancel_command)
+
+    async def preset_anti_snore(self) -> None:
+        if not self.supports_preset_anti_snore:
+            await super().preset_anti_snore()
+            return
+        await self._write(self._live(), app106.FI_ANTI_SNORE, self._coordinator.cancel_command)
+
+    async def _preset_106(self, name: str) -> None:
+        if not self._version_106:
+            raise self.not_supported("this preset")
+        if self._mi:
+            await self._write(self._live(), app106.MI_SCENES[name][1], self._coordinator.cancel_command)
+        elif name in app106.FI_ANGLE_SCENES:
+            frames = app106.fi_angle_scene(self._variant, app106.FI_ANGLE_SCENES[name])
+            await self._run_motion_program(tuple((frame,) for frame in frames), app106.FI_SCENE_INTERVAL_MS)
+        else:
+            if name == "waist_care" and self._variant not in app.FI_EXTRA_MOTORS:
+                raise self.not_supported("waist care")
+            await self._write(
+                self._live(), app106.FI_QUICK_SCENES[name][1], self._coordinator.cancel_command
+            )
+
+    async def _query_settings_106(self, frame: bytes) -> None:
+        await self._write(self._live(), frame, self._coordinator.cancel_command, probe=True)
+
     @property
     def supports_lights(self) -> bool:
-        return not self._mi or self._variant == app.MI_NIGHT_MODEL
+        return not self._mi or (not self._version_106 and self._variant == app.MI_NIGHT_MODEL)
 
     @property
     def supports_discrete_light_control(self) -> bool:
@@ -838,11 +911,11 @@ class StareepController(BedController):
 
     @property
     def supports_light_timer(self) -> bool:
-        return self.supports_lights
+        return self.supports_lights and not self._version_106
 
     @property
     def light_timer_options(self) -> list[str]:
-        if not self.supports_lights:
+        if not self.supports_light_timer:
             return []
         return list(app.MI_LIGHT_TIMERS if self._mi else app.FI_LIGHT_TIMERS)
 
@@ -868,13 +941,14 @@ class StareepController(BedController):
             self.forward_controller_state_updates(LIGHT_TIMER_OPTION(timer_option))
 
     async def _set_light_level(self, link: _Link, level: int, cancel: asyncio.Event) -> None:
+        revision = link.night_revision
         with self.sent_state(
             LIGHT_LEVEL(level),
             UNDER_BED_LIGHTS_ON(level > 0),
-            is_current=lambda: self._is_current(link),
+            is_current=lambda: self._is_current(link) and link.night_revision == revision,
         ):
             await self._write(link, app.FI_LIGHT_LEVELS[level], cancel)
-        if not cancel.is_set():
+        if not cancel.is_set() and self._is_current(link) and link.night_revision == revision:
             link.night_on = level > 0
 
     async def _set_mi_light(self, link: _Link, on: bool, level: int) -> None:
@@ -927,6 +1001,14 @@ class StareepController(BedController):
             await self._set_mi_light(link, on, level)
             return
         cancel = self._coordinator.cancel_command
+        if self._version_106:
+            revision = link.night_revision
+            with self.sent_state(
+                UNDER_BED_LIGHTS_ON(on),
+                is_current=lambda: self._is_current(link) and link.night_revision == revision,
+            ):
+                await self._write(link, app.FI_LIGHT_ON if on else app.FI_LIGHT_OFF, cancel)
+            return
         await self._write(
             link, app.FI_LIGHT_TIMERS[self._light_timer] if on else app.FI_LIGHT_OFF, cancel
         )
@@ -948,7 +1030,7 @@ class StareepController(BedController):
 
     @property
     def supports_massage_off_control(self) -> bool:
-        return self.supports_massage
+        return self.supports_massage and not self._version_106
 
     @property
     def diagnostic_poll_interval(self) -> float | None:
@@ -997,23 +1079,31 @@ class StareepController(BedController):
             raise self.not_supported("this massage intensity")
         link = self._live()
         frames = (app.FI_MASSAGE_FORCE[zone][level],)
-        if level and self._coordinator.controller_state.get(massage_active(zone)) is not True:
+        active = self._coordinator.controller_state.get(massage_active(zone)) is True
+        if self._version_106 and (
+            not active or not level or (zone == "head" and self._variant not in app.FI_EXTRA_MOTORS)
+        ):
+            note_frame_skipped()
+            raise invalid("stareep_massage_intensity_unavailable")
+        if level and not active:
             frames = self._massage_start_frames(zone, level)
         if level:
             self._massage_levels[zone] = level
+        revision = link.massage_revision
         with self.sent_state(
             massage_intensity(zone)(level),
             massage_active(zone)(level > 0),
-            is_current=lambda: self._is_current(link),
+            is_current=lambda: self._is_current(link) and link.massage_revision == revision,
         ):
             await self._massage_write(link, frames)
-        await self._refresh_massage(link)
+        if not self._version_106:
+            await self._refresh_massage(link)
 
     async def set_massage_power(self, zone: str, on: bool) -> None:
         await self.set_massage_intensity(zone, self._massage_levels[zone] if on else 0)
 
     async def massage_off(self) -> None:
-        if not self.supports_massage:
+        if not self.supports_massage_off_control:
             raise self.not_supported("massage")
         link = self._live()
         with self.sent_state(
@@ -1047,18 +1137,18 @@ class StareepController(BedController):
             self.forward_controller_state_updates(*updates)
 
     async def set_zone_massage_timer(self, zone: str, minutes: int) -> None:
-        if not self.supports_massage or minutes not in app.FI_MASSAGE_TIMERS:
+        if self._version_106 or not self.supports_massage or minutes not in app.FI_MASSAGE_TIMERS:
             raise self.not_supported("this massage duration")
         await self._set_massage_program(zone, minutes=minutes)
 
     async def set_zone_massage_frequency(self, zone: str, frequency: int) -> None:
-        if not self.supports_massage or not 1 <= frequency <= 4:
+        if self._version_106 or not self.supports_massage or not 1 <= frequency <= 4:
             raise self.not_supported("this massage frequency")
         await self._set_massage_program(zone, frequency=frequency)
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
-        if self._mi:
+        if self._mi or self._version_106:
             return ()
         child_lock = (
             ControllerSwitchSpec(
@@ -1078,7 +1168,7 @@ class StareepController(BedController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if self._variant not in app.FI_SNORE_MODELS:
+        if self._version_106 or self._variant not in app.FI_SNORE_MODELS:
             return ()
         mode = ControllerSelectSpec(
             "stareep_snore_mode",
@@ -1104,7 +1194,7 @@ class StareepController(BedController):
         )
 
     async def set_sensor_light(self, on: bool) -> None:
-        if self._variant not in app.FI_SENSOR_MASSAGE_MODELS:
+        if self._version_106 or self._variant not in app.FI_SENSOR_MASSAGE_MODELS:
             raise self.not_supported("motion-activated light")
         link = self._live()
         cancel = self._coordinator.cancel_command
@@ -1123,7 +1213,7 @@ class StareepController(BedController):
             await self._write(link, app.FI_SENSOR_LIGHT_QUERY, cancel, probe=True)
 
     async def set_child_lock(self, on: bool) -> None:
-        if self._mi:
+        if self._mi or self._version_106:
             raise self.not_supported("child lock")
         link = self._live()
         cancel = self._coordinator.cancel_command
@@ -1134,7 +1224,7 @@ class StareepController(BedController):
 
     async def set_snore(self, *, mode: str | None = None, sensitivity: str | None = None) -> None:
         link = self._live()
-        if self._variant not in app.FI_SNORE_MODELS or (
+        if self._version_106 or self._variant not in app.FI_SNORE_MODELS or (
             sensitivity is not None and self._variant not in app.FI_SNORE_SENSITIVITY_MODELS
         ):
             note_frame_skipped()
@@ -1182,6 +1272,20 @@ class StareepController(BedController):
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         if self._thermal:
             return ()
+        extras = self._buttons_106() if self._version_106 else ()
+        presets: tuple[ControllerButtonSpec, ...] = ()
+        if self._mi:
+            cradle = catalog_button(
+                "stareep_cradle_sleep",
+                "Cradle sleep",
+                _recall_cradle_sleep,
+                kind=Kind.PRESET,
+                invalidates_position=True,
+            )
+            assert cradle is not None
+            presets = (cradle,)
+            if self._version_106:
+                return (*presets, *extras)
         stretch = catalog_button(
             "stareep_stretch",
             "Stretch",
@@ -1190,20 +1294,53 @@ class StareepController(BedController):
             invalidates_position=True,
         )
         assert stretch is not None
+        return (*presets, stretch, *extras)
+
+    def _buttons_106(self) -> tuple[ControllerButtonSpec, ...]:
+        scenes = {key: label for key, (label, _) in app106.MI_SCENES.items()}
         if not self._mi:
-            return (stretch,)
-        cradle = catalog_button(
-            "stareep_cradle_sleep",
-            "Cradle sleep",
-            _recall_cradle_sleep,
-            kind=Kind.PRESET,
-            invalidates_position=True,
-        )
-        assert cradle is not None
-        return (cradle, stretch)
+            scenes = {
+                key: label for key, (label, _) in app106.FI_QUICK_SCENES.items()
+                if key != "waist_care" or self._variant in app.FI_EXTRA_MOTORS
+            }
+            scenes.update((key, scene.label) for key, scene in app106.FI_ANGLE_SCENES.items())
+        buttons: list[ControllerButtonSpec] = []
+        for name, label in scenes.items():
+            button = catalog_button(
+                f"stareep_106_{'mi' if self._mi else 'fi'}_{name}",
+                label,
+                lambda ctrl, name=name: require_controller(ctrl, StareepController)._preset_106(name),
+                kind=Kind.PRESET,
+                invalidates_position=True,
+            )
+            if button is not None:
+                buttons.append(button)
+        if not self._mi:
+            buttons.extend(
+                ControllerButtonSpec(
+                    f"stareep_106_{key}", label,
+                    lambda ctrl, frame=frame: (
+                        require_controller(ctrl, StareepController)._query_settings_106(frame)
+                    ),
+                    translation_key=f"stareep_106_{key}",
+                    cancel_movement=False,
+                    inspection=True,
+                    diagnostic=True,
+                )
+                for key, (label, frame) in app106.FI_SETTINGS.items()
+            )
+        return tuple(buttons)
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if self.supports_massage and self._version_106:
+            return (
+                *(
+                    (_massage_force_spec("head", "stareep_back_massage_intensity", minimum=1),)
+                    if self._variant in app.FI_EXTRA_MOTORS else ()
+                ),
+                _massage_force_spec("foot", "stareep_leg_massage_intensity", minimum=1),
+            )
         if self.supports_massage:
             return (
                 _massage_force_spec("head", "stareep_back_massage_intensity"),
@@ -1214,7 +1351,7 @@ class StareepController(BedController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        if self._variant == app.MI_NIGHT_MODEL:
+        if self._variant == app.MI_NIGHT_MODEL and not self._version_106:
             return (
                 ControllerStateSensorSpec(
                     str(_NIGHT_REMAINING),
@@ -1309,12 +1446,12 @@ def _massage_power_spec(zone: str, key: str) -> ControllerSwitchSpec:
     return ControllerSwitchSpec(key, key, set_power, massage_active(zone), card=CARD_MASSAGE)
 
 
-def _massage_force_spec(zone: str, key: str) -> ControllerNumberSpec:
+def _massage_force_spec(zone: str, key: str, *, minimum: int = 0) -> ControllerNumberSpec:
     async def set_force(controller: BedController, value: float) -> None:
         await controller.set_massage_intensity(zone, int(value))
 
     return ControllerNumberSpec(
-        key, key, massage_intensity(zone), 0, 3, 1, set_force, card=CARD_MASSAGE
+        key, key, massage_intensity(zone), minimum, 3, 1, set_force, card=CARD_MASSAGE
     )
 
 
@@ -1369,7 +1506,10 @@ async def build_controller(ctx: BuildContext) -> StareepController:
         )
     ):
         raise BedNotConnectedError("stareep_model")
-    return StareepController(ctx.coordinator, variant)
+    return StareepController(
+        ctx.coordinator, variant,
+        version_106=ctx.data.get(CONF_STAREEP_APP_PROFILE) == app106.VERSION_106,
+    )
 
 
 _STOP_MOTOR: Final[dict[str, MotorCommandCallable]] = {

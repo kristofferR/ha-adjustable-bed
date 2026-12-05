@@ -4026,7 +4026,31 @@ def build_scenarios() -> list[Scenario]:
         layout_id="sleep_assistant",
         entry_data={const.CONF_BLE_DEVICE_NAME: "00000000", const.CONF_PRODUCT_TYPE: "relax"},
     ))
+    from custom_components.adjustable_bed.codec import ff_frame as stareep_fi
+    from custom_components.adjustable_bed.profiles.stareep_106 import VERSION_106
     from tests import stareep_vectors as stareep
+
+    # Synthetic active-zone reports built from the app's published FI fields.
+    def active_massage(back: int, legs: int) -> dict[str, str]:
+        reply = stareep_fi.summed(1, 0x1C, bytes((4, back, legs, 0, 0)) + bytes(5))
+        return {f"write:{stareep.FI_MASSAGE_QUERY}": reply.hex()}
+
+    scenarios.extend(
+        Scenario(
+            id=f"stareep:v106:{variant}", bed_type="stareep", protocol_variant=variant,
+            layout_id="stareep",
+            entry_data={
+                const.CONF_STAREEP_RECEIVER: FakeClient.address,
+                const.CONF_STAREEP_APP_PROFILE: VERSION_106,
+                const.CONF_MOTOR_PULSE_COUNT: 1,
+            },
+            replies=replies,
+        )
+        for variant, replies in (
+            ("fi10", {}), ("fi12", active_massage(0, 1)), ("fi21", active_massage(1, 1)),
+            ("mi30", {f"write:{stareep.MI_QUERY}": stareep.MI_BASE_PRESENT}),
+        )
+    )
 
     scenarios.extend(
         Scenario(
@@ -4736,7 +4760,10 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
 
         client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=call))
-    from custom_components.adjustable_bed.const import OKIN_LEGACY_REMOTE_BED_TYPES
+    from custom_components.adjustable_bed.const import (
+        CONF_STAREEP_APP_PROFILE,
+        OKIN_LEGACY_REMOTE_BED_TYPES,
+    )
 
     if scenario.bed_type in OKIN_LEGACY_REMOTE_BED_TYPES:
         _attach_legacy_remote_bluez(client)
@@ -4767,6 +4794,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         client._connected_device = BLEDevice(client.address, "KSSLBED00DEMO", {})
     if scenario.bed_type in {"bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita", "roewa"} or (
         scenario.bed_type == "solace" and scenario.protocol_variant in ("flexirest", "sleep_sophie")
+    ) or (
+        scenario.bed_type == "stareep" and CONF_STAREEP_APP_PROFILE in scenario.entry_data
     ):
         # New profile gates are driven by its scripted notifications, not by
         # invented initial state. Keep all pre-existing scenarios unchanged.
