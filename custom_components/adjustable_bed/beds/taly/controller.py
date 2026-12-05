@@ -11,6 +11,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Literal
 
 from bleak.exc import BleakError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 from homeassistant.util.json import JsonObjectType
 
@@ -363,6 +364,7 @@ class TalyController(TalyTransport):
 
     async def _refresh(self, link: Link, target: Target, *, startup: bool = False) -> None:
         scope = target.tx_scope
+        broadcast: tuple[bytes, ...] = ()
         if target.family == Family.BED:
             frames = (
                 wire.bed_query(scope, 0x2A),
@@ -370,10 +372,9 @@ class TalyController(TalyTransport):
                 wire.bed_query(scope, 0x1C, b"\x04"),
             )
             if target == self._broadcast_bed():
-                frames = (
+                broadcast = (
                     self._clock(dt_util.now(), target),
                     wire.bed_query(wire.BROADCAST, 0x0C, b"\x0f", length=11),
-                    *frames,
                 )
         elif target.family == Family.AIRBAG:
             frames = (wire.airbag(scope, 2, 9, bytes(10)),)
@@ -381,10 +382,21 @@ class TalyController(TalyTransport):
             frames = (self._clock(dt_util.now(), target), wire.temperature(0))
             if self.profile.key == taly.STEREO:
                 frames += (wire.temperature(0x10),)
-        for index, frame in enumerate(frames):
+        def check_broadcast_target() -> None:
+            if self._broadcast_bed() != target:
+                raise invalid("taly_target_unavailable")
+
+        for index, frame in enumerate((*broadcast, *frames)):
             if index:
                 await asyncio.sleep(0.1)
-            await self.send_target(link, target, frame, preparation=startup)
+            if index < len(broadcast):
+                try:
+                    await self.send(link, frame, preparation=startup, validate=check_broadcast_target)
+                except ServiceValidationError as err:
+                    if err.translation_key != "taly_target_unavailable":
+                        raise
+            else:
+                await self.send_target(link, target, frame, preparation=startup)
 
     async def _poll_state(self, link: Link) -> None:
         trial = self.profile.key == taly.SEALY

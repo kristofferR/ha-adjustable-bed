@@ -1142,6 +1142,49 @@ async def test_hub_uses_broadcast_clock_observer_and_alarm_for_a_single_frame(
 
 
 @pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
+async def test_hub_refresh_skips_broadcasts_when_a_second_frame_binds_while_queued(
+    hass, taly_action_device, monkeypatch
+):
+    client, _, _ = taly_action_device
+    (entry,) = hass.config_entries.async_entries(DOMAIN)
+    controller = entry_runtime(hass, entry.entry_id).controller
+    assert isinstance(controller, TalyController)
+    unbound = bytes.fromhex("FFFFFFFF010027141201110304684523A1000000")
+    bound = bytes.fromhex("FFFFFFFF010027141201110304684523A1080000")
+    emit(client, unbound)
+    left = controller.target(F.BED, "left")
+    queued = asyncio.Event()
+    writer = controller._write_gatt_with_retry
+    skipped = MagicMock()
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.taly.transport.note_frame_skipped", skipped)
+
+    async def queue_write(uuid, frame, **kwargs):
+        if frame[:8] == bytes.fromhex("FFFFFFFF01000111"):
+            queued.set()
+        await writer(uuid, frame, **kwargs)
+
+    monkeypatch.setattr(controller, "_write_gatt_with_retry", queue_write)
+
+    async def refresh():
+        async with controller.transaction() as link:
+            await controller._refresh(link, left)
+
+    with virtual_clock():
+        async with controller.ble_lock:
+            pending = asyncio.create_task(refresh())
+            await asyncio.wait_for(queued.wait(), 1)
+            emit(client, bound)
+        await pending
+
+    assert skipped.call_count == 2
+    assert frames(client) == [
+        TX["features"],
+        TX["light-memory"],
+        wire.bed_query(SCOPE, 0x1C, b"\x04"),
+    ]
+
+
+@pytest.mark.parametrize("taly_action_device", ["TL-Q-3-F1312345"], indirect=True)
 async def test_hub_temperature_schedule_uses_broadcast_on_the_hub(taly_action_device):
     client, _, call = taly_action_device
 
