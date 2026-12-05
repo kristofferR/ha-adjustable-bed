@@ -49,8 +49,8 @@ The apps know 16 models; see [Models](#models).
 | Position Feedback | ❌ | ❌ | ❌ |
 | Presets | ✅ Flat, Zero-G, Anti-Snore, TV, Lounge | ✅ Flat, plus the model's Zero-G, TV, Anti-Snore and Lounge | Flat, Zero-G, TV, Anti-Snore, Lounge |
 | Memory Presets | ✅ Save and recall, 1 or 2 slots by layout | ⚠️ Zero to two slots, per model | ❌ |
-| Massage | ✅ Head and foot up/down, timer step, off | ✅ Head, foot, wave; direct 10/20/30-minute timers (Richmat) or timer step (OKIN) | Pro and Premier: head, foot, wave, off and 10/20/30 minute timers |
-| Under-bed Lights | ✅ Toggle | ✅ Toggle; separate on and off once the bed reports the light state | Toggle on Pro and Premier |
+| Massage | ✅ Head and foot up/down, timer step, off | ✅ Head, foot, wave; direct 10/20/30-minute timers (Richmat) or timer step (OKIN) | Pro and Premier: head, foot and wave. Richmat adds off and 10/20/30-minute timers. OKIN reports remaining time when the feedback channel is available. |
+| Under-bed Lights | ✅ Toggle | ✅ Toggle; separate on and off once the bed reports the light state | Toggle on Pro and Premier, with on/off control once OKIN reports the light state |
 | Clock and Alarms | ❌ | ⚠️ Models with alarms on the OKIN connection | ❌ |
 | Single-address Pairing | ❌ | ❌ | ❌ |
 
@@ -79,7 +79,7 @@ The tables below come from the profile data.
 | NEW_OKIN | `malouf_new_okin` | OKIN new | Movement per tap (default 10, every 100 ms) | STOP at once | renewable lease |
 | Malouf Base | `malouf_app` | Richmat single, Richmat framed, OKIN legacy, OKIN custom, OKIN new | pulse count × 150 ms | STOP 150 ms after release | renewable lease |
 | Lucid Base | `malouf_app` | Richmat single, Richmat framed, OKIN legacy, OKIN custom, OKIN new | pulse count × 150 ms | STOP 150 ms after release | renewable lease |
-| Dr Oz Base | `malouf_app` | Richmat framed, Richmat single | pulse count × 150 ms | STOP 150 ms after release | renewable lease |
+| Dr Oz Base | `malouf_app` | Richmat framed, Richmat single, OKIN legacy | pulse count × 150 ms | STOP 150 ms after release | renewable lease |
 
 ### Timing per transport
 
@@ -100,6 +100,7 @@ Light and massage commands are single writes.
 | Lucid Base | OKIN new | 1 write, then STOP | 55 × 100 ms | 1 write | yes |
 | Dr Oz Base | Richmat framed | 1 write, no STOP | n/a | n/a | no |
 | Dr Oz Base | Richmat single | 1 write, then STOP except TV | n/a | n/a | no |
+| Dr Oz Base | OKIN legacy | 3 writes, then STOP | n/a | n/a | no |
 | NEW_OKIN | OKIN new | 1 write, then STOP | 55 × 100 ms | n/a | no |
 <!-- /generated -->
 
@@ -121,7 +122,7 @@ property.
 |---|---|---|---|---|---|
 | Richmat single | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | none | `6E` | Malouf Base, Lucid Base, Dr Oz Base |
 | Richmat framed | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | none | `6E 01 00 6E DD` | Malouf Base, Lucid Base, Dr Oz Base |
-| OKIN legacy | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `E6 FE 16 00 00 00 00 00 05` | Malouf Base, Lucid Base |
+| OKIN legacy | `0000ffe5-0000-1000-8000-00805f9b34fb` | `0000ffe9-0000-1000-8000-00805f9b34fb` | `0000ffe4-0000-1000-8000-00805f9b34fb` | `E6 FE 16 00 00 00 00 00 05` | Malouf Base, Lucid Base, Dr Oz Base |
 | OKIN custom | `62741523-52f9-8864-b1ab-3b3a8d65950b` | `62741525-52f9-8864-b1ab-3b3a8d65950b` | `62741625-52f9-8864-b1ab-3b3a8d65950b` | `04 02 00 00 00 00 00 00 00 00` | Malouf Base, Lucid Base |
 | OKIN new | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | `05 02 00 00 00 00 00 00` | NEW_OKIN, Malouf Base, Lucid Base |
 <!-- /generated -->
@@ -520,14 +521,17 @@ except as below.
 
 Select **Dr Oz Base**, choose the Good Life model shown in the app, and
 confirm that the app controls the selected Bluetooth address. Home Assistant
-requires the connecting adapter's latest raw Bluetooth advertisement for
-this address. The packet must be recent and contain the case-sensitive name fragment
-`X1RM` or `QRRM` and one of the [Richmat services](#transports). If your
-adapter cannot provide this packet or uses the Home Assistant management
-backend, select a compatible ESPHome Bluetooth proxy that forwards raw
-advertisements. The live connection must have one writable control role on the
-selected route. When the modern service is present it takes priority, including
-when its writer is missing and setup cannot continue.
+uses a recent raw Bluetooth advertisement from the connecting adapter. The
+case-sensitive name fragments `X1RM` and `QRRM` select Richmat and require a
+[Richmat service](#transports) in the same packet. A name containing `OKIN`,
+or a packet without a local name, selects OKIN if the live connection has
+the FFE5 service and writable FFE9 characteristic. Richmat name fragments
+take precedence if the name contains both. The modern Richmat service takes
+priority over the legacy Richmat service whenever present.
+
+If your adapter cannot provide a raw packet or uses the Home Assistant
+management backend, select a compatible ESPHome Bluetooth proxy that
+forwards raw advertisements.
 
 For a split bed with two independent receivers, set up and verify each address,
 then combine the entries. Target the Left or Right child for the controls on
@@ -538,7 +542,9 @@ checks to actions aimed at both sides.
 
 Flat and the four presets are available on all three models. The light is a
 toggle. Individual movement controls and the model's additional controls are
-listed below.
+listed below. OKIN receivers with the FFE0/FFE4 feedback channel report the
+remaining massage time and under-bed light state. The off and direct timer
+commands in the table are Richmat controls.
 
 <!-- generated:dr-oz-controls -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -549,37 +555,38 @@ listed below.
 | Good Life Pro Base | back, legs | head massage, foot massage, wave, massage off, direct timer, light |
 | Good Life Premier Base | back, legs, tilt, lumbar | head massage, foot massage, wave, massage off, direct timer, light |
 
-| Command | Richmat framed | Richmat single |
-|---|---|---|
-| Head up | `6E 01 00 24 93` | `24` |
-| Head down | `6E 01 00 25 94` | `25` |
-| Foot up | `6E 01 00 26 95` | `26` |
-| Foot down | `6E 01 00 27 96` | `27` |
-| Tilt up | `6E 01 00 3F AE` | `3F` |
-| Tilt down | `6E 01 00 40 AF` | `40` |
-| Lumbar up | `6E 01 00 41 B0` | `41` |
-| Lumbar down | `6E 01 00 42 B1` | `42` |
-| STOP | `6E 01 00 6E DD` | `6E` |
-| Flat | `6E 01 00 31 A0` | `31` |
-| Zero-G | `6E 01 00 45 B4` | `45` |
-| TV | `6E 01 00 58 C7` | `58` |
-| Anti-Snore | `6E 01 00 46 B5` | `46` |
-| Lounge | `6E 01 00 59 C8` | `59` |
-| Head massage | `6E 01 00 4C BB` | `4C` |
-| Foot massage | `6E 01 00 4E BD` | `4E` |
-| Wave mode | `6E 01 00 48 B7` | `48` |
-| Massage off | `6E 01 00 47 B6` | `47` |
-| Massage timer 10 min | `6E 01 00 5F CE` | `5F` |
-| Light toggle | `6E 01 00 3C AB` | `3C` |
-| Massage timer 20 min | `6E 01 00 61 D0` | `61` |
-| Massage timer 30 min | `6E 01 00 63 D2` | `63` |
+| Command | Richmat framed | Richmat single | OKIN legacy |
+|---|---|---|---|
+| Head up | `6E 01 00 24 93` | `24` | `E6 FE 16 01 00 00 00 00 04` |
+| Head down | `6E 01 00 25 94` | `25` | `E6 FE 16 02 00 00 00 00 03` |
+| Foot up | `6E 01 00 26 95` | `26` | `E6 FE 16 04 00 00 00 00 01` |
+| Foot down | `6E 01 00 27 96` | `27` | `E6 FE 16 08 00 00 00 00 FD` |
+| Tilt up | `6E 01 00 3F AE` | `3F` | `E6 FE 16 10 00 00 00 00 F5` |
+| Tilt down | `6E 01 00 40 AF` | `40` | `E6 FE 16 20 00 00 00 00 E5` |
+| Lumbar up | `6E 01 00 41 B0` | `41` | `E6 FE 16 40 00 00 00 00 C5` |
+| Lumbar down | `6E 01 00 42 B1` | `42` | `E6 FE 16 80 00 00 00 00 85` |
+| STOP | `6E 01 00 6E DD` | `6E` | `E6 FE 16 00 00 00 00 00 05` |
+| Flat | `6E 01 00 31 A0` | `31` | `E6 FE 16 00 00 00 08 00 FD` |
+| Zero-G | `6E 01 00 45 B4` | `45` | `E6 FE 16 00 10 00 00 00 F5` |
+| TV | `6E 01 00 58 C7` | `58` | `E6 FE 16 00 40 00 00 00 C5` |
+| Anti-Snore | `6E 01 00 46 B5` | `46` | `E6 FE 16 00 80 00 00 00 85` |
+| Lounge | `6E 01 00 59 C8` | `59` | `E6 FE 16 00 20 00 00 00 E5` |
+| Head massage | `6E 01 00 4C BB` | `4C` | `E6 FE 16 00 08 00 00 00 FD` |
+| Foot massage | `6E 01 00 4E BD` | `4E` | `E6 FE 16 00 04 00 00 00 01` |
+| Wave mode | `6E 01 00 48 B7` | `48` | `E6 FE 16 00 00 00 10 00 F5` |
+| Massage off | `6E 01 00 47 B6` | `47` | — |
+| Massage timer 10 min | `6E 01 00 5F CE` | `5F` | — |
+| Light toggle | `6E 01 00 3C AB` | `3C` | `E6 FE 16 00 00 02 00 00 03` |
+| Massage timer 20 min | `6E 01 00 61 D0` | `61` | — |
+| Massage timer 30 min | `6E 01 00 63 D2` | `63` | — |
 <!-- /generated -->
 
 #### Timing
 
 See [timing per transport](#timing-per-transport). Held movement refreshes
 until the lease ends. The movement's release stays on the same connection.
-TV writes once on either transport.
+OKIN sends each preset three times, followed by STOP. TV on Richmat sends
+one write.
 
 #### Evidence
 

@@ -21,6 +21,7 @@
 |---------|-----------|
 | Motor control | Raise, lower and stop the back and legs |
 | Positions | Flat, pressure relief, TV, reading, sleep and pre-sleep relaxation |
+| Preset saves | Save the current position to memory, TV or reading |
 | Memory position | Recall one saved position |
 | Massage | Cycle leg intensity, mode and timer, turn massage off, view the reported timer |
 | Under-bed light | On and off using reported light state |
@@ -116,6 +117,7 @@ levels and the mode value are available in protocol diagnostics.
 | Operation | Timing |
 |---|---|
 | Held refresh | 400 ms |
+| Preset save hold | 6.4 s |
 | Minimum spacing between write starts | 200 ms |
 | Status poll | 2 s after subscription, then every 1 s while idle |
 <!-- /generated -->
@@ -127,7 +129,11 @@ connection that submitted the press.
 
 ## Notes
 
-Use the Sealy app to save a new memory, TV or reading position.
+To save a position, use the **Save memory 1**, **Save TV position** or
+**Save reading position** button. Each asks for confirmation and holds the
+corresponding key for 6.4 seconds, then sends STOP. Automations can use
+`adjustable_bed.press_confirmed` for these buttons or
+`adjustable_bed.save_preset` for memory 1, with `confirmed: true`.
 
 An anti-snore demo starts an autonomous lift that may continue when Home
 Assistant releases the Bluetooth connection. The STOP command ends manual

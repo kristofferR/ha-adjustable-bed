@@ -119,6 +119,18 @@ def load_model(model_id: str) -> Model | None:
     )
 
 
+async def _reject_unconfirmed_reset(_controller: BedController) -> None:
+    raise invalid("button_confirmation_required")
+
+
+async def _confirmed_reset(controller: BedController) -> None:
+    await require_controller(controller, ThomasController).layout_action("factory_reset")
+
+
+async def _synchronize(controller: BedController) -> None:
+    await require_controller(controller, ThomasController).layout_action("synchronize")
+
+
 async def _toggle_child_lock(controller: BedController) -> None:
     await require_controller(controller, ThomasController).toggle_child_lock()
 
@@ -206,12 +218,23 @@ class ThomasController(RichmatMhController):
             self._waist = False
             self._dev.clear()
             self._detection = self._call_page = False
+        stored_mode = self._stored_snapshot.get("transmit_mode")
+        self._transmit_mode = stored_mode if type(stored_mode) is int and stored_mode in (0, 1, 2) else 0
+
+    def set_transmit_mode(self, option: str) -> None:
+        """Set the mode for later ordinary key gestures on this receiver."""
+        if option not in ("0", "1", "2") or not (self._layout and self._layout.motors):
+            raise invalid("richmat_thomas_control")
+        self._transmit_mode = int(option)
+        self._persist_snapshot()
 
     def capability_snapshot(self) -> dict[str, object] | None:
         snapshot = super().capability_snapshot()
         if snapshot is None:
             return None
         snapshot["app"] = app.APP
+        if self._transmit_mode:
+            snapshot["transmit_mode"] = self._transmit_mode
         if self.route == "D":
             snapshot["angle_max"] = {str(axis): high for axis, _, _, high, _ in self._angles()}
         return snapshot
@@ -236,8 +259,11 @@ class ThomasController(RichmatMhController):
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = super().controller_button_specs
-        if self.route == "D" and (layout := self._layout) and layout.combined_up is not None:
-            specs = (
+        layout = self._layout
+        if layout is None:
+            return specs
+        if self.route == "D" and layout.combined_up is not None:
+            return (
                 *specs,
                 ControllerButtonSpec(
                     "richmat_thomas_combined_up",
@@ -247,18 +273,44 @@ class ThomasController(RichmatMhController):
                     icon="mdi:arrow-up",
                 ),
             )
-        if self._lock_code is None:
+        if self.route != "L":
             return specs
-        return (
-            *specs,
-            ControllerButtonSpec(
-                "richmat_thomas_child_lock",
-                "Toggle child lock",
-                _toggle_child_lock,
-                translation_key="richmat_thomas_child_lock",
-                icon="mdi:lock",
-            ),
-        )
+        if layout.synchronize is not None:
+            specs = (
+                *specs,
+                ControllerButtonSpec(
+                    "richmat_thomas_synchronize", "Synchronize", _synchronize,
+                    translation_key="richmat_thomas_synchronize", icon="mdi:sync",
+                ),
+            )
+        if layout.factory_reset is not None:
+            specs = (
+                *specs,
+                ControllerButtonSpec(
+                    "richmat_thomas_factory_reset", "Factory reset", _reject_unconfirmed_reset,
+                    translation_key="factory_reset", icon="mdi:restart-alert",
+                    confirmed_press_fn=_confirmed_reset, requires_confirmation=True,
+                    enforce_confirmation=True, combine_sides=False,
+                    scheduler_resource="configuration",
+                ),
+            )
+        if layout.child_lock is not None:
+            specs = (
+                *specs,
+                ControllerButtonSpec(
+                    "richmat_thomas_child_lock", "Toggle child lock", _toggle_child_lock,
+                    translation_key="richmat_thomas_child_lock", icon="mdi:lock",
+                ),
+            )
+        return specs
+
+    async def layout_action(self, action: Literal["factory_reset", "synchronize"]) -> None:
+        layout = self._layout
+        code = None if layout is None else layout.factory_reset if action == "factory_reset" else layout.synchronize
+        if code is None:
+            note_frame_skipped()
+            raise invalid("richmat_thomas_control")
+        await self._run_control(Control("L", "press", "motor_btn", action, action, code, 0), repeat_count=1)
 
     def _light_page(self) -> Literal["btn_led"] | None:
         f = self._features
@@ -314,7 +366,7 @@ class ThomasController(RichmatMhController):
             note_frame_skipped()
             raise invalid("richmat_thomas_control")
         await self._write_on(
-            link, wire.control_frame(code), admit=lambda: self._require_branch(link, "L")
+            link, wire.control_frame(code, self._transmit_mode), admit=lambda: self._require_branch(link, "L")
         )
 
     async def stop_all(self) -> None:
@@ -406,7 +458,7 @@ class ThomasController(RichmatMhController):
         with self.sent_state(SNORE_KEY(option)):
             await self._write_on(
                 link,
-                wire.snore_frame(0 if option == SNORE_OFF else 0x46),
+                wire.snore_frame(0 if option == SNORE_OFF else 0x46, self._transmit_mode),
                 admit=lambda: self._require_branch(link, "L"),
             )
 
@@ -856,6 +908,7 @@ class ThomasController(RichmatMhController):
         context = current_command_context()
         cancel = self._coordinator.cancel_command
         submitted = False
+        mode = self._transmit_mode
 
         def admit() -> None:
             self._require_branch(link, control.route)
@@ -884,7 +937,7 @@ class ThomasController(RichmatMhController):
                 return
             await self._write_on(
                 link,
-                wire.stop_frame(),
+                wire.stop_frame(mode),
                 cancel=asyncio.Event(),
                 count_write=False,
                 retry_in_progress=True,
@@ -895,7 +948,7 @@ class ThomasController(RichmatMhController):
         try:
             await self._write_on(
                 link,
-                wire.control_frame(control.code),
+                wire.control_frame(control.code, mode),
                 cancel=cancel,
                 repeat_count=repeat_count,
                 repeat_delay_ms=control.keep_ms or app.KEEP_MS,

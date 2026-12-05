@@ -59,42 +59,60 @@ class Receiver:
     name: BleakGATTCharacteristic | None
     transport: codec.TransportKey
     late_name: BleakGATTCharacteristic | None
+    earlier_data: tuple[BleakGATTCharacteristic, ...] = ()
+
+    @property
+    def data_channels(self) -> tuple[BleakGATTCharacteristic, ...]:
+        return (*self.earlier_data, self.data)
 
 
 def qualify_receiver(
     client: BleakClient, address: str, *, address_error: str, gatt_error: str,
     transports: tuple[codec.TransportKey, ...] = ("g1", "g3"),
 ) -> Receiver:
-    """Qualify the selected address's exact, unambiguous service-scoped roles."""
+    """Qualify the selected address and use the final writer in service order."""
     if not client.is_connected:
         raise BedNotConnectedError()
     if client.address.casefold() != address.casefold():
         raise BedNotConnectedError(address_error)
 
-    routes = {route.service_uuid: (key, route) for key, route in codec.TRANSPORTS.items()}
-    services = list(client.services)
-    candidates = [service for service in services if service.uuid.lower() in routes]
-    if len(candidates) != 1:
+    receivers = ordered_receivers(client.services, transports, gatt_error=gatt_error)
+    ready = [receiver for receiver in receivers if receiver.name is not None]
+    if not ready:
         raise BedNotConnectedError(gatt_error)
+    return replace(
+        receivers[-1], name=ready[-1].name,
+        late_name=next((receiver.late_name for receiver in receivers if receiver.late_name is not None), None),
+        earlier_data=tuple(receiver.data for receiver in receivers[:-1]),
+    )
 
-    (service,) = candidates
-    key, route = routes[service.uuid.lower()]
-    if key not in transports:
-        raise BedNotConnectedError(gatt_error)
-    expected = {route.write_uuid, route.notify_uuid, route.name_uuid}
-    known_roles = {
-        uuid
-        for _, transport in routes.values()
+
+def ordered_receivers(
+    services: BleakGATTServiceCollection, transports: tuple[codec.TransportKey, ...], *,
+    gatt_error: str, notify_only: bool = False, require_name_notify: bool = True,
+) -> tuple[Receiver, ...]:
+    """Read complete, service-scoped receiver tuples in discovery order."""
+    keys = {route.service_uuid: key for key, route in codec.TRANSPORTS.items()}
+    role_owners = {
+        uuid: key
+        for key, transport in codec.TRANSPORTS.items()
         for uuid in (transport.write_uuid, transport.notify_uuid, transport.name_uuid)
+        if uuid is not None
     }
-    if any(
-        char.uuid.lower() in known_roles and (owner is not service or char.uuid.lower() not in expected)
-        for owner in services for char in owner.characteristics
-    ):
-        raise BedNotConnectedError(gatt_error)
-    if (receiver := receiver_roles(service, key)) is None:
-        raise BedNotConnectedError(gatt_error)
-    return receiver
+    receivers: dict[codec.TransportKey, Receiver] = {}
+    for service in services:
+        key = keys.get(service.uuid.lower())
+        if any(role_owners.get(char.uuid.lower(), key) != key for char in service.characteristics):
+            raise BedNotConnectedError(gatt_error)
+        if key is None:
+            continue
+        if key not in transports or key in receivers:
+            raise BedNotConnectedError(gatt_error)
+        receiver = receiver_roles(service, key, notify_only=notify_only, require_name_notify=require_name_notify)
+        if receiver is None:
+            raise BedNotConnectedError(gatt_error)
+        receivers[key] = receiver
+    return tuple(receivers.values())
 
 
 def receiver_roles(
@@ -201,9 +219,10 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 client, client.services, self._coordinator.connection_generation, receiver,
             )
             self._write_uuid = receiver.write.uuid
+            channels = receiver.data_channels
 
             def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
-                if sender is receiver.data and self._current(session):
+                if any(sender is channel for channel in channels) and self._current(session):
                     payload = bytes(data)
                     self.forward_raw_notification(sender.uuid, payload)
                     report = codec.parse_notification(payload, massage_levels=self.profile.massage_levels)
@@ -212,9 +231,10 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                     if report is not None:
                         self._on_report(session, report)
 
-            await self._subscribe(session, receiver.data, receive, timeout=_GATT_TIMEOUT)
-            if not self._current(session):
-                raise BedNotConnectedError()
+            for channel in channels:
+                await self._subscribe(session, channel, receive, timeout=_GATT_TIMEOUT)
+                if not self._current(session):
+                    raise BedNotConnectedError()
             session.subscribed = True
 
     def _on_report(self, session: SessionT, report: codec.Notification) -> None:
@@ -309,7 +329,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
             if session is None or not self._current(session):
                 return
             self.on_disconnect()
-            channels = [session.receiver.data]
+            channels = list(session.receiver.data_channels)
             if session.name_requested and session.receiver.late_name is not None:
                 channels.append(session.receiver.late_name)
             async def unsubscribe() -> None:

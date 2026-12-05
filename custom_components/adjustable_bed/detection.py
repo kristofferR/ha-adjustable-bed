@@ -1857,7 +1857,10 @@ def _detect_with_first_pass(
         ERGOBQ_IDENTITY_SERVICE, b""
     )
     if ergobq_product(identity, service_info.name) is not None:
-        return DetectionResult("ergobq", 0.99, ["service_data:ergobq_bed"])
+        signals = ["service_data:ergobq_bed"]
+        if first.name("ergobq"):
+            signals.append("name:ergobq_scan_token")
+        return DetectionResult("ergobq", 0.99, signals)
     from .codec.taly import SERVICE as TALY_SERVICE
     from .profiles.taly import identify as taly_profile
 

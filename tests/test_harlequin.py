@@ -12,6 +12,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.adapter import AdapterSelectionResult
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.base import CONTROLLER_GESTURE_RELEASE
 from custom_components.adjustable_bed.beds.harlequin import HarlequinController, build_controller
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
@@ -74,7 +75,7 @@ async def test_status_and_clock_use_frozen_frames_on_the_subscribed_link(variant
             await controller.sync_clock()
         await controller.start_notify()
         client.write_gatt_char.assert_not_awaited()
-        (refresh,) = controller.controller_button_specs
+        refresh = next(spec for spec in controller.controller_button_specs if spec.diagnostic)
         assert refresh.diagnostic
         await refresh.press_fn(controller)
         await controller.sync_clock()
@@ -120,7 +121,7 @@ async def test_public_maintenance_queues_behind_the_hold_and_obeys_stop(hass, ac
                 const.DOMAIN, "sync_clock", {"device_id": "selected"}, blocking=True,
             )
         else:
-            (spec,) = controller.controller_button_specs
+            spec = next(spec for spec in controller.controller_button_specs if spec.diagnostic)
             entity = ControllerActionButton(coordinator, spec)
             entity.hass = hass
             await entity.async_press()
@@ -305,6 +306,46 @@ def test_frozen_non_split_frames():
             *(profile.recall(key) for key in ("flat", "zero_g", "reading", "tv", "anti_snore", "memory_1", "memory_2")),
         )
         assert tuple(frame.hex() for frame in frames) == tuple(row[column] for row in FROZEN)
+
+
+@pytest.mark.parametrize(
+    ("variant", "stretch", "release", "massage", "query", "close", "alarm_query"),
+    [
+        ("okin24", "05028000000000", "05020000000000", "05020000080000", "00b0",
+         "07050000000000000000", "00c0"),
+        ("xiaobao", "aa00000901080000008000000000", "aa000001010400000000", "aa000002010100",
+         "2a000002810103", "aa00000302080100000000000000", "2a000003810101"),
+    ],
+)
+async def test_extended_commands_use_receiver_specific_frames(
+    variant, stretch, release, massage, query, close, alarm_query,
+):
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = MagicMock()
+    client = coordinator.client = _client()
+    controller = HarlequinController(coordinator, harlequin.PROFILES[variant])
+    with virtual_clock():
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        await controller.hold_control("stretch", 301)
+        await controller.massage_head_up()
+        await controller.configure_alarm(AlarmRequest(enabled=False, reference_time=datetime.now(UTC)))
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        stretch, stretch, release, massage, query, close, alarm_query,
+    ]
+
+
+def test_frozen_xiaobao_saves_and_massage():
+    expected = {
+        "zero_g": "aa000001050121", "reading": "aa000001050122",
+        "tv": "aa000001050123", "anti_snore": "aa000001050124",
+        "memory_1": "aa000001050125", "memory_2": "aa000001050126",
+    }
+    assert {key: XIAOBAO.save(key).hex() for key in expected} == expected
+    assert [XIAOBAO.massage(key).hex() for key in ("on", "off", "timer", "mode", "head", "foot")] == [
+        "aa000002010140", "aa000002010141", "aa000002010101", "aa000002010101",
+        "aa000002010100", "aa000002010100",
+    ]
 
 
 @pytest.mark.parametrize(("variant", "name", "company", "value", "accepted"), [

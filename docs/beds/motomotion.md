@@ -1808,9 +1808,10 @@ are shared hints, not model proof. Each receiver keeps its own remote selection.
 
 #### Controls
 
-Massage and lighting controls only. No motor controls, motion STOP, presets, memory,
-position feedback or bed sensors. Controls operate one explicitly selected receiver.
-No synchronized or single-address side control is offered.
+HHC offers back and leg movement, Flat, TV, Zero gravity, Lounge, massage
+and lighting. Controls operate one explicitly selected receiver. The app does
+not establish position feedback, memory, a hardware motion STOP, or
+synchronized control.
 
 HHC provides blue, green, light blue and purple lighting presets. Head and foot
 massage intensity numbers accept 0 (off), 1 (low),
@@ -1846,6 +1847,18 @@ generated below.
 | Feet massage high | `24 23 82 7A 00 78 80 41 0D` | 100 ms, once |
 | White light on | `24 23 80 F1 00 00 71 41 0D` | 100 ms, once |
 | White light off | `24 23 80 F2 00 00 72 41 0D` | 100 ms, once |
+| Flat | `24 23 55 55 00 00 00 41 0D` | 0 ms, once |
+| TV | `24 23 80 0A 00 00 8A 41 0D` | 0 ms, once |
+| Zero gravity | `24 23 80 0B 00 00 8B 41 0D` | 0 ms, once |
+| Lounge | `24 23 80 0C 00 00 8C 41 0D` | 0 ms, once |
+| Massage timer 10 minutes | `24 23 82 7B 00 00 F9 41 0D` | 100 ms, once |
+| Massage timer 20 minutes | `24 23 82 7C 00 00 FE 41 0D` | 100 ms, once |
+| Massage timer 30 minutes | `24 23 82 7D 00 00 FF 41 0D` | 100 ms, once |
+| Raise back | `24 23 00 02 00 00 02 41 0D` | Every 100 ms while held |
+| Lower back | `24 23 00 01 00 00 01 41 0D` | Every 100 ms while held |
+| Raise legs | `24 23 00 08 00 00 08 41 0D` | Every 100 ms while held |
+| Lower legs | `24 23 00 04 00 00 04 41 0D` | Every 100 ms while held |
+| Increase massage timer | `00 02 00 00` | 0 ms, once |
 
 | Color | Power on at 300 ms | Component at 400 ms | Component at 500 ms | Component at 600 ms |
 |---|---|---|---|---|
@@ -1857,13 +1870,18 @@ generated below.
 
 #### Timing
 
-Each listed action sends once at its indicated delay. The color sequence powers
+Held movement sends a frame immediately and then every 100 ms. Releasing the
+control ends the refresh. Presets send once. The color sequence powers
 on the light at 300 ms and sends three components at 400, 500 and 600 ms from
 the start of the command. Home Assistant serializes the sequence and binds all
-four writes to the same subscription. Physical stopping after held refresh ends
-is unknown, so motion, bed presets and Setup Identify are unavailable. The app
-uses a local countdown to stop massage, and the receiver's timer behavior is
-unknown. HHC timer controls are unavailable.
+four writes to the same subscription.
+
+The massage timer offers 10, 20 and 30 minutes. Home Assistant keeps the
+connection open while counting down and sends head and foot massage off when
+it expires. Two-address pairs need concurrent Bluetooth connections to start
+this countdown. **Increase massage timer** sends the app's separate receiver
+command. It does not change Home Assistant's countdown. The receiver's
+timer behavior remains unverified.
 
 #### Notifications
 

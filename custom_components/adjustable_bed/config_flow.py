@@ -8897,6 +8897,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 probe_options["softide_335_route"] = softide_335_route
                 report.predicted_path = evidence.path
             connect_lock = async_get_connect_lock(self.hass, address)
+            if is_moteck_tba5 and connect_lock.proxy_disconnect_pending:
+                await connect_lock.async_confirm_proxy_disconnect()
             if is_svenson and connect_lock.retained_setup_client is not None:
                 try:
                     await connect_lock.async_release_setup_client()
@@ -9215,8 +9217,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     if bed_type in (
                         *VERIFIED_A8RM_APPS, BED_TYPE_QMS_TRIMIX, BED_TYPE_COMFORTBASE_ORE,
                         BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_NEOMOTION,
-                        BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_MOVITA,
-                        BED_TYPE_MPE_V2, *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
+                        BED_TYPE_HASTENS, BED_TYPE_JD_JINGZAO, BED_TYPE_LATTOFLEX, BED_TYPE_MOTECK_TBA5,
+                        BED_TYPE_MOVITA, BED_TYPE_MPE_V2, *OKIN_LEGACY_REMOTE_BED_TYPES,
+                        *_OKIN_5A_RECEIVER_KEYS, *QUALIFIED_KEESON_RECEIVERS,
                         *OKIN_GATEWAY_APP_TYPES,
                     ) and (
                         client_uses_esphome_proxy(client)

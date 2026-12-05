@@ -496,7 +496,7 @@ class AmbientController(BedController):
             raise invalid("ambient_heat_zones")
         for value in zones.values():
             _integer(value, app.HEAT_LEVEL_MAX)
-        if timer_hours not in (None, app.HEAT_TIMER_HOURS):
+        if timer_hours is not None and timer_hours not in app.HEAT_TIMER_HOURS:
             raise invalid("ambient_heat_timer")
         link = self._live()
         previous: p2.Heat | None = None
@@ -531,6 +531,12 @@ class AmbientController(BedController):
             offset = 0 if side == Side.RIGHT else 3
             for index, value in zones.items():
                 values[offset + index] = value
+            # The timer applies to both sides. The app uses 12 hours only
+            # when heat is on and none of the six zones draws high power.
+            if timer_hours == app.HEAT_LOW_POWER_TIMER_HOURS and not (
+                0 < max(values) < app.HEAT_HIGH_POWER_LEVEL
+            ):
+                raise invalid("ambient_low_power_heat_timer")
             expected = cast(p2.Zones, tuple(values))
             accepted = current
             return p2.heat(expected)

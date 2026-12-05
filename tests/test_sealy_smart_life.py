@@ -287,6 +287,39 @@ async def test_cancelled_hold_refreshes_identical_bytes_and_releases_on_origin(
     replacement.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize(("key", "event"), [
+    ("program_memory_1", "event-10047"),
+    ("program_tv", "event-10048"),
+    ("program_reading", "event-10049"),
+])
+async def test_confirmed_save_uses_app_timer_and_releases(key, event, monkeypatch):
+    monkeypatch.setattr("time.time", lambda: 1700000000)
+    client = client_for()
+    _, control = make_controller(client)
+    spec = next(spec for spec in control.controller_button_specs if spec.key == key)
+    assert spec.requires_confirmation and spec.enforce_confirmation and spec.hold is None
+    confirmed = spec.confirmed_press_fn
+    assert confirmed is not None
+
+    with pytest.raises(ServiceValidationError) as error:
+        await spec.press_fn(control)
+    assert error.value.translation_key == "button_confirmation_required"
+    client.write_gatt_char.assert_not_awaited()
+
+    writes = []
+    with virtual_clock() as clock:
+        async def write(_char, frame, *, response):
+            writes.append((round(clock.now * 1000), frame))
+
+        client.write_gatt_char.side_effect = write
+        await control.start_notify()
+        await confirmed(control)
+
+    assert writes == [
+        (offset, TX[event]) for offset in range(0, 6400, 400)
+    ] + [(6400, TX["event-10001"])]
+
+
 async def test_cancelling_an_inflight_press_settles_before_release(monkeypatch):
     monkeypatch.setattr("time.time", lambda: 1700000000)
     client = client_for()

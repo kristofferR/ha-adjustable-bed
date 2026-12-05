@@ -7,18 +7,22 @@ from typing import TYPE_CHECKING
 
 from homeassistant.util import dt as dt_util
 
+from ..alarm import AlarmCapability, AlarmRequest
+from ..card import CARD_MASSAGE
 from ..command_scheduler import command_frames_counted
 from ..errors import BedNotConnectedError
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
 from ..profiles import harlequin
-from .base import CONTROLLER_GESTURE_RELEASE
+from .base import CONTROLLER_GESTURE_RELEASE, require_controller
+from .catalog_buttons import Kind, catalog_button, massage_button, save_button
 from .entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
 )
-from .okin_uart import OkinUartController
+from .okin_uart import OkinUartController, _wait
 
 if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
@@ -50,7 +54,7 @@ class HarlequinController(OkinUartController):
     @property
     def held_control_options(self) -> tuple[str, ...]:
         presets = () if self.profile.sleep else tuple(harlequin.PRESETS)
-        return (*harlequin.DIRECTIONS, *presets)
+        return (*harlequin.DIRECTIONS, *presets, "stretch")
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
         if control not in self.held_control_options:
@@ -63,8 +67,9 @@ class HarlequinController(OkinUartController):
         if control in harlequin.DIRECTIONS:
             await self._held(self.profile.position(harlequin.DIRECTIONS[control]), duration_ms)
         else:
+            frame = self.profile.stretch if control == "stretch" else self.profile.recall(control)
             await self._held(
-                self.profile.recall(control), min(duration_ms, harlequin.PRESET_HOLD_LIMIT_MS)
+                frame, min(duration_ms, harlequin.PRESET_HOLD_LIMIT_MS)
             )
 
     async def _tap(self, control: str) -> None:
@@ -124,11 +129,83 @@ class HarlequinController(OkinUartController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return (ControllerButtonSpec(
-            "harlequin_status_refresh", "Refresh bed status",
-            lambda ctrl: ctrl.async_refresh_diagnostics(), "mdi:refresh",
-            cancel_movement=False, combine_sides=False, diagnostic=True, inspection=True,
+        stretch = catalog_button(
+            "harlequin_stretch", "Stretch", lambda ctrl: ctrl.hold_control("stretch", harlequin.PRESET_HOLD_LIMIT_MS),
+            kind=Kind.PRESET, hold=ControllerHoldSpec("stretch"),
+        )
+        assert stretch is not None
+        saves = (
+            save_button(
+                f"harlequin_save_{key}", label,
+                lambda ctrl, preset=key: require_controller(ctrl, HarlequinController)._save(preset),
+            )
+            for key, label in (
+                ("zero_g", "Save zero gravity"), ("reading", "Save reading position"),
+                ("tv", "Save TV position"), ("anti_snore", "Save anti-snore"),
+            )
+        ) if self.profile.sleep else ()
+        return (
+            ControllerButtonSpec(
+                "harlequin_status_refresh", "Refresh bed status",
+                lambda ctrl: ctrl.async_refresh_diagnostics(), "mdi:refresh",
+                cancel_movement=False, combine_sides=False, diagnostic=True, inspection=True,
+            ),
+            stretch,
+            massage_button(
+                "harlequin_massage_timer", "Cycle massage timer",
+                lambda ctrl: require_controller(ctrl, HarlequinController)._massage("timer"),
+            ),
+            *saves,
+        )
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self.profile.sleep:
+            return ()
+        return (ControllerSwitchSpec(
+            "harlequin_massage", "harlequin_massage",
+            lambda ctrl, on: require_controller(ctrl, HarlequinController)._massage("on" if on else "off"),
+            icon="mdi:vibrate", card=CARD_MASSAGE,
         ),)
+
+    @property
+    def supports_massage(self) -> bool:
+        return True
+
+    @property
+    def auto_enable_massage(self) -> bool:
+        return True
+
+    @property
+    def supports_massage_toggle_control(self) -> bool:
+        return not self.profile.sleep
+
+    @property
+    def supports_head_massage_intensity_up_control(self) -> bool:
+        return True
+
+    @property
+    def supports_foot_massage_intensity_up_control(self) -> bool:
+        return True
+
+    async def _massage(self, control: str) -> None:
+        link, cancel = self._live(), self._coordinator.cancel_command
+        if await self._write(link, self.profile.massage(control), cancel):
+            await self._write(link, self.profile.status_queries[0], cancel, track=False)
+
+    async def massage_toggle(self) -> None:
+        if self.profile.sleep:
+            raise self.not_supported("massage toggle")
+        await self._massage("toggle")
+
+    async def massage_head_up(self) -> None:
+        await self._massage("head")
+
+    async def massage_foot_up(self) -> None:
+        await self._massage("foot")
+
+    async def massage_mode_step(self) -> None:
+        await self._massage("mode")
 
     async def async_refresh_diagnostics(self) -> None:
         link, cancel = self._live(), self._coordinator.cancel_command
@@ -141,6 +218,22 @@ class HarlequinController(OkinUartController):
 
     async def sync_clock(self) -> None:
         await self.write_command(self.profile.clock_frame(dt_util.now()))
+
+    @property
+    def alarm_capability(self) -> AlarmCapability:
+        return AlarmCapability()
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        if alarm.enabled:
+            raise self.not_supported("enabling the bed alarm")
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        self.validate_alarm(alarm)
+        link, cancel = self._live(), self._coordinator.cancel_command
+        if await self._write(link, self.profile.alarm_close, cancel) and not await _wait(
+            cancel, harlequin.ALARM_REFRESH_SECONDS,
+        ):
+            await self._write(link, self.profile.status_queries[1], cancel, track=False)
 
     async def _recall(self, key: str) -> None:
         if self.profile.sleep:
@@ -172,6 +265,10 @@ class HarlequinController(OkinUartController):
     def memory_slot_count(self) -> int:
         return 2
 
+    @property
+    def supports_memory_programming(self) -> bool:
+        return self.profile.sleep
+
     async def preset_flat(self) -> None:
         await self._recall("flat")
 
@@ -193,7 +290,13 @@ class HarlequinController(OkinUartController):
         await self._recall(f"memory_{memory_num}")
 
     async def program_memory(self, memory_num: int) -> None:
-        raise self.not_supported("memory programming")
+        self.validate_memory_recall(memory_num)
+        await self._save(f"memory_{memory_num}")
+
+    async def _save(self, key: str) -> None:
+        if not self.profile.sleep:
+            raise self.not_supported("memory programming")
+        await self.write_command(self.profile.save(key))
 
 
 async def build_controller(ctx: BuildContext) -> HarlequinController:

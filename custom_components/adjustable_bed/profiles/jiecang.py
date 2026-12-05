@@ -205,13 +205,13 @@ DUROFLEX_WAVE: Final = JiecangProfile(
     execution=STREAM_HOLD,
     layouts={
         **{
-            layout: tuple(axis for axis in axes if axis != "both_backs")
+            layout: axes
             for layout, axes in APP_LAYOUT_AXES.items()
             if layout in DUROFLEX_LAYOUT_COUNTS
         },
         DUROFLEX_STANDARD: ("back", "legs"),
     },
-    transports=("g1", "g3"),
+    transports=("g1", "g3", "g2"),
     hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
     recall=Tap(release_after_ms=100, release=codec.SHORT_RELEASE),
     memory_save=Tap(repeats=3, repeat_ms=30),
@@ -282,6 +282,8 @@ _LONG_DIRECTION_HOLD: Final = Hold(
     repeat_ms=100, releases=((50, codec.LONG_RELEASE), (150, codec.LONG_RELEASE))
 )
 BEYOSA_LIGHT_TIMEOUTS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
+BEYOSA_RELAY_TOGGLE: Final = codec.light_toggle(BILATERAL)
+BEYOSA_RELAY_RELEASE_MS: Final = 80
 BEYOSA_WAKE_CODES: Final[dict[str, int]] = {**codec.WAKE_CODES, "tv": 5, "memory_3": 9}
 DREAMASK: Final = JiecangProfile(
     key="dreamask",

@@ -278,6 +278,9 @@
  "binary_sensor:sinca_anti_snore": {
   "card_section": "hidden"
  },
+ "binary_sensor:sleep_assist_pro_sleep_routine": {
+  "card_section": "hidden"
+ },
  "binary_sensor:sleeptracker_light_on": {
   "card_section": "lighting"
  },
@@ -1583,6 +1586,9 @@
   "card_role": "up",
   "card_motor": "ergo_wellness_head_extension"
  },
+ "button:ergo_wellness_self_check": {
+  "card_section": "hidden"
+ },
  "button:ergobq_motor_1_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -1622,6 +1628,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "ergobq_motor_4"
+ },
+ "button:ergoguest_anti_snore_query": {
+  "card_section": "hidden"
  },
  "button:eshine_massage_foot_strength": {
   "card_section": "massage"
@@ -2311,6 +2320,9 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "mid_body"
+ },
+ "button:minamoto_enable_alarm": {
+  "card_section": "utility"
  },
  "button:minamoto_memory_1": {
   "card_section": "presets"
@@ -3137,6 +3149,9 @@
   "card_section": "utility"
  },
  "button:richmat_thomas_combined_up": {
+  "card_section": "utility"
+ },
+ "button:richmat_thomas_synchronize": {
   "card_section": "utility"
  },
  "button:right_back_down": {
@@ -4084,6 +4099,12 @@
  },
  "button:truemotion_version": {
   "card_section": "hidden"
+ },
+ "button:tsi_rfp_interrupt_routine": {
+  "card_section": "utility"
+ },
+ "button:tsi_rfp_restore_frequency": {
+  "card_section": "massage"
  },
  "button:tsi_rfp_status_refresh": {
   "card_section": "hidden"
@@ -5770,6 +5791,9 @@
  "number:thrivesleep_light_seconds": {
   "card_section": "lighting"
  },
+ "number:tsi_rfp_massage_frequency": {
+  "card_section": "massage"
+ },
  "number:tv_lift_position_estimated": {
   "card_section": "motors",
   "card_role": "estimate",
@@ -6646,6 +6670,9 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:easy_rest_alarm_time": {
+  "card_section": "hidden"
+ },
  "sensor:enso2_alarm_status": {
   "card_section": "hidden"
  },
@@ -6656,7 +6683,22 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:ergo_wellness_circulation_ends": {
+  "card_section": "hidden"
+ },
+ "sensor:ergo_wellness_relax_ends": {
+  "card_section": "hidden"
+ },
+ "sensor:ergo_wellness_sleep_ends": {
+  "card_section": "hidden"
+ },
  "sensor:ergobq_diy_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:ergobq_firmware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:ergobq_hardware_version": {
   "card_section": "hidden"
  },
  "sensor:ergobq_head_remaining": {
@@ -6669,6 +6711,12 @@
   "card_section": "hidden"
  },
  "sensor:ergobq_light_remaining": {
+  "card_section": "hidden"
+ },
+ "sensor:ergobq_product_id": {
+  "card_section": "hidden"
+ },
+ "sensor:ergobq_schedule_count": {
   "card_section": "hidden"
  },
  "sensor:ergoguest_anti_snore_sensitivity": {
@@ -7864,6 +7912,9 @@
  },
  "switch:ghostbed_snore_left": {
   "card_section": "utility"
+ },
+ "switch:harlequin_massage": {
+  "card_section": "massage"
  },
  "switch:hestia_alarm": {
   "card_section": "utility"
