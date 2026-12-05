@@ -51975,6 +51975,8 @@
 "button:meise_motion_settings_refresh": {"status":"ok","writes":[[0,"6e400002",false,"00b0",2,7],[314,"6e400002",false,"00b0",1,0]]},
 "button:meise_motion_alarm_refresh": {"status":"ok","writes":[[0,"6e400002",false,"00c0",1,0]]},
 "button:meise_motion_light": {"status":"ok","writes":[[0,"6e400002",false,"05020002000000",1,0]]},
+"button:meise_motion_anti_snore_demo_head": {"status":"ok","writes":[[0,"6e400002",false,"040b020101",2,307],[414,"6e400002",false,"05020000000000",1,0]]},
+"button:meise_motion_anti_snore_demo_elevation": {"status":"ok","writes":[[0,"6e400002",false,"040b020102",2,307],[414,"6e400002",false,"05020000000000",1,0]]},
 "button:meise_motion_massage_wave": {"status":"ok","writes":[[0,"6e400002",false,"05021000000000",1,0],[7,"6e400002",false,"00b0",2,307]]},
 "button:meise_motion_massage_intensity": {"status":"ok","writes":[[0,"6e400002",false,"050200000c0000",1,0],[7,"6e400002",false,"00b0",2,307]]},
 "button:meise_motion_massage_timer": {"status":"ok","writes":[[0,"6e400002",false,"05020000020000",1,0],[7,"6e400002",false,"00b0",2,307]]},

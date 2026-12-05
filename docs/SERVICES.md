@@ -1958,9 +1958,14 @@ privacy and the shared alarm action for wake schedules.
 | `position` | `head` or `elevation` for automatic anti-snore. |
 | `level` | `low`, `medium` or `high` for automatic anti-snore. |
 | `all_records` | For history, request all stored records. The default requests only new records. |
+| `acknowledge` | Send the app’s acknowledgement after receiving valid history records. Defaults to off. |
 
 History returns whether the bed replied and the decoded records with their
-timestamps. The read leaves acknowledgement to the app.
+timestamps. When acknowledgement is enabled, the response reports whether
+both acknowledgement writes were sent.
+
+The **Test anti-snore head lift** and **Test anti-snore elevation** buttons
+run the corresponding demo after confirmation.
 
 ## MLILY
 
