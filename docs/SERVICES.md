@@ -170,6 +170,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`symphony_anti_snore`](#symphony_anti_snore) | Symphony: anti-snore | Turns anti-snore on or off for the head or the elevation, or runs a demonstration. Some beds take strengths 1, 3 and 6; others take 1, 2 and 3. |
 | [`symphony_set_light`](#symphony_set_light) | Symphony: set light | Sets the light color and brightness together. ES700 and SS800 only. |
 | [`ai_bed`](#ai_bed) | AI Bed controls | Configure AI Bed inflation, vibration, privacy PIN and Sleep Aid, or query settings. |
+| [`ai_bed_qc`](#ai_bed_qc) | AI Bed production-line QC check | Run confirmed hardware checks on an ESP32 M3 AI Bed and return the verdicts. |
 | [`ergobq_diy`](#ergobq_diy) | ErgoBQ: DIY mode | Run a saved ErgoBQ DIY mode (11 to 30). |
 | [`ergobq_massage`](#ergobq_massage) | ErgoBQ: massage | Set complete head or legs massage parameters on an ErgoBQ bed. |
 | [`ergobq_scene`](#ergobq_scene) | ErgoBQ: scene | Recall, save or restore an ErgoBQ scene. Saving and restoring require confirmation. |
@@ -749,6 +750,27 @@ Those V2 routes also accept `settings_query`. All five AI Bed V2 models accept
 `set_alarm` for wake schedules. Models 201 and 203 also accept `sync_clock`.
 
 See [AI Bed](beds/ai_bed.md) for controls, limits and untested hardware status.
+
+<a id="ai_bed_qc"></a>
+
+`adjustable_bed.ai_bed_qc` runs the production-line diagnostic for a single
+receiver. Select the bed or one side of a pair and set `confirmed: true` after
+clearing the bed. The selected checks can move the bed, inflate its airbags,
+and operate its heat, vibration and light. Both lift checks run together when
+selected. The other checks run in the order you select them.
+
+The action requires a live ESP32 M3 Bluetooth name on the primary route or
+shared V2 models 202, 207 and 209. Use Stop to cancel a check. Stop and
+accessory cleanup are sent on the link that ran the check. If a lift stalls or
+times out, the action stops both lifts. An interrupted lift check returns
+`untested`.
+
+`items` accepts `head_lift`, `foot_lift`, `head_vibration`, `foot_vibration`,
+`left_waist`, `right_waist`, `constant_heat`, and `under_bed_light`. Capture the
+action response to read `verdicts`, keyed by check. Each entry includes
+`result`, `reason`, and `presence`. Missing or incomplete feedback can return
+`untested` or `needsManual`. A receiver that reports the requested accessory
+as absent returns `notEquipped`.
 
 ## AR Connect
 Choose the native-bed or independent headboard route in setup. These actions

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.helpers import config_validation as cv
+from homeassistant.util.json import JsonObjectType
 
 from ...alarm import WEEKDAYS as MONDAY_FIRST_WEEKDAYS
 from ...const import DOMAIN
@@ -19,11 +20,13 @@ from ...services import (
     _command_targets,
     _execute_preflighted,
     _family_command,
+    _preflight_and_execute,
     _release_preflighted,
     _validation_controller,
     _whole_number,
 )
 from ..base import require_controller
+from .qc import ITEMS
 from .requests import Request
 
 
@@ -79,6 +82,38 @@ async def handle_request(call: ServiceCall) -> None:
         await _release_preflighted(preflighted)
 
 
+async def handle_production_qc(call: ServiceCall) -> ServiceResponse:
+    if call.data.get("confirmed") is not True:
+        raise invalid("confirmation_required", action="run the AI Bed production-line QC check")
+
+    targets = _call_targets(call)
+    if sum(len(_command_targets(parent, side)) for parent, side in targets) != 1:
+        raise invalid("one_bed_only")
+
+    admissions = [_capture_command_admission(parent, side) for parent, side in targets]
+    await async_import_modules(call.hass, "beds.ai_bed.controller")
+    from .controller import AiBedController
+
+    items = tuple(dict.fromkeys(call.data["items"]))
+    response: ServiceResponse = {}
+
+    async def execute(controller: AiBedController) -> None:
+        verdicts: JsonObjectType = dict(await controller.run_production_qc(items))
+        response["verdicts"] = verdicts
+
+    await _preflight_and_execute(
+        targets,
+        AiBedController,
+        execute,
+        supported=lambda controller: controller.supports_production_qc,
+        resource="*",
+        admissions=admissions,
+    )
+    if not response:
+        raise invalid("ai_bed_qc_cancelled")
+    return response
+
+
 def register_services(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN,
@@ -115,4 +150,18 @@ def register_services(hass: HomeAssistant) -> None:
                 **SIDE_FIELD,
             }
         ),
+    )
+    hass.services.async_register(
+        DOMAIN,
+        "ai_bed_qc",
+        handle_production_qc,
+        schema=vol.Schema(
+            {
+                vol.Required(CONF_DEVICE_ID): DEVICE_IDS,
+                vol.Required("items"): vol.All([vol.In(ITEMS)], vol.Length(min=1, max=len(ITEMS))),
+                vol.Optional("confirmed", default=False): bool,
+                **SIDE_FIELD,
+            }
+        ),
+        supports_response=SupportsResponse.ONLY,
     )

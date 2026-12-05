@@ -17,8 +17,8 @@ from ...card import CARD_CLIMATE, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_PRESETS, 
 from ...codec import ai_bed as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
 from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE
-from ...controller_state import StateKey
-from ...errors import BedNotConnectedError
+from ...controller_state import StateKey, StateUpdate
+from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.ai_bed import (
     PROFILES,
@@ -43,6 +43,7 @@ from ..entity_specs import (
 )
 from ..lifecycle import ControllerSession
 from .mpe_v2 import select_receiver
+from .qc import Runner, Verdict
 from .requests import Request
 
 if TYPE_CHECKING:
@@ -66,6 +67,13 @@ MASSAGE_FOOT = StateKey[bool | None]("ai_bed_massage_foot")
 MASSAGE_BOTH = StateKey[bool | None]("ai_bed_massage_both")
 
 
+def _massage_switch_states(
+    head: bool | None, foot: bool | None,
+) -> tuple[StateUpdate, StateUpdate, StateUpdate]:
+    both = False if head is False or foot is False else True if head and foot else None
+    return MASSAGE_HEAD(head), MASSAGE_FOOT(foot), MASSAGE_BOTH(both)
+
+
 @dataclass(eq=False, slots=True)
 class Link:
     client: BleakClient
@@ -83,6 +91,7 @@ class Link:
     schedule_reply: asyncio.Event = field(default_factory=asyncio.Event)
     schedules: dict[str, int] | None = None
     clock_done: asyncio.Event = field(default_factory=asyncio.Event)
+    qc: Runner | None = None
 
 
 async def pause(seconds: float, *events: asyncio.Event) -> bool:
@@ -121,11 +130,13 @@ async def select_massage_mode(controller: BedController, option: str) -> None:
 
 class AiBedController(BedController):
     def __init__(
-        self, coordinator: AdjustableBedCoordinator, route: str | Profile, name: str = ""
+        self, coordinator: AdjustableBedCoordinator, route: str | Profile, name: str = "",
+        *, live_name: str | None = None,
     ) -> None:
         super().__init__(coordinator)
         self.profile = PROFILES[route] if isinstance(route, str) else route
         self.name = name
+        self._live_name = live_name
         self._link: Link | None = None
         self._tasks: set[asyncio.Task[None]] = set()
         self._alarm_check: tuple[Link, int, AlarmRequest] | None = None
@@ -275,11 +286,8 @@ class AiBedController(BedController):
         state = self._coordinator.controller_state
         head = on if zone in ("head", "both") else state.get(MASSAGE_HEAD)
         foot = on if zone in ("foot", "both") else state.get(MASSAGE_FOOT)
-        both = False if head is False or foot is False else True if head and foot else None
         with self.sent_state(
-            MASSAGE_HEAD(head),
-            MASSAGE_FOOT(foot),
-            MASSAGE_BOTH(both),
+            *_massage_switch_states(head, foot),
             is_current=lambda: self._current(link),
         ):
             await self.action(f"massage_{zone}_{'on' if on else 'off'}")
@@ -366,6 +374,7 @@ class AiBedController(BedController):
         mutation: bool = False,
         expected_revision: int | None = None,
         on_attempt: Callable[[], None] | None = None,
+        on_written: Callable[[], None] | None = None,
         deadline: float | None = None,
     ) -> bool:
         def skipped() -> bool:
@@ -415,6 +424,8 @@ class AiBedController(BedController):
                         async with asyncio.timeout(2 if reliable else 10):
                             await link.client.write_gatt_char(link.write, packet, response=response)
                         note_frame_written(cancel)
+                        if on_written is not None and self._current(link):
+                            on_written()
                         return True
 
                     if not await settled(write()):
@@ -521,6 +532,61 @@ class AiBedController(BedController):
             raise ValueError("Clock sync is unavailable for this AI Bed route")
         await self._sync_clock(self._live(), self._coordinator.cancel_command)
 
+    @property
+    def supports_production_qc(self) -> bool:
+        return self.profile.key in ("305", *V2_SHARED_MODELS)
+
+    async def run_production_qc(self, items: tuple[str, ...]) -> dict[str, Verdict]:
+        link = self._live()
+        name = self._live_name
+        if not self.supports_production_qc or not name or not esp_name(name) or "M3" not in name:
+            raise invalid("ai_bed_qc_receiver")
+
+        async def send(
+            packet: bytes, cancel: asyncio.Event, on_attempt: Callable[[], None] | None,
+        ) -> bool:
+            opcode = packet[2]
+            if opcode not in (0x10, 0x12, 0x16):
+                return await self._send(link, packet, cancel, reliable=True, on_attempt=on_attempt)
+
+            def publish_massage(*, written: bool) -> None:
+                state = self._coordinator.controller_state
+                levels = {1: True, 2: False} if written else {}
+                head, foot = (
+                    levels.get(level) if level else state.get(key)
+                    for level, key in zip(packet[3:5], (MASSAGE_HEAD, MASSAGE_FOOT), strict=True)
+                )
+                self.forward_controller_state_updates(*_massage_switch_states(head, foot))
+
+            def attempt() -> None:
+                if on_attempt is not None:
+                    on_attempt()
+                if not self._current(link):
+                    return
+                if opcode == 0x16:
+                    publish_massage(written=False)
+                elif opcode == 0x12:
+                    self.forward_controller_state_updates(HEAT(None))
+                else:
+                    # QC sends explicit levels outside set_level's cache, including on abort.
+                    if packet[3]:
+                        self._pump_cache.pop("waist_left", None)
+                    if packet[4]:
+                        self._pump_cache.pop("waist_right", None)
+
+            # Abort writes use a fresh event and do not count toward command delivery.
+            return await self._send(
+                link, packet, cancel, reliable=True,
+                on_attempt=attempt,
+                on_written=partial(publish_massage, written=True) if opcode == 0x16 else None,
+            )
+
+        runner = link.qc = Runner(send, pause, self._coordinator.cancel_command, link.dead)
+        try:
+            return await runner.run(items)
+        finally:
+            link.qc = None
+
     def _receive(self, link: Link, data: bytes) -> None:
         self.forward_raw_notification(self.profile.notify, data)
         if self.profile.key not in ("305", "hj001") and self.profile.key not in V2_SELECTORS:
@@ -528,7 +594,14 @@ class AiBedController(BedController):
         import json
 
         state = codec.parse_state(data)
-        qc = codec.qc_sample(data) or codec.qc_stm32(data) or codec.qc_wave(data)
+        sample = codec.qc_sample(data)
+        load = codec.qc_stm32(data) if sample is None else None
+        qc = sample or load or codec.qc_wave(data)
+        if (runner := link.qc) is not None:
+            if sample is not None:
+                runner.sample.receive(sample)
+            elif load is not None:
+                runner.load.receive(load)
         if state is not None:
             self.forward_controller_state_updates(RAW(json.dumps(state, sort_keys=True)))
             if "heatLevel" in state:
@@ -1007,7 +1080,10 @@ class MpeV2Controller(AiBedController):
         model = ctx.variant or ""
         profiles = MPE_MODEL_PROFILES if ctx.bed_type == BED_TYPE_MPE_V2 else PROFILES
         name = ctx.live_device_name or str(ctx.data.get(CONF_BLE_DEVICE_NAME, ""))
-        super().__init__(ctx.coordinator, profiles.get(model, PROFILES["unselected"]), name)
+        super().__init__(
+            ctx.coordinator, profiles.get(model, PROFILES["unselected"]), name,
+            live_name=ctx.live_device_name,
+        )
         self._model = model
         self._receiver_client = ctx.client
         self._has_massage = model in COMFORT_MODELS and ctx.data.get(CONF_HAS_MASSAGE) is True
@@ -1035,4 +1111,4 @@ async def build_controller(ctx: BuildContext) -> AiBedController:
         return MpeV2Controller(ctx)
     route = ctx.variant if ctx.variant in PROFILES else "unselected"
     name = ctx.live_device_name or str(ctx.data.get(CONF_BLE_DEVICE_NAME, ""))
-    return AiBedController(ctx.coordinator, route, name)
+    return AiBedController(ctx.coordinator, route, name, live_name=ctx.live_device_name)
