@@ -223,7 +223,7 @@ async def test_accessory_taps_use_the_signed_keys_and_neutral_on_the_qualified_l
     controller, client, _ = gateway_link(app)
     with virtual_time(FakeClock()):
         await controller.async_on_connect(session(client))
-        assert frames(client) == []  # The lock key is only user-initiated.
+        assert frames(client) == []
         await controller.lights_toggle()
         assert frames(client) == [ICONS[2]] + [IDLE] * 12
         for key, expected in (
@@ -317,6 +317,37 @@ def test_signed_swissflex_offline_lifecycle_cases():
     assert gateway_frame(back | legs) == bytes.fromhex("E5FE160000000501")
     assert gateway_frame((back | legs) & ~back) == MOTION[2]
     assert gateway_frame(app.icon_keys[25]) * 10 + gateway_frame(0) * 5 == ICONS[-1] * 10 + IDLE * 5
+
+
+@pytest.mark.parametrize("app", [p.SWISSFLEX, p.RUMMEL_REMOTE])
+async def test_startup_lock_burst_runs_only_for_swissflex(gateway_link, app):
+    controller, client, _ = gateway_link(app)
+    connection = session(client)
+    observed = []
+
+    async def write(_char, frame, *, response):
+        assert response
+        observed.append((asyncio.get_running_loop().time(), frame))
+
+    client.write_gatt_char.side_effect = write
+    with virtual_time(FakeClock()):
+        await controller.async_on_connect(connection)
+        start = asyncio.get_running_loop().time()
+        await controller.async_after_connect(connection)
+    expected = [ICONS[-1]] * 10 + [IDLE] * 5 if app is p.SWISSFLEX else []
+    assert [(round((at - start) * 1000), frame) for at, frame in observed] == [
+        (1710 + index * 90, frame) for index, frame in enumerate(expected)
+    ]
+
+
+async def test_sync_shortcut_holds_without_the_main_syncs_idle_burst(gateway_link):
+    controller, client, _ = gateway_link(p.SWISSFLEX)
+    with virtual_time(FakeClock()):
+        await controller.async_on_connect(session(client))
+        shortcut = next(spec for spec in controller.controller_button_specs if spec.key == "sync_shortcut")
+        assert shortcut.hold is not None
+        await controller.hold_control(shortcut.hold.control, 250)
+    assert frames(client) == [ICONS[0]] * 3
 
 
 @pytest.mark.parametrize("bad", ["peer", "duplicate_tx", "duplicate_rx", "missing", "mode", "indicate"])
