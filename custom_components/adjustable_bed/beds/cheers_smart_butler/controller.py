@@ -23,7 +23,7 @@ from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON
 from ..base import BedController
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..cancellation import cancellable
-from ..catalog_buttons import Kind, catalog_button, unique_buttons
+from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
@@ -449,6 +449,12 @@ class CheersSmartButlerController(BedController):
     def memory_programming_requires_confirmation(self) -> bool:
         return self._profile is not None and self._profile.route == "p2"
 
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        if self.memory_programming_requires_confirmation:
+            return frozenset(range(1, self.memory_slot_count + 1))
+        return frozenset()
+
     async def _prepare_tap(self, link: Link) -> None:
         cancel = self._coordinator.cancel_command
         assert self._profile is not None
@@ -648,6 +654,21 @@ class CheersSmartButlerController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if self.memory_programming_requires_confirmation:
+            def save(slot: int) -> ControllerButtonSpec:
+                return save_button(
+                    f"program_memory_{slot}",
+                    f"Save memory {slot}",
+                    lambda ctrl: ctrl.program_memory(slot),
+                    confirmed_press_fn=lambda ctrl: ctrl.program_memory_confirmed(slot),
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    combine_sides=False,
+                    icon="mdi:content-save",
+                )
+
+            return tuple(save(slot) for slot in sorted(self.memory_slots_programmed_by_presets))
+
         model = self._profile.model if self._profile and self._profile.route == "p1" else None
         if model is None:
             return ()

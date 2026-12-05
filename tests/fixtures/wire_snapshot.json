@@ -13820,7 +13820,12 @@
 "stop:back_open": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000000100c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]},
 "stop:back_close": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000000200c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000000400c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]},
-"stop:legs_close": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000000800c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]}
+"stop:legs_close": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000000800c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]},
+"button:program_memory_1": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000600c0",1,0]]},
+"button:program_memory_2": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000600c0",1,0]]},
+"button:program_memory_3": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000031400c0",1,0]]},
+"button:program_memory_4": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000031600c0",1,0]]},
+"button:program_memory_5": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000031800c0",1,0]]}
 }},
 "cheers_smart_butler:725": {
 "info": {"bed_type": "cheers_smart_butler", "controller": "CheersSmartButlerController", "module": "cheers_smart_butler.controller", "pulse": [10, 100]},
@@ -13875,7 +13880,12 @@
 "stop:lumbar_open": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000001000c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]},
 "stop:lumbar_close": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000002000c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000000400c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]},
-"stop:legs_close": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000000800c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]}
+"stop:legs_close": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000000c0",1,0],[207,"6e403588",true,"ee01050000000800c0",1,0],[300,"6e403588",true,"ee01050000000000c0",2,7]]},
+"button:program_memory_1": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000600c0",1,0]]},
+"button:program_memory_2": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000000600c0",1,0]]},
+"button:program_memory_3": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000031400c0",1,0]]},
+"button:program_memory_4": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000031600c0",1,0]]},
+"button:program_memory_5": {"status":"ok","writes":[[0,"6e403588",true,"ee01050000031800c0",1,0]]}
 }},
 "cheers_smart_butler:mattress": {
 "info": {"bed_type": "cheers_smart_butler", "controller": "CheersSmartButlerController", "module": "cheers_smart_butler.controller", "pulse": [10, 100]},

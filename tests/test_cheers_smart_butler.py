@@ -358,6 +358,7 @@ async def test_registered_entry_and_actions(
                 )
             assert error.value.translation_key == "button_confirmation_required"
             client.write_gatt_char.assert_not_awaited()
+            registered = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
             for slot in range(1, 6):
                 target = {"device_id": device.id, "preset": slot}
                 await hass.services.async_call(const.DOMAIN, "goto_preset", target, blocking=True)
@@ -365,6 +366,28 @@ async def test_registered_entry_and_actions(
                 client.write_gatt_char.reset_mock()
                 await hass.services.async_call(
                     const.DOMAIN, "save_preset", {**target, "confirmed": True}, blocking=True
+                )
+                assert wire(client) == [P2[f"Save memory {slot}"]]
+                client.write_gatt_char.reset_mock()
+
+                entity_id = next(
+                    entity.entity_id
+                    for entity in registered
+                    if entity.unique_id == coordinator.entity_unique_id(f"program_memory_{slot}")
+                )
+                state = hass.states.get(entity_id)
+                assert state is not None and state.attributes["requires_confirmation"] is True
+                with pytest.raises(ServiceValidationError) as error:
+                    await hass.services.async_call(
+                        "button", "press", {"entity_id": entity_id}, blocking=True
+                    )
+                assert error.value.translation_key == "button_confirmation_required"
+                client.write_gatt_char.assert_not_awaited()
+                await hass.services.async_call(
+                    const.DOMAIN,
+                    "press_confirmed",
+                    {"entity_id": entity_id, "confirmed": True},
+                    blocking=True,
                 )
                 assert wire(client) == [P2[f"Save memory {slot}"]]
                 client.write_gatt_char.reset_mock()
