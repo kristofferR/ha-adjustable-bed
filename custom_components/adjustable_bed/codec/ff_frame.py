@@ -64,6 +64,8 @@ def summed(kind: int, opcode: int, payload: bytes = b"") -> bytes:
 
 
 STOP: Final = control(0x00)
+# BedSense and Sleep Sophie ship this background tap with a literal trailer.
+BACKGROUND_TAP: Final = STOP[:-2] + b"\xd8\x14"
 
 
 def clock(now: datetime, weekday: int) -> bytes:

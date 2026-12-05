@@ -36,9 +36,10 @@ async def handle_request(call: ServiceCall) -> None:
     control = call.data["control"]
     duration = call.data["duration_ms"]
     program = call.data["operation"] == "program"
+    confirmed = call.data["confirmed"]
 
     def validate(controller: RichmatLegacyController) -> None:
-        controller.validate_request(control, duration, program)
+        controller.validate_request(control, duration, program, confirmed=confirmed)
 
     preflighted = await _preflight_capability(
         targets,
@@ -50,7 +51,8 @@ async def handle_request(call: ServiceCall) -> None:
     async def execute(controller: RichmatLegacyController) -> None:
         # Automatic link-slot fallback can change topology while queued.
         _require_hold_topology(targets)
-        await controller.action(control, duration_ms=duration, program=program)
+        validate(controller)
+        await controller.action(control, duration_ms=duration, program=program, confirmed=confirmed)
 
     await _execute_preflighted(
         targets,
@@ -78,6 +80,7 @@ def async_register_richmat_legacy_services(hass: HomeAssistant) -> None:
                 vol.Optional("duration_ms", default=1000): vol.All(
                     cv.positive_int, vol.Range(min=1, max=60000)
                 ),
+                vol.Optional("confirmed", default=False): cv.boolean,
                 **SIDE_FIELD,
             }
         ),

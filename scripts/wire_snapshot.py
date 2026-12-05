@@ -2597,6 +2597,9 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "berun":
         return Scenario(id="berun", bed_type="berun", protocol_variant="v6", layout_id="berun:v6")
     data: dict[str, Any] = {"product_type": "nerum"} if bed_type == "nerum" else {"product_type": "2"} if bed_type == "enso" else {}
+    if bed_type == "zero_g":
+        return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="6B",
+            entry_data={const.CONF_PROTOCOL_VARIANT: "6B"}, layout_id="sonicsleep:Nordic")
     if bed_type in ("sleep_evolution", "wsilver_legacy"):
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="A1",
             entry_data={const.CONF_PROTOCOL_VARIANT: "A1"}, layout_id="sonicsleep:Nordic")
@@ -2999,7 +3002,7 @@ def route_scenarios() -> list[Scenario]:
         for route in ("P1", "P2")
         for motors in (2, 3, 4)
     )
-    for app, codes in (("sleep_evolution", ("GV", "B6", "6B", "U3", "U5", "X1", "BE")), ("wsilver_legacy", ("GV",))):
+    for app, codes in (("sleep_evolution", ("GV", "B6", "6B", "U3", "U5", "X1", "BE")), ("wsilver_legacy", ("GV",)), ("zero_g", ("02", "BE", "LP", "TW", "V1"))):
         for code in codes:
             scenarios.append(Scenario(id=f"{app}:{code}", bed_type=app, protocol_variant=code,
                 entry_data={const.CONF_PROTOCOL_VARIANT: code}, layout_id="sonicsleep:Nordic"))
@@ -3049,7 +3052,7 @@ def route_scenarios() -> list[Scenario]:
         if (sample := SAMPLED_ROUTES.get(bed_type)) is not None:
             variants = [*variants[:sample], variants[-1]]
         for variant in variants:
-            if bed_type == "solace" and variant == "flexirest":
+            if bed_type == "solace" and variant in ("flexirest", "sleep_sophie"):
                 # Its explicit app/name cases below supply actual config data.
                 continue
             if bed_type == const.BED_TYPE_KEESON and variant == const.KEESON_VARIANT_SIALIY:
@@ -3080,6 +3083,15 @@ def route_scenarios() -> list[Scenario]:
             entry_data={const.CONF_BLE_DEVICE_NAME: name}, layout_id="sophie",
             replies={"write:ffffffff01000a0b0f": "ffffffff01000a0b01",
                      "*": "ffffffff010004130f0730008a01020100"},
+        ))
+    for group, name in (
+        ("A", "1520"), ("B", "KQ-MQ"), ("C", "MQ"), ("D", "KQ2-1520"),
+        ("E", "430-420-1520"), ("F", "U700-1520"), ("G", "730-1520"),
+    ):
+        scenarios.append(Scenario(
+            id=f"solace:sleep_sophie:{group}", bed_type="solace", protocol_variant="sleep_sophie",
+            entry_data={const.CONF_BLE_DEVICE_NAME: name}, layout_id="sophie",
+            replies={"before:memory_recall_1": "00aa", "before:memory_recall_2": "00ab"},
         ))
     for suffix, name, status in (("standard", "Sealy-K1", "0f"), ("qms2", "QMS2", "1f"), ("fault", "S4-6", "0f")):
         scenarios.append(Scenario(
@@ -4742,6 +4754,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
+    if scenario.bed_type == "solace" and scenario.protocol_variant == "sleep_sophie":
+        coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
     if scenario.bed_type == "mpe_v2":
         from bleak.backends.device import BLEDevice
 
@@ -4753,7 +4767,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
 
         client._connected_device = BLEDevice(client.address, "KSSLBED00DEMO", {})
     if scenario.bed_type in {"bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita", "roewa"} or (
-        scenario.bed_type == "solace" and scenario.protocol_variant == "flexirest"
+        scenario.bed_type == "solace" and scenario.protocol_variant in ("flexirest", "sleep_sophie")
     ):
         # New profile gates are driven by its scripted notifications, not by
         # invented initial state. Keep all pre-existing scenarios unchanged.
@@ -5335,7 +5349,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_after_connect(SimpleNamespace(is_current=lambda: True))
         if controller._coordinator.bed_type in {"komfyd", "comfyds", "suta", "ai_bed", "movita"}:
             await controller.async_after_connect(None)
-        if controller._coordinator.bed_type == "solace" and controller.profile.key in ("sophie", "flexirest"):
+        if controller._coordinator.bed_type == "solace" and controller.profile.key in ("sophie", "flexirest", "sleep_sophie"):
             session = SimpleNamespace(is_current=lambda: True)
             await controller.async_after_connect(session)
             solace_startup = controller._startup_task

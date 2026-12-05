@@ -8,6 +8,7 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.service import async_get_all_descriptions
 
+from custom_components.adjustable_bed.command_scheduler import HoldWindows
 from custom_components.adjustable_bed.const import (
     CONF_PAIR_ID,
     DOMAIN,
@@ -205,7 +206,7 @@ async def test_real_pair_preserves_app_and_side(clock, hass, side, fallback):
 async def test_action_editor_fields(enable_custom_integrations, hass):
     await async_register_services(hass)
     fields = (await async_get_all_descriptions(hass))[DOMAIN]["richmat_legacy"]["fields"]
-    assert set(fields) == {"device_id", "control", "operation", "duration_ms", "side"}
+    assert set(fields) == {"device_id", "control", "operation", "duration_ms", "confirmed", "side"}
     assert fields["device_id"]["required"] and fields["control"]["required"]
     assert fields["device_id"]["selector"]["device"]["multiple"] is True
     assert "text" in fields["control"]["selector"]
@@ -216,3 +217,124 @@ async def test_action_editor_fields(enable_custom_integrations, hass):
     assert duration["selector"]["number"]["min"] == 1
     assert duration["selector"]["number"]["max"] == 60000
     assert fields["side"]["selector"]["select"]["options"] == ["both", "left", "right"]
+
+
+@pytest.mark.parametrize(
+    ("duration", "expected", "invalidated"),
+    [
+        (50, ["6d", "45", "45", "45", "6e"], True),
+        (4800, ["6d", "6e"], False),
+        (6300, ["6d", "66", "6e"], False),
+    ],
+)
+async def test_zero_g_timed_gesture_invalidates_only_a_recall(
+    clock, hass, duration, expected, invalidated
+):
+    await async_register_services(hass)
+    coordinator, controller, owner = target("zero_g", "02")
+    await controller.start_notify()
+    with (
+        patch(
+            "custom_components.adjustable_bed.services._resolve_sided_targets",
+            return_value=([(coordinator, SIDE_BOTH)], []),
+        ),
+        patch(
+            "custom_components.adjustable_bed.beds.richmat_legacy.controller.notify_untracked_preset",
+        ) as invalidate,
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "richmat_legacy",
+            {
+                "device_id": "bed", "control": "h26_zg", "duration_ms": duration,
+                "confirmed": duration >= 6000,
+            },
+            blocking=True,
+        )
+    assert invalidate.called is invalidated
+    assert frames(owner) == expected
+
+
+@pytest.mark.parametrize("renewable", (False, True))
+async def test_zero_g_hold_control_rejects_a_save_before_admission(clock, hass, renewable):
+    await async_register_services(hass)
+    coordinator, controller, owner = target("zero_g", "02")
+    coordinator.hold_windows = HoldWindows()
+    await controller.start_notify()
+    data = {"device_id": "bed", "control": "h26_zg", "duration": 6.3}
+    if renewable:
+        # The service uses a long window while the dashboard renews this hold.
+        data.update({"duration": 1, "hold_owner": "dashboard", "hold_generation": 1})
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(coordinator, SIDE_BOTH)], []),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call(DOMAIN, "hold_control", data, blocking=True)
+        assert error.value.translation_key == "confirmation_required"
+        assert frames(owner) == []
+        coordinator.async_execute_controller_command.assert_not_awaited()
+        await hass.services.async_call(
+            DOMAIN, "hold_control", {"device_id": "bed", "control": "h26_zg", "duration": 0.1},
+            blocking=True,
+        )
+    assert frames(owner) == ["6d", "45", "45", "45", "6e"]
+
+
+@pytest.mark.parametrize(
+    ("service", "data", "translation_key"),
+    [
+        ("goto_preset", {"duration": 6.3}, "memory_presets_not_supported"),
+        ("save_preset", {}, "memory_programming_not_supported"),
+        ("save_preset", {"confirmed": True}, "memory_programming_not_supported"),
+    ],
+)
+async def test_zero_g_generic_memory_services_have_no_slot_admission(
+    clock, hass, service, data, translation_key,
+):
+    await async_register_services(hass)
+    coordinator, controller, owner = target("zero_g", "02")
+    await controller.start_notify()
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(coordinator, SIDE_BOTH)], []),
+    ), pytest.raises(ServiceValidationError) as error:
+        await hass.services.async_call(
+            DOMAIN, service, {"device_id": "bed", "preset": 1, **data}, blocking=True,
+        )
+    assert error.value.translation_key == translation_key
+    assert frames(owner) == []
+    coordinator.async_execute_controller_command.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("layout", "control", "operation", "duration", "expected"),
+    [
+        ("V1", "img_memory_one", "program", 1000, ["64", "6e"]),
+        ("01", "h26_remmema", "gesture", 1, ["6d", "2b", "6e"]),
+        ("LP", "h26_memb", "gesture", 1, ["6d", "42", "6e"]),
+        ("02", "h26_zg", "gesture", 6300, ["6d", "66", "6e"]),
+    ],
+)
+async def test_zero_g_service_requires_confirmation_before_any_save(
+    clock, hass, layout, control, operation, duration, expected,
+):
+    await async_register_services(hass)
+    coordinator, controller, owner = target("zero_g", layout)
+    await controller.start_notify()
+    data = {
+        "device_id": "bed", "control": control, "operation": operation, "duration_ms": duration,
+    }
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_targets",
+        return_value=([(coordinator, SIDE_BOTH)], []),
+    ):
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call(DOMAIN, "richmat_legacy", data, blocking=True)
+        assert error.value.translation_key == "confirmation_required"
+        assert frames(owner) == []
+        coordinator.async_execute_controller_command.assert_not_awaited()
+        await hass.services.async_call(
+            DOMAIN, "richmat_legacy", {**data, "confirmed": True}, blocking=True,
+        )
+    assert frames(owner) == expected

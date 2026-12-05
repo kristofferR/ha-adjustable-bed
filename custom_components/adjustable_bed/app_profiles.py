@@ -240,6 +240,7 @@ from .const import (
     RICHMAT_MH_BED_TYPES,
     SOFTIDE_EEBB_BED_TYPES,
     SOLACE_VARIANT_FLEXIREST,
+    SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STAR_ELEVATE_VARIANT_M1X12,
@@ -412,6 +413,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "luniosmart": SideProfile("Lunio Smart+", frozenset()),
     "sleep_evolution": SideProfile("SleepEvolution", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "wsilver_legacy": SideProfile("W.Silver Products (older version)", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
+    "zero_g": SideProfile("ZERO G", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "thrivesleep": SideProfile("Thrive Sleep product", variant_owned=True),
     "super_colchones": SideProfile("Super Colchones product", variant_owned=True),
     "ergobq": SideProfile("ErgoBQ BED"),
@@ -601,6 +603,7 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     ),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "svenson"): SideProfile("SVEN & SON 2.0.1", variant_owned=True),
     ("linak", "carpe_diem"): SideProfile("Carpe Diem Beds", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}), variant_owned=True),
+    ("linak", "iloom"): SideProfile("iloom bed control"),
     ("linak", "tempur_relax"): SideProfile(
         "Tempur Relax Control", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE}),
         variant_owned=True, ordered_pair=True,
@@ -618,6 +621,7 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     ),
     (BED_TYPE_SOLACE, SOLACE_VARIANT_WOOSA): SideProfile("Woosa Sleep"),
     (BED_TYPE_SOLACE, SOLACE_VARIANT_SOPHIE): SideProfile("Sophie"),
+    (BED_TYPE_SOLACE, SOLACE_VARIANT_SLEEP_SOPHIE): SideProfile("Sleep Sophie"),
     (BED_TYPE_SOLACE, SOLACE_VARIANT_FLEXIREST): SideProfile("Sealy FlexiRest"),
     (BED_TYPE_RICHMAT_CLASSIC_APPS, "tss_remote"): SideProfile(
         "TSS Remote", variant_owned=True

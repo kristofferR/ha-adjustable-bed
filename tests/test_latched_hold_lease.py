@@ -45,7 +45,9 @@ from tests.hold_lease_wire import HeldWire, leased_hold
 from tests.test_controller_contract import _create_controller_for_bed_type
 
 LATCHED = ExecutionCapabilities(hold="latched")
-DECLARED_SOLACE = ("common", "home_k1", "home_k2", "motion_flex", "woosa", "sophie")
+# Sleep Sophie 4.0 writes once on press and sends STOP on release or cancel
+# (accepted A161 report, C01–C05 and E06).
+DECLARED_SOLACE = ("common", "home_k1", "home_k2", "motion_flex", "woosa", "sophie", "sleep_sophie")
 
 
 def test_latched_holds_have_the_shorter_ceiling() -> None:
@@ -138,6 +140,7 @@ class Case:
 
 CASES: dict[str, Case] = {
     "solace:woosa": Case(_press("move_back_up"), SolaceCommands.MOTOR_BACK_UP.hex()),
+    "solace:sleep_sophie:A": Case(_press("move_back_up"), SolaceCommands.MOTOR_BACK_UP.hex()),
     "bedsense": Case(_press("move_back_up"), BEDSENSE_ACTIONS["back_up"].frame.hex()),
     "reverie": Case(_reverie, "550154"),
     "kaidi:seat_1": Case(_press("move_back_up"), "030403020120ffffffff01010000"),

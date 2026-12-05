@@ -15,6 +15,7 @@ from __future__ import annotations
 import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 from uuid import UUID
 
@@ -277,6 +278,7 @@ from .const import (
     CONF_HAS_MASSAGE,
     CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     CONF_HUGEL_CONFIRMED_ADDRESS,
+    CONF_IDLE_DISCONNECT_SECONDS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_JENSEN_PIN,
     CONF_JIECANG_APP_LAYOUT,
@@ -468,6 +470,7 @@ from .profiles.flexx_motion import PROFILES as FLEXX_PROFILES
 from .profiles.jerome_adjustable_base import PRODUCT_CHOICES as JEROME_ADJUSTABLE_BASE_PRODUCTS
 from .profiles.likimio import ABM10 as LIKIMIO_ABM10
 from .profiles.likimio import CHOICES as LIKIMIO_CHOICES
+from .profiles.linak import ILOOM
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
@@ -561,6 +564,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "luniosmart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "sleep_evolution": GENERIC_FIELDS,
     "wsilver_legacy": GENERIC_FIELDS,
+    "zero_g": GENERIC_FIELDS,
     "thrivesleep": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "super_colchones": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergobq": GENERIC_FIELDS,
@@ -2625,7 +2629,7 @@ def _m1x12_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {}
 
 
-def _fsm_relax_errors(data: Mapping[str, Any]) -> dict[str, str]:
+def _limoss_keyboard_errors(data: Mapping[str, Any], *, error_key: str) -> dict[str, str]:
     from .beds.fsm_relax.controller import FsmRelaxSetup
     from .beds.fsm_relax.state import validate_names
 
@@ -2639,7 +2643,7 @@ def _fsm_relax_errors(data: Mapping[str, Any]) -> dict[str, str]:
         )
         validate_names(data.get(CONF_FSM_RELAX_MEMORY_NAMES, [""] * 8))
     except ValueError:
-        return {"base": "fsm_relax_invalid"}
+        return {"base": error_key}
     return {}
 
 
@@ -3594,6 +3598,15 @@ def _legacy_default(data: Mapping[str, Any]) -> str:
     return matching_profile(data[CONF_BED_TYPE], data.get(CONF_BLE_DEVICE_NAME))
 
 
+def _legacy_title(data: Mapping[str, Any]) -> str:
+    from .profiles.richmat_legacy import APP_NAMES
+
+    app = data[CONF_BED_TYPE]
+    app_label = "W.Silver Products (older version)" if app == "wsilver_legacy" else APP_NAMES[app]
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    return f"{app_label} {variant}" if variant else app_label
+
+
 def _legacy_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {} if data.get(CONF_PROTOCOL_VARIANT) in _legacy_choices(data) else {CONF_PROTOCOL_VARIANT: "invalid_selection"}
 
@@ -3827,6 +3840,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),),
         owns=dict.fromkeys(GENERIC_FIELDS - {CONF_DISABLE_ANGLE_SENSING}, SET_BY_PROFILE),
     ),
+    "linak:iloom": SetupProfile(
+        owns={CONF_PROTOCOL_VARIANT: "iloom", CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: ILOOM.refresh_ms},
+        derive=lambda data: {
+            CONF_IDLE_DISCONNECT_SECONDS: data.get(CONF_IDLE_DISCONNECT_SECONDS, ILOOM.idle_seconds),
+        },
+        title=lambda _data: "iloom bed control",
+    ),
     "linak:tempur_relax": SetupProfile(
         owns={CONF_PROTOCOL_VARIANT: "tempur_relax",
               CONF_MOTOR_PULSE_COUNT: 10, CONF_MOTOR_PULSE_DELAY_MS: 100},
@@ -3868,6 +3889,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_PROTOCOL_VARIANT: "sophie"},
         questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
         title=lambda _data: "Sophie",
+    ),
+    "solace:sleep_sophie": SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_PROTOCOL_VARIANT: "sleep_sophie"},
+        questions=(Question(CONF_BLE_DEVICE_NAME, default="", text=True),),
+        title=lambda _data: "Sleep Sophie",
     ),
     "dorsal": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
@@ -5400,12 +5427,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             questions=(Question(CONF_PROTOCOL_VARIANT, _legacy_choices, _legacy_default),),
             validate=_legacy_errors,
             # The prefix names the layout, so a prefix change shows in the review.
-            title=lambda data: (
-                "SleepEvolution" if data[CONF_BED_TYPE] == "sleep_evolution" else "W.Silver Products (older version)"
-            ) + (f" {data[CONF_PROTOCOL_VARIANT]}" if data.get(CONF_PROTOCOL_VARIANT) else ""),
+            title=_legacy_title,
             imports=("profiles.richmat_legacy",),
         )
-        for app in ("sleep_evolution", "wsilver_legacy")
+        for app in ("sleep_evolution", "wsilver_legacy", "zero_g")
     },
     "ergobq": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
@@ -6345,7 +6370,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             *(Question(key, default=False) for key in CONF_REVERSE_MOTORS[:2]),
             Question(CONF_FSM_RELAX_MEMORY_NAMES, default=[""] * 8, text=True, multiple=True),
         ),
-        validate=_fsm_relax_errors,
+        validate=partial(_limoss_keyboard_errors, error_key="caresse_limoss_invalid"),
         title=lambda _data: "Caresse (Limoss)",
         imports=("beds.fsm_relax.controller",),
     ),
@@ -6363,7 +6388,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             *(Question(key, default=False) for key in CONF_REVERSE_MOTORS),
             Question(CONF_FSM_RELAX_MEMORY_NAMES, default=[""] * 8, text=True, multiple=True),
         ),
-        validate=_fsm_relax_errors,
+        validate=partial(_limoss_keyboard_errors, error_key="fsm_relax_invalid"),
         title=lambda _data: "FSM Relax",
         imports=("beds.fsm_relax.controller",),
     ),

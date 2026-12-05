@@ -178,6 +178,7 @@ from .const import (
     SLEEP_NUMBER_MCR_SERVICE_UUID,
     SLEEP_NUMBER_SERVICE_UUID,
     SOLACE_VARIANT_FLEXIREST,
+    SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     SVANE_VARIANT_JENSEN_LINON,
@@ -1026,7 +1027,12 @@ KEESON_FAMILY: Final = AppFamily(
 def _explicit_solace_row(visit: Visit) -> str | None:
     """An explicit app row already answered the family question."""
     if visit.first and not visit.guided:
-        return {SOLACE_VARIANT_WOOSA: "woosa", SOLACE_VARIANT_SOPHIE: "sophie", SOLACE_VARIANT_FLEXIREST: "flexirest"}.get(visit.incoming[1])
+        return {
+            SOLACE_VARIANT_WOOSA: "woosa",
+            SOLACE_VARIANT_SOPHIE: "sophie",
+            SOLACE_VARIANT_SLEEP_SOPHIE: "sleep_sophie",
+            SOLACE_VARIANT_FLEXIREST: "flexirest",
+        }.get(visit.incoming[1])
     return None
 
 
@@ -1042,6 +1048,7 @@ SOLACE_FAMILY: Final = AppFamily(
     answers={
         "name_route": Answer(BED_TYPE_SOLACE, VARIANT_AUTO),
         "sophie": Answer(BED_TYPE_SOLACE, SOLACE_VARIANT_SOPHIE),
+        "sleep_sophie": Answer(BED_TYPE_SOLACE, SOLACE_VARIANT_SLEEP_SOPHIE),
         "flexirest": Answer(BED_TYPE_SOLACE, SOLACE_VARIANT_FLEXIREST),
         # Say what Woosa Sleep controls differ before choosing it.
         "woosa": Answer(BED_TYPE_SOLACE, SOLACE_VARIANT_WOOSA, step="solace_woosa"),
@@ -1419,7 +1426,7 @@ def _richmat_answers(visit: Visit) -> Mapping[str, Answer]:
     name = info.name if info is not None else None
     answers: dict[str, Answer] = {}
     for key, answer in RICHMAT_FAMILY.answers.items():
-        if answer.bed_type in RICHMAT_MH_APPS or answer.bed_type in ("sleep_evolution", "wsilver_legacy"):
+        if answer.bed_type in RICHMAT_MH_APPS or answer.bed_type in ("sleep_evolution", "wsilver_legacy", "zero_g"):
             answer = replace(
                 answer, data={**answer.data, **_name_rule_setup_name(answer.bed_type, name)}
             )
@@ -1474,6 +1481,7 @@ RICHMAT_FAMILY: Final = AppFamily(
         "luniosmart": Answer("luniosmart", data=_NO_RMCONTROL),
         "sleep_evolution": Answer("sleep_evolution", data=_NO_RMCONTROL),
         "wsilver_legacy": Answer("wsilver_legacy", data=_NO_RMCONTROL),
+        "zero_g": Answer("zero_g", data=_NO_RMCONTROL),
         "thrivesleep": Answer("thrivesleep", data=_NO_RMCONTROL),
         "super_colchones": Answer("super_colchones", data=_NO_RMCONTROL),
         "sonicsleep": Answer("sonicsleep", data=_NO_RMCONTROL),
@@ -1492,7 +1500,7 @@ RICHMAT_FAMILY: Final = AppFamily(
         },
         "remote": Answer(BED_TYPE_RICHMAT, data={CONF_RMCONTROL_PRODUCT: ""}),
     },
-    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", "sleep_evolution", "wsilver_legacy", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
+    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", "sleep_evolution", "wsilver_legacy", "zero_g", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
     routes_show_row=False,
     lists_members=True,
     offers_keep=keep_never,

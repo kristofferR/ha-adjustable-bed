@@ -1389,7 +1389,8 @@
       "starcode_profile_mismatch": "Choose the bed class that matches the start of the bed's Bluetooth name.",
       "starcode_invalid_lifts": "Select up to three distinct configured AdjustableM5X5 or DewertOkin ELEVATE entries with different Bluetooth addresses.",
       "starcode_elevate_bed_type": "Set up ELEVATE lifts as **DewertOkin Elevate lift (two motors)**, then select them as lifts here.",
-      "fsm_relax_invalid": "Choose a layout and use at most 80 characters for each memory name.",
+      "fsm_relax_invalid": "Check the FSM Relax settings: choose a layout and give each of the eight memories a name of at most 80 characters.",
+      "caresse_limoss_invalid": "Choose Bed or Chair. Keep all eight memory name fields, leave unused names blank, and use at most 80 characters per name.",
       "limoss_remote_product_required": "Select bed or chair for this app profile.",
       "limoss_remote_feature_update_failed": "Home Assistant could not send the commands that turn the light or massage off. Settings were not saved. Check that the bed is in range and try again.",
       "limoss_remote_invalid": "Select valid Limoss Remote app settings.",
@@ -2570,7 +2571,8 @@
       "starcode_profile_mismatch": "Choose the bed class that matches the start of the bed's Bluetooth name.",
       "starcode_invalid_lifts": "Select up to three distinct configured AdjustableM5X5 or DewertOkin ELEVATE entries with different Bluetooth addresses.",
       "starcode_elevate_bed_type": "Set up ELEVATE lifts as **DewertOkin Elevate lift (two motors)**, then select them as lifts here.",
-      "fsm_relax_invalid": "Choose a layout and use at most 80 characters for each memory name.",
+      "fsm_relax_invalid": "Check the FSM Relax settings: choose a layout and give each of the eight memories a name of at most 80 characters.",
+      "caresse_limoss_invalid": "Choose Bed or Chair. Keep all eight memory name fields, leave unused names blank, and use at most 80 characters per name.",
       "invalid_pulse_count_range": "For this app, Movement per tap must be between 1 and 600.",
       "remacro_model_not_in_app": "The selected app does not list this bed's model. Choose the app the bed uses.",
       "logicdata_app_sleep_smart_layout": "Sleep Smart beds use the two-motor standard or split-series layout.",
@@ -5301,6 +5303,9 @@
       },
       "sophie_program_anti_snore": {
         "name": "Save or clear anti-snore position"
+      },
+      "sleep_sophie_refresh": {
+        "name": "Refresh bed status"
       },
       "flexirest_program_tv": {
         "name": "Save or clear TV position"
@@ -14907,7 +14912,7 @@
       }
     },
     "richmat_legacy": {
-      "name": "SleepEvolution and W.Silver Products: run control",
+      "name": "Richmat legacy: run control",
       "description": "Run a control from the selected app and name prefix, as a press or a save.",
       "fields": {
         "device_id": {
@@ -14925,6 +14930,10 @@
         "duration_ms": {
           "name": "Press length",
           "description": "Milliseconds, 1 to 60000. Applies to a press only."
+        },
+        "confirmed": {
+          "name": "Confirm save",
+          "description": "Required for ZERO G controls that can overwrite a position, including presses long enough to save."
         },
         "side": {
           "name": "Side",
@@ -19199,6 +19208,7 @@
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls",
         "sophie": "Sophie app",
+        "sleep_sophie": "Sleep Sophie app",
         "flexirest": "Sealy FlexiRest app"
       }
     },
@@ -19377,6 +19387,7 @@
         "mlily_classic": "MLILY 1.0.3 app",
         "sleep_evolution": "SleepEvolution app",
         "wsilver_legacy": "W.Silver Products app (older version)",
+        "zero_g": "ZERO G app (Remfit)",
         "nisco": "Nisco app",
         "mlily_supreme": "MLILY Supreme app",
         "okimiki": "Okimiki app",

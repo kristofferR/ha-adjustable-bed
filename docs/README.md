@@ -61,7 +61,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Langjue](beds/langjue.md) | Comfort Smart Bed and Alya Smart Bed (Affairs) | |
 | [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy HF), LP Control, LP Comfort Connect and the L&P remotes | |
 | [Limoss](beds/limoss.md) | Limoss Remote, FSM Relax, Caresse, Stawett and older Limoss controls | Shared |
-| [Linak](beds/linak.md) | Linak Bed Control, Bed Connect, Tempur Relax Control, Performance Series and AR Connect native beds and headboards | |
+| [Linak](beds/linak.md) | Linak Bed Control, Bed Connect, Tempur Relax Control, iloom bed control, Performance Series and AR Connect native beds and headboards | |
 | [Linx](beds/linx.md) | The Linx app | |
 | [LOGICDATA SimplicityFrame](beds/logicdata.md) | SILVERmotion / SimplicityFrame | |
 | [LOGICDATA Sleep Smart](beds/logicdata-sleep-smart.md) | The Sleep Smart air mattress pump | |
