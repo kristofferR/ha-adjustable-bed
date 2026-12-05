@@ -328,6 +328,11 @@ class BedController(GattWriter):
         """Absolute expiry when the profile limits the whole merged stream."""
         return None
 
+    @asynccontextmanager
+    async def stream_session(self) -> AsyncGenerator[None]:
+        """Prepare the live link before the first merged motion is timed."""
+        yield
+
     async def write_stream_tick(self, members: tuple[StreamMember, ...]) -> None:
         """Write one composed refresh carrying every live member."""
         raise NotImplementedError("This controller does not compose concurrent motors")

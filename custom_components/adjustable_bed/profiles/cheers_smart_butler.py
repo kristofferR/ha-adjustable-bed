@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 from ..beds.relax_motion.catalog import CHEERS, Model
@@ -28,12 +28,34 @@ _ADDRESS = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
 # All 55 published model rows match the branded CHEERS table byte for byte in
 # their control gates. Route, scheduling and command tables are specific here.
 MODELS: Final = {str(number): model for number, model in CHEERS.items()}
+DEFAULT_LOW: Final = "default_low"
+DEFAULT_HIGH: Final = "default_high"
+# The app supplies the same controls for uncatalogued IDs on either route.
+_DEFAULT_MODEL: Final = Model(
+    number=0,
+    label="Unlisted model (450 or lower)",
+    layout="two_back_foot",
+    presets=False,
+    head_massage=False,
+    foot_massage=False,
+    light=False,
+    initial_memory=2,
+    separate_massage_stop=False,
+    base=True,
+    cosy=False,
+    rhythm=False,
+)
+_DEFAULT_MODELS: Final = {
+    DEFAULT_LOW: _DEFAULT_MODEL,
+    DEFAULT_HIGH: replace(_DEFAULT_MODEL, number=451, label="Unlisted model (above 450)"),
+}
 PRODUCTS: Final = {
     MATTRESS: "Adjustable mattress",
     **{
         key: f"{model.label} ({key})" if model.label != key else key
         for key, model in MODELS.items()
     },
+    **{key: model.label for key, model in _DEFAULT_MODELS.items()},
 }
 P1_MOVES: Final = {
     "back": (0x101, 0x102),
@@ -54,11 +76,13 @@ P1_PRESETS: Final = {
 P2_PRESETS: Final = {"flat": 0x08000000, "zero_g": 0x1000, "anti_snore": 0x8000}
 P1_RECALL: Final = (0x311, 0x313, 0x315, 0x317, 0x319)
 P1_SAVE: Final = (0x310, 0x312, 0x314, 0x316, 0x318)
-P2_RECALL: Final = (0x10000, 0x40000)
+P2_RECALL: Final = (0x10000, 0x40000, 0x0315, 0x0317, 0x0319)
+# Both initial memory tiles use the same save frame.
+P2_SAVE: Final = (0x0006, 0x0006, 0x0314, 0x0316, 0x0318)
 MASSAGE: Final = {"head": (0x201, 0x202, 0x203), "foot": (0x204, 0x205, 0x206)}
 MASSAGE_ALL_OFF: Final = 0x200
 MASSAGE_STOP: Final = {"head": 0x123, "foot": 0x124}
-RHYTHM: Final = (0x230, 0x231)
+RHYTHM: Final = (0x230, 0x231, 0x000)
 QUERY: Final = 0x1201
 LIGHT_ON: Final = 0x501
 LIGHT_OFF: Final = 0x500
@@ -87,7 +111,10 @@ def profile(product: object) -> Profile | None:
         return Profile(
             MATTRESS, MATTRESS_SERVICE, MATTRESS_WRITE, MATTRESS_NOTIFY, ("all_motors",), LATCHED
         )
-    if not isinstance(product, str) or (model := MODELS.get(product)) is None:
+    if not isinstance(product, str):
+        return None
+    model = MODELS.get(product) or _DEFAULT_MODELS.get(product)
+    if model is None:
         return None
     high = model.number > 450
     return Profile(

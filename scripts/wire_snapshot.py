@@ -4133,7 +4133,10 @@ def build_scenarios() -> list[Scenario]:
     ))
     scenarios.extend(
         aeroflex_scenario(f"aeroflex_bed:{layout}:{route}", layout, route)
-        for layout, route in (("6BRM", "w2"), ("6BRM", "n1"), ("A3RM", "n1"), ("U3RM", "w1"))
+        for layout, route in (
+            ("6BRM", "w2"), ("6BRM", "n1"), ("A3RM", "n1"), ("U3RM", "w1"),
+            ("OTRM", "w1"), ("OTRM", "n1"), ("W3RM", "w1"),
+        )
     )
     tba5 = default_scenario("moteck_tba5")
     scenarios.append(replace(
