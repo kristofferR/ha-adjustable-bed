@@ -136,7 +136,22 @@ def sfd1_commands() -> str:
     ))
 
 
+def softide_335_models() -> str:
+    return _block(_table(
+        ("Remote layout", "Model IDs", "Controls"),
+        (
+            (
+                layout,
+                ", ".join(map(str, models)),
+                "Presets" if str(models[0]) in softide_335.PRESET_ONLY_MODELS else "Movement and presets",
+            )
+            for layout, models in softide_335.MODEL_LAYOUTS.items()
+        ),
+    ))
+
+
 BLOCKS.extend([
+    (GUIDE, "softide-335-models", softide_335_models),
     (GUIDE, "softide-335-transport", sfd1_transport),
     (GUIDE, "softide-335-commands", sfd1_commands),
 ])

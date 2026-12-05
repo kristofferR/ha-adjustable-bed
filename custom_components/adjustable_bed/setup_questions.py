@@ -5743,6 +5743,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: softide_335.REFRESH_MS,
         },
         questions=(
+            Question(CONF_PRODUCT_TYPE, softide_335.MODEL_CHOICES, softide_335.DEFAULT_MODEL, searchable=True),
             Question(CONF_PROTOCOL_VARIANT, softide_335.CHOICES),
             Question(CONF_BLE_DEVICE_NAME, text=True),
         ),
