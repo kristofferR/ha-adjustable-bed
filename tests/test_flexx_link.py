@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
@@ -13,7 +12,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const, services
-from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.dreamsense.controller import ALARMS
 from custom_components.adjustable_bed.beds.dreamsense.flexx_link import (
     FlexxLinkController,
     select_link,
@@ -123,10 +122,10 @@ async def test_production_commands_and_model_gates(hass, variant, route):
             "6e15010185",
         ]
     )
-    if variant == "RFRN":
+    if variant != "RFRN":
         startup[1:1] = ["6e200c08020165920080011d", "6e200d080301360101010000e0"]
     assert written(coord) == startup
-    assert ctrl.supports_clock_sync is (variant == "RFRN")
+    assert ctrl.supports_clock_sync is (variant != "RFRN")
     assert bool(ctrl.controller_select_specs) is (variant == "QSRN-SH")
     assert ctrl.memory_slot_count == 1 and not ctrl.supports_single_address_pairing
     assert ctrl.massage_timer_options == [10, 20, 30]
@@ -205,7 +204,7 @@ async def test_short_gesture_sends_nothing_and_cancel_releases_original_side(has
     ctrl.on_disconnect()
 
 
-async def test_live_light_and_alarm_gates_and_exact_records(hass):
+async def test_live_light_gate_and_extended_light_reports_are_diagnostic_only(hass):
     coord, ctrl = await runtime(hass, "QSRN", 1)
     coord.client.write_gatt_char.reset_mock()
     assert not ctrl.supports_light_timer and ctrl.alarm_capability is None
@@ -218,6 +217,10 @@ async def test_live_light_and_alarm_gates_and_exact_records(hass):
     await coord.async_execute_controller_command(lambda c: c.set_light_timer("Always on"))
     await coord.async_execute_controller_command(lambda c: c.light_settings(color=(18, 52, 86)))
     assert written(coord) == ["6e0b012ca6", "6e0bffff77", "6e0cff128b6e0d345605"]
+    assert coord.controller_state[LIGHT_TIMER_OPTION] == "Always on"
+    assert coord.controller_state[UNDER_BED_LIGHTS_RGB] == (18, 52, 86)
+    notify(coord, "6e200b04010200ff0102a26e200a04020200010aab")
+    assert ctrl.protocol_diagnostics["observations"] == {"rgb": (255, 1, 2), "light_seconds": 70}
     assert coord.controller_state[LIGHT_TIMER_OPTION] == "Always on"
     assert coord.controller_state[UNDER_BED_LIGHTS_RGB] == (18, 52, 86)
     notify(coord, "6e200e0102")
@@ -241,39 +244,6 @@ async def test_live_light_and_alarm_gates_and_exact_records(hass):
         },
     }
     ctrl.on_disconnect()
-
-    coord, ctrl = await runtime(hass, "RFRN", 1)
-    notify(coord, "6e09010078")
-    coord.client.write_gatt_char.reset_mock()
-
-    async def write(_char, value, **kwargs):
-        if value.hex() == "6e2008050100009c":
-            notify(coord, "6e200d0501020300071e451121")
-
-    coord.client.write_gatt_char.side_effect = write
-    request = AlarmRequest(
-        enabled=True,
-        hour=7,
-        minute=30,
-        slot=3,
-        weekdays=(0, 6),
-        wake_action="zero_g",
-        reference_time=NOW,
-    )
-    await coord.async_execute_controller_command(lambda c: c.check_alarm(request))
-    await coord.async_execute_controller_command(lambda c: c.configure_alarm(request))
-    assert written(coord) == ["6e200d0501010300071e458392"]
-    with raises_key("dreamsense_alarm_record"):
-        await coord.async_execute_controller_command(
-            lambda c: c.configure_alarm(replace(request, enabled=False))
-        )
-    await coord.async_execute_controller_command(lambda c: c.query_alarms(number=3))
-    identity = ctrl.alarm_record_identity(request)
-    assert identity is not None
-    await coord.async_execute_controller_command(lambda c: c.delete_alarm(3, identity))
-    assert written(coord)[-2:] == ["6e2008050100009c", "6e200805020103a1"]
-    ctrl.on_disconnect()
-
 
 @pytest.mark.parametrize("link", [True, False], ids=["flexx-link", "flexx-motion"])
 async def test_stalled_first_motor_write_times_out_releases_and_unblocks_next_command(hass, link):
@@ -348,7 +318,7 @@ async def test_music_buttons_are_one_default_side_write_after_live_reply(hass, v
     ctrl.on_disconnect()
 
 
-async def test_alarm_slot_service_creates_or_replaces_and_disable_needs_a_live_row(hass):
+async def test_rfrn_sets_and_cancels_one_countdown_alarm(hass):
     coord, ctrl = await runtime(hass, "RFRN", 1)
     await services.async_register_services(hass)
     writer = coord.client.write_gatt_char
@@ -363,62 +333,97 @@ async def test_alarm_slot_service_creates_or_replaces_and_disable_needs_a_live_r
         "enabled": True,
         "time": "07:30:00",
         "wake_action": "zero_g",
-        "weekdays": ["monday", "sunday"],
     }
+    with (
+        patch(
+            "custom_components.adjustable_bed.services._resolve_sided_targets",
+            return_value=([(coord, "both")], []),
+        ),
+        patch(
+            "custom_components.adjustable_bed.beds.dreamsense.controller.dt_util.now",
+            return_value=NOW,
+        ),
+    ):
+        with raises_key("dreamsense_capability"):
+            await set_alarm(**request)
+        notify(coord, "6e09010078")
+        assert ctrl.alarm_capability is not None
+        assert not ctrl.alarm_capability.weekdays
+        assert not ctrl.controller_button_available("dreamsense_refresh_alarms")
+        with raises_key("dreamsense_capability"):
+            await coord.async_execute_controller_command(lambda c: c.query_alarms())
+        writer.assert_not_awaited()
+        await set_alarm(**request)
+        await set_alarm(enabled=False)
+        assert written(coord) == ["6e058600f9", "6e060145ba", "6e05000073", "6e06000074"]
+    ctrl.on_disconnect()
+
+
+@pytest.mark.parametrize("variant", ["S5RN", "QSRN", "QSRN-SH"])
+async def test_repeat_alarm_refresh_returns_before_replies_and_deletes_observed_rows(hass, variant):
+    coord, ctrl = await runtime(hass, variant, 1)
+    await services.async_register_services(hass)
+    coord.client.write_gatt_char.reset_mock()
+    notify(coord, "6e09010078")
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert written(coord) == ["6e2008050100009c"]
+    coord.client.write_gatt_char.reset_mock()
+    assert ctrl.alarm_capability is None
+    assert ctrl.controller_button_available("dreamsense_refresh_alarms")
+
+    notify(coord, "6e200d0501020100071e45111f")
+    assert ctrl.protocol_diagnostics["next_alarm_number"] == 2
+    await coord.async_execute_controller_command(lambda c: c.query_alarms())
+    assert written(coord) == ["6e2008050100009c"]
+    assert coord.controller_state[ALARMS] == {}
+    assert ctrl.protocol_diagnostics["next_alarm_number"] == 1
+
+    # A report cannot insert a row. A list row for ID zero is ordinary data.
+    notify(coord, "6e200d0501030300071e451122")
+    assert coord.controller_state[ALARMS] == {}
+    notify(coord, "6e200d0501020000071e45111e")
+    assert set(coord.controller_state[ALARMS]) == {"0"}
+    notify(coord, "6e200d0501020300071e451121")
+    identity = ctrl.validate_record(3)
+    notify(coord, "6e200d0501020300071e451121")
+    assert ctrl.validate_record(3) == identity
+    # Equality includes the reserved byte, even for the same alarm ID.
+    notify(coord, "6e200d0501020301071e451122")
+    rows = ctrl.protocol_diagnostics["alarm_rows"]
+    assert [(row["id"], row["reserved"]) for row in rows] == [(0, 0), (3, 0), (3, 1)]
+    assert ctrl.validate_record(3) != identity
+    current = ctrl.validate_record(3)
+    notify(coord, "6e200d0501030300071f451123")
+    assert coord.controller_state[ALARMS]["3"]["minute"] == 31
+    assert ctrl.validate_record(3) != current
+    with raises_key("dreamsense_alarm_record"):
+        await coord.async_execute_controller_command(
+            lambda c: c.delete_alarm(3, current)
+        )
+
+    notify(coord, "6e200d0501020100071e45111f")
+    assert ctrl.protocol_diagnostics["next_alarm_number"] == 2
     with patch(
         "custom_components.adjustable_bed.services._resolve_sided_targets",
         return_value=([(coord, "both")], []),
     ):
-        with raises_key("dreamsense_capability"):
-            await set_alarm(**request, slot=3)
-        notify(coord, "6e09010078")
-        with raises_key("alarm_slot_required"):
-            await set_alarm(**request)
-        with raises_key("alarm_value_out_of_range"):
-            await set_alarm(**request, slot=8)
-        writer.assert_not_awaited()
-        await set_alarm(**request, slot=3)
-        assert written(coord) == ["6e200d0501010300071e458392"]
-
-        notify(coord, "6e200d0501020300071e451121")
-        writer.reset_mock()
-        await set_alarm(**request, slot=3)
-        assert written(coord) == ["6e200d0501010300071e458392"]
-
-        async def write(_char, value, **kwargs):
-            if value.hex() == "6e2008050100009c":
-                notify(coord, "6e200d0501020300071e451121")
-
-        writer.reset_mock()
-        writer.side_effect = write
-        await set_alarm(enabled=False, slot=3)
-        assert written(coord) == ["6e2008050100009c", "6e200d0501010300071e45101f"]
-    ctrl.on_disconnect()
-
-
-async def test_alarm_reports_update_known_slots_only_and_invalidate_old_identities(hass):
-    coord, ctrl = await runtime(hass, "RFRN", 1)
-    notify(coord, "6e09010078")
-    coord.client.write_gatt_char.reset_mock()
-    request = AlarmRequest(
-        enabled=True, hour=7, minute=30, slot=3, wake_action="zero_g", reference_time=NOW
-    )
-    notify(coord, "6e200d0501030300071e451122")
-    assert ctrl.alarm_record_identity(request) is None
-    notify(coord, "6e200d0501020300071e451121")
-    identity = ctrl.alarm_record_identity(request)
-    assert identity is not None
-    notify(coord, "6e200d0501030300071f451123")
-    assert ctrl.alarm_record_identity(request) != identity
-    with raises_key("dreamsense_alarm_record"):
-        await coord.async_execute_controller_command(
-            lambda c: c.configure_alarm(replace(request, record_identity=identity))
+        with raises_key("alarm_not_supported"):
+            await hass.services.async_call(
+                const.DOMAIN, "set_alarm",
+                {"device_id": ["link"], "enabled": True, "time": "07:30:00", "wake_action": "zero_g"},
+                blocking=True,
+            )
+        await hass.services.async_call(
+            const.DOMAIN, "dreamsense_delete_alarm",
+            {"device_id": ["link"], "alarm_number": 3}, blocking=True,
         )
-    coord.client.write_gatt_char.assert_not_awaited()
+    assert written(coord) == ["6e2008050100009c", "6e200805020103a1"]
+    assert set(coord.controller_state[ALARMS]) == {"0", "1"}
     ctrl.on_disconnect()
     await ctrl.start_notify()
     notify(coord, "6e09010078 6e200d0501020300071e451121")
-    assert ctrl.alarm_record_identity(request) != identity
+    assert ctrl.validate_record(3) != identity
+    await hass.async_block_till_done(wait_background_tasks=True)
     ctrl.on_disconnect()
 
 

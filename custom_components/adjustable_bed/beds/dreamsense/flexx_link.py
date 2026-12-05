@@ -2,18 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+import logging
+from dataclasses import asdict, dataclass, field
 from functools import partial
 from itertools import count
 from typing import Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
+from homeassistant.exceptions import HomeAssistantError
 
-from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHTING
 from ...codec import richmat as codec
-from ...command_scheduler import delivered
+from ...command_scheduler import Delivery, delivered
 from ...const import BED_TYPE_FLEXX_LINK, CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey, StateUpdate
 from ...errors import invalid
@@ -25,10 +27,9 @@ from ...profiles.flexx_link import (
     MUSIC_VARIANTS,
     PROFILES,
     TRANSPORTS,
-    repeat_alarm,
 )
 from ...profiles.flexx_motion import IO_TIMEOUT_S
-from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_RGB
+from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
@@ -39,8 +40,10 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..lifecycle import ControllerSession
-from .controller import DreamSenseController
+from . import protocol
+from .controller import ALARMS, DreamSenseController
 from .flexx_receive import decode
+from .muuegm_receive import Alarm as RepeatAlarm
 from .receive import Alarm, Receive
 from .transport import Session, select
 
@@ -67,6 +70,7 @@ TIMER_OPTIONS: Final = {
 }
 COLOR: Final = StateKey[str | None]("flexx_link_color")
 _ALARM_RECORD_TOKENS: Final = count(1)
+_LOGGER = logging.getLogger(__name__)
 
 
 def _color_name(rgb: object) -> str | None:
@@ -98,36 +102,47 @@ class LinkReceive(Receive):
     """Decode only the proven Link record fields, keeping raw positions diagnostic."""
 
     observations: dict[str, object] = field(default_factory=dict)
-    completed: dict[str, object] = field(default_factory=dict)
     heights: dict[int, dict[str, object]] = field(default_factory=dict)
     positions: dict[int, dict[str, object]] = field(default_factory=dict)
+    alarm_rows: list[RepeatAlarm] = field(default_factory=list)
 
-    def feed(self, data: bytes) -> None:
-        self.completed.clear()
-        super(LinkReceive, self).feed(data)
+    def clear_alarms(self) -> None:
+        self.alarm_rows.clear()
+        self.alarms.clear()
+        self.alarm_record_revisions.clear()
+        self.alarm_revision += 1
+
+    def forget_alarm(self, number: int) -> None:
+        self.alarm_rows[:] = [record for record in self.alarm_rows if record.id != number]
+        del self.alarms[number]
+        del self.alarm_record_revisions[number]
+        self.alarm_revision += 1
+
+    def _accept_alarm(self, event: str, row: RepeatAlarm) -> None:
+        existing = next((i for i, record in enumerate(self.alarm_rows) if record.id == row.id), None)
+        if event == "alarm_list":
+            if row in self.alarm_rows:
+                return
+            self.alarm_rows.append(row)
+        elif existing is None or self.alarm_rows[existing] == row:
+            return
+        else:
+            self.alarm_rows[existing] = row
+        # Keep the first row for an ID in the existing slot-indexed entity state.
+        # Diagnostics retain every distinct row, including reserved bytes.
+        if existing is None or event == "alarm_update":
+            self.alarms[row.id] = Alarm(row.id, row.repeat_mask, row.mode, row.hour, row.minute, 0)
+        self.alarm_record_revisions[row.id] = next(_ALARM_RECORD_TOKENS)
+        self.alarm_revision += 1
 
     def _record(self, frame: bytes) -> None:
-        # Link puts the weekday/enable byte last, after the wake opcode.
-        if len(frame) >= 13 and frame[3:5] == b"\x05\x01" and frame[5] in (2, 3):
-            number, reserved, hour, minute, mode, repeat = frame[6:12]
-            if not 1 <= number <= ALARM_SLOTS or (frame[5] == 3 and number not in self.alarms):
-                return
-            if reserved == 0 and hour < 24 and minute < 60:
-                record = Alarm(number, repeat, mode, hour, minute, 0)
-                # The same slot on a new connection must get a different stamp.
-                if self._remember_alarm(record):
-                    self.alarm_record_revisions[number] = next(_ALARM_RECORD_TOKENS)
-            elif number in self.alarms:
-                # A changed row with unknown fields can no longer authorize an edit.
-                del self.alarms[number]
-                del self.alarm_record_revisions[number]
-                self.alarm_revision += 1
-            return
         if (event := decode(frame)) is None:
             return
         name, value = event
-        if name in FIELDS:
-            self.observations[name] = self.completed[name] = value
+        if isinstance(value, RepeatAlarm):
+            self._accept_alarm(name, value)
+        elif name in FIELDS:
+            self.observations[name] = value
         elif name == "height_record" and isinstance(value, dict):
             self.heights[frame[9]] = {**value, "operation": frame[5]}
         elif name == "position_record" and isinstance(value, dict):
@@ -246,56 +261,69 @@ class FlexxLinkController(DreamSenseController):
             )
 
     @property
-    def alarm_capability(self) -> AlarmCapability | None:
-        capability = super().alarm_capability
-        if capability is None:
-            return None
-        return replace(capability, slots=ALARM_SLOTS, live_slots=False)
+    def supports_clock_sync(self) -> bool:
+        return self.profile.repeat
 
-    def validate_alarm(self, alarm: AlarmRequest) -> None:
-        super().validate_alarm(alarm)
-        if not 1 <= alarm.slot <= ALARM_SLOTS:
-            raise invalid("dreamsense_alarm_record")
+    @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        # Preserve an existing RFRN registry entry for the old repeat-list button.
+        return frozenset({("button", "dreamsense_refresh_alarms")})
 
-    async def check_alarm(self, alarm: AlarmRequest) -> None:
-        if alarm.enabled:
-            self.validate_alarm(alarm)
-            if not self._gate("clock"):
-                raise invalid("dreamsense_capability")
+    async def _start_session(self, selected: Session) -> None:
+        await super()._start_session(selected)
+        if self.profile.repeat and self._gate("clock"):
+            await self._load_initial_alarms(selected)
+
+    async def _load_initial_alarms(self, session: Session) -> None:
+        if self._notify_session is not session or not self._current(session):
             return
-        await super().check_alarm(alarm)
-        if self._receive.alarms[alarm.slot].mode not in self.profile.alarm.values():
-            raise invalid("dreamsense_alarm_record")
+        with self._transaction(startup=session):
+            try:
+                await self.query_alarms(own=False)
+            except (BleakError, HomeAssistantError, TimeoutError):
+                _LOGGER.debug("Could not request the FLEXX LINK repeat alarms", exc_info=True)
 
-    def _repeat_alarm_update(self, alarm: AlarmRequest, previous: Alarm) -> bytes:
-        if previous.mode not in self.profile.alarm.values():
-            raise invalid("dreamsense_alarm_record")
-        return repeat_alarm(
-            previous.number, previous.hour, previous.minute, previous.mode, previous.repeat & 0xFE
-        )
+    async def query_alarms(self, *, own: bool = True, number: int | None = None) -> None:
+        self._physical()
+        if not self.profile.repeat or not self._gate("clock"):
+            raise invalid("dreamsense_capability")
+        receive = self._receive
+        assert isinstance(receive, LinkReceive)
 
-    async def configure_alarm(self, alarm: AlarmRequest) -> None:
-        if not alarm.enabled:
-            await super().configure_alarm(alarm)
-            return
-        self.validate_alarm(alarm)
-        with self._transaction() as session:
-            identity = self.alarm_record_identity(alarm)
-            if alarm.record_identity is not None and identity != alarm.record_identity:
-                raise invalid("dreamsense_alarm_record")
+        def clear() -> None:
+            receive.clear_alarms()
+            self.forward_controller_state_update(ALARMS, {})
 
-            def guard() -> None:
-                if not self._gate("clock"):
-                    raise invalid("dreamsense_capability")
-                if self.alarm_record_identity(alarm) != identity:
-                    raise invalid("dreamsense_alarm_record")
-
-            mask = 1 | sum(0x80 >> day for day in set(alarm.weekdays))
-            frame = repeat_alarm(
-                alarm.slot, alarm.hour, alarm.minute, self._alarm_code(alarm), mask
+        # Each reply publishes independently. A silent receiver can have an empty list.
+        with self._transaction():
+            await self._send(
+                protocol.alarm_list(), self._coordinator.cancel_command if own else None,
+                own=own, on_attempt=clear,
             )
-            with delivered(partial(self._retire_alarms, session)):
-                await self._send(frame, self._coordinator.cancel_command, validate=guard)
+
+    async def delete_alarm(self, number: int, identity: tuple[int, int]) -> None:
+        self.validate_record(number, identity)
+        receive = self._receive
+        assert isinstance(receive, LinkReceive)
+        with self._transaction() as session:
+
+            def retire(delivery: Delivery) -> None:
+                if (
+                    delivery is not Delivery.NONE
+                    and self._current(session)
+                    and receive.alarm_record_revisions.get(number) == identity[1]
+                ):
+                    receive.forget_alarm(number)
+                    self.forward_controller_state_updates(
+                        ALARMS({str(key): asdict(row) for key, row in receive.alarms.items()}),
+                    )
+
+            with delivered(retire):
+                await self._send(
+                    protocol.alarm_delete(number),
+                    self._coordinator.cancel_command,
+                    validate=partial(self.validate_record, number, identity),
+                )
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
@@ -354,21 +382,16 @@ class FlexxLinkController(DreamSenseController):
     ) -> None:
         if self._notify_session is not session or not self._current(session):
             return
+        supported_clock = self._gate("clock")
         super()._notification(session, sender, data)
-        receive = self._receive
-        assert isinstance(receive, LinkReceive)
-        if not self._gate("light"):
-            return
-        if isinstance(rgb := receive.completed.get("rgb"), tuple):
-            self.forward_controller_state_updates(*self._light_color_updates(rgb))
-        if isinstance(seconds := receive.completed.get("light_seconds"), int):
-            self.forward_controller_state_updates(
-                LIGHT_TIMER_OPTION(
-                    next(
-                        (option for option, value in TIMER_OPTIONS.items() if value == seconds),
-                        None,
-                    )
-                )
+        if (
+            self.profile.repeat
+            and self._ready is session
+            and not supported_clock
+            and self._gate("clock")
+        ):
+            self._coordinator.hass.async_create_background_task(
+                self._load_initial_alarms(session), "FLEXX LINK repeat alarms",
             )
 
     def on_disconnect(self) -> None:
@@ -393,6 +416,10 @@ class FlexxLinkController(DreamSenseController):
                 },
             },
             "alarm_slots": sorted(receive.alarms) if self.profile.repeat else [],
+            "alarm_rows": [asdict(row) for row in receive.alarm_rows] if self.profile.repeat else [],
+            "next_alarm_number": next(
+                (number for number in range(1, ALARM_SLOTS + 1) if number not in receive.alarms), None
+            ) if self.profile.repeat else None,
         }
 
 
