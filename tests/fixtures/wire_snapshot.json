@@ -37458,7 +37458,7 @@
 "hastens": {
 "info": {"bed_type": "hastens", "controller": "HastensController", "module": "hastens", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"00002a24","read","",1,0]]},
+"connect": {"status":"ok","writes":[[0,"00002a24","read","",1,0],[0,"62741625","notify","",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",11,97],[1000,"62741525",true,"e5fe160000000006",11,97]]},
 "head_down": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",11,97],[1000,"62741525",true,"e5fe160000000006",11,97]]},
 "head_stop": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000006",1,0]]},
@@ -37473,8 +37473,14 @@
 "feet_stop": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000006",1,0]]},
 "stop_all": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000006",1,0]]},
 "preset_flat": {"error":"ServiceValidationError","status":"error","writes":[]},
-"memory_recall_1": {"error":"ServiceValidationError","status":"error","writes":[]},
+"memory_recall_1": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600001000f6",2,97],[104,"62741525",true,"e5fe160000000006",11,97]]},
 "memory_program_1": {"error":"ServiceValidationError","status":"error","writes":[]},
+"memory_program_2": {"error":"ServiceValidationError","status":"error","writes":[]},
+"memory_recall_2": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600002000e6",2,97],[104,"62741525",true,"e5fe160000000006",11,97]]},
+"memory_program_3": {"error":"ServiceValidationError","status":"error","writes":[]},
+"memory_recall_3": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600004000c6",2,97],[104,"62741525",true,"e5fe160000000006",11,97]]},
+"memory_program_4": {"error":"ServiceValidationError","status":"error","writes":[]},
+"memory_recall_4": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000800086",2,97],[104,"62741525",true,"e5fe160000000006",11,97]]},
 "cover:back_open": {"as":"back_up","ok":"ok","status":"same"},
 "cover:back_close": {"as":"back_down","ok":"ok","status":"same"},
 "cover:back_stop": {"as":"back_stop","ok":"ok","status":"same"},
@@ -37496,7 +37502,8 @@
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,97],[388,"62741525",true,"e5fe160000000006",11,97],[1365,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600000008fe",4,97],[388,"62741525",true,"e5fe160000000006",11,97],[1365,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:combined_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000501",4,97],[388,"62741525",true,"e5fe160000000006",11,97],[1365,"62741525",true,"e5fe160000000006",1,0]]},
-"stop:combined_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000afc",4,97],[388,"62741525",true,"e5fe160000000006",11,97],[1365,"62741525",true,"e5fe160000000006",1,0]]}
+"stop:combined_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000afc",4,97],[388,"62741525",true,"e5fe160000000006",11,97],[1365,"62741525",true,"e5fe160000000006",1,0]]},
+"button:save_position": {"status":"ok","writes":[[0,"62741525",true,"e5fe160001000005",2,97],[104,"62741525",true,"e5fe160000000006",11,97]]}
 }},
 "hastens:rf-eco-bt:p2": {
 "info": {"bed_type": "hastens", "controller": "HastensController", "module": "hastens", "pulse": [10, 100]},
