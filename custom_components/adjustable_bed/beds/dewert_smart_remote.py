@@ -18,6 +18,7 @@ from ..bluetooth_transport import client_uses_esphome_proxy
 from ..codec import okin_nframe as codec
 from ..command_scheduler import (
     CommandContext,
+    StreamCleanupDeferred,
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
@@ -609,11 +610,23 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
         link = self._stream_link
         assert link is not None
         cancel = self._coordinator.cancel_command
+        caller_is_cancelling = capture_caller_cancellation()
+        loop = asyncio.get_running_loop()
         frame_mask = 0
         for member in members:
             frame_mask |= self._keys[f"{member.motor}_{member.action}"]
         frame = link.frame(frame_mask)
-        deadline = min(member.deadline for member in members)
+
+        def admit() -> None:
+            # Expiry bars a new submission, but an ATT response already in
+            # flight has its own timeout before the next write can start.
+            now = loop.time()
+            if (
+                cancel.is_set() or caller_is_cancelling()
+                or any(member.outcome is not None or member.deadline <= now for member in members)
+            ):
+                raise _MovementEnded
+
         def mark_press() -> None:
             link.release_count = self.profile.hold.releases + 1
 
@@ -622,16 +635,20 @@ class DewertSmartRemoteController(ProfileExecution[OkinNFrameProfile], BedContro
 
         try:
             if not link.release_count:
-                await self._write(link, frame, cancel, deadline=deadline, on_submit=mark_press)
-            await self._write(link, frame, cancel, deadline=deadline, on_submit=mark_refresh)
-        except GattWriteDeadlineExpired:
+                await self._write(
+                    link, frame, cancel, admit_movement=admit, on_submit=mark_press,
+                )
+            await self._write(
+                link, frame, cancel, admit_movement=admit, on_submit=mark_refresh,
+            )
+        except _MovementEnded:
             note_frame_skipped()
 
     async def end_stream_member(
         self, member: StreamMember, remaining: tuple[StreamMember, ...],
     ) -> None:
-        # The scheduler sends the surviving mask, or releases the final key.
-        return None
+        if remaining:
+            raise StreamCleanupDeferred
 
     async def release_stream(self) -> None:
         if self._stream_link is not None:

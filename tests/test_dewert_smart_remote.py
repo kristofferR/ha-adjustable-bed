@@ -26,15 +26,16 @@ from custom_components.adjustable_bed.beds.dewert_smart_remote import (
     qualify_receiver,
 )
 from custom_components.adjustable_bed.codec import okin_nframe as codec
-from custom_components.adjustable_bed.command_scheduler import HoldLease
+from custom_components.adjustable_bed.command_scheduler import CommandOutcome, HoldLease
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
 from custom_components.adjustable_bed.profiles import dewert_smart_remote as app
 from custom_components.adjustable_bed.services import MIN_CAPTURE_DURATION, async_register_services
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _fresh_gate
+from tests.test_jd_jingzao import bluez_transport as bluez_transport
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
@@ -633,3 +634,151 @@ async def test_merged_movements_remove_only_the_released_keys(public_motion):
     neutral = frames.index("040200000000")
     assert "040200000001" in frames[overlap + 1:neutral]
     assert frames[neutral:] == ["040200000000"] * 11
+
+
+async def test_dashboard_holds_merge_and_release_their_own_motor(hass, public_motion):
+    coordinator, _, client, _, _ = public_motion
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=coordinator.entry.entry_id, identifiers={(const.DOMAIN, ADDRESS)},
+    )
+    head_written = asyncio.Event()
+    combined_written = asyncio.Event()
+
+    async def write(_char, frame, *, response):
+        assert response
+        if frame == bytes.fromhex("040200000001"):
+            head_written.set()
+        if frame == bytes.fromhex("040200000011"):
+            combined_written.set()
+
+    async def hold(motor):
+        await hass.services.async_call(const.DOMAIN, "hold_control", {
+            "device_id": [device.id], "control": f"{motor}_up", "duration": 0.7,
+            "hold_owner": motor, "hold_generation": 1,
+        }, blocking=True)
+
+    async def release(motor):
+        await hass.services.async_call(const.DOMAIN, "stop_all", {
+            "device_id": [device.id], "hold_owner": motor, "hold_generation": 1,
+        }, blocking=True)
+
+    client.write_gatt_char.side_effect = write
+    head = asyncio.create_task(hold("back"))
+    async with asyncio.timeout(0.5):
+        await head_written.wait()
+        lift = asyncio.create_task(hold("bed_height"))
+        await combined_written.wait()
+    await release("bed_height")
+    await lift
+    assert not head.done()
+    await release("back")
+    await head
+
+    frames = [frame for _, frame, _ in written(client)]
+    combined = frames.index("040200000011")
+    neutral = frames.index("040200000000")
+    assert "040200000001" in frames[combined + 1:neutral]
+    assert frames[neutral:] == ["040200000000"] * 11
+
+
+async def test_merged_proxy_write_settles_after_movement_deadline(public_motion):
+    _, _, client, move, clock = public_motion
+    frames = []
+    response_at = None
+
+    async def write(_char, frame, *, response):
+        nonlocal response_at
+        assert response
+        frames.append(frame.hex())
+        if frames.count("040200000001") == 3 and frame == bytes.fromhex("040200000001"):
+            await asyncio.sleep(0.035)
+            response_at = clock.now
+        if frame == bytes.fromhex("040200000000"):
+            assert response_at is not None
+
+    client.write_gatt_char.side_effect = write
+    started_at = clock.now
+    await move()
+    assert response_at is not None and response_at - started_at > 0.1
+    assert frames == ["040200000001"] * 3 + ["040200000000"] * 11
+
+
+async def test_merged_bluez_retry_drops_a_released_member(public_motion, bluez_transport):
+    coordinator, controller, client, _, _ = public_motion
+    head_written = asyncio.Event()
+    combined_submitted = asyncio.Event()
+    reply = asyncio.Event()
+    frames = []
+
+    async def write(message):
+        frame = bytes(message.body[0]).hex()
+        frames.append(frame)
+        if frame == "040200000001":
+            head_written.set()
+        if frame == "040200000011" and not combined_submitted.is_set():
+            combined_submitted.set()
+            await reply.wait()
+            return bluez_transport.busy
+        return bluez_transport.ok
+
+    writer = client.services.get_characteristic(codec.WRITE_UUID)
+    bluez_transport.attach(client, writer, write)
+    settings = client.services.get_characteristic(codec.SETTINGS_WRITE_UUID)
+    settings.obj = ("/org/bluez/hci0/dev_11_22_33_44_55_66/service0003/char0004",)
+    await controller.async_on_connect(session(coordinator))
+    head = asyncio.create_task(coordinator.async_execute_stream_member(
+        motor="back", resource="motor:back", action="up", duration_s=0.35,
+    ))
+    await head_written.wait()
+    lift = asyncio.create_task(coordinator.async_execute_stream_member(
+        motor="bed_height", resource="motor:bed_height", action="up", duration_s=0.35,
+    ))
+    await combined_submitted.wait()
+    assert coordinator.stop_stream_member("motor:bed_height")
+    reply.set()
+    assert await lift is CommandOutcome.STOPPED
+    assert await head is CommandOutcome.EXPIRED
+    combined = frames.index("040200000011")
+    assert frames.count("040200000011") == 1
+    assert frames[combined + 1] == "040200000001"
+
+
+@pytest.mark.parametrize("reject_survivor", [False, True])
+async def test_merged_release_waits_for_the_surviving_mask(public_motion, reject_survivor):
+    coordinator, _, client, _, _ = public_motion
+    head_written = asyncio.Event()
+    combined_written = asyncio.Event()
+    survivor_submitted = asyncio.Event()
+    reply = asyncio.Event()
+
+    async def write(_char, frame, *, response):
+        assert response
+        if frame == bytes.fromhex("040200000001"):
+            if combined_written.is_set():
+                survivor_submitted.set()
+                await reply.wait()
+                if reject_survivor:
+                    raise BleakError("survivor mask rejected")
+            head_written.set()
+        if frame == bytes.fromhex("040200000011"):
+            combined_written.set()
+
+    client.write_gatt_char.side_effect = write
+    head = asyncio.create_task(coordinator.async_execute_stream_member(
+        motor="back", resource="motor:back", action="up", duration_s=0.35,
+    ))
+    await head_written.wait()
+    lift = asyncio.create_task(coordinator.async_execute_stream_member(
+        motor="bed_height", resource="motor:bed_height", action="up", duration_s=0.35,
+    ))
+    await combined_written.wait()
+    assert coordinator.stop_stream_member("motor:bed_height")
+    await survivor_submitted.wait()
+    completed_before_reply = lift.done()
+    reply.set()
+    outcomes = await asyncio.gather(head, lift, return_exceptions=True)
+    assert not completed_before_reply
+    if reject_survivor:
+        assert all(isinstance(outcome, BedCommandFailedError) for outcome in outcomes)
+    else:
+        assert outcomes == [CommandOutcome.EXPIRED, CommandOutcome.STOPPED]
