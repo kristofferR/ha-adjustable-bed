@@ -635,6 +635,12 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
                 )
             )
     for spec in _value(controller, "controller_number_specs", ()):
+        if spec.key == "stareep_lullaby_maximum_brightness":
+            # The connect reply contains a 25% minimum. Use it before any
+            # settings write replaces the cached values.
+            plan.insert(0, Command(
+                f"number:{spec.key}=80", lambda ctrl, fn=spec.set_fn: fn(ctrl, 80), True,
+            ))
         for bound in dict.fromkeys((spec.native_min_value, spec.native_max_value)):
             plan.append(
                 Command(
@@ -685,6 +691,14 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             alarm = AlarmRequest(enabled=enabled, hour=8, minute=4, wake_action=wake,
                                  reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
+    if controller._coordinator.bed_type == "stareep" and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled, sound in ((True, "alarm"), (True, "none"), (False, "alarm")):
+            request = AlarmRequest(
+                enabled=enabled, hour=7, minute=30, sound=sound, reference_time=FROZEN_BASE,
+            )
+            plan.append(Command(f"set_alarm:{enabled}:{sound}", _method("configure_alarm", request), True))
     if controller._coordinator.bed_type == "konfurt":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -4328,6 +4342,7 @@ def build_scenarios() -> list[Scenario]:
         for route in LunaRoute if route != LunaRoute.OKIN
     )
     from custom_components.adjustable_bed.codec import ff_frame as stareep_fi
+    from custom_components.adjustable_bed.codec import stareep_mi as stareep_mi
     from custom_components.adjustable_bed.profiles.stareep_106 import VERSION_106
     from tests import stareep_vectors as stareep
 
@@ -4360,9 +4375,18 @@ def build_scenarios() -> list[Scenario]:
             replies=replies,
         )
         for variant, replies in (
-            ("fi10", {}),
-            ("fi21", {f"write:{stareep.FI_OTHER['FI_SNORE_QUERY']}": "ffffffff01002c11ff0200110000004c05"}),
-            ("mi30", {f"write:{stareep.MI_QUERY}": stareep.MI_BASE_PRESENT}),
+            ("fi10", {
+                f"write:{stareep.FI_FIRMWARE_QUERY}": "ffffffff01010000000000000004000c",
+                f"write:{stareep.FI_RATE_QUERY}": "ffffffff01001d140a0001000000000000003904",
+            }),
+            ("fi21", {
+                f"write:{stareep.FI_OTHER['FI_SNORE_QUERY']}": "ffffffff01002c11ff0200110000004c05",
+                f"write:{stareep.FI_FIRMWARE_QUERY}": "ffffffff01010000000000000001060e",
+                f"write:{stareep.FI_RATE_QUERY}": "ffffffff01001d140a0001000000000000003904",
+            }),
+            ("mi30", {f"write:{stareep.MI_QUERY}": ",".join((
+                stareep.MI_BASE_PRESENT, stareep_mi._frame(bytes.fromhex("a9010c0a6419010c04")).hex(),
+            ))}),
             ("mi70", {f"write:{stareep.MI70_QUERY}": stareep.MI70_REPORT}),
         )
     )
@@ -5808,14 +5832,21 @@ async def _run_command(
     cancel = controller._coordinator.cancel_command  # noqa: SLF001
     cancel.clear()
     clock.begin_phase()
+    # This finite scene has three one-minute waits, including its final settle.
+    long_scene = command.name == "button:stareep_fi_flexible_help_stand"
 
     async def release() -> None:
         # The user lets go of a held command after HOLD_CAP_S, like a STOP request.
-        await asyncio.sleep(HOLD_CAP_S)
+        await asyncio.sleep(190 if long_scene else HOLD_CAP_S)
         cancel.set()
 
     waist_care = command.name == "button:softide_335_start_waist_care"
     hold_cap = None if waist_care else asyncio.ensure_future(release())
+    budget = COMMAND_BUDGET_S
+    if waist_care:
+        budget = 910.0
+    elif long_scene:
+        budget = 195.0
     try:
         try:
             awaitable = command.call(controller)
@@ -5823,9 +5854,7 @@ async def _run_command(
             return {"status": "unsupported"}
         except Exception as err:  # noqa: BLE001
             return {"status": "error", "error": type(err).__name__}
-        return await _timed(
-            awaitable, recorder, clock, budget=910.0 if waist_care else COMMAND_BUDGET_S,
-        )
+        return await _timed(awaitable, recorder, clock, budget=budget)
     finally:
         if hold_cap is not None:
             hold_cap.cancel()

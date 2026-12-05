@@ -54,6 +54,7 @@ def profiles() -> str:
 
 
 def commands() -> str:
+    axes = {1: "head", 2: "back", 3: "legs", 4: "waist"}
     return _block(
         "#### FI commands",
         _table(
@@ -91,6 +92,16 @@ def commands() -> str:
                     ("Sleep massage on", app.FI_SLEEP_MASSAGE_WRITES[True]),
                     ("Sleep massage off", app.FI_SLEEP_MASSAGE_WRITES[False]),
                     ("Query sleep massage", app.FI_SLEEP_MASSAGE_QUERY),
+                    ("Query FI firmware", app.FI_VERSION_QUERY),
+                    ("Query Sleep aid rate", app.FI_RATE_QUERY),
+                    *((f"Sleep aid rate, {rate}", frame) for rate, frame in app.FI_RATE_WRITES.items()),
+                    (
+                        "Wake alarm at 07:30 with buzzer",
+                        app.fi_alarm(
+                            enabled=True, hour=7, minute=30, weekdays=(),
+                            wake_action="none", massage=False, buzzer=True,
+                        ),
+                    ),
                     *(
                         (f"Massage for {minutes} min", frame)
                         for minutes, frame in app.FI_MASSAGE_TIMERS.items()
@@ -123,6 +134,19 @@ def commands() -> str:
                 )
             ),
         ),
+        "#### FI scenes",
+        _table(
+            ("Scene", "Pre-frames", "Targets in order", "Delay after each target"),
+            (
+                (
+                    scene.label,
+                    ", ".join(_hex(frame) for frame in scene.before),
+                    ", ".join(f"{axes[axis]} {angle}°" for axis, angle in scene.angles),
+                    f"{scene.angle_delay_ms:,} ms",
+                )
+                for scene in app.FI_SCENES.values()
+            ),
+        ),
         "#### MI commands",
         _table(
             ("Command", "Frame"),
@@ -149,6 +173,9 @@ def commands() -> str:
                     ),
                     ("MI30 night light at 73% for 4 hours", mi.night_light(True, 73, 240)),
                     ("MI30 night light off", mi.night_light(False, 0, 0)),
+                    ("MI30 Lullaby sync on", mi.lullaby_settings({mi.LullabyField.SYNC: 1})),
+                    ("MI30 Lullaby sync off", mi.lullaby_settings({mi.LullabyField.SYNC: 0})),
+                    ("MI30 standard lullaby settings", mi.LULLABY_STANDARD),
                     ("MI 70 query temperature zones", mi.THERMAL_QUERY),
                     (
                         "MI 70 left temperature control on",

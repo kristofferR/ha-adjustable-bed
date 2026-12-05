@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Final
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Final
 
 from ..codec import ff_frame
+
+if TYPE_CHECKING:
+    from datetime import datetime
 
 CHOICES: Final = {
     "fi10": "Stareep R3 (FI10)",
@@ -28,6 +32,10 @@ MI_NIGHT_MODEL: Final = "mi30"
 # step on first power-on.
 MI_NIGHT_MIN_ON_LEVEL: Final = 1
 FI_EXTRA_MOTORS: Final = frozenset({"fi21", "fi22"})
+FI_RATE_MINIMUM_VERSION: Final = {
+    model: (1, 6, 14) if model in FI_EXTRA_MOTORS else (4, 0, 12)
+    for model in CHOICES if model.startswith("fi")
+}
 FI_SENSOR_MASSAGE_MODELS: Final = frozenset({"fi11", "fi12", "fi21", "fi22"})
 FI_SNORE_MODELS: Final = FI_SENSOR_MASSAGE_MODELS
 FI_SNORE_SENSITIVITY_MODELS: Final = FI_SNORE_MODELS - {"fi11"}
@@ -49,6 +57,11 @@ MI_THERMAL_POLL_SECONDS: Final = 4.0
 MI_VALID_REPORT_TIMEOUT: Final = 15.0
 FI_STRETCH_INTERVAL_MS: Final = 35_000
 FI_STRETCH_PART_MS: Final = 200
+FI_SCENE_STEP_MS: Final = 200
+FI_BLIND_BOX_STEP_MS: Final = 100
+FI_BLIND_BOX_ANGLES: Final = tuple(
+    (back, legs) for back in range(5, 61, 5) for legs in range(5, 46, 5)
+)
 STRETCH_SETTLE_MS: Final = 3_000
 MI_STRETCH_INTERVAL_MS: Final = 40_000
 STRETCH_CYCLES: Final = 5
@@ -104,6 +117,15 @@ FI_SLEEP_MASSAGE_WRITES: Final = {
 FI_SLEEP_MASSAGE_REPORTS: Final = {
     ff_frame.summed(1, 0x1A, bytes((0x0A, 0, on)) + bytes(7)): on for on in (False, True)
 }
+FI_VERSION_QUERY: Final = ff_frame.summed(1, 0xF1, b"\x00")
+FI_RATE_QUERY: Final = ff_frame.summed(1, 0x1D, b"\x0a" + bytes(9))
+FI_RATE_WRITES: Final = {
+    name: ff_frame.summed(1, 0x1D, bytes((0x6F, 0, value)) + bytes(7))
+    for value, name in enumerate(("fast", "moderate", "slow"))
+}
+FI_RATE_READ_SECONDS: Final = 3.0
+FI_ALARM_SAVE_MS: Final = 200
+FI_ALARM_MODES: Final = {"none": 3, "zero_g": 1}
 FI_MASSAGE_TIMERS: Final = {
     minutes: ff_frame.control(code) for minutes, code in ((10, 0x16), (20, 0x17), (30, 0x18))
 }
@@ -168,6 +190,64 @@ def fi_angle(part: int, target: int) -> bytes:
     return ff_frame.summed(1, 0x16, bytes((0x55, part, target)) + bytes(7))
 
 
+# Each entry pairs a frame with the delay after it, including the final wait.
+type FISceneSteps = tuple[tuple[bytes, int], ...]
+
+
+@dataclass(frozen=True, slots=True)
+class FIScene:
+    label: str
+    angles: tuple[tuple[int, int], ...]
+    before: tuple[bytes, ...] = ()
+    angle_delay_ms: int = FI_SCENE_STEP_MS
+
+    def steps(self, variant: str) -> FISceneSteps:
+        initial = tuple(
+            (frame, FI_SCENE_STEP_MS * (2 if index == len(self.before) - 1 else 1))
+            for index, frame in enumerate(self.before)
+        )
+        return initial + tuple(
+            (fi_angle(part, angle), self.angle_delay_ms)
+            for part, angle in self.angles
+            if variant not in ("fi10", "fi11") or part in (2, 3)
+        )
+
+
+def _scene(label: str, back: int, legs: int, waist: int, head: int, *, massage: bool = False) -> FIScene:
+    return FIScene(
+        label,
+        ((2, back), (3, legs), (4, waist), (1, head)),
+        (ff_frame.control(0x55), ff_frame.control(0x16)) if massage else (),
+    )
+
+
+FI_SCENES: Final = {
+    "remove_class_smell": _scene("After class", 8, 40, 0, 0),
+    "relieve_pressure": _scene("Relieve pressure", 8, 40, 0, 0),
+    "post_standing_relax": _scene("Relax after standing", 8, 20, 0, 0, massage=True),
+    "search_beat_spread": _scene("Browse videos", 60, 20, 4, 5),
+    "watch_short_videos": _scene("Watch short videos", 45, 20, 4, 3),
+    "leg_lift_relax": _scene("Leg elevation", 8, 40, 0, 0),
+    "postpartum_recovery": _scene("Postpartum rest", 10, 45, 0, 0),
+    "breastfeeding": _scene("Breastfeeding", 60, 20, 0, 0),
+    "prevent_spitting_up": _scene("Low back and leg lift", 8, 5, 0, 0),
+    "little_swallow_fly": _scene("Back and leg lift", 40, 40, 0, 0),
+    "apply_face_mask": _scene("Apply face mask", 8, 40, 0, 0),
+    "sleep_beauty_sleep": _scene("Gentle back lift", 8, 0, 0, 0),
+    "clear_shopping_cart": _scene("Online shopping", 45, 15, 4, 5),
+    "flexible_help_stand": FIScene(
+        "Gradual standing assist", ((2, 30), (2, 40), (2, 50)),
+        (fi_angle(3, 0), fi_angle(4, 0), fi_angle(1, 0)), 60_000,
+    ),
+    "edema_relief": _scene("Leg elevation with massage", 0, 20, 0, 0, massage=True),
+    "zero_pressure_sleep": _scene("Zero-pressure sleep", 10, 25, 0, 0),
+    "focus_study": _scene("Study", 50, 15, 4, 5),
+    "post_exercise_relax": _scene("Relax after exercise", 0, 25, 0, 0),
+    "i_am_lucky_king": _scene("Recline and relax", 52, 20, 4, 5),
+    "entertainment_moment": _scene("Entertainment", 60, 20, 4, 6),
+}
+
+
 def fi_stretch_steps(variant: str) -> tuple[tuple[bytes, ...], ...]:
     """Build the quick action's five raise/flat pairs and supported axes."""
     raise_pair = (fi_angle(2, 40), fi_angle(3, 35))
@@ -179,6 +259,56 @@ def fi_stretch_steps(variant: str) -> tuple[tuple[bytes, ...], ...]:
         + (raise_pair, flat_pair) * (STRETCH_CYCLES - 2)
         + (raise_pair, extra_flat + flat_pair)
     )
+
+
+def fi_stretch_scene(variant: str) -> FISceneSteps:
+    groups = fi_stretch_steps(variant)
+    steps: list[tuple[bytes, int]] = []
+    for index, group in enumerate(groups):
+        steps.extend((frame, FI_STRETCH_PART_MS) for frame in group[:-1])
+        pause = FI_STRETCH_INTERVAL_MS if index < len(groups) - 1 else STRETCH_SETTLE_MS
+        steps.append((group[-1], pause))
+    return tuple(steps)
+
+
+def fi_firmware_version(data: bytes) -> tuple[int, int, int] | None:
+    body = data.removeprefix(ff_frame.HEADER)
+    if len(body) >= 12 and body.startswith(b"\x01\x01"):
+        return body[9], body[10], body[11]
+    return None
+
+
+def fi_rate_state(data: bytes) -> tuple[str, bool] | None:
+    body = data.removeprefix(ff_frame.HEADER)
+    if len(body) >= 7 and body[:4] == b"\x01\x00\x1d\x14" and body[4] in (0x0A, 0x6F):
+        rate = body[6]
+        if rate < len(FI_RATE_WRITES):
+            return tuple(FI_RATE_WRITES)[rate], body[4] == 0x0A
+    return None
+
+
+def fi_clock(now: datetime) -> bytes:
+    return ff_frame.summed(1, 0x01, bytes((
+        now.hour, now.minute, now.second, now.isoweekday(), now.year % 100, now.month, now.day,
+    )))
+
+
+def fi_alarm(
+    *, enabled: bool, hour: int, minute: int, weekdays: tuple[int, ...],
+    wake_action: str, massage: bool, buzzer: bool,
+) -> bytes:
+    return ff_frame.summed(1, 0x02, bytes((
+        0x01 if enabled else 0xA1, hour, minute, 0,
+        sum(1 << (day + 1) for day in weekdays), bool(weekdays),
+        FI_ALARM_MODES[wake_action], massage, buzzer,
+    )))
+
+
+def fi_alarm_state(data: bytes) -> tuple[bool, bool] | None:
+    body = data.removeprefix(ff_frame.HEADER)
+    if len(body) == 15 and body[:4] == b"\x01\x00\x04\x13":
+        return body[4] == 0x0F, body[12] == 0x01
+    return None
 
 
 def fi_child_lock(data: bytes) -> bool | None:

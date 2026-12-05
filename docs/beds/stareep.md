@@ -24,11 +24,13 @@
 | Feature | R3 (FI) | S3 (MI) | MI 70 |
 |---------|---------|---------|-------|
 | Movement | Back and legs. R3 Ultra and R3 XT also have head and waist controls. | Back and legs when the receiver reports both motors. | Unavailable |
-| Presets | Flat, Zero gravity, TV, Anti-snore, Reading, Assist standing, Cradle sleep and Stretch. Waist care on Ultra and XT. | Flat, Zero gravity, Cradle sleep and Stretch | Unavailable |
+| Presets | Flat, Zero gravity, TV, Anti-snore, Cradle sleep, Stretch, Random position and other Stareep scenes. Waist care on Ultra and XT. | Flat, Zero gravity, Cradle sleep and Stretch | Unavailable |
 | Lights | Night light with brightness and timer. Motion-activated light on R3 Pro, Plus, Ultra and XT. | Night light with brightness, timer and time remaining on S3 Ultra | Unavailable |
 | Child lock | Switch with state readback | Unavailable | Unavailable |
 | Anti-snore | One mode on R3 Pro, Plus, Ultra and XT. Sensitivity on Plus, and on Ultra and XT when the module reports it is connected. | Unavailable | Unavailable |
 | Massage | Separate back and leg controls and a sleep massage switch on Pro, Plus, Ultra and XT | Unavailable | Unavailable |
+| Cradle settings | Three Sleep aid rates on supported firmware | Lullaby sync, frequency and brightness on S3 Ultra | Unavailable |
+| Wake alarm | One alarm with optional repeat days, Zero gravity, massage and buzzer | Unavailable | Unavailable |
 | Temperature control | Unavailable | Unavailable | Left and right power, target and current temperature, and Normal, Turbo or Silent adjustment |
 
 ## Choosing a profile
@@ -80,7 +82,7 @@ obtains the negotiated MTU before deciding whether the link can send 21 bytes.
 ### Framing and checksum
 
 FI uses the [FF-frame codec](ff_frame.md#wire-codec) for its fixed catalog
-commands and the additive sum for its anti-snore settings. MI uses `AA 10`,
+commands and its additive frames, including scene targets, settings and the wake alarm. MI uses `AA 10`,
 the total frame length, AES-128 ECB ciphertext with PKCS#7 padding, and the
 app's CRC-16/MODBUS trailer. The decrypted data starts with its inclusive
 length and contains length-tagged elements. Each element has an inclusive
@@ -139,6 +141,12 @@ formatting for the ciphertext and CRC.
 | Sleep massage on | `FF FF FF FF 01 00 1A 14 6F 00 01 00 00 00 00 00 00 00 9B 04` |
 | Sleep massage off | `FF FF FF FF 01 00 1A 14 6F 00 00 00 00 00 00 00 00 00 9A 04` |
 | Query sleep massage | `FF FF FF FF 01 00 1A 14 0A 00 00 00 00 00 00 00 00 00 35 04` |
+| Query FI firmware | `FF FF FF FF 01 00 F1 0B 00 F9 04` |
+| Query Sleep aid rate | `FF FF FF FF 01 00 1D 14 0A 00 00 00 00 00 00 00 00 00 38 04` |
+| Sleep aid rate, fast | `FF FF FF FF 01 00 1D 14 6F 00 00 00 00 00 00 00 00 00 9D 04` |
+| Sleep aid rate, moderate | `FF FF FF FF 01 00 1D 14 6F 00 01 00 00 00 00 00 00 00 9E 04` |
+| Sleep aid rate, slow | `FF FF FF FF 01 00 1D 14 6F 00 02 00 00 00 00 00 00 00 9F 04` |
+| Wake alarm at 07:30 with buzzer | `FF FF FF FF 01 00 02 13 01 07 1E 00 00 00 03 00 01 3C 04` |
 | Massage for 10 min | `FF FF FF FF 05 00 00 00 16 56 CE` |
 | Massage for 20 min | `FF FF FF FF 05 00 00 00 17 97 0E` |
 | Massage for 30 min | `FF FF FF FF 05 00 00 00 18 D7 0A` |
@@ -168,6 +176,31 @@ formatting for the ciphertext and CRC.
 | Anti-snore after sleep with module unplugged | `FF FF FF FF 01 00 2C 11 00 01 00 10 00 00 00 4B 04` |
 | Anti-snore off with module unplugged | `FF FF FF FF 01 00 2C 11 00 02 00 10 00 00 00 4C 04` |
 
+#### FI scenes
+
+| Scene | Pre-frames | Targets in order | Delay after each target |
+|---|---|---|---|
+| After class |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
+| Relieve pressure |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
+| Relax after standing | `FF FF FF FF 05 00 00 00 55 17 3F`, `FF FF FF FF 05 00 00 00 16 56 CE` | back 8°, legs 20°, waist 0°, head 0° | 200 ms |
+| Browse videos |  | back 60°, legs 20°, waist 4°, head 5° | 200 ms |
+| Watch short videos |  | back 45°, legs 20°, waist 4°, head 3° | 200 ms |
+| Leg elevation |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
+| Postpartum rest |  | back 10°, legs 45°, waist 0°, head 0° | 200 ms |
+| Breastfeeding |  | back 60°, legs 20°, waist 0°, head 0° | 200 ms |
+| Low back and leg lift |  | back 8°, legs 5°, waist 0°, head 0° | 200 ms |
+| Back and leg lift |  | back 40°, legs 40°, waist 0°, head 0° | 200 ms |
+| Apply face mask |  | back 8°, legs 40°, waist 0°, head 0° | 200 ms |
+| Gentle back lift |  | back 8°, legs 0°, waist 0°, head 0° | 200 ms |
+| Online shopping |  | back 45°, legs 15°, waist 4°, head 5° | 200 ms |
+| Gradual standing assist | `FF FF FF FF 01 00 16 14 55 03 00 00 00 00 00 00 00 00 7F 04`, `FF FF FF FF 01 00 16 14 55 04 00 00 00 00 00 00 00 00 80 04`, `FF FF FF FF 01 00 16 14 55 01 00 00 00 00 00 00 00 00 7D 04` | back 30°, back 40°, back 50° | 60,000 ms |
+| Leg elevation with massage | `FF FF FF FF 05 00 00 00 55 17 3F`, `FF FF FF FF 05 00 00 00 16 56 CE` | back 0°, legs 20°, waist 0°, head 0° | 200 ms |
+| Zero-pressure sleep |  | back 10°, legs 25°, waist 0°, head 0° | 200 ms |
+| Study |  | back 50°, legs 15°, waist 4°, head 5° | 200 ms |
+| Relax after exercise |  | back 0°, legs 25°, waist 0°, head 0° | 200 ms |
+| Recline and relax |  | back 52°, legs 20°, waist 4°, head 5° | 200 ms |
+| Entertainment |  | back 60°, legs 20°, waist 4°, head 6° | 200 ms |
+
 #### MI commands
 
 | Command | Frame |
@@ -188,6 +221,9 @@ formatting for the ciphertext and CRC.
 | MI30 night light at 1% for 15 minutes | `AA 10 15 8F 74 F9 97 7B F6 7A 15 50 28 3C EA 1C 6E 07 4A 59 C2` |
 | MI30 night light at 73% for 4 hours | `AA 10 15 5C E0 EA BD 7A D0 6A 5E 4D F5 FE 4B 3B 6C 06 B1 25 50` |
 | MI30 night light off | `AA 10 15 97 7F 1E 93 C7 B3 F0 67 BB F2 33 6B 8C 51 8D FE CE 29` |
+| MI30 Lullaby sync on | `AA 10 15 63 6C 64 DF A6 CD AB B0 C6 FF A7 7D 69 C3 FD 8D D8 80` |
+| MI30 Lullaby sync off | `AA 10 15 B1 A0 E1 EE 14 EB E9 C5 E8 A7 5B E1 2A 74 37 60 55 1F` |
+| MI30 standard lullaby settings | `AA 10 15 10 35 39 1B 2A 8B 4F 5F 7D 90 E1 C8 03 7C DD 5F 00 3B` |
 | MI 70 query temperature zones | `AA 10 15 12 67 90 ED 42 2D CB 46 33 7D 45 51 3B 7F 57 D9 89 A9` |
 | MI 70 left temperature control on | `AA 10 15 20 1B 73 91 16 15 67 EE 00 C0 48 56 25 B4 3F 2B D2 73` |
 | MI 70 right temperature control off | `AA 10 15 B2 92 09 41 A5 3B A5 D4 57 B4 74 C5 29 8B D5 91 69 05` |
@@ -261,6 +297,15 @@ own power, intensity, frequency and 10-, 20- or 30-minute timer. The Sleep
 massage switch controls the bed's separate sleep massage setting. Disabling the
 motion-activated light also switches off the current night light.
 
+The **Sleep aid rate** select offers Fast, Moderate and Slow on R3, R3 Pro and
+R3 Plus with firmware 4.0.12 or newer, and R3 Ultra and R3 XT with firmware
+1.6.14 or newer.
+
+Use [Set bed clock](../SERVICES.md#sync_clock) to set the receiver's local clock
+and [Set alarm](../SERVICES.md#set_alarm) to write its wake alarm. Set the sound
+to **Alarm** for the buzzer or **None** for silent operation. The wake action,
+massage and repeat days are saved together with the buzzer setting.
+
 #### Timing
 
 The night light uses the selected 10-minute, 8-hour or 10-hour duration, with
@@ -273,6 +318,13 @@ uses FI opcode `16`, speed `55`, the part code, the target angle and seven
 zero bytes. The back and leg targets are 40° and 35° when raised, and 0° when
 flat. On FI21 and FI22 the first step also requests waist 4° and head 0°, and
 the last step resets both to 0°.
+
+Most scenes send each target 200 ms apart. Gradual standing assist waits one
+minute after each back target. Random position picks a new back and leg pair
+and sends the two targets 100 ms apart. Selecting a new scene or Flat discards
+the previous scene's remaining stages. **Stop** sends the receiver's STOP command.
+When the caller cancels or a scene write fails, Home Assistant attempts STOP on
+the scene's original connection.
 
 #### Evidence
 
@@ -296,6 +348,11 @@ power and brightness from 0 to 100, with durations of 15 minutes, 30 minutes,
 1 hour, 2 hours, 3 hours, 4 hours and 8 hours.
 Turning the night light on restores its last positive brightness, or starts at
 1% on first use.
+
+S3 Ultra also has a **Lullaby sync** switch, start and end frequency settings
+from 6 to 18 per minute, and minimum and maximum brightness settings. Lowering
+the maximum also lowers the minimum if needed. **Use standard lullaby settings**
+applies the app's standard settings.
 
 #### Timing
 
