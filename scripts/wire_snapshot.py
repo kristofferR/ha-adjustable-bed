@@ -692,9 +692,13 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
     if controller._coordinator.bed_type == "mlily_classic" and controller.alarm_capability:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
-        for enabled, wake in ((False, "none"), (True, "memory_1")):
+        capability = controller.alarm_capability
+        wake = "memory_1" if "memory_1" in capability.wake_actions else capability.wake_actions[0]
+        for enabled, wake in ((False, "none"), (True, wake)):
             request = AlarmRequest(
                 enabled=enabled, hour=7, minute=30, wake_action=wake,
+                massage=enabled and wake == "none",
+                massage_zone=capability.massage_zones[0] if enabled and wake == "none" else None,
                 reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
             )
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", request), True))
@@ -3570,12 +3574,13 @@ def route_scenarios() -> list[Scenario]:
                     replies={"write:6e0a000179": "6e0e00037f", "write:6e08010178": "6e09010078", "write:01": "6e0e00037f"},
                 ))
     if const.BED_TYPE_MLILY_CLASSIC in const.SUPPORTED_BED_TYPES:
-        from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES
+        from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES, LEGACY_FACEPLATES
 
         base = default_scenario(const.BED_TYPE_MLILY_CLASSIC)
-        for faceplate in FACEPLATES:
+        for faceplate in dict.fromkeys((*LEGACY_FACEPLATES, "A3RM", "APRM", "AQRM", "BGRM", "BRRM", "BTRM",
+                                       "E3RM", "FCRM", "GVRM", "O0RM", "U3RM", "UNRM", "YFRM", "YGRM", "YIRM")):
             for route in ("w1", "n1"):
-                if faceplate == base.protocol_variant and route == "w1":
+                if route == "w1" and (faceplate == base.protocol_variant or FACEPLATES[faceplate].raw_only):
                     continue
                 scenarios.append(replace(
                     base,

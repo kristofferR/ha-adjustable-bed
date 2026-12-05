@@ -1712,6 +1712,20 @@ def _svenson_layout_choices(data: Mapping[str, Any]) -> Mapping[str, str]:
     return {code: code for code in choices}
 
 
+def _mlily_classic_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from .profiles.mlily_classic import advertised_faceplate
+
+    seeded = _discovered_name_seed(hass, data, discovered)
+    name = seeded.get(CONF_BLE_DEVICE_NAME)
+    if isinstance(name, str) and seeded.get(CONF_PROTOCOL_VARIANT) in (None, VARIANT_AUTO):
+        layout = advertised_faceplate(name, russian=hass.config.language.partition("-")[0] == "ru")
+        if layout is not None:
+            seeded[CONF_PROTOCOL_VARIANT] = layout
+    return seeded
+
+
 # The app's control box selectors, named as the app names them.
 _SLEEPYS_SELECTORS: Final[Mapping[Any, str]] = {
     selector: selector for selector in SLEEPYS_ELITE_SELECTORS
@@ -5364,6 +5378,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             {} if data.get(CONF_PROTOCOL_VARIANT) in MLILY_CLASSIC_FACEPLATES
             else {CONF_PROTOCOL_VARIANT: "mlily_classic_faceplate"}
         ),
+        seed=_mlily_classic_seed,
         derive=lambda data: {
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: MLILY_CLASSIC_PROFILES[str(data[CONF_PROTOCOL_VARIANT])].has_massage,

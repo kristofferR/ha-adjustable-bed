@@ -3553,8 +3553,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_MLILY_CLASSIC:
             from .beds.mlily_classic.transport import select_link
+            from .profiles.mlily_classic import FACEPLATES
 
-            select_link(client, third_service=data.get(CONF_RICHMAT_CLASSIC_THIRD_SERVICE) is True)
+            layout = FACEPLATES.get(data.get(CONF_PROTOCOL_VARIANT, ""))
+            select_link(
+                client, third_service=data.get(CONF_RICHMAT_CLASSIC_THIRD_SERVICE) is True,
+                raw_only=layout is not None and layout.raw_only,
+            )
             return
         if data.get(CONF_BED_TYPE) == BED_TYPE_OKIN_REMOTE_BTS:
             from .beds.okin_remote_bts import select_roles

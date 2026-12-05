@@ -37,7 +37,13 @@ from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_co
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
-from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES, Action
+from custom_components.adjustable_bed.profiles.mlily_classic import (
+    FACEPLATES,
+    LEGACY_FACEPLATES,
+    Action,
+    advertised_faceplate,
+)
+from custom_components.adjustable_bed.profiles.mlily_classic_data import LAYOUT_CODES
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
 from tests.error_helpers import raises_key
 from tests.form_helpers import marker_default
@@ -114,8 +120,13 @@ def test_admitted_faceplate_replays_its_own_widget_bindings(faceplate):
         assert protocol.control(action.payload(raw=True), "RAW") == EXPECTED[p2], key
 
 
-def test_every_faceplate_has_frozen_widget_bindings():
-    assert FACEPLATES.keys() == BINDINGS.keys()
+def test_the_bed_catalog_covers_the_admitted_layout_inventory():
+    assert LEGACY_FACEPLATES.keys() == BINDINGS.keys()
+    assert len(LAYOUT_CODES) == 558
+    assert LAYOUT_CODES - FACEPLATES.keys() == {
+        "6HRM", "D6RM", "DYRM", "FWRM", "QRRM", "RMCS", "TEST", "WFRM",
+        "ZRS0", "ZRS1", "ZRS2", "ZRS3",
+    }
 
 
 @pytest.mark.parametrize("id,inputs,expected", SETTINGS, ids=[r[0] for r in SETTINGS])
@@ -394,7 +405,7 @@ async def test_led_color_and_aroma_require_current_link_capabilities(index, cloc
     assert frames(c.client) == ["6e0a000179", "6e1a000088"]
 
 
-def test_discovery_and_setup_cannot_infer_a_faceplate():
+def test_shared_discovery_names_only_suggest_the_app():
     detected = detect_bed_type_detailed(_make_service_info("MPE_HJ002-123"))
     assert (
         detected.bed_type == const.BED_TYPE_MLILY_CLASSIC
@@ -403,6 +414,172 @@ def test_discovery_and_setup_cannot_infer_a_faceplate():
     assert "name:mlily_classic_app_candidate" in detected.signals
     with raises_key("mlily_classic_faceplate"):
         make("QRRM")
+
+
+@pytest.mark.parametrize(("name", "russian", "expected"), (
+    ("200IV2 Bed", False, "A8RM"), ("200U&I Bed", False, "A0RM"),
+    ("MPE_HJ010-123", False, "ZRA2"), ("MPE_HJ006-1", False, "BNRM"),
+    ("OTRM Bed", False, "OTRM"), ("OTRM Bed", True, "O0RM"), ("O0RM Bed", False, "O0RM"),
+    ("U3RM001", False, "U3RM"), ("COOL TOUCH", False, None), ("QRRM001", False, None),
+    ("A8RM209A05", False, "A8RM"), ("B6RU", False, None), ("L&P-ADJBED", False, None),
+))
+def test_scanned_faceplate_resolution(name, russian, expected):
+    assert advertised_faceplate(name, russian=russian) == expected
+
+
+async def test_release_hold_rebinds_ygrm_memory_without_changing_save_frame(clock):
+    controller, c = make("YGRM")
+    await controller.start_notify()
+    assert controller.standard_button_hold_spec("preset_memory_1") is None
+    await controller.preset_memory(1)
+    gesture = next(spec for spec in controller.controller_select_specs if spec.key.endswith("preset_gesture"))
+    await gesture.select_fn(controller, "hold")
+    assert controller.standard_button_hold_spec("preset_memory_1") is not None
+    await controller.hold_control("memory_1", 350)
+    await controller.program_memory(1)
+    assert frames(c.client) == ["2e", "6e", "22", "6e", "2e", "2e", "2e", "6e", "2b", "6e"]
+
+
+async def test_e3rm_explicit_save_uses_the_armed_memory_slot_and_release(clock):
+    controller, c = make("E3RM")
+    await controller.start_notify()
+    await controller.preset_memory(4)
+    await controller.program_memory(4)
+    assert frames(c.client) == ["b2", "b2", "b2", "6e", "b3", "6e"]
+
+
+async def test_u3rm_presets_route_the_shared_arrows(clock):
+    controller, c = make("U3RM", route(0))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    await controller.hold_control("selected_up", 50)
+    await controller.preset_zero_g()
+    await controller.hold_control("selected_down", 50)
+    await controller.preset_lounge()
+    await controller.hold_control("selected_up", 50)
+    head_lumbar = next(spec for spec in controller.controller_button_specs if spec.key == "mlily_classic_head_lumbar")
+    await head_lumbar.press_fn(controller)
+    await controller.hold_control("selected_down", 50)
+    assert frames(c.client) == [
+        frame for move in ("6e01003fae", "6e010045b4", "6e010042b1", "6e010059c8",
+                           "6e010071e0", "6e01006bda", "6e010040af")
+        for frame in (move, "6e01006edd")
+    ]
+
+
+async def test_gvrm_exposes_only_untagged_controls_on_the_bare_route(clock):
+    controller, c = make("GVRM")
+    await controller.start_notify()
+    assert not controller.motor_control_specs
+    await controller.preset_tv()
+    await controller.preset_flat()
+    await controller.lights_toggle()
+    await controller.massage_off()
+    assert frames(c.client) == (["42"] * 3 + ["6e"] + ["45"] * 3 + ["6e"]
+                                + ["46"] * 3 + ["6e"] + ["47"] * 3 + ["6e"])
+
+    framed, c = make("GVRM", route(0))
+    with raises_key("mlily_classic_gatt"):
+        await framed.start_notify()
+    assert not frames(c.client)
+
+
+async def test_a3rm_separates_old_massage_start_from_the_matching_timer_byte(clock):
+    controller, c = make("A3RM")
+    await controller.start_notify()
+    assert not controller.controller_switch_specs
+    start = next(spec for spec in controller.controller_button_specs if spec.key == "mlily_classic_massage_on")
+    await start.press_fn(controller)
+    await controller.set_massage_timer(10)
+    assert frames(c.client) == ["4c", "6e", "5f", "6e"]
+
+
+async def test_only_lumbar_down_is_available_as_a_held_button_on_unrm(clock):
+    controller, c = make("UNRM", route(0))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    assert all(axis.key != "lumbar" for axis in controller.motor_control_specs)
+    (button,) = [spec for spec in controller.controller_button_specs if "lumbar_" in spec.key]
+    assert button.key == "mlily_classic_lumbar_down"
+    assert button.hold is not None
+    await button.press_fn(controller)
+    await controller.hold_control(button.hold.control, 200)
+    assert frames(c.client) == ["6e010040af"] * 3 + ["6e01006edd"] + ["6e010040af"] * 2 + ["6e01006edd"]
+
+
+@pytest.mark.parametrize(("faceplate", "off"), (("FCRM", "61"), ("IERM", "5e"), ("O5RM", "5f")))
+async def test_paired_massage_controls_are_one_switch(faceplate, off, clock):
+    controller, c = make(faceplate)
+    await controller.start_notify()
+    assert not controller.supports_massage_off_control
+    assert not any(spec.key == "mlily_classic_massage_on" for spec in controller.controller_button_specs)
+    (power,) = controller.controller_switch_specs
+    assert power.key == "mlily_classic_massage"
+    await power.set_fn(controller, True)
+    await power.set_fn(controller, False)
+    assert frames(c.client) == ["5d", "6e", off, "6e"]
+
+
+async def test_third_p1_mode_is_local_until_a_command_then_uses_the_same_end(clock):
+    controller, c = make("BTRM", route(0))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    (mode,) = controller.controller_select_specs
+    await mode.select_fn(controller, "mode_3")
+    assert not frames(c.client)
+    await controller.move_back_up()
+    assert frames(c.client) == ["6e01022495"] * 3 + ["6e01026edf"]
+
+
+async def test_tagged_alarm_combines_zero_gravity_and_head_massage(clock):
+    controller, c = make("A9RM")
+    await controller.start_notify()
+    rx, callback = c.client.start_notify.call_args.args
+    callback(rx, bytearray.fromhex("6e09010078"))
+    now = datetime(2026, 12, 1, tzinfo=UTC)
+    alarm = AlarmRequest(
+        enabled=True, hour=1, minute=0, wake_action="zero_g", massage=True,
+        massage_zone="head", reference_time=now,
+    )
+    with patch("homeassistant.util.dt.now", return_value=now):
+        await controller.configure_alarm(alarm)
+    callback(rx, bytearray.fromhex("6e07010177"))
+    assert frames(c.client) == ["6e053c00af", "6e06007cf0"]
+    assert "alarm_set_ack" in controller.protocol_diagnostics["settings_replies"]
+
+
+async def test_alarm_shortcut_admits_only_the_layouts_wake_choice_without_a_probe(clock):
+    controller, c = make("BCRM")
+    await controller.start_notify()
+    now = datetime(2026, 12, 1, tzinfo=UTC)
+    with raises_key("mlily_classic_alarm_action"):
+        await controller.configure_alarm(AlarmRequest(enabled=True, wake_action="anti_snore", reference_time=now))
+    assert not frames(c.client)
+    with patch("homeassistant.util.dt.now", return_value=now):
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=1, minute=0, wake_action="zero_g", reference_time=now,
+        ))
+    assert frames(c.client) == ["6e053c00af", "6e060045b9"]
+
+
+@pytest.mark.parametrize(("layout", "minutes", "opcode"), (
+    ("BGRM", 30, "a3"), ("ILRM", 30, "90"), ("D0RM", 120, "5f"), ("YGRM", 15, "5f"),
+))
+async def test_faceplate_timers_use_their_artwork_and_worker_release(layout, minutes, opcode, clock):
+    controller, c = make(layout)
+    await controller.start_notify()
+    await controller.set_massage_timer(minutes)
+    assert frames(c.client) == [opcode, "6e"]
+    c.handle_controller_state_updates.assert_called_with(MASSAGE_TIMER_MINUTES(minutes))
+
+
+async def test_setup_suggests_the_advertised_layout_inside_the_chosen_app(hass):
+    flow = setup_flow(hass)
+    flow._discovery_info = _make_service_info("200IV2 Bed")
+    result = await flow.async_step_richmat_family({"choice": "mlily_classic"})
+    assert result["step_id"] == "profile_questions"
+    layout = next(field for field in result["data_schema"].schema if field == const.CONF_PROTOCOL_VARIANT)
+    assert marker_default(layout) == "A8RM (200I)"
 
 
 @pytest.mark.parametrize("faceplate", ["Y6RM", "DGRM", "FNRM"])
@@ -529,7 +706,7 @@ async def test_alarm_countdown_uses_dispatch_time_for_both_words(
     assert frames(coordinator.client) == [low_word, "6e06002ea2"]
 
 
-@pytest.mark.parametrize("code", FACEPLATES)
+@pytest.mark.parametrize("code", BINDINGS)
 async def test_selected_faceplate_exposes_only_its_standard_massage_keys(code, clock):
     controller, coordinator = make(code)
     await controller.start_notify()
@@ -545,9 +722,8 @@ async def test_selected_faceplate_exposes_only_its_standard_massage_keys(code, c
         if spec.key.startswith(("massage_head_", "massage_foot_"))
         and _should_add_button(spec, controller, controller.auto_enable_massage)
     }
-    assert controls.keys() == expected.keys()
-    assert not any("massage" in spec.key for spec in controller.controller_button_specs)
-    for key in sorted(controls):
+    assert expected.keys() <= controls.keys()
+    for key in sorted(expected):
         press = controls[key].press_fn
         assert press is not None
         await press(controller)

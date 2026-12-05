@@ -1,9 +1,17 @@
 """Verified ordinary faceplates from MLILY 1.0.3 (com.richmat.mily)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final
 
 from ..execution import STREAM_HOLD
+from .mlily_classic_data import (
+    ALARMS,
+    ALIASES,
+    BINDINGS,
+    LAYOUT_CODES,
+    SHORTCUT_LAYOUTS,
+    ActionData,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -12,6 +20,7 @@ class Action:
 
     opcode: int
     old: int | None = None
+    repeat: bool = False
 
     def payload(self, *, raw: bool) -> bytes:
         return bytes((self.old if raw and self.old is not None else self.opcode,))
@@ -20,13 +29,13 @@ class Action:
 @dataclass(frozen=True, slots=True)
 class Preset:
     recall: Action
-    save: Action
+    save: Action | None
 
 
 @dataclass(frozen=True, slots=True)
 class Faceplate:
-    back: tuple[Action, Action]
-    legs: tuple[Action, Action]
+    back: tuple[Action | None, Action | None]
+    legs: tuple[Action | None, Action | None]
     both: tuple[Action | None, Action | None] | None = None
     flat: Action | None = None
     zero_g: Preset | None = None
@@ -42,23 +51,30 @@ class Faceplate:
     popup: bool = False
     alarm: bool = False
     reset: Action | None = None
+    timer: tuple[tuple[int, Action], ...] = ()
+    additional: tuple[tuple[str, Action], ...] = ()
+    alarm_codes: tuple[int, ...] = ()
+    alarm_shortcut: bool = False
+    raw_only: bool = False
     execution = STREAM_HOLD
 
     @property
     def has_massage(self) -> bool:
-        return any((self.massage_up, self.massage_down, self.massage_mode, self.massage_off, self.popup))
+        return any((self.massage_up, self.massage_down, self.massage_mode, self.massage_off, self.popup, self.timer)) or any(
+            key == "massage_on" for key, _ in self.additional
+        )
 
 
 # Durations follow the Y6RM popup artwork. Its internal view IDs say 15/30/45.
 Y6RM_TIMERS: Final = {10: 0x5F, 20: 0x63, 30: 0x61}
 
 
-_BACK = (Action(0x24), Action(0x25))
-_LEGS = (Action(0x26), Action(0x27))
-_OLD_BACK = (Action(0x24, 0x34), Action(0x25, 0x37))
-_OLD_LEGS = (Action(0x26, 0x36), Action(0x27, 0x41))
-_OLD_BOTH = (Action(0x29, 0x38), Action(0x2A, 0x39))
-_BOTH = (Action(0x29), Action(0x2A))
+_BACK = (Action(0x24, repeat=True), Action(0x25, repeat=True))
+_LEGS = (Action(0x26, repeat=True), Action(0x27, repeat=True))
+_OLD_BACK = (Action(0x24, 0x34, True), Action(0x25, 0x37, True))
+_OLD_LEGS = (Action(0x26, 0x36, True), Action(0x27, 0x41, True))
+_OLD_BOTH = (Action(0x29, 0x38, True), Action(0x2A, 0x39, True))
+_BOTH = (Action(0x29, repeat=True), Action(0x2A, repeat=True))
 _FLAT = Action(0x31)
 _ZERO_G = Preset(Action(0x45), Action(0x66))
 _ANTI_SNORE = Preset(Action(0x46), Action(0x69))
@@ -79,13 +95,13 @@ _STATIC_FACEPLATES: Final[tuple[tuple[str, Faceplate], ...]] = (
     (
         "6CRM",
         Faceplate(
-            _OLD_BACK, _OLD_LEGS, both=(Action(0x29, 0x38), None), flat=_FLAT,
+            _OLD_BACK, _OLD_LEGS, both=(_OLD_BOTH[0], None), flat=_FLAT,
         ),
     ),
     (
         "6DRM",
         Faceplate(
-            _OLD_BACK, _OLD_LEGS, both=(Action(0x29, 0x38), None), flat=_FLAT, zero_g=_ZERO_G,
+            _OLD_BACK, _OLD_LEGS, both=(_OLD_BOTH[0], None), flat=_FLAT, zero_g=_ZERO_G,
             anti_snore=_ANTI_SNORE,
         ),
     ),
@@ -149,7 +165,7 @@ _STATIC_FACEPLATES: Final[tuple[tuple[str, Faceplate], ...]] = (
     (
         "B0RM Z0RM ZCRM",
         Faceplate(
-            _BACK, _LEGS, both=(Action(0x29), None), flat=_FLAT,
+            _BACK, _LEGS, both=(_BOTH[0], None), flat=_FLAT,
         ),
     ),
     (
@@ -193,7 +209,7 @@ _STATIC_FACEPLATES: Final[tuple[tuple[str, Faceplate], ...]] = (
     (
         "BKRM",
         Faceplate(
-            _BACK, _LEGS, both=(Action(0x29), None), flat=_FLAT, zero_g=_ZERO_G, tv=_TV,
+            _BACK, _LEGS, both=(_BOTH[0], None), flat=_FLAT, zero_g=_ZERO_G, tv=_TV,
             lounge=Preset(Action(0x59), Action(0x65)), memories=(_M1, _M2),
         ),
     ),
@@ -445,7 +461,7 @@ _STATIC_FACEPLATES: Final[tuple[tuple[str, Faceplate], ...]] = (
     (
         "V5RM",
         Faceplate(
-            _BACK, _LEGS, both=(Action(0x29), None), flat=_FLAT, light=_LIGHT,
+            _BACK, _LEGS, both=(_BOTH[0], None), flat=_FLAT, light=_LIGHT,
         ),
     ),
     (
@@ -608,9 +624,7 @@ _BASE_FACEPLATES: Final = {
     ),
 }
 
-# Shared model names are setup choices. Keep discovery scoped to the original hints.
-DISCOVERY_PREFIXES: Final = (*_BASE_FACEPLATES, "MPE_HJ002")
-FACEPLATES: Final = {
+LEGACY_FACEPLATES: Final = {
     **_BASE_FACEPLATES,
     "FNRM": Faceplate(
         _BACK, _LEGS, flat=_FLAT, zero_g=_ZERO_G, anti_snore=_ANTI_SNORE,
@@ -619,4 +633,109 @@ FACEPLATES: Final = {
     ),
     **{code: profile for codes, profile in _STATIC_FACEPLATES for code in codes.split()},
 }
-VARIANTS: Final = {code: code for code in sorted(FACEPLATES)}
+
+MUTABLE_GESTURES: Final = {
+    "YFRM": frozenset({"memory_1", "memory_2", "flat"}),
+    **dict.fromkeys(("YGRM", "BRRM"), frozenset({
+        "memory_1", "memory_2", "flat", "tv", "zero_g", "anti_snore",
+    })),
+}
+RELEASE_HOLD_LAYOUTS: Final = (*MUTABLE_GESTURES, "APRM", "AQRM")
+P1_SIDE_LAYOUTS: Final = frozenset(["DHRM", "DIRM", "DQRM", "DWRM", "ECRM", "EPRM", "F5RM", "FNRM", "G4RM"])
+P1_MODE_LAYOUTS: Final = frozenset(["BTRM", "BURM", "BVRM", "BWRM", "DRRM", "EKRM"])
+E3RM_MEMORIES: Final = frozenset(f"memory_{slot}" for slot in range(1, 5))
+U3RM_HEAD_LUMBAR: Final = Preset(Action(0x6B), Action(0x6A))
+U3RM_ARROWS: Final = ((Action(0x3F, repeat=True), Action(0x40, repeat=True)),
+                     (Action(0x41, repeat=True), Action(0x42, repeat=True)),
+                     (Action(0x71, repeat=True), Action(0x72, repeat=True)))
+
+_ALARM_CODES = {code: alarms for codes, alarms in ALARMS for code in codes.split()}
+
+
+def _faceplate(code: str, row: dict[str, ActionData]) -> Faceplate:
+    actions = {key: Action(*action) for key, action in row.items()}
+
+    def pair(axis: str) -> tuple[Action | None, Action | None]:
+        return actions.get(f"{axis}_up"), actions.get(f"{axis}_down")
+
+    def preset(name: str) -> Preset | None:
+        recall = actions.get(name)
+        return Preset(recall, actions.get(f"{name}_save")) if recall is not None else None
+
+    memories = tuple(preset(f"memory_{slot}") for slot in range(1, 6))
+    last_slot = max((i for i, value in enumerate(memories, 1) if value is not None), default=0)
+    head_up, head_down = pair("head")
+    foot_up, foot_down = pair("foot")
+    both = pair("both")
+    built = Faceplate(
+        pair("back"), pair("legs"), both if any(both) else None,
+        flat=actions.get("flat"), zero_g=preset("zero_g"), anti_snore=preset("anti_snore"),
+        tv=preset("tv"), lounge=preset("lounge"), memories=memories[:last_slot],
+        light=actions.get("light"), massage_up=(head_up, foot_up) if head_up or foot_up else None,
+        massage_down=(head_down, foot_down) if head_down or foot_down else None,
+        massage_mode=actions.get("massage_mode"), massage_off=actions.get("massage_off"),
+        popup=code == "Y6RM", reset=actions.get("reset"),
+    )
+    if (legacy := LEGACY_FACEPLATES.get(code)) is not None:
+        # Keep the previously released controls and their wire values.
+        built = replace(
+            legacy, zero_g=legacy.zero_g or built.zero_g, anti_snore=legacy.anti_snore or built.anti_snore,
+            tv=legacy.tv or built.tv, lounge=legacy.lounge or built.lounge, flat=legacy.flat or built.flat,
+            both=legacy.both or built.both, light=legacy.light or built.light, reset=legacy.reset or built.reset,
+            memories=legacy.memories or built.memories, massage_mode=legacy.massage_mode or built.massage_mode,
+            massage_off=legacy.massage_off or built.massage_off, massage_up=legacy.massage_up or built.massage_up,
+            massage_down=legacy.massage_down or built.massage_down,
+        )
+    extra_keys = {
+        "lumbar_up", "lumbar_down", "tilt_up", "tilt_down", "light_off", "massage_on", "motor_timer",
+        "zero_g_2", "reading", "flat_sleep", "yoga", "relax", "lumbar_position", "sleep_position",
+        "unwind", "wake_up", "side_sleeper",
+    }
+    if code == "U3RM":
+        extra_keys.remove("zero_g_2")
+    return replace(
+        built, alarm=bool(_ALARM_CODES.get(code)), alarm_codes=_ALARM_CODES.get(code, ()),
+        alarm_shortcut=code in SHORTCUT_LAYOUTS,
+        timer=tuple(sorted((int(key[6:]), action) for key, action in actions.items() if key.startswith("timer_"))),
+        additional=tuple((key, action) for key, action in actions.items()
+                         if key.removesuffix("_save") in extra_keys),
+    )
+
+
+FACEPLATES: Final = {
+    **{code: _faceplate(code, values) for codes, values in BINDINGS for code in codes.split()},
+    # These untagged controls use the old-short bytes on P2 independently of Head/Foot.
+    "GVRM": Faceplate(
+        (None, None), (None, None), flat=Action(0x45, repeat=True),
+        zero_g=Preset(Action(0x44, repeat=True), None), tv=Preset(Action(0x42, repeat=True), None),
+        lounge=Preset(Action(0x43, repeat=True), None), light=Action(0x46, repeat=True),
+        massage_off=Action(0x47, repeat=True), raw_only=True,
+    ),
+}
+_SEARCH_ALIASES: Final = {"B6RM": "B6RU", "S9RM": "ZR90", "A8RM": "200I", "A0RM": "400I", "A1RM": "800I"}
+VARIANTS: Final = {
+    code: (f"{code} ({_SEARCH_ALIASES[code]})" if code in _SEARCH_ALIASES else code)
+    for code in sorted(FACEPLATES)
+}
+
+# Shared names only suggest this app. Apply the exact faceplate resolver after app selection.
+DISCOVERY_PREFIXES: Final = (*_BASE_FACEPLATES, *(
+    key for key in ALIASES if key not in {"B6RU", "ZR90", "COOL", "L&P-ADJBED", "L&P ADJBED"}
+), "QRRM", "209A05", "COOL TOUCH")
+
+
+def advertised_faceplate(name: str, *, russian: bool = False) -> str | None:
+    """Resolve an admitted scan name, leaving chooser and navigation rows to setup."""
+    name = name.upper()
+    if name.startswith(("209A05", "QRRM", "COOL TOUCH")):
+        return None
+    for size in (9, 8, 7, 6, 5, 4):
+        alias = name[:size]
+        if alias in ALIASES and alias not in {"B6RU", "ZR90", "COOL"}:
+            return ALIASES[alias] if ALIASES[alias] in FACEPLATES else None
+    code = name[:4]
+    if code not in LAYOUT_CODES:
+        return None
+    if russian and code == "OTRM":
+        code = "O0RM"
+    return code if code in FACEPLATES else None

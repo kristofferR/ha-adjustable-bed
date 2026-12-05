@@ -3419,7 +3419,19 @@
       "local_name": "QRRM*"
     },
     {
+      "local_name": "QRR[mM]*"
+    },
+    {
+      "local_name": "QRr[mM]*"
+    },
+    {
       "local_name": "QVRN*"
+    },
+    {
+      "local_name": "QrR[mM]*"
+    },
+    {
+      "local_name": "Qrr[mM]*"
     },
     {
       "local_name": "R2RM*"
@@ -4850,6 +4862,12 @@
       "local_name": "okin*"
     },
     {
+      "local_name": "qRR[mM]*"
+    },
+    {
+      "local_name": "qRr[mM]*"
+    },
+    {
       "local_name": "qms-i06*"
     },
     {
@@ -4878,6 +4896,12 @@
     },
     {
       "local_name": "qms4*"
+    },
+    {
+      "local_name": "qrR[mM]*"
+    },
+    {
+      "local_name": "qrr[mM]*"
     },
     {
       "local_name": "s4-y-*"
