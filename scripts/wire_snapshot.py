@@ -588,7 +588,9 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
 
             plan.append(Command(f"hold_mode:button:{spec.key}", hold_mode_save, True))
             continue
-        if spec.requires_live_connection and not controller.controller_button_available(spec.key):
+        if (
+            spec.requires_live_connection or spec.key == "mlily0_reapply_alarm"
+        ) and not controller.controller_button_available(spec.key):
             continue
         press = spec.confirmed_press_fn if spec.enforce_confirmation else None
         plan.append(Command(f"button:{spec.key}", press or spec.press_fn, True))
@@ -3479,6 +3481,10 @@ def route_scenarios() -> list[Scenario]:
                     id=f"mlily0:{product}:{route}", bed_type=const.BED_TYPE_MLILY0,
                     protocol_variant=product, layout_id=f"mlily_remote:{route}",
                 ))
+        scenarios.append(Scenario(
+            id="mlily0:restored-alarm", bed_type=const.BED_TYPE_MLILY0,
+            protocol_variant="bedM6", layout_id="mlily_remote:n1",
+        ))
     if const.BED_TYPE_MLILY_REMOTE in const.SUPPORTED_BED_TYPES:
         from custom_components.adjustable_bed.profiles.mlily_remote import PROFILES
 
@@ -5553,6 +5559,10 @@ async def _capture(
     recorder = Recorder(clock)
     with deterministic_process_state(), virtual_time(clock):
         controller = await _build(scenario, FakeClient(recorder, layout, scenario.replies))
+        if scenario.id == "mlily0:restored-alarm":
+            controller.restore_persisted_app_state({
+                "hour": 8, "minute": 4, "wake_action": "memory_2", "daily": True,
+            })
         commands = {"connect": await _connect(controller, recorder, clock)}
         plan = plan_commands(controller, stop_during_timed_move=scenario.stop_during_timed_move)
         shus_feedback = None

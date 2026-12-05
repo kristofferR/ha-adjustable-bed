@@ -4627,7 +4627,10 @@ time. Products with repeat support accept once or all seven weekdays; arbitrary
 weekday subsets are unavailable. Cancelling writes the zero countdown pair.
 Protocol diagnostics retain the last alarm Home Assistant sent for which the
 bed acknowledged the countdown. This history survives a restart without
-resending the alarm. A confirmed cancellation clears it.
+resending the alarm. Use **Reapply saved alarm** to send that time, wake
+position and repeat setting again. Like the app's Save button after a restore,
+it uses the wake position's default alarm code. **Set alarm** uses the selected
+product's code. A confirmed cancellation clears the saved alarm.
 Use **Set bed clock** to synchronize hours, minutes and seconds. Alarm and
 clock writes stay framed on Nordic too. **Exit Limit** is an explicit operation,
 not an unconditional connect-time unlock.
@@ -4734,6 +4737,7 @@ not an unconditional connect-time unlock.
 | Setting | Frames |
 |---|---|
 | 300 minutes, memory 1 | `6E 05 2C 00 9F` / `6E 06 01 2E A3` |
+| Reapply saved memory 2, 300 minutes | `6E 05 2C 00 9F` / `6E 06 01 2F A4` |
 | Cancel | `6E 05 00 00 73` / `6E 06 00 00 74` |
 | Once | `6E 14 00 FE 80` |
 | Daily | `6E 14 01 FE 81` |

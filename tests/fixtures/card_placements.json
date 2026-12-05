@@ -2396,6 +2396,9 @@
  "button:minamoto_refresh_alarms": {
   "card_section": "hidden"
  },
+ "button:mlily0_reapply_alarm": {
+  "card_section": "utility"
+ },
  "button:morpheus_refresh_alarm": {
   "card_section": "hidden"
  },

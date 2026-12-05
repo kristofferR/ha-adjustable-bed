@@ -2385,6 +2385,9 @@ def render_mlily0() -> str:
         )),
         _table(("Setting", "Frames"), (
             ("300 minutes, memory 1", " / ".join(_hex(b) for b in codec.countdown(300, 0x2E))),
+            ("Reapply saved memory 2, 300 minutes", " / ".join(
+                _hex(b) for b in codec.countdown(300, mlily156.ALARM_PRESETS["memory_2"][1])
+            )),
             ("Cancel", " / ".join(_hex(b) for b in codec.countdown(0, 0))),
             ("Once", _hex(codec.frame(codec.BED, 0x14, 0, 0xFE))),
             ("Daily", _hex(codec.frame(codec.BED, 0x14, 1, 0xFE))),
