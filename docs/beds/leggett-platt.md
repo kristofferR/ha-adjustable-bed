@@ -346,9 +346,10 @@ controls only. Saving a memory or Anti-snore requires confirmation. Control
 lock uses the receiver's reported state.
 
 Multi-color models offer the app's color presets, and brightness is available
-where the catalog declares it. Catalogs 7 and 10010 switch to the advanced
-RGB controls when the receiver reports ESP firmware 1.3.0 or later and STM
-firmware 0.3.0 or later. Set the current color before pressing **Save light
+where the catalog declares it. Catalogs 7 and 10010 require writes without
+response for color previews. With that write mode, these catalogs switch to the
+advanced RGB controls when the receiver reports ESP firmware 1.3.0 or later
+and STM firmware 0.3.0 or later. Set the current color before pressing **Save light
 default**. Catalog 10010 also offers massage, light and anti-snore timers
 from 1 to 60 minutes.
 

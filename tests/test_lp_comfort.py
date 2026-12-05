@@ -350,6 +350,30 @@ async def test_advanced_flag_drives_preview_and_firmware_drives_save(
     )
 
 
+@pytest.mark.parametrize("product", [7, 10010])
+async def test_write_only_catalog_keeps_basic_light_controls_without_color_presets(hass, product):
+    receiver = Receiver()
+    receiver.writer.properties = ["write"]
+    receiver.info = {b"ESP VER": b"1.3.0", b"STM VER": b"0.3.0"}
+    with virtual_clock():
+        coordinator, controller = await connected(
+            hass, receiver, product=_advertised(product), saved_product=product, after_connect=True,
+        )
+    assert controller.supports_discrete_light_control
+    assert controller.supports_light_level_control
+    assert not controller.supports_light_color_control
+    assert not any(s.key == "light_color_preset" for s in controller.controller_select_specs)
+    with raises_key("feature_not_supported"):
+        await controller.set_light_preset("crimson")
+    await controller.lights_on()
+    await controller.set_light_level(2)
+    assert receiver.frames()[-2:] == [(b"RGBENABLE 0:1", True), (b"RGBBRT 0:80", True)]
+    coordinator.entry.data["capabilities"] = {BED_TYPE_LP_COMFORT: controller.capability_snapshot()}
+    offline = await create_controller(coordinator, BED_TYPE_LP_COMFORT, None, client=None)
+    assert offline.supports_light_level_control
+    assert not any(s.key == "light_color_preset" for s in offline.controller_select_specs)
+
+
 @pytest.mark.parametrize(
     ("reply", "decoded"),
     [
@@ -620,17 +644,22 @@ async def test_ha_app_selection_checks_the_actual_peer(
     assert receiver.frames() == []
 
 
+@pytest.mark.parametrize(("product", "preview"), [(10002, True), (7, False)])
 async def test_ha_new_entry_requires_receiver_verification(
     hass,
     enable_custom_integrations,
     mock_bluetooth_service_info_leggett,
+    product,
+    preview,
 ):
     advertisement = mock_bluetooth_service_info_leggett
     advertisement.address = ADDRESS
     advertisement.name = NAME
-    advertisement.manufacturer_data = OTHER_PRODUCT
+    advertisement.manufacturer_data = _advertised(product)
     advertisement.device = BLEDevice(ADDRESS, NAME, {})
     receiver = Receiver()
+    if not preview:
+        receiver.writer.properties = ["write"]
     manager = hass.config_entries.flow
     with ExitStack() as stack:
         bluetooth_patches(stack, receiver.client)
@@ -664,7 +693,8 @@ async def test_ha_new_entry_requires_receiver_verification(
         created = await manager.async_configure(verified["flow_id"], {})
         assert created["type"] is FlowResultType.CREATE_ENTRY
         assert created["data"]["bed_type"] == BED_TYPE_LP_COMFORT
-        assert created["data"][CONF_PRODUCT_TYPE] == 10002
+        assert created["data"][CONF_PRODUCT_TYPE] == product
+        assert created["data"]["capabilities"][BED_TYPE_LP_COMFORT]["light_preview"] is preview
         assert created["data"]["motor_count"] == 2
         assert created["data"]["has_massage"] is True
     assert receiver.frames() == []

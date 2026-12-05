@@ -2920,6 +2920,7 @@ class CapabilityReport:
     dr_oz_error: str | None = None
     smart_zone_bed_error: str | None = None
     lp_comfort_product: int | None = None
+    lp_comfort_light_preview: bool = False
     moteck_tba5_error: str | None = None
     cheers_smart_butler_gatt_valid: bool = False
     secret_motionbed_gatt_valid: bool | None = None
@@ -8736,6 +8737,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry["capabilities"] = capabilities
         if report.connected and report.lp_comfort_product is not None:
             self._pending_entry[CONF_PRODUCT_TYPE] = report.lp_comfort_product
+            capabilities = dict(self._pending_entry.get("capabilities") or {})
+            capabilities[BED_TYPE_LP_COMFORT] = {"light_preview": report.lp_comfort_light_preview}
+            self._pending_entry["capabilities"] = capabilities
         if report.starcode_transport_selector is not None:
             self._pending_entry[CONF_STARCODE_TRANSPORT_SELECTOR] = (
                 report.starcode_transport_selector
@@ -10287,6 +10291,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         report.writable_count = 1
                         if client.is_connected:
                             report.lp_comfort_product = link.product
+                            report.lp_comfort_light_preview = link.light_preview
                         return report
                     if bed_type == BED_TYPE_EASY_REST:
                         await async_import_modules(self.hass, "beds.easy_rest")

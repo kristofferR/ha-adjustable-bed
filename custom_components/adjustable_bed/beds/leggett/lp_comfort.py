@@ -52,7 +52,7 @@ from ...state_keys import (
 )
 from ..base import BedController, require_controller
 from ..cancellation import cancellable
-from ..catalog_buttons import save_button
+from ..catalog_buttons import Kind, catalog_button, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
@@ -91,6 +91,10 @@ class Link:
     write: BleakGATTCharacteristic
     ack: BleakGATTCharacteristic
     state: BleakGATTCharacteristic
+
+    @property
+    def light_preview(self) -> bool:
+        return "write-without-response" in self.write.properties
 
 
 def resolve_link(
@@ -138,7 +142,7 @@ class LPComfortController(BedController):
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, link: Link | None, catalog_id: int,
-        *, advanced_lights: bool = False,
+        *, advanced_lights: bool = False, light_preview: bool = False,
     ) -> None:
         super().__init__(coordinator)
         self._link = link
@@ -156,7 +160,9 @@ class LPComfortController(BedController):
         self._started = False
         self._light_on: bool | None = None
         self._light_alpha = 0xFF
-        self._advanced_lights = advanced_lights
+        self._light_preview = link.light_preview if link is not None else light_preview
+        self._stored_advanced_lights = advanced_lights
+        self._advanced_lights = link is None and advanced_lights and self._light_preview
         self._firmware: dict[str, str] = {}
         self._versions_observed = False
         self._info_reply: tuple[Callable[[bytes], bool], asyncio.Future[bytes]] | None = None
@@ -206,7 +212,7 @@ class LPComfortController(BedController):
         response: bool = True,
     ) -> None:
         link = self._current_link()
-        if not response and "write-without-response" not in link.write.properties:
+        if not response and not link.light_preview:
             raise self.not_supported("light color")
         if track and not self._started:
             raise BedNotConnectedError("lp_comfort_heartbeat")
@@ -257,7 +263,7 @@ class LPComfortController(BedController):
                 await asyncio.sleep(profile.ADVANCED_READ_INTERVAL)
                 if self._is_current(link):
                     await self._send(LP_LIGHT_DEFAULT, track=False)
-            if self._versions_observed and self._is_current(link):
+            if self._is_current(link):
                 session.persist_capability_snapshot()
         self._startup_complete = True
         if self._has_secondary:
@@ -270,7 +276,11 @@ class LPComfortController(BedController):
         return None
 
     def capability_snapshot(self) -> dict[str, object]:
-        return {"advanced_lights": self._advanced_lights} if self._versions_observed else {}
+        advanced = self._advanced_lights if self._versions_observed else self._stored_advanced_lights
+        return {
+            "advanced_lights": advanced and self._light_preview,
+            "light_preview": self._light_preview,
+        }
 
     async def _request_info(
         self, frame: bytes, accepts: Callable[[bytes], bool],
@@ -304,7 +314,7 @@ class LPComfortController(BedController):
         self._versions_observed = True
         self._advanced_lights = (
             esp >= profile.ADVANCED_ESP_MIN and stm >= profile.ADVANCED_STM_MIN
-            and "write-without-response" in self._current_link().write.properties
+            and self._light_preview
         )
 
     def _queue_secondary(self, link: Link) -> None:
@@ -650,11 +660,15 @@ class LPComfortController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return (
-            *(_memory_button(slot, name) for slot, (name, _, _) in enumerate(self._memories, 1)),
-            *((_SAVE_SNORE,) if self.supports_preset_anti_snore else ()),
-            *((_SAVE_LIGHT_DEFAULT,) if self._catalog.light and self._catalog.light.saves_default else ()),
-        )
+        buttons = [
+            _memory_button(slot, name) for slot, (name, _, _) in enumerate(self._memories, 1)
+        ]
+        if self.supports_preset_anti_snore:
+            buttons.append(_SAVE_SNORE)
+        light = self._catalog.light
+        if light is not None and light.saves_default and _SAVE_LIGHT_DEFAULT is not None:
+            buttons.append(_SAVE_LIGHT_DEFAULT)
+        return tuple(buttons)
 
     def _ensure_unlocked(self) -> None:
         if self._control_locked is None:
@@ -769,7 +783,7 @@ class LPComfortController(BedController):
 
     async def set_light_preset(self, option: str) -> None:
         light = self._catalog.light
-        if light is None or len(light.colors) < 2 or option not in light.colors:
+        if not self._supports_palette or light is None or option not in light.colors:
             raise self.not_supported("light color preset")
         await self._set_color(profile.PALETTE[option])
 
@@ -975,10 +989,18 @@ class LPComfortController(BedController):
             await self._set_massage_mode("regular")
 
     @property
+    def _supports_palette(self) -> bool:
+        light = self._catalog.light
+        return (
+            light is not None and len(light.colors) > 1 and not self._advanced_lights
+            and (not light.advanced or self._light_preview)
+        )
+
+    @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
         specs = []
         light = self._catalog.light
-        if light is not None and len(light.colors) > 1 and not self._advanced_lights:
+        if light is not None and self._supports_palette:
             specs.append(replace(_LIGHT_PRESET_SPEC, options=light.colors))
         if self._catalog.modes:
             if len(self._catalog.modes) == 3:
@@ -1047,10 +1069,9 @@ async def _save_light_default(controller: BedController) -> None:
     await require_controller(controller, LPComfortController).save_light_default()
 
 
-_SAVE_LIGHT_DEFAULT = ControllerButtonSpec(
+_SAVE_LIGHT_DEFAULT = catalog_button(
     "save_light_default", "Save light default", _save_light_default,
-    translation_key="lp_comfort_save_light_default", cancel_movement=False,
-    card=CARD_LIGHTING,
+    kind=Kind.LIGHT, cancel_movement=False,
 )
 
 
@@ -1135,7 +1156,9 @@ async def build_controller(ctx: BuildContext) -> LPComfortController:
         if link.product != product:
             raise BedNotConnectedError("lp_comfort_receiver")
     stored = ctx.stored_capabilities(BED_TYPE_LP_COMFORT)
+    advanced_lights = stored is not None and stored.get("advanced_lights") is True
     return LPComfortController(
         ctx.coordinator, link, catalog_id,
-        advanced_lights=link is None and stored is not None and stored.get("advanced_lights") is True,
+        advanced_lights=advanced_lights,
+        light_preview=stored is not None and stored.get("light_preview", advanced_lights) is True,
     )

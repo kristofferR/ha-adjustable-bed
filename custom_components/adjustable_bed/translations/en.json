@@ -2656,9 +2656,6 @@
   },
   "entity": {
     "button": {
-      "lp_comfort_save_light_default": {
-        "name": "Save light default"
-      },
       "thighs_up": {
         "name": "Raise thighs"
       },

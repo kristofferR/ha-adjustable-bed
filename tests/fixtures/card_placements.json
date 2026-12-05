@@ -2233,9 +2233,6 @@
   "card_role": "up",
   "card_motor": "lower_section"
  },
- "button:lp_comfort_save_light_default": {
-  "card_section": "lighting"
- },
  "button:lumbar_down": {
   "card_section": "motors",
   "card_role": "down",
