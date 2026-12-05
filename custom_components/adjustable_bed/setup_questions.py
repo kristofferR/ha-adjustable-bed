@@ -380,6 +380,7 @@ from .const import (
     MALOUF_LAYOUTS,
     MALOUF_MEMORY_SLOT_OPTIONS,
     MALOUF_MEMORY_SLOTS_AUTO,
+    MOTECK_TBA3_BED_TYPES,
     OKIN_CST_VARIANT_NECTAR_MOVE,
     OKIN_LEGACY_REMOTE_BED_TYPES,
     ORE_GATT_ROUTED_VARIANTS,
@@ -408,6 +409,7 @@ from .profiles import (
     dauphin,
     dewert_smart_remote,
     emons,
+    moteck_tba3,
     moteck_tba5,
     okin_gateway_apps,
     okin_remote_bts,
@@ -2850,6 +2852,34 @@ def _asking(key: str, **declared: Any) -> SetupProfile:
     return replace(_BASE.get(key, SetupProfile()), **declared)
 
 
+def _moteck_layouts(*layouts: str) -> FieldCondition:
+    return {"field": CONF_PRODUCT_TYPE, "operator": ConditionOperator.IN, "value": list(layouts)}
+
+
+def _moteck_motor_choices(data: Mapping[str, Any]) -> Mapping[int, str]:
+    count = len(moteck_tba3.layout_for(data).axes)
+    return {motor: label for motor, label in moteck_tba3.MOTOR_CHOICES.items() if motor <= count}
+
+
+def _moteck_layout_settings(
+    previous: Mapping[str, Any], answers: Mapping[str, Any],
+) -> dict[str, Any]:
+    data = {**previous, **answers}
+    old_layout = moteck_tba3.layout_for(previous)
+    if moteck_tba3.layout_for(data) is not old_layout:
+        for key in moteck_tba3.MOTOR_FIELDS.values():
+            data.pop(key, None)
+    return data
+
+
+def _moteck_tba3_settings(bed_type: str, data: Mapping[str, Any]) -> Mapping[str, Any]:
+    layout = moteck_tba3.layout_for(data)
+    return {
+        CONF_MOTOR_COUNT: len(layout.axes),
+        CONF_MOTOR_PULSE_DELAY_MS: moteck_tba3.PROFILES[bed_type].refresh_ms(layout),
+    }
+
+
 def _restonic_settings(data: Mapping[str, Any]) -> Mapping[str, Any]:
     axes = RESTONIC_AXES.get(data.get(CONF_PRODUCT_TYPE, ""))
     if axes is None:
@@ -4787,6 +4817,37 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
         imports=("profiles.smart_zone_bed",),
     ),
+    **{
+        bed_type: _asking(
+            bed_type,
+            questions=(
+                Question(CONF_PRODUCT_TYPE, moteck_tba3.LAYOUT_CHOICES, moteck_tba3.DEFAULT_LAYOUT),
+                *(
+                    Question(
+                        key, _moteck_motor_choices,
+                        lambda data, axis=axis: moteck_tba3.layout_for(data).default_motor(axis),
+                        when=_moteck_layouts("3", "5") if axis == "head" else None,
+                    )
+                    for axis, key in moteck_tba3.MOTOR_FIELDS.items()
+                ),
+                *(
+                    Question(key, default=False, when=_moteck_layouts(*layouts))
+                    for key, layouts in zip(
+                        CONF_REVERSE_MOTORS, (("2", "3"), ("2", "3"), ("3",)), strict=False,
+                    )
+                ),
+            ),
+            owns={
+                CONF_MOTOR_COUNT: SET_BY_PROFILE,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+                CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+            },
+            derive=lambda data, bed_type=bed_type: _moteck_tba3_settings(bed_type, data),
+            normalize=_moteck_layout_settings,
+        )
+        for bed_type in MOTECK_TBA3_BED_TYPES
+    },
     BED_TYPE_MOTECK_TBA5: _asking(
         BED_TYPE_MOTECK_TBA5,
         questions=(

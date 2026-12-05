@@ -693,6 +693,9 @@
           "rmcontrol_side": "RMControl side",
           "baseremote_single_base": "One base, not separate left and right sides",
           "richmat_remote": "Richmat remote",
+          "moteck_head_motor": "Motor for the head section",
+          "moteck_back_motor": "Motor for the back section",
+          "moteck_foot_motor": "Motor for the foot section",
           "reverse_motor_1": "Reverse motor 1",
           "reverse_motor_2": "Reverse motor 2",
           "reverse_motor_3": "Reverse motor 3",
@@ -1209,6 +1212,7 @@
       "aeroflex_verification_required": "Home Assistant must verify this Aeroflex Bed receiver before saving it.",
       "dr_oz_verification_required": "Home Assistant must verify this Dr Oz Base receiver before saving it.",
       "adjustable_lift_bed_verification_required": "Verify the Adjustable Lift Bed Bluetooth connection before saving this receiver.",
+      "moteck_adapter_verification_required": "Verify the Bluetooth connection before saving this receiver.",
       "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
@@ -1535,6 +1539,9 @@
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
           "fsm_relax_memory_names": "Memory names",
+          "moteck_head_motor": "Motor for the head section",
+          "moteck_back_motor": "Motor for the back section",
+          "moteck_foot_motor": "Motor for the foot section",
           "reverse_motor_1": "Reverse motor 1",
           "reverse_motor_2": "Reverse motor 2",
           "reverse_motor_3": "Reverse motor 3",
@@ -1866,6 +1873,9 @@
           "rmcontrol_side": "RMControl side",
           "baseremote_single_base": "One base, not separate left and right sides",
           "richmat_remote": "Richmat remote",
+          "moteck_head_motor": "Motor for the head section",
+          "moteck_back_motor": "Motor for the back section",
+          "moteck_foot_motor": "Motor for the foot section",
           "reverse_motor_1": "Reverse motor 1",
           "reverse_motor_2": "Reverse motor 2",
           "reverse_motor_3": "Reverse motor 3",
@@ -2141,6 +2151,9 @@
           "rmcontrol_side": "RMControl side",
           "baseremote_single_base": "One base, not separate left and right sides",
           "richmat_remote": "Richmat remote",
+          "moteck_head_motor": "Motor for the head section",
+          "moteck_back_motor": "Motor for the back section",
+          "moteck_foot_motor": "Motor for the foot section",
           "reverse_motor_1": "Reverse motor 1",
           "reverse_motor_2": "Reverse motor 2",
           "reverse_motor_3": "Reverse motor 3",
@@ -17366,13 +17379,13 @@
       "message": "Choose the Dr Oz Base app and its exact model, and confirm this Bluetooth address in the app."
     },
     "moteck_tba5_endpoint": {
-      "message": "This receiver does not expose the MOTECK TBA5 Bluetooth write and notification channels."
+      "message": "This receiver does not expose the MOTECK Bluetooth write and notification channels."
     },
     "moteck_tba5_adapter": {
       "message": "Choose a BlueZ adapter or an ESPHome proxy that reports its Bluetooth adapter address."
     },
     "moteck_tba5_identity": {
-      "message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."
+      "message": "The MOTECK adapter address exchange did not complete. Close the phone app, wake the bed and try again."
     },
     "dr_oz_advertisement": {
       "message": "Home Assistant needs a recent raw Bluetooth advertisement from the adapter that connects to this Dr Oz Base receiver. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
