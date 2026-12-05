@@ -4997,6 +4997,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(None)
             return
         from custom_components.adjustable_bed.const import (
+            BED_TYPE_SWISSFLEX,
             OKIN_GATEWAY_APP_TYPES,
             OKIN_LEGACY_REMOTE_BED_TYPES,
         )
@@ -5012,6 +5013,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             )
             await controller.async_on_connect(session)
             await controller.async_read_device_info(session)
+            if controller._coordinator.bed_type == BED_TYPE_SWISSFLEX:
+                await controller.async_after_connect(session)
             return
         if controller._coordinator.bed_type == "neomotion":
             session = SimpleNamespace(async_start_notify=controller.start_notify)

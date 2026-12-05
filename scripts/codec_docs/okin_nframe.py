@@ -1206,6 +1206,15 @@ def _render_gateway_app(app: okin_gateway_apps.GatewayApp) -> str:
         ("Release after submitted hold", f"Immediate neutral, then {p.RELEASE_TICKS} neutral attempts, first due immediately and the rest {p.REFRESH_MS} ms apart"),
         ("Confirmed memory save", f"{p.ARM_TICKS} arm attempts, then {p.SAVE_TICKS} selected slot attempts, at {p.REFRESH_MS} ms intervals"),
     ]
+    if app.shortcut_no_release is not None:
+        frames.append(("Synchronization shortcut", _hex(okin_codec.gateway_frame(app.icon_keys[app.shortcut_no_release]))))
+        timing.append(("Synchronization shortcut", f"Refresh every {p.REFRESH_MS} ms while held"))
+    if app.startup_lock_delay_ms is not None:
+        timing.append((
+            "Startup lock check",
+            f"After {app.startup_lock_delay_ms} ms, {p.STARTUP_LOCK_TICKS} lock and "
+            f"{p.STARTUP_IDLE_TICKS} neutral attempts at {p.REFRESH_MS} ms intervals",
+        ))
     feedback = [
         (_hex(signature), role.replace("_", " ").capitalize(), appearance)
         for signature, (role, appearance) in app.feedback.items()

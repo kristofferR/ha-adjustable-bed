@@ -49,6 +49,7 @@ _INTERVAL = profile.REFRESH_MS / 1000
 _WRITE_TIMEOUT = 1.0
 _NOTIFY_TIMEOUT = 3.0
 _RECALL_MS = 1000
+_SYNC_SHORTCUT = "sync_shortcut"
 
 
 @dataclass(frozen=True, slots=True)
@@ -190,6 +191,8 @@ class OkinGatewayAppController(BedController):
             (f"memory_{slot}", mask)
             for slot, mask in enumerate(app.memory_keys[:layout.slots], 1)
         )
+        if app.shortcut_no_release is not None:
+            self._controls[_SYNC_SHORTCUT] = app.icon_keys[app.shortcut_no_release]
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -264,6 +267,22 @@ class OkinGatewayAppController(BedController):
         if not self._bicoflex:
             await self.start_notify()
         session.store_device_info(link.information.get("manufacturer"), link.information.get("model"))
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        if (delay := self._app.startup_lock_delay_ms) is None:
+            return
+        link = self._live()
+        cancel = asyncio.Event()
+        await asyncio.sleep(delay / 1000)
+        lock = self._app.icon_keys[25]
+        sequence = (lock,) * profile.STARTUP_LOCK_TICKS + (0,) * profile.STARTUP_IDLE_TICKS
+        async with self.releasing(lambda: self._release(link)):
+            for mask in sequence:
+                submitted = await self._write(link, mask, cancel, owns_release=bool(mask), startup=True)
+                if submitted is None:
+                    return
+                await self._wait(cancel, submitted + _INTERVAL)
+            link.pending_release = False
 
     async def _read_information(self, link: _Link) -> None:
         # The signed read queue starts with an initial read of its first item.
@@ -401,9 +420,11 @@ class OkinGatewayAppController(BedController):
     async def _write(
         self, link: _Link, mask: int, cancel: asyncio.Event, *,
         deadline: float | None = None, cleanup: bool = False, owns_release: bool = False,
+        startup: bool = False,
     ) -> float | None:
         self._check_link(link)
-        context = current_command_context()
+        # A hold can expire while the connection it opened is still starting.
+        context = None if startup else current_command_context()
         caller_is_cancelling = capture_caller_cancellation()
         loop = asyncio.get_running_loop()
         submitted_at = None
@@ -441,7 +462,7 @@ class OkinGatewayAppController(BedController):
             await write_bluez_with_admission(
                 link.client, backend, link.roles.write, frame,
                 response=link.roles.response, admit=admit, on_submit=record_submission,
-                track_command_write=not cleanup,
+                track_command_write=not (startup or cleanup),
             )
 
         await self._write_gatt_with_retry(
@@ -449,7 +470,7 @@ class OkinGatewayAppController(BedController):
             characteristic=link.roles.write, expected_client=link.client, response=link.roles.response,
             on_submit=submit if backend is None else None,
             write_operation=guarded_write if backend is not None else None,
-            settle_write=True, write_timeout=_WRITE_TIMEOUT, track_command_write=not cleanup,
+            settle_write=True, write_timeout=_WRITE_TIMEOUT, track_command_write=not (startup or cleanup),
         )
         return submitted_at
 
@@ -512,9 +533,14 @@ class OkinGatewayAppController(BedController):
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
-        await self._hold(self._controls[control], duration_ms, self._coordinator.cancel_command)
+        await self._hold(
+            self._controls[control], duration_ms, self._coordinator.cancel_command,
+            release_on_end=control != _SYNC_SHORTCUT,
+        )
 
-    async def _hold(self, mask: int, duration_ms: int, cancel: asyncio.Event) -> None:
+    async def _hold(
+        self, mask: int, duration_ms: int, cancel: asyncio.Event, *, release_on_end: bool = True,
+    ) -> None:
         link = self._live()
         if link.pending_release:
             raise invalid("okin_gateway_release_pending")
@@ -529,7 +555,9 @@ class OkinGatewayAppController(BedController):
                     for _ in range(refreshes):
                         if cancel.is_set() or loop.time() >= end:
                             break
-                        submitted = await self._write(link, mask, cancel, deadline=end, owns_release=True)
+                        submitted = await self._write(
+                            link, mask, cancel, deadline=end, owns_release=release_on_end,
+                        )
                         if submitted is None:
                             return
                         await self._wait(cancel, min(submitted + _INTERVAL, end))
@@ -699,7 +727,15 @@ class OkinGatewayAppController(BedController):
                 ("toggle_child_lock", "Child lock", 25),
             )
         )
-        return (*memory_saves, *accessory_presses)
+        if self._app.shortcut_no_release is None:
+            return (*memory_saves, *accessory_presses)
+        sync_shortcut = ControllerButtonSpec(
+            key=_SYNC_SHORTCUT, name="Synchronization shortcut",
+            press_fn=lambda c: c.hold_control(_SYNC_SHORTCUT, profile.REFRESH_MS),
+            hold=ControllerHoldSpec(_SYNC_SHORTCUT),
+            cancel_movement=False, combine_sides=False, entity_registry_enabled_default=False,
+        )
+        return (*memory_saves, *accessory_presses, sync_shortcut)
 
     @property
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
