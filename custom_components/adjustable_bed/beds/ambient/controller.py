@@ -73,6 +73,7 @@ class _Link:
     template: bytes | None = None
     heat: p2.Heat | None = None
     rgb: dict[str, int] = field(default_factory=dict)
+    preset_echo: str | None = None
     next_write: float = 0
 
 
@@ -96,6 +97,12 @@ class AmbientController(BedController):
     @property
     def control_characteristic_uuid(self) -> str:
         return app.WRITE
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        if self._link is None or self._link.preset_echo is None:
+            return {}
+        return {"last_preset_echo": self._link.preset_echo}
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -302,8 +309,7 @@ class AmbientController(BedController):
                 for value in (getattr(position.coordinates, axis),)
             ]
             if isinstance(state, p1.BedState):
-                red, green, blue = state.rgb
-                link.rgb.update(red=red, green=green, blue=blue)
+                link.rgb.clear()
                 updates.extend(
                     (
                         _MASSAGE["shoulder"](state.shoulder),
@@ -317,13 +323,16 @@ class AmbientController(BedController):
         elif (echo := p1.parse_massage_echo(data)) is not None:
             zone, level = echo
             self.forward_controller_state_update(_MASSAGE[zone], level)
-        elif data in (p1.LIGHT_ON, p1.LIGHT_OFF):
-            self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, data == p1.LIGHT_ON)
+        elif (power := p1.parse_light_power(data)) is not None:
+            self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, power)
+        elif (preset := p1.parse_preset_echo(data)) is not None:
+            link.preset_echo = preset
         elif (echo := p1.parse_rgb_echo(data)) is not None:
             channel, value = echo
             link.rgb[channel] = value
             if len(link.rgb) == 3:
                 color = app.picker_color(link.rgb["red"], link.rgb["green"], link.rgb["blue"])
+                link.rgb.clear()
                 self.forward_controller_state_update(UNDER_BED_LIGHTS_RGB, color)
         else:
             climate = p2.parse(data)
@@ -504,6 +513,7 @@ class AmbientController(BedController):
         requested_at = 0.0
         expected: p2.Zones | None = None
         accepted: p2.Heat | None = None
+        timer_to_send = timer_hours
 
         def query() -> bytes:
             nonlocal previous, requested_at
@@ -519,7 +529,7 @@ class AmbientController(BedController):
             raise failed("ambient_heat_unknown")
 
         def target() -> bytes:
-            nonlocal expected, accepted
+            nonlocal expected, accepted, timer_to_send
             current = link.heat
             if (
                 current is None
@@ -539,6 +549,8 @@ class AmbientController(BedController):
                 raise invalid("ambient_low_power_heat_timer")
             expected = cast(p2.Zones, tuple(values))
             accepted = current
+            if timer_hours is None:
+                timer_to_send = app.heat_transition_timer(current.zones, expected)
             return p2.heat(expected)
 
         await self._write(link, target)
@@ -564,13 +576,17 @@ class AmbientController(BedController):
                         raise TimeoutError
         except TimeoutError as err:
             raise failed("ambient_heat_unconfirmed") from err
-        if timer_hours is not None:
-            await cancellable(asyncio.sleep(app.HEAT_TIMER_DELAY), self._coordinator.cancel_command)
+        if (hours := timer_to_send) is not None:
+            try:
+                await cancellable(asyncio.sleep(app.HEAT_TIMER_DELAY), self._coordinator.cancel_command)
+            except asyncio.CancelledError:
+                note_frame_skipped()
+                raise
 
             def timer() -> bytes:
                 if link.heat is None or link.heat.zones != expected:
                     raise failed("ambient_heat_unconfirmed")
-                return p2.heat_timer(timer_hours)
+                return p2.heat_timer(hours)
 
             await self._write(link, timer)
 

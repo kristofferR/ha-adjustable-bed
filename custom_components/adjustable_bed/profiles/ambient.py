@@ -3,6 +3,7 @@
 from typing import Final
 
 from ..codec.ambient import Coordinates, Side
+from ..codec.ambient_climate import Zones
 
 ONE_PIECE: Final = "one_piece"
 SPLIT: Final = "split"
@@ -22,8 +23,9 @@ PRESETS: Final = {
 }
 HEAT_LEVEL_MAX: Final = 30
 HEAT_HIGH_POWER_LEVEL: Final = 24
+HEAT_HIGH_POWER_TIMER_HOURS: Final = 2
 HEAT_LOW_POWER_TIMER_HOURS: Final = 12
-HEAT_TIMER_HOURS: Final = (2, HEAT_LOW_POWER_TIMER_HOURS)
+HEAT_TIMER_HOURS: Final = (HEAT_HIGH_POWER_TIMER_HOURS, HEAT_LOW_POWER_TIMER_HOURS)
 
 WRITE_PACING: Final = 0.100
 SAMPLE_TIMEOUT: Final = 2.0
@@ -38,10 +40,19 @@ def picker_value(channel: int) -> int:
     return (channel * 120 + 127) // 255
 
 
+def heat_transition_timer(previous: Zones, requested: Zones) -> int | None:
+    """Choose the app's timer when the full-bed heat power changes."""
+    before, after = max(previous), max(requested)
+    high = after >= HEAT_HIGH_POWER_LEVEL
+    if after == 0 or (before > 0 and (before >= HEAT_HIGH_POWER_LEVEL) == high):
+        return None
+    return HEAT_HIGH_POWER_TIMER_HOURS if high else HEAT_LOW_POWER_TIMER_HOURS
+
+
 def picker_color(red: int, green: int, blue: int) -> tuple[int, int, int]:
     """Display confirmed channel bytes on HA's 0–255 color scale."""
     return (
-        min(255, (red * 255 + 60) // 120),
-        min(255, (green * 255 + 60) // 120),
-        min(255, (blue * 255 + 60) // 120),
+        min(red, 120) * 255 // 120,
+        min(green, 120) * 255 // 120,
+        min(blue, 120) * 255 // 120,
     )

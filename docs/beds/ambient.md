@@ -26,7 +26,7 @@
 | Massage | Independent shoulder and feet levels from off through level 3, plus a button to turn both zones off |
 | Lights | On, off and RGB |
 | Ventilation | Independent left and right fan levels |
-| Heat | Three zones per side and an optional 2- or 12-hour timer |
+| Heat | Three zones per side, with automatic 2- or 12-hour timers |
 | Diagnostics | Power supply and control-box firmware |
 
 ## Protocol Details
@@ -131,17 +131,18 @@ regular light picker scales each Home Assistant RGB channel to the app's
 
 ## Position Feedback / Notifications
 
-The controller accepts strict P1 position and combined-state reports. An
-individual position slider waits for a new report for its selected side before
-copying the other two axes. The complete-position action sends a single target
-with the three supplied values.
+The controller accepts P1 position, combined-state and compatibility position
+reports. An individual position slider waits for a new report for its selected
+side before copying the other two axes. The complete-position action sends a
+single target with the three supplied values.
 
-Combined P1 state supplies positions, massage and RGB. Complete, checksum-valid
-RGB echoes update one color channel at a time. The light displays a color once
-all three channels are known on the current connection. Light power comes from
-combined state or a complete power echo. Individual massage echoes also require
-a complete matching frame. P2 supplies fan levels, supply type, six heat bytes
-and firmware. State updates come from notifications.
+Combined P1 state supplies positions, massage and RGB. The app identifies
+individual RGB updates by their prefix and refreshes the color after three
+channel replies. Light power comes from combined state or a power notification.
+Massage and preset echoes require a complete matching frame. Diagnostics
+record the last preset echo without assigning motor positions to it. P2
+supplies fan levels, supply type, six heat bytes and firmware. Only a
+checksum-valid six-zone heat reply can confirm a heat command.
 
 ## Command Timing
 
@@ -153,15 +154,17 @@ and firmware. State updates come from notifications.
 | Minimum gap after a write | 100 ms |
 | Initial position or heat sample | 2 s |
 | Heat confirmation | Up to 4 probes, 800 ms apart, with a 5 s deadline |
-| Optional heat timer | 3 s after a matching report |
+| Heat timer | 3 s after a matching report |
 <!-- /generated -->
 
 The **Refresh bed state** button repeats the read-only startup queries. Every
 heat change first reads all six current levels and keeps the untouched zones
 from that response. After a heat write, only a new checksum-valid report
-matching all six bytes confirms the change. The optional timer waits for confirmation
-on the same connection and applies to both sides. The 12-hour timer is available
-when heat is on and every zone is below level 24. Turning off both
+matching all six bytes confirms the change. A change into an active heat
+power state starts a 2-hour timer for high heat (any zone at level 24 or above)
+or a 12-hour timer for low heat (every zone below 24). The automatic
+timer waits for confirmation on the same connection and applies to both sides.
+The heat action also accepts an explicit duration. Turning off both
 massage zones sends shoulder off first, then feet off after that write succeeds.
 Each position command is a single target. There is no protocol STOP or held
 refresh.

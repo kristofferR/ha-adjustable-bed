@@ -16252,7 +16252,7 @@
         },
         "timer_hours": {
           "name": "Heat timer",
-          "description": "Set a timer for both sides after the bed confirms all six levels. Choose 12 hours when heat is on and every zone is below level 24."
+          "description": "Leave blank to use the app's timer when heat power changes. To choose 12 hours, heat must be on with every zone below level 24."
         }
       }
     },

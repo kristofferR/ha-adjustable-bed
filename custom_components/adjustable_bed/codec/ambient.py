@@ -29,6 +29,16 @@ LIGHT_ON: Final = binary_command(0x80F1)
 LIGHT_OFF: Final = binary_command(0x80F2)
 BED_STATE_QUERY: Final = binary_command(0x9C42)
 _RGB_OPCODES: Final = {"red": 0x80E8, "green": 0x80E9, "blue": 0x80EA}
+_RGB_REPLY_PREFIXES: Final = {
+    b"\x24\x23" + opcode.to_bytes(2, "big"): channel
+    for channel, opcode in _RGB_OPCODES.items()
+}
+_PRESET_ECHOES: Final = {
+    HOME_FLAT: "flat",
+    binary_command(0x800A): "tv",
+    binary_command(0x800B): "zero_g",
+    binary_command(0x8009): "anti_snore",
+}
 _MASSAGE: Final[dict[MassageZone, tuple[int, tuple[int, ...]]]] = {
     "shoulder": (0x8279, (0, 0x15, 0x3D, 0x78)),
     "feet": (0x827A, (0, 0x17, 0x3C, 0x78)),
@@ -47,13 +57,24 @@ def rgb(channel: str, value: int) -> bytes:
 
 
 def parse_rgb_echo(data: bytes) -> tuple[str, int] | None:
-    """Read one unsigned channel from a complete RGB command echo."""
-    if len(data) == 9 and data.startswith(b"\x24\x23\x80"):
-        value = data[5]
-        for channel in _RGB_OPCODES:
-            if data == rgb(channel, value):
-                return channel, value
+    """Read a channel update from the app's prefix-matched RGB reply."""
+    if len(data) >= 6 and (channel := _RGB_REPLY_PREFIXES.get(data[:4])) is not None:
+        return channel, data[5]
     return None
+
+
+def parse_light_power(data: bytes) -> bool | None:
+    """Read the early P1 power event, which only uses its opcode."""
+    if data.startswith((b"\x24\x23", b"\x26\x25")) and (
+        opcode := data[2:4]
+    ) in (b"\x80\xf1", b"\x80\xf2"):
+        return opcode == b"\x80\xf1"
+    return None
+
+
+def parse_preset_echo(data: bytes) -> str | None:
+    """Read the remote's preset echo without inferring motor positions."""
+    return _PRESET_ECHOES.get(data)
 
 
 def massage(zone: MassageZone, level: int) -> bytes:
@@ -112,7 +133,13 @@ def position(
 
 
 def parse_bed_state(data: bytes) -> Position | BedState | None:
-    """Decode strict target-shaped or combined reports from one notification."""
+    """Decode target-shaped reports, combined reports and early positions."""
+    if data.startswith(_ONE_STATE) and 12 <= len(data) != 17:
+        head, feet, neck, lumbar = map(signed, data[4:8])
+        return Position(None, Coordinates(head, feet, neck), lumbar)
+    if data.startswith(_SPLIT_STATE) and 9 <= len(data) != 18 and data[4] in (Side.LEFT, Side.RIGHT):
+        side, head, feet, neck, lumbar = data[4:9]
+        return Position(Side(side), Coordinates(head, feet, neck), lumbar)
     if len(data) == 17 and data.startswith((_ONE_TARGET, _ONE_STATE)):
         side, offset = None, 0
     elif len(data) == 18 and data.startswith((_SPLIT_TARGET, _SPLIT_STATE)):
