@@ -17943,6 +17943,15 @@
     "dandy_home_confirmation_required": {
       "message": "Confirm that the DANDY HOME Android app already controls this exact receiver."
     },
+    "dandy_home_alarm_conflict": {
+      "message": "The bed already has another alarm. Refresh alarm status, then confirm before clearing it."
+    },
+    "dandy_home_alarm_too_near": {
+      "message": "The bed alarm could fire soon, or its next occurrence is unknown. Try again after checking the alarm."
+    },
+    "dandy_home_alarm_unconfirmed": {
+      "message": "The bed did not confirm the alarm settings. Refresh alarm status before retrying."
+    },
     "calma_gatt": {
       "message": "The Bluetooth device lacks the write and notification channels Calma needs."
     },
