@@ -3874,6 +3874,36 @@ def _jd_jingzao_seed(
     return seeded
 
 
+def _mattresspoint_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .bluetooth_freshness import has_fresh_advertisement_timestamp
+    from .profiles.mattresspoint import advertised_box
+
+    seeded = dict(data)
+    address = data.get(CONF_ADDRESS)
+    if not isinstance(address, str):
+        return seeded
+    if (
+        discovered is None
+        or discovered.address.casefold() != address.casefold()
+        or not discovered.connectable
+        or not has_fresh_advertisement_timestamp(discovered)
+    ):
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
+    if (
+        discovered is not None
+        and discovered.address.casefold() == address.casefold()
+        and discovered.connectable
+        and has_fresh_advertisement_timestamp(discovered)
+    ):
+        if (box := advertised_box(discovered.manufacturer_data)) is not None:
+            seeded[CONF_PROTOCOL_VARIANT] = box
+    return seeded
+
+
 def _jd_jingzao_errors(data: Mapping[str, Any]) -> dict[str, str]:
     errors = {}
     if not data.get(CONF_ADDRESS) or data.get(CONF_JD_JINGZAO_RECEIVER) != data[CONF_ADDRESS]:
@@ -6372,7 +6402,9 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT,
                             lambda _data: {"BOX2422": "BOX2422", "BOX2442": "BOX2442"},
                             lambda _data: vol.UNDEFINED),),
+        seed=_mattresspoint_seed,
         title=lambda _data: "MattressPoint control box",
+        imports=("profiles.mattresspoint",),
     ),
     "powersbedding": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True,

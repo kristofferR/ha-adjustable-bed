@@ -350,6 +350,7 @@ class OkinUartController(OkinNFrameController):
 
     async def _held(
         self, frame: bytes, duration_ms: int, *, single: bool = False, max_writes: int | None = None,
+        initial_writes: int = 1, release_delay_ms: int = 0,
     ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
@@ -407,6 +408,8 @@ class OkinUartController(OkinNFrameController):
 
         async def release() -> None:
             if not released and (attempted or submitted):
+                if release_delay_ms:
+                    await asyncio.sleep(release_delay_ms / 1000)
                 await self._release(link, on_submit=mark_released)
                 mark_released()
 
@@ -441,6 +444,8 @@ class OkinUartController(OkinNFrameController):
                     writes += 1
                     if single or writes == max_writes:
                         break
+                    if writes < initial_writes:
+                        continue
                 now = loop.time()
                 if await wait_for_refresh(
                     now + self._refresh_delay(now, submitted_at + self.refresh_ms / 1000)

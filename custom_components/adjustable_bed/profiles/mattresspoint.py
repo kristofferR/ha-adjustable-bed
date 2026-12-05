@@ -1,5 +1,6 @@
-"""MattressPoint 1.0.3 (5), bounded app evidence over Okin N-frame."""
+"""MattressPoint 1.0.3 (5) over Okin N-frame."""
 
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import datetime
 from types import MappingProxyType
@@ -11,9 +12,14 @@ from .okin_nframe import Hold, OkinNFrameProfile
 
 REFRESH_MS: Final = 300
 RELEASE_MS: Final = 100
+LIGHT_RELEASE_DELAY_MS: Final = 200
+SAVE_MS: Final = 6000
+MASSAGE_REFRESH_MS: Final = 200
+MASSAGE_REPLY_TIMEOUT_S: Final = 1.0
 CLOCK_OFFSETS: Final = (0, 500)
 ALARM_OFFSETS: Final = (0, 300, 600)
 QUERY_OFFSETS: Final = (0, 200)
+ALARM_REFRESH_OFFSETS: Final = tuple(200 + offset for offset in QUERY_OFFSETS)
 # These words are this app's frozen literals, expressed in codec byte order.
 MOTORS: Final = MappingProxyType(
     {
@@ -33,6 +39,17 @@ PRESETS: Final = MappingProxyType(
         "anti_snore": 0x00008000,
     }
 )
+PRESETS_BY_BOX: Final = MappingProxyType({
+    "BOX2422": tuple(PRESETS),
+    "BOX2442": ("flat", "zero_g"),
+})
+ALARM_ACTIONS: Final = MappingProxyType({
+    "massage": 0x08,
+    "memory_1": 0x05,
+    "zero_g": 0x01,
+    "lounge": 0x02,
+    "tv": 0x03,
+})
 MASSAGE: Final = MappingProxyType(
     {
         "on": 0x00000100,
@@ -46,8 +63,11 @@ MASSAGE: Final = MappingProxyType(
         "wave_down": 0x04000000,
     }
 )
+MASSAGE_HOLDS: Final = MappingProxyType({
+    "massage_on": "on", "massage_off": "off", "massage_timer": "timer",
+})
 LIGHT: Final = codec.frame40(0x00020000)
-RESET: Final = codec.frame40(0x08001000)  # Encodable only; gesture matrix is unresolved.
+RESET: Final = codec.frame40(0x08001000)
 STOP: Final = codec.frame40(0)
 MASSAGE_QUERY: Final = codec.request(0xB0)
 ALARM_QUERY: Final = codec.request(0xC0)
@@ -83,7 +103,7 @@ PROFILES: Final = MappingProxyType(
                 hold="stream",
                 hold_controls=frozenset(
                     f"{axis}_{direction}" for axis in axes for direction in ("up", "down")
-                ),
+                ).union(PRESETS_BY_BOX[variant], MASSAGE_HOLDS),
             ),
         )
         for variant, axes in (
@@ -92,6 +112,14 @@ PROFILES: Final = MappingProxyType(
         )
     }
 )
+
+
+def advertised_box(manufacturer_data: Mapping[int, bytes]) -> str | None:
+    """Use the first manufacturer value. An incomplete index 4 selects no box."""
+    payload = next(iter(manufacturer_data.values()), None)
+    if payload is None or len(payload) == 4:
+        return None
+    return "BOX2422" if len(payload) >= 5 and payload[4] == 2 else "BOX2442"
 
 
 def clock(now: datetime) -> bytes:
@@ -108,16 +136,14 @@ def massage_timer_bucket(remaining_raw: int) -> int:
 def alarm(
     *,
     repeat: int,
-    position: int,
-    wake: int,
+    mode: int,
     hour: int,
     minute: int,
     now_hour: int,
     now_minute: int,
     weekday: int,
 ) -> bytes:
-    """Frozen builder grammar only. UI choices remain unavailable pending S01."""
-    mode = 8 if position != 0 else (5 if wake == 0 else 1 if wake == 1 else 2 if wake == 2 else 3)
+    """Encode a weekday mask or the app's local one-shot selection."""
     if repeat == 128:
         today = (hour, minute) > (now_hour, now_minute)
         repeat = (
@@ -126,3 +152,8 @@ def alarm(
             else (2 if weekday == 7 else 128 >> (6 - weekday))
         )
     return codec.alarm((repeat, mode, hour, minute, 0, 1, 0))
+
+
+def weekday_bit(day: int) -> int:
+    """Convert HA's Monday-first index to MattressPoint's Sunday-first bit."""
+    return 1 << ((day + 1) % 7)
