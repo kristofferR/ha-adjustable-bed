@@ -79,7 +79,9 @@ def test_sealed_key_and_feedback_vectors(k1):
         assert app.key_frame(changed, k1=k1) == bytes.fromhex(plain if k1 else k0)
     for previous, k0, plain, expected in VECTORS["feedback"]:
         update = parse_flex_status(bytes.fromhex(plain if k1 else k0), previous, k1=k1)
-        assert update == (tuple(expected) if expected is not None else None)
+        assert (None if update is None else (update.mask, update.status)) == (
+            tuple(expected) if expected is not None else None
+        )
 
 
 def test_sealed_css_vectors():
@@ -90,7 +92,9 @@ def test_sealed_css_vectors():
 
 @pytest.mark.parametrize(("k1", "raw", "previous", "expected", "status"), AIRELOOM_LED_VECTORS)
 def test_aireloom_led_vectors(k1, raw, previous, expected, status):
-    assert parse_flex_status(bytes.fromhex(raw), previous, k1=k1) == (expected, status)
+    update = parse_flex_status(bytes.fromhex(raw), previous, k1=k1)
+    assert update is not None
+    assert (update.mask, update.status) == (expected, status)
 
 
 def test_aireloom_css_vectors():
@@ -231,7 +235,13 @@ async def test_aireloom_publishes_current_light_and_outlet_indicators(hass, k1):
         with pytest.raises(ServiceValidationError) as error:
             await controller.set_outlet(True)
         assert error.value.translation_key == "aireloom_outlet_state_unknown"
-        receiver.emit(receiver.notifier, "0306020200" if k1 else "e4fe06020200")
+        receiver.emit(receiver.notifier, "0306000200" if k1 else "e4fe06000200")
+        assert coordinator.controller_state.get(AIRELOOM_OUTLET_ON) is True
+        assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
+        assert controller.protocol_diagnostics["app_indicators"] == {"outlet": True}
+        receiver.emit(receiver.notifier, "0308020000" if k1 else "e4fe08020000")
+        assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
+        receiver.emit(receiver.notifier, "060b020200020200" if k1 else "e7fe0b020200020200")
         assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
         assert coordinator.controller_state.get(AIRELOOM_OUTLET_ON) is True
         await controller.set_outlet(True)
@@ -523,9 +533,10 @@ async def test_proxy_css_requires_a_rejection_for_its_exact_handle(hass, matchin
 
 @pytest.mark.parametrize("k1", [False, True])
 @pytest.mark.parametrize("service", ["timed_move", "hold_control", "leased_hold"])
-async def test_registered_concurrent_controls_release_only_the_ending_key(hass, k1, service):
+@pytest.mark.parametrize("bed_type", [FLEX, AIRELOOM])
+async def test_registered_concurrent_controls_release_only_the_ending_key(hass, k1, service, bed_type):
     receiver = Receiver(k1=k1, css=False)
-    entry, coordinator, controller, session = await attach(hass, receiver)
+    entry, coordinator, controller, session = await attach(hass, receiver, bed_type)
     hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
     entry.mock_state(hass, ConfigEntryState.LOADED)
     device = dr.async_get(hass).async_get_or_create(
@@ -1102,14 +1113,16 @@ async def test_scoped_stop_waits_for_neutral_after_rejected_survivor(hass, expir
         await coordinator.async_shutdown()
 
 
-@pytest.mark.parametrize("phase", ["setup", "reconfigure", "runtime"])
+@pytest.mark.parametrize(
+    ("bed_type", "phase"), [(FLEX, "setup"), (FLEX, "reconfigure"), (FLEX, "runtime"), (AIRELOOM, "runtime")],
+)
 @pytest.mark.parametrize("route", [
     "refreshed", "uncached", "clearing_unsupported", "initial_peer", "initial_source",
     "fresh_peer", "fresh_source", "fresh_missing_cccd", "native_reroute",
 ])
 async def test_public_flex_paths_qualify_only_the_fresh_proxy(
     hass, monkeypatch, enable_custom_integrations, mock_coordinator_connected,
-    mock_establish_connection, phase, route,
+    mock_establish_connection, bed_type, phase, route,
 ):
     source = "selected-proxy"
     evidence, device = _fresh_gate(source, -54, TransportClass.PROXY)
@@ -1142,7 +1155,7 @@ async def test_public_flex_paths_qualify_only_the_fresh_proxy(
     reconnect = route in {"refreshed", "fresh_peer", "fresh_source", "fresh_missing_cccd"}
     connects = (old.client, fresh.client) if reconnect else (old.client,)
     if phase == "runtime":
-        entry = entry_for(hass, {const.CONF_BED_TYPE: FLEX})
+        entry = entry_for(hass, {const.CONF_BED_TYPE: bed_type})
         coordinator = AdjustableBedCoordinator(hass, entry)
         coordinator._max_retries = 1
         connection = mock_establish_connection

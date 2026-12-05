@@ -68,6 +68,7 @@ class _Link:
     subscriptions: dict[int, object] = field(default_factory=dict)
     information: dict[str, str] = field(default_factory=dict)
     mask: int | None = None
+    known_indicators: int = 0
     status: int | None = None
     range_raw: int | None = None
     pending_release: bool = False
@@ -301,10 +302,11 @@ class FlexRemoteController(BedController):
                 if (value := parse_flex_range(data)) is not None:
                     link.range_raw = value
             elif (update := parse_flex_status(data, link.mask or 0, k1=link.k1)) is not None:
-                link.mask, status = update
-                if status is not None:
-                    link.status = status
-                self._publish_indicators(link.mask)
+                link.mask = update.mask
+                link.known_indicators |= update.determined
+                if update.status is not None:
+                    link.status = update.status
+                self._publish_indicators(link, affected=update.determined | update.toggled)
 
         async with self._ble_lock:
             self._check_link(link)
@@ -331,6 +333,7 @@ class FlexRemoteController(BedController):
                     async with asyncio.timeout(_IO_TIMEOUT):
                         await link.client.stop_notify(char)
             link.mask = link.status = link.range_raw = None
+            link.known_indicators = 0
             self._publish_indicators(None)
 
     def on_disconnect(self) -> None:
@@ -338,7 +341,7 @@ class FlexRemoteController(BedController):
         if link is not None and link.mask is not None:
             self._publish_indicators(None)
 
-    def _publish_indicators(self, mask: int | None) -> None:
+    def _publish_indicators(self, link: _Link | None, *, affected: int = 0) -> None:
         """Expose the indicators an app profile uses as entity state."""
 
     @property
@@ -350,10 +353,12 @@ class FlexRemoteController(BedController):
         if link.mask is not None:
             indicators = {
                 role: bool(link.mask & bit) for role, bit in app.INDICATORS.items()
+                if not self._aireloom or link.known_indicators & bit
             }
-            if self._aireloom:
+            if self._aireloom and "lock" in indicators:
                 indicators["movement_group"] = indicators.pop("lock")
-            diagnostics["app_indicators"] = indicators
+            if indicators:
+                diagnostics["app_indicators"] = indicators
         if link.status is not None:
             diagnostics["key_status_raw"] = link.status
         if link.range_raw is not None:
@@ -752,17 +757,22 @@ class AireloomRemoteController(FlexRemoteController):
     async def _apply_light_toggle(self, on: bool) -> None:
         await self.lights_toggle()
 
-    def _publish_indicators(self, mask: int | None) -> None:
-        self.forward_controller_state_updates(
-            UNDER_BED_LIGHTS_ON(None if mask is None else bool(mask & app.INDICATORS["light"])),
-            AIRELOOM_OUTLET_ON(None if mask is None else bool(mask & app.INDICATORS["outlet"])),
-        )
+    def _publish_indicators(self, link: _Link | None, *, affected: int = 0) -> None:
+        if link is None or link.mask is None:
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None), AIRELOOM_OUTLET_ON(None))
+            return
+        self.forward_controller_state_updates(*(
+            key(bool(link.mask & app.INDICATORS[role]))
+            for role, key in (("light", UNDER_BED_LIGHTS_ON), ("outlet", AIRELOOM_OUTLET_ON))
+            if link.known_indicators & affected & app.INDICATORS[role]
+        ))
 
     async def set_outlet(self, on: bool) -> None:
-        mask = self._ready_link().mask
-        if mask is None:
+        link = self._ready_link()
+        bit = app.INDICATORS["outlet"]
+        if link.mask is None or not link.known_indicators & bit:
             raise invalid("aireloom_outlet_state_unknown")
-        if bool(mask & app.INDICATORS["outlet"]) != on:
+        if bool(link.mask & bit) != on:
             await self._press_accessory("outlet")
 
     @property

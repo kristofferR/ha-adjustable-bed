@@ -3887,7 +3887,7 @@ def aireloom_scenario(sid: str, *, plain: bool) -> Scenario:
 
     return Scenario(
         id=sid, bed_type="aireloom_remote", layout_id="flex_remote:k1" if plain else "flex_remote",
-        replies={STATUS_UUID: "0306020000" if plain else "e4fe06020000"},
+        replies={STATUS_UUID: "060b020000020000" if plain else "e7fe0b020000020000"},
     )
 
 
