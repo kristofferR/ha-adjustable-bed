@@ -440,6 +440,16 @@ async def test_capability_replies_gate_strip_alarm_and_detection_writes(runtime)
         assert not frames(client)
         sender, receive = client.start_notify.await_args.args
         receive(sender, bytearray.fromhex("6e090100786e0e00037f6e90c101c0"))
+        unsupported_alarm = AlarmRequest(
+            enabled=True, hour=4, minute=3, wake_action="memory_2", reference_time=now,
+        )
+        with raises_key("alarm_wake_action_not_supported") as raised:
+            await ctrl.configure_alarm(unsupported_alarm)
+        assert raised.value.translation_placeholders == {
+            "device_name": coordinator.name,
+            "wake_action": "memory_2",
+            "wake_actions": "zero_g, anti_snore, memory_1, tv",
+        }
         await ctrl.configure_alarm(alarm)
         await ctrl.configure_alarm(AlarmRequest(enabled=False, reference_time=now))
         await ctrl.set_light_color((0x12, 0x34, 0x56))

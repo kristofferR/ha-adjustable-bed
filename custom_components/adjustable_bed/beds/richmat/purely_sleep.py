@@ -596,7 +596,12 @@ class PurelySleepController(RichmatSessionController):
             minutes = alarm.minutes_until(dt_util.now())
             action = alarm.wake_action
             if action not in self.product.alarm_actions:
-                raise invalid("alarm_wake_action_not_supported")
+                raise invalid(
+                    "alarm_wake_action_not_supported",
+                    device_name=self._coordinator.name,
+                    wake_action=action,
+                    wake_actions=", ".join(self.product.alarm_actions),
+                )
             if action == "memory_1":
                 code = self.product.memory[0][0]
             elif action == "memory_2":
