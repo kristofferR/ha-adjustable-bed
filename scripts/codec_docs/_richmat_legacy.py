@@ -31,6 +31,9 @@ def _local_effects(action: Action) -> str:
         effects.append("cancel screen refresh; no wire write")
     if action.reset_counter:
         effects.append("reset screen counter on release")
+    if action.delayed_save is not None:
+        delay, writes = action.delayed_save
+        effects.append(f"separate save after {delay} ms: {_writes(writes)} then release")
     return "; ".join(effects) or "none"
 
 
@@ -126,6 +129,20 @@ def render() -> str:
                 rows,
             )
             parts.append("")
+            if profile.startup:
+                parts.extend([f"Screen-entry marker: {_writes(profile.startup)}.", ""])
+            if profile.routine:
+                parts += _table(
+                    ("Duration (ms)", "Marker period (ms)", "Marker", "Marker limit", "Refresh", "Release"),
+                    (
+                        (
+                            str(stage.duration_ms), str(stage.marker_period_ms), _writes(stage.marker),
+                            str(stage.marker_limit or "all"), _writes(stage.refresh), _writes(stage.release),
+                        )
+                        for stage in profile.routine
+                    ),
+                )
+                parts.append("")
     return _block(parts)
 
 

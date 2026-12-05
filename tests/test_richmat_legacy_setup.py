@@ -1,4 +1,4 @@
-"""Actual HA new-install and Configure routes for both fixed ASCII apps."""
+"""Actual HA new-install and Configure routes for the fixed ASCII apps."""
 
 from unittest.mock import AsyncMock, patch
 
@@ -18,7 +18,7 @@ from tests.form_helpers import NEW_BED_ROUTES, finish_new_bed, form_fields, star
 from tests.test_richmat_family_flow import entry_for
 
 
-@pytest.mark.parametrize("app", ("sleep_evolution", "wsilver_legacy"))
+@pytest.mark.parametrize("app", ("sleep_evolution", "wsilver_legacy", "zero_g"))
 @pytest.mark.parametrize("route", NEW_BED_ROUTES)
 async def test_actual_new_install(app, route, hass, mock_bluetooth_service_info):
     flow = AdjustableBedConfigFlow()
@@ -44,7 +44,7 @@ async def test_actual_new_install(app, route, hass, mock_bluetooth_service_info)
     assert saved.get(const.CONF_DISABLE_ANGLE_SENSING, True) is True
 
 
-@pytest.mark.parametrize("app", ("sleep_evolution", "wsilver_legacy"))
+@pytest.mark.parametrize("app", ("sleep_evolution", "wsilver_legacy", "zero_g"))
 async def test_configure_keeps_the_app_and_prefix_and_routes_validate(app, hass):
     # The app and prefix change in Reconfigure; Configure keeps them.
     entry = entry_for(
@@ -61,7 +61,7 @@ async def test_configure_keeps_the_app_and_prefix_and_routes_validate(app, hass)
     assert profile.validate({const.CONF_BED_TYPE: app, const.CONF_PROTOCOL_VARIANT: "MM"})
 
 
-@pytest.mark.parametrize("app", ("sleep_evolution", "wsilver_legacy"))
+@pytest.mark.parametrize("app", ("sleep_evolution", "wsilver_legacy", "zero_g"))
 def test_a_newly_chosen_app_suggests_the_prefix_from_the_name(app):
     from custom_components.adjustable_bed.config_flow import _apply_route_defaults
 

@@ -428,6 +428,9 @@ async def _create_controller_for_bed_type(
     if bed_type in ("sleep_evolution", "wsilver_legacy"):
         coordinator.entry.data.update({const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: variant or "A1"})
         variant = variant or "A1"
+    if bed_type == const.BED_TYPE_ZERO_G:
+        variant = variant or "V1"
+        coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant
     if bed_type == const.BED_TYPE_SILVERMOTION:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "queen"
     if bed_type == const.BED_TYPE_SONICSLEEP:
@@ -583,6 +586,11 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_EMONS:
         coordinator.entry.data[const.CONF_EMONS_CONFIRMED_ADDRESS] = coordinator.address
         variant = variant or "m0"
+    if bed_type == const.BED_TYPE_WELLNESS_RETREAT:
+        coordinator.entry.data.update({
+            const.CONF_PRODUCT_TYPE: "renew",
+            const.CONF_BLE_DEVICE_NAME: "00000000",
+        })
     if bed_type == const.BED_TYPE_SMART_LIFE_BASE:
         coordinator.entry.data.update({
             const.CONF_BLE_DEVICE_NAME: "KSBT001020304",

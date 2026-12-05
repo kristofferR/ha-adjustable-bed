@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 import struct
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -12,6 +13,18 @@ from typing import Final
 def control_frame(opcode: int, *, side: int = 0, modifier: bool = False, slow: bool = False) -> bytes:
     """Encode a control opcode, including STOP's signed JS literal (-1)."""
     return bytes((opcode & 0xFF, (side | (0x40 if modifier or slow else 0)) & 0xFF))
+
+
+def global_stop() -> bytes:
+    """Encode the legacy unaddressed controller release."""
+    return b"\xff"
+
+
+def gap_name(name: str) -> bytes:
+    """Encode the original Linak name setting's unterminated ASCII value."""
+    if re.fullmatch(r"[A-Za-z0-9 -]{1,16}", name) is None or not name.strip():
+        raise ValueError("Use 1 to 16 letters, digits, spaces or hyphens")
+    return name.encode("ascii")
 
 
 def configuration_frame(code: int, data: bytes = b"", *, write: bool = False, prefix: int = 0x7F) -> bytes:

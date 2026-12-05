@@ -236,6 +236,7 @@ from .const import (
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -276,6 +277,7 @@ from .const import (
     CONF_HAS_MASSAGE,
     CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
     CONF_HUGEL_CONFIRMED_ADDRESS,
+    CONF_IDLE_DISCONNECT_SECONDS,
     CONF_JD_JINGZAO_RECEIVER,
     CONF_JENSEN_PIN,
     CONF_JIECANG_APP_LAYOUT,
@@ -428,6 +430,7 @@ from .profiles import (
     stareep_106,
     svenson,
     vispring,
+    wellness_retreat,
 )
 from .profiles import aminach as aminach_app
 from .profiles import ar_connect as ar_connect_profiles
@@ -469,6 +472,7 @@ from .profiles.flexx_motion import PROFILES as FLEXX_PROFILES
 from .profiles.jerome_adjustable_base import PRODUCT_CHOICES as JEROME_ADJUSTABLE_BASE_PRODUCTS
 from .profiles.likimio import ABM10 as LIKIMIO_ABM10
 from .profiles.likimio import CHOICES as LIKIMIO_CHOICES
+from .profiles.linak import ILOOM
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily0 import VARIANTS as MLILY0_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
@@ -562,6 +566,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     "luniosmart": GENERIC_FIELDS - {CONF_MOTOR_PULSE_COUNT},
     "sleep_evolution": GENERIC_FIELDS,
     "wsilver_legacy": GENERIC_FIELDS,
+    "zero_g": GENERIC_FIELDS,
     "thrivesleep": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "super_colchones": GENERIC_FIELDS - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     "ergobq": GENERIC_FIELDS,
@@ -2466,6 +2471,17 @@ def _discovered_name_seed(
     return {CONF_BLE_DEVICE_NAME: discovered.name, **data}
 
 
+def _wellness_retreat_validate(data: Mapping[str, Any]) -> dict[str, str]:
+    from .codec.sleep_assistant import wellness_identity
+
+    name = data.get(CONF_BLE_DEVICE_NAME)
+    try:
+        wellness_identity(name if isinstance(name, str) else "")
+    except ValueError:
+        return {CONF_BLE_DEVICE_NAME: "wellness_retreat_identity"}
+    return {}
+
+
 def _sleeptime_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -3594,6 +3610,15 @@ def _legacy_default(data: Mapping[str, Any]) -> str:
     return matching_profile(data[CONF_BED_TYPE], data.get(CONF_BLE_DEVICE_NAME))
 
 
+def _legacy_title(data: Mapping[str, Any]) -> str:
+    from .profiles.richmat_legacy import APP_NAMES
+
+    app = data[CONF_BED_TYPE]
+    app_label = "W.Silver Products (older version)" if app == "wsilver_legacy" else APP_NAMES[app]
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    return f"{app_label} {variant}" if variant else app_label
+
+
 def _legacy_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return {} if data.get(CONF_PROTOCOL_VARIANT) in _legacy_choices(data) else {CONF_PROTOCOL_VARIANT: "invalid_selection"}
 
@@ -3850,6 +3875,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),),
         owns=dict.fromkeys(GENERIC_FIELDS - {CONF_DISABLE_ANGLE_SENSING}, SET_BY_PROFILE),
     ),
+    "linak:iloom": SetupProfile(
+        owns={CONF_PROTOCOL_VARIANT: "iloom", CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: ILOOM.refresh_ms},
+        derive=lambda data: {
+            CONF_IDLE_DISCONNECT_SECONDS: data.get(CONF_IDLE_DISCONNECT_SECONDS, ILOOM.idle_seconds),
+        },
+        title=lambda _data: "iloom bed control",
+    ),
     "linak:tempur_relax": SetupProfile(
         owns={CONF_PROTOCOL_VARIANT: "tempur_relax",
               CONF_MOTOR_PULSE_COUNT: 10, CONF_MOTOR_PULSE_DELAY_MS: 100},
@@ -3998,6 +4031,22 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         seed=_discovered_name_seed,
         validate=_sleep_assist_pro_validate,
         derive=_sleep_assist_pro_derive,
+    ),
+    BED_TYPE_WELLNESS_RETREAT: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_PROTOCOL_VARIANT: "auto",
+            CONF_MOTOR_PULSE_DELAY_MS: wellness_retreat.REFRESH_MS,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, wellness_retreat.LAYOUTS),
+            Question(CONF_BLE_DEVICE_NAME, text=True),
+        ),
+        seed=_discovered_name_seed,
+        validate=_wellness_retreat_validate,
+        derive=lambda data: {CONF_MOTOR_COUNT: 3 if data.get(CONF_PRODUCT_TYPE) == "renew" else 2},
     ),
     BED_TYPE_SMART_LIFE_BASE: SetupProfile(
         owns={
@@ -5429,12 +5478,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             questions=(Question(CONF_PROTOCOL_VARIANT, _legacy_choices, _legacy_default),),
             validate=_legacy_errors,
             # The prefix names the layout, so a prefix change shows in the review.
-            title=lambda data: (
-                "SleepEvolution" if data[CONF_BED_TYPE] == "sleep_evolution" else "W.Silver Products (older version)"
-            ) + (f" {data[CONF_PROTOCOL_VARIANT]}" if data.get(CONF_PROTOCOL_VARIANT) else ""),
+            title=_legacy_title,
             imports=("profiles.richmat_legacy",),
         )
-        for app in ("sleep_evolution", "wsilver_legacy")
+        for app in ("sleep_evolution", "wsilver_legacy", "zero_g")
     },
     "ergobq": SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,

@@ -59,6 +59,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_VIBRADORM,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_ZERO_G,
     BEYOND_SLEEP_BED_TYPES,
     CONF_BED_TYPE,
     CONF_BEYOND_SLEEP_RECEIVER,
@@ -4683,6 +4684,8 @@ class TestOfflineSafeBedTypes:
                 child.update({CONF_PROTOCOL_VARIANT: "malouf", "product_type": "pf4"})
             elif bed_type in ("sleep_evolution", "wsilver_legacy"):
                 child[CONF_PROTOCOL_VARIANT] = "GV"
+            elif bed_type == BED_TYPE_ZERO_G:
+                child[CONF_PROTOCOL_VARIANT] = "02"
             elif bed_type == "muuegm":
                 child[CONF_PROTOCOL_VARIANT] = "ABF03"
             elif bed_type == "flexx_motion":

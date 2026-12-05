@@ -1439,6 +1439,7 @@
       "dorsal_roomi_receiver": "Choose a receiver whose Bluetooth name contains QRRM for Roomi controls.",
       "relax_motion_model": "Enter the model number the Relax Motion app shows for your bed.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "wellness_retreat_identity": "Enter the Bluetooth ID from Wellness Retreat. It ends in eight digits.",
       "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
@@ -2614,6 +2615,7 @@
       "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
+      "wellness_retreat_identity": "Enter the Bluetooth ID from Wellness Retreat. It ends in eight digits.",
       "smart_life_base_id": "Enter the Bluetooth ID ending in eight digits, or leave it empty if your receiver uses the movement controls without one.",
       "axis_invalid_device_id": "Enter the exact Bluetooth ID shown in Axis Adjustable Base, or clear it to use the selected address.",
       "sleep_assist_pro_invalid_selection": "Check the Bluetooth ID and select the controls shown in Sleep Assist Pro for this bed.",
@@ -9235,6 +9237,9 @@
       "lattoflex_heating_level": {
         "name": "Heating level"
       },
+      "wellness_retreat_light_colour": {
+        "name": "Under-bed light colour"
+      },
       "tsi_rfp_massage_frequency": {
         "name": "Massage frequency"
       },
@@ -9887,6 +9892,14 @@
     "select": {
       "lattoflex_heating_timer": {
         "name": "Heating timer"
+      },
+      "wellness_retreat_side": {
+        "name": "Bed side",
+        "state": {
+          "both": "Both sides",
+          "side_a": "Side A",
+          "side_b": "Side B"
+        }
       },
       "cheers_smart_butler_head_massage": {
         "name": "Head massage mode",
@@ -14924,7 +14937,7 @@
       }
     },
     "richmat_legacy": {
-      "name": "SleepEvolution and W.Silver Products: run control",
+      "name": "Richmat legacy: run control",
       "description": "Run a control from the selected app and name prefix, as a press or a save.",
       "fields": {
         "device_id": {
@@ -14942,6 +14955,10 @@
         "duration_ms": {
           "name": "Press length",
           "description": "Milliseconds, 1 to 60000. Applies to a press only."
+        },
+        "confirmed": {
+          "name": "Confirm save",
+          "description": "Required for ZERO G controls that can overwrite a position, including presses long enough to save."
         },
         "side": {
           "name": "Side",
@@ -16260,6 +16277,15 @@
     },
     "tsi_rfp_unsupported": {
       "message": "This control is unavailable for the TSI RFP receiver."
+    },
+    "wellness_retreat_gatt": {
+      "message": "This receiver is missing the Bluetooth characteristics required by Wellness Retreat."
+    },
+    "wellness_retreat_settings": {
+      "message": "Choose a Wellness Retreat layout and enter its Bluetooth ID ending in eight digits."
+    },
+    "wellness_retreat_control": {
+      "message": "This control or value is unavailable on the selected Wellness Retreat layout."
     },
     "ergo_wellness_gatt": {
       "message": "The Ergo Wellness Bluetooth service or its control characteristics are missing or ambiguous."
@@ -19397,6 +19423,7 @@
         "mlily_classic": "MLILY 1.0.3 app",
         "sleep_evolution": "SleepEvolution app",
         "wsilver_legacy": "W.Silver Products app (older version)",
+        "zero_g": "ZERO G app (Remfit)",
         "nisco": "Nisco app",
         "mlily_supreme": "MLILY Supreme app",
         "okimiki": "Okimiki app",

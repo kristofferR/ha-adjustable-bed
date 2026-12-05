@@ -61,7 +61,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Langjue](beds/langjue.md) | Comfort Smart Bed and Alya Smart Bed (Affairs) | |
 | [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy HF), LP Control, LP Comfort Connect and the L&P remotes | |
 | [Limoss](beds/limoss.md) | Limoss Remote, FSM Relax, Stawett and older Limoss controls | Shared |
-| [Linak](beds/linak.md) | Linak Bed Control, Bed Connect, Tempur Relax Control, Performance Series and AR Connect native beds and headboards | |
+| [Linak](beds/linak.md) | Linak Bed Control, Bed Connect, Tempur Relax Control, iloom bed control, Performance Series and AR Connect native beds and headboards | |
 | [Linx](beds/linx.md) | The Linx app | |
 | [LOGICDATA SimplicityFrame](beds/logicdata.md) | SILVERmotion / SimplicityFrame | |
 | [LOGICDATA Sleep Smart](beds/logicdata-sleep-smart.md) | The Sleep Smart air mattress pump | |
@@ -87,7 +87,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Sealy Smart Life China](beds/sealy-smart-life.md) | The Sealy Smart Life China direct Bluetooth remote | |
 | [SHUS](beds/shus.md) | The SHUS Android app and its mattress comfort layouts | |
 | [SILVERmotion Android](beds/silvermotion.md) | SILVERmotion Android SimplicityFrame beds | |
-| [Sleep Assist](beds/sleep-assistant.md) | The original Sleep Assist app, ErgoSportive, Smart Life Base and Softide | |
+| [Sleep Assist](beds/sleep-assistant.md) | The original Sleep Assist app, ErgoSportive, Smart Life Base, Wellness Retreat and Softide | |
 | [Sleep Assist Pro](beds/sleep-assist-pro.md) | The Sleep Assist Pro app and its five Bluetooth routes | |
 | [Sleep Number](beds/sleep_number.md) | Sleep Number Fuzion and BAM/MCR bases ([commands](beds/sleep-number-services.md)) | |
 | [SleepSpa S9000AI](beds/sleepstar.md) | The SleepSpa S9000AI | |

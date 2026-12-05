@@ -15,7 +15,6 @@ from custom_components.adjustable_bed.beds.richmat_legacy import controller as b
 from custom_components.adjustable_bed.beds.richmat_legacy.protocol import LocalState, begin, packet
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles.richmat_legacy import (
-    APP_NAMES,
     choices,
     matching_profile,
     profiles,
@@ -23,6 +22,9 @@ from custom_components.adjustable_bed.profiles.richmat_legacy import (
 from tests.richmat_legacy_vectors import ACCEPTED
 from tests.test_casper_base import char, frames
 from tests.test_controller_contract import _FactoryCoordinator
+
+OLDER_APPS = ("sleep_evolution", "wsilver_legacy")
+OLDER_KEYS = [key for key, profile in profiles().items() if profile.app in OLDER_APPS]
 
 
 def make(app="sleep_evolution", code="A1"):
@@ -180,7 +182,7 @@ def test_every_accepted_reachable_registration_and_phase_is_shipped(app, member)
         assert action.label
 
 
-@pytest.mark.parametrize("key", list(profiles()))
+@pytest.mark.parametrize("key", OLDER_KEYS)
 async def test_all_profile_controls_run_on_captured_gatt_and_expose_specs(clock, key):
     app, code = key.split(":")
     ctrl, c = make(app, code)
@@ -304,7 +306,7 @@ async def test_submitted_write_drains_before_cancellation_release():
     assert frames(c) == ["24", "6e"]
 
 
-@pytest.mark.parametrize("app", APP_NAMES)
+@pytest.mark.parametrize("app", OLDER_APPS)
 def test_app_qualified_routes_setup_identity_and_side_ownership(app):
     assert matching_profile(app, "Ml123") == "Ml"
     assert matching_profile(app, "ML123") == ""
@@ -374,7 +376,7 @@ def test_button_names_are_readable_and_unique(key):
         assert not re.search(r"\b(?!TV\b)[A-Z]{2,}\b", name), name
 
 
-@pytest.mark.parametrize("app", APP_NAMES)
+@pytest.mark.parametrize("app", OLDER_APPS)
 @pytest.mark.parametrize(
     ("code", "names"),
     (

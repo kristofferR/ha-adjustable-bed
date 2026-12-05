@@ -2591,6 +2591,9 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "berun":
         return Scenario(id="berun", bed_type="berun", protocol_variant="v6", layout_id="berun:v6")
     data: dict[str, Any] = {"product_type": "nerum"} if bed_type == "nerum" else {"product_type": "2"} if bed_type == "enso" else {}
+    if bed_type == "zero_g":
+        return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="6B",
+            entry_data={const.CONF_PROTOCOL_VARIANT: "6B"}, layout_id="sonicsleep:Nordic")
     if bed_type in ("sleep_evolution", "wsilver_legacy"):
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="A1",
             entry_data={const.CONF_PROTOCOL_VARIANT: "A1"}, layout_id="sonicsleep:Nordic")
@@ -2666,6 +2669,11 @@ def default_scenario(bed_type: str) -> Scenario:
             entry_data={const.CONF_BLE_DEVICE_NAME: "KSBT012345678",
                         "sleep_assist_pro_controls": ["head", "feet", "flat", "zero_g"]},
             replies={"write:37313032303630363830": ",".join(["83000000000000000000"] * 6)},
+        )
+    if bed_type == const.BED_TYPE_WELLNESS_RETREAT:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
+            entry_data={const.CONF_BLE_DEVICE_NAME: "00000000", const.CONF_PRODUCT_TYPE: "renew"},
         )
     if bed_type == const.BED_TYPE_SMART_LIFE_BASE:
         return Scenario(
@@ -2993,7 +3001,7 @@ def route_scenarios() -> list[Scenario]:
         for route in ("P1", "P2")
         for motors in (2, 3, 4)
     )
-    for app, codes in (("sleep_evolution", ("GV", "B6", "6B", "U3", "U5", "X1", "BE")), ("wsilver_legacy", ("GV",))):
+    for app, codes in (("sleep_evolution", ("GV", "B6", "6B", "U3", "U5", "X1", "BE")), ("wsilver_legacy", ("GV",)), ("zero_g", ("02", "BE", "LP", "TW", "V1"))):
         for code in codes:
             scenarios.append(Scenario(id=f"{app}:{code}", bed_type=app, protocol_variant=code,
                 entry_data={const.CONF_PROTOCOL_VARIANT: code}, layout_id="sonicsleep:Nordic"))
@@ -4013,6 +4021,11 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.append(Scenario(
+        id="wellness_retreat:relax", bed_type=const.BED_TYPE_WELLNESS_RETREAT,
+        layout_id="sleep_assistant",
+        entry_data={const.CONF_BLE_DEVICE_NAME: "00000000", const.CONF_PRODUCT_TYPE: "relax"},
+    ))
     from custom_components.adjustable_bed.codec import ff_frame as stareep_fi
     from custom_components.adjustable_bed.profiles.stareep_106 import VERSION_106
     from tests import stareep_vectors as stareep
@@ -5302,7 +5315,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             return
         if controller._coordinator.bed_type in {
             "sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant",
-            "ergoguest", "smart_life_base", "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
+            "ergoguest", "smart_life_base", "wellness_retreat",
+            "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
             "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient",
             "ergobq", "ronco_motion", "aminach_control",
         }:

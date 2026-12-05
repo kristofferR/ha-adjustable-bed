@@ -211,6 +211,7 @@ from .const import (
     BED_TYPE_VISPRING,
     BED_TYPE_VIVASLEEP,
     BED_TYPE_VMATBASIC,
+    BED_TYPE_WELLNESS_RETREAT,
     BED_TYPE_YAMADA,
     BED_TYPE_ZINUS,
     BED_TYPE_ZSERIES,
@@ -369,6 +370,12 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "cheerssleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),
     "smart_sleep": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_assistant": _NO_ANGLES_SCOPED,
+    BED_TYPE_WELLNESS_RETREAT: replace(
+        _NO_ANGLES_SCOPED,
+        session_bound_stop=True,
+        scoped_hold_release=True,
+        single_address_native_both=False,
+    ),
     BED_TYPE_SMART_LIFE_BASE: replace(
         _NO_ANGLES_SCOPED, session_bound_stop=True, scoped_hold_release=True,
         single_address_native_both=False,
@@ -709,6 +716,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "luniosmart": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleep_evolution": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "wsilver_legacy": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    "zero_g": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_LIKIMIO: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_FLEXX_LINK: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "flexx_motion": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
@@ -932,6 +940,11 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
             return _NO_ANGLES_SCOPED
     if resolved == "ar_connect" and protocol_variant == "headboard":
         return replace(traits, single_command_target=False)
+    if resolved == BED_TYPE_LINAK and protocol_variant == "iloom":
+        return replace(
+            _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+            session_bound_stop=True,
+        )
     if resolved == BED_TYPE_LINAK and protocol_variant in {"carpe_diem", "tempur_relax"}:
         return replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, cancellation_only_stop=True)
     if resolved == "richmat_classic_apps" and protocol_variant == "lp2":
