@@ -2728,7 +2728,7 @@ def _detect_bed_type_with_app_candidates(
             result.signals.append("name:eshine_okin_app_candidate")
     if (
         first.service(BED_TYPE_AEROFLEX_BED)
-        and any(aeroflex_bed.layout_matches(layout, service_info.name) for layout in aeroflex_bed.LAYOUTS)
+        and aeroflex_bed.advertises_layout(service_info.name)
         and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         if result.bed_type is None:

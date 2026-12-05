@@ -3636,6 +3636,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_services as register_personal_comfort_services,
     )
     from .beds.reverie.services import async_register_reverie_services
+    from .beds.richmat.aeroflex_services import async_register_aeroflex_aroma
     from .beds.richmat.jerome_services import async_register_jerome_repeat_alarm
     from .beds.richmat_app.services import async_register_richmat_app_services
     from .beds.richmat_classic.homezone_services import async_register_homezone_services
@@ -3705,6 +3706,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_lp2_services,
         async_register_jerome_services,
         async_register_jerome_repeat_alarm,
+        async_register_aeroflex_aroma,
         register_baseremote_services,
         async_register_resource_bed_services,
         async_register_flexx_services,

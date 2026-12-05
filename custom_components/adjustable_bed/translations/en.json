@@ -11971,6 +11971,32 @@
         }
       }
     },
+    "aeroflex_aroma_timers": {
+      "name": "Set Aeroflex aroma timers",
+      "description": "Sets aromatherapy durations after the Aeroflex receiver reports that it has the accessory.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more Aeroflex beds."
+        },
+        "mode_2_minutes": {
+          "name": "Mode 2 duration",
+          "description": "Aroma run time in mode 2, in minutes."
+        },
+        "mode_3_minutes": {
+          "name": "Mode 3 duration",
+          "description": "Aroma run time in mode 3, in minutes."
+        },
+        "pause_hours": {
+          "name": "Pause",
+          "description": "Pause between aroma runs in mode 3, in hours."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a paired bed to control."
+        }
+      }
+    },
     "set_alarm": {
       "name": "Set alarm",
       "description": "Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any.",
@@ -17150,6 +17176,12 @@
     },
     "aeroflex_gatt": {
       "message": "The selected Aeroflex Bed receiver is missing its expected Bluetooth service or characteristics."
+    },
+    "aeroflex_settings": {
+      "message": "The Aeroflex receiver has not reported this setting on the current connection, or the selected value is unavailable."
+    },
+    "aeroflex_settings_reply": {
+      "message": "The Aeroflex receiver did not confirm the settings change."
     },
     "aeroflex_control": {
       "message": "The selected Aeroflex Bed remote does not offer this control."
