@@ -491,7 +491,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Linak (Bed Control, Bed Connect and Performance Series apps): Performance Series app (older bases) | `linak` `performance_legacy` | 4 | 300 ms |
 | Linx app | `linx` | 334 | 3 ms |
 | Logicdata SimplicityFrame (SILVERmotion) | `logicdata` | 10 | 30 ms |
-| LP Comfort (Prodigy HF) | `lp_comfort` | 4 | 250 ms |
+| LP Comfort (Prodigy, Flight and Gen2 beds) | `lp_comfort` | 4 | 250 ms |
 | LUFFABENZPRO3 app | `luffabenzpro3` | 1 | 100 ms |
 | Luxury 2.0 Remote (Softide) | `luxury_20_remote` | 3 | 190 ms |
 | M-Firm 900 app (iFlex) | `m_firm_900` | 3 | 200 ms |
@@ -624,7 +624,7 @@ type.
 
 | Model | Chosen by the L&P answer |
 |-------|--------------------------|
-| [Prodigy HF](beds/leggett-platt.md#lp-comfort-prodigy-hf) | LP Comfort (Prodigy HF), with explicit Bluetooth receiver selection |
+| [LP Comfort](beds/leggett-platt.md#lp-comfort-prodigy-hf) | Prodigy, Flight and Gen2 catalogs, with explicit Bluetooth receiver selection |
 | [Gen2](beds/leggett-platt.md#gen2-variant), needs Bluetooth pairing | LP Control app with an LP Comfort Connect base |
 | [Leggett Okin](beds/okin-nframe.md#leggett-okin-family), needs Bluetooth pairing | Prodigy CE, Prodigy 2, Prodigy 2L or U Series app, or LP Control with an LP BED receiver |
 | [MlRM](beds/leggett-platt.md#mlrm-variant) | L&P Adjustable Base app with an MlRM base |

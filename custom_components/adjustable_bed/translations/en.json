@@ -8656,6 +8656,9 @@
       "lp_comfort_control_lock": {
         "name": "Control lock"
       },
+      "lp_comfort_massage_pattern": {
+        "name": "Massage pattern"
+      },
       "remote_control_lock": {
         "name": "Remote control lock"
       },
@@ -9362,6 +9365,9 @@
       }
     },
     "number": {
+      "lp_comfort_snore_timer": {
+        "name": "Anti-snore timer"
+      },
       "shus_left_back_position": {
         "name": "Left back position"
       },
@@ -10196,7 +10202,43 @@
         "name": "Massage mode",
         "state": {
           "regular": "Regular",
-          "wave": "Wave"
+          "wave": "Wave",
+          "pulse": "Pulse"
+        }
+      },
+      "lp_comfort_massage_pattern": {
+        "name": "Massage pattern",
+        "state": {
+          "wave": "Wave",
+          "pulse": "Pulse"
+        }
+      },
+      "lp_comfort_massage_speed": {
+        "name": "Massage speed",
+        "state": {
+          "1": "1",
+          "2": "2",
+          "3": "3"
+        }
+      },
+      "lp_comfort_light_preset": {
+        "name": "Light color preset",
+        "state": {
+          "white": "White",
+          "red": "Red",
+          "crimson": "Crimson",
+          "salmon": "Salmon",
+          "orange": "Orange",
+          "gold": "Gold",
+          "yellow": "Yellow",
+          "green": "Green",
+          "cyan": "Cyan",
+          "sky_blue": "Sky blue",
+          "blue": "Blue",
+          "lavender": "Lavender",
+          "purple": "Purple",
+          "magenta": "Magenta",
+          "pink": "Pink"
         }
       },
       "lp_comfort_wave_speed": {
@@ -18020,10 +18062,10 @@
       "message": "Smartrest needs a local Bluetooth adapter or a compatible Bluetooth proxy that forwards advertisements and refreshes services."
     },
     "lp_comfort_receiver": {
-      "message": "Choose the Prodigy HF Bluetooth receiver that you normally control in LP Comfort. Home Assistant could not verify its name and product."
+      "message": "Choose the Bluetooth receiver that you normally control in LP Comfort. Home Assistant could not verify its name and product."
     },
     "lp_comfort_gatt": {
-      "message": "The Prodigy HF receiver does not expose the Bluetooth controls required by LP Comfort."
+      "message": "The receiver does not expose the Bluetooth controls required by LP Comfort."
     },
     "lp_comfort_massage_inactive": {
       "message": "Turn on head or foot massage before changing the massage mode."
@@ -18032,7 +18074,7 @@
       "message": "Turn on an active massage zone and select Wave before changing the wave speed."
     },
     "lp_comfort_heartbeat": {
-      "message": "The Prodigy HF receiver did not answer the LP Comfort startup request."
+      "message": "The receiver did not answer the LP Comfort startup request."
     },
     "lp_comfort_control_locked": {
       "message": "Turn off Control lock and wait for the bed to report it is off before using the bed controls."
@@ -19561,7 +19603,7 @@
         "useries": "U Series app: back, feet and pillow",
         "lp_control_okin": "LP Control app with an LP BED receiver",
         "lp_control_gen2": "LP Control app with an LP Comfort Connect base",
-        "lp_comfort": "LP Comfort (Prodigy HF)",
+        "lp_comfort": "LP Comfort (Prodigy, Flight and Gen2 beds)",
         "lp_app_mlrm": "L&P Adjustable Base app, MlRM remote",
         "lp_app_qrrm": "L&P Adjustable Base app with a QRRM remote (Flat, Zero G, Custom 1, Custom 2)",
         "lp_legacy": "L&P Adjustable Base app (older version)",

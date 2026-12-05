@@ -2919,7 +2919,8 @@ class CapabilityReport:
     ergo_wellness_error: str | None = None
     dr_oz_error: str | None = None
     smart_zone_bed_error: str | None = None
-    lp_comfort_verified: bool = False
+    lp_comfort_product: int | None = None
+    lp_comfort_light_preview: bool = False
     moteck_tba5_error: str | None = None
     cheers_smart_butler_gatt_valid: bool = False
     secret_motionbed_gatt_valid: bool | None = None
@@ -8734,6 +8735,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             capabilities = dict(self._pending_entry.get("capabilities") or {})
             capabilities[BED_TYPE_LATTOFLEX] = {"axis_mask": report.lattoflex_axis_mask}
             self._pending_entry["capabilities"] = capabilities
+        if report.connected and report.lp_comfort_product is not None:
+            self._pending_entry[CONF_PRODUCT_TYPE] = report.lp_comfort_product
+            capabilities = dict(self._pending_entry.get("capabilities") or {})
+            capabilities[BED_TYPE_LP_COMFORT] = {"light_preview": report.lp_comfort_light_preview}
+            self._pending_entry["capabilities"] = capabilities
         if report.starcode_transport_selector is not None:
             self._pending_entry[CONF_STARCODE_TRANSPORT_SELECTOR] = (
                 report.starcode_transport_selector
@@ -8761,7 +8767,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or (
                 self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_LP_COMFORT
-                and not report.lp_comfort_verified
+                and report.lp_comfort_product is None
             )
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_TSI_RFP and report.writable_count != 1)
             or (self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)
@@ -10283,7 +10289,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             await client.start_notify(link.state, lambda _char, _data: None)
                         report.service_count = len(list(client.services))
                         report.writable_count = 1
-                        report.lp_comfort_verified = bool(client.is_connected)
+                        if client.is_connected:
+                            report.lp_comfort_product = link.product
+                            report.lp_comfort_light_preview = link.light_preview
                         return report
                     if bed_type == BED_TYPE_EASY_REST:
                         await async_import_modules(self.hass, "beds.easy_rest")
@@ -11571,7 +11579,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or stareep_unverified
             or zinus_unverified
             or (bed_type in OKIN_KEY_REMOTE_BED_TYPES and report.flex_remote_receiver_valid is not True)
-            or (bed_type == BED_TYPE_LP_COMFORT and not report.lp_comfort_verified)
+            or (bed_type == BED_TYPE_LP_COMFORT and report.lp_comfort_product is None)
             or (bed_type in MOTECK_ADAPTER_BED_TYPES and (result is None or not result.succeeded))
             or (_is_garvee(self._pending_entry) and not report.garvee_receiver_valid)
             or (bed_type == BED_TYPE_DAUPHIN and not report.dauphin_receiver_valid)

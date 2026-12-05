@@ -94,6 +94,7 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.const import (
         BED_TYPE_BANVILLE,
         BED_TYPE_DAUPHIN,
+        BED_TYPE_LP_COMFORT,
         BED_TYPE_TALY,
         OKIN_GATEWAY_APP_TYPES,
     )
@@ -101,6 +102,7 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.profiles import dauphin
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
     from custom_components.adjustable_bed.profiles.keeson import JD_JINGZAO_LAYOUTS
+    from custom_components.adjustable_bed.profiles.lp_comfort import CATALOG as LP_COMFORT_CATALOG
     from custom_components.adjustable_bed.validators import get_variants_for_bed_type
     from tests.test_controller_contract import (
         _create_controller_for_bed_type,
@@ -144,6 +146,12 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.extend(CheersSmartBedController(_FactoryCoordinator(), part) for part in MOVING_PARTS)
     for bed_type in SUPPORTED_BED_TYPES:
+        if bed_type == BED_TYPE_LP_COMFORT:
+            for product in LP_COMFORT_CATALOG:
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data[CONF_PRODUCT_TYPE] = product
+                controllers.append(await create_controller(coordinator, bed_type, None, client=None))
+            continue
         if bed_type == BED_TYPE_DAUPHIN:
             for route in dauphin.ROUTES:
                 for model in dauphin.MODELS:

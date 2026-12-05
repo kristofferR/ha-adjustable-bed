@@ -4093,6 +4093,7 @@ def build_scenarios() -> list[Scenario]:
         MODELS as COMFORTBASE_ORE_MODELS,
     )
     from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT
+    from custom_components.adjustable_bed.profiles.lp_comfort import CATALOG as LP_COMFORT_CATALOG
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
     from custom_components.adjustable_bed.profiles.qms_trimix import (
         MODEL_CHOICES as QMS_TRIMIX_MODELS,
@@ -4105,6 +4106,30 @@ def build_scenarios() -> list[Scenario]:
 
     scenarios = [default_scenario(bed_type) for bed_type in SUPPORTED_BED_TYPES
                  if bed_type not in RICHMAT_MH_APP_CATALOGS]
+    lp_comfort = default_scenario(const.BED_TYPE_LP_COMFORT)
+    for product, catalog in LP_COMFORT_CATALOG.items():
+        if product == 10000:
+            continue
+        replies = dict(lp_comfort.replies)
+        if catalog.light and catalog.light.advanced:
+            replies.update({
+                f"write:{request.hex()}": reply.hex()
+                for request, reply in (
+                    (b"ESP VER", b"1.2.9" if product == 7 else b"1.3.0"),
+                    (b"STM VER", b"0.3.0"),
+                    (b"UTG 0", b"UTG 0,15"),
+                    (b"RGD 0", b"RGD 0,4279312947"),
+                )
+            })
+        scenarios.append(replace(
+            lp_comfort, id=f"lp_comfort:{product}", layout_id=const.BED_TYPE_LP_COMFORT,
+            entry_data={CONF_PRODUCT_TYPE: product},
+            factory_kwargs={
+                **lp_comfort.factory_kwargs,
+                "manufacturer_data": {0x092D: b"CP" + product.to_bytes(2, "little")},
+            },
+            replies=replies,
+        ))
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
@@ -5464,6 +5489,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
                 async_start_notify=lambda: controller.start_notify(lambda *_: None),
+                persist_capability_snapshot=lambda: None,
             )
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
@@ -5601,11 +5627,14 @@ async def _capture(
             if shus_feedback is not None:
                 shus_feedback.publish(controller.client)
             if scenario.bed_type == "lp_comfort":
-                from custom_components.adjustable_bed.profiles.lp_comfort import STATE
-
                 # Replay a fresh .103 report for each independent action. Wave
                 # speed changes start in Wave with an active head and foot.
-                mode = "00" if command.name.startswith("select:massage_wave_speed=") else "22"
+                from custom_components.adjustable_bed.profiles.lp_comfort import CATALOG, STATE
+
+                mode = "22"
+                if command.name.startswith("select:massage_wave_speed="):
+                    catalog = CATALOG[scenario.entry_data.get("product_type", 10000)]
+                    mode = "00" if "wave" in catalog.modes else "10"
                 for target, callback in controller.client._subscribers:
                     if target.uuid == STATE:
                         callback(target, bytearray.fromhex(f"{mode}0080820000a411223340000000"))

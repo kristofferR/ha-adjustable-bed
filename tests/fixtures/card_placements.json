@@ -5638,6 +5638,9 @@
   "card_section": "lighting",
   "card_role": "level"
  },
+ "number:lp_comfort_snore_timer": {
+  "card_section": "utility"
+ },
  "number:luffabenzpro3_massage_level": {
   "card_section": "massage"
  },
@@ -6268,7 +6271,16 @@
  "select:light_timer": {
   "card_section": "lighting"
  },
+ "select:lp_comfort_light_preset": {
+  "card_section": "lighting"
+ },
  "select:lp_comfort_massage_mode": {
+  "card_section": "massage"
+ },
+ "select:lp_comfort_massage_pattern": {
+  "card_section": "massage"
+ },
+ "select:lp_comfort_massage_speed": {
   "card_section": "massage"
  },
  "select:lp_comfort_wave_speed": {
@@ -8316,6 +8328,9 @@
  },
  "switch:lp_comfort_control_lock": {
   "card_section": "utility"
+ },
+ "switch:lp_comfort_massage_pattern": {
+  "card_section": "massage"
  },
  "switch:luffabenzpro3_regular_sleep": {
   "card_section": "utility"
