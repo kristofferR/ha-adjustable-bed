@@ -770,6 +770,12 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         return {key: motors for key, motors in groups.items() if key in keys}
 
     @property
+    def estimated_movement_requires_delivery(self) -> bool:
+        # A timed move can expire before its first pulse. Release uses a fresh
+        # event and never counts as a movement frame.
+        return self.offers_ordinary_light
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs: list[ControllerButtonSpec | None] = []
         for name, (_short, long) in self.actions.items():

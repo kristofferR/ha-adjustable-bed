@@ -881,17 +881,20 @@ async def _run_tracked(
     token = bed.begin_move(motors)
     started = _clock()
     result = Delivery.SENT
-    scheduled = current_command_context() is not None
+    check_delivery = (
+        controller.estimated_movement_requires_delivery
+        and current_command_context() is not None
+    )
 
     def record(delivery: Delivery) -> None:
         nonlocal result
         result = delivery
 
     def elapsed() -> float:
-        return 0.0 if scheduled and result is Delivery.NONE else _clock() - started
+        return 0.0 if result is Delivery.NONE else _clock() - started
 
     try:
-        with delivered(record):
+        with delivered(record) if check_delivery else contextlib.nullcontext():
             await command(controller)
     except asyncio.CancelledError:
         # STOP or a replacing command ended the move; the stop time is known.

@@ -2199,6 +2199,11 @@ class BedController(GattWriter):
         """
         return {}
 
+    @property
+    def estimated_movement_requires_delivery(self) -> bool:
+        """Whether estimates require a counted direction frame to credit travel."""
+        return False
+
     # Lumbar motor control (optional - only some beds have this)
 
     async def move_lumbar_up(self) -> None:

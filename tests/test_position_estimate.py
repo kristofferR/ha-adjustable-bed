@@ -55,6 +55,7 @@ def controller(hass: HomeAssistant, address: str, entry_id: str = "entry") -> An
             "back_legs": ("back", "legs"),
             "pillow": (),
         },
+        estimated_movement_requires_delivery=False,
         motor_control_specs=(SimpleNamespace(key="back", hold=held),),
     )
 
@@ -124,21 +125,32 @@ async def test_tracked_moves_follow_direction_and_combined_motors(
     assert bed.tracking(["back", "legs"])
 
 
-async def test_cancel_before_a_direction_frame_does_not_credit_travel(
-    hass: HomeAssistant, clock: Clock
+@pytest.mark.parametrize("direction_sent", [False, True])
+async def test_cancelled_delivery_tracked_move_credits_only_started_travel(
+    hass: HomeAssistant, clock: Clock, direction_sent: bool
 ) -> None:
     from custom_components.adjustable_bed.command_scheduler import (
         _CURRENT_COMMAND_CONTEXT,
         CommandContext,
         CommandKind,
+        note_frame_written,
     )
 
     manager = await calibrated(hass)
     ctrl = controller(hass, LEFT)
-    command = pe.track_motor_command(hass, "back", "up", moving(clock, 2.0, asyncio.CancelledError()))
+    ctrl.estimated_movement_requires_delivery = True
     context = CommandContext(
         object(), asyncio.Event(), 0, "back", CommandKind.COMMAND, None, frozenset({"back"})
     )
+
+    async def move(_controller: BedController) -> None:
+        if direction_sent:
+            note_frame_written(context.cancel_event)
+        clock.now += 2.0
+        note_frame_written(asyncio.Event())  # Cleanup STOP does not count.
+        raise asyncio.CancelledError
+
+    command = pe.track_motor_command(hass, "back", "up", move)
     token = _CURRENT_COMMAND_CONTEXT.set(context)
     try:
         with pytest.raises(asyncio.CancelledError):
@@ -146,7 +158,8 @@ async def test_cancel_before_a_direction_frame_does_not_credit_travel(
     finally:
         _CURRENT_COMMAND_CONTEXT.reset(token)
     back = manager.beds[LEFT].motors["back"]
-    assert back.percent == 0.0 and back.state is EstimateState.TRACKING
+    assert back.percent == (10.0 if direction_sent else 0.0)
+    assert back.state is EstimateState.TRACKING
 
 
 async def test_a_failed_release_after_a_cancelled_move_is_not_travel(
