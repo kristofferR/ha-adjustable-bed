@@ -6,8 +6,10 @@ from pathlib import Path
 import pytest
 
 from custom_components.adjustable_bed.codec import richmat as codec
+from custom_components.adjustable_bed.profiles.silksnow_alarm import MODE_CODES, MODE_PREFIX
 
 FROZEN = json.loads((Path(__file__).parent / "fixtures/silksnow.json").read_text())
+SAVED_ALARMS = json.loads((Path(__file__).parent / "fixtures/silksnow_legacy_alarm.json").read_text())
 
 
 def build(action, args):
@@ -55,3 +57,17 @@ def build(action, args):
 )
 def test_literal_codec_match(row):
     assert build(row["action"], row["inputs"]).hex() == row["expected_bytes"]
+
+
+def test_all_legacy_mode_names_match_the_frozen_map():
+    assert SAVED_ALARMS.keys() == {MODE_PREFIX + name for name in MODE_CODES}
+
+
+@pytest.mark.parametrize("mode,expected", SAVED_ALARMS.items())
+def test_legacy_mode_literal_countdown(mode, expected):
+    opcode = MODE_CODES[mode.removeprefix(MODE_PREFIX)]
+    if expected is None:
+        assert opcode is None
+    else:
+        assert opcode is not None
+        assert [packet.hex() for packet in codec.countdown(300, opcode)] == ["6e052c009f", expected]

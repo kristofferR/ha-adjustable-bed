@@ -251,7 +251,9 @@ def test_exact_accepted_product_membership_and_overrides(key):
     assert not frames(c)
     assert not any("music" in spec.key for spec in ctrl.controller_button_specs)
     for spec in ctrl.controller_button_specs:
-        if spec.key.startswith("silksnow_") and spec.key != "silksnow_alarm_refresh":
+        if spec.key.startswith("silksnow_") and spec.key not in (
+            "silksnow_alarm_refresh", "silksnow_sleep_soothing"
+        ):
             assert spec.card.section == "lighting"
 
 
@@ -336,10 +338,12 @@ async def test_task_cancel_releases_attempted_side_with_fresh_event():
     assert frames(c) == ["6e01002493", "6e01006edd"]
 
 
-@pytest.mark.parametrize("model", ["slikenhanced", "hushs375"])
-async def test_massage_short_and_long_null_fallback_and_empty_release(model):
+@pytest.mark.parametrize("model", ["slikenhanced", "hushs375", "niscobaseplus"])
+async def test_text_controls_keep_short_and_null_long_gestures(model):
     ctrl, c = bed(model)
     await ctrl.start_notify()
+    assert "MassageModeChange" in ctrl.held_control_options
+    assert ("FanWaveMode" in ctrl.held_control_options) is (model == "niscobaseplus")
     for action in ctrl.held_control_options:
         c.client.write_gatt_char.reset_mock()
 
@@ -356,9 +360,39 @@ async def test_massage_short_and_long_null_fallback_and_empty_release(model):
         await ctrl.hold_control(action, 1000)
         assert frames(c) == [codec.function(ctrl.actions[action][0]).hex()]
         c.cancel_command.clear()
+
+
+@pytest.mark.parametrize(
+    "action,raw,left",
+    [
+        ("MassageHeadInstensityStrengthen", "4c", "6e01004cbb"),
+        ("MassageFootInstensityStrengthen", "4e", "6e01004ebd"),
+        ("Fan1InstensityStrengthen", "8a", "6e01008af9"),
+        ("Fan2InstensityStrengthen", "8b", "6e01008bfa"),
+    ],
+)
+@pytest.mark.parametrize("transport", [0, 1])
+async def test_accessory_step_sends_its_own_stop(action, raw, left, transport):
+    ctrl, c = bed("niscobaseplus", transport=transport)
+    await ctrl.start_notify()
     c.client.write_gatt_char.reset_mock()
-    await ctrl.async_perform_casper_base_action("MassageHeadInstensityStrengthen")
-    assert frames(c) == ["6e01004cbb"]  # immediate icon has an empty release
+    await ctrl.async_perform_casper_base_action(action)
+    assert frames(c) == ([raw, "6e"] if transport == 0 else [left, "6e01006edd"])
+
+
+@pytest.mark.parametrize("transport,recall", [(0, "86"), (1, "6e010086f5")])
+async def test_nxc450g_sleep_soothing_is_a_direct_recall_without_save(transport, recall):
+    ctrl, c = bed("nisconxc450g", transport=transport)
+    await ctrl.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    (spec,) = (s for s in ctrl.controller_button_specs if s.key == "silksnow_sleep_soothing")
+    await spec.press_fn(ctrl)
+    assert frames(c) == [recall]
+    with raises_key("silksnow_action"):
+        await ctrl.async_perform_casper_base_action("CoaxingSleepMode", save=True)
+    assert frames(c) == [recall]
+    core, _ = bed("slikcore")
+    assert all(s.key != spec.key for s in core.controller_button_specs)
 
 
 async def test_native_buttons_memory_and_timer_route_to_real_actions():
@@ -441,6 +475,11 @@ async def test_legacy_alarm_uses_wake_list_and_preserves_selected_occurrence(tra
     notify_char, notify = c.client.start_notify.call_args.args
     notify(notify_char, bytearray.fromhex("6e09010078"))
     c.client.write_gatt_char.reset_mock()
+    async def reply(_, data, **kwargs):
+        if data.hex() == "6e060145ba":
+            notify(notify_char, bytearray.fromhex("6e07010177"))
+
+    c.client.write_gatt_char.side_effect = reply
     start = datetime(2026, 11, 27, 7, 0, 59, tzinfo=UTC)
     alarm = AlarmRequest(enabled=True, hour=12, wake_action="zero_g", reference_time=start)
     with patch(
@@ -449,6 +488,123 @@ async def test_legacy_alarm_uses_wake_list_and_preserves_selected_occurrence(tra
     ):
         await ctrl.configure_alarm(alarm)
     assert frames(c) == ["6e052b009e", "6e060145ba"]
+
+
+@pytest.mark.parametrize("transport", [0, 1])
+@pytest.mark.parametrize(
+    "saved_mode,high",
+    [
+        ("ControlBoxLock", "6e060184f9"),
+        ("SyncOn", "6e0601bc31"),
+        ("SyncOff", "6e0601bd32"),
+        ("ExitLimit", "6e06010075"),
+        ("PillowUp", "6e060141b6"),
+    ],
+)
+async def test_legacy_restore_is_local_until_explicit_resave(hass, transport, saved_mode, high):
+    ctrl, c = bed("niscobaseplus", transport=transport)
+    stamp = datetime(2026, 11, 27, 12, 0, tzinfo=UTC)
+    legacy = {"type": f"deviceFunctionItem{saved_mode}", "clockDateTime": int(stamp.timestamp() * 1000)}
+    ctrl.restore_persisted_app_state({"legacy_alarm": legacy})
+    assert ctrl.persisted_app_state == {"legacy_alarm": legacy}
+    assert not frames(c)
+    assert saved_mode not in ctrl.actions
+    await ctrl.start_notify()
+    notify_char, notify = c.client.start_notify.call_args.args
+    notify(notify_char, bytearray.fromhex("6e09010078"))
+    c.client.write_gatt_char.reset_mock()
+    c.save_app_state.reset_mock()
+
+    async def reply(_, data, **kwargs):
+        if data.hex() == high:
+            notify(notify_char, bytearray.fromhex("6e07010177"))
+
+    c.client.write_gatt_char.side_effect = reply
+    later = datetime(2026, 11, 27, 9, 0, tzinfo=UTC)
+    with patch("homeassistant.util.dt.now", return_value=later):
+        await call_set_alarm(
+            hass, ctrl, {"enabled": True, "time": "14:00:00", "wake_action": "last_saved"},
+            bed_type="silksnow",
+        )
+
+    assert frames(c) == ["6e052c009f", high]
+    c.save_app_state.assert_called_once_with(ctrl)
+    legacy["clockDateTime"] = int(stamp.replace(hour=14).timestamp() * 1000)
+    assert ctrl.persisted_app_state == {"legacy_alarm": legacy}
+
+
+async def test_legacy_confirmation_round_trips_and_cancel_clears_saved_mode():
+    ctrl, c = bed("hushl400")
+    await ctrl.start_notify()
+    notify_char, notify = c.client.start_notify.call_args.args
+    notify(notify_char, bytearray.fromhex("6e09010078"))
+
+    async def reply(_, data, **kwargs):
+        if data.hex() == "6e060130a5":
+            notify(notify_char, bytearray.fromhex("6e07010177"))
+        elif data.hex() == "6e06000074":
+            notify(notify_char, bytearray.fromhex("6e07010278"))
+
+    c.client.write_gatt_char.side_effect = reply
+    start = datetime(2026, 11, 27, 7, 0, tzinfo=UTC)
+    alarm = AlarmRequest(enabled=True, hour=12, wake_action="memory_3", reference_time=start)
+    with patch("homeassistant.util.dt.now", return_value=start):
+        await ctrl.configure_alarm(alarm)
+    stored = ctrl.persisted_app_state
+    assert stored == {"legacy_alarm": {
+        "type": "deviceFunctionItemMemoryPosition3",
+        "clockDateTime": int(start.replace(hour=12).timestamp() * 1000),
+    }}
+    restored, restored_coordinator = bed("hushl400")
+    restored.restore_persisted_app_state(stored)
+    assert restored.persisted_app_state == stored
+    assert not frames(restored_coordinator)
+
+    await ctrl.configure_alarm(AlarmRequest(enabled=False, reference_time=start))
+    assert ctrl.persisted_app_state == {"legacy_alarm": None}
+    assert frames(c)[-2:] == ["6e05000073", "6e06000074"]
+
+
+async def test_legacy_alarm_keeps_old_mode_if_save_is_unconfirmed(monkeypatch):
+    ctrl, c = bed("hushl500")
+    original = {"type": "deviceFunctionItemTVPosition", "clockDateTime": 1200}
+    ctrl.restore_persisted_app_state({"legacy_alarm": {**original, "clockDateTime": 1200.75}})
+    await ctrl.start_notify()
+    ctrl.events["clock_available"] = {}
+    c.client.write_gatt_char.reset_mock()
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.casper_base.silksnow.LEGACY_ACK_WAIT_S", 0)
+    start = datetime(2026, 11, 27, 7, 0, tzinfo=UTC)
+    with patch("homeassistant.util.dt.now", return_value=start):
+        await ctrl.configure_alarm(AlarmRequest(
+            enabled=True, hour=12, wake_action="zero_g", reference_time=start,
+        ))
+    assert frames(c) == ["6e052c009f", "6e060145ba"]
+    assert ctrl.persisted_app_state == {"legacy_alarm": original}
+    c.save_app_state.assert_not_called()
+
+
+@pytest.mark.parametrize("mode", [None, "deviceFunctionItemNone", "deviceFunctionItemAdjustVolume"])
+def test_restored_empty_and_excluded_modes_cannot_be_resaved(mode):
+    ctrl, c = bed("niscobaseplus")
+    ctrl.restore_persisted_app_state({"legacy_alarm": {"type": mode}})
+    assert not frames(c)
+    with raises_key("silksnow_alarm_no_saved_mode"):
+        ctrl.validate_alarm(AlarmRequest(
+            enabled=True, wake_action="last_saved", reference_time=datetime.now(UTC),
+        ))
+
+
+@pytest.mark.parametrize("state", [
+    {"type": 194},
+    {"type": "deviceFunctionItemControlboxlock"},
+    {"type": "deviceFunctionItemTVPosition", "repeatType": "daily"},
+])
+def test_invalid_saved_legacy_alarm_is_rejected(state):
+    ctrl, c = bed("niscobaseplus")
+    with pytest.raises(ValueError, match="Invalid saved"):
+        ctrl.restore_persisted_app_state({"legacy_alarm": state})
+    assert ctrl.persisted_app_state == {"legacy_alarm": None}
+    assert not frames(c)
 
 
 async def test_repeating_alarm_requires_explicit_slot_and_current_permission(hass):
@@ -561,7 +717,7 @@ async def test_every_product_action_dispatches_accepted_detail_not_another_produ
         await ctrl.async_perform_casper_base_action(action)
         movement = action.endswith(("Up", "Down"))
         expected = [detail["opcode"]] * (3 if movement else 1)
-        if movement:
+        if movement or detail["detail"] in {"8d4551", "8d44d1", "8d5351", "8d52d1"}:
             expected.append(110)
         assert frames(c) == [
             codec.function(opcode, single=transport == 0).hex() for opcode in expected

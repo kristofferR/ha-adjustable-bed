@@ -16935,6 +16935,9 @@
     "silksnow_alarm_selection": {
       "message": "This S&S Base product has no wake positions for creating an alarm."
     },
+    "silksnow_alarm_no_saved_mode": {
+      "message": "No saved wake mode is available. Choose a wake position to set this alarm."
+    },
     "silksnow_alarm_slot": {
       "message": "Choose a slot from 1 to 7 for the repeating alarm."
     },
@@ -20472,6 +20475,7 @@
         "wake_up": "Wake-up",
         "wake_mode_1": "Wake mode 1",
         "wake_mode_2": "Wake mode 2",
+        "last_saved": "Last saved wake mode",
         "flat_sleep": "Flat sleep"
       }
     },

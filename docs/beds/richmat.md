@@ -20527,9 +20527,11 @@ The tested Android artifact is the standalone APKPure selection from July 14,
 #### Setup
 
 Choose **Silk & Snow (S&S Base app)**, then CORE, ENHANCED or PREMIER.
-Stored product profiles are also available as explicit choices. No advertisement
-identifies a product. The app's case-sensitive scan keywords are `QRRM`, `COOL`,
-`MPE_`, `209A` and `BED-`, anywhere in the name; they are candidate hints only.
+These are the three models in the companion app's setup picker. Home Assistant
+also offers the other named product profiles the app can open from a saved
+device. No advertisement identifies a product. The app's case-sensitive scan
+keywords are `QRRM`, `COOL`, `MPE_`, `209A` and `BED-`, anywhere in the name.
+They are candidate hints only.
 
 The six N1 / W1–W5 routes use the [Richmat transport table](#transports).
 The first writable matching characteristic supplies the writer. The first
@@ -20542,6 +20544,8 @@ are settled for the current connection and cleared when it disconnects.
 Only products with the side flag offer opt-in one-address left/right controls,
 after a connection proves framed encoding. Home Assistant's Both target sends
 the two side frames separately. The current three products have no side selector.
+
+The Nisco NXC450G has a **Sleep soothing** preset with recall only.
 
 For ENHANCED and PREMIER, the first light turn-on chooses white when no color
 has been selected or reported. Later turn-ons reuse the chosen color. Power
@@ -20581,7 +20585,7 @@ product; raw reports are available in protocol diagnostics.
 | `nisconj200` | NJ200 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), HeadAndFootUp (`29`), HeadAndFootDown (`2A`), MotorReset (`31`) | none | MemoryPosition1 (`2E`) | none | none | no | no | no | no |
 | `niscoafd200` | AFD200 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), HeadAndFootUp (`29`), HeadAndFootDown (`2A`), MotorReset (`31`) | none | ZeroGravity (`45`), AntiSnoring (`46`), TVPosition (`58`), LoungePosition (`59`), MemoryPosition1 (`2E`) | ZeroGravity (`45`), AntiSnoring (`46`), TVPosition (`58`), LoungePosition (`59`), MemoryPosition1 (`2E`) | none | no | no | yes | no |
 | `niscoafd300` | AFD300 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), HeadAndFootUp (`29`), HeadAndFootDown (`2A`), BedLight (`3C`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | TVPosition (`58`), AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | TVPosition (`58`), AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | none | no | no | yes | no |
-| `nisconxc450g` | NXC450G | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), LumberUp (`3F`), LumberDown (`40`), PillowUp (`41`), PillowDown (`42`), MotorReset (`31`), LightBoard (`50`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | none | yes | yes | yes | no |
+| `nisconxc450g` | NXC450G | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), LumberUp (`3F`), LumberDown (`40`), PillowUp (`41`), PillowDown (`42`), MotorReset (`31`), LightBoard (`50`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`), CoaxingSleepMode (`86`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | none | yes | yes | yes | no |
 | `niscobaseplus` | Base Plus | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), LumberUp (`3F`), LumberDown (`40`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`), TVPosition (`58`), LoungePosition (`59`), MemoryPosition1 (`2E`), MemoryPosition2 (`2F`) | AntiSnoring (`46`), ZeroGravity (`45`), TVPosition (`58`), LoungePosition (`59`), MemoryPosition1 (`2E`), MemoryPosition2 (`2F`) | Fan1InstensityStrengthen (`8A`), Fan2InstensityStrengthen (`8B`), FanAllOff (`A1`), FanConstantMode (`A3`), FanPulseMode (`A4`), FanWaveMode (`A5`), HeatingLowGear (`78`), HeatingHighGear (`79`), HeatingOff (`77`) | yes | no | no | no |
 | `hushl400` | L400 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), PillowUp (`41`), PillowDown (`42`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | TVPosition (`58`), ZeroGravity (`45`), LoungePosition (`59`), AntiSnoring (`46`), MemoryPosition1 (`2E`), MemoryPosition2 (`2F`), MemoryPosition3 (`30`) | TVPosition (`58`), ZeroGravity (`45`), LoungePosition (`59`), AntiSnoring (`46`), MemoryPosition1 (`2E`), MemoryPosition2 (`2F`), MemoryPosition3 (`30`) | none | yes | no | no | no |
 | `hushl400sh` | L400SH | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), PillowUp (`41`), PillowDown (`42`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | TVPosition (`58`), ZeroGravity (`45`), LoungePosition (`59`), AntiSnoring (`46`), MemoryPosition1 (`2E`), MemoryPosition2 (`2F`), MemoryPosition3 (`30`) | none | none | yes | no | no | yes |
@@ -20610,6 +20614,7 @@ controls. Product-specific commands and overrides stay with the selected product
 | BedLightClose | `75` | `6E 01 00 75 E4` | n/a |
 | CheckClock | `01` | `6E 08 01 01 78` | n/a |
 | CheckLight | `01` | `6E 0A 00 01 79` | n/a |
+| CoaxingSleepMode | `86` | `6E 01 00 86 F5` | n/a |
 | ExitLimit | `00` | `6E 02 01 00 71` | n/a |
 | Fan1InstensityStrengthen | `8A` | `6E 01 00 8A F9` | n/a |
 | Fan2InstensityStrengthen | `8B` | `6E 01 00 8B FA` | n/a |
@@ -20694,13 +20699,14 @@ White timers retain half-minute precision; RGB timers use whole minutes.
 Writes wait one 100 ms queue tick. Movement repeats and ends with STOP on the
 same attempted physical link and side. A cancelled command that never attempted
 a write sends no cleanup; cleanup never moves to a replacement connection.
-Presets, fan controls and immediate massage icons send once, with no release
-packet. Named preset and memory programming use their own program commands.
+Head and foot massage increases and fan speed increases send once, then send
+STOP on the same link and side. A preset recall sends once. Named preset
+and memory programming use their own program commands.
 
-Massage text controls (10/20/30-minute timers and all-off) can also be called
-through **Hold control** using their catalog action names. Releasing or
-cancelling before three seconds sends the short command. At three seconds the
-app's null-long fallback emits opcode zero once and suppresses the short command.
+Massage mode, all-off, the 10/20/30-minute massage timers, and Base Plus fan and
+heating mode controls also support **Hold control** with their catalog action
+names. Releasing or cancelling before three seconds sends the short command.
+At three seconds the app's fallback emits opcode zero once and suppresses the short command.
 It has no established hardware meaning and is not a save operation. Release
 sends no additional packet. White-light timer changes add a 200 ms delay.
 
@@ -20722,6 +20728,11 @@ offer cancellation only. Other products with an alarm list support a single
 countdown or, when the repeating clock is available, seven alarm slots. On
 repeating products, choose a slot from 1 to 7 to create or replace an alarm.
 Leave weekdays empty for a single occurrence.
+
+On Hush L400, Hush L500 and Nisco Base Plus, Home Assistant stores the chosen
+countdown time and wake mode when the bed acknowledges the save. Restoring this
+record is local. To schedule it again, call **Set alarm** with a time and choose
+**Last saved wake mode**. This sends the low frame then the high frame.
 
 Use `enabled: false` to cancel the countdown or delete a repeating slot.
 Setting or cancelling an alarm requires a fresh alarm-availability report.
