@@ -11,6 +11,9 @@ from bleak.exc import BleakError
 from homeassistant.core import HomeAssistant
 
 from custom_components.adjustable_bed.beds.linak.controller import (
+    ALARM_SECONDS,
+    ALARM_STATUS,
+    PROTOCOL_ERROR_CODE,
     LinakCommands,
     LinakPositionSeekPolicy,
 )
@@ -1346,7 +1349,7 @@ class TestLinakCorpusProfiles:
         await coordinator.async_connect()
         controller = coordinator.controller
         assert not controller.supports_alarm
-        assert not controller.supports_simultaneous_movement
+        assert controller.simultaneous_movement_axes == (("back", "legs") if mask else ())
         assert not any(
             entry.args[0] == LINAK_TIMER_CHAR_UUID
             for entry in mock_bleak_client.start_notify.await_args_list
@@ -1363,6 +1366,110 @@ class TestLinakCorpusProfiles:
             bytes.fromhex(flat),
             b"\xff\x00",
         ]
+
+    @pytest.mark.parametrize(
+        ("mask", "extra_axes"),
+        [(None, ()), (0, ()), (0x01, ()), (0x38, ("head", "feet", "base"))],
+    )
+    async def test_aa_picker_keeps_back_and_legs_with_config_and_model_error_gates(
+        self, hass, mock_config_entry, mock_coordinator_connected, mock_bleak_client, mask, extra_axes,
+    ) -> None:
+        hass.config_entries.async_update_entry(
+            mock_config_entry,
+            data={**mock_config_entry.data, CONF_PROTOCOL_VARIANT: LINAK_VARIANT_AA_CONTROL_MY_BED},
+        )
+        if mask is None:
+            mock_bleak_client.services.get_service.side_effect = lambda _uuid: None
+            mock_bleak_client.services.__iter__ = lambda self: iter(())
+        else:
+            mock_bleak_client.read_gatt_char.side_effect = AsyncMock(
+                side_effect=lambda uuid: bytes((mask,)) if uuid == LINAK_POSITION_MASK_UUID else b""
+            )
+        coordinator = AdjustableBedCoordinator(hass, mock_config_entry)
+        assert await coordinator.async_connect()
+        controller = coordinator.controller
+        assert controller.simultaneous_movement_axes == ("back", "legs", *extra_axes)
+        handlers = {entry.args[0]: entry.args[1] for entry in mock_bleak_client.start_notify.await_args_list}
+        assert LINAK_CONFIG_CHAR_UUID in handlers
+        assert (LINAK_ERROR_CHAR_UUID in handlers) == bool(mask)
+        if mask:
+            error = handlers[LINAK_ERROR_CHAR_UUID]
+            error(0, bytearray.fromhex("01 00 01 A5"))
+            assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 1
+            error(0, bytearray.fromhex("04 00 02"))
+            assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 1
+            error(0, bytearray.fromhex("01 00 00"))
+            assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 0
+            error(0, bytearray.fromhex("01 00 01"))
+            error(0, bytearray())
+            assert coordinator.controller_state.get(PROTOCOL_ERROR_CODE) == 0
+        _mark_session_ready(coordinator)
+        mock_bleak_client.write_gatt_char.reset_mock()
+        await controller.move_simultaneously("back", True, "legs", True, duration_ms=10)
+        assert _written_commands(mock_bleak_client) == [b"\x37\x00", b"\xff\x00"]
+
+    @pytest.mark.parametrize(
+        ("method", "frames"),
+        [
+            ("massage_head_toggle", ("89 00", "8c 00")),
+            ("massage_foot_toggle", ("8a 00", "8b 00")),
+            ("massage_toggle", ("89 00", "8b 00")),
+        ],
+    )
+    async def test_aa_massage_reselects_the_active_region_to_turn_off(
+        self, hass, mock_config_entry, mock_coordinator_connected, mock_bleak_client, method, frames,
+    ) -> None:
+        hass.config_entries.async_update_entry(
+            mock_config_entry,
+            data={**mock_config_entry.data, CONF_PROTOCOL_VARIANT: LINAK_VARIANT_AA_CONTROL_MY_BED},
+        )
+        coordinator = AdjustableBedCoordinator(hass, mock_config_entry)
+        assert await coordinator.async_connect()
+        _mark_session_ready(coordinator)
+        controller = coordinator.controller
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        await getattr(controller, method)()
+        await getattr(controller, method)()
+        assert _written_commands(mock_bleak_client) == [
+            bytes.fromhex(frames[0]), bytes.fromhex(frames[1]), b"\x80\x00",
+        ]
+
+    async def test_aa_timer_events_and_invalid_reports_preserve_alarm_info(
+        self, hass, mock_config_entry, mock_coordinator_connected, mock_bleak_client,
+    ) -> None:
+        hass.config_entries.async_update_entry(
+            mock_config_entry,
+            data={**mock_config_entry.data, CONF_PROTOCOL_VARIANT: LINAK_VARIANT_AA_CONTROL_MY_BED},
+        )
+        services = {
+            uuid: SimpleNamespace(uuid=uuid, characteristics=[])
+            for uuid in (LINAK_POSITION_SERVICE_UUID, LINAK_TIMER_SERVICE_UUID)
+        }
+        mock_bleak_client.services.get_service.side_effect = services.get
+        coordinator = AdjustableBedCoordinator(hass, mock_config_entry)
+        assert await coordinator.async_connect()
+        controller = coordinator.controller
+        timer = next(
+            entry.args[1] for entry in mock_bleak_client.start_notify.await_args_list
+            if entry.args[0] == LINAK_TIMER_CHAR_UUID
+        )
+        timer(0, bytearray.fromhex("20 3C 00 01 91 00 05 00"))
+        timer(0, bytearray.fromhex("81"))
+        assert controller.protocol_diagnostics["timer_event"] == {
+            "status": "elapsed", "timer_index": 2, "error_code": None,
+        }
+        timer(0, bytearray.fromhex("FF 02"))
+        for value in ("", "20 3D 00 01", "20 3D 00 01 88 00 05 00", "FF", "01"):
+            timer(0, bytearray.fromhex(value))
+        assert coordinator.controller_state.get(ALARM_STATUS) == "scheduled"
+        assert coordinator.controller_state.get(ALARM_SECONDS) == 60
+        assert controller.protocol_diagnostics["timer_event"] == {
+            "status": "error_illegal_length", "timer_index": None, "error_code": 2,
+        }
+        timer(0, bytearray.fromhex("20 00 80 01"))
+        assert coordinator.controller_state.get(ALARM_STATUS) == "disabled"
+        assert coordinator.controller_state.get(ALARM_SECONDS) == -32768
 
     async def test_timer_service_promotes_advanced_model_only_after_subscription(
         self,

@@ -165,9 +165,13 @@ select AA Control My Bed and Performance Series.
 ### AA Control My Bed
 
 The TD3 profile uses `37 00` for All up and `34 00` for Flat. Both group Back
-and Legs. This requires a confirmed zero actuator mask. Advanced models use
-the ordinary all-section commands and allow grouped movement on two axes
-reported by the mask. Home Assistant releases movement with `FF 00`.
+and Legs. These preset commands require a confirmed zero actuator mask.
+For `adjustable_bed.linak_move_simultaneously`, Back and Legs are available
+on Standard, TD3 and Advanced models. Head, Feet and Base require their
+respective Advanced mask bits. On a two-receiver bed, a single side uses its
+own axes. Both beds uses the primary receiver's axes and sends the same
+movement to the primary, then the secondary. Home Assistant releases movement
+with `FF 00`.
 
 Rename through `adjustable_bed.rename` with a name of up to 17 UTF-16 code units.
 Most characters use one unit and supplementary characters such as emoji use
@@ -189,11 +193,16 @@ app's 24-hour recurrence.
 
 Timer readback follows the app's signed countdown. The high-time flag adds
 65,536 seconds, and a result at or below zero indicates a disabled timer.
-The app reads signed lifetime and pause values for the first action.
+An enabled report includes the first action, with signed lifetime and pause
+values. Elapsed, interrupted, action completion and Timer errors appear in
+protocol diagnostics. Advanced receivers also report faults through Control
+Error. Configuration notifications are available in raw BLE capture.
 
-The app sends favorite recalls, saves and its main-screen massage controls to
-its primary receiver. In Home Assistant, a combined bed uses the action's
-selected physical side or sides.
+On a combined bed, the shared favorite and alarm actions use the primary
+receiver when targeting Both beds. The AUX light toggle sends one write to
+each selected receiver, starting with the primary when targeting both.
+The massage controls select Back, Legs or both on the receiver addressed by
+the Home Assistant entity. Press the active selection again to turn massage off.
 
 ### Unreadable actuator mask
 

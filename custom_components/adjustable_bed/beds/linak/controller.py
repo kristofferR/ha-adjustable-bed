@@ -77,6 +77,7 @@ from .protocol import (
     LinakModelVariant,
     LinakProfile,
     LinakReferenceState,
+    LinakTimerState,
     advertises_pairing_window,
     build_automatic_drive,
     build_simultaneous_command,
@@ -420,6 +421,8 @@ class LinakController(BedController):
         self._timer_candidate = False
         self._mask_client: BleakClient | None = None
         self._aa_timer_client: BleakClient | None = None
+        self._aa_timer_event: LinakTimerState | None = None
+        self._aa_massage_selection: str | None = None
         self._timer_revision = 0
         self._performance_wave_active = False
         self._publish_capability_state()
@@ -847,7 +850,9 @@ class LinakController(BedController):
         if self._uses_raw_references:
             return len(self.simultaneous_movement_axes) >= 2
         if self._profile is LinakProfile.AA_CONTROL_MY_BED:
-            return self._has_resolved_mask and len(self._capabilities.position_axes) >= 2
+            return self._capabilities.discovery_complete and (
+                self._capabilities.model_variant is LinakModelVariant.STANDARD or self._has_resolved_mask
+            )
         return self._profile is LinakProfile.BED_CONTROL
 
     @property
@@ -864,6 +869,9 @@ class LinakController(BedController):
             return tuple(spec.key for spec in super().motor_control_specs)
         if not self.supports_simultaneous_movement:
             return ()
+        if self._profile is LinakProfile.AA_CONTROL_MY_BED:
+            return ("back", "legs", *(axis for axis in self._capabilities.position_axes
+                                      if axis not in {"back", "legs"}))
         if self._capabilities.position_axes:
             return self._capabilities.position_axes
         return tuple(
@@ -934,13 +942,30 @@ class LinakController(BedController):
     @property
     def protocol_diagnostics(self) -> dict[str, Any]:
         """Return the resolved profile, model variant, mask, and alarm state."""
+        event = self._aa_timer_event
         return {
             **self._capabilities.as_dict(),
             "position_axes": list(self._capabilities.position_axes),
             "timer_candidate": self._timer_candidate,
             **({"raw_gatt": dict(self._raw_protocol_data)} if self._uses_raw_references else {}),
             **({"timer": dict(self._carpe_timer_diagnostics)} if self._carpe_timer_diagnostics else {}),
+            **({"timer_event": {
+                "status": event.status, "timer_index": event.timer_index, "error_code": event.error_code,
+            }} if event is not None else {}),
         }
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        if self._profile is not LinakProfile.AA_CONTROL_MY_BED:
+            return None
+        selection = self._aa_massage_selection
+        return {"massage_selection": selection} if selection is not None else {}
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        selection = state.get("massage_selection")
+        self._aa_massage_selection = selection if isinstance(selection, str) and selection in {
+            "back", "legs", "both",
+        } else None
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         """Subscribe, then persist a model resolution the subscription completed."""
@@ -1155,12 +1180,15 @@ class LinakController(BedController):
         self._capability_discovery_deferred = False
         self._mask_client = None
         self._aa_timer_client = None
+        self._aa_timer_event = None
         if not self._has_service(LINAK_POSITION_SERVICE_UUID):
             self._capabilities = LinakCapabilitySnapshot(
                 profile=self._profile,
                 model_variant=LinakModelVariant.STANDARD,
                 discovery_complete=True,
             )
+            if self._profile is LinakProfile.AA_CONTROL_MY_BED:
+                self._mask_client = client
             self._timer_candidate = False
             self._publish_capability_state()
             return
@@ -1406,8 +1434,11 @@ class LinakController(BedController):
 
     def _make_error_handler(self) -> Callable[[Any, bytearray], None]:
         """Build the control-error notification handler."""
+        client = self.client
 
         def handler(_: Any, data: bytearray) -> None:
+            if self._profile is LinakProfile.AA_CONTROL_MY_BED and self.client is not client:
+                return
             self.forward_raw_notification(LINAK_ERROR_CHAR_UUID, bytes(data))
             self._handle_error_data(data)
 
@@ -1438,10 +1469,14 @@ class LinakController(BedController):
             if data:
                 self._record_carpe_timer(bytes(data))
             return
+        aa_control = self._profile is LinakProfile.AA_CONTROL_MY_BED
         try:
-            timer = decode_timer(data, signed_info=self._profile is LinakProfile.AA_CONTROL_MY_BED)
+            timer = decode_timer(data, signed_info=aa_control)
         except ValueError as err:
             _LOGGER.warning("Ignoring invalid Linak timer payload %s: %s", bytes(data).hex(), err)
+            return
+        if aa_control and timer.enabled is None:
+            self._aa_timer_event = timer
             return
         self._timer_revision += 1
         first_action = timer.first_action
@@ -1474,7 +1509,7 @@ class LinakController(BedController):
         client = self.client
 
         def handler(_: Any, data: bytearray) -> None:
-            if self._profile is LinakProfile.AA_CONTROL_MY_BED and self.client is not client:
+            if self._profile is LinakProfile.AA_CONTROL_MY_BED and (self.client is not client or not data):
                 return
             self.forward_raw_notification(LINAK_TIMER_CHAR_UUID, bytes(data))
             self._handle_timer_data(data)
@@ -1491,10 +1526,10 @@ class LinakController(BedController):
         """Subscribe once to a non-position protocol characteristic."""
         if uuid in self._protocol_notification_uuids and (
             expected_client is None
-            or (self._uses_raw_references
-                and self._protocol_notification_clients.get(uuid) is expected_client)
-            or (not self._uses_raw_references
-                and self._aa_timer_client is expected_client)
+            or (
+                (self._uses_raw_references or self._profile is LinakProfile.AA_CONTROL_MY_BED)
+                and self._protocol_notification_clients.get(uuid) is expected_client
+            )
         ):
             return True
         if self.client is None or not self.client.is_connected:
@@ -1552,20 +1587,29 @@ class LinakController(BedController):
 
     async def _start_protocol_notifications(self) -> None:
         """Start mandatory error/config and conditional timer channels."""
-        error_handler = (
-            self._make_performance_notify_handler()
-            if self._profile is LinakProfile.PERFORMANCE
-            else self._make_error_handler()
-        )
-        error_ready = await self._subscribe_protocol_characteristic(
-            LINAK_ERROR_CHAR_UUID,
-            error_handler,
-        )
-        if error_ready and self._profile is not LinakProfile.PERFORMANCE:
-            await self._read_protocol_characteristic(
-                LINAK_ERROR_CHAR_UUID,
-                self._handle_error_data,
+        aa_control = self._profile is LinakProfile.AA_CONTROL_MY_BED
+        client = self.client
+        if not aa_control or (
+            self._mask_client is client and self._capabilities.model_variant in {
+                LinakModelVariant.ADVANCED, LinakModelVariant.ADVANCED_WITH_ALARM,
+            }
+        ):
+            error_handler = (
+                self._make_performance_notify_handler()
+                if self._profile is LinakProfile.PERFORMANCE
+                else self._make_error_handler()
             )
+            error_ready = await self._subscribe_protocol_characteristic(
+                LINAK_ERROR_CHAR_UUID,
+                error_handler,
+                expected_client=client if aa_control else None,
+            )
+            if error_ready and self._profile is not LinakProfile.PERFORMANCE:
+                await self._read_protocol_characteristic(
+                    LINAK_ERROR_CHAR_UUID,
+                    self._handle_error_data,
+                    expected_client=client if aa_control else None,
+                )
 
         if self._profile is not LinakProfile.PERFORMANCE:
             await self._subscribe_protocol_characteristic(
@@ -1575,8 +1619,6 @@ class LinakController(BedController):
 
         if not self._timer_candidate:
             return
-        aa_control = self._profile is LinakProfile.AA_CONTROL_MY_BED
-        client = self.client
         if aa_control and (
             client is None
             or self._mask_client is not client
@@ -2229,6 +2271,7 @@ class LinakController(BedController):
         self._notify_callback = None
         self._aa_timer_client = None
         self._carpe_timer_diagnostics.clear()
+        self._aa_timer_event = None
         client = self.client
         if client is None or not client.is_connected:
             return
@@ -2515,6 +2558,17 @@ class LinakController(BedController):
 
     async def lights_toggle(self) -> None:
         """Toggle under-bed lights."""
+        if self._profile is LinakProfile.AA_CONTROL_MY_BED:
+            context = current_command_context()
+            if context is not None and context.paired_frame is not None:
+                async def release_light(_operation: object) -> None:
+                    """A one-shot AUX write requires no release frame."""
+
+                context.paired_abort_stop = release_light
+            client = self.client
+            await self._await_control_ready(expected_client=client)
+            await self._write_carpe(LinakCommands.LIGHTS_TOGGLE, client)
+            return
         await self.write_command(LinakCommands.LIGHTS_TOGGLE)
 
     # Massage methods
@@ -2522,6 +2576,15 @@ class LinakController(BedController):
         """Turn off massage."""
         if not self.supports_massage_off_control:
             raise NotImplementedError("Massage off is not exposed by this Linak profile")
+        if self._profile is LinakProfile.AA_CONTROL_MY_BED:
+            client = self.client
+            await self._await_control_ready(expected_client=client)
+            await self._write_carpe(
+                LinakCommands.MASSAGE_ALL_OFF, client,
+                on_write=lambda: self._remember_aa_massage(None),
+                ordered=False,
+            )
+            return
         await self.write_command(LinakCommands.MASSAGE_ALL_OFF)
 
     async def massage_toggle(self) -> None:
@@ -2532,6 +2595,9 @@ class LinakController(BedController):
                 self._performance_wave_active = False
             await self.write_command(LinakCommands.MASSAGE_PERFORMANCE_START)
             return
+        if self._profile is LinakProfile.AA_CONTROL_MY_BED:
+            await self._select_aa_massage("both", LinakCommands.MASSAGE_ZONE_1_ON, LinakCommands.MASSAGE_ZONE_2_ON)
+            return
         await self._write_massage_zone_sequence(
             LinakCommands.MASSAGE_ZONE_1_ON,
             LinakCommands.MASSAGE_ZONE_2_ON,
@@ -2541,6 +2607,9 @@ class LinakController(BedController):
         """Toggle head massage."""
         if not self.supports_head_massage_toggle_control:
             raise NotImplementedError("Zone selection is not exposed by this Linak profile")
+        if self._profile is LinakProfile.AA_CONTROL_MY_BED:
+            await self._select_aa_massage("back", LinakCommands.MASSAGE_ZONE_1_ON, LinakCommands.MASSAGE_ZONE_2_OFF)
+            return
         await self._write_massage_zone_sequence(
             LinakCommands.MASSAGE_ZONE_1_ON,
             LinakCommands.MASSAGE_ZONE_2_OFF,
@@ -2550,6 +2619,9 @@ class LinakController(BedController):
         """Toggle foot massage."""
         if not self.supports_foot_massage_toggle_control:
             raise NotImplementedError("Zone selection is not exposed by this Linak profile")
+        if self._profile is LinakProfile.AA_CONTROL_MY_BED:
+            await self._select_aa_massage("legs", LinakCommands.MASSAGE_ZONE_1_OFF, LinakCommands.MASSAGE_ZONE_2_ON)
+            return
         await self._write_massage_zone_sequence(
             LinakCommands.MASSAGE_ZONE_1_OFF,
             LinakCommands.MASSAGE_ZONE_2_ON,
@@ -2566,6 +2638,25 @@ class LinakController(BedController):
         await self.write_command(first)
         await asyncio.sleep(LINAK_MASSAGE_ZONE_GAP_S)
         await self.write_command(second)
+
+    def _remember_aa_massage(self, selection: str | None) -> None:
+        if self._aa_massage_selection != selection:
+            self._aa_massage_selection = selection
+            self._coordinator.save_app_state(self)
+
+    async def _select_aa_massage(self, selection: str, first: bytes, second: bytes) -> None:
+        if self._aa_massage_selection == selection:
+            await self.massage_off()
+            return
+        client = self.client
+        await self._await_control_ready(expected_client=client)
+        await self._write_carpe(
+            first, client, on_write=lambda: self._remember_aa_massage(None), ordered=False
+        )
+        await asyncio.sleep(LINAK_MASSAGE_ZONE_GAP_S)
+        await self._write_carpe(
+            second, client, on_write=lambda: self._remember_aa_massage(selection), ordered=False
+        )
 
     async def massage_intensity_up(self) -> None:
         """Increase massage intensity."""
@@ -2867,7 +2958,7 @@ class LinakController(BedController):
             return
         if self.binds_grouped_abort_to_session:
             self.validate_simultaneous_directions(first_up, second_up)
-            await self._move_aa_grouped(first_axis, second_axis, first_up, duration_ms)
+            await self.move_aa_grouped(first_axis, second_axis, first_up, duration_ms)
             return
         if not self.supports_simultaneous_movement:
             raise NotImplementedError("Simultaneous movement is unavailable")
@@ -2907,25 +2998,36 @@ class LinakController(BedController):
         finally:
             await self._send_stop()
 
-    async def _move_aa_grouped(
+    async def move_aa_grouped(
         self,
         first_axis: str,
         second_axis: str,
         up: bool,
         duration_ms: int | None,
+        *,
+        axes_owner: LinakController | None = None,
     ) -> None:
-        """Admit and release grouped motion on the link that supplied its mask."""
+        """Use the selected panel's axes and release on the link that moved."""
         client = self.client
+        context = current_command_context()
+        ordered = context is not None and context.paired_frame is not None
         axes = {first_axis, second_axis}
         feature = f"moving {first_axis} and {second_axis} together"
         attempted = False
         released = False
 
         def validate_axes() -> None:
+            if client is None or self.client is not client:
+                raise BedNotConnectedError
+            if axes_owner is None and (
+                self._mask_client is not client or axes.difference(self.simultaneous_movement_axes)
+            ):
+                raise self.not_supported(feature)
+            # An ordered secondary can start preparing before the primary
+            # finishes connecting. The primary validates each ordered write.
             if (
-                client is None
-                or self._mask_client is not client
-                or axes.difference(self.simultaneous_movement_axes)
+                ordered and axes_owner is not None and axes_owner._mask_client is not None
+                and axes_owner.client is not axes_owner._mask_client
             ):
                 raise self.not_supported(feature)
 
@@ -2953,7 +3055,7 @@ class LinakController(BedController):
                 if self.client is client and client.is_connected:
                     raise
 
-        if (context := current_command_context()) is not None and context.group_id is not None:
+        if context is not None and context.group_id is not None:
             async def release_after_pair_failure(_operation: object) -> None:
                 await release()
 
@@ -2976,14 +3078,19 @@ class LinakController(BedController):
         async with self.releasing(release):
             try:
                 async with timeout:
-                    await self._write_gatt_with_retry(
-                        self.control_characteristic_uuid,
-                        command,
-                        repeat_count=repeat_count,
-                        repeat_delay_ms=delay,
-                        expected_client=client,
-                        before_write=mark_attempted,
-                    )
+                    if ordered:
+                        await self._write_carpe(
+                            command, client, repeat_count, delay, before_write=mark_attempted
+                        )
+                    else:
+                        await self._write_gatt_with_retry(
+                            self.control_characteristic_uuid,
+                            command,
+                            repeat_count=repeat_count,
+                            repeat_delay_ms=delay,
+                            expected_client=client,
+                            before_write=mark_attempted,
+                        )
             except TimeoutError:
                 if not timeout.expired():
                     raise
