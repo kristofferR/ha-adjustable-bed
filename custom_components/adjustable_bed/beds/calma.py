@@ -27,6 +27,7 @@ from .entity_specs import (
     MotorCommandCallable,
     MotorControlSpec,
 )
+from .lifecycle import CapabilitySnapshotPolicy
 from .okin_uart import Link, PeriodicOkinUartController, _wait
 
 if TYPE_CHECKING:
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
 
 
 ALARM_TIME: Final = StateKey[str | None]("calma_alarm_time")
-ALARM_ENABLED: Final = StateKey[bool]("calma_alarm_enabled")
+ALARM_ENABLED: Final = StateKey[bool | None]("calma_alarm_enabled")
 _ALARM: Final = AlarmCapability(
     weekdays=True,
     wake_actions=tuple(calma.WAKE_ACTIONS),
@@ -58,17 +59,24 @@ def _timed_move(motor: str) -> Callable[[BedController, bool, int], Coroutine[An
     return move
 
 
-class CalmaController(PeriodicOkinUartController):
-    """Two motor branches on a single command lane with a session-local tick."""
+class CalmaUartController(PeriodicOkinUartController):
+    """The common timing, movement controls and link cleanup used by Calma."""
 
     refresh_ms = calma.TICK_MS
     require_movement_write = True
     release_unwritten_hold = True
-    stop_frame = codec.frame40(calma.STOP)
     gatt_error_key = "calma_gatt"
-    _alarm: codec.CalmaAlarmReport | None = None
-    _alarm_reply: asyncio.Future[codec.CalmaAlarmReport | None] | None = None
-    _status: codec.CalmaStatusReport | None = None
+    capability_route: str = "cb24"
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
+        return CapabilitySnapshotPolicy(deferred_reload=True)
+
+    def capability_snapshot(self) -> dict[str, str]:
+        stored = self._coordinator.entry.data.get("capabilities")
+        if self.capability_route == "cb24" and not (isinstance(stored, dict) and "calma" in stored):
+            return {}
+        return {"receiver": self.capability_route}
 
     async def _send(
         self, link: Link, frame: bytes, cancel: asyncio.Event, *, repeat: int = 1,
@@ -81,6 +89,73 @@ class CalmaController(PeriodicOkinUartController):
                     note_frame_skipped()
                 return
             await self._write(link, frame, cancel, track=track, on_submit=on_submit)
+
+    @property
+    def paired_abort_requires_registered_stop(self) -> bool:
+        return True
+
+    @property
+    def execution(self) -> ExecutionCapabilities:
+        return calma.EXECUTION
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return tuple(calma.MOVEMENT)
+
+    @property
+    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
+        return tuple(
+            MotorControlSpec(
+                motor,
+                motor,
+                _press(f"{motor}_out"),
+                _press(f"{motor}_in"),
+                lambda controller: controller.stop_all(),
+                scheduler_resource="*",
+                timed_move_fn=_timed_move(motor),
+                hold=ControllerMotorHoldSpec(f"{motor}_out", f"{motor}_in", stop_scope="side"),
+            )
+            for motor in ("motor_1", "motor_2")
+        )
+
+    @property
+    def supports_preset_flat(self) -> bool:
+        return True
+
+    async def move_head_up(self) -> None:
+        raise self.not_supported("head movement")
+
+    async def move_head_down(self) -> None:
+        raise self.not_supported("head movement")
+
+    async def move_back_up(self) -> None:
+        raise self.not_supported("back movement")
+
+    async def move_back_down(self) -> None:
+        raise self.not_supported("back movement")
+
+    async def move_legs_up(self) -> None:
+        raise self.not_supported("legs movement")
+
+    async def move_legs_down(self) -> None:
+        raise self.not_supported("legs movement")
+
+    async def move_feet_up(self) -> None:
+        raise self.not_supported("feet movement")
+
+    async def move_feet_down(self) -> None:
+        raise self.not_supported("feet movement")
+
+    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = PeriodicOkinUartController.stop_all
+
+
+class CalmaController(CalmaUartController):
+    """The CB24 Dot receiver available from Calma's picker."""
+
+    stop_frame = codec.frame40(calma.STOP)
+    _alarm: codec.CalmaAlarmReport | None = None
+    _alarm_reply: asyncio.Future[codec.CalmaAlarmReport | None] | None = None
+    _status: codec.CalmaStatusReport | None = None
 
     async def _key(self, key: int, *, repeat: int = 1) -> None:
         await self._send(
@@ -143,42 +218,10 @@ class CalmaController(PeriodicOkinUartController):
     def protocol_diagnostics(self) -> dict[str, Any]:
         return {"bed_status": asdict(self._status)} if self._status is not None else {}
 
-    @property
-    def paired_abort_requires_registered_stop(self) -> bool:
-        return True
-
-    @property
-    def execution(self) -> ExecutionCapabilities:
-        return calma.EXECUTION
-
-    @property
-    def held_control_options(self) -> tuple[str, ...]:
-        return tuple(calma.MOVEMENT)
-
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control not in calma.MOVEMENT:
             raise self.not_supported(control)
         await self._held(codec.frame40(calma.MOVEMENT[control]), self.leased_hold_ms(duration_ms))
-
-    @property
-    def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        return tuple(
-            MotorControlSpec(
-                motor,
-                motor,
-                _press(f"{motor}_out"),
-                _press(f"{motor}_in"),
-                lambda controller: controller.stop_all(),
-                scheduler_resource="*",
-                timed_move_fn=_timed_move(motor),
-                hold=ControllerMotorHoldSpec(f"{motor}_out", f"{motor}_in", stop_scope="side"),
-            )
-            for motor in ("motor_1", "motor_2")
-        )
-
-    @property
-    def supports_preset_flat(self) -> bool:
-        return True
 
     @property
     def supports_preset_zero_g(self) -> bool:
@@ -203,32 +246,6 @@ class CalmaController(PeriodicOkinUartController):
     @property
     def memory_slot_count(self) -> int:
         return 2
-
-    async def move_head_up(self) -> None:
-        raise self.not_supported("head movement")
-
-    async def move_head_down(self) -> None:
-        raise self.not_supported("head movement")
-
-    async def move_back_up(self) -> None:
-        raise self.not_supported("back movement")
-
-    async def move_back_down(self) -> None:
-        raise self.not_supported("back movement")
-
-    async def move_legs_up(self) -> None:
-        raise self.not_supported("legs movement")
-
-    async def move_legs_down(self) -> None:
-        raise self.not_supported("legs movement")
-
-    async def move_feet_up(self) -> None:
-        raise self.not_supported("feet movement")
-
-    async def move_feet_down(self) -> None:
-        raise self.not_supported("feet movement")
-
-    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = PeriodicOkinUartController.stop_all
 
     async def preset_flat(self) -> None:
         await self._key(calma.PRESETS["flat"])
@@ -387,11 +404,22 @@ class CalmaController(PeriodicOkinUartController):
                 reply.cancel()
 
 
-async def build_controller(ctx: BuildContext) -> CalmaController:
-    """Reject known incompatible receivers before opening the command route."""
+async def build_controller(ctx: BuildContext) -> CalmaUartController:
+    """Pick the codec from the selected address's observed names."""
     name = calma.receiver_name(
         ctx.advertisement_local_name or ctx.advertisement_name, ctx.live_device_name,
     )
-    if ctx.client is not None and calma.is_other_receiver(name):
+    stored = ctx.stored_capabilities("calma") or {}
+    stored_receiver = stored.get("receiver")
+    saved = next((option for option in calma.Receiver if option.value == stored_receiver), None)
+    receiver = saved if ctx.client is None else calma.alternate_receiver(name)
+    if receiver is not None:
+        await ctx.preload("calma_alternate")
+        from .calma_alternate import CalmaAlternateController
+
+        return CalmaAlternateController(ctx.coordinator, receiver)
+    if ctx.client is not None and saved is not None and not calma.matches_advertisement(
+        ctx.manufacturer_data or {}, name,
+    ):
         raise BedNotConnectedError("calma_incompatible_receiver")
     return CalmaController(ctx.coordinator)

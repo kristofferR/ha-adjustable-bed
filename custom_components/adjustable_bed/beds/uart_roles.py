@@ -5,10 +5,20 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..const import (
+    DEVICE_INFO_CHARS,
+    DEVICE_INFO_SERVICE_UUID,
     NORDIC_UART_READ_CHAR_UUID,
     NORDIC_UART_SERVICE_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
 )
+
+
+def device_info_characteristic(
+    services: BleakGATTServiceCollection, field: str,
+) -> BleakGATTCharacteristic | None:
+    """Resolve the exact characteristic under the Device Information service."""
+    service = services.get_service(DEVICE_INFO_SERVICE_UUID)
+    return service.get_characteristic(DEVICE_INFO_CHARS[field]) if service is not None else None
 
 if TYPE_CHECKING:
     from bleak.backends.characteristic import BleakGATTCharacteristic

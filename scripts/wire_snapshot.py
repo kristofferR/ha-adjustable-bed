@@ -4190,6 +4190,29 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    scenarios.extend(
+        Scenario(
+            id=f"calma:{route}", bed_type=const.BED_TYPE_CALMA,
+            factory_kwargs={"advertisement_local_name": name, "device_name": "Saved Calma bed"},
+            layout_id="ultramatic_smart_bed" if route == "cb37" else "calma:device-info",
+            replies={
+                f"read:{const.DEVICE_INFO_CHARS['software_revision']}": "313535",
+                f"read:{const.DEVICE_INFO_CHARS['manufacturer_name']}": (
+                    "53746172" if star else "4f4b494e"
+                ),
+            },
+        )
+        for route, name, star in (
+            ("cb254202", "STAR254202", False),
+            ("cb25", "STAR25", False),
+            ("cb25-star", "STAR25", True),
+            ("cb254257", "STAR254257", True),
+            ("kneading", "STAR255402", False),
+            ("f23", "STAR254205", True),
+            ("cb37", "SMARTBED94", False),
+            ("elevate", "ELEVATE", True),
+        )
+    )
     scenarios.append(Scenario(
         id="wellness_retreat:relax", bed_type=const.BED_TYPE_WELLNESS_RETREAT,
         layout_id="sleep_assistant",

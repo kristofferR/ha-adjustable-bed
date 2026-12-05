@@ -359,7 +359,7 @@ class OkinUartController(OkinNFrameController):
 
     async def _held(
         self, frame: bytes, duration_ms: int, *, single: bool = False, max_writes: int | None = None,
-        initial_writes: int = 1, release_delay_ms: int = 0,
+        initial_writes: int = 1, release_delay_ms: int = 0, latched: bool = False,
         release_frame: bytes | None = None,
         wait_for_release_after_write: bool = False,
     ) -> None:
@@ -383,7 +383,7 @@ class OkinUartController(OkinNFrameController):
             return end_at
 
         async def wait_for_refresh(when: float) -> bool:
-            if not self.pace_from_submission:
+            if not (self.pace_from_submission or latched):
                 return await _wait(cancel, min(end_at, when) - loop.time())
             while True:
                 if await _wait(cancel, min(deadline(), when) - loop.time()):
@@ -454,6 +454,9 @@ class OkinUartController(OkinNFrameController):
                     break
                 if dispatched:
                     writes += 1
+                    if latched:
+                        await wait_for_refresh(end_at)
+                        break
                     if single or writes == max_writes:
                         if wait_for_release_after_write:
                             while not cancel.is_set() and loop.time() + 1e-9 < deadline():

@@ -1,26 +1,34 @@
-"""Okin CB37 Common wire frames used by the Easy Rest app."""
+"""Okin CB37 commands and queries shared by Calma and Easy Rest."""
 
-from collections.abc import Sequence
 from typing import Final
 
-FLAT: Final = bytes.fromhex("aa000001030109")
-STOP: Final = bytes.fromhex("aa0000010200")
-QUERY_ALARM: Final = bytes.fromhex("2a000003810100")
-QUERY_CONFIG: Final = bytes.fromhex("2a000005810901ffff00002225124b")
-QUERY_SOFTWARE: Final = bytes.fromhex("2a0000058200")
+
+def _command(group: int, operation: int, *payload: int) -> bytes:
+    return bytes((0xAA, 0, 0, group, operation, len(payload), *payload))
+
+
+def _query(group: int, operation: int, *payload: int) -> bytes:
+    return bytes((0x2A, 0, 0, group, operation, *payload))
+
+
+def configuration(page: int) -> bytes:
+    return _query(5, 0x81, 9, 1 << (page - 1), 0xFF, 0xFF, 0, 0, 0x22, 0x25, 0x12, 0x4B)
+
+
+FLAT: Final = _command(1, 3, 9)
+STOP: Final = _command(1, 2)
+QUERY_ALARM: Final = _query(3, 0x81, 1, 0)
+QUERY_CONFIG: Final = configuration(1)
+QUERY_SOFTWARE: Final = _query(5, 0x82, 0)
 
 
 def motion(mask: int) -> bytes:
-    return b"\xaa\x00\x00\x01\x01\x04" + mask.to_bytes(4, "little")
+    return _command(1, 1, *mask.to_bytes(4, "little"))
 
 
-def clock(fields: Sequence[int], timezone_hours: int) -> bytes:
-    return bytes((0xAA, 0, 0, 3, 1, 8, *fields, timezone_hours & 0xFF))
+def clock(fields: tuple[int, int, int, int, int, int, int], timezone_hours: int) -> bytes:
+    return _command(3, 1, *fields, timezone_hours & 0xFF)
 
 
-def alarm(enabled: bool, *, wake: int, hour: int, minute: int) -> bytes:
-    return bytes((
-        0xAA, 0, 0, 3, 2, 8, 0, 0xFF if enabled else 0,
-        wake if enabled else 9, int(enabled), hour if enabled else 0,
-        minute if enabled else 0, 0, 0,
-    ))
+def alarm(fields: tuple[int, int, int], enabled: bool, hour: int, minute: int) -> bytes:
+    return _command(3, 2, *fields, int(enabled), hour, minute, 0, 0)
