@@ -102,6 +102,7 @@ from .const import (
     BED_TYPE_LP_COMFORT,
     BED_TYPE_M_FIRM_900,
     BED_TYPE_MALOUF_APP,
+    BED_TYPE_MATTRESS1ST,
     BED_TYPE_MINAMOTO,
     BED_TYPE_MLILY,
     BED_TYPE_MLILY0,
@@ -279,6 +280,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_AEROFLEX_BED: SideProfile("Aeroflex Bed"),
     BED_TYPE_MOTECK_TBA5: SideProfile("MOTECK TBA5"),
     "ifit": SideProfile("iFit"),
+    BED_TYPE_MATTRESS1ST: SideProfile("Mattress1st Remote"),
     BED_TYPE_RIZE_AVIADA: SideProfile(
         "Rize Aviada", frozenset({CONF_RIZE_AVIADA_RECEIVER}),
     ),

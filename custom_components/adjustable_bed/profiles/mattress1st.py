@@ -26,6 +26,7 @@ MASSAGE_RELEASE: Final = 0x00
 MASSAGE_STOP: Final = 0x35
 WAVES: Final = (0x41, 0x42)
 LIFT_TARGETS: Final = {"head": 0x51, "foot": 0x52}
+LIFT_TARGET_MAX: Final = 100
 MASSAGE_LEVELS: Final = {"head": 0x53, "foot": 0x54}
 MASSAGE_LEVEL_MIN: Final = 1
 MASSAGE_LEVEL_MAX: Final = 10
