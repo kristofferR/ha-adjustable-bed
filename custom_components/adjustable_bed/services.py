@@ -2121,6 +2121,8 @@ async def _preflight_capability[T](
     interface: type[T],
     supported: Callable[[T], bool] | None = None,
     validate: Callable[[T], None] | None = None,
+    *,
+    require_live: bool = False,
 ) -> PreflightedSides:
     """Validate a family capability on every physical target before any write.
 
@@ -2139,7 +2141,12 @@ async def _preflight_capability[T](
         if validate is not None:
             validate(family)
 
-    return await _preflight_each(targets, check)
+    def needs_live(controller: BedController) -> bool:
+        return controller_as(controller, interface) is not None
+
+    return await _preflight_each(
+        targets, check, require_live=needs_live if require_live else None
+    )
 
 
 def _family_command[T](
@@ -2170,6 +2177,7 @@ async def _preflight_and_execute[T](
     *,
     supported: Callable[[T], bool] | None = None,
     validate: Callable[[T], None] | None = None,
+    require_live: bool = False,
     cancel_running: bool = False,
     skip_disconnect: bool = False,
     resource: str | None = "configuration",
@@ -2181,7 +2189,8 @@ async def _preflight_and_execute[T](
 
     A ``ValueError`` from validation or the command becomes a
     ``ServiceValidationError``. Any failure or cancellation hands the links
-    opened only for validation back to their idle timer. ``admit`` lets a STOP
+    opened only for validation back to their idle timer. ``require_live`` checks
+    the active connection through the scheduler. ``admit`` lets a STOP
     pressed during the preflight cancel the command. ``admissions`` can carry
     snapshots captured before a lazy import awaits. ``prepare`` publishes
     synchronous ingress input after the complete batch passes validation and
@@ -2196,7 +2205,9 @@ async def _preflight_and_execute[T](
             else None
             for coordinator, side in targets
         ]
-    preflighted = await _preflight_capability(targets, interface, supported, validate)
+    preflighted = await _preflight_capability(
+        targets, interface, supported, validate, require_live=require_live
+    )
     if prepare is not None:
         try:
             # An ingress update may affect an already running operation. Admit

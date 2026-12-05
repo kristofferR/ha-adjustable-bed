@@ -52,6 +52,7 @@ def register_services(hass: HomeAssistant) -> None:
             LinxController,
             execute,
             validate=validate,
+            require_live=position is not None,
             resource=None,
             cancel_running=True,
             admissions=admissions,

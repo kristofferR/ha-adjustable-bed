@@ -467,6 +467,33 @@ async def test_alarm_recall_preflights_positions_on_all_models_before_writing(ha
     ]
 
 
+async def test_alarm_recall_reconnects_before_validating_the_saved_route(hass, monkeypatch):
+    coord, bed, client, device = await target(hass, route="a00a_uart")
+    await async_register_services(hass)
+    await coord.async_disconnect()
+    assert coord.controller is None and coord.capability_controller is bed
+
+    async def reconnect(*, reset_timer: bool = True) -> bool:
+        if coord.controller is None:
+            client.is_connected = True
+            coord._client = client
+            live = await create_controller(coord, "linx", "a00a_uart", client)
+            assert isinstance(live, ctrl.LinxController)
+            coord._controller = live
+            await live.async_discover_capabilities()
+            await live.start_notify()
+        return True
+
+    monkeypatch.setattr(coord, "async_ensure_connected", reconnect)
+    await hass.services.async_call(
+        DOMAIN, "linx_alarm_recall", {"device_id": device.id, "position": "zero_g"}, blocking=True
+    )
+
+    assert coord.controller is not bed and client.start_notify.await_count == 2
+    assert frames(client) == [bytes.fromhex("aa03000a0004010010000000eaf355")]
+    assert client.write_gatt_char.await_args.args[0].uuid == codec.TRANSPORTS["uart"].write
+
+
 @pytest.mark.parametrize("route", codec.TRANSPORTS)
 async def test_manual_snore_defaults_status_destination_and_no_reconnect(hass, route):
     coord, bed, client, device = await target(hass, route=route)
@@ -738,7 +765,11 @@ def test_intervention_delay_retains_java_integer_arithmetic():
     assert codec.snore_delay_ms(35792) == -2147447296
 
 
-async def test_every_intervention_destination_is_preflighted_before_any_target_writes(hass):
+@pytest.mark.parametrize(
+    ("service", "data"),
+    [("linx_snore_intervention", {}), ("linx_alarm_recall", {"position": "zero_g"})],
+)
+async def test_every_stored_route_is_preflighted_before_any_target_writes(hass, service, data):
     first = await target(hass)
     second = await target(hass, route="a00a_uart")
     second[2].services.pop()  # Generic A00A still works, but direct UART is absent.
@@ -746,8 +777,8 @@ async def test_every_intervention_destination_is_preflighted_before_any_target_w
     with pytest.raises(BleakError):
         await hass.services.async_call(
             DOMAIN,
-            "linx_snore_intervention",
-            {"device_id": [first[3].id, second[3].id]},
+            service,
+            {"device_id": [first[3].id, second[3].id], **data},
             blocking=True,
         )
     assert frames(first[2]) == frames(second[2]) == []
