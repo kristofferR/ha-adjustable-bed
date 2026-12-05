@@ -35,7 +35,7 @@ from ..entity_specs import (
     MotorControlSpec,
 )
 from ..richmat.atlas_lift import AtlasLiftController, _Link
-from .receive import EXACT, CommonReceive
+from .receive import EXACT, decode_report
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -83,8 +83,9 @@ class ComfortBedController(AtlasLiftController):
         super().__init__(coordinator, profile=PROFILE)
         self._is_current: Callable[[], bool] = lambda: False
         self._side = 0
-        self._receive = CommonReceive()
+        self._receive = codec.NextHeaderBuffer()
         self._features: dict[str, bool] = {}
+        self._reported_settings: dict[str, bool] = {}
         self._rx_expiry: asyncio.TimerHandle | None = None
         self._next_write = 0.0
         self.forward_controller_state_updates(SIDE("left"), MASSAGE_TIMER_MINUTES(None))
@@ -142,10 +143,14 @@ class ComfortBedController(AtlasLiftController):
                 or self.client is not link.client
             ):
                 return
-            self.forward_raw_notification(sender.uuid, bytes(data))
-            for frame in self._receive.feed(bytes(data)):
+            chunk = bytes(data)
+            self.forward_raw_notification(sender.uuid, chunk)
+            for frame in self._receive.feed(chunk):
                 if event := EXACT.get(frame):
                     self._features[event] = True
+                elif report := decode_report(frame):
+                    setting, value = report
+                    self._reported_settings[setting] = value
             if self._rx_expiry is not None:
                 self._rx_expiry.cancel()
             self._rx_expiry = asyncio.get_running_loop().call_later(
@@ -178,6 +183,7 @@ class ComfortBedController(AtlasLiftController):
             self._rx_expiry = None
         self._receive.expire()
         self._features.clear()
+        self._reported_settings.clear()
         self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, None)
 
     async def _write_on(
@@ -314,7 +320,10 @@ class ComfortBedController(AtlasLiftController):
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
-        return {"comfort_bed_capability_replies": dict(self._features)}
+        diagnostics: dict[str, object] = {"comfort_bed_capability_replies": dict(self._features)}
+        if self._reported_settings:
+            diagnostics["comfort_bed_reported_settings"] = dict(self._reported_settings)
+        return diagnostics
 
     @property
     def supports_massage_timer(self) -> bool:

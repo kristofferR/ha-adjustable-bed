@@ -15,7 +15,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.comfort_bed import controller as bed
-from custom_components.adjustable_bed.beds.comfort_bed.receive import EXACT, CommonReceive
+from custom_components.adjustable_bed.beds.comfort_bed.receive import EXACT
 from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -75,13 +75,13 @@ def test_existing_codec_reproduces_every_frozen_literal(row):
 
 @pytest.mark.parametrize("row", RX, ids=lambda r: r["id"])
 def test_only_the_accepted_common_framer_and_exact_capability_events(row):
-    parser = CommonReceive()
+    parser = codec.NextHeaderBuffer()
     parsed = [frame for chunk in row["chunks"] for frame in parser.feed(bytes.fromhex(chunk))]
     assert [p.hex() for p in parsed] == row["expected_frames"]
-    assert parser.buffer.hex() == row["expected_remaining"]
+    assert parser.pending.hex() == row["expected_remaining"]
     assert [EXACT[p] for p in parsed if p in EXACT] == row["expected_events"]
     parser.expire()
-    assert not parser.buffer
+    assert not parser.pending
 
 
 @pytest.mark.parametrize("route", PROFILE.transports)
@@ -116,7 +116,7 @@ async def test_startup_probes_use_exact_gatt_mode_order_and_early_notifications(
     assert not c.supports_lights and not c.supports_single_address_pairing
     c.on_disconnect()
     assert (
-        c.protocol_diagnostics == {"comfort_bed_capability_replies": {}} and not c._receive.buffer
+        c.protocol_diagnostics == {"comfort_bed_capability_replies": {}} and not c._receive.pending
     )
 
 
@@ -582,17 +582,27 @@ async def test_capability_replies_are_in_support_diagnostics_without_feature_pro
     assert await coordinator.async_connect()
     controller = coordinator.controller
     char, callback = client.start_notify.await_args.args
-    callback(char, bytearray.fromhex("6e090100786e0e00037f"))
+    callback(char, bytearray.fromhex("6e200906"))
+    callback(char, bytearray.fromhex("01020001a16e20090603020041e36e090100786e0e00037f"))
     detail = controller.protocol_diagnostics
     assert detail["comfort_bed_capability_replies"] == {
         "clock_feature": True,
         "light_feature": True,
     }
+    assert detail["comfort_bed_reported_settings"] == {
+        "anti_snore_enabled": True,
+        "sleep_name_present": True,
+    }
     detail["comfort_bed_capability_replies"].clear()
+    detail["comfort_bed_reported_settings"].clear()
     report = await async_get_config_entry_diagnostics(hass, coordinator.entry)
     assert report["controller"]["protocol_state"]["comfort_bed_capability_replies"] == {
         "clock_feature": True,
         "light_feature": True,
+    }
+    assert report["controller"]["protocol_state"]["comfort_bed_reported_settings"] == {
+        "anti_snore_enabled": True,
+        "sleep_name_present": True,
     }
     assert not any(
         entity.unique_id.endswith("comfort_bed_features")
@@ -600,8 +610,20 @@ async def test_capability_replies_are_in_support_diagnostics_without_feature_pro
     )
     assert not controller.supports_clock_alarm and not controller.supports_clock_sync
     assert not controller.supports_lights and not controller.supports_light_color_control
+
+    callback(char, bytearray.fromhex("6e20090601030002a26e2008060102009f"))
+    assert controller.protocol_diagnostics["comfort_bed_reported_settings"] == {
+        "anti_snore_enabled": True,
+        "sleep_name_present": True,
+    }
+    callback(char, bytearray.fromhex("6e20090601030002a36e200806030300a2"))
+    assert controller.protocol_diagnostics["comfort_bed_reported_settings"] == {
+        "anti_snore_enabled": False,
+        "sleep_name_present": False,
+    }
     controller.on_disconnect()
-    assert controller.protocol_diagnostics["comfort_bed_capability_replies"] == {}
+    callback(char, bytearray.fromhex("6e20090601020001a1"))
+    assert controller.protocol_diagnostics == {"comfort_bed_capability_replies": {}}
 
 
 async def test_expired_session_and_local_choices_use_translated_errors(runtime):
