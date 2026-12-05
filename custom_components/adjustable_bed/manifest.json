@@ -2742,6 +2742,10 @@
       "local_name": "M9RN*"
     },
     {
+      "local_name": "MANWAH*",
+      "connectable": true
+    },
+    {
       "local_name": "MAN[wW][aA][hH]*",
       "connectable": true
     },

@@ -220,6 +220,7 @@ from .const import (
     CONF_BED_TYPE,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_PROTOCOL_VARIANT,
+    CONF_SHUS_LIFT_LAYOUT,
     CONNECTION_MODE_ALWAYS,
     CONNECTION_MODE_IDLE,
     CONNECTION_MODE_RELEASE,
@@ -432,7 +433,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, allow_position_estimates=False, connection_timeout=5,
     ),
     BED_TYPE_SHUS: replace(
-        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        _PERCENT_FEEDBACK_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True,
         allow_position_estimates=False, single_command_target=True, queue_conflicting_commands=True,
     ),
     BED_TYPE_RESIDENT: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
@@ -1022,6 +1024,8 @@ def reads_positions(data: Mapping[str, object]) -> bool:
     if isinstance(stored, bool):
         return not stored
     bed_type = data.get(CONF_BED_TYPE)
+    if bed_type == BED_TYPE_SHUS:
+        return data.get(CONF_SHUS_LIFT_LAYOUT) in ("whole", "split")
     variant = data.get(CONF_PROTOCOL_VARIANT)
     return bed_type_has_position_feedback(
         bed_type if isinstance(bed_type, str) else None,

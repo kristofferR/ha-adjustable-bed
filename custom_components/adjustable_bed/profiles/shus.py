@@ -24,6 +24,21 @@ LAYOUTS: Final = {
     Layout.THREE: "THREE (body firmness and traction)",
 }
 
+class LiftLayout(StrEnum):
+    NONE = "none"
+    WHOLE = "whole"
+    SPLIT = "split"
+
+
+LIFT_LAYOUTS: Final = {
+    LiftLayout.NONE: "No lift controls",
+    LiftLayout.WHOLE: "Whole bed",
+    LiftLayout.SPLIT: "Split heads with a shared foot",
+}
+LIFT_LIMITS: Final = {"back": 100, "right_back": 100, "legs": 90}
+LIFT_PRESETS: Final = {"flat": (0, 0), "relax": (50, 45), "tv": (100, 45)}
+LIFT_STEP_MS: Final = 300
+
 MODES: Final = {
     "off": Mode.OFF,
     "anti_snore": Mode.ANTI_SNORE,

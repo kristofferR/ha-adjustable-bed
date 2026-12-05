@@ -26,12 +26,13 @@ from custom_components.adjustable_bed.const import (
     CONF_MOTOR_COUNT,
     CONF_PAIR_ID,
     CONF_PRODUCT_TYPE,
+    CONF_PROTOCOL_VARIANT,
     DOMAIN,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.detection import bed_type_choice, detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import (
     PairedBedCoordinator,
@@ -65,6 +66,8 @@ def test_frozen_edge(row):
     [
         ("MW-ZNC-01", True),
         ("E104-BT01", True),
+        ("MANWAH-01", True),
+        ("manwah-01", False),
         ("012", True),
         ("0120", False),
         ("mw-znc-01", False),
@@ -154,18 +157,21 @@ def make_client(
     return client, writer
 
 
-async def make_controller(hass, client, moving_part=app.STORAGE_PLATFORM, *, address=ADDRESS):
+async def make_controller(
+    hass, client, moving_part=app.STORAGE_PLATFORM, *, address=ADDRESS, variant="auto"
+):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
             CONF_ADDRESS: address,
             CONF_BED_TYPE: BED_TYPE_CHEERS_SMART_BED,
             CONF_PRODUCT_TYPE: moving_part,
+            CONF_PROTOCOL_VARIANT: variant,
         },
     )
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
-    controller = await create_controller(coordinator, BED_TYPE_CHEERS_SMART_BED, "auto", None)
+    controller = await create_controller(coordinator, BED_TYPE_CHEERS_SMART_BED, variant, None)
     assert isinstance(controller, CheersSmartBedController)
     coordinator._controller = controller
     coordinator._client = client
@@ -689,3 +695,91 @@ async def test_registered_sequential_stop_settles_submitted_directional_press(
         finish_press.set()
         await asyncio.gather(*tasks, return_exceptions=True)
         await pair.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    "row",
+    json.loads((Path(__file__).parent / "fixtures/cheers_storage_101_vectors.json").read_text()),
+    ids=lambda row: row["id"],
+)
+def test_frozen_101_write(row):
+    action = row["id"].removeprefix("P1-")
+    if action == "AUTH":
+        frame = codec.initialize()
+    else:
+        name, _, suffix = action.partition("-")
+        frame = codec.output(name.lower(), active=suffix != "RELEASE")
+    assert frame == bytes.fromhex(row["expected_bytes"])
+
+
+async def test_101_setup_selects_storage_platform(hass):
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {"source": SOURCE_USER}
+    flow._async_transport_note = AsyncMock(return_value="")
+    choice = bed_type_choice(BED_TYPE_CHEERS_SMART_BED, app.STORAGE_101)
+    form = await start_new_bed(flow, "typed", choice, address=ADDRESS)
+    assert form["step_id"] == "finish_settings"
+    with patch.object(flow, "_verification_possible", return_value=False):
+        entry = await flow.async_step_finish_settings({})
+    assert entry["type"] is FlowResultType.CREATE_ENTRY, entry
+    assert entry["data"][CONF_PROTOCOL_VARIANT] == app.STORAGE_101
+    assert entry["data"][CONF_PRODUCT_TYPE] == app.STORAGE_PLATFORM
+
+
+async def test_101_initializes_before_immediate_press_and_releases_on_the_same_link(hass):
+    client, writer = make_client(("write", "write-without-response"))
+    coordinator, controller, session = await make_controller(hass, client, variant=app.STORAGE_101)
+    times = []
+
+    async def timestamp(_writer, _frame, *, response):
+        times.append(asyncio.get_running_loop().time())
+
+    client.write_gatt_char.side_effect = timestamp
+    try:
+        with virtual_clock():
+            start = asyncio.get_running_loop().time()
+            await controller.async_on_connect(session)
+            await controller.hold_control("lift_up", 250)
+        assert [t - start for t in times] == pytest.approx([1, 1, 1.35])
+        assert client.write_gatt_char.await_args_list == [
+            call(writer, codec.initialize(), response=False),
+            call(writer, WIRE["raise_press"], response=False),
+            call(writer, WIRE["raise_release"], response=False),
+        ]
+        assert controller.loggable_hex(codec.initialize()) == "**REDACTED**"
+        client.start_notify.assert_not_called()
+        client.read_gatt_char.assert_not_called()
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_101_initializer_failure_or_lost_link_cannot_admit_movement(hass):
+    client, writer = make_client(("write",))
+    coordinator, controller, session = await make_controller(hass, client, variant=app.STORAGE_101)
+    try:
+        client.write_gatt_char.side_effect = BleakError("initialization failed")
+        with virtual_clock(), pytest.raises(BleakError):
+            await controller.async_on_connect(session)
+        with pytest.raises(BedNotConnectedError):
+            await controller.hold_control("lift_down", 250)
+        client.write_gatt_char.assert_awaited_once_with(writer, codec.initialize(), response=True)
+
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = None
+        old_session = asyncio.Event()
+
+        async def replace_link():
+            await asyncio.sleep(0.5)
+            coordinator._client, _writer = make_client()
+            old_session.set()
+
+        with virtual_clock():
+            task = asyncio.create_task(replace_link())
+            with pytest.raises(ConnectionError):
+                await controller.async_on_connect(session)
+            await task
+        assert old_session.is_set()
+        client.write_gatt_char.assert_not_awaited()
+        coordinator.client.write_gatt_char.assert_not_awaited()
+    finally:
+        await coordinator.async_shutdown()

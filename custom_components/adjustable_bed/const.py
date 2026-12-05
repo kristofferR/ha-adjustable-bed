@@ -200,6 +200,7 @@ JIECANG_APP_TRANSPORTS: Final = {
 }
 
 CONF_MALOUF_LAYOUT: Final = "malouf_layout"
+CONF_SHUS_LIFT_LAYOUT: Final = "shus_lift_layout"
 CONF_MALOUF_MEMORY_SLOTS: Final = "malouf_memory_slots"
 CONF_MALOUF_APP_PROFILE: Final = "malouf_app_profile"
 CONF_MALOUF_APP_MODEL: Final = "malouf_app_model"
