@@ -3672,7 +3672,11 @@ def _jd_jingzao_seed(
     address = data.get(CONF_ADDRESS)
     if not isinstance(address, str):
         return seeded
-    if discovered is None or discovered.address.casefold() != address.casefold():
+    if (
+        discovered is None
+        or discovered.address.casefold() != address.casefold()
+        or not has_fresh_advertisement_timestamp(discovered)
+    ):
         discovered = bluetooth.async_last_service_info(hass, address, connectable=True)
     name = seeded.get(CONF_BLE_DEVICE_NAME)
     if (

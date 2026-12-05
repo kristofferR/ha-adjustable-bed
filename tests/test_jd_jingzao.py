@@ -35,6 +35,7 @@ from custom_components.adjustable_bed.pairing import (
     supports_single_address_pairing,
 )
 from custom_components.adjustable_bed.profile_migration import reconfigure_context
+from custom_components.adjustable_bed.setup_questions import setup_profile_for
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES, massage_intensity
 from tests.form_helpers import answer_app, suggested
 from tests.hold_lease_wire import leased_hold, virtual_clock
@@ -588,6 +589,28 @@ def test_shared_names_leave_the_app_unselected(mock_bluetooth_service_info, name
     assert not supports_single_address_pairing(BED)
     assert per_side_profile(BED, None) is None
     assert {CONFIRM, "product_type"} <= profile_settings(BED)
+
+
+def test_stale_discovery_falls_back_to_current_name(hass, monkeypatch, mock_bluetooth_service_info):
+    discovery = mock_bluetooth_service_info
+    discovery.address = discovery.device.address = ADDRESS
+    discovery.device.name = "KSBT01C000015046"
+    discovery.time = advertisement_time_marker() - 120
+    current = Mock(
+        address=ADDRESS, connectable=True, time=advertisement_time_marker(), rssi=-55,
+        device=SimpleNamespace(address=ADDRESS, name="KSBT03CA0000001"),
+    )
+    lookup = Mock(return_value=current)
+    monkeypatch.setattr(config_flow.bluetooth, "async_last_service_info", lookup)
+    data = {"address": ADDRESS, "bed_type": BED}
+    profile = setup_profile_for(data)
+    assert profile is not None and profile.seed is not None
+
+    seeded = profile.seed(hass, data, discovery)
+
+    lookup.assert_called_once_with(hass, ADDRESS, connectable=True)
+    assert seeded[const.CONF_BLE_DEVICE_NAME] == "KSBT03CA0000001"
+    assert seeded[const.CONF_PRODUCT_TYPE] == "104"
 
 
 @pytest.mark.parametrize("route", ["manual", "discovery", "reconfigure"])
