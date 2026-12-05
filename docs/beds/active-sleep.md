@@ -186,8 +186,9 @@ Fukatto flags. Each manual slider sets one zone from 1 (soft) to 10 (firm),
 preserving the other five zones. A manual change or template recall turns off
 ventilation, as in the app. The bed can report updated firmness for presets 4
 and 5. A recall uses those values on the current connection, and only an
-explicit edit updates the saved template. A fresh mattress reply confirms
-settings. Personalized recommendations require records from the app and remain
+explicit edit updates the saved template. After Reset, the first confirmed
+recall applies the shipped firmness, even if the bed still reports the old
+values. Personalized recommendations require records from the app and remain
 unavailable. Enable **Realtime sensor monitor** to query at the app's 100 ms
 interval while the connection is idle. Other state refreshes once per second.
 The raw graph samples stay in diagnostics. Home Assistant provides its own

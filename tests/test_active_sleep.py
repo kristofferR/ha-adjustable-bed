@@ -569,6 +569,37 @@ async def test_mattress_recall_uses_live_user_template_without_persisting_it(
     assert [frame.hex(" ") for frame in bed.writes] == ["c1 00 c1", fallback, "c1 00 c1"]
 
 
+@pytest.mark.parametrize(("slot", "mode", "recalled_default", "recalled_live"), [
+    (4, 11, "c2 04 24 21 11 8b 59", "c2 04 21 43 65 8b 4a"),
+    (5, 12, "c2 04 15 15 41 8c 0b", "c2 04 21 43 65 8c 4d"),
+])
+async def test_reset_mattress_template_survives_old_reports_until_confirmed_recall(
+    bed, slot, mode, recalled_default, recalled_live,
+):
+    bed.mattress = replace(bed.mattress, mode=mode)
+    ctrl = await bed.connect()
+    await ctrl.press(f"save_mattress_{slot}")
+    bed.writes.clear()
+    await ctrl.press(f"reset_mattress_{slot}")
+    assert not bed.writes
+
+    ctrl.on_disconnect()
+    restored = ActiveSleepController(bed.coordinator, "0123456789ABCDEF")
+    restored.profile = ctrl.profile
+    restored.restore_persisted_app_state(ctrl.persisted_app_state)
+    bed.controller = bed.coordinator.controller = restored
+    bed.session.async_start_notify = restored.start_notify
+    await bed.connect()
+    await restored.press(f"mattress_template_{slot}")
+    assert [frame.hex(" ") for frame in bed.writes] == ["c1 00 c1", recalled_default, "c1 00 c1"]
+    assert "pending_mattress_resets" not in restored.persisted_app_state
+
+    bed.mattress = replace(bed.mattress, zones=(1, 2, 3, 4, 5, 6))
+    bed.writes.clear()
+    await restored.press(f"mattress_template_{slot}")
+    assert [frame.hex(" ") for frame in bed.writes] == ["c1 00 c1", recalled_live, "c1 00 c1"]
+
+
 async def test_setup_side_ownership_secret_redaction_and_real_factory():
     from custom_components.adjustable_bed.app_profiles import per_side_profile
     from custom_components.adjustable_bed.const import CONF_DISABLE_ANGLE_SENSING

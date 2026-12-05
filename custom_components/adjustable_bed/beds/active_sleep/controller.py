@@ -102,6 +102,7 @@ class ActiveSleepController(ProfileExecution, BedController):
         self._bed_templates = list(BED_TEMPLATES)
         self._mattress_templates: list[tuple[tuple[int, ...], int]] = list(MATTRESS_TEMPLATES)
         self._observed_mattress_templates: dict[int, tuple[int, ...]] = {}
+        self._pending_mattress_resets: set[int] = set()
         self._token = token
         self._link: Link | None = None
         self._epoch = object()
@@ -136,10 +137,13 @@ class ActiveSleepController(ProfileExecution, BedController):
 
     @property
     def persisted_app_state(self) -> dict[str, object]:
-        return {
+        state: dict[str, object] = {
             "bed_templates": [list(p) for p in self._bed_templates],
             "mattress_templates": [list(zones) for zones, _ in self._mattress_templates],
         }
+        if self._pending_mattress_resets:
+            state["pending_mattress_resets"] = sorted(self._pending_mattress_resets)
+        return state
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
         beds, mattresses = state.get("bed_templates"), state.get("mattress_templates")
@@ -159,6 +163,13 @@ class ActiveSleepController(ProfileExecution, BedController):
                     and all(type(v) is int and 0 <= v <= 15 for v in row)
                 ):
                     self._mattress_templates[i] = (tuple(row), MATTRESS_TEMPLATES[i][1])
+        self._pending_mattress_resets.clear()
+        pending = state.get("pending_mattress_resets")
+        if isinstance(pending, list):
+            self._pending_mattress_resets.update(
+                slot for slot in pending
+                if type(slot) is int and slot in MATTRESS_TEMPLATE_SLOTS_BY_MODE.values()
+            )
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -764,7 +775,8 @@ class ActiveSleepController(ProfileExecution, BedController):
         elif reply.opcode == 0x41:
             self._mattress = m = codec.Mattress.parse(p)
             slot = MATTRESS_TEMPLATE_SLOTS_BY_MODE.get(m.mode)
-            if self._authenticated and not m.fail and slot is not None:
+            if (self._authenticated and not m.fail and slot is not None
+                    and slot not in self._pending_mattress_resets):
                 self._observed_mattress_templates[slot] = m.zones
             self.forward_controller_state_updates(
                 *(ZONE_KEYS[zone](v) for zone, v in zip(codec.ZONES, m.zones, strict=True)),
@@ -1072,8 +1084,12 @@ class ActiveSleepController(ProfileExecution, BedController):
                         self._mattress.zones,
                         MATTRESS_TEMPLATES[slot][1],
                     )
+                    self._pending_mattress_resets.discard(slot)
                 else:
                     self._mattress_templates[slot] = MATTRESS_TEMPLATES[slot]
+                    if slot in MATTRESS_TEMPLATE_SLOTS_BY_MODE.values():
+                        # The bed still reports its old firmness until the reset is recalled.
+                        self._pending_mattress_resets.add(slot)
                 self._observed_mattress_templates.pop(slot, None)
             self._coordinator.save_app_state()
         elif name.startswith("mattress_template_"):
@@ -1156,6 +1172,9 @@ class ActiveSleepController(ProfileExecution, BedController):
             or self._mattress.encode() != desired.encode()
         ):
             raise invalid("active_sleep_mattress_unconfirmed")
+        if template_slot is not None and template_slot in self._pending_mattress_resets:
+            self._pending_mattress_resets.remove(template_slot)
+            self._coordinator.save_app_state()
 
     async def async_refresh_diagnostics(self) -> None:
         if not self._authenticated or self._poisoned:
