@@ -19,6 +19,7 @@ from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ...codec import sleep_assistant as wire
 from ...command_scheduler import (
     capture_caller_cancellation,
+    command_frames_counted,
     current_command_context,
     note_frame_skipped,
     note_write_not_counted,
@@ -88,6 +89,7 @@ class Softide335Controller(BedController):
         self._notify_token: object | None = None
         self._heat_targets: dict[wire.SoftideHeatZone, int] = {}
         self._heat_durations: dict[wire.SoftideHeatZone, int] = {}
+        self._heat_commanded_power: dict[wire.SoftideHeatZone, bool] = {}
         self._heat_reported: dict[wire.SoftideHeatZone, wire.SoftideHeatStatus] = {}
 
     @property
@@ -201,11 +203,9 @@ class Softide335Controller(BedController):
             self.forward_controller_state_update(_MASSAGE_MODE, None)
         if self._model in app.HEATING_MODELS:
             for state in heat.ZONES.values():
-                self.forward_controller_state_updates(
-                    state.power(None),
-                    state.actual(None),
-                    state.remaining(None),
-                )
+                self.forward_controller_state_updates(state.actual(None), state.remaining(None))
+                if self._variant == "sfd1_p1":
+                    self.forward_controller_state_update(state.power, None)
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -373,6 +373,7 @@ class Softide335Controller(BedController):
         *,
         check_press: Callable[[], None] | None = None,
         on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
         cleanup: bool = False,
     ) -> None:
         response = self._frame_response(link, len(frame))
@@ -426,6 +427,7 @@ class Softide335Controller(BedController):
             write_timeout=None if write_operation is proxy_write else transport.IO_TIMEOUT,
             track_command_write=not cleanup,
             on_submit=submit if write_operation is None else None,
+            on_write=on_write,
             write_operation=write_operation,
         )
 
@@ -722,10 +724,7 @@ class Softide335Controller(BedController):
             await self._write(link, app.PREPARE_PROGRAM, cancel)
             await cancellable(asyncio.sleep(0.3), cancel)
             first = app.MUSIC_PROGRAMS["Entertainment"]
-            await self._write(link, first, cancel)
-            if cancel.is_set():
-                return
-            self._music_massage_active = True
+            await self._write(link, first, cancel, on_write=partial(self._set_music_active, True))
             if frame == first:
                 return
         await self._write(link, frame, cancel)
@@ -733,10 +732,16 @@ class Softide335Controller(BedController):
     async def stop_music_massage(self) -> None:
         if self._model not in app.MUSIC_MODELS:
             raise self.not_supported("music massage")
-        cancel = self._coordinator.cancel_command
-        await self._write(self._connected_link(), app.MUSIC_STOP, cancel)
-        if not cancel.is_set():
-            self._music_massage_active = False
+        await self._write(
+            self._connected_link(),
+            app.MUSIC_STOP,
+            self._coordinator.cancel_command,
+            on_write=partial(self._set_music_active, False),
+        )
+
+    def _set_music_active(self, active: bool) -> None:
+        self._music_massage_active = active
+        self._coordinator.save_app_state(self)
 
     @property
     def persisted_app_state(self) -> Mapping[str, object]:
@@ -745,6 +750,7 @@ class Softide335Controller(BedController):
             "music_massage_active": self._music_massage_active,
             "heat_targets": dict(self._heat_targets),
             "heat_durations": dict(self._heat_durations),
+            "heat_commanded_power": dict(self._heat_commanded_power),
         }
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
@@ -754,6 +760,8 @@ class Softide335Controller(BedController):
         )
         if self._model in app.HEATING_MODELS:
             targets, durations = state.get("heat_targets"), state.get("heat_durations")
+            commanded_power = state.get("heat_commanded_power")
+            self._heat_commanded_power.clear()
             for zone, keys in heat.ZONES.items():
                 target = targets.get(zone) if isinstance(targets, Mapping) else None
                 duration = durations.get(zone) if isinstance(durations, Mapping) else None
@@ -769,6 +777,15 @@ class Softide335Controller(BedController):
                     keys.target(float(self._heat_targets.get(zone, heat.MIN_TEMPERATURE))),
                     keys.duration(self._heat_durations.get(zone, heat.MAX_MINUTES)),
                 )
+                if self._variant == "sfd1_p2":
+                    power = (
+                        commanded_power.get(zone) if isinstance(commanded_power, Mapping) else None
+                    )
+                    if type(power) is bool:
+                        self._heat_commanded_power[zone] = power
+                    self.forward_controller_state_update(
+                        keys.power, self._heat_commanded_power.get(zone)
+                    )
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -929,6 +946,41 @@ class Softide335Controller(BedController):
             raise self.not_supported("heating feedback")
         await self._query_heat(self._connected_link(), self._coordinator.cancel_command)
 
+    async def _set_heat_power(
+        self,
+        link: transport.Link,
+        zone: wire.SoftideHeatZone,
+        power: bool,
+        temperature: int,
+        timer: tuple[int, int],
+        cancel: asyncio.Event,
+        *,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
+        keys = heat.ZONES[zone]
+
+        def remember() -> None:
+            self._heat_reported.pop(zone, None)
+            self._heat_targets[zone] = temperature
+            if self._variant == "sfd1_p2":
+                self._heat_commanded_power[zone] = power
+            self._coordinator.save_app_state(self)
+
+        with self.sent_state(
+            keys.power(power),
+            keys.target(float(temperature)),
+            keys.actual(None),
+            keys.remaining(None if power else 0),
+            is_current=link.is_current,
+        ):
+            await self._write(
+                link,
+                wire.softide_heat_set(zone, power, temperature, *timer, 0),
+                cancel,
+                on_submit=on_submit,
+                on_write=remember,
+            )
+
     async def set_heat(
         self,
         zone: wire.SoftideHeatZone,
@@ -954,7 +1006,11 @@ class Softide335Controller(BedController):
         link = self._connected_link()
         cancel = self._coordinator.cancel_command
         keys = heat.ZONES[zone]
-        current_power = self._coordinator.controller_state.get(keys.power) is True
+        current_power = (
+            self._heat_commanded_power.get(zone) is True
+            if self._variant == "sfd1_p2"
+            else self._coordinator.controller_state.get(keys.power) is True
+        )
         temperature = (
             int(target)
             if target is not None
@@ -981,17 +1037,12 @@ class Softide335Controller(BedController):
             else duration
         )
         hours, minute = divmod(time_to_send, 60)
-        updates = []
-        if power is not None:
-            updates.append(keys.power(power))
-            if not power:
-                updates.extend((keys.actual(None), keys.remaining(0)))
         if target is not None:
-            updates.append(keys.target(float(temperature)))
-        if minutes is not None:
-            updates.append(keys.duration(duration))
-        with self.sent_state(*updates, is_current=link.is_current):
-            if target is not None:
+
+            def remember_target() -> None:
+                self._heat_targets[zone] = temperature
+
+            with self.sent_state(keys.target(float(temperature)), is_current=link.is_current):
                 await self._write(
                     link,
                     wire.softide_heat_set(
@@ -1003,10 +1054,14 @@ class Softide335Controller(BedController):
                         1,
                     ),
                     cancel,
+                    on_write=remember_target,
                 )
-                if not cancel.is_set():
-                    self._heat_targets[zone] = temperature
-            if minutes is not None:
+        if minutes is not None:
+
+            def remember_duration() -> None:
+                self._heat_durations[zone] = duration
+
+            with self.sent_state(keys.duration(duration), is_current=link.is_current):
                 await self._write(
                     link,
                     wire.softide_heat_set(
@@ -1018,24 +1073,10 @@ class Softide335Controller(BedController):
                         2,
                     ),
                     cancel,
+                    on_write=remember_duration,
                 )
-                if not cancel.is_set():
-                    self._heat_durations[zone] = duration
-            if power is not None:
-                await self._write(
-                    link,
-                    wire.softide_heat_set(
-                        zone,
-                        power,
-                        temperature,
-                        hours,
-                        minute,
-                        0,
-                    ),
-                    cancel,
-                )
-                if not cancel.is_set():
-                    self._heat_reported.pop(zone, None)
+        if power is not None:
+            await self._set_heat_power(link, zone, power, temperature, (hours, minute), cancel)
 
     async def _program_ticks(
         self,
@@ -1069,9 +1110,23 @@ class Softide335Controller(BedController):
             self._program_ticks(link, cancel, period, steps), cancel, preserve_error=True
         )
 
-    @staticmethod
-    def _waist_care_heat(enabled: bool) -> bytes:
-        return wire.softide_heat_set("waist", enabled, 36, dt_util.now().hour, 15, 0)
+    async def _set_waist_care_heat(
+        self,
+        link: transport.Link,
+        enabled: bool,
+        cancel: asyncio.Event,
+        *,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
+        await self._set_heat_power(
+            link,
+            "waist",
+            enabled,
+            36,
+            (dt_util.now().hour, 15),
+            cancel,
+            on_submit=on_submit,
+        )
 
     async def start_waist_care(self) -> None:
         if self._model not in app.WAIST_CARE_MODELS:
@@ -1089,14 +1144,14 @@ class Softide335Controller(BedController):
         async def clear_heat() -> None:
             nonlocal heat_submitted
             if heat_submitted:
-                await self._write(link, self._waist_care_heat(False), asyncio.Event(), cleanup=True)
+                # This power setting still takes effect after the program is cancelled.
+                with command_frames_counted():
+                    await self._set_waist_care_heat(link, False, asyncio.Event())
                 heat_submitted = False
 
         async def run() -> None:
             if self._model in app.HEATING_MODELS:
-                await self._write(
-                    link, self._waist_care_heat(True), cancel, on_submit=mark_heat_submitted
-                )
+                await self._set_waist_care_heat(link, True, cancel, on_submit=mark_heat_submitted)
                 await asyncio.sleep(1)
             steps = (
                 (tick, app.PREPARE_PROGRAM if tick == 1 else app.WAIST_CARE_MOVE)
@@ -1119,12 +1174,12 @@ class Softide335Controller(BedController):
         with_heat = self._model in app.HEATING_MODELS
         if with_heat:
             await cancellable(asyncio.sleep(1), cancel)
-            await self._write(link, self._waist_care_heat(False), cancel)
+            await self._set_waist_care_heat(link, False, cancel)
         await cancellable(asyncio.sleep(1 if with_heat else 2), cancel)
         await self._write(link, app.PRESETS["Flat"], cancel)
         if with_heat:
             await cancellable(asyncio.sleep(1), cancel)
-            await self._write(link, self._waist_care_heat(False), cancel)
+            await self._set_waist_care_heat(link, False, cancel)
 
 
 async def _tap(control: str, controller: BedController) -> None:

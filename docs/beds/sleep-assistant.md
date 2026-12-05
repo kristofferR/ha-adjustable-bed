@@ -739,9 +739,10 @@ massage styles work without audio playback.
 
 Models 64 and 67 offer waist and foot heating, each with a 25–45 °C setpoint
 and a 30–480 minute timer. The standard Bluetooth route reports actual
-temperature, power, and remaining time. The 14S/20S route uses commanded
-settings. Each heating frame needs one 27-byte GATT write. A connection
-that cannot send it leaves the other controls available.
+temperature, power, and remaining time. The 14S/20S route keeps the last
+commanded heating power across Bluetooth reconnections. Each heating frame
+needs one 27-byte GATT write. Other controls remain available on connections
+that cannot send it.
 
 Waist care runs on models 64–67, 207–208, and 411–412. The completed
 15-minute routine returns the bed to flat. **End waist care and flatten**

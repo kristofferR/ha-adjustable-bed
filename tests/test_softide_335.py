@@ -436,6 +436,49 @@ async def test_frequency_program_restores_before_head_massage(hass, mock_bleak_c
         await coordinator.async_shutdown()
 
 
+async def test_cancel_during_delivered_music_start_uses_music_stop(
+    hass, mock_bleak_client, advertise,
+):
+    client = mock_bleak_client
+    route = "sfd1_p2"
+    client.services = gatt(route)
+    advertise(client, NAMES[route])
+    coordinator, control, session = await connected(hass, client, model="67", variant=route)
+    await control.async_on_connect(session)
+    first = bytes.fromhex("aa0b001000100a040404040000ee070100dfe555")
+    submitted = asyncio.Event()
+    accept = asyncio.Event()
+
+    async def record(_char, frame, **_kwargs):
+        if frame == first:
+            submitted.set()
+            await accept.wait()
+
+    client.write_gatt_char.side_effect = record
+    try:
+        with virtual_clock():
+            program = asyncio.create_task(
+                coordinator.async_execute_controller_command(
+                    lambda ctrl: ctrl.start_music_massage(first),
+                )
+            )
+            await submitted.wait()
+            stop = coordinator.admit_stop_command()
+            accept.set()
+            await stop
+            await asyncio.gather(program, return_exceptions=True)
+            assert control.persisted_app_state["music_massage_active"] is True
+            await coordinator.async_execute_controller_command(lambda ctrl: ctrl.massage_off())
+        assert [frame.hex() for frame in writes(client)] == [
+            "aa07000c00040501680100000090e955",
+            first.hex(),
+            "aa0b001000100a000000000000ee000000f7e555",
+        ]
+        assert control.persisted_app_state["music_massage_active"] is False
+    finally:
+        await coordinator.async_shutdown()
+
+
 async def test_heating_requires_single_frame_and_updates_the_reported_zone(
     hass,
     mock_bleak_client,
@@ -516,6 +559,20 @@ async def test_heat_only_climate_sends_temperature_then_power(
         assert all(call.kwargs == {"response": False}
                    for call in mock_bleak_client.write_gatt_char.await_args_list)
         assert hass.states.get(waist).state == "heat"
+
+        runtime = loaded_runtime(hass, entry.entry_id)
+        assert isinstance(runtime, AdjustableBedCoordinator)
+        settings = runtime.controller.persisted_app_state
+        assert settings["heat_commanded_power"] == {"waist": True}
+        await runtime.async_disconnect()
+        assert runtime.controller_state.get(heat.ZONES["waist"].power) is True
+        mock_bleak_client.write_gatt_char.reset_mock()
+        await hass.services.async_call(
+            "climate", "set_temperature", {"entity_id": waist, "temperature": 33}, blocking=True,
+        )
+        frame, = writes(mock_bleak_client)
+        assert (frame[14], frame[16], frame[22]) == (4, 33, 1)
+        assert hass.states.get(waist).state == "heat"
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
 
@@ -561,16 +618,18 @@ async def test_yoga_uses_the_proven_mask_and_cadence(
         await coordinator.async_shutdown()
 
 
+@pytest.mark.parametrize("route", ["sfd1_p1", "sfd1_p2"])
 async def test_cancel_waist_care_turns_heat_off_on_the_original_link(
     hass,
     mock_bleak_client,
     advertise,
     monkeypatch,
+    route,
 ):
     client = mock_bleak_client
-    client.services = gatt("sfd1_p1")
-    advertise(client, NAMES["sfd1_p1"])
-    coordinator, control, session = await connected(hass, client, model="64")
+    client.services = gatt(route)
+    advertise(client, NAMES[route])
+    coordinator, control, session = await connected(hass, client, model="64", variant=route)
     await control.async_on_connect(session)
     monkeypatch.setattr(
         "custom_components.adjustable_bed.beds.sleep_assistant.softide_335.dt_util",
@@ -585,11 +644,15 @@ async def test_cancel_waist_care_turns_heat_off_on_the_original_link(
                     moved.set()
 
             client.write_gatt_char.side_effect = record
-            program = asyncio.create_task(control.start_waist_care())
+            program = asyncio.create_task(
+                coordinator.async_execute_controller_command(lambda ctrl: ctrl.start_waist_care())
+            )
             await moved.wait()
-            coordinator.cancel_command.set()
-            with pytest.raises(asyncio.CancelledError):
-                await program
+            assert coordinator.controller_state.get(heat.ZONES["waist"].power) is True
+            assert coordinator.controller_state.get(heat.ZONES["waist"].target) == 36
+            await coordinator.async_stop_command()
+            await asyncio.gather(program, return_exceptions=True)
+            assert coordinator.controller_state.get(heat.ZONES["waist"].power) is False
         assert [frame.hex() for frame in writes(client)] == [
             "aa0700170008100100000000cc0004002400000f00000000ebda55",
             "aa03000a00040140000000baf355",
