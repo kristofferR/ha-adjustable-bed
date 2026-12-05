@@ -335,6 +335,52 @@ async def test_reconnect_cannot_receive_end_or_old_notifications(create):
     assert writes(coordinator) == ["31"]
 
 
+@pytest.mark.parametrize("route", ["w1", "n1"])
+async def test_shared_receive_reports_are_link_local_diagnostics(create, route):
+    coordinator, controller = await create("HARN", route)
+    coordinator.client.write_gatt_char.reset_mock()
+    sender, callback = coordinator.client.start_notify.await_args.args
+    notify(coordinator, "6e200a0103")
+    assert controller.protocol_diagnostics == {}
+    notify(coordinator, "0201001ebd" "6e200903010200019e")
+    notify(coordinator, "6e23018416" "6e90c101c0")
+    observed = {
+        "reports": {
+            "motor_angle": {"position": 1, "angle": 30},
+            "white_light": {"power": True},
+            "lock": {"locked": True},
+            "check_capability": {"available": True},
+        }
+    }
+    assert controller.protocol_diagnostics == observed
+    assert not controller.supports_lights
+    assert writes(coordinator) == []
+    notify(coordinator, "6e200903010200009e")  # Invalid sum8.
+    notify(coordinator, codec.record_20_len(3, 1, 2, (0,)).hex())  # Missing power byte.
+    notify(coordinator, codec.record_20_len(6, 3, 2, (*b"band-name",)).hex())
+    notify(coordinator, "6e16010186")
+    notify(coordinator, codec.record_20_len(9, 3, 2, (0, 1)).hex())
+    assert controller.protocol_diagnostics == observed
+    controller.on_disconnect()
+    await controller.start_notify()
+    callback(sender, bytearray.fromhex("6e200903010200019e"))
+    assert controller.protocol_diagnostics == {}
+
+
+async def test_legacy_reports_use_jerome_massage_and_check_bit_order(create):
+    coordinator, controller = await create("JERN", "n1")
+    notify(coordinator, codec.frame(0x6E, 0x90, 0xA2, 0x9C).hex())
+    notify(coordinator, codec.frame(0x6E, 0x90, 0xC2, 0x20).hex())
+    notify(coordinator, codec.frame(0x6E, 0x90, 0xC3, 0x21).hex())
+    assert controller.protocol_diagnostics == {
+        "reports": {
+            "massage_status": {"mode": 1, "massage1": 2, "massage2": 3, "massage3": 4},
+            "check_status": {"status": "stop"},
+            "check_result": {"type": "motor", "number": 2, "status": "normal"},
+        }
+    }
+
+
 async def test_alarm_reply_stream_and_record_toggle_preserve_opaque_byte(create):
     coordinator, controller = await create("JERN", "n1")
     coordinator.client.write_gatt_char.reset_mock()
