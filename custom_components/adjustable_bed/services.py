@@ -44,6 +44,7 @@ from homeassistant.helpers.service import (
 from homeassistant.util import dt as dt_util
 
 from .alarm import (
+    ALARM_LIGHT_EFFECTS,
     ALARM_SOUNDS,
     ALARM_WRITE_ADMISSION,
     MASSAGE_ZONES,
@@ -2822,6 +2823,12 @@ def _check_alarm(
         raise invalid("alarm_mattress_side_not_supported", device_name=device_name, mattress_side=str(alarm.mattress_side))
     if "sound" in given and alarm.sound not in capability.sounds:
         raise invalid("alarm_sound_not_supported", device_name=device_name, sound=alarm.sound)
+    for name, value, choices in (
+        ("light_effect", alarm.light_effect, capability.light_effects),
+        ("light_duration", alarm.light_duration, capability.light_durations),
+    ):
+        if name in given and value not in choices:
+            raise invalid("alarm_option_not_supported", device_name=device_name, option=name)
     resolved = _with_bed_defaults(alarm, capability, given)
     if (
         resolved.enabled
@@ -3624,6 +3631,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.keeson.betterliving2_services import (
         register_services as register_betterliving2_services,
     )
+    from .beds.keeson.ergosportive_services import (
+        register_services as register_ergosportive_services,
+    )
     from .beds.keeson.sleep_assist_pro_services import (
         register_services as register_sleep_assist_pro_services,
     )
@@ -3760,6 +3770,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_betterliving2_services,
         register_agingplace_services,
         register_sleep_assist_pro_services,
+        register_ergosportive_services,
         register_askona_services,
         register_onlysnore_services,
         register_taly_services,
@@ -3955,6 +3966,8 @@ async def async_register_services(hass: HomeAssistant) -> None:
                 vol.Optional("mattress_side"): vol.In(MATTRESS_SIDES),
                 vol.Optional(ATTR_SOUND): vol.In(ALARM_SOUNDS),
                 vol.Optional("light"): cv.boolean,
+                vol.Optional("light_effect"): vol.In(ALARM_LIGHT_EFFECTS),
+                vol.Optional("light_duration"): vol.All(_whole_number, vol.Range(min=1, max=60)),
                 vol.Optional("confirm_custom_position"): cv.boolean,
                 vol.Optional("gentle_wake"): cv.boolean,
                 **SIDE_FIELD,

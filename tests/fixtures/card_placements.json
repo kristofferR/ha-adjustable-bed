@@ -122,7 +122,22 @@
  "binary_sensor:ergomotion4_light": {
   "card_section": "hidden"
  },
+ "binary_sensor:ergosportive_foot_massage_connected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:ergosportive_foot_motor_connected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:ergosportive_head_massage_connected": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:ergosportive_head_motor_connected": {
+  "card_section": "hidden"
+ },
  "binary_sensor:ergosportive_lamp": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:ergosportive_storage": {
   "card_section": "hidden"
  },
  "binary_sensor:falcon_alarm_enabled": {
@@ -1670,6 +1685,9 @@
   "card_motor": "ergobq_motor_4"
  },
  "button:ergoguest_anti_snore_query": {
+  "card_section": "hidden"
+ },
+ "button:ergosportive_diagnosis": {
   "card_section": "hidden"
  },
  "button:ergosportive_refresh_report": {
@@ -7039,6 +7057,12 @@
   "card_section": "hidden"
  },
  "sensor:ergoguest_anti_snore_sensitivity": {
+  "card_section": "hidden"
+ },
+ "sensor:ergosportive_anti_snore_angle": {
+  "card_section": "hidden"
+ },
+ "sensor:ergosportive_anti_snore_level": {
   "card_section": "hidden"
  },
  "sensor:ergosportive_twitch": {

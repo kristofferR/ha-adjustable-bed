@@ -142,6 +142,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`richmat_legacy`](#richmat_legacy) | Richmat legacy: run control | Run a control from the selected app and name prefix, as a press or a save. |
 | [`enso2_light_color`](#enso-2-accessories) | Set bed light color | Sends one RGB update after the receiver reports a color light. |
 | [`enso2_aroma_schedule`](#enso-2-accessories) | Set aroma schedule | Saves startup and pause times after the receiver reports an aroma accessory. |
+| [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
@@ -1200,6 +1201,33 @@ data:
   position: true
   scene: tv
 ```
+
+## ErgoSportive
+
+Use `set_alarm` with a slot from 1 to 5. Older ErgoSportive firmware accepts
+`zero_g` and `massage`. Firmware with MCU above 2.00 and Bluetooth 2.17 or
+later adds `backrest` and the `turn_on` and `turn_off` light effects.
+With MCU 2.05 and Bluetooth 2.18 or later, use `fade_on` or `fade_off`.
+`light_duration` accepts 1–60 minutes and defaults to 15. These receivers also
+accept `wake_action: none` with a light effect.
+
+Use `ergosportive_settings` with the bed's `device_id` and an operation.
+
+| Operation | Fields |
+|---|---|
+| `timed_flat` | `minutes` of 20, 40, 60, 80, 100, 120, or 240. Zero cancels the Flat timer. |
+| `storage` | `enabled`, optional `storage_side` (left, right, or both). Split writes use the receiver's current reported storage settings. |
+| `refresh_anti_snore` | Optional `bed_layout` (single or double), used for decoding the head angle. |
+| `anti_snore` | `level` (off, low, medium, or high). Active levels need the bed's `intensity`, `samples`, `period`, and `movement` values. Optional `head_angle` is a whole degree from 5 to 30. |
+| `anti_snore_schedule` | Sets the app's fixed 06:00 to 21:00 time limit. |
+| `calibrate_motion` | `lift_time`, `lift_speed`, `down_time`, and `down_speed` from the bed model. |
+| `calibrate_magnitude` | `magnitude`, two hexadecimal digits from the saved sensor calibration. |
+| `calibrate_leave_bed` | `queen_parameters` and `king_parameters`, each 16 hexadecimal digits from the saved leave-bed calibration. |
+
+Calibration and turning off storage require `confirmed: true`. A head angle uses the
+selected `bed_layout` (single by default) to choose the lift time. Provide
+the model's `lift_speed`, `down_time`, and `down_speed` when they differ
+from the app's defaults of 50, 1800, and 50.
 
 ## Flexx Motion
 

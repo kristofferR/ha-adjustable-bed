@@ -270,8 +270,8 @@ Based on Sleep Assist 2.5.5 (`com.keeson.sleepassistant`).
 
 ### ErgoSportive subset
 
-**Status:** Not yet tested. Select only controls and a release mode you can identify
-for your receiver. Automatic model and firmware selection is unavailable.
+**Status:** Not yet tested. Select the controls and release mode that match
+your receiver. Reported firmware determines the alarm format.
 
 #### Setup
 
@@ -355,6 +355,12 @@ no bed-network provisioning.
 | Hardware221 secondary release | `AA 07 00 0C 00 04 05 01 00 00 00 00 00 F9 E9 55` |
 | Lamp brightness 1 | `AA 01 00 09 00 21 00 00 02 00 01 D1 55` |
 | Lamp brightness 13 | `AA 01 00 09 00 21 00 00 02 00 0D C5 55` |
+| Alarm with zero gravity, slot 1, Monday 07:30 | `7B0701071E0010020144` (ASCII) |
+| Alarm with raised head and light on, Monday 07:30 | `7B0901071E009002116430001E` (ASCII) |
+| Alarm with 20-minute light fade, Monday 07:30 | `7B0901071E00A002110000148E` (ASCII) |
+| Read sleep data storage | `610473653D3F46` (ASCII) |
+| Read anti-snore head angle | `AA 01 00 04 00 06 F4 55` |
+| Run bed self-check | `AA 01 00 08 00 20 00 00 00 80 56 55` |
 <!-- /generated -->
 
 #### Timing and release
@@ -389,8 +395,23 @@ does not carry a live sample. Tagged streams need the matching side at byte 15.
 
 Remote replies update lamp power and the reported massage timer. The bed
 report includes firmware versions, control-box and flash information, and the
-flat timer record from the sixth legacy alarm reply. Those alarm records carry
-no verified slot ID. Disconnecting clears the readings and pending feedback.
+alarm replies in arrival order. The sixth reply is the Flat timer record. The
+other replies carry no verified slot ID. Disconnecting clears the readings
+and pending feedback.
+
+#### Alarm and bed settings
+
+Use **Set alarm** for slots 1–5. The receiver's reported Bluetooth and MCU
+versions determine which wake actions and lighting effects are available.
+The timed **Flat** action uses a separate slot. **Set bed clock** uses Home
+Assistant's local time.
+
+The [ErgoSportive settings action](../SERVICES.md#ergosportive) configures
+sleep data storage, anti-snore sensitivity and head angle, or explicit
+calibration values from the bed model. The diagnostic **Run bed self-check**
+button reports whether the head and foot motors and massage units are connected.
+Enable the button and use [Send confirmed action](../SERVICES.md#press_confirmed)
+to run the check.
 
 #### Analysis provenance
 

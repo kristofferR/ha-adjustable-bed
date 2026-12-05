@@ -399,6 +399,18 @@ set_alarm:
     light:
       selector:
         boolean:
+    light_effect:
+      selector:
+        select:
+          options: [turn_on, turn_off, fade_on, fade_off]
+          translation_key: set_alarm_light_effect
+    light_duration:
+      selector:
+        number:
+          min: 1
+          max: 60
+          mode: box
+          unit_of_measurement: min
     sound:
       selector:
         select:
@@ -6128,6 +6140,102 @@ taly_temperature:
           options: ["0","1","2"]
           mode: dropdown
           translation_key: taly_temperature_duration
+
+ergosportive_settings:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    operation:
+      required: true
+      selector:
+        select:
+          options: [anti_snore, anti_snore_schedule, refresh_anti_snore, calibrate_motion,
+                    calibrate_magnitude, calibrate_leave_bed, storage, timed_flat]
+          translation_key: ergosportive_setting
+    enabled:
+      selector:
+        boolean:
+    confirmed:
+      selector:
+        boolean:
+    minutes:
+      selector:
+        number:
+          min: 0
+          max: 240
+          step: 20
+          mode: box
+          unit_of_measurement: min
+    storage_side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    bed_layout:
+      selector:
+        select:
+          options: [single, double]
+          translation_key: ergosportive_bed_layout
+    level:
+      selector:
+        select:
+          options: [off, low, medium, high]
+          translation_key: ergosportive_anti_snore_level
+    head_angle:
+      selector:
+        number:
+          min: 5
+          max: 30
+          mode: box
+          unit_of_measurement: "°"
+    intensity:
+      selector:
+        number: &ergosportive_byte
+          min: 0
+          max: 255
+          mode: box
+    samples:
+      selector:
+        number: *ergosportive_byte
+    period:
+      selector:
+        number: *ergosportive_byte
+    movement:
+      selector:
+        number: *ergosportive_byte
+    lift_speed:
+      selector:
+        number: *ergosportive_byte
+    down_speed:
+      selector:
+        number: *ergosportive_byte
+    lift_time:
+      selector:
+        number: &ergosportive_word
+          min: 0
+          max: 65535
+          mode: box
+    down_time:
+      selector:
+        number: *ergosportive_word
+    magnitude:
+      selector:
+        text:
+    queen_parameters:
+      selector:
+        text:
+    king_parameters:
+      selector:
+        text:
 
 sleep_assist_pro_timed_flat:
   fields:

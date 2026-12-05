@@ -1,5 +1,6 @@
 """ErgoSportive tables from its explicit subset profile over the AA codec."""
 
+from custom_components.adjustable_bed.codec import ergosportive_settings as settings
 from custom_components.adjustable_bed.codec import sleep_assistant as codec
 from custom_components.adjustable_bed.profiles import ergosportive as app
 
@@ -48,7 +49,22 @@ def commands() -> str:
         (f"Lamp brightness {level}", _hex(codec.light(level, False)))
         for level in (1, app.BRIGHTNESS_MAX)
     ]
+    rows += [
+        ("Alarm with zero gravity, slot 1, Monday 07:30",
+         _ascii(settings.alarm(1, 7, 30, "zero_g", 2, extended=False))),
+        ("Alarm with raised head and light on, Monday 07:30",
+         _ascii(settings.alarm(1, 7, 30, "backrest", 2, extended=True, light=1))),
+        ("Alarm with 20-minute light fade, Monday 07:30",
+         _ascii(settings.alarm(1, 7, 30, "none", 2, extended=True, light=1, duration=20))),
+        ("Read sleep data storage", _ascii(codec.storage_query())),
+        ("Read anti-snore head angle", _hex(settings.ANTI_SNORE_ANGLE_QUERY)),
+        ("Run bed self-check", _hex(settings.DIAGNOSIS)),
+    ]
     return _block(_table(("Action", "Frame"), rows))
+
+
+def _ascii(frame: bytes) -> str:
+    return f"`{frame.decode('ascii')}` (ASCII)"
 
 
 BLOCKS = [(GUIDE, "ergosportive-profiles", profiles), (GUIDE, "ergosportive-commands", commands)]

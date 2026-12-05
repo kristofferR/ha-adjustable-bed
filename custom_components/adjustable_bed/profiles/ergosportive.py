@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from enum import IntEnum
 from typing import Final, Literal
 
 from ..const import CONF_PRODUCT_TYPE, CONF_PROTOCOL_VARIANT
@@ -22,6 +23,35 @@ VARIANTS: Final = {
     "remote": "Remote subset: standard release (not Hardware221)",
     "hardware221": "Remote subset: confirmed Hardware221 release",
 }
+
+
+class AlarmEdition(IntEnum):
+    LEGACY = 0
+    LIGHT = 1
+    FADE = 2
+
+
+def alarm_edition(bt: str, mcu: str) -> AlarmEdition:
+    bluetooth, controller = float(bt), float(mcu)
+    if bluetooth >= 2.18 and controller >= 2.05:
+        return AlarmEdition.FADE
+    if bluetooth >= 2.17 and controller > 2.00:
+        return AlarmEdition.LIGHT
+    return AlarmEdition.LEGACY
+
+
+ALARM_POSITIONS: Final = {
+    AlarmEdition.LEGACY: ("zero_g", "massage"),
+    AlarmEdition.LIGHT: ("zero_g", "massage", "backrest"),
+    AlarmEdition.FADE: ("zero_g", "massage", "backrest", "none"),
+}
+ALARM_LIGHT_EFFECTS: Final = {
+    AlarmEdition.LEGACY: (),
+    AlarmEdition.LIGHT: ("turn_on", "turn_off"),
+    AlarmEdition.FADE: ("fade_on", "fade_off"),
+}
+FLAT_DELAYS: Final = (0, 20, 40, 60, 80, 100, 120, 240)
+ALARM_FADE_DEFAULT: Final = 15
 type SensorSide = Literal["left", "right"] | None
 
 
