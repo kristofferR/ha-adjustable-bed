@@ -23683,7 +23683,9 @@ Choose **FLEXX LINK** under **Set up by app or remote**, then select your bed's
 Bluetooth receiver and the product shown in the app. For QSRN, select
 **Standard** or **Split Head**. Split Head adds a **Bed side** selector on a
 single connection and requires a framed endpoint. Home Assistant checks the
-receiver's GATT roles before finishing setup.
+receiver's GATT roles before finishing setup. To change a QSRN layout, use
+**Reconfigure**. Both layouts store the choice locally and rerun the same
+clock synchronization and menu probes when the receiver reconnects.
 
 Detection is manual. The app's name fragments and GATT services are shared
 across apps and do not identify a product. Bluetooth names can help find the
@@ -23762,11 +23764,12 @@ Enable these optional buttons in the device's entity list.
 | Light color (orange) | QSRN | `6E 0C FF FF 78 6E 0D A5 00 20` |
 | Light timer (five minutes) | QSRN | `6E 0B 01 2C A6` |
 | Light timer (always on) | QSRN | `6E 0B FF FF 77` |
-| Clock epoch and timezone | RFRN | `6E 20 0C 08 02 01 65 92 00 80 01 1D` |
-| Clock local calendar | RFRN | `6E 20 0D 08 03 01 36 01 01 01 00 00 E0` |
-| Read alarms | RFRN | `6E 20 08 05 01 00 00 9C` |
-| Set slot 3 | RFRN | `6E 20 0D 05 01 01 03 00 07 1E 45 83 92` |
-| Delete slot 3 | RFRN | `6E 20 08 05 02 01 03 A1` |
+| Clock epoch and timezone | S5RN, QSRN | `6E 20 0C 08 02 01 65 92 00 80 01 1D` |
+| Clock local calendar | S5RN, QSRN | `6E 20 0D 08 03 01 36 01 01 01 00 00 E0` |
+| Countdown low byte | RFRN | `6E 05 86 00 F9` |
+| Countdown high byte and return position | RFRN | `6E 06 01 45 BA` |
+| Read repeat alarms | S5RN, QSRN | `6E 20 08 05 01 00 00 9C` |
+| Delete repeat alarm 3 | S5RN, QSRN | `6E 20 08 05 02 01 03 A1` |
 
 | Session action | Nordic | Framed left | Framed right |
 |---|---|---|---|
@@ -23810,14 +23813,22 @@ side attribution, and position targets remain unverified.
 
 #### Services
 
-On RFRN, **Set alarm** creates or replaces an explicitly selected slot from 1
-through 7 after the clock support response. The available wake positions are
-anti-snore, zero gravity and memory 1. Disabling or deleting an alarm requires
-a live report for that slot. Use **Refresh alarms** to request the stored list.
-RFRN uses the shared clock sync action.
+RFRN uses the shared **Set alarm** action for one countdown alarm. After the
+bed reports clock support, choose anti-snore, zero gravity or memory 1.
+Set the alarm to Off to cancel it.
+
+S5RN and QSRN read repeat alarms after the clock support reply. Use **Refresh
+alarms** to clear the displayed list and request it again. The **Alarm
+response** sensor updates as each row arrives. An empty list can be shown
+before any replies arrive, since the protocol has no completion marker.
+Use `adjustable_bed.dreamsense_delete_alarm` with a reported ID to delete a
+row. The app's repeat-alarm editor has no wake actions for these products.
+S5RN and QSRN use the shared clock sync action.
 
 Use the shared `adjustable_bed.dreamsense_light` action for QSRN RGB color and
-timer settings. All products use the shared memory and held-control actions.
+timer settings. The controls display values sent from Home Assistant.
+Extended color and timer reports are recorded in diagnostics. All products
+use the shared memory and held-control actions.
 
 #### Evidence
 

@@ -3,7 +3,7 @@
 from dataclasses import replace
 from typing import Final
 
-from ..codec.richmat import TransportKey, record_20_len
+from ..codec.richmat import TransportKey
 from .dreamsense import Action, DreamSenseProfile
 
 TRANSPORTS: Final[tuple[TransportKey, ...]] = ("n1", "w1", "w2", "w3", "w4", "w5")
@@ -69,6 +69,7 @@ def _profile(
     controls: tuple[Action, ...],
     *,
     alarm: dict[str, int] | None = None,
+    repeat: bool = False,
     light: bool = False,
 ) -> DreamSenseProfile:
     return DreamSenseProfile(
@@ -77,8 +78,8 @@ def _profile(
         normal=True,
         controls=controls + _MASSAGE,
         alarm=alarm or {},
-        clock=alarm is not None,
-        repeat=alarm is not None,
+        clock=alarm is not None or repeat,
+        repeat=repeat,
         light=light,
         vibration=False,
         side=False,
@@ -89,6 +90,7 @@ def _profile(
 _QSRN = _profile(
     "QSRN",
     _HEAD_FOOT + _LUMBAR + _BED_CONTROLS + (_tap("LightBoard", 0x50),) + _PRESETS,
+    repeat=True,
     light=True,
 )
 PROFILES: Final = {
@@ -104,6 +106,7 @@ PROFILES: Final = {
         + _BED_CONTROLS
         + (_tap("LoungePosition", 0x59, 0x65), _tap("TVPosition", 0x58, 0x64))
         + _PRESETS,
+        repeat=True,
     ),
     "QSRN": _QSRN,
     "QSRN-SH": replace(_QSRN, product="QSRN-SH", side=True),
@@ -115,8 +118,3 @@ CHOICES: Final = {
     "QSRN-SH": "QSRN (Split Head)",
 }
 MUSIC_VARIANTS: Final = frozenset(("QSRN", "QSRN-SH"))
-
-
-def repeat_alarm(slot: int, hour: int, minute: int, mode: int, repeat: int) -> bytes:
-    """Program a repeat record with Link's weekday and enable bits last."""
-    return record_20_len(5, 1, 1, (slot, 0, hour, minute, mode, repeat))

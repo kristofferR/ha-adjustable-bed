@@ -859,6 +859,15 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         for name, request in (("repeat_alarm:add", add), ("repeat_alarm:edit", edit)):
             plan.append(Command(name, lambda c, r=request: save_motionflex_alarm(c, r), True))
         plan.append(Command("repeat_alarm:delete", _method("delete_repeat_alarm", 3), True))
+    if controller._coordinator.bed_type == "flexx_link" and controller.alarm_capability:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, hour=7, minute=30, wake_action="zero_g",
+                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     for name in sorted(LATE_ACTIONS):
         if _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
@@ -4790,6 +4799,10 @@ def build_scenarios() -> list[Scenario]:
                 protocol_variant=product,
                 entry_data={**link_default.entry_data, const.CONF_PROTOCOL_VARIANT: product},
                 layout_id="dreamsense" if route == 0 else "dreamsense:gatt:1",
+                replies={
+                    **link_default.replies,
+                    **({"write:6e2008050100009c": "6e200d0501020300071e451121"} if profile.repeat else {}),
+                },
             ))
 
     # Dream Sense: each saved BED product plus all six accepted GATT routes.
