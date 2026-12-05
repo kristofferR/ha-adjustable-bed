@@ -116,6 +116,7 @@ from .const import (
     REMACRO_VARIANT_THE_BRICK,
     RETIRED_BED_TYPES,
     RICHMAT_MH_BED_TYPES,
+    SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     VARIANT_AUTO,
@@ -194,6 +195,7 @@ _V5_ROUTE_APPS: Final[tuple[_RouteApps, ...]] = (
             bed_type_choice(BED_TYPE_SOLACE, SOLACE_VARIANT_WOOSA),
             # Sophie shares the same frame and names.
             bed_type_choice(BED_TYPE_SOLACE, SOLACE_VARIANT_SOPHIE),
+            bed_type_choice(BED_TYPE_SOLACE, SOLACE_VARIANT_SLEEP_SOPHIE),
         ),
     ),
     # ORE apps on the same Keeson frame as the ORE apps v4.3 already offered

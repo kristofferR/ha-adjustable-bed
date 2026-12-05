@@ -169,6 +169,14 @@ handlers of one connection, the capability pages and the release and query
 timing. It is a bed type of its own beside the Okin receiver route, whose
 frames are unchanged. See [SmartBed](../beds/smartbed.md).
 
+## Sleep Sophie 4.0
+
+Sleep Sophie uses the shared FFFF codec. Its motor, preset, comfort and query
+frames round-trip through the CRC encoder. Its diagnostic background tap uses
+a frozen trailer also present in BedSense. The Sleep Sophie profile selects
+its ordered startup queries from the raw Bluetooth name. A controller-local
+reply dispatcher keeps the saved-position query context separate per link.
+
 ## Linak two-byte control words
 
 Vindö 1.0.18 shares the Linak opcode-plus-zero framing and the four

@@ -98,6 +98,10 @@ def _census(key: str) -> set[str]:
         )
 
         frames = _solace_census(profiles.SOLACE_PROFILES[key]) | {SYNC_OFF, SYNC_ON, SYNC_QUERY}
+    elif key == "sleep_sophie":
+        from custom_components.adjustable_bed.profiles.sleep_sophie import FRAMES
+
+        frames = FRAMES
     elif key == "bedsense":
         frames = {action.frame for action in profiles.BEDSENSE.actions.values()}
     elif key == "motion_bed":
@@ -139,7 +143,7 @@ def test_anomalies_are_frozen_verbatim_frames(profile: str, literal: str) -> Non
 def test_profile_sends_only_frozen_frames(key: str) -> None:
     census = _census(key)
     assert census <= FROZEN_FRAMES[key]
-    if key in ("legacy_s4_y", "unverified", "bedsense", "electrobed"):
+    if key in ("legacy_s4_y", "unverified", "bedsense", "electrobed", "sleep_sophie"):
         assert census == FROZEN_FRAMES[key]
 
 

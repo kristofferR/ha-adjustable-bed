@@ -180,6 +180,7 @@ from .const import (
     RICHMAT_MH_BED_TYPES,
     RICHMAT_REMOTE_AUTO,
     SIDE_BOTH,
+    SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_WOOSA,
     STARCODE_GROUP_BED_TYPES,
     get_motor_pulse_defaults,
@@ -709,6 +710,12 @@ class AdjustableBedCoordinator(
 
     def _record_observed_ble_device_name(self, device_name: str) -> None:
         """Remember the advertising name used by protocol capability routing."""
+        if (
+            self._bed_type == BED_TYPE_SOLACE
+            and self._protocol_variant == SOLACE_VARIANT_SLEEP_SOPHIE
+            and is_mac_like_name(device_name)
+        ):
+            return
         self._ble_device_name = device_name
         self._observed_ble_device_name = device_name
         if (
