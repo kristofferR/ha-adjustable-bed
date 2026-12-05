@@ -114,6 +114,7 @@ class Bed:
         self.position = codec.Position((10, 5, 40, 0), 0, False, 0)
         self.mattress = codec.Mattress((1, 2, 3, 4, 5, 6), 1, 0, False, 3, 0, 0, 0)
         self.model = 3
+        self.height_lock_supported = True
         self.has_bed = True
         self.has_mattress = True
         self.mattress_write_failure = 0
@@ -152,7 +153,7 @@ class Bed:
         elif raw[0] == 0x84:
             payload = bytes((self.auth,))
         elif raw[0] == 0xB1:
-            payload = bytes((0, 70, 0, 30, 20, 50, 0, 10, 31))
+            payload = bytes((0, 70, 0, 30, 20, 50, 0, 10, 31 if self.height_lock_supported else 27))
         elif raw[0] == 0xB3:
             self.position = replace(self.position, locks=raw[2], fast=raw[4] == 1)
         elif raw[0] == 0xB2:
@@ -215,6 +216,22 @@ async def test_rejected_auth_never_queries_controls(bed):
         await bed.connect()
     assert not bed.controller._authenticated
     assert [raw[0] for raw in bed.writes] == [0x81, 0x82, 0x84]
+
+
+@pytest.mark.parametrize(("token", "frame"), [
+    ("abc", "84 10 61 62 63 f4"),
+    ("é", "84 10 c3 a9 fe"),
+])
+async def test_existing_id_uses_utf8_bytes_with_the_app_fixed_length(bed, token, frame):
+    bed.controller._token = token
+    bed.coordinator.entry.data["active_sleep_auth_id"] = token
+    await bed.controller.async_on_connect(bed.session)
+    assert bed.writes[2] == bytes.fromhex(frame)
+    assert bed.controller._authenticated
+    assert bed.controller._format_command_trace_payload(bed.writes[2]) == {
+        "redacted": True,
+        "length": len(bed.writes[2]),
+    }
 
 
 async def test_movement_uses_real_writer_and_same_link_stop(bed, monkeypatch):
@@ -414,7 +431,26 @@ async def test_live_model_presence_locks_and_ranges_gate_native_entities(bed):
         ctrl.validate_hold_control("head_up", 1)
 
 
-@pytest.mark.parametrize("model", [0, 6, 15])
+@pytest.mark.parametrize("height_supported", [True, False])
+async def test_model_zero_uses_generic_position_and_live_height_gate(bed, height_supported):
+    bed.model = 0
+    bed.height_lock_supported = height_supported
+    if not height_supported:
+        bed.position = replace(bed.position, posture=(10, 5, 30, 0))
+    ctrl = await bed.connect()
+    assert bed.coordinator.controller_state[MODEL] == "Unknown"
+    assert {spec.key for spec in ctrl.motor_control_specs} == (
+        {"head", "legs", "height"} if height_supported else {"head", "legs"}
+    )
+    presets = [spec for spec in ctrl.controller_button_specs if spec.key.startswith("active_sleep_template_")]
+    assert len(presets) == 9
+    assert all(spec.hold is None for spec in presets)
+    ctrl._hold_movement = AsyncMock()
+    await presets[0].press_fn(ctrl)
+    ctrl._hold_movement.assert_awaited_once_with("template_1", 1000, (70, 5, 30, 255))
+
+
+@pytest.mark.parametrize("model", [6, 15])
 async def test_unknown_models_report_identity_without_admitting_movement(bed, model):
     bed.model = model
     ctrl = await bed.connect()

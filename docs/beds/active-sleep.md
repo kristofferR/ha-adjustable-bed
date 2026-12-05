@@ -8,7 +8,8 @@
 
 INTIME, ACTIVE_SLEEP, INTIME_COMFORT, INTIME_1000 and ACTIVE_SLEEP_BED_FMC.
 Controls appear only after the bed reports its model, presence and motor ranges.
-Unknown models remain unavailable for movement.
+Model 0 uses the app's generic bed controls when the receiver reports a bed and
+valid motor ranges. Its first nine presets start with a press.
 
 ## Apps
 
@@ -116,7 +117,8 @@ prefixed `8F`; it is not needed by the supported controls.
 
 Settings: `B3 03 lock_mask 00 fast xor`. Mattress:
 `C2 04 shoulder/head thigh/hip feet/calf flags/mode xor`. Authentication:
-`84 10 existing_ID_bytes xor`. No credential default is shipped.
+`84 10 existing_ID_UTF8_bytes xor`, with the fixed length byte `10` and the ID
+bytes exactly as encoded.
 <!-- /generated -->
 
 ### Responses
@@ -156,12 +158,10 @@ one-second interval before release. Hardware still enforces its own limits.
 
 ### Detection / Setup
 
-Provide an **existing** 16-character ASCII authentication ID from your own
-registered setup. This integration cannot issue or retrieve it, register an
-account, or log in to the vendor. Leave the optional field blank to configure
-it later; control remains unavailable. Other lengths and non-ASCII IDs need
-additional encoding evidence. The ID is redacted in diagnostics and command
-traces. Do not paste it into an issue or support log.
+Provide an **existing** authentication ID from your own registered setup.
+You can leave the field blank and enter the ID later in Configure. The bed
+requires a valid ID before accepting controls. Home Assistant redacts it in
+diagnostics and command traces.
 
 Notifications start before serial/spec/authentication queries. Control requires
 normal device mode and successful authentication, followed by fresh limits and

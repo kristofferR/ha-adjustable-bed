@@ -204,7 +204,7 @@ class ActiveSleepController(ProfileExecution, BedController):
 
     def _axes(self) -> tuple[str, ...]:
         spec, limits = self._spec, self._bed_spec
-        if spec is None or not spec.bed or limits is None or spec.model not in range(1, 6):
+        if spec is None or not spec.bed or limits is None or spec.model not in codec.MODELS:
             return ()
         return tuple(
             axis
@@ -302,7 +302,7 @@ class ActiveSleepController(ProfileExecution, BedController):
                         f"Bed position {name.split('_')[1]}",
                         partial(action, name=name),
                         kind=Kind.PRESET,
-                        hold=ControllerHoldSpec(name),
+                        hold=ControllerHoldSpec(name) if self._spec and self._spec.model != 0 else None,
                     )
                 )
             elif name.startswith("combination_"):
@@ -611,7 +611,7 @@ class ActiveSleepController(ProfileExecution, BedController):
         )
 
     async def async_on_connect(self, session: ControllerSession) -> None:
-        if len(self._token) != 16 or not self._token.isascii():
+        if not self._token:
             raise invalid("active_sleep_auth_id_required")
         await session.async_start_notify()
         link = self._live()
