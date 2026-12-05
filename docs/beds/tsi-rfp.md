@@ -190,6 +190,10 @@ for the current connection, including its light bit, flags and counter
 magnitudes. The frequency candidates appear only when the music massage flag
 is clear.
 
+If a status request ends before receiving a report, disconnect the bed before
+retrying a status refresh, routine start or massage frequency change. A late
+reply on the old connection cannot authorize the next action.
+
 #### Evidence
 
 Based on TSI RFP 1.0.3 (16).

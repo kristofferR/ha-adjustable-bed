@@ -15741,6 +15741,9 @@
     "tsi_rfp_status_required": {
       "message": "Press Refresh receiver status and wait for it to complete. Then press Toggle under-bed light within 10 seconds. If you already used the refresh on this connection, press Disconnect before refreshing again."
     },
+    "tsi_rfp_status_reconnect": {
+      "message": "The last status request ended without a response. Disconnect the bed, then retry this action on a fresh Bluetooth connection."
+    },
     "tsi_rfp_unsupported": {
       "message": "This control is unavailable for the TSI RFP receiver."
     },

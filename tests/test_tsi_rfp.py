@@ -204,19 +204,26 @@ async def test_routine_checks_counters_and_yoga_waits_for_its_start():
     ]
 
 
-async def test_sleep_aid_timer_interrupts_on_the_starting_link(monkeypatch):
+@pytest.mark.parametrize("fail_interrupt", (False, True))
+async def test_sleep_aid_timer_releases_the_link_requirement_at_expiry(monkeypatch, fail_interrupt):
     monkeypatch.setattr(app, "SLEEP_AID_SECONDS", 1)
     client = _client()
     coordinator = _coordinator(client)
     controller = runtime.TsiRfpController(coordinator, layout=app.LAYOUTS["BEST_BOX"])
     tasks = []
+    cleanup_requires_connection = []
 
     def spawn(coro):
         tasks.append(asyncio.create_task(coro))
 
     async def execute(command, *, admit_if, **kwargs):
         assert admit_if()
-        await command(controller)
+        try:
+            await command(controller)
+        finally:
+            # The coordinator runs its disconnect-timer cleanup before the
+            # automatic interrupt's outer task sees a write failure.
+            cleanup_requires_connection.append(controller.requires_persistent_connection)
 
     coordinator.hass = SimpleNamespace(async_create_task=spawn)
     coordinator.async_execute_controller_command.side_effect = execute
@@ -227,14 +234,52 @@ async def test_sleep_aid_timer_interrupts_on_the_starting_link(monkeypatch):
     with virtual_clock():
         await controller.start_routine("sleep_aid")
         assert controller.requires_persistent_connection
+        if fail_interrupt:
+            client.write_gatt_char.side_effect = BleakError("interrupt failed on the live link")
         await asyncio.sleep(1)
         await asyncio.gather(*tasks)
     assert len(tasks) == 1
-    assert [data[8:] for data in _writes(client)] == [
-        "00000000", *(["00000100"] * 3), *(["00000000"] * 3),
-        *(["02000003"] * 3), *(["00000000"] * 3),
-    ]
+    assert cleanup_requires_connection == [False]
+    assert client.is_connected
+    if not fail_interrupt:
+        assert [data[8:] for data in _writes(client)] == [
+            "00000000", *(["00000100"] * 3), *(["00000000"] * 3),
+            *(["02000003"] * 3), *(["00000000"] * 3),
+        ]
     assert not controller.requires_persistent_connection
+
+
+async def test_cancelled_routine_query_cannot_admit_the_next_command():
+    client = _client()
+    coordinator = _coordinator(client)
+    controller = runtime.TsiRfpController(coordinator, layout=app.LAYOUTS["BEST_BOX"])
+    await controller.start_notify()
+    requested = asyncio.Event()
+    client.write_gatt_char.side_effect = lambda *args, **kwargs: requested.set()
+    ready = bytearray(LIGHT_OFF)
+    ready[20:26] = bytes(6)
+    with virtual_clock() as clock:
+        pending = asyncio.create_task(controller.start_routine("yoga"))
+        await requested.wait()
+        pending.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await pending
+        assert controller._link is not None
+        assert controller._link.reply_deadline > clock.time()
+        _notify(client, ready)
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.start_routine("yoga")
+        assert error.value.translation_key == "tsi_rfp_status_reconnect"
+        assert _writes(client) == ["0801040000000000"]
+
+        coordinator.connection_generation += 1
+        controller.on_disconnect()
+        await controller.start_notify()
+        _reply_to_status(client, ready)
+        await controller.start_routine("yoga")
+    assert [data[8:] for data in _writes(client)[1:]] == [
+        "00000000", *(["00400000"] * 3), *(["00000000"] * 3),
+    ]
 
 
 @pytest.mark.parametrize(

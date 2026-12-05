@@ -51,6 +51,7 @@ _LOGGER = logging.getLogger(__name__)
 class _ReceiverSession:
     csn: int = 0
     queried_generation: int | None = None
+    abandoned_query_generation: int | None = None
 
 
 # Keep CSNs across reconnects. Remember the spent query even if the current
@@ -186,7 +187,10 @@ class TsiRfpController(BedController):
 
     @property
     def requires_persistent_connection(self) -> bool:
-        return self._sleep_aid_timer is not None
+        timer = self._sleep_aid_timer
+        # At expiry the queued interrupt owns the link like any other command.
+        # Its cleanup can then start the idle timer even if transmission fails.
+        return timer is not None and asyncio.get_running_loop().time() < timer.when()
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -500,12 +504,14 @@ class TsiRfpController(BedController):
             if link.session.queried_generation == link.generation:
                 note_frame_skipped()
                 raise invalid("tsi_rfp_refresh_unavailable")
+            self._require_status_queries_available(link)
 
         def open_window() -> None:
             # The receiver echoes a key, with no transaction identifier or
             # proven response deadline. Submission spends this link's chance.
             link.session.queried_generation = link.generation
             link.explicit_reply = reply
+            link.status = None
             link.reply_deadline = loop.time() + app.STATUS_REPLY_SECONDS
 
         require_unused_link()
@@ -527,8 +533,7 @@ class TsiRfpController(BedController):
                 )
         finally:
             if link.explicit_reply is reply:
-                link.explicit_reply = None
-                link.reply_deadline = 0.0
+                self._finish_status_query(link)
                 if not link.baseline_deadline:
                     link.status = None
 
@@ -587,6 +592,7 @@ class TsiRfpController(BedController):
         await self._status_burst(link, cancel)
 
     async def _query_status(self, link: _Link, cancel: asyncio.Event) -> codec.Status:
+        self._require_status_queries_available(link)
         # A preceding burst can produce several zero-key echoes. Let its
         # receive window finish before admitting another query on this link.
         loop = asyncio.get_running_loop()
@@ -615,8 +621,23 @@ class TsiRfpController(BedController):
             return link.status
         finally:
             if link.explicit_reply is reply:
-                link.explicit_reply = None
-                link.reply_deadline = 0.0
+                self._finish_status_query(link)
+
+    def _require_status_queries_available(self, link: _Link) -> None:
+        if link.session.abandoned_query_generation == link.generation:
+            note_frame_skipped()
+            raise invalid("tsi_rfp_status_reconnect")
+
+    @staticmethod
+    def _finish_status_query(link: _Link) -> None:
+        link.explicit_reply = None
+        if link.status is not None:
+            link.reply_deadline = 0.0
+        else:
+            # A delayed zero-key reply carries no verified transaction ID.
+            # Keep its receive window, but don't use another reply for admission
+            # on this physical connection after an unanswered submission.
+            link.session.abandoned_query_generation = link.generation
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
