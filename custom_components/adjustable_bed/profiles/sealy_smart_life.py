@@ -7,6 +7,7 @@ from typing import Final
 
 PREFIXES: Final = ("KSPSBED", "KSSLBED")
 REFRESH_MS: Final = 400
+PRESET_SAVE_MS: Final = 6400
 WRITE_SPACING_S: Final = 0.2
 FIRST_POLL_S: Final = 2.0
 POLL_INTERVAL_S: Final = 1.0
