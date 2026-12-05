@@ -18489,9 +18489,9 @@ Lighting settings and light off require a current light reply.
 
 Clock-enabled products use shared `sync_clock` and `set_alarm`. On repeat
 alarm products, leave `slot` out of an enabled request to add an alarm at the
-lowest available number from 1 to 7. The receiver must return alarm list records
-on the current connection before Home Assistant can choose a slot. A receiver
-that sends no list records requires creating its first alarm in the app.
+lowest available number from 1 to 7, using the reports and submitted adds on
+the current connection. An empty cache starts at 1. If all seven are in use,
+delete an alarm before adding another.
 Include a reported `slot` to edit or turn off that alarm. Turning it off clears
 its enabled bit and preserves the record. The controller requests an updated
 list 200 ms after saving. `dreamsense_delete_alarm` removes an existing
@@ -22070,15 +22070,11 @@ and new alarm numbers stay reserved even if a write fails or is cancelled after
 it starts. State clears when the connection ends, and callbacks from replaced
 sessions cannot publish state.
 
-A query starts a fresh displayed list. It does not prove the list is complete or
-that omitted alarm numbers are free, even after the first reply or a new
-connection. Adding an alarm is therefore limited to replacing one explicitly
-deleted in this connection. A successful delete makes its number reusable unless
-a newer report for that same number arrives. Reports for other numbers do not
-prevent reuse. Starting the replacement write consumes that free number, even if
-the write later fails or is cancelled. Querying or reconnecting never creates
-free-slot proof. An empty receiver cannot currently be populated through this
-route because no complete-list or empty-slot response is established.
+A query starts a fresh displayed list while retaining occupied numbers already
+observed on the same connection. Add picks the lowest unused number from 1 to
+7 immediately, starting at 1 when the connection has no occupied numbers.
+When all seven numbers are in use, delete a reported alarm to make room. A
+newer report for that number takes priority over the delete.
 
 Connection diagnostics for **With Sleep** models show the linked sensor's
 advertisement name. Names starting with `RM-` or `HJ-` also show the sensor family.
@@ -22091,10 +22087,10 @@ Use `adjustable_bed.myside` for repeat-alarm `query`, `add`, `edit`, `delete`,
 `enable`, and Sleep name query (`name`). Coaxing alarm modes are
 anti-snore, zero gravity, TV and memory 1 to 3, with up to seven numbered alarms.
 Weekdays are Monday=0 through Sunday=6; an empty list means once. Query this
-connection's alarms and receive list replies before adding or changing alarms.
+connection's alarms and receive list replies before changing a reported alarm.
 After a mutation, receive a fresh report before changing that alarm again.
-Add uses the lowest number explicitly deleted in this connection and not
-subsequently reported or reused. Targets, including paired children, are validated before writing.
+Add uses the current connection's occupied numbers. Targets, including paired
+children, are validated before writing.
 The shared `sync_clock` action synchronizes Coaxing calendars.
 
 #### Evidence

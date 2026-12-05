@@ -33,7 +33,7 @@ class Receive:
     capabilities: set[str] = field(default_factory=set)
     alarms: dict[int, Alarm] = field(default_factory=dict)
     alarm_revision: int = 0
-    alarm_list_replied: bool = False
+    occupied_alarm_slots: dict[int, int] = field(default_factory=dict)
     alarm_record_revisions: dict[int, int] = field(default_factory=dict)
     split: bool | None = None
     last_ack: str | None = None
@@ -88,14 +88,13 @@ class Receive:
             # arrive as several notifications; it is not a packed record array.
             if len(frame) < 13:
                 return
-            if operation == 2:
-                self.alarm_list_replied = True
             self._remember_alarm(Alarm(*frame[6:12]))
         elif domain == 0x0B and operation in (2, 3) and sub == 2 and len(frame) > 8:
             self.split = frame[7] != 2
 
     def _remember_alarm(self, record: Alarm) -> bool:
         self.alarm_revision += 1
+        self.occupied_alarm_slots[record.number] = self.alarm_revision
         if self.alarms.get(record.number) == record:
             return False
         self.alarms[record.number] = record

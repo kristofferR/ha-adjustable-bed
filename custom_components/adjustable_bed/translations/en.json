@@ -11995,7 +11995,7 @@
     },
     "myside": {
       "name": "My Side repeat alarms and sleep link",
-      "description": "Query or change repeat alarms on Coaxing products, or query a Sleep product’s linked sensor name. Query alarms and receive list replies before changing them. Add can only replace an alarm explicitly deleted in this connection. A changed alarm needs fresh readback before another edit or toggle.",
+      "description": "Manage repeat alarms on Coaxing products or read the linked sensor name on Sleep products. Add picks the lowest available number from 1 to 7. Editing, deleting or enabling an existing alarm requires its current report.",
       "fields": {
         "device_id": {
           "name": "Bed"
@@ -12009,7 +12009,7 @@
         },
         "alarm_id": {
           "name": "Alarm number",
-          "description": "Existing alarm number for edit, delete or enable. Add uses the lowest number explicitly deleted in this connection and not subsequently reported or reused."
+          "description": "The reported alarm number to edit, delete, enable or disable. Add chooses a number automatically."
         },
         "hour": {
           "name": "Hour"
@@ -17203,9 +17203,6 @@
     "myside_alarm_invalid": {
       "message": "Choose an available alarm mode, time and weekdays."
     },
-    "myside_alarm_delete_required": {
-      "message": "Delete a reported alarm in this connection before adding a replacement."
-    },
     "myside_alarm_changed": {
       "message": "Alarm state changed while this action was waiting; try again."
     },
@@ -18658,8 +18655,8 @@
     "dreamsense_alarm_record": {
       "message": "Refresh the bed alarm list and choose a current alarm number."
     },
-    "dreamsense_alarm_full": {
-      "message": "The bed's repeating alarm list is full. Delete an alarm or edit one by number."
+    "richmat_repeat_alarm_full": {
+      "message": "All seven repeating alarm numbers are in use. Delete an alarm before adding another."
     },
     "alarm_slot_required": {
       "message": "Choose the existing alarm number for {device_name}."

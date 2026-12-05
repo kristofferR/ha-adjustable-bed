@@ -28,6 +28,7 @@ from ..entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
 )
+from ..richmat.alarms import next_repeat_alarm_slot
 from ..richmat.transport import AppLink, select_app_link
 from .protocol import ALARM_QUERY, NAME_QUERY, Alarm, parse, repeat_mask
 
@@ -78,7 +79,6 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         # A partial refresh cannot prove an old or pending slot is empty.
         self._occupied_alarm_ids: set[int] = set()
         self._pending_alarm_ids: set[int] = set()
-        self._free_alarm_ids: set[int] = set()
         self._alarm_slot_tokens: dict[int, object] = {}
         self.sleep_name: str | None = None
 
@@ -289,7 +289,6 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
         self._alarm_query_started = self._alarm_queried = False
         self._occupied_alarm_ids.clear()
         self._pending_alarm_ids.clear()
-        self._free_alarm_ids.clear()
         self._alarm_slot_tokens.clear()
         self.sleep_name = None
         if owns:
@@ -330,14 +329,16 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
                 self.sleep_name = reply.name
             if reply.alarm is not None and self.profile.coaxing:
                 alarm = reply.alarm
-                # A fresh same-slot report revokes deletion proof, even if the
-                # update has no displayed record yet.
-                self._free_alarm_ids.discard(alarm.number)
-                self._occupied_alarm_ids.add(alarm.number)
-                self._alarm_slot_tokens[alarm.number] = object()
-                self._alarm_generation += 1
-                known = any(old.number == alarm.number for old in self.alarms)
-                if reply.event == "alarm_list" or known or alarm.number in self._pending_alarm_ids:
+                number = alarm.number
+                known = any(old.number == number for old in self.alarms)
+                display = reply.event == "alarm_list" or known or number in self._pending_alarm_ids
+                if display or number in self._alarm_slot_tokens:
+                    # A later report can reclaim a deleted slot even when the
+                    # update has no current list record to replace.
+                    self._occupied_alarm_ids.add(number)
+                    self._alarm_slot_tokens[number] = object()
+                    self._alarm_generation += 1
+                if display:
                     self.alarms = [old for old in self.alarms if old.number != alarm.number]
                     self.alarms.append(alarm)
                     self._pending_alarm_ids.discard(alarm.number)
@@ -615,8 +616,14 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
                 or any(type(d) is not int or not 0 <= d <= 6 for d in weekdays)
             ):
                 raise invalid("myside_alarm_invalid")
-            if operation == "add" and not self._free_alarm_ids:
-                raise invalid("myside_alarm_delete_required")
+            if operation == "add":
+                self._next_alarm_slot()
+
+    def _next_alarm_slot(self) -> int:
+        number = next_repeat_alarm_slot(self._occupied_alarm_ids)
+        if number is None:
+            raise invalid("richmat_repeat_alarm_full")
+        return number
 
     def alarm_admission(self) -> AlarmAdmission:
         return AlarmAdmission(self._live(), self._alarm_generation)
@@ -656,7 +663,7 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             data = next(a for a in self.alarms if a.number == alarm_id).enabled(enabled).frame()
         else:
             if operation == "add":
-                alarm_id = min(self._free_alarm_ids)
+                alarm_id = self._next_alarm_slot()
             data = Alarm(
                 alarm_id, 0, hour, minute, app.PRESETS[mode][0], repeat_mask(weekdays, enabled)
             ).frame()
@@ -664,7 +671,6 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
 
         def admit() -> None:
             if operation == "query":
-                self._occupied_alarm_ids.update(alarm.number for alarm in self.alarms)
                 self.alarms.clear()
                 self._alarm_query_started = True
                 self._alarm_queried = False
@@ -674,7 +680,6 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
                 # Invalidate at the wire boundary: a failed/cancelled write may
                 # still reach the bed. Only a fresh report makes it safe to copy.
                 self.alarms = [alarm for alarm in self.alarms if alarm.number != alarm_id]
-                self._free_alarm_ids.discard(alarm_id)
                 self._occupied_alarm_ids.add(alarm_id)
                 self._pending_alarm_ids.add(alarm_id)
                 self._alarm_slot_tokens[alarm_id] = mutation_token
@@ -692,8 +697,6 @@ class MySideController(ProfileExecution[app.MySideProfile], BedController):
             # Only a newer report for this ID can overrule the delivered delete.
             self._occupied_alarm_ids.discard(alarm_id)
             self._pending_alarm_ids.discard(alarm_id)
-            if 1 <= alarm_id <= 7:  # The app's admitted alarm-number bounds.
-                self._free_alarm_ids.add(alarm_id)
             self._alarm_generation += 1
 
     def validate_clock_sync(self) -> None:
