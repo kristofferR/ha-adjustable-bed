@@ -477,6 +477,49 @@ async def test_heating_requires_single_frame_and_updates_the_reported_zone(
         await coordinator.async_shutdown()
 
 
+async def test_heat_only_climate_sends_temperature_then_power(
+    hass,
+    mock_coordinator_connected,
+    mock_async_ble_device_from_address,
+    mock_bleak_client,
+    enable_custom_integrations,
+    advertise,
+):
+    route = "sfd1_p2"
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data={**data(route), const.CONF_PRODUCT_TYPE: "67"},
+        unique_id=TEST_ADDRESS,
+    )
+    entry.add_to_hass(hass)
+    mock_async_ble_device_from_address.return_value.name = NAMES[route]
+    mock_bleak_client.services = gatt(route, "write-without-response")
+    advertise(mock_bleak_client, NAMES[route])
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    try:
+        entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        waist = next(entity.entity_id for entity in entities
+                     if entity.translation_key == "softide_335_waist_heat")
+        state = hass.states.get(waist)
+        assert state is not None and state.attributes["hvac_modes"] == ["off", "heat"]
+        await hass.services.async_call(
+            "climate", "set_temperature",
+            {"entity_id": waist, "temperature": 32, "hvac_mode": "heat"}, blocking=True,
+        )
+        frames = writes(mock_bleak_client)
+        assert [len(frame) for frame in frames] == [27, 27]
+        assert [(frame[14], frame[16], frame[22]) for frame in frames] == [
+            (0xFF, 32, 1),
+            (4, 32, 0),
+        ]
+        assert all(call.kwargs == {"response": False}
+                   for call in mock_bleak_client.write_gatt_char.await_args_list)
+        assert hass.states.get(waist).state == "heat"
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+
+
 @pytest.mark.parametrize(
     ("route", "model", "first", "last", "count", "expected_key"),
     [
