@@ -2032,7 +2032,13 @@
       "local_name": "IERM*"
     },
     {
+      "local_name": "IFL[eE][xX]*"
+    },
+    {
       "local_name": "IFRM*"
+    },
+    {
+      "local_name": "IFl[eE][xX]*"
     },
     {
       "local_name": "IGRM*"
@@ -2072,6 +2078,12 @@
     },
     {
       "local_name": "ISRM*"
+    },
+    {
+      "local_name": "IfL[eE][xX]*"
+    },
+    {
+      "local_name": "Ifl[eE][xX]*"
     },
     {
       "local_name": "J2RM*"
@@ -4562,10 +4574,22 @@
       "local_name": "hhc*"
     },
     {
+      "local_name": "iFL[eE][xX]*"
+    },
+    {
+      "local_name": "iFl[eE][xX]*"
+    },
+    {
       "local_name": "iFlex*"
     },
     {
       "local_name": "iZONE*"
+    },
+    {
+      "local_name": "ifL[eE][xX]*"
+    },
+    {
+      "local_name": "ifl[eE][xX]*"
     },
     {
       "local_name": "kSB[tT]*",

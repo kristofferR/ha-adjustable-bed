@@ -667,10 +667,10 @@ Physical behavior remains unverified.
 
 #### Setup
 
-Choose **iFit app (manual selection)** and the bed's Bluetooth address.
-The app uses a name prefix, but its exact normalization is unresolved, so this
-profile adds no automatic name matcher. Shared Nordic UART alone does not
-identify iFit. This is a separate profile from Mattress Firm 900 / iFlex.
+Choose **iFit app** and the bed's Bluetooth address. Setup can suggest iFit
+when the Bluetooth device name starts with `iflex`, regardless of case. The
+prefix is shared with other apps, so choose the app you use. The iFit hint
+uses the device name and accepts any suffix.
 
 The fixed layout has head, feet and legs controls. Massage and light controls
 are included. No position, massage level, timer or light state is read back.
