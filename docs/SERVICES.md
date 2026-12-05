@@ -134,7 +134,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`richmat_app`](#richmat_app) | Richmat app: settings | Sets the light, alarm, heated blanket, sleep sensing and other options of a Richmat app bed. Only the options your product has can run. Read a setting first before changing it. |
 | [`richmat_mh_aroma`](#richmat_mh_aroma) | Richmat app: aroma timing | Sets the three aroma timing sliders of a Richmat app bed. |
 | [`richmat_mh_light_color`](#richmat_mh_light_color) | Richmat app: light color | Sets the color of the light, or of the button lights, on a Richmat app bed. |
-| [`askona_position`](#askona_position) | Manage Askona saved positions | Saves, recalls, lists or deletes local positions for Askona 633 and Element. |
+| [`askona_position`](#askona_position) | Manage Askona saved positions | Saves, recalls, lists or deletes local positions for Askona beds. |
 | [`dorsal_alarm`](#dorsal_alarm) | Manage Dorsal alarms | Reads, creates, replaces, toggles or deletes an alarm on a Dorsal receiver. |
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
 | [`richmat_mh_control`](#richmat_mh_control) | Richmat app: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
@@ -796,10 +796,11 @@ id with `enabled: false`; `set_alarm` cannot guess the record to cancel.
 ## Askona
 
 ### `askona_position`
-Choose one Askona 633 or Element receiver. Home Assistant stores its named
+Choose one Askona receiver. Home Assistant stores its named
 positions by receiver and model, so they survive a restart. Save and recall
 require position feedback from the current Bluetooth connection. Save stores
-the reported head and foot angles. Recall sends both saved angles together.
+the reported head and foot angles. Recall uses the receiver's model to reach
+both saved angles.
 List and delete work while the bed is offline.
 
 | Field | Meaning |

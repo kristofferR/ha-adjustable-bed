@@ -34,6 +34,10 @@ def render_askona() -> str:
                 *(
                     (name, _hex(encode(profile, word)))
                     for name, word in (
+                        ("180x200 head up step", K.MOTOR_HEAD_UP),
+                        ("180x200 head down step", K.MOTOR_HEAD_DOWN),
+                        ("180x200 foot up step", K.MOTOR_FEET_UP),
+                        ("180x200 foot down step", K.MOTOR_FEET_DOWN),
                         ("Head massage increase", K.MASSAGE_HEAD_UP),
                         ("Head massage decrease", K.MASSAGE_HEAD_DOWN),
                         ("Foot massage increase", K.MASSAGE_FOOT_UP),

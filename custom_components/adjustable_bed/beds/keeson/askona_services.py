@@ -55,7 +55,7 @@ async def handle_position(call: ServiceCall) -> ServiceResponse | None:
     route = profile_route(entry_profile_id(child.entry.data))
     model = route.variant
     profile = PROFILES.get(model or "")
-    if route.bed_type != BED_TYPE_ASKONA or profile is None or not profile.supports_custom_targets:
+    if route.bed_type != BED_TYPE_ASKONA or profile is None:
         raise invalid("askona_saved_position_unsupported")
     slot = app_state_slot(BED_TYPE_ASKONA, model)
     store = app_state_store(call.hass, child.address)
