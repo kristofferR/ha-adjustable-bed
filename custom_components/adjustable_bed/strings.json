@@ -2520,6 +2520,12 @@
   },
   "entity": {
     "button": {
+      "electrobed_rise": {
+        "name": "Rise"
+      },
+      "electrobed_decline": {
+        "name": "Decline"
+      },
       "ergo_wellness_self_check": {
         "name": "Run bed self-check"
       },

@@ -587,9 +587,12 @@ ElectrobedAxis = Literal["back", "legs", "lift"]
 
 @dataclass(frozen=True, kw_only=True)
 class ElectrobedProfile:
-    """Fixed movement controls from ELECTROBED's S3-4 W11 screen."""
+    """S3-4 W11 movement and K9 shortcuts."""
 
     movement: Mapping[ElectrobedAxis, tuple[bytes, bytes]]
+    flat: bytes
+    rise: bytes
+    decline: bytes
     stop: bytes
     execution: ExecutionCapabilities
     press_ms: int
@@ -602,6 +605,9 @@ ELECTROBED_S3_4: Final = ElectrobedProfile(
         "legs": (control(0x06), control(0x07)),
         "lift": (control(0x0D), control(0x0E)),
     },
+    flat=control(0x08),
+    rise=control(0x0D),
+    decline=control(0x0E),
     stop=codec.STOP,
     execution=ExecutionCapabilities(hold="latched"),
     press_ms=1000,

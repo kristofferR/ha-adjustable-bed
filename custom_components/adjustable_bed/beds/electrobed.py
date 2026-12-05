@@ -1,4 +1,4 @@
-"""The ELECTROBED S3-4 app's W11 manual controls."""
+"""The ELECTROBED S3-4 app's W11 movement and K9 shortcuts."""
 
 from __future__ import annotations
 
@@ -10,12 +10,13 @@ from typing import TYPE_CHECKING, cast
 
 from bleak.exc import BleakError
 
+from ..card import CARD_PRESETS
 from ..codec.ff_frame import CHARACTERISTIC_UUID
 from ..command_scheduler import current_command_context, note_frame_skipped
 from ..errors import BedNotConnectedError
 from ..profiles.ff_frame import ELECTROBED_S3_4, ElectrobedAxis, ElectrobedProfile
 from .base import BedController, ProfileExecution
-from .entity_specs import MotorControlSpec
+from .entity_specs import ControllerButtonSpec, MotorControlSpec
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -63,8 +64,27 @@ class ElectrobedController(ProfileExecution[ElectrobedProfile], BedController):
         return False
 
     @property
-    def supports_preset_flat(self) -> bool:
-        return False
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        return (
+            ControllerButtonSpec(
+                "electrobed_rise",
+                "Rise",
+                lambda ctrl: ctrl.write_command(ELECTROBED_S3_4.rise),
+                "mdi:arrow-up-bold",
+                "electrobed_rise",
+                invalidates_position=True,
+                card=CARD_PRESETS,
+            ),
+            ControllerButtonSpec(
+                "electrobed_decline",
+                "Decline",
+                lambda ctrl: ctrl.write_command(ELECTROBED_S3_4.decline),
+                "mdi:arrow-down-bold",
+                "electrobed_decline",
+                invalidates_position=True,
+                card=CARD_PRESETS,
+            ),
+        )
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -222,7 +242,7 @@ class ElectrobedController(ProfileExecution[ElectrobedProfile], BedController):
         raise self.not_supported("feet movement")
 
     async def preset_flat(self) -> None:
-        raise self.not_supported("Flat")
+        await self.write_command(self.profile.flat)
 
     async def preset_memory(self, memory_num: int) -> None:
         raise self.not_supported("memory presets")

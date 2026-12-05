@@ -1,4 +1,4 @@
-"""ELECTROBED S3-4 app selection, transport admission and manual movement."""
+"""ELECTROBED S3-4 setup, transport admission, motion and preset shortcuts."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.electrobed import ElectrobedController
 from custom_components.adjustable_bed.beds.motion_bed.protocol import SOURCE_COMMANDS
+from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.codec.ff_frame import CHARACTERISTIC_UUID
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
@@ -114,7 +115,6 @@ async def test_cover_entry_point_sends_one_frozen_start_and_release(
     coordinator, controller, client, char = receiver
     covers = {cover.entity_description.key: cover for cover in _cover_entities_for(hass, coordinator)}
     assert covers.keys() == {"back", "legs", "lift"}
-    assert not controller.supports_preset_flat
     assert not controller.supports_massage
     assert not controller.supports_lights
     assert not controller.supports_position_feedback
@@ -138,6 +138,31 @@ async def test_cover_entry_point_sends_one_frozen_start_and_release(
     )
     assert client.write_gatt_char.await_args_list == [
         call(char, expected, response=True), call(char, STOP, response=True)
+    ]
+
+
+# KuaijieK9Fragment.java:192,255,261. All three shortcuts send on touch down.
+@pytest.mark.parametrize(
+    ("key", "frame"),
+    (
+        ("preset_flat", "ff ff ff ff 05 00 00 00 08 d6 c6"),
+        ("electrobed_rise", "ff ff ff ff 05 00 00 00 0d 16 c5"),
+        ("electrobed_decline", "ff ff ff ff 05 00 00 00 0e 56 c4"),
+    ),
+)
+async def test_shortcuts_send_only_the_press_frame(hass, receiver, key, frame):
+    coordinator, _, client, char = receiver
+    buttons = {button.unique_id: button for button in _button_entities_for(hass, coordinator)}
+    shortcut = buttons[coordinator.entity_unique_id(key)]
+    shortcut.hass = hass
+    await shortcut.async_press()
+    client.write_gatt_char.assert_awaited_once_with(char, bytes.fromhex(frame), response=True)
+
+    stop = buttons[coordinator.entity_unique_id("stop")]
+    stop.hass = hass
+    await stop.async_press()
+    assert client.write_gatt_char.await_args_list == [
+        call(char, bytes.fromhex(frame), response=True), call(char, STOP, response=True)
     ]
 
 

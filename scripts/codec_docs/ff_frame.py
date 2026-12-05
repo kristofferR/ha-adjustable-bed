@@ -224,7 +224,15 @@ def render_ff_frame_electrobed() -> str:
                 (axis.capitalize(), _hex(up), _hex(down), _hex(profile.stop))
                 for axis, (up, down) in profile.movement.items()
             ),
-        )
+        ),
+        _table(
+            ("Shortcut", "Press (hex)"),
+            (
+                ("Flat", _hex(profile.flat)),
+                ("Rise", _hex(profile.rise)),
+                ("Decline", _hex(profile.decline)),
+            ),
+        ),
     )
 
 
