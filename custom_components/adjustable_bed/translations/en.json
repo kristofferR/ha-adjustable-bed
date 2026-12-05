@@ -17019,7 +17019,7 @@
       "message": "The MOTECK TBA5 address exchange did not complete. Close the phone app, wake the bed and try again."
     },
     "dr_oz_advertisement": {
-      "message": "Home Assistant needs a recent raw Bluetooth advertisement with the Dr Oz Base name and service from the adapter that connects to this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
+      "message": "Home Assistant needs a recent raw Bluetooth advertisement from the adapter that connects to this Dr Oz Base receiver. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."
     },
     "dr_oz_backend": {
       "message": "The Home Assistant management Bluetooth adapter cannot safely control this bed. Select a compatible ESPHome Bluetooth proxy that forwards raw advertisements, then try again."

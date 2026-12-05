@@ -191,7 +191,30 @@ DR_OZ_ROWS = (
     ("tvRead", "6e010058c7", "58"),
     ("zeroG", "6e010045b4", "45 6e"),
 )
-_DR_OZ_REPORT = frozenset(frame for _, p1, p2 in DR_OZ_ROWS for frame in (p1, *p2.split()))
+DR_OZ_P3_ROWS = (
+    ("Lounge", "e6fe160020000000e5", True),
+    ("allFlat", "e6fe160000000800fd", True),
+    ("antiSnore", "e6fe16008000000085", True),
+    ("footDown", "e6fe160800000000fd", False),
+    ("footUp", "e6fe16040000000001", False),
+    ("headDown", "e6fe16020000000003", False),
+    ("headTiltDown", "e6fe162000000000e5", False),
+    ("headTiltUp", "e6fe161000000000f5", False),
+    ("headUp", "e6fe16010000000004", False),
+    ("lightSwitch", "e6fe16000002000003", False),
+    ("lounge", "e6fe160020000000e5", True),
+    ("lumbarDown", "e6fe16800000000085", False),
+    ("lumbarUp", "e6fe164000000000c5", False),
+    ("massageFoot", "e6fe16000400000001", False),
+    ("massageHead", "e6fe160008000000fd", False),
+    ("massageWave", "e6fe160000001000f5", False),
+    ("stopDriver", "e6fe16000000000005", False),
+    ("tvRead", "e6fe160040000000c5", True),
+    ("zeroG", "e6fe160010000000f5", True),
+)
+_DR_OZ_REPORT = frozenset(frame for _, p1, p2 in DR_OZ_ROWS for frame in (p1, *p2.split())) | {
+    frame for _, frame, _ in DR_OZ_P3_ROWS
+}
 
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
     # pre-v5 MaloufNewOkinController

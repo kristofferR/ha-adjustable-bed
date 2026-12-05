@@ -13,6 +13,7 @@ from homeassistant.const import CONF_ADDRESS
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
+from custom_components.adjustable_bed.beds.malouf.app import MASSAGE_REMAINING_MINUTES
 from custom_components.adjustable_bed.beds.malouf.dr_oz import select_link
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
 from custom_components.adjustable_bed.codec.malouf import TRANSPORTS
@@ -31,8 +32,9 @@ from custom_components.adjustable_bed.paired_coordinator import (
     PairedSideError,
 )
 from custom_components.adjustable_bed.pairing import build_pair_entry_data, effective_child_data
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.hold_lease_wire import _tool, leased_hold, virtual_clock
-from tests.malouf_vectors import DR_OZ_ROWS
+from tests.malouf_vectors import DR_OZ_P3_ROWS, DR_OZ_ROWS
 from tests.test_config_flow import _fresh_gate
 from tests.test_malouf_family_flow import ADDRESS, setup_flow
 from tests.test_sleepys_family_flow import entry_for, finish_check, reconfigure
@@ -42,7 +44,9 @@ SOURCE = "dr-oz-test-source"
 OTHER_ADDRESS = "11:22:33:44:55:77"
 P1 = TRANSPORTS["richmat_framed"]
 P2 = TRANSPORTS["richmat_single"]
+P3 = TRANSPORTS["okin_legacy"]
 NAME = bytes.fromhex("05095152524d")
+OKIN_NAME = b"\x05\x09OKIN"
 FEE9 = bytes.fromhex("0303e9fe")
 UART = bytes.fromhex("11079ecadc240ee5a9e093f3a3b50100406e")
 STOP = {"p1": "6e01006edd", "p2": "6e"}
@@ -74,13 +78,20 @@ def selection(address=ADDRESS, model="GoodLifePremierBase"):
     }
 
 
-def receiver(route, *, address=ADDRESS, with_modern=True):
+def receiver(route, *, address=ADDRESS, with_modern=True, with_notify=True):
     services = {P2.command_service: [P2.command_characteristic]}
+    properties = {"*": ["write"]}
     if route == "p1":
         services[P1.command_service] = [P1.command_characteristic] if with_modern else []
-    gatt = _tool().FakeServices({"services": services, "properties": {"*": ["write"]}})
+    if route == "p3":
+        services[P3.command_service] = [P3.command_characteristic]
+        if with_notify:
+            services[P3.notify_service] = [P3.notify_characteristic]
+            properties[P3.notify_characteristic] = ["notify"]
+    gatt = _tool().FakeServices({"services": services, "properties": properties})
     return SimpleNamespace(
         address=address, is_connected=True, services=gatt, write_gatt_char=AsyncMock(),
+        start_notify=AsyncMock(), stop_notify=AsyncMock(),
         _connected_scanner=SimpleNamespace(source=SOURCE),
     )
 
@@ -109,7 +120,7 @@ def advertisement_scanner(info):
     )
 
 
-async def connected(client, data=None, *, activate=True):
+async def connected(client, data=None, *, activate=True, raw=NAME + FEE9):
     data = data if data is not None else selection(client.address)
     coordinator = _tool().Coordinator(const.BED_TYPE_MALOUF_APP, None, data)
     coordinator.address = client.address
@@ -117,7 +128,7 @@ async def connected(client, data=None, *, activate=True):
     coordinator.motor_pulse_count = 1
     with patch.object(
         bluetooth, "async_scanner_by_source",
-        return_value=advertisement_scanner(advertisement(address=client.address)),
+        return_value=advertisement_scanner(advertisement(raw, address=client.address)),
     ):
         controller = await create_controller(
             coordinator, const.BED_TYPE_MALOUF_APP, None, client
@@ -125,7 +136,9 @@ async def connected(client, data=None, *, activate=True):
         await controller.async_discover_capabilities()
     coordinator.connection_generation += 1
     if activate:
-        await controller.async_on_connect(None)
+        await controller.async_on_connect(
+            SimpleNamespace(async_start_notify=controller.start_notify)
+        )
     return coordinator, controller
 
 
@@ -147,6 +160,71 @@ async def test_signed_rows_through_the_factory_and_controller(route, token, p1, 
     spec = P1 if route == "p1" else P2
     writer = client.services.get_characteristic(spec.command_characteristic)
     assert all(call.args[0] is writer and call.kwargs == {"response": True} for call in calls)
+
+
+@pytest.mark.parametrize(("token", "frame", "preset"), DR_OZ_P3_ROWS)
+async def test_p3_signed_rows(token, frame, preset):
+    client = receiver("p3")
+    _, controller = await connected(client, raw=OKIN_NAME + FEE9)
+    with virtual_clock():
+        await getattr(controller, ACTIONS[token])()
+    frames = [frame] * (3 if preset else 1)
+    if preset or token in MOVEMENT:
+        frames.append("e6fe16000000000005")
+    writer = client.services.get_characteristic(P3.command_characteristic)
+    calls = client.write_gatt_char.await_args_list
+    assert [call.args[1].hex() for call in calls] == frames
+    assert all(call.args[0] is writer and call.kwargs == {"response": True} for call in calls)
+
+
+async def test_p3_without_optional_notification_keeps_controls():
+    client = receiver("p3", with_notify=False)
+    _, controller = await connected(client, raw=FEE9)
+    assert controller.transport == "okin_legacy"
+    assert controller.supports_light_toggle_control
+    assert not controller.requires_notification_channel
+    assert not controller.supports_light_state_feedback
+    assert not controller.controller_state_sensor_specs
+    assert not controller.supports_massage_off_control
+    assert not controller.supports_massage_toggle_control
+    assert not controller.supports_massage_timer
+    assert not controller.supports_clock_sync
+    client.start_notify.assert_not_awaited()
+
+
+async def test_p3_feedback_is_bound_to_the_link_and_accepts_only_signed_lengths():
+    client = receiver("p3")
+    coordinator, controller = await connected(client, raw=OKIN_NAME)
+    rx = client.services.get_characteristic(P3.notify_characteristic)
+    target, notify = client.start_notify.await_args.args
+    assert target is rx
+    assert controller.supports_light_state_feedback
+    assert controller.exposes_light_toggle_with_feedback
+    assert controller.controller_state_sensor_specs
+
+    with patch.object(coordinator, "handle_controller_state_updates") as update:
+        notify(rx, bytearray(10))
+        update.assert_not_called()
+        notify(rx, bytearray.fromhex("00" * 13 + "802200"))
+        update.assert_called_once_with(MASSAGE_REMAINING_MINUTES(20), UNDER_BED_LIGHTS_ON(True))
+        notify(rx, bytearray.fromhex("00" * 19 + "03"))
+        assert update.call_args.args == (
+            MASSAGE_REMAINING_MINUTES(30), UNDER_BED_LIGHTS_ON(False)
+        )
+        await controller.stop_notify()
+        client.stop_notify.assert_awaited_once_with(rx)
+        update.reset_mock()
+        notify(rx, bytearray(16))
+        update.assert_not_called()
+    with patch.object(coordinator, "handle_controller_state_update") as clear:
+        controller.on_disconnect()
+        assert clear.call_args_list == [
+            ((UNDER_BED_LIGHTS_ON, None), {}),
+            ((MASSAGE_REMAINING_MINUTES, None), {}),
+        ]
+    assert controller.supports_light_state_feedback
+    assert controller.controller_state_sensor_specs
+    assert not controller.supports_massage_timer
 
 
 @pytest.mark.parametrize(
@@ -180,8 +258,9 @@ async def test_model_gates_with_no_all_or_unproven_features(model, motors, extra
     [
         (NAME + FEE9, None), (NAME + UART, None),
         (bytes.fromhex("05097172726d") + FEE9, "dr_oz_advertisement"),
-        (bytes.fromhex("05094f4b494e") + FEE9, "dr_oz_advertisement"),
-        (NAME, "dr_oz_advertisement"), (FEE9, "dr_oz_advertisement"),
+        (b"\x09\x09OKINQRRM" + FEE9, None),
+        (OKIN_NAME + FEE9, "dr_oz_gatt"),
+        (NAME, "dr_oz_advertisement"), (FEE9, "dr_oz_gatt"),
         (None, "dr_oz_advertisement"),
     ],
 )
@@ -475,7 +554,7 @@ def test_raw_packet_evidence_has_its_own_freshness_and_source(hass, fault):
 
 @pytest.mark.parametrize("phase", ("setup", "runtime"))
 @pytest.mark.parametrize(
-    "qualification", ("fresh", "cached_writer_only", "rerouted", "rssi_only", "merged", "management"),
+    "qualification", ("fresh", "okin", "cached_writer_only", "rerouted", "rssi_only", "merged", "management"),
 )
 async def test_admission_and_fresh_gatt_through_setup_and_runtime(
     hass, mock_coordinator_connected, mock_async_ble_device_from_address,
@@ -489,8 +568,9 @@ async def test_admission_and_fresh_gatt_through_setup_and_runtime(
     entry.add_to_hass(hass)
     target = AdjustableBedCoordinator(hass, entry)
     target._max_retries = 1
-    initial = receiver("p1")
-    fresh = receiver("p1", with_modern=qualification != "cached_writer_only")
+    route = "p3" if qualification == "okin" else "p1"
+    initial = receiver(route)
+    fresh = receiver(route, with_modern=qualification != "cached_writer_only")
     if qualification == "rerouted":
         fresh._connected_scanner.source = "other"
     for client in (initial, fresh):
@@ -506,7 +586,7 @@ async def test_admission_and_fresh_gatt_through_setup_and_runtime(
         client.disconnect = AsyncMock(side_effect=close)
     if qualification == "management":
         initial._backend = Mock(spec=HaMgmtClient)
-    info = advertisement()
+    info = advertisement(OKIN_NAME + FEE9 if route == "p3" else NAME + FEE9)
     if qualification in {"rssi_only", "merged"}:
         info.raw = None if qualification == "rssi_only" else FEE9
         info.service_uuids = [P1.command_service]
@@ -521,7 +601,7 @@ async def test_admission_and_fresh_gatt_through_setup_and_runtime(
         [initial] if qualification == "management" else [initial, fresh]
     )
     errors = {
-        "rssi_only": "dr_oz_advertisement", "merged": "dr_oz_advertisement",
+        "rssi_only": "dr_oz_advertisement", "merged": "dr_oz_gatt",
         "management": "dr_oz_backend", "cached_writer_only": "dr_oz_gatt",
         "rerouted": "fresh_gatt_proxy_cache",
     }
@@ -537,18 +617,21 @@ async def test_admission_and_fresh_gatt_through_setup_and_runtime(
                 ADDRESS, "auto", const.BED_TYPE_MALOUF_APP,
                 migration_check=flow._migration_probe_check(), require_fresh_gatt=True,
             )
-            assert report.connected is (qualification == "fresh")
+            assert report.connected is (qualification in {"fresh", "okin"})
             assert report.dr_oz_error == errors.get(qualification)
-            if qualification in {"rssi_only", "merged", "management"}:
+            if qualification in {"rssi_only", "management"}:
                 assert "ESPHome Bluetooth proxy" in await flow._dr_oz_probe_error(report)
         else:
-            assert await target.async_connect() is (qualification == "fresh")
-            if qualification == "fresh":
+            assert await target.async_connect() is (qualification in {"fresh", "okin"})
+            if qualification in {"fresh", "okin"}:
                 await target.async_execute_controller_command(lambda controller: controller.preset_tv())
-                assert [call.args[1].hex() for call in fresh.write_gatt_char.await_args_list] == ["6e010058c7"]
+                expected = ["6e010058c7"] if route == "p1" else [
+                    "e6fe160040000000c5", "e6fe160040000000c5", "e6fe160040000000c5", "e6fe16000000000005",
+                ]
+                assert [call.args[1].hex() for call in fresh.write_gatt_char.await_args_list] == expected
             else:
                 fresh.write_gatt_char.assert_not_awaited()
-                if qualification in {"rssi_only", "merged", "management"}:
+                if qualification in {"rssi_only", "management"}:
                     assert target._not_connected_error().translation_key == errors[qualification]
         initial.write_gatt_char.assert_not_awaited()
         assert initial.clear_cache.await_count == (0 if qualification == "management" else 1)
@@ -612,7 +695,8 @@ async def test_qualification_uses_the_connected_scanner_latest_record(hass, monk
         else:
             with pytest.raises(BedNotConnectedError) as error:
                 select_link(hass, client, ADDRESS, selection())
-            assert error.value.translation_key == "dr_oz_advertisement"
+            expected = "dr_oz_gatt" if latest == "service_only" else "dr_oz_advertisement"
+            assert error.value.translation_key == expected
         client.write_gatt_char.assert_not_awaited()
     finally:
         unregister_proxy()
