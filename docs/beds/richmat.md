@@ -22629,9 +22629,11 @@ protocol, motor and massage fields are available in integration diagnostics.
 Those fields do not establish position feedback or physical angle-to-axis mapping.
 Refreshing alarms retains prior records until the query reaches the bed. Newer
 replies take priority over that refresh. Extended notifications use a declared
-length and can span callbacks. Legacy replies end at the next frame marker or
-the end of the available data. Incomplete buffers expire after 500 ms of
-inactivity or when the Bluetooth subscription ends.
+length and can span callbacks. A short positive length discards the malformed
+record and lets parsing resume at the next frame marker. A zero length clears
+the buffer so parsing can resume on the next notification. Legacy replies end
+at the next frame marker or the end of the available data. Incomplete buffers
+expire after 500 ms of inactivity or when the Bluetooth subscription ends.
 
 #### Services
 

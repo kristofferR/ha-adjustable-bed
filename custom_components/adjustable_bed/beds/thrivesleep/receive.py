@@ -52,7 +52,7 @@ class Receiver(codec.NextHeaderBuffer):
     """Assemble bed records from the current physical subscription."""
 
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(resync_short_bed_records=True)
         self.expiry: asyncio.TimerHandle | None = None
 
     def close(self) -> None:
