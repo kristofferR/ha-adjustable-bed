@@ -15112,6 +15112,24 @@
         }
       }
     },
+    "linx_alarm_recall": {
+      "name": "Linx: recall alarm position",
+      "description": "Move the bed now using the app’s alarm recall command.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more Linx beds."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a combined bed to move. Leave unset for the whole bed, or the side of the device you selected."
+        },
+        "position": {
+          "name": "Position",
+          "description": "Choose Zero gravity on either model, a memory on Quest, or Sleep / anti-snore on Orbes."
+        }
+      }
+    },
     "linx_snore_intervention": {
       "name": "Linx: snore intervention",
       "description": "Run the bed's anti-snore movement once, then ask the bed for its status. It does not listen for snoring.",
@@ -19665,6 +19683,16 @@
         "thu": "Thursday",
         "fri": "Friday",
         "sat": "Saturday"
+      }
+    },
+    "linx_alarm_position": {
+      "options": {
+        "zero_g": "Zero gravity",
+        "memory_1": "Memory 1",
+        "memory_2": "Memory 2",
+        "memory_3": "Memory 3",
+        "memory_4": "Memory 4",
+        "anti_snore": "Sleep / anti-snore"
       }
     },
     "doublesleep_configure_alarm_preset": {

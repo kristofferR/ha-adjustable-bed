@@ -34,12 +34,12 @@ PROFILES: Final = {
 @dataclass(frozen=True, slots=True)
 class Route:
     event_transport: str
-    snore_uart: bool
+    stored_uart: bool
     label: str
 
 
-# FastBleService.isHasWifi routes generic buffers. SnoreService independently
-# reads the stored bean to choose JSON or a direct UART write (E07/E16).
+# FastBleService.isHasWifi routes generic buffers. Snore intervention and alarm
+# recall independently use the stored bean to choose JSON or a direct UART write.
 ROUTES: Final = {
     "a00a": Route("a00a", False, "A00A / B002 BLE; JSON intervention (current app default)"),
     "uart": Route("uart", True, "Nordic UART BLE; binary UART intervention (restored)"),
@@ -54,6 +54,13 @@ TRANSPORT_CHOICES: Final = {key: route.label for key, route in ROUTES.items()}
 AXES: Final = {"head": (1, 2), "feet": (4, 8), "both": (5, 10)}
 PRESETS: Final = {"flat": 0x08000000, "zero_g": 0x1000}
 MEMORY: Final = {1: 0x8000, 2: 0x10000, 3: 0x2000, 4: 0x4000}
+ALARM_POSITIONS: Final = {
+    "quest": {
+        "zero_g": PRESETS["zero_g"],
+        **{f"memory_{slot}": word for slot, word in MEMORY.items()},
+    },
+    "orbes": {"zero_g": PRESETS["zero_g"], "anti_snore": MEMORY[1]},
+}
 LIGHT: Final = 0x20000
 MASSAGE: Final = {"head": 0x800, "foot": 0x400, "timer": 0x200, "mode": 0x04000000}
 SNORE_DEFAULT: Final = 10

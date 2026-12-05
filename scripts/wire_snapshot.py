@@ -532,6 +532,13 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         if name not in done and _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
     plan.extend(_argument_commands(controller))
+    if controller._coordinator.bed_type == "linx":
+        from custom_components.adjustable_bed.profiles.linx import ALARM_POSITIONS
+
+        plan.extend(
+            Command(f"alarm_recall:{position}", _method("recall_alarm_position", position), True)
+            for position in ALARM_POSITIONS[controller.profile.key]
+        )
     # The user presses STOP while each cover moves.
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.

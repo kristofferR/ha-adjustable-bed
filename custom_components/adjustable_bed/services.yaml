@@ -3401,6 +3401,27 @@ svane_release_axis:
           options: [both, left, right]
           translation_key: side
 
+linx_alarm_recall:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      default: both
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    position:
+      required: true
+      selector:
+        select:
+          options: [zero_g, memory_1, memory_2, memory_3, memory_4, anti_snore]
+          translation_key: linx_alarm_position
+
 linx_snore_intervention:
   fields:
     device_id:

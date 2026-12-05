@@ -39,13 +39,13 @@ TRANSPORTS: Final = {
 }
 
 
-def control(device: str, word: int, *, km: int = 1, held: bool = False) -> bytes:
+def control(device: str, word: int, *, km: int = 1, held: bool = False, alarm: bool = False) -> bytes:
     """DEX/Gson reflection order, including primitive zero fields."""
     if not 0 <= word <= 0xFFFFFFFF:
         raise ValueError("Linx key must be a 32-bit word")
     return _json(
         {
-            "cmd": {"ctrm": 0, "key": f"{word:08x}", "keykt": int(held), "km": km},
+            "cmd": {"ctrm": int(alarm), "key": f"{word:08x}", "keykt": int(held), "km": km},
             "code": 2,
             "dvid": device,
         }
@@ -98,6 +98,11 @@ def instruction(key: int) -> bytes:
         payload[3] = 8
     body = bytes.fromhex("aa03000a000401") + payload + b"\0"
     return body + bytes((~sum(body[5:11]) & 255, 0xF3, 0x55))
+
+
+def alarm_recall(device: str, word: int, *, uart: bool) -> bytes:
+    """The labelled remote keys have the same digits as the app's alarm keys."""
+    return instruction(word) if uart else control(device, word, alarm=True)
 
 
 def startup_query(name: str) -> bytes:
