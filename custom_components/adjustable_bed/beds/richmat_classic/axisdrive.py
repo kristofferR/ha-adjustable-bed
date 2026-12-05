@@ -45,6 +45,7 @@ _LIGHT_RESOURCE: Final = "@string/com_ubl_on_off"
 _AXIS: Final = StateKey[str | None]("axisdrive_selected_motor")
 _TIMER_NODES: Final = {"A3RM": {10: 23, 20: 24, 30: 25}, "YGRM": {15: 29, 30: 30}}
 _SLIDER: Final = {0: 0x5E, 120: 0x5F, 180: 0x63, 300: 0x61}
+_GVRM_NORDIC_SAVES: Final = {9: "Save memory 1", 13: "Save memory 2"}
 
 
 def select_axisdrive(client: BleakClient, *, address: str, third_service: bool) -> Transport:
@@ -293,6 +294,11 @@ class AxisDriveController(SessionController):
 
     move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
 
+    def _nordic_label(self, button: Control) -> str | None:
+        if self.layout == "GVRM" and self._resolved_wire == "RAW" and button.node in _GVRM_NORDIC_SAVES:
+            return _GVRM_NORDIC_SAVES[button.node]
+        return super()._nordic_label(button)
+
     def _control_label(self, button: Control) -> str:
         if button.short == "23" and self.layout in ("YFRM", "YGRM"):
             return "Sync bed movement"
@@ -407,10 +413,15 @@ class AxisDriveController(SessionController):
             or button.resource_keys.get("press_short") == _LIGHT_RESOURCE
             and not self._nordic_label(button)
         }
-        resets = {c.node for c in self._controls if c.resource_keys.get("press_short") == "@string/com_reset"}
+        confirmed = {c.node for c in self._controls if c.resource_keys.get("press_short") == "@string/com_reset"}
+        if self.layout == "GVRM":
+            if self._resolved_wire == "RAW":
+                confirmed.update(_GVRM_NORDIC_SAVES)
+            else:
+                excluded.update(map(str, _GVRM_NORDIC_SAVES))
         controls = [
             replace(spec, requires_confirmation=True, enforce_confirmation=True, hold=None)
-            if spec.key != "richmat_classic_release" and control_node(spec.key) in resets else spec
+            if spec.key != "richmat_classic_release" and control_node(spec.key) in confirmed else spec
             for spec in super().controller_button_specs
             if spec.key.removeprefix("richmat_classic_") not in excluded
         ]
@@ -436,6 +447,8 @@ class AxisDriveController(SessionController):
             button = self._button(control_node(key))
         except ValueError:
             return False
+        if self.layout == "GVRM" and button.node in _GVRM_NORDIC_SAVES:
+            return self._resolved_wire == "RAW" and key == f"richmat_classic_{button.node}_raw"
         if self.layout == "GVRM" and self._resolved_wire:
             if transition(button, self.layout, self._resolved_wire, self._selection, "DOWN", app=self.app).payload is None:
                 return False
@@ -558,6 +571,11 @@ class AxisDriveController(SessionController):
     def alarm_capability(self) -> AlarmCapability | None:
         capability = p.alarm_capability(self._alarm_actions())
         return replace(capability, live_check=True) if capability else None
+
+    def _validate_saved_alarm_selection(self, selected: object) -> None:
+        if not isinstance(selected, str):
+            raise ValueError("Invalid saved alarm selection")
+        rise.alarm_action(self._alarm_actions(), tuple(selected.split("+")))
 
     def _alarm_operation(self, alarm: AlarmRequest) -> tuple[str | None, tuple[bytes, bytes]]:
         available = self._alarm_actions()

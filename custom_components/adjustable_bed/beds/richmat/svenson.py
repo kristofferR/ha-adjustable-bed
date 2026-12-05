@@ -28,6 +28,8 @@ from ..richmat_classic.transport import ROUTES
 from .fixed import FixedRichmatAppController, _Link
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from bleak import BleakClient
 
     from ...coordinator import AdjustableBedCoordinator
@@ -74,6 +76,20 @@ class SvenSonController(FixedRichmatAppController):
         self._device_name = device_name
         self._raw_overrides = dict(self.panel.raw_overrides)
         self._mode = 0
+
+    @property
+    def persisted_app_state_key(self) -> str:
+        return f"{p.APP}:{self.layout}"
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        return {"mode": self._mode} if self.panel.modes > 1 else None
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        mode = state.get("mode", 0)
+        if type(mode) is not int or not 0 <= mode < self.panel.modes:
+            raise ValueError("Invalid saved remote mode")
+        self._mode = mode
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self.on_disconnect()

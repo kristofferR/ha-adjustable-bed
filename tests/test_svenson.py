@@ -536,6 +536,31 @@ def load_svenson(
     return load
 
 
+async def test_btrm_restores_mode_on_a_new_connection(hass, load_svenson):
+    from custom_components.adjustable_bed.const import DOMAIN
+
+    target, client, _, registry = await load_svenson("BTRM", "BTRM")
+    entity = registry.async_get_entity_id(
+        "select", DOMAIN, target.entity_unique_id("controller_select_svenson_mode")
+    )
+    assert entity is not None
+    try:
+        with virtual_clock():
+            await hass.services.async_call(
+                "select", "select_option", {"entity_id": entity, "option": "2"}, blocking=True
+            )
+            original = target.controller
+            await target.async_disconnect(reason="idle_timeout")
+            assert await target.async_connect()
+            assert target.controller is not original
+            await target.async_execute_controller_command(lambda controller: controller.preset_flat())
+        assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+            "6e02010071", "6e010231a2", "6e01026edf",
+        ]
+    finally:
+        assert await hass.config_entries.async_unload(target.entry.entry_id)
+
+
 @pytest.mark.parametrize("layout", ("A8RM", "BNRM"))
 async def test_registered_saves_require_confirmed_actions(hass, load_svenson, layout):
     from homeassistant.exceptions import ServiceValidationError

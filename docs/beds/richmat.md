@@ -22689,7 +22689,8 @@ massage timers follow the handset's 15- and 30-minute labels.
 D7RM has a held head-and-foot raise. The reset action on equipped layouts
 requires confirmation. E3RM has a synchronization switch, while APRM and
 AQRM include the app's three separate movement mode buttons. Layouts with
-numbered mode tabs send the selected mode on framed connections.
+numbered mode tabs send the selected mode with each command on framed
+connections. Home Assistant remembers the selection across reconnects.
 
 #### Timing
 
@@ -23917,7 +23918,7 @@ that service and sends P1 commands.
 | YFRM and YGRM | Head and foot movement, memories, Flat, bed sync, under-bed light and button press mode. YGRM adds TV, anti-snore, zero gravity and massage controls. |
 | D1RM and U3RM | Head and foot movement, presets, memories, massage and under-bed light. D1RM includes its timer slider values. U3RM can select motor 3, 4 or 5 for the additional up/down controls. |
 | Y6RM | Flat, presets, memories, massage intensity and mode, the 15/30/45 minute massage menu, and under-bed light. |
-| GVRM | Head/foot selection and the layout's legacy controls. Tagged buttons send their Head operands. The Foot branch has no assigned operand. |
+| GVRM | Head/foot selection and the layout's legacy controls. Tagged buttons send their Head operands. The Foot branch has no assigned operand. Nordic UART also offers confirmed saves for memories 1 and 2. |
 
 `Tap` and `Press and hold` change how YFRM and YGRM send presets and
 Flat. When using press and hold, use the separate save button to program a
