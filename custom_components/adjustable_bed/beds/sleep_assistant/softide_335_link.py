@@ -172,6 +172,7 @@ def require_proxy_peer(client: BleakClient, address: str, original: ProxyPeer | 
 class Link:
     client: BleakClient
     writer: BleakGATTCharacteristic
+    notifier: BleakGATTCharacteristic
     response: bool
     is_current: Callable[[], bool]
     proxy: ProxyPeer | None
@@ -250,4 +251,4 @@ def qualify(
 
     if not is_current():
         raise BedNotConnectedError(RECEIVER_ERROR)
-    return Link(client, writer, not can_command, is_current, peer)
+    return Link(client, writer, notifier, not can_command, is_current, peer)

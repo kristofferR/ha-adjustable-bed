@@ -709,6 +709,7 @@ standalone bed.
 | SFD1 | 44 | Movement and presets |
 | SFD2 | 41 | Movement and presets |
 | S Teener | 210, 414 | Movement and presets |
+| SFD2 Point Zero | 42, 49, 53, unlisted | Movement and presets |
 <!-- /generated -->
 
 <!-- generated:softide-335-transport -->
@@ -722,8 +723,31 @@ standalone bed.
 
 #### Features
 
-The movement layouts raise and lower the back and legs. All listed layouts
-can recall Flat and Zero gravity. The profile provides no position feedback.
+The movement layouts raise and lower the back and legs. R639 and S700 also
+offer waist movement. All layouts can recall Flat and Zero gravity. Movie,
+Reading, and Anti-snore are available where the app shows them. The SFD
+layout recalls Memory 1 and Memory 2. R4160 and R500 each offer one memory
+recall. The app provides no memory save or bed position reading.
+
+Light, massage, and massage mode choices follow the selected layout. The
+light key toggles the lamp and has no light-state reply. The timer button
+steps the bed's massage duration. On models that display the countdown,
+Home Assistant shows the reported time separately. The remote's three
+frequency programs are available on Binny, S300, S300Y, S500, S500Y, and
+S700. On the models that support the music massage screen, its three
+massage styles work without audio playback.
+
+Models 64 and 67 offer waist and foot heating, each with a 25–45 °C setpoint
+and a 30–480 minute timer. The standard Bluetooth route reports actual
+temperature, power, and remaining time. The 14S/20S route keeps the last
+commanded heating power across Bluetooth reconnections. Each heating frame
+needs one 27-byte GATT write. Other controls remain available on connections
+that cannot send it.
+
+Waist care runs on models 64–67, 207–208, and 411–412. The completed
+15-minute routine returns the bed to flat. **End waist care and flatten**
+requires confirmation. Yoga follows the selected model. For an unlisted
+model, enable Yoga during setup only if it appears in the app.
 
 #### Commands
 
@@ -736,8 +760,19 @@ can recall Flat and Zero gravity. The profile provides no position feedback.
 | Back down | `AA 03 00 0A 00 04 01 02 00 00 00 F8 F3 55` | Immediate, then every 300 ms while held |
 | Legs up | `AA 03 00 0A 00 04 01 04 00 00 00 F6 F3 55` | Immediate, then every 300 ms while held |
 | Legs down | `AA 03 00 0A 00 04 01 08 00 00 00 F2 F3 55` | Immediate, then every 300 ms while held |
+| Lumbar up | `AA 03 00 0A 00 04 01 40 00 00 00 BA F3 55` | Immediate, then every 300 ms while held |
+| Lumbar down | `AA 03 00 0A 00 04 01 80 00 00 00 7A F3 55` | Immediate, then every 300 ms while held |
 | Flat | `AA 03 00 0A 00 04 01 00 00 00 08 F2 F3 55` | Once per press |
 | Zero gravity | `AA 03 00 0A 00 04 01 00 10 00 00 EA F3 55` | Once per press |
+| Anti-snore | `AA 03 00 0A 00 04 01 00 80 00 00 7A F3 55` | Once per press |
+| Movie | `AA 03 00 0A 00 04 01 00 40 00 00 BA F3 55` | Once per press |
+| Reading | `AA 03 00 0A 00 04 01 00 20 00 00 DA F3 55` | Once per press |
+| Light toggle | `AA 03 00 0A 00 04 01 00 00 02 00 F8 F3 55` | Once per press |
+| Head massage | `AA 03 00 0A 00 04 01 00 08 00 00 F2 F3 55` | Once per press |
+| Foot massage | `AA 03 00 0A 00 04 01 00 04 00 00 F6 F3 55` | Once per press |
+| Head and foot massage | `AA 03 00 0A 00 04 01 00 01 00 00 F9 F3 55` | Once per press |
+| Stop massage | `AA 03 00 0A 00 04 01 00 00 00 02 F8 F3 55` | Once per press |
+| Massage timer step | `AA 03 00 0A 00 04 01 00 02 00 00 F8 F3 55` | Once per press |
 | Key release | `AA 03 00 0A 00 04 01 00 00 00 00 FA F3 55` | 200 ms and 800 ms after the press ends |
 <!-- /generated -->
 
@@ -753,10 +788,11 @@ link loss remains unverified.
 
 #### Notifications
 
-The app enables notifications on the role shown above. The app's command
-path depends on a connected write channel, independent of notification
-success. Home Assistant uses the notification role to identify the receiver
-and exposes no state from it.
+Home Assistant subscribes on models with massage timer or heating feedback.
+The standard route reports both kinds of state. The 14S/20S route reports
+the massage countdown as JSON. Program commands keep their original
+connection. STOP ends the local program schedule, and cancelling Waist care
+turns off heat it enabled when that connection is still available.
 
 #### Services
 
@@ -767,9 +803,10 @@ The standard STOP actions end an active press.
 #### Evidence
 
 These layouts use the Sleep Assistant integer-key codec on both GATT
-routes. Tests replay the six control frames and the release frame from the
-3.3.5 app and exercise both routes in Home Assistant. Radio delivery and
-actuator behavior remain unverified.
+routes. The alternate Double Star and Y-layout keys lack a complete
+physical actuator mapping. Tests replay the app's key frames, heating
+frames, massage replies, and program timing. Radio delivery and actuator
+behavior remain unverified.
 
 ### ErgoGuest
 

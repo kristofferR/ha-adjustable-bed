@@ -6556,6 +6556,9 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "select:softide_335_massage_mode": {
+  "card_section": "massage"
+ },
  "select:starcode_color": {
   "card_section": "lighting",
   "card_role": "mood"
