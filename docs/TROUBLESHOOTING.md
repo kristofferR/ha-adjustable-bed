@@ -279,7 +279,9 @@ Configure the PIN in the integration's options.
    entry's three-dots menu and answer the app question again, or choose
    another **Bed model or remote** (see [Keeson](#keeson-variant-selection),
    [Leggett & Platt](#leggett--platt-variant-selection) and
-   [Richmat](#richmat-variant-selection) below).
+   [Richmat](#richmat-variant-selection) below). Reconfigure starts with the
+   [apps made for beds like yours](CONFIGURATION.md#apps-made-for-beds-like-yours)
+   and afterwards offers to [switch back](CONFIGURATION.md#switching-back).
 2. **Reconnect:** Press the "Connect" button or restart the integration
 3. **Check diagnostics:** Download diagnostics and verify the controller type matches your bed
 
@@ -407,7 +409,7 @@ Home Assistant command reconnects automatically.
 **Solutions:**
 1. **Change the bed type:** Open **Reconfigure** from the entry's three-dots menu and choose the bed type, app or bed model the matching protocol guide names. It [reviews the change](CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed) before saving, and keeps the existing entry and its entity history.
 2. **Capture evidence if uncertain:** Generate a support bundle. A retail brand or a shared Bluetooth service alone may not tell the bed types apart.
-3. **Combined beds:** Separate the beds, Reconfigure each one, then combine them again.
+3. **Combined beds:** Reconfigure changes [both sides together](CONFIGURATION.md#combined-beds), and says why when a change needs the beds separated first.
 
 ### Keeson Variant Selection
 

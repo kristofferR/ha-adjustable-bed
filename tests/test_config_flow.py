@@ -182,7 +182,14 @@ from custom_components.adjustable_bed.setup_operation import (
     OperationResult,
     SetupAction,
 )
-from tests.form_helpers import answer_app, form_fields, select_options, shown_markers, suggested
+from tests.form_helpers import (
+    answer_app,
+    form_fields,
+    past_fitting_apps,
+    select_options,
+    shown_markers,
+    suggested,
+)
 
 
 def test_skips_setup_connection_probe_for_pairing_window_beds() -> None:
@@ -3998,6 +4005,11 @@ async def test_reconfigure_linak_to_vindo_checks_observed_roles(hass, enable_cus
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
+    if receiver == "active_unreleased":
+        # The connected bed's services name the apps made for it first.
+        assert result["step_id"] == "reconfigure_fit"
+        assert BED_TYPE_VINDO in select_options(result, "choice")
+        result = await past_fitting_apps(hass, result)
     assert result["step_id"] == "reconfigure_bed_type"
 
     with (

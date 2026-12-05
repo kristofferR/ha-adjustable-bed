@@ -64,6 +64,7 @@ from custom_components.adjustable_bed.profiles import rize_aviada as profile
 from custom_components.adjustable_bed.profiles.jerome_c3 import JEROME_C3
 from custom_components.adjustable_bed.switch import _switch_entities_for
 from scripts.wire_snapshot import FakeServices
+from tests.form_helpers import past_fitting_apps
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.rize_aviada_vectors import SCAN_VECTORS, VECTORS
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check, reconfigure
@@ -261,7 +262,7 @@ async def test_reconfigure_stages_exact_address_without_mutating_the_running_ent
         stack.enter_context(patch.object(bluetooth, "async_last_service_info", return_value=packet()))
         stack.enter_context(patch.object(rize_aviada, "client_uses_esphome_proxy", return_value=True))
         stack.enter_context(patch("custom_components.adjustable_bed.async_setup_entry", new=AsyncMock(return_value=True)))
-        result = await reconfigure(hass, entry)
+        result = await past_fitting_apps(hass, await reconfigure(hass, entry))
         assert result["step_id"] == "reconfigure_bed_type"
         flow_id = result["flow_id"]
         result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: APP})
