@@ -946,8 +946,8 @@ def render_shuda_controls() -> str:
 
 
 def render_minamoto() -> str:
-    """Render Minamoto's two explicit control routes and P2 alarm records."""
-    from datetime import datetime
+    """Render Minamoto's two explicit control and alarm routes."""
+    from custom_components.adjustable_bed.alarm import AlarmRequest
 
     local_time = datetime(2026, 12, 1, 7, 45, 58)
     controls = [
@@ -966,27 +966,38 @@ def render_minamoto() -> str:
         )
         for route in minamoto.MEMORY_2
     ]
-    alarms = (
-        ("Set slot 1, Monday at 08:10, Memory 1", minamoto.AlarmReport(1, 8, 10, 0x82, 5, True)),
-        ("Set slot 2, Saturday at 22:37, Memory 2", minamoto.AlarmReport(2, 22, 37, 0xC0, 6, True)),
-        ("Disable slot 1", minamoto.AlarmReport(1, 0, 0, 0, 0, False)),
-        ("Disable slot 2", minamoto.AlarmReport(2, 0, 0, 0, 0, False)),
+    examples = (
+        ("Set slot 1, Monday at 08:10, Memory 1", 1, True, 8, 10, (0,)),
+        ("Set slot 2, Saturday at 22:37, Memory 2", 2, True, 22, 37, (5,)),
+        ("Disable slot 1", 1, False, 0, 0, ()),
+        ("Disable slot 2", 2, False, 0, 0, ()),
     )
+    alarms = []
+    for label, slot, enabled, hour, minute, weekdays in examples:
+        request = AlarmRequest(
+            slot=slot, enabled=enabled, hour=hour, minute=minute, weekdays=weekdays,
+            wake_action=f"memory_{slot}", reference_time=local_time,
+        )
+        empty_sibling = minamoto.AlarmReport(3 - slot, 0, 0, 0, 0, False)
+        alarms.append((
+            label,
+            _hex(minamoto.p1_alarm_frame(minamoto.alarm_target("p1", request), empty_sibling)),
+            _hex(minamoto.p2_alarm_frame(minamoto.alarm_target("p2", request))),
+        ))
     return _block(
         _table(("Control", "P1", "P2"), controls),
         _table(("Route", "Clock example (2026-12-01 07:45:58 local)", "Alarm list query"), utility),
-        _table(("P2 alarm example", "Frame"), (
-            (label, _hex(minamoto.p2_alarm_frame(target))) for label, target in alarms
-        )),
+        _table(("Alarm example", "P1 with the other slot empty", "P2"), alarms),
         _table(
             ("Timing", "Delay"),
             (
                 ("Held position refresh", f"{minamoto.REFRESH_INTERVAL * 1000:g} ms"),
+                ("Memory save hold", f"{minamoto.MEMORY_SAVE_MS / 1000:g} s"),
                 ("STOP after release", ", ".join(
                     f"+{offset * 1000:g} ms" for offset in minamoto.RELEASE_OFFSETS
                 )),
                 ("P2 alarm query gap", f"{minamoto.QUERY_GAP * 1000:g} ms"),
-                ("P2 requery after an alarm write", f"{minamoto.ALARM_REQUERY_DELAY * 1000:g} ms"),
+                ("Requery after an alarm write", f"{minamoto.ALARM_REQUERY_DELAY * 1000:g} ms"),
             ),
         ),
     )
@@ -1118,6 +1129,7 @@ def render_calma() -> str:
 
 
 def render_dandy_home() -> str:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
     from custom_components.adjustable_bed.const import (
         NORDIC_UART_SERVICE_UUID,
         NORDIC_UART_WRITE_CHAR_UUID,
@@ -1126,7 +1138,7 @@ def render_dandy_home() -> str:
 
     controls = [
         (f"{label} {direction}", _hex(okin_codec.frame40(word)))
-        for axis, label in (("back", "Head"), ("legs", "Foot"))
+        for axis, label in (("back", "Back"), ("legs", "Legs"), ("head", "Head"))
         for direction, word in zip(("up", "down"), p.MOVEMENT[axis], strict=True)
     ]
     controls.append(("Stop", _hex(okin_codec.frame40(p.STOP))))
@@ -1138,6 +1150,11 @@ def render_dandy_home() -> str:
         )
     )
     stop_times = ", ".join(str(round(offset * 1000)) for offset in p.STOP_OFFSETS_S)
+    now = datetime(2026, 12, 3, 5, 7, 9)
+    alarm = AlarmRequest(
+        enabled=True, hour=6, minute=45, weekdays=(0, 6), wake_action="memory_1",
+        reference_time=now,
+    )
     return _block(
         _table(("Service", "Write characteristic", "Write mode"), [
             (NORDIC_UART_SERVICE_UUID, NORDIC_UART_WRITE_CHAR_UUID, "Without response"),
@@ -1148,6 +1165,12 @@ def render_dandy_home() -> str:
             ("Maximum hold", f"{(p.EXECUTION.hold_ceiling_ms or 0) / 1000:g} s"),
             ("STOP offsets", f"{stop_times} ms"),
             ("Recall", f"{p.RECALL_WRITES} writes within {p.RECALL_MAX_S:g} s"),
+            ("Save", f"{p.SAVE_WRITES} writes at {p.REFRESH_S * 1000:g} ms intervals"),
+        ]),
+        _table(("Alarm dialect", "Query", "Clock example", "Alarm example"), [
+            (dialect.name, _hex(query), _hex(p.alarm_clock(dialect, now)),
+             _hex(p.alarm_frame(dialect, p.alarm_target(dialect, alarm))))
+            for dialect, query in p.ALARM_QUERIES.items()
         ]),
     )
 
@@ -1183,6 +1206,15 @@ def _render_gateway_app(app: okin_gateway_apps.GatewayApp) -> str:
         ("Release after submitted hold", f"Immediate neutral, then {p.RELEASE_TICKS} neutral attempts, first due immediately and the rest {p.REFRESH_MS} ms apart"),
         ("Confirmed memory save", f"{p.ARM_TICKS} arm attempts, then {p.SAVE_TICKS} selected slot attempts, at {p.REFRESH_MS} ms intervals"),
     ]
+    if app.shortcut_no_release is not None:
+        frames.append(("Synchronization shortcut", _hex(okin_codec.gateway_frame(app.icon_keys[app.shortcut_no_release]))))
+        timing.append(("Synchronization shortcut", f"Refresh every {p.REFRESH_MS} ms while held"))
+    if app.startup_lock_delay_ms is not None:
+        timing.append((
+            "Startup lock check",
+            f"After {app.startup_lock_delay_ms} ms, {p.STARTUP_LOCK_TICKS} lock and "
+            f"{p.STARTUP_IDLE_TICKS} neutral attempts at {p.REFRESH_MS} ms intervals",
+        ))
     feedback = [
         (_hex(signature), role.replace("_", " ").capitalize(), appearance)
         for signature, (role, appearance) in app.feedback.items()

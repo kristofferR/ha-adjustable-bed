@@ -638,6 +638,10 @@
       "local_name": "BRRN*"
     },
     {
+      "local_name": "BSQ*",
+      "connectable": true
+    },
+    {
       "local_name": "BSRM*"
     },
     {
@@ -2867,6 +2871,10 @@
     },
     {
       "local_name": "Man[wW][aA][hH]*",
+      "connectable": true
+    },
+    {
+      "local_name": "MindLax*",
       "connectable": true
     },
     {

@@ -106,7 +106,7 @@ def async_register_ambient_services(hass: HomeAssistant) -> None:
                     for zone in ("shoulder", "torso", "legs")
                 },
                 vol.Optional("timer_hours"): vol.All(
-                    _whole_number, vol.In((app.HEAT_TIMER_HOURS,))
+                    _whole_number, vol.In(app.HEAT_TIMER_HOURS)
                 ),
             }
         ),

@@ -44,6 +44,8 @@ def controls() -> str:
                     f"`{word:08x}`",
                     "P4"
                     if action in ("bed_up", "bed_down")
+                    else "P1, P2, P4, P5"
+                    if action == "sleep_routine"
                     else "P4, P5"
                     if action in ("bed_in", "bed_out")
                     else "P1–P5",

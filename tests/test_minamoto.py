@@ -121,8 +121,21 @@ async def test_memory_button_and_diagnostic_query(route, index, response, servic
         *queries,
     ]
     assert all(call.kwargs["response"] is response for call in write.await_args_list)
-    assert (controller.alarm_capability is not None) is (route == "p2")
-    assert not controller.supports_memory_programming
+    assert controller.alarm_capability.slots == 2
+    assert controller.supports_memory_programming
+
+
+@pytest.mark.parametrize(("route", "index"), [("p1", 0), ("p2", 1)])
+@pytest.mark.parametrize("slot", [1, 2])
+async def test_memory_programming_holds_the_same_key_for_five_seconds(route, index, slot):
+    coordinator = make_controller()._coordinator
+    controller = MinamotoController(coordinator, route)
+    await controller.async_discover_capabilities()
+    await controller.start_notify()
+    with virtual_clock():
+        await controller.program_memory(slot)
+    writes = [call.args[1].hex() for call in coordinator.client.write_gatt_char.await_args_list]
+    assert writes == [*[ROWS[f"memory_{slot}"][index]] * 17, *[ROWS["stop"][index]] * 2]
 
 
 @pytest.mark.parametrize(
@@ -147,7 +160,6 @@ async def test_clock_sync_uses_the_selected_route_and_local_time(route, when, ex
         response=route == "p1",
     )
     assert controller.supports_clock_sync
-    assert (controller.alarm_capability is not None) is (route == "p2")
 
 
 @pytest.mark.parametrize(

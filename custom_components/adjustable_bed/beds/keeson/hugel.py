@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError, BleakGATTProtocolError
 
-from ...card import CARD_MASSAGE_TIMER
+from ...address_lock import async_get_connect_lock
+from ...card import CARD_MASSAGE_TIMER, memory_card
 from ...codec import keeson
 from ...command_scheduler import (
     capture_caller_cancellation,
@@ -31,6 +32,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from ..proxy_write import esphome_peer, write_proxy_response
 from .hugel_status import MassageStatus, MassageStatusAssembler
 
 if TYPE_CHECKING:
@@ -100,6 +102,7 @@ class HugelController(BedController):
             and link.session.is_current()
             and link.client.address.casefold() == link.session.address.casefold()
             and native_bluez_backend(link.client) is link.roles.backend
+            and esphome_peer(link.client, link.session.address) is link.roles.proxy
         )
 
     def _live(self, link: _Link | None = None, *, require_ready: bool = True) -> _Link:
@@ -221,6 +224,7 @@ class HugelController(BedController):
         on_cancel: Callable[[], None] | None = None,
     ) -> None:
         loop = asyncio.get_running_loop()
+        owner = asyncio.current_task()
         context = None if setup or cleanup else current_command_context()
         caller_is_cancelling = capture_caller_cancellation()
 
@@ -246,6 +250,22 @@ class HugelController(BedController):
                 raise _GestureEnded
 
         async def write(outbound: bytes) -> None:
+            if (proxy := link.roles.proxy) is not None:
+                lock = async_get_connect_lock(link.session.hass, link.session.address)
+                try:
+                    await write_proxy_response(
+                        link.client, proxy, lock, link.roles.writer, outbound,
+                        loop.time() + _IO_TIMEOUT_S, admit=admit, on_submit=on_submit, owner=owner,
+                    )
+                except BedNotConnectedError:
+                    if lock.proxy_disconnect_pending:
+                        link.retired = True
+                    raise
+                self._live(link, require_ready=not setup)
+                return
+
+            backend = link.roles.backend
+            assert backend is not None
             unsettled = False
 
             def submitted() -> None:
@@ -261,7 +281,7 @@ class HugelController(BedController):
             try:
                 async with asyncio.timeout(_IO_TIMEOUT_S):
                     await write_bluez_with_admission(
-                        link.client, link.roles.backend, link.roles.writer, outbound,
+                        link.client, backend, link.roles.writer, outbound,
                         response=True, admit=admit, on_submit=submitted, on_rejected=rejected,
                         track_command_write=not (setup or cleanup),
                     )
@@ -471,8 +491,24 @@ class HugelController(BedController):
         self.validate_memory_recall(memory_num)
         await self._hold(app.MEMORY[memory_num - 1])
 
+    @property
+    def supports_memory_programming(self) -> bool:
+        return True
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    @property
+    def memory_slots_programmed_by_presets(self) -> frozenset[int]:
+        return frozenset(range(1, self.memory_slot_count + 1))
+
     async def program_memory(self, memory_num: int) -> None:
-        raise self.not_supported("programming memory presets")
+        raise invalid("button_confirmation_required")
+
+    async def program_memory_confirmed(self, memory_num: int) -> None:
+        self.validate_memory_recall(memory_num)
+        await self._hold(app.MEMORY[memory_num - 1], app.MEMORY_SAVE_MS)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -482,7 +518,20 @@ class HugelController(BedController):
             kind=Kind.LIGHT, icon="mdi:lightbulb", cancel_movement=False,
         )
         assert light is not None
-        return (light,)
+        return (
+            light,
+            *(
+                ControllerButtonSpec(
+                    key=f"program_memory_{slot}", name=f"Save memory {slot}",
+                    press_fn=lambda c, n=slot: c.program_memory_confirmed(n),
+                    translation_key=f"program_memory_{slot}",
+                    requires_confirmation=True, enforce_confirmation=True,
+                    scheduler_resource="configuration", combine_sides=False,
+                    card=memory_card(slot, save=True),
+                )
+                for slot in sorted(self.memory_slots_programmed_by_presets)
+            ),
+        )
 
     @property
     def supports_massage(self) -> bool:

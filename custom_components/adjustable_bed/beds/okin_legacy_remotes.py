@@ -6,12 +6,14 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final, Literal
 
+from ..address_lock import async_get_connect_lock
 from ..card import memory_card
 from ..codec import okin_nframe as codec
 from ..command_scheduler import (
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
+    note_write_not_counted,
 )
 from ..const import CONF_BED_TYPE, CONF_PROTOCOL_VARIANT, DEVICE_INFO_READ_TIMEOUT
 from ..errors import BedNotConnectedError, invalid
@@ -27,6 +29,7 @@ from .entity_specs import (
     MotorControlSpec,
 )
 from .gatt_write import GattWriteDeadlineExpired
+from .proxy_write import esphome_peer, write_proxy_response
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -35,6 +38,7 @@ if TYPE_CHECKING:
     from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
     from bleak.backends.characteristic import BleakGATTCharacteristic
     from bleak.backends.service import BleakGATTService, BleakGATTServiceCollection
+    from bleak_esphome.backend.client import ESPHomeClient
     from dbus_fast import Message
     from dbus_fast.aio import MessageBus
 
@@ -62,8 +66,9 @@ class _Roles:
 class _Link:
     client: BleakClient
     address: str
-    backend: BleakClientBlueZDBus
-    bus: MessageBus
+    backend: BleakClientBlueZDBus | None
+    bus: MessageBus | None
+    proxy: ESPHomeClient | None
     services: BleakGATTServiceCollection
     main: _Roles
     aux: _Roles | None
@@ -88,7 +93,8 @@ class _Link:
             or not self.client.is_connected
             or self.client.address.casefold() != self.address.casefold()
             or native_bluez_backend(self.client) is not self.backend
-            or self.backend._bus is not self.bus
+            or (self.backend is not None and self.backend._bus is not self.bus)
+            or esphome_peer(self.client, self.address) is not self.proxy
             or self.client.services is not self.services
         ):
             raise BedNotConnectedError()
@@ -102,7 +108,9 @@ def _select_link(
     if not client.is_connected or not is_current():
         raise BedNotConnectedError()
     backend = native_bluez_backend(client)
-    if backend is None or (bus := backend._bus) is None:
+    bus = backend._bus if backend is not None else None
+    proxy = esphome_peer(client, address)
+    if bus is None and proxy is None:
         raise BedNotConnectedError("okin_legacy_bluez")
     table = client.services
 
@@ -146,11 +154,11 @@ def _select_link(
     aux = None
     if profile.auxiliary_status and (service := service_for(app.AUX_SERVICE)) is not None:
         aux = roles(service, app.AUX_WRITE, app.AUX_NOTIFY)
-    return _Link(client, address, backend, bus, table, main, aux, revision_one, is_current)
+    return _Link(client, address, backend, bus, proxy, table, main, aux, revision_one, is_current)
 
 
 def verify_receiver(client: BleakClient, address: str, data: Mapping[str, object]) -> None:
-    """Verify the exact native route and GATT table without issuing BLE traffic."""
+    """Verify the exact receiver route and GATT table without issuing BLE traffic."""
     selection = app.confirmed_profile(data, address)
     if selection is None:
         raise BedNotConnectedError("okin_legacy_receiver")
@@ -348,6 +356,7 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
         on_rejected: Callable[[], None] | None = None,
     ) -> None:
         caller_cancelling = capture_caller_cancellation()
+        owner = asyncio.current_task()
         loop = asyncio.get_running_loop()
         wait_for_lane = asyncio.timeout_at(deadline)
 
@@ -372,6 +381,28 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
             wait_for_lane.reschedule(None)
 
         async def dispatch(outbound: bytes) -> None:
+            if (proxy := link.proxy) is not None:
+                if roles.response:
+                    lock = async_get_connect_lock(self._coordinator.hass, link.address)
+                    try:
+                        await write_proxy_response(
+                            link.client, proxy, lock, roles.writer, outbound,
+                            loop.time() + _WRITE_SETTLEMENT_S, admit=admit, on_submit=on_submit,
+                            owner=owner, error_key="okin_legacy_write_unconfirmed",
+                        )
+                    except BedNotConnectedError:
+                        if lock.proxy_disconnect_pending:
+                            self._retire_unconfirmed_link(link)
+                        raise
+                else:
+                    admit()
+                    if on_submit is not None:
+                        on_submit()
+                    await link.client.write_gatt_char(roles.writer, outbound, response=False)
+                    note_write_not_counted()  # The enclosing GATT write records delivery.
+                return
+
+            assert link.backend is not None
             await write_bluez_with_admission(
                 link.client, link.backend, roles.writer, outbound,
                 response=roles.response, admit=admit, on_submit=on_submit,
@@ -396,6 +427,7 @@ class LegacyRemoteController(ProfileExecution[app.LegacyRemoteProfile], BedContr
 
         loop = asyncio.get_running_loop()
         expires = loop.time() + _WRITE_SETTLEMENT_S
+        assert link.bus is not None
         try:
             async with asyncio.timeout_at(expires):
                 # MessageBus.call correlates the reply to this method call's serial.

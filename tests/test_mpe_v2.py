@@ -172,6 +172,53 @@ async def test_v2_saves_are_confirmed_single_writes():
         await controller.stop_keepalive()
 
 
+@pytest.mark.parametrize(("model", "name"), [("202", "MpeV2B-2"), ("305", "MpeV3B-5")])
+async def test_selected_comfort_features_send_app_frames(model, name):
+    client, control = receiver(name=name, model=model)
+    _, controller = await live_controller(client, model, name, massage=True, light=True)
+    try:
+        await controller.start_notify()
+        assert controller.supports_discrete_light_control
+        await controller.lights_on()
+        await controller.lights_off()
+        switches = controller.controller_switch_specs
+        assert [spec.key for spec in switches] == ["ai_bed_massage_head", "ai_bed_massage_foot"]
+        for spec in switches:
+            await spec.set_fn(controller, True)
+            await spec.set_fn(controller, False)
+        (mode,) = controller.controller_select_specs
+        for option in mode.options:
+            await mode.select_fn(controller, option)
+        for minutes in controller.massage_timer_options:
+            await controller.set_massage_timer(minutes)
+        # A89 P1-23–34. All are isolated writes on the qualified FFE1 role.
+        assert client.write_gatt_char.await_args_list == [
+            call(control, bytes.fromhex(frame), response=False)
+            for frame in (
+                "aa051c01b2", "aa051c00b3",
+                "aa06160100bb", "aa06160200b8", "aa06160001bb", "aa06160002b8",
+                "aa051800b7", "aa051801b6", "aa051802b5",
+                "aa051a01b4", "aa051a02b7", "aa051a03b6",
+            )
+        ]
+        with pytest.raises(ValueError, match="not supported"):
+            await controller.set_massage("both", True)
+    finally:
+        await controller.stop_keepalive()
+
+
+@pytest.mark.parametrize(("model", "name", "massage", "light", "expected"), [
+    ("201", "MpeV2B-1", True, True, (False, False)),
+    ("202", "MpeV2B-2", False, True, (False, True)),
+    ("305", "MpeV3B-5", True, False, (True, False)),
+    ("limos", "limos", True, True, (False, False)),
+])
+async def test_comfort_flags_are_independent_and_route_scoped(model, name, massage, light, expected):
+    client, _ = receiver(name=name, model=model)
+    _, controller = await live_controller(client, model, name, massage=massage, light=light)
+    assert (controller.supports_massage, controller.supports_lights) == expected
+
+
 @pytest.mark.parametrize(("model", "name"), [("hj001", "MPE_HJ010"), ("qrrm", "QRRM")])
 async def test_hj_screen_requires_distinct_notification_role(model, name):
     client, _ = receiver(name=name, model=model, include_notify=False)
@@ -227,11 +274,12 @@ async def test_limos_stock_app_has_its_own_trailer_and_save_gesture(monkeypatch)
         await controller.stop_keepalive()
 
 
-async def live_controller(client, model, name):
+async def live_controller(client, model, name, *, massage=False, light=False):
     coordinator = _FactoryCoordinator()
     coordinator.client = client
     coordinator.address = ADDRESS
     coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = "MpeV2B-3"
+    coordinator.entry.data.update({const.CONF_HAS_MASSAGE: massage, const.CONF_HAS_LIGHT: light})
     coordinator.handle_controller_state_updates = MagicMock()
     coordinator.record_command_trace = MagicMock()
     coordinator.hass.async_create_background_task = lambda coro, name: asyncio.create_task(coro)
@@ -416,7 +464,10 @@ async def test_setup_and_reconfigure_require_read_only_receiver_qualification(
     assert result["step_id"] == "profile_questions"
     assert suggested(result, "protocol_variant") is None
     flow_id = result["flow_id"]
-    result = await manager.async_configure(flow_id, {"protocol_variant": model})
+    answers: dict[str, str | bool] = {"protocol_variant": model}
+    if model == "305":
+        answers.update(has_massage=True, has_light=True)
+    result = await manager.async_configure(flow_id, answers)
     if entry is None:
         result = await _settings(hass, result, {"name": "Bed"})
     result = await _advance_progress(hass, result)
@@ -433,6 +484,8 @@ async def test_setup_and_reconfigure_require_read_only_receiver_qualification(
             result = await manager.async_configure(flow_id, {})
             assert result["type"] is FlowResultType.CREATE_ENTRY
             assert result["data"]["protocol_variant"] == model
+            assert result["data"]["has_massage"] is (model == "305")
+            assert result["data"]["has_light"] is (model == "305")
         else:
             with pytest.raises(InvalidData):
                 await manager.async_configure(flow_id, {"action": "finish"})

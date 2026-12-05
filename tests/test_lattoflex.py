@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
+from bleak_esphome.backend.client import ESPHomeClient
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
@@ -109,7 +110,7 @@ def test_only_app_consumed_report_fields_are_decoded(row):
         assert app.parse_report(raw[:3]) is None
 
 
-def receiver(bluez_transport, *, address=ADDRESS, replies=None, native=True):
+def receiver(bluez_transport, *, address=ADDRESS, replies=None, native=True, proxy=False):
     table = FakeServices({
         "services": {codec.SERVICE_UUID: [codec.CBI_CHAR_UUID, codec.RESPONSE_CHAR_UUID]},
         "properties": {codec.CBI_CHAR_UUID: ["write-without-response"], codec.RESPONSE_CHAR_UUID: ["notify"]},
@@ -144,7 +145,23 @@ def receiver(bluez_transport, *, address=ADDRESS, replies=None, native=True):
         client.is_connected = False
 
     client.disconnect = AsyncMock(side_effect=disconnect)
-    if native:
+    if proxy:
+        source = "AA:BB:CC:DD:EE:01"
+        client._connected_scanner = SimpleNamespace(source=source)
+        client._backend = Mock(
+            spec=ESPHomeClient, address=address, _address_as_int=int(address.replace(":", ""), 16),
+            _source=source, _client=object(),
+        )
+
+        async def write(char, data, *, response):
+            assert subscriptions and char is tx and not response
+            frame = bytes(data).hex()
+            sent.append((asyncio.get_running_loop().time(), frame))
+            if reply := replies.get(frame):
+                subscriptions[-1](rx, bytearray.fromhex(reply))
+
+        client.write_gatt_char.side_effect = write
+    elif native:
         bluez_transport.attach(client, tx, AsyncMock(side_effect=call))
     return SimpleNamespace(client=client, tx=tx, rx=rx, sent=sent, subscriptions=subscriptions)
 
@@ -391,6 +408,50 @@ async def test_profile_change_retires_estimated_movement(
     assert (back.up_s, back.down_s) == (20.0, 10.0)
     assert back.state is pe.EstimateState.UNCONFIRMED
     assert restored.position(saved.id).name == saved.name
+
+
+async def test_esphome_stop_ends_refresh_and_route_change_rejects_a_new_write(
+    hass, mock_coordinator_connected, mock_establish_connection, monkeypatch, bluez_transport,
+):
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+
+    entry = MockConfigEntry(domain=const.DOMAIN, data=selection())
+    entry.add_to_hass(hass)
+    device = receiver(bluez_transport, proxy=True)
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = device.client
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    monkeypatch.setattr(coordinator, "_async_refresh_proxy_gatt_client", AsyncMock())
+    try:
+        with virtual_clock():
+            assert await coordinator.async_connect()
+            assert [frame for _, frame in device.sent] == list(INERT_REPLIES)
+            device.client.start_notify.assert_awaited_once()
+            controller = coordinator.controller
+            assert isinstance(controller, LattoflexController)
+            device.sent.clear()
+            original_write = device.client.write_gatt_char.side_effect
+            submitted = asyncio.Event()
+
+            async def send(char, data, *, response):
+                await original_write(char, data, response=response)
+                submitted.set()
+
+            device.client.write_gatt_char.side_effect = send
+            movement = asyncio.create_task(coordinator.async_execute_controller_command(
+                lambda ctrl: ctrl.hold_control("head_up", 1000), resource="motor:head",
+            ))
+            await submitted.wait()
+            await coordinator.async_stop_command()
+            await movement
+            assert [frame for _, frame in device.sent] == ["0003"]
+
+            device.client._connected_scanner.source = OTHER
+            with pytest.raises(BedNotConnectedError):
+                await controller.hold_control("head_up", 1000)
+            assert [frame for _, frame in device.sent] == ["0003"]
+    finally:
+        await coordinator.async_shutdown()
 
 
 async def test_scheduler_stop_settles_one_submitted_write_without_release_or_reconnect(

@@ -25,7 +25,7 @@ apps also use some of these prefixes.
 | Massage | The selected all-zone, timer or individual zone buttons |
 | Under-bed light | Toggle on all routes. P1–P3 can report on/off state and provide optional RGB. P3 supports the ErgoSportive dimmer. |
 | Motor position feedback | — |
-| Bed alarms | P3 can read the legacy alarm records using Refresh bed information. Programming alarms and timed Flat require additional receiver evidence. |
+| Bed alarms | P3 can set five wake-up alarms and schedule the bed to go flat. Refresh bed information reads legacy alarm reports. |
 | Memory programming | — |
 
 ## Protocol Details
@@ -107,6 +107,7 @@ both head actuators through one connection.
 | tv | `00004000` | P1–P5 |
 | demonstration | `80000000` | P1–P5 |
 | bed in | `40000000` | P4, P5 |
+| sleep routine | `40000000` | P1, P2, P4, P5 |
 | bed out | `80000000` | P4, P5 |
 | massage all | `00000100` | P1–P5 |
 | massage timer | `00000200` | P1–P5 |
@@ -158,7 +159,20 @@ before retrying if an alarm response is incomplete. On entries with the
 ErgoSportive product name, the button also sends two MCU capacity probes and
 records the returned marker. It sends two brightness inquiries when the
 ErgoSportive dimmer is enabled. The P3 clock can be set through the
-integration's clock sync action.
+integration's clock sync action. Home Assistant also replies to P3 clock requests.
+
+On P1, P2, P4 and P5, select **Sleep routine** if the app shows this control.
+DawnHouse uses the same key for its existing **Bed in** button. P3 reports
+whether the routine is active and can report the massage timer in the same notification.
+
+On P3, use **Set alarm** with a slot from 1 to 5. ErgoSportive also offers the
+Raise head alarm. **Schedule flat position** uses the separate sixth slot for
+a 20–120 minute delay. Use zero minutes to cancel it. Changing a wake-up alarm
+keeps the scheduled Flat in place.
+
+Enable **Refresh anti-snore sensitivity** and **Anti-snore sensitivity** to read
+the automatic intervention mode. Use the [Sleep Assist Pro actions](../SERVICES.md#sleep-assist-pro)
+to set active hours, intervention parameters or bed movement parameters.
 
 ## Notes
 

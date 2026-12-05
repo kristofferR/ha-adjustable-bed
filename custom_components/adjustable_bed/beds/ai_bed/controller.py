@@ -16,11 +16,12 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_CLIMATE, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_PRESETS, CARD_UTILITY
 from ...codec import ai_bed as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
-from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME
+from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
 from ...profiles.ai_bed import PROFILES, Profile, esp_name
+from ...profiles.mpe_v2 import COMFORT_COMMANDS, COMFORT_MODELS
 from ...profiles.mpe_v2 import MODEL_PROFILES as MPE_MODEL_PROFILES
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController, require_controller
@@ -223,7 +224,7 @@ class AiBedController(BedController):
 
     @property
     def supports_discrete_light_control(self) -> bool:
-        return self.profile.key == "305"
+        return self.supports_lights
 
     @property
     def supports_lights(self) -> bool:
@@ -241,7 +242,7 @@ class AiBedController(BedController):
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
-        if self.profile.key != "305":
+        if not self.supports_massage:
             return ()
         return tuple(
             ControllerSwitchSpec(
@@ -257,6 +258,7 @@ class AiBedController(BedController):
                 ("foot", MASSAGE_FOOT),
                 ("both", MASSAGE_BOTH),
             )
+            if zone != "both" or self.profile.key == "305"
         )
 
     async def set_massage(self, zone: str, on: bool) -> None:
@@ -277,7 +279,7 @@ class AiBedController(BedController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if self.profile.key != "305":
+        if not self.supports_massage:
             return ()
         return (
             ControllerSelectSpec(
@@ -683,7 +685,11 @@ class AiBedController(BedController):
                 if sent and self.profile.hold_recalls and key == "deep_program":
                     await self._hold_on_link("deep_recall", 1000, link, started_at=started_at)
             return
-        if self.profile.key != "305" or key not in FIXED:
+        if key in COMFORT_COMMANDS:
+            allowed = self.supports_lights if key.startswith("lamp_") else self.supports_massage
+        else:
+            allowed = self.profile.key == "305" and key in FIXED
+        if not allowed:
             raise ValueError("This control is not supported by the selected AI Bed route")
         if key.startswith("qc_") and not (esp_name(self.name) and "M3" not in self.name):
             raise ValueError("QC readings require an ESP bed other than M3")
@@ -931,16 +937,9 @@ class AiBedController(BedController):
 
 
 FIXED = {
-    "lamp_on": (0x1C, (1,)),
-    "lamp_off": (0x1C, (0,)),
-    "massage_head_on": (0x16, (1, 0)),
-    "massage_head_off": (0x16, (2, 0)),
-    "massage_foot_on": (0x16, (0, 1)),
-    "massage_foot_off": (0x16, (0, 2)),
+    **COMFORT_COMMANDS,
     "massage_both_on": (0x16, (1, 1)),
     "massage_both_off": (0x16, (2, 2)),
-    **{f"massage_mode_{i + 1}": (0x18, (i,)) for i in range(3)},
-    **{f"massage_timer_{i * 10}": (0x1A, (i,)) for i in range(1, 4)},
     "status": (0x22, ()),
     "capabilities": (0xA3, ()),
     "firmware": (0xA5, ()),
@@ -965,6 +964,16 @@ class MpeV2Controller(AiBedController):
         )
         self._model = model
         self._receiver_client = ctx.client
+        self._has_massage = model in COMFORT_MODELS and ctx.data.get(CONF_HAS_MASSAGE) is True
+        self._has_light = model in COMFORT_MODELS and ctx.data.get(CONF_HAS_LIGHT) is True
+
+    @property
+    def supports_massage(self) -> bool:
+        return self._has_massage
+
+    @property
+    def supports_lights(self) -> bool:
+        return self._has_light
 
     def _gatt_roles(
         self, client: BleakClient

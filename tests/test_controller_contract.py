@@ -280,6 +280,7 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = names[saved]
     if bed_type == const.BED_TYPE_TSI_RFP:
         coordinator.entry.data[const.CONF_TSI_RFP_RECEIVER] = coordinator.address
+        coordinator.entry.data[const.CONF_TSI_RFP_LAYOUT] = "BEST+_BOX"
     if bed_type == const.BED_TYPE_MORPHEUS:
         coordinator.entry.data[const.CONF_MORPHEUS_RECEIVER] = coordinator.address
     if bed_type in const.BEYOND_SLEEP_BED_TYPES:
@@ -366,6 +367,7 @@ async def _create_controller_for_bed_type(
             const.CONF_PRODUCT_TYPE: "primary", const.CONF_BLE_DEVICE_NAME: "KSWF16S182"})
     if bed_type == const.BED_TYPE_SOFTIDE_335:
         variant = "sfd1_p1" if variant in (None, VARIANT_AUTO) else variant
+        coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "44"
         return await create_controller(coordinator, bed_type, variant, client=None)
     if bed_type == "ergosportive":
         from custom_components.adjustable_bed.profiles import ergosportive as ergosportive_app

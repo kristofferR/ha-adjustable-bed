@@ -89,6 +89,8 @@ def render_tempur_china() -> str:
             ("Clock and timing", "Value"),
             [
                 ("Clock at 2026-12-02 07:10:25 local time", _hex(codec.clock(datetime(2026, 12, 2, 7, 10, 25)))),
+                ("Startup clock delay", f"{app.CLOCK_STARTUP_DELAY_S * 1000:g} ms"),
+                ("Flat repeat delay after anti-snore", f"{app.FLAT_REPEAT_DELAY_S} s"),
                 ("Direction refresh interval", f"{keeson_qualified.REFRESH_MS} ms"),
                 ("Home Assistant tap", f"{keeson_qualified.TAP_MS} ms"),
                 ("Hold ceiling", f"{app.EXECUTION.hold_ceiling_ms} ms"),
@@ -193,6 +195,7 @@ def render_hugel() -> str:
                 ("Release after hold ends", f"{hugel.RELEASE_MS} ms"),
                 ("Home Assistant button press", f"{hugel.PRESS_MS} ms"),
                 ("Maximum movement hold", f"{hugel.MAX_HOLD_MS:,} ms"),
+                ("Memory save hold", f"{hugel.MEMORY_SAVE_MS:,} ms"),
             ],
         ),
     )
