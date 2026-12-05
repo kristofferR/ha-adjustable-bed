@@ -333,7 +333,7 @@ LUFFABENZPRO3_RECEIVER: Final = _Luffabenzpro3Receiver(
 
 
 class _TempurChinaReceiver(Receiver):
-    """Bind the app-confirmed receiver to a live, unambiguous writer."""
+    """Bind the app-confirmed receiver to a live writer with the Android default mode."""
 
     @property
     def bounded_writes(self) -> bool:
@@ -370,8 +370,9 @@ class _TempurChinaReceiver(Receiver):
         if len(writers) != 1:
             raise BedNotConnectedError("tempur_china_gatt")
         writer = writers[0]
-        response = "write" in writer.properties
-        if response == ("write-without-response" in writer.properties):
+        # Android initializes a characteristic with Write Command when both modes are present.
+        response = "write-without-response" not in writer.properties
+        if response and "write" not in writer.properties:
             raise BedNotConnectedError("tempur_china_gatt")
         if proxy and response:
             # ESPHome matches write responses by address and handle alone.
