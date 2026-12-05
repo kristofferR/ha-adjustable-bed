@@ -4799,10 +4799,12 @@
 "position_legs_22": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1700440016ab",1,0]]},
 "number:askona_head_massage=0": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160000800086",3,1007]]},
 "number:askona_head_massage=6": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600080000fe",3,1007]]},
+"number:askona_foot_massage=0": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160004000002",1,0]]},
+"number:askona_foot_massage=6": {"status":"no_writes"},
 "preset_lounge": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600200000e6",1,0]]}
 }},
 "askona:180x200": {
-"info": {"bed_type": "askona", "controller": "AskonaController", "module": "keeson.askona", "pulse": [10, 100]},
+"info": {"bed_type": "askona", "controller": "AskonaController", "gaps": ["position_back_32", "position_legs_11"], "module": "keeson.askona", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"0000ffe4","notify","",1,0],[0,"00002a28","read","",1,0]]},
 "head_up": {"error":"ServiceValidationError","status":"error","writes":[]},
@@ -4823,7 +4825,7 @@
 "tilt_up": {"error":"ServiceValidationError","status":"error","writes":[]},
 "tilt_down": {"error":"ServiceValidationError","status":"error","writes":[]},
 "tilt_stop": {"error":"ServiceValidationError","status":"error","writes":[]},
-"stop_all": {"error":"ServiceValidationError","status":"error","writes":[]},
+"stop_all": {"status":"no_writes"},
 "preset_flat": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe170000000005",1,0]]},
 "preset_zero_g": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600100000f6",1,0]]},
 "preset_anti_snore": {"error":"ServiceValidationError","status":"error","writes":[]},
@@ -4845,8 +4847,12 @@
 "massage_intensity_up": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600080000fe",1,0],[7,"0000ffe9",true,"e5fe160004000002",1,0]]},
 "massage_mode_step": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160002000004",1,0]]},
 "read_positions": {"status":"no_writes"},
+"position_back_32": {"status":"timeout","writes":[[0,"0000ffe9",true,"e5fe160100000005",1,0]]},
+"position_legs_11": {"status":"timeout","writes":[[0,"0000ffe9",true,"e5fe160400000002",1,0]]},
 "number:askona_head_massage=0": {"status":"no_writes"},
 "number:askona_head_massage=3": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160000800086",1,0]]},
+"number:askona_foot_massage=0": {"status":"no_writes"},
+"number:askona_foot_massage=3": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160000000105",1,0]]},
 "preset_lounge": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600200000e6",1,0]]}
 }},
 "askona:element": {
@@ -4897,6 +4903,8 @@
 "position_legs_18": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe17006400128f",1,0]]},
 "number:askona_head_massage=0": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160000800086",1,0]]},
 "number:askona_head_massage=3": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600080000fe",2,1007]]},
+"number:askona_foot_massage=0": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160000000105",2,1007]]},
+"number:askona_foot_massage=3": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160004000002",1,0]]},
 "preset_lounge": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600200000e6",1,0]]}
 }},
 "atlas_lift": {

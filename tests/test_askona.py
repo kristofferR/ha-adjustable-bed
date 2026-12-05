@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.profiles import askona as app
 from custom_components.adjustable_bed.profiles.keeson import encode
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.error_helpers import raises_key
+from tests.hold_lease_wire import virtual_clock
 from tests.test_detection import _make_service_info
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/askona/vectors.json").read_text())
@@ -131,7 +132,7 @@ async def test_app_actions_have_no_foreign_release(model):
     assert c.motor_control_specs == () and c.held_control_options == ()
     assert not c.supports_stop_all and not c.supports_single_address_pairing
     assert not c.supports_memory_presets and not c.supports_memory_programming
-    assert bool(c.position_number_specs) == (model != "180x200")
+    assert [spec.key for spec in c.position_number_specs] == ["head_position", "feet_position"]
 
 
 async def test_position_preserves_reported_other_axis_and_native_bounds():
@@ -146,8 +147,70 @@ async def test_position_preserves_reported_other_axis_and_native_bounds():
         with raises_key("askona_target_invalid"):
             await c.set_motor_position(motor, value)
     c180, _, _, _, _ = await bed("180x200")
-    with raises_key("askona_movement_unavailable"):
+    with raises_key("askona_feedback_required"):
         await c180.set_motor_position("back", 21)
+
+
+@pytest.mark.parametrize(("initial", "requested", "feedback", "head_frame", "foot_frame"), [
+    ((18, 15), (21, 7), [(20, 15), (22, 15), (22, 10), (22, 6)],
+     "e5fe160100000005", "e5fe1608000000fe"),
+    ((25, 5), (21, 9), [(24, 5), (20, 5), (20, 7), (20, 10)],
+     "e5fe160200000004", "e5fe160400000002"),
+])
+async def test_180x200_seeks_head_then_foot_until_feedback_crosses_target(
+    initial, requested, feedback, head_frame, foot_frame,
+):
+    c, _, client, _, notify = await bed("180x200")
+    callback = client.start_notify.await_args.args[1]
+
+    def send_position(head, foot):
+        packet = bytearray(16)
+        packet[4], packet[6] = head, foot
+        callback(notify, packet)
+
+    send_position(*initial)
+    positions = iter(feedback)
+
+    async def write(*_args, **_kwargs):
+        send_position(*next(positions))
+
+    client.write_gatt_char.side_effect = write
+    await c.set_motor_positions({"head": requested[0], "feet": requested[1]})
+    assert frames(client) == [head_frame, head_frame, foot_frame, foot_frame]
+    assert c.reported_target() == feedback[-1]
+
+
+async def test_180x200_flat_and_unchanged_combined_targets_still_use_direct_format():
+    c, _, client, _, notify = await bed("180x200")
+    payload = bytearray(16)
+    payload[4], payload[6] = 21, 7
+    client.start_notify.await_args.args[1](notify, payload)
+    await c.set_motor_position("feet", 7)
+    client.write_gatt_char.assert_not_awaited()
+    await c.set_motor_positions({"head": 21, "feet": 7})
+    await c.set_motor_positions({"head": 0, "feet": 0})
+    assert frames(client) == ["e5fe1700150007e9", "e5fe170000000005"]
+
+
+@pytest.mark.parametrize("cancel", [False, True])
+async def test_180x200_stops_sending_on_feedback_timeout_or_cancellation(cancel):
+    from custom_components.adjustable_bed.errors import BedCommandTimedOutError
+
+    c, co, client, _, notify = await bed("180x200")
+    client.start_notify.await_args.args[1](notify, bytearray(16))
+
+    async def write(*_args, **_kwargs):
+        if cancel:
+            co.cancel_command.set()
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        if cancel:
+            await c.set_motor_position("feet", 7)
+        else:
+            with pytest.raises(BedCommandTimedOutError):
+                await c.set_motor_position("feet", 7)
+    assert frames(client) == ["e5fe160400000002"]
 
 
 async def test_stale_callbacks_and_reports_cannot_cross_sessions():
@@ -224,6 +287,27 @@ async def test_task_cancel_massage_and_version_do_not_retarget():
     )
     await c.async_read_device_info(SimpleNamespace(is_current=lambda: True))
     assert c.protocol_diagnostics["software_version"] == "5.4.3"
+
+
+async def test_software_version_timeout_keeps_the_bed_available():
+    c, _, client, _, _ = await bed()
+    client.services.get_characteristic.return_value = SimpleNamespace(
+        uuid=app.VERSION_UUID, properties=["read"],
+    )
+
+    async def read(_characteristic):
+        await asyncio.Event().wait()
+
+    client.read_gatt_char.side_effect = read
+    with virtual_clock():
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        assert await c.async_read_device_info(SimpleNamespace(is_current=lambda: True))
+        assert loop.time() - start == pytest.approx(10)
+    assert c.protocol_diagnostics["software_version"] is None
+    client.write_gatt_char.assert_not_awaited()
+    await c.lights_toggle()
+    assert frames(client) == ["e5fe160000020004"]
 
 
 def test_discovery_and_recommendations_offer_an_app_without_replacing_the_receiver():
@@ -437,8 +521,6 @@ async def test_queued_write_cannot_follow_replacement_client():
 
 
 async def test_head_massage_wrap_and_delta_keep_app_timing():
-    from tests.hold_lease_wire import virtual_clock
-
     c, _, client, _, notify = await bed()
     callback = report(client, notify)
     status = bytearray.fromhex(VECTORS[20]["expected_bytes"])
@@ -457,6 +539,35 @@ async def test_head_massage_wrap_and_delta_keep_app_timing():
     with virtual_clock():
         await c.set_head_massage(5)
     assert frames(client)[-3:] == ["e5fe1600080000fe"] * 3
+
+
+@pytest.mark.parametrize(("model", "reported", "target", "frame", "count", "seconds"), [
+    ("633", 2, 5, "e5fe160004000002", 3, 3),
+    ("633", 5, 2, "e5fe160000000105", 3, 3),
+    ("element", 0, 3, "e5fe160000000105", 1, 0),
+    ("180x200", 6, 0, "e5fe160004000002", 1, 0),
+    ("element", 2, 3, "e5fe160000000105", 1, 0),
+    ("180x200", 3, 2, "e5fe160004000002", 0, 0),
+])
+async def test_foot_massage_uses_reported_index_wrap_and_app_step_timing(model, reported, target, frame, count, seconds):
+    c, _, client, _, notify = await bed(model)
+    payload = bytearray(16)
+    payload[8] = reported
+    client.start_notify.await_args.args[1](notify, payload)
+    times = []
+
+    async def write(*_args, **_kwargs):
+        times.append(asyncio.get_running_loop().time())
+
+    client.write_gatt_char.side_effect = write
+    spec = next(spec for spec in c.controller_number_specs if spec.key == "askona_foot_massage")
+    with virtual_clock():
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        await spec.set_fn(c, target)
+        assert loop.time() - start == pytest.approx(seconds)
+    assert frames(client) == [frame] * count
+    assert [stamp - start for stamp in times] == pytest.approx(list(range(count)))
 
 
 async def test_native_light_uses_report_and_sent_state_without_double_toggle():
@@ -572,8 +683,57 @@ async def test_native_position_service_composes_requested_axes(hass, native_asko
     assert co.position_data["back"] == 68
 
 
+async def test_180x200_saved_position_recalls_through_the_feedback_loop(hass, native_askona):
+    from custom_components.adjustable_bed import services
+
+    co, _, client, notify = await native_askona("180x200")
+    assert co._connection_timeout == 10.0
+    await services.async_register_services(hass)
+    callback = client.start_notify.await_args.args[1]
+
+    def send_position(head, foot):
+        payload = bytearray(16)
+        payload[4], payload[6] = head, foot
+        callback(notify, payload)
+
+    movement = iter(((25, 10), (25, 9)))
+
+    async def write(*_args, **_kwargs):
+        send_position(*next(movement))
+
+    client.write_gatt_char.side_effect = write
+    with patch.object(services, "_resolve_sided_targets", return_value=([(co, const.SIDE_BOTH)], [])):
+        send_position(25, 9)
+        await hass.services.async_call(
+            const.DOMAIN, "askona_position", {"device_id": ["bed"], "operation": "save", "name": "Reading"},
+            blocking=True,
+        )
+        send_position(23, 10)
+        await hass.services.async_call(
+            const.DOMAIN, "askona_position", {"device_id": ["bed"], "operation": "recall", "name": "Reading"},
+            blocking=True,
+        )
+    assert frames(client) == ["e5fe160100000005", "e5fe1608000000fe"]
+
+
+async def test_180x200_shared_stop_cancels_the_target_without_a_bluetooth_stop(hass, native_askona):
+    co, _, client, notify = await native_askona("180x200")
+    client.start_notify.await_args.args[1](notify, bytearray(16))
+    sent = asyncio.Event()
+
+    async def write(*_args, **_kwargs):
+        sent.set()
+
+    client.write_gatt_char.side_effect = write
+    seek = asyncio.create_task(co.async_execute_controller_command(lambda ctrl: ctrl.set_motor_position("feet", 7)))
+    await sent.wait()
+    await co.async_stop_command()
+    await seek
+    assert frames(client) == ["e5fe160400000002"]
+
+
 @pytest.mark.parametrize(
-    ("second_model", "motor", "position"), (("180x200", "back", 21), ("element", "legs", 37))
+    ("second_model", "motor", "position"), (("180x200", "legs", 23), ("element", "legs", 37))
 )
 async def test_position_service_checks_every_model_and_range_before_moving(
     hass, native_askona, second_model, motor, position
@@ -680,7 +840,7 @@ async def test_saved_position_management_targets_one_physical_side(hass, native_
 
 
 @pytest.mark.parametrize(("model", "error"), (
-    ("633", "askona_feedback_required"), ("180x200", "askona_saved_position_unsupported"),
+    ("633", "askona_feedback_required"), ("180x200", "askona_feedback_required"),
 ))
 async def test_saved_position_requires_a_qualified_model_and_current_feedback(
     hass, native_askona, model, error

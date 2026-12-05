@@ -1,7 +1,6 @@
 """Askona 5.4.3's accepted P1 subset over Keeson, hardware unverified.
 
-Source audit remains PARTIAL. Models are explicit choices, never inferred from
-shared GATT roles. The notification-length fallback is parser behavior only.
+Models are explicit choices. The notification-length fallback is parser behavior.
 """
 
 from __future__ import annotations
@@ -18,6 +17,8 @@ WRITE_UUID: Final = "0000ffe9-0000-1000-8000-00805f9b34fb"
 NOTIFY_SERVICE: Final = "0000ffe0-0000-1000-8000-00805f9b34fb"
 NOTIFY_UUID: Final = "0000ffe4-0000-1000-8000-00805f9b34fb"
 VERSION_UUID: Final = "00002a28-0000-1000-8000-00805f9b34fb"
+CONNECT_TIMEOUT_S: Final = 10.0
+VERSION_TIMEOUT_S: Final = 10.0
 MODEL_CHOICES: Final = {
     "633": "Ergomotion 633",
     "180x200": "Ergomotion 180x200",
@@ -29,7 +30,7 @@ MODEL_CHOICES: Final = {
 class AskonaProfile(KeesonProfile):
     max_head: int
     max_foot: int
-    supports_custom_targets: bool
+    seek_with_feedback: bool
     light_offset: int
     timer_offset: int
     massage_values: tuple[int, ...]
@@ -48,7 +49,7 @@ PROFILES: Final = {
         fixed_write=True,
         max_head=head,
         max_foot=foot,
-        supports_custom_targets=key != "180x200",
+        seek_with_feedback=key == "180x200",
         light_offset=light,
         timer_offset=timer,
         massage_values=levels,

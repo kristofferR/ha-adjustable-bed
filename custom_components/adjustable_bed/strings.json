@@ -12291,7 +12291,7 @@
     },
     "askona_position": {
       "name": "Manage Askona saved positions",
-      "description": "Save, recall, list or delete positions for an Askona 633 or Element. Positions are stored in Home Assistant.",
+      "description": "Save, recall, list or delete positions for an Askona bed. Positions are stored in Home Assistant.",
       "fields": {
         "device_id": {
           "name": "Bed",

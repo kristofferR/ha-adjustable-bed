@@ -10,14 +10,17 @@ from typing import TYPE_CHECKING, Final, cast
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
 from homeassistant.const import UnitOfTime
 
 from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ...codec.keeson import AskonaStatus
 from ...command_scheduler import note_frame_skipped
+from ...const import POSITION_FEEDBACK_TIMEOUT, POSITION_SEEK_TIMEOUT
 from ...controller_state import StateKey
-from ...errors import failed, invalid
+from ...errors import BedCommandTimedOutError, failed, invalid
 from ...profiles import askona as app
+from ...profiles.keeson import KeesonCommands, encode
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
 from ..base import BedController
 from ..builder import BuildContext
@@ -63,6 +66,7 @@ class AskonaController(KeesonController):
         self._subscribed: _Link | None = None
         self._subscription_token: object | None = None
         self._status: AskonaStatus | None = None
+        self._status_updated = asyncio.Event()
         self._software_version: str | None = None
 
     @property
@@ -83,7 +87,7 @@ class AskonaController(KeesonController):
 
     @property
     def supports_direct_position_control(self) -> bool:
-        return self.profile.supports_custom_targets
+        return True
 
     @property
     def supports_combined_position_control(self) -> bool:
@@ -96,8 +100,6 @@ class AskonaController(KeesonController):
 
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
-        if not self.supports_direct_position_control:
-            return ()
         return (
             build_position_number_spec(
                 "head",
@@ -130,7 +132,6 @@ class AskonaController(KeesonController):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        # Only the head slider's complete wrap/delta caller is accepted (E22).
         return (
             ControllerNumberSpec(
                 "askona_head_massage",
@@ -140,6 +141,16 @@ class AskonaController(KeesonController):
                 len(self.profile.massage_values) - 1,
                 1,
                 lambda c, value: cast(AskonaController, c).set_head_massage(value),
+                card=CARD_MASSAGE,
+            ),
+            ControllerNumberSpec(
+                "askona_foot_massage",
+                "massage_foot_intensity",
+                massage_intensity("foot"),
+                0,
+                len(self.profile.massage_values) - 1,
+                1,
+                lambda c, value: cast(AskonaController, c).set_foot_massage(value),
                 card=CARD_MASSAGE,
             ),
         )
@@ -269,7 +280,9 @@ class AskonaController(KeesonController):
         raise invalid("askona_movement_unavailable")
 
     async def stop_all(self) -> None:
-        raise invalid("askona_movement_unavailable")
+        if not self.profile.seek_with_feedback:
+            raise invalid("askona_movement_unavailable")
+        # The coordinator cancels the target loop. This route has no STOP frame.
 
     async def preset_flat(self) -> None:
         await self.write_command(app.target(0, 0))
@@ -279,16 +292,20 @@ class AskonaController(KeesonController):
 
     def reported_target(self) -> tuple[int, int]:
         """Return the last reported angles on the current connection."""
-        if not self.supports_direct_position_control:
-            raise invalid("askona_movement_unavailable")
-        link = self._live()
+        status = self._reported_status(self._live())
+        return status.head, status.foot
+
+    def _reported_status(self, link: _Link) -> AskonaStatus:
+        self._live(link)
         status = self._status
         if status is None or self._subscribed is not link:
             raise invalid("askona_feedback_required")
-        return status.head, status.foot
+        return status
 
     async def set_motor_positions(self, positions: Mapping[str, int]) -> None:
-        head, foot = self.reported_target()
+        link = self._live()
+        status = self._reported_status(link)
+        head, foot = status.head, status.foot
         for motor, position in positions.items():
             if motor not in ("head", "back", "feet", "legs"):
                 raise invalid("askona_target_invalid")
@@ -304,13 +321,60 @@ class AskonaController(KeesonController):
                 head = position
             else:
                 foot = position
-        await self.write_command(app.target(head, foot))
+        if len(positions) == 1 and ("feet" in positions or "legs" in positions) and foot == status.foot:
+            note_frame_skipped()
+            return
+        cancel = self._coordinator.cancel_command
+        if not self.profile.seek_with_feedback or (head, foot) in ((0, 0), (status.head, status.foot)):
+            await self.write_command(app.target(head, foot), cancel_event=cancel)
+            return
+        try:
+            async with asyncio.timeout(POSITION_SEEK_TIMEOUT):
+                await self._seek_axis(link, head, head_axis=True, cancel=cancel)
+                await self._seek_axis(link, foot, head_axis=False, cancel=cancel)
+        except TimeoutError as error:
+            raise BedCommandTimedOutError() from error
+        except asyncio.CancelledError:
+            if not cancel.is_set():
+                raise
+
+    async def _seek_axis(self, link: _Link, target: int, *, head_axis: bool, cancel: asyncio.Event) -> None:
+        status = self._reported_status(link)
+        current = status.head if head_axis else status.foot
+        up = target > current
+        direction = 1 if up else -1
+        if head_axis:
+            word = KeesonCommands.MOTOR_HEAD_UP if up else KeesonCommands.MOTOR_HEAD_DOWN
+        else:
+            word = KeesonCommands.MOTOR_FEET_UP if up else KeesonCommands.MOTOR_FEET_DOWN
+        frame = encode(self.profile, word)
+        clock = asyncio.get_running_loop()
+        best = current
+        async with asyncio.timeout(POSITION_FEEDBACK_TIMEOUT) as progress:
+            # Step only on fresh reports, and finish on the first target crossing.
+            while (target - current) * direction > 0:
+                if cancel.is_set():
+                    note_frame_skipped()
+                    return
+                self._status_updated.clear()
+                await self.write_command(frame, cancel_event=cancel)
+                await cancellable(self._status_updated.wait(), cancel)
+                status = self._reported_status(link)
+                observed = status.head if head_axis else status.foot
+                if (observed - best) * direction > 0:
+                    best = observed
+                    progress.reschedule(clock.time() + POSITION_FEEDBACK_TIMEOUT)
+                current = observed
 
     async def set_head_massage(self, value: float) -> None:
+        await self._set_massage_level(value, head=True)
+
+    async def set_foot_massage(self, value: float) -> None:
+        await self._set_massage_level(value, head=False)
+
+    async def _set_massage_level(self, value: float, *, head: bool) -> None:
         link = self._live()
-        status = self._status
-        if status is None:
-            raise invalid("askona_feedback_required")
+        status = self._reported_status(link)
         maximum = len(self.profile.massage_values) - 1
         if (
             isinstance(value, bool)
@@ -319,19 +383,25 @@ class AskonaController(KeesonController):
             or not 0 <= value <= maximum
         ):
             raise invalid("askona_target_invalid")
-        old, target = status.head_massage, int(value)
-        # Reject unrecognized raw levels instead of driving from unknown state.
-        if status.real_head_massage not in self.profile.massage_values:
+        old, target = (status.head_massage if head else status.foot_massage), int(value)
+        if not 0 <= old <= maximum or (head and status.real_head_massage not in self.profile.massage_values):
             raise invalid("askona_feedback_required")
         wrapped_up, wrapped_down = old == maximum and target == 0, old == 0 and target == maximum
         up = wrapped_up or not wrapped_down and target > old
         count = 1 if wrapped_up or wrapped_down else abs(target - old)
+        delay_each_step = head or not (wrapped_up or wrapped_down)
+        if head:
+            step = self.massage_head_up if up else self.massage_head_down
+        else:
+            step = self.massage_foot_up if up else self.massage_foot_down
         event = self._coordinator.cancel_command
         for _ in range(count):
             self._live(link)
             if event.is_set():
                 return
-            await (self.massage_head_up() if up else self.massage_head_down())
+            await step()
+            if not delay_each_step:
+                return
             try:
                 await cancellable(asyncio.sleep(1), event)
             except asyncio.CancelledError:
@@ -363,6 +433,7 @@ class AskonaController(KeesonController):
             if status is None:
                 return
             self._status = status
+            self._status_updated.set()
             self.forward_controller_state_updates(
                 UNDER_BED_LIGHTS_ON(status.light),
                 TIMER_SECONDS(status.timer_ms / 1000),
@@ -387,7 +458,12 @@ class AskonaController(KeesonController):
         link = self._live()
         version = link.client.services.get_characteristic(app.VERSION_UUID)
         if version is not None and "read" in version.properties:
-            value = await link.client.read_gatt_char(version)
+            try:
+                async with asyncio.timeout(app.VERSION_TIMEOUT_S):
+                    value = await link.client.read_gatt_char(version)
+            except (BleakError, TimeoutError):
+                self._live(link)
+                return True
             self._live(link)
             if session.is_current():
                 self._software_version = bytes(value).decode("utf-8", errors="replace")
@@ -410,6 +486,7 @@ class AskonaController(KeesonController):
         self._subscribed = None
         self._subscription_token = None
         self._status = None
+        self._status_updated.set()
         self._software_version = None
         self._notify_callback = None
         self.forward_controller_state_updates(

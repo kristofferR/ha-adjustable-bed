@@ -1004,9 +1004,15 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
             percentage_positions=traits.percentage_positions and positions,
         )
     if resolved == "askona":
-        maximums = {"633": (68, 44), "180x200": (64, 22), "element": (100, 36)}
-        head, foot = maximums.get(protocol_variant or "", (68, 44))
-        return replace(traits, max_angles={"back": head, "head": head, "legs": foot, "feet": foot})
+        from .profiles.askona import CONNECT_TIMEOUT_S, PROFILES
+
+        profile = PROFILES.get(protocol_variant or "", PROFILES["633"])
+        head, foot = profile.max_head, profile.max_foot
+        return replace(
+            traits, connection_timeout=CONNECT_TIMEOUT_S,
+            cancellation_only_stop=profile.seek_with_feedback,
+            max_angles={"back": head, "head": head, "legs": foot, "feet": foot},
+        )
     if resolved == BED_TYPE_KEESON:
         return replace(
             traits,
