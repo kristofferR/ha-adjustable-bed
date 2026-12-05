@@ -18,6 +18,30 @@ LITERALS: Final = {
     "6e90c101c0": ("deviceCharacteristicsSubscriptionDetectionEvent", "IN_SCOPE"),
     "6e2100008f": ("deviceCharacteristicsSubscriptionSnoreEvent", "IN_SCOPE"),
 }
+BYTE_EVENTS: Final = {
+    (2, 2): "deviceMassageModeStatusEvent",
+    (2, 4): "deviceMassageFrequencStatusEvent",
+    (11, 1): "devicePressModeEvent",
+    (11, 4): "deviceSameAndSplitControlEvent",
+}
+FLAG_EVENTS: Final = {
+    (2, 6): ("deviceMassagePowerStatusEvent", 1),
+    (3, 1): ("deviceWhiteLedStatusEvent", 1),
+    (4, 3): ("deviceRGBStripMotionStatusEvent", 1),
+    (4, 4): ("deviceRGBStripStatusEvent", 1),
+    (6, 1): ("deviceAntiSnoreEvent", 1),
+    (6, 2): ("deviceGetOffBedStatusEvent", 1),
+    (11, 2): ("deviceStrandardAndSplitControlEvent", 2),
+}
+BLANKET_EVENTS: Final = {
+    1: ("deviceBlacketPowerStatusEvent", 2),
+    2: ("deviceBlacketDelayStatusEvent", 4),
+    5: ("deviceBlacketModeStatusEvent", 4),
+    6: ("deviceBlacketMiteRemovalStatusEvent", 2),
+    7: ("deviceBlacketSleepStatusEvent", 15),
+    8: ("deviceBlacketSettingStatusEvent", 2),
+    9: ("deviceBlacketLiveStatusEvent", 6),
+}
 
 
 def decode(data: bytes) -> dict[str, object] | None:
@@ -45,9 +69,26 @@ def decode(data: bytes) -> dict[str, object] | None:
                     "massage1": value & 7,
                 },
             }
+        if data[2] == 0xC2:
+            return {
+                "event": "deviceDetectionStatusEvent",
+                "value": {1: "start", 2: "stop", 3: "pause", 4: "repeat"}.get(data[3] >> 4, "start"),
+            }
+        if data[2] in (0xC3, 0xC4, 0xC5, 0xC6):
+            return {"event": "deviceDetectionMessageEvent", "value": {}}
     if len(data) < 7 or data[:2] != b"\x6e\x20" or len(data) != data[2] or not codec.is_valid(data):
         return None
-    if data[3] == 1 and data[4] == 2 and data[5] in (2, 3) and len(data) > 9:
+    group, action, kind = data[3:6]
+    if group == 10 and 1 <= action <= 5:
+        return {"event": "deviceCheckEvent", "value": {"operation": action, "frame": data.hex()}}
+    if kind not in (2, 3):
+        return None
+    # The checksum is outside the payload, even in the app's short branches.
+    payload = data[6:-1]
+    if group == 13 and (blanket := BLANKET_EVENTS.get(action)) and len(payload) >= blanket[1]:
+        # The app emits an empty model for these records.
+        return {"event": blanket[0], "value": {}}
+    if (group, action) == (1, 2) and len(payload) >= 4:
         return {
             "event": "deviceMotorCurrentHeightStatusEvent",
             "value": {
@@ -57,15 +98,29 @@ def decode(data: bytes) -> dict[str, object] | None:
                 "monitorHeight": int.from_bytes(data[11:13], "big") / 10 if len(data) > 13 else 0,
             },
         }
-    if data[3] == 5 and data[4] == 1 and data[5] in (2, 3) and len(data) >= 13:
+    if (group, action) == (5, 1) and len(payload) >= 6:
         return {
             "event": "deviceRepeatAlarmListStatusEvent"
-            if data[5] == 2
+            if kind == 2
             else "deviceRepeatAlarmListEscalationStatusEvent",
-            "value": asdict(Alarm(*data[6:12])),
+            "value": asdict(Alarm(*payload[:6])),
         }
-    if data[3] == 3 and data[4] == 1 and data[5] in (2, 3) and len(data) > 7:
-        return {"event": "deviceWhiteLedStatusEvent", "value": data[7] == 1}
+    if (group, action) == (2, 1) and len(payload) % 2 == 0:
+        strengths = {
+            zone: level for channel, level in zip(payload[::2], payload[1::2], strict=True)
+            if (zone := {1: "head", 2: "foot"}.get(channel)) is not None
+        }
+        if strengths:
+            return {"event": "massage_strength", "value": strengths}
+    if (group, action) == (4, 1) and len(payload) >= 4:
+        return {"event": "deviceRGBStripColorStatusEvent", "value": tuple(payload[1:4])}
+    if (group, action) == (4, 2) and len(payload) >= 3:
+        return {"event": "deviceRGBStripTimerStatusEvent", "value": 60 * payload[1] + payload[2]}
+    if len(payload) >= 2:
+        if event := BYTE_EVENTS.get((group, action)):
+            return {"event": event, "value": payload[1]}
+        if flag := FLAG_EVENTS.get((group, action)):
+            return {"event": flag[0], "value": payload[1] == flag[1]}
     return None
 
 

@@ -22229,17 +22229,23 @@ NUPG400 includes pillow controls and two memory presets. ABF03 and ABF07 have
 one memory preset, plus Lounge; both also have Zero gravity, Anti-snore and TV.
 ABF03 and NUPG400 offer Massage off. ABF07's audio button is omitted.
 
-ABF03 has an ordinary light toggle. ABF03 and ABF07 add a color selector and
-light duration after the connected bed confirms lighting support. These are
-commanded settings, with no color or duration readback. Dedicated light power
-off is unavailable. NUPG400 has no dedicated light or alarm controls. Position
-readings and single-address side selection are unavailable on all three.
+ABF03 has a light toggle that releases with STOP. After the connected bed
+confirms lighting support, ABF03 also offers **Under-bed light off**, which
+sends one command. ABF03 and ABF07 offer a color selector and light duration
+that show the last commanded settings. NUPG400 has no dedicated light or alarm
+controls.
 
 #### Detection and setup
 
 Choose **MUUEGM (ABF03, ABF07, NUPG400)**, then your exact product. Setup owns
 the motor layout, massage capability and command timing. Bluetooth proxies and
 adapter selection work as usual. Close the phone app before using the bed in HA.
+
+Home Assistant uses a five-second connection attempt timeout and the host or
+proxy's negotiated ATT MTU. The Android plugin waits 350 ms, requests MTU 512
+and permits one retry on its eligible connection-failure path. The integration
+uses its shared reconnection policy. All implemented MUUEGM commands fit the
+20-byte payload available at the minimum ATT MTU.
 
 #### Controls and settings
 
@@ -22352,6 +22358,10 @@ synchronization records before menu queries.
 
 ##### Light palette and duration
 
+| Control | Single byte | Checksummed, side 0 | Release |
+|---|---|---|---|
+| ABF03 under-bed light off | `75` | `6E 01 00 75 E4` | None |
+
 | Color | RGB | One write |
 |---|---|---|
 | yellow | (255, 255, 0) | `6E 0C FF FF 78 6E 0D FF 00 7A` |
@@ -22430,6 +22440,10 @@ current connection. Cached capability information preserves entity identities,
 but cannot grant permission on a new link. Settings become unknown after a
 disconnect. Additional decoded events are diagnostic attributes only; motor
 fields do not establish physical axes, units or position support.
+
+Unsolicited control-mode, light and massage replies are available in protocol
+diagnostics. The three current products omit the app's control-mode and
+single-address side selectors, so ordinary Nordic commands use side 0.
 
 Repeat alarm list replies append distinct six-field records. Escalation replies
 replace the first record with the same ID and ignore unknown IDs. Invalid extra

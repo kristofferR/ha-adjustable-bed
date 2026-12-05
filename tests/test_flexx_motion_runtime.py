@@ -239,7 +239,11 @@ def test_exact_property_roles_and_last_route_without_nominal_notify_constraint()
 async def test_fresh_capability_gates_palette_shared_timers_and_sides(hass, model):
     coord, ctrl = await runtime(hass, model)
     assert not ctrl.supports_light_timer
+    original_buttons = {spec.key for spec in ctrl.controller_button_specs}
     notify(coord, "6e09010078 6e0e00037f")
+    buttons = {spec.key: spec for spec in ctrl.controller_button_specs}
+    off_key = "dreamsense_light_close"
+    assert buttons.keys() == original_buttons | ({off_key} if ctrl.profile.light else set())
     assert ctrl.supports_light_timer is ctrl.profile.light
     assert bool(ctrl.alarm_capability) is (ctrl.profile.clock and bool(ctrl.profile.alarm))
     if ctrl.profile.side:
@@ -270,7 +274,7 @@ async def test_fresh_capability_gates_palette_shared_timers_and_sides(hass, mode
             ]
             assert coord.controller_state[LIGHT_TIMER_OPTION] == option
         coord.client.write_gatt_char.reset_mock()
-        await coord.async_execute_controller_command(lambda c: c.close_light())
+        await coord.async_execute_controller_command(buttons[off_key].press_fn)
         assert written(coord) == [
             "6e010075e4"
         ]  # Dedicated close defaults left even with side selected right.

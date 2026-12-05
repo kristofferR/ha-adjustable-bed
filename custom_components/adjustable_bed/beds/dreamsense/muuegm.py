@@ -17,13 +17,12 @@ from ...codec import richmat as codec
 from ...const import CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.muuegm import PALETTE, PROFILES
+from ...profiles.muuegm import PALETTE, PROFILES, MuuegmProfile
 from ...state_keys import UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable
 from ..entity_specs import (
-    ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
@@ -104,11 +103,10 @@ class MuuegmController(DreamSenseController):
         self.forward_controller_state_updates(COLOR(None), DIAGNOSTICS(None), ACTIVE(None))
 
     @property
-    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        # The accepted current paths do not establish a dedicated light-off opcode.
-        return tuple(
-            s for s in super().controller_button_specs if s.key != "dreamsense_light_close"
-        )
+    def _has_light_close(self) -> bool:
+        if isinstance(self.profile, MuuegmProfile):
+            return self.profile.product == "ABF03"
+        return super()._has_light_close
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
@@ -163,9 +161,6 @@ class MuuegmController(DreamSenseController):
                     await self._send(
                         codec.rgb(*color), cancel, validate=partial(self._require, "light")
                     )
-
-    async def close_light(self) -> None:
-        raise invalid("dreamsense_action")
 
     @property
     def supports_light_toggle_control(self) -> bool:

@@ -35,6 +35,7 @@ from ...profiles.dreamsense import (
     ALARM_NAMES,
     BLUE_LIGHT_TIMERS,
     EXPIRY_MS,
+    LIGHT_CLOSE_CODE,
     PROBE_MS,
     PROFILES,
     TICK_MS,
@@ -107,8 +108,11 @@ class DreamSenseController(BedController):
     _menu_queries: ClassVar[tuple[str, ...]] = ("CheckClock", "CheckLight", "CheckMusic")
     _cleanup_after_attempt: ClassVar[bool] = False
     _pace_all_writes: ClassVar[bool] = True
-    _has_light_close: ClassVar[bool] = True
     _held_release_button_key: ClassVar[str] = "dreamsense_release"
+
+    @property
+    def _has_light_close(self) -> bool:
+        return True
 
     @property
     def _io_timeout_s(self) -> float | None:
@@ -906,7 +910,8 @@ class DreamSenseController(BedController):
             raise invalid("dreamsense_capability")
         with self._transaction() as session:
             await self._send(
-                self.profile.frame(0x75, single=session.single), self._coordinator.cancel_command
+                self.profile.frame(LIGHT_CLOSE_CODE, single=session.single),
+                self._coordinator.cancel_command,
             )
 
     async def vibration(self) -> None:
