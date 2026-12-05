@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 from ..beds.motion_bed.protocol import SOURCE_COMMANDS
@@ -588,13 +588,14 @@ class MotionBedProfile:
 MOTION_BED: Final = MotionBedProfile(key="motion_bed", commands=SOURCE_COMMANDS, stop=codec.STOP)
 
 
-ElectrobedAxis = Literal["back", "legs", "lift"]
+ElectrobedAxis = Literal["back", "legs", "lift", "lumbar", "tilt", "back_legs"]
 
 
 @dataclass(frozen=True, kw_only=True)
 class ElectrobedProfile:
-    """S3-4 W11 movement and K9 shortcuts."""
+    """A paired quick-control and adjustment layout from ELECTROBED."""
 
+    key: str
     movement: Mapping[ElectrobedAxis, tuple[bytes, bytes]]
     flat: bytes
     stop: bytes
@@ -604,6 +605,7 @@ class ElectrobedProfile:
 
 
 ELECTROBED_S3_4: Final = ElectrobedProfile(
+    key="k9_w11",
     movement={
         "back": (control(0x03), control(0x04)),
         "legs": (control(0x06), control(0x07)),
@@ -614,3 +616,94 @@ ELECTROBED_S3_4: Final = ElectrobedProfile(
     execution=ExecutionCapabilities(hold="latched"),
     press_ms=1000,
 )
+
+_ELECTROBED_BACK_LEGS: Final[Mapping[ElectrobedAxis, tuple[bytes, bytes]]] = {
+    "back": ELECTROBED_S3_4.movement["back"],
+    "legs": ELECTROBED_S3_4.movement["legs"],
+}
+ELECTROBED_W3: Final = replace(
+    ELECTROBED_S3_4, key="k2_w3", movement={
+        **_ELECTROBED_BACK_LEGS,
+        "back_legs": (control(0x2B, group=5), control(0x2C, group=5)),
+        "lumbar": (control(0x0D), control(0x0E)),
+    },
+)
+ELECTROBED_W4: Final = replace(
+    ELECTROBED_S3_4, key="k2_w4", movement=_ELECTROBED_BACK_LEGS,
+)
+ELECTROBED_W13: Final = replace(
+    ELECTROBED_S3_4, key="k11_w13", movement={
+        **_ELECTROBED_BACK_LEGS,
+        "lumbar": (control(0x0D), control(0x0E)),
+        "lift": (control(0x21), control(0x22)),
+        "tilt": (control(0x28), control(0x29)),
+    },
+)
+ELECTROBED_SCAN_NAMES: Final = ("QMS-NQ", "QMS3", "QMS-MQ", "S3-4", "S5-Y")
+
+
+def electrobed_layout(title: str) -> ElectrobedProfile:
+    if "QMS-NQ" in title or "QMS3" in title:
+        return ELECTROBED_W3
+    if "QMS-MQ" in title:
+        return ELECTROBED_W4
+    if "S3-4" in title:
+        return ELECTROBED_S3_4
+    if "S5-Y" in title:
+        return ELECTROBED_W13
+    return ELECTROBED_W3
+
+
+def electrobed_q2(profile: ElectrobedProfile, title: str) -> bool:
+    return profile is ELECTROBED_S3_4 or (
+        profile is not ELECTROBED_W13 and any(key in title for key in ("QMS-MQ", "QMS2", "S3-2", "QMS3"))
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class ElectrobedPreset:
+    recall: bytes
+    factory: bytes | None
+    save: bytes
+    clear: bytes
+
+
+ELECTROBED_PRESETS: Final = {
+    "memory_1": ElectrobedPreset(SolaceCommands.PRESET_MEMORY_1, None, SolaceCommands.PROGRAM_MEMORY_1,
+                                SolaceCommands.PROGRAM_MEMORY_1_SELECTED),
+    "memory_2": ElectrobedPreset(SolaceCommands.PRESET_MEMORY_2, None, SolaceCommands.PROGRAM_MEMORY_2,
+                                SolaceCommands.PROGRAM_MEMORY_2_SELECTED),
+    "tv": ElectrobedPreset(SolaceCommands.PRESET_TV_SELECTED, SolaceCommands.PRESET_TV, SolaceCommands.PROGRAM_TV,
+                          SolaceCommands.PROGRAM_TV_DESELECTED),
+    "zero_g": ElectrobedPreset(SolaceCommands.PRESET_ZERO_G_SELECTED, SolaceCommands.PRESET_ZERO_G,
+                              SolaceCommands.PROGRAM_ZERO_G, SolaceCommands.PROGRAM_ZERO_G_DESELECTED),
+    "anti_snore": ElectrobedPreset(SolaceCommands.PRESET_ANTI_SNORE_SELECTED, SolaceCommands.PRESET_ANTI_SNORE,
+                                  SolaceCommands.PROGRAM_ANTI_SNORE, SolaceCommands.PROGRAM_ANTI_SNORE_DESELECTED),
+}
+ELECTROBED_CYCLES: Final = {
+    "cycle_all": control(0xE4, group=5), "cycle_back_legs": control(0xE8, group=5),
+    "cycle_lumbar": control(0xE6, group=5), "cycle_legs": control(0xE5, group=5),
+}
+ELECTROBED_ALL_FLAT: Final = control(0x2A)
+ELECTROBED_SLEEP_QUERY: Final = summed(0x02, 0x0E, b"\x00")
+ELECTROBED_SYNC_QUERY: Final = summed(0x01, 0x0A, b"\x0f")
+ELECTROBED_SYNC: Final = (summed(0x01, 0x09, b"\x00"), summed(0x01, 0x09, b"\x01"))
+ELECTROBED_WAKE_MODES: Final = {"none": 3, "zero_g": 1, "memory_1": 2}
+ELECTROBED_MASSAGE_TIMERS: Final = {
+    0: SolaceCommands.MASSAGE_STOP, 10: SolaceCommands.MASSAGE_TIMER_10_MIN,
+    20: SolaceCommands.MASSAGE_TIMER_20_MIN, 30: SolaceCommands.MASSAGE_TIMER_30_MIN,
+}
+ELECTROBED_LIGHT_TIMERS: Final = {
+    "10 min": SolaceCommands.LIGHT_TIMER_10_MIN,
+    "8 hours": SolaceCommands.LIGHT_TIMER_8_HOURS,
+    "10 hours": SolaceCommands.LIGHT_TIMER_10_HOURS,
+}
+ELECTROBED_MASSAGE_REPORTS: Final = {
+    control(code, arg=arg): (zone, level)
+    for arg, zone, codes in (
+        (1, "head", (0, 0x1E, 0x1F, 0x20)),
+        (2, "foot", (0, 0x21, 0x22, 0x23)),
+        (3, "frequency", (0x24, 0x25, 0x26, 0x27)),
+    )
+    for level, code in enumerate(codes, start=int(arg == 3))
+}

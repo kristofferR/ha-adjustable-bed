@@ -8202,6 +8202,15 @@
       "sophie_head_level": {
         "name": "Head massage level"
       },
+      "electrobed_head_level": {
+        "name": "Head massage level"
+      },
+      "electrobed_foot_level": {
+        "name": "Foot massage level"
+      },
+      "electrobed_frequency": {
+        "name": "Massage frequency"
+      },
       "sophie_foot_level": {
         "name": "Foot massage level"
       },
@@ -8996,6 +9005,9 @@
       },
       "banville_massage_active": {
         "name": "Massage running"
+      },
+      "electrobed_alarm_enabled": {
+        "name": "Wake alarm enabled"
       },
       "hugel_massage_active": {
         "name": "Massage running"
@@ -18199,6 +18211,12 @@
     "electrobed_write_characteristic": {
       "message": "This ELECTROBED receiver does not expose a writable command channel."
     },
+    "electrobed_invalid_setting": {
+      "message": "This ELECTROBED layout does not offer that setting."
+    },
+    "electrobed_reply_required": {
+      "message": "Wait for the ELECTROBED receiver to report this setting before changing it."
+    },
     "beyosa_receiver": {
       "message": "This connection needs the selected Beyosa service on the confirmed address, with complete command, data and name roles on each Beyosa service."
     },
@@ -19682,7 +19700,7 @@
         "name_route": "HomeKobo, Sealy MotionFlex or Sweet Night app",
         "woosa": "Woosa Sleep app",
         "motion_bed": "Motion Bed app",
-        "electrobed": "ELECTROBED app (S3-4)",
+        "electrobed": "ELECTROBED app",
         "bedsense": "BedSense app",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls",

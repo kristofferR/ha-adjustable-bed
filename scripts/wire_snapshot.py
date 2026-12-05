@@ -1137,6 +1137,8 @@ def _argument_commands(controller: Any) -> list[Command]:
         ("supports_automatic_light", "set_automatic_light"),
         ("supports_rmcontrol_anti_snore", "rmcontrol_anti_snore_switch"),
     ):
+        if method == "set_synchro" and c._coordinator.bed_type == "electrobed":
+            flag = "supports_synchro"
         add(flag, method, f"{method}_on", True)
         add(flag, method, f"{method}_off", False)
     add(
@@ -2094,6 +2096,20 @@ def taly_scenarios() -> list[Scenario]:
     return scenarios
 
 
+def _electrobed_scenario(sid: str, title: str, *, q2: bool) -> Scenario:
+    return Scenario(
+        id=sid, bed_type="electrobed", layout_id="electrobed",
+        factory_kwargs={"device_name": title},
+        replies={
+            "write:ffffffff01000111": "ffffffff0100030b00",
+            "write:ffffffff01000a0b0f2104": "ffffffff01000a0b001004",
+            "write:ffffffff050005ff23c728": "ffffffff05000105",
+            ("write:ffffffff03002800039f09" if q2 else "write:ffffffff03002800091f0e"):
+                ("ffffffff0306000a" if q2 else "ffffffff031200aa"),
+        },
+    )
+
+
 def default_scenario(bed_type: str) -> Scenario:
     """The bed type in its default route, with the entry data it needs to build."""
     from custom_components.adjustable_bed import const
@@ -2641,6 +2657,8 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "askona":
         return Scenario(id="askona", bed_type="askona", protocol_variant="633", layout_id="askona",
                         replies={"0000ffe4-0000-1000-8000-00805f9b34fb": "0000000044002c030634120000400000"})
+    if bed_type == "electrobed":
+        return _electrobed_scenario("electrobed", "S3-4", q2=True)
     if bed_type == "berun":
         return Scenario(id="berun", bed_type="berun", protocol_variant="v6", layout_id="berun:v6")
     data: dict[str, Any] = {"product_type": "nerum"} if bed_type == "nerum" else {"product_type": "2"} if bed_type == "enso" else {}
@@ -2991,6 +3009,10 @@ def route_scenarios() -> list[Scenario]:
 
     scenarios: list[Scenario] = [Scenario(id=f"askona:{model}", bed_type="askona", protocol_variant=model, layout_id="askona",
         replies={"0000ffe4-0000-1000-8000-00805f9b34fb": "00000000000000000000000000000000" if model == "180x200" else "00000000640024010300010000004000000000"}) for model in ("180x200", "element")]
+    scenarios.extend(_electrobed_scenario(f"electrobed:{layout}", name, q2=q2) for layout, name, q2 in (
+        ("w3", "QMS-NQ", False), ("w3_qms3", "QMS3", True), ("w4", "QMS-MQ", True),
+        ("w13", "S5-Y", False),
+    ))
     scenarios += [Scenario(id=f"sven:{model}", bed_type="sven", protocol_variant=model, entry_data={"protocol_variant": model, "motor_count": count}, layout_id="sven") for model, count in (("classic", 2), ("harmony", 3), ("bliss", 4), ("platinum", 4), ("unknown", 2))]
     scenarios.extend(
         Scenario(
@@ -4967,7 +4989,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
 
         coordinator.handle_controller_state_updates = receive
     if scenario.bed_type in {
-        "aireloom_remote", "askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
+        "aireloom_remote", "askona", "ar_connect", "axis", "electrobed", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
     } or (
         scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
     ):
@@ -5325,7 +5347,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
-        if controller._coordinator.bed_type in {"dandy_home", "easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_ore"}:
+        if controller._coordinator.bed_type in {"dandy_home", "easyctrl", "smart_sleep", "cheerssleep", "enso2", "relax_motion", "comfortbase_ore", "electrobed"}:
             # These v5 profiles own startup in their hook, without session helpers.
             await controller.async_on_connect(None)
             return
@@ -5654,6 +5676,12 @@ async def _capture(
                 "hour": 8, "minute": 4, "wake_action": "memory_2", "daily": True,
             })
         commands = {"connect": await _connect(controller, recorder, clock)}
+        startup_state = None
+        if scenario.bed_type == "electrobed":
+            from custom_components.adjustable_bed.state_keys import LIGHT_LEVEL, SYNCHRO_MODE
+
+            state = controller._coordinator.controller_state
+            startup_state = {"light_level": state.get(LIGHT_LEVEL), "synchro_mode": state.get(SYNCHRO_MODE)}
         plan = plan_commands(controller, stop_during_timed_move=scenario.stop_during_timed_move)
         shus_feedback = None
         if scenario.bed_type == "shus":
@@ -5782,6 +5810,8 @@ async def _capture(
     }
     if commands["connect"]["status"] in {"error", "timeout"}:
         info["connect_error"] = commands["connect"].get("error", "timeout")
+    if startup_state is not None:
+        info["startup_state"] = startup_state
     if gaps:
         info["gaps"] = gaps
     return {**info, "commands": commands}

@@ -2305,6 +2305,7 @@ ADJUSTABLE_BED_VARIANTS: Final = {
 }
 
 NAME_RULE_VARIANTS_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
+    BED_TYPE_ELECTROBED: frozenset({VARIANT_AUTO}),
     BED_TYPE_SOLACE: frozenset({"sophie", "flexirest"}),
     BED_TYPE_BEDSENSE: frozenset({VARIANT_AUTO}),
     BED_TYPE_SIMMONS: SIMMONS_NAME_RULE_VARIANTS,
