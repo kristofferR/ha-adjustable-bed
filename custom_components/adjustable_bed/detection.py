@@ -915,7 +915,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_BICOFLEX: "BicoFlex (OKIN smart remote)",
     BED_TYPE_FROLI_REMOTE: "Froli remote 1.0 (DewertOkin)",
     BED_TYPE_ROEWA_LEGACY: "RÖWA remote 1.0 (legacy)",
-    BED_TYPE_CHEERS_SMART_BED: cheers_smart_bed_app.APP_NAME,
+    BED_TYPE_CHEERS_SMART_BED: f"{cheers_smart_bed_app.APP_NAME} 1.3.0",
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app (Langjue)",
     BED_TYPE_LINX: "Linx app",
@@ -1137,6 +1137,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
+    (BED_TYPE_CHEERS_SMART_BED, cheers_smart_bed_app.STORAGE_101): cheers_smart_bed_app.APP_NAME_101,
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
     (BED_TYPE_MINAMOTO, "p1"): "Minamoto Bed (P1 / OKIN)",
     (BED_TYPE_MINAMOTO, "p2"): "Minamoto Bed (P2 / SmartBed)",

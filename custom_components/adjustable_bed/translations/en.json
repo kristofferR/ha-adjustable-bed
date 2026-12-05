@@ -667,6 +667,7 @@
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
+          "shus_lift_layout": "Lift layout",
           "sleepys_elite_selector": "Control box the app lists",
           "logicdata_app_profile": "Bed app",
           "logicdata_app_family": "Command family",
@@ -787,6 +788,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
+          "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "has_massage": "Show the massage controls.",
           "sleepys_elite_selector": "The control box the MFRM Sleepy's Elite app shows for this bed. Choose none if it names none.",
           "logicdata_app_profile": "The app you use with this bed.",
@@ -1584,6 +1586,7 @@
           "lattoflex_receiver": "Lattoflex Bluetooth receiver",
           "jd_jingzao_receiver": "Stock app Bluetooth receiver",
           "product_type": "App product, model or layout",
+          "shus_lift_layout": "Lift layout",
           "fsm_relax_memory_names": "Memory names",
           "moteck_head_motor_3": "Motor for the head section",
           "moteck_head_motor_5": "Motor for the head section",
@@ -1744,6 +1747,7 @@
           "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
+          "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
@@ -1890,6 +1894,7 @@
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
           "product_type": "App product, model or layout",
+          "shus_lift_layout": "Lift layout",
           "protocol_variant": "Bed model or remote",
           "sleepys_elite_selector": "Control box the app lists",
           "vibradorm_control_type": "App control layout",
@@ -2054,6 +2059,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "product_type": "The product, model or layout the app shows for this bed.",
+          "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -2179,6 +2185,7 @@
           "lp_legacy_write_uuid": "Command characteristic ID",
           "motor_count": "Number of motors",
           "product_type": "App product, model or layout",
+          "shus_lift_layout": "Lift layout",
           "protocol_variant": "Bed model or remote",
           "sleepys_elite_selector": "Control box the app lists",
           "vibradorm_control_type": "App control layout",
@@ -2343,6 +2350,7 @@
           "sleeptracker_restricted": "Leave off. Turn on only if the app connects to this processor without signing in.",
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "product_type": "The product, model or layout the app shows for this bed.",
+          "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
           "gmmotor_side": "The side GM Control drives with this product. The product must offer that side.",
           "kaidi_room_id": "A bed that is already set up keeps its room number, so keep the number shown. For a new bed, choose its room, then use the enrollment action after setup.",
           "kaidi_sofa_acu_no": "Filled in from the bed. Change it only if the side controls are wrong.",
@@ -2638,6 +2646,27 @@
   },
   "entity": {
     "button": {
+      "shus_relax": {
+        "name": "Relax"
+      },
+      "shus_left_relax": {
+        "name": "Relax left"
+      },
+      "shus_left_back_up": {
+        "name": "Raise left back"
+      },
+      "shus_left_back_down": {
+        "name": "Lower left back"
+      },
+      "shus_right_flat": {
+        "name": "Flat right"
+      },
+      "shus_right_relax": {
+        "name": "Relax right"
+      },
+      "shus_right_tv": {
+        "name": "TV right"
+      },
       "meise_motion_anti_snore_demo_head": {
         "name": "Test anti-snore head lift"
       },
@@ -5949,6 +5978,9 @@
       }
     },
     "cover": {
+      "shus_left_back": {
+        "name": "Left back"
+      },
       "moteck_single_motor": {
         "name": "Motor"
       },
@@ -9173,6 +9205,12 @@
       }
     },
     "number": {
+      "shus_left_back_position": {
+        "name": "Left back position"
+      },
+      "right_back_position": {
+        "name": "Right back position"
+      },
       "mattress1st_head_lift_target": {
         "name": "Head lift target"
       },
@@ -16034,7 +16072,7 @@
       "message": "The SHUS receiver reported an unsupported bed mode. Change the mode in the SHUS app first."
     },
     "shus_motion_unavailable": {
-      "message": "SHUS supports mattress comfort controls only."
+      "message": "This movement is unavailable for the selected SHUS lift layout."
     },
     "shus_schedule_weekdays": {
       "message": "Choose at least one weekday for a repeating SHUS schedule."
