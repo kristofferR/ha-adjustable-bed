@@ -137,7 +137,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`askona_position`](#askona_position) | Manage Askona saved positions | Saves, recalls, lists or deletes local positions for Askona 633 and Element. |
 | [`dorsal_alarm`](#dorsal_alarm) | Manage Dorsal alarms | Reads, creates, replaces, toggles or deletes an alarm on a Dorsal receiver. |
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
-| [`richmat_mh_control`](#richmat_mh_control) | Nisco and MLILY Supreme: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
+| [`richmat_mh_control`](#richmat_mh_control) | Richmat app: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
 | [`richmat_mh_sleep_mode`](#richmat_mh_sleep_mode) | Nisco: sleep sensor mode | Set the separate sleep sensor for one or two sleepers. |
 | [`richmat_legacy`](#richmat_legacy) | SleepEvolution and W.Silver Products: run control | Run a control from the selected app and name prefix, as a press or a save. |
 | [`enso2_light_color`](#enso-2-accessories) | Set bed light color | Sends one RGB update after the receiver reports a color light. |
@@ -2313,6 +2313,13 @@ and no motor actions.
 Every selected bed is checked before any control is sent, and one side's
 device keeps its side. The transmit mode and the mattress pad choices do not
 pick another Bluetooth device.
+
+### Posh+ Lavish controls
+
+Select your model in setup, then use `richmat_mh_control` to press a named
+control or query a setting. With **BT2000 (split controls)**, use
+`action: app_mode` with `transmit_mode: mode_0`, `mode_1`, or `mode_2`.
+Use the confirmed buttons to save positions or reset the bed.
 
 ## Octo
 

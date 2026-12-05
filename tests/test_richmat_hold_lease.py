@@ -60,8 +60,8 @@ def test_only_the_stream_rows_declare_a_hold() -> None:
     }
     assert profiles.BEDTECH.key not in declared
     assert {"richmat_mh_nisco", "richmat_mh_mlily_supreme"} <= declared
-    assert "richmat_mh_thomas" in declared
-    assert len(declared) == 20
+    assert {"richmat_mh_thomas", "richmat_mh_posh_lavish"} <= declared
+    assert len(declared) == 21
 
 
 async def _timed_move(controller: Any) -> None:

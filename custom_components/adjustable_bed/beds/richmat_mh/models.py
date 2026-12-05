@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Final
 
 from ...const import AUTOMATIC_LABEL, VARIANT_AUTO
+from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat_mh_apps import APPS as MH_APP_POLICIES
 from ...profiles.richmat_mh_apps import models as mh_app_models
 from ...profiles.richmat_mh_apps import variants as mh_app_variants
@@ -53,6 +54,9 @@ for _app in ("wsilver2", "americanstar", "tx"):
         for model in _RUF_MODEL_IDS[_app]
     })
 for _app in MH_APP_POLICIES:
+    if _app == POSH_LAVISH:
+        RICHMAT_MH_VARIANTS_BY_APP[_app] = mh_app_variants(_app)
+        continue
     RICHMAT_MH_VARIANTS_BY_APP[_app] = {
         **mh_app_variants(_app),
         "sleep": (

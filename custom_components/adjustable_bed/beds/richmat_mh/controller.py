@@ -43,6 +43,7 @@ from ...const import (
 )
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
+from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_thomas import APP as THOMAS_APP
 from ...profiles.richmat_thomas import LAYOUTS as THOMAS_LAYOUTS
@@ -257,7 +258,7 @@ def load_model(app: str, model_id: str) -> Model | None:
         from .thomas import load_model as load_thomas_model
 
         return load_thomas_model(model_id)
-    if app in RICHMAT_MH_APP_CATALOGS.values():
+    if app == POSH_LAVISH or app in RICHMAT_MH_APP_CATALOGS.values():
         from .app_catalog import load_model as load_mh_app_model
 
         return load_mh_app_model(app, model_id)
@@ -286,7 +287,7 @@ def _model_is_known(app: str, model: str) -> bool:
     """Validate new app selectors from static IDs without loading a catalog on HA's loop."""
     if app == THOMAS_APP:
         return model in THOMAS_LAYOUTS
-    if app in RICHMAT_MH_APP_CATALOGS.values():
+    if app == POSH_LAVISH or app in RICHMAT_MH_APP_CATALOGS.values():
         from ...profiles.richmat_mh_apps import APPS, models
 
         base = model.removesuffix("_mattress")
@@ -315,6 +316,9 @@ def resolve_model(
     if app == "ruf":
         return ("bqrm", None) if protocol_variant in (None, VARIANT_AUTO, "model_bqrm") else (None, "unknown_model")
     if app == THOMAS_APP and protocol_variant in (None, VARIANT_AUTO):
+        return None, "choose_model"
+    if app == POSH_LAVISH and protocol_variant in (None, VARIANT_AUTO):
+        # A scan-admissible four-character identifier does not pick the wizard model.
         return None, "choose_model"
     if protocol_variant and protocol_variant.startswith(MODEL_VARIANT_PREFIX):
         model = protocol_variant[len(MODEL_VARIANT_PREFIX) :]
@@ -1474,11 +1478,13 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         services = list(client.services or ())
         by_uuid = {s.uuid.lower(): s for s in services}
         write = notify = None
+        selected_service = None
         notifies: list[BleakGATTCharacteristic] = []
         for service_uuid, write_uuid, notify_uuid in GATT_MAPS:
             service = by_uuid.get(service_uuid)
             if service is None:
                 continue
+            selected_service = service
             chars = {c.uuid.lower(): c for c in service.characteristics}
             w, n = chars.get(write_uuid), chars.get(notify_uuid)
             if w is None or n is None:
@@ -1497,6 +1503,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             for service in services:
                 if service.uuid.lower()[:8] in FALLBACK_SKIPPED_PREFIXES:
                     continue
+                selected_service = service
                 for c in service.characteristics:
                     props = set(c.properties)
                     if {"write", "write-without-response"} & props:
@@ -1508,6 +1515,10 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 break
         if write is None or notify is None:
             raise ValueError("The Richmat MH app needs a writable and a notifying characteristic")
+        if self.app == POSH_LAVISH and (
+            selected_service is None or write not in selected_service.characteristics
+        ):
+            raise ValueError("The selected Richmat MH service has no matching write characteristic")
         self._write_char = write
         self._notify_chars = notifies
 
@@ -2143,6 +2154,11 @@ async def build_controller(ctx: BuildContext) -> BedController:
     The app's name rule picks the model unless the variant fixes it; offline
     controllers must not read the display name.
     """
+    if RICHMAT_MH_APPS[ctx.bed_type] == POSH_LAVISH:
+        await ctx.preload("richmat_mh.posh_lavish")
+        from .posh_lavish import PoshLavishController
+
+        return PoshLavishController(ctx.coordinator, app=POSH_LAVISH, protocol_variant=ctx.variant)
     if ctx.bed_type in RICHMAT_MH_APP_CATALOGS:
         await ctx.preload("richmat_mh.app_controller")
         from .app_controller import build_controller as build_mh_app_controller

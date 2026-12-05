@@ -9,6 +9,8 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Final, Literal
 
+from bleak.exc import BleakDBusError, BleakError
+
 from ...codec import richmat as codec
 from ...command_scheduler import current_command_context
 from ...const import RICHMAT_MH_APP_CATALOGS
@@ -43,7 +45,7 @@ from .controller import (
 )
 
 if TYPE_CHECKING:
-    from bleak import BleakClient
+    from bleak import BleakClient, BleakGATTCharacteristic
 
     from ...coordinator import AdjustableBedCoordinator
 
@@ -121,6 +123,10 @@ class RichmatMHAppController(RufRichmatController):
     _app_groups: Mapping[str, protocol.AppGroup] = dict[str, protocol.AppGroup].fromkeys(APPS, "revive")
     _wire_profiles = {app: profile.wire for app, profile in APPS.items()}
     normal_requires_legacy_version = False
+    waist_mattress = False
+    subscribe_all_matches = False
+    preserve_gesture_mode = False
+    excluded_init_frames = (protocol.TX_AROMA, protocol.TX_SPEECH)
 
     def __init__(
         self, coordinator: AdjustableBedCoordinator, *, app: str,
@@ -132,6 +138,7 @@ class RichmatMHAppController(RufRichmatController):
         self._transmit_mode = stored_mode if type(stored_mode) is int and stored_mode in (0, 1, 2) else 0
         self._session_generation = 0
         self._owner_client: BleakClient | None = None
+        self._active_notify_chars: list[BleakGATTCharacteristic] = []
         self._delayed_consumers: set[asyncio.Task[None]] = set()
         self._diagnostic_rows: list[dict[str, str]] = []
         surface = details(app, self.model.model_id) if self.model else None
@@ -141,7 +148,9 @@ class RichmatMHAppController(RufRichmatController):
         stored_group = str(self._stored_snapshot.get("group_type") or "SINGLE")
         self._group_type = stored_group if stored_group in self._mode_groups else None
         if not APPS[app].normal_mattress:
-            self._waist = self._normal_ready = False
+            self._normal_ready = False
+            if not self.waist_mattress:
+                self._waist = False
 
     @property
     def route(self) -> str:
@@ -220,8 +229,11 @@ class RichmatMHAppController(RufRichmatController):
         await super().async_discover_capabilities()
         # T05's fallback selects the last receive role. Rejecting missing preferred
         # characteristics above is an HA fence, not guaranteed Android recovery.
-        self._notify_chars = self._notify_chars[-1:]
+        if not self.subscribe_all_matches:
+            self._notify_chars = self._notify_chars[-1:]
         self._session_generation += 1
+        if self.client is not self._owner_client:
+            self._active_notify_chars = []
         self._owner_client = self.client
 
     def _require_owner(self) -> None:
@@ -251,7 +263,7 @@ class RichmatMHAppController(RufRichmatController):
 
         task = asyncio.create_task(self._write_gatt_with_retry(
             self._write_char.uuid, frame, cancel_event=cancel_event,
-            response=True, characteristic=self._write_char,
+            response=self._write_with_response, characteristic=self._write_char,
             expected_client=self._owner_client, before_write=validate, command_factory=factory,
         ))
         cancelled = False
@@ -302,12 +314,18 @@ class RichmatMHAppController(RufRichmatController):
             pass
 
     async def _release(self, delay: float = 0.12) -> None:
+        await self._release_in_mode(delay, None)
+
+    async def _release_in_mode(self, delay: float, mode: int | None) -> None:
         owner, generation = self._owner_client, self._session_generation
+
+        def frame() -> bytes:
+            return protocol.stop_frame(self._transmit_mode if mode is None else mode)
 
         async def release() -> None:
             await asyncio.sleep(delay)
             if owner is not None and owner.is_connected and self.client is owner and generation == self._session_generation:
-                await self._dispatch(protocol.stop_frame(self._transmit_mode), cancel_event=asyncio.Event(), factory=lambda: protocol.stop_frame(self._transmit_mode), cleanup=True)
+                await self._dispatch(frame(), cancel_event=asyncio.Event(), factory=frame, cleanup=True)
                 if context := current_command_context():
                     context.cleanup_stop_sent = True
 
@@ -324,10 +342,15 @@ class RichmatMHAppController(RufRichmatController):
 
     async def _held(self, control: Control, duration_ms: int | None = None) -> None:
         cancel = self._coordinator.cancel_command
+        mode = self._transmit_mode if self.preserve_gesture_mode else None
         count, _delay = self.motor_pulse_settings()
         interval = control.keep_ms / 1000
         duration = duration_ms / 1000 if duration_ms is not None else count * interval
         deadline = asyncio.get_running_loop().time() + duration
+
+        def frame() -> bytes:
+            return codec.command(control.code, self._transmit_mode if mode is None else mode)
+
         try:
             while not cancel.is_set():
                 context = current_command_context()
@@ -336,12 +359,16 @@ class RichmatMHAppController(RufRichmatController):
                     break
                 started = asyncio.get_running_loop().time()
                 try:
-                    await self._dispatch(codec.command(control.code), factory=lambda: codec.command(control.code, self._transmit_mode), deadline=limit)
+                    await self._dispatch(frame(), factory=frame, deadline=limit)
                 except _HoldElapsed:
                     break
                 await self._wait_cancel(max(0, min(interval - (asyncio.get_running_loop().time() - started), limit - asyncio.get_running_loop().time())), cancel)
         finally:
-            await self._release(0 if self._fixed_remote else 0.12)
+            delay = 0 if self._fixed_remote else 0.12
+            if mode is None:
+                await self._release(delay)
+            else:
+                await self._release_in_mode(delay, mode)
 
     @property
     def _fixed_remote(self) -> bool:
@@ -388,10 +415,18 @@ class RichmatMHAppController(RufRichmatController):
         if control.keep_ms:
             await self._held(control)
         else:
+            mode = self._transmit_mode if self.preserve_gesture_mode else None
             try:
-                await self.write_command(codec.command(code))
+                if mode is None:
+                    await self.write_command(codec.command(code))
+                else:
+                    await self._dispatch(codec.command(code, mode))
             finally:
-                await self._release(0.15 if self._fixed_remote else 0.12)
+                delay = 0.15 if self._fixed_remote else 0.12
+                if mode is None:
+                    await self._release(delay)
+                else:
+                    await self._release_in_mode(delay, mode)
 
     async def stop_all(self) -> None:
         await self._release(0)
@@ -420,9 +455,12 @@ class RichmatMHAppController(RufRichmatController):
 
     # Transmit mode and motor group are the app's local pickers: no bed write of
     # their own, so they are set through the richmat_mh_control action, not entities.
-    def set_transmit_mode(self, option: str) -> None:
+    def validate_transmit_mode(self, option: str) -> None:
         if option not in ("0", "1", "2"):
             raise ValueError("Choose transmit mode 0, 1 or 2")
+
+    def set_transmit_mode(self, option: str) -> None:
+        self.validate_transmit_mode(option)
         self._transmit_mode = int(option)
         self._persist_snapshot()
 
@@ -563,24 +601,27 @@ class RichmatMHAppController(RufRichmatController):
             self._classifier.rx_type = "INIT"
             tasks = protocol.INIT_VER1 if pending.version == "0001" else protocol.INIT_VER0
             for frame in tasks:
-                # AROMA and SPEECH are permanent excluded probes. Keep their
-                # schedule slots without transmitting accessory/infrastructure queries.
-                if frame not in (protocol.TX_AROMA, protocol.TX_SPEECH):
+                # Keep the original schedule slots for any excluded probes.
+                if frame not in self.excluded_init_frames:
                     await self._write_query(frame)
                 await asyncio.sleep(0.3)
             if self._pending is not pending or generation != self._session_generation:
                 return
             self._version, self._call_page = pending.version, pending.call_page
             self._dev, self._detection = pending.dev, pending.detection
-            self._waist = pending.waist and APPS[self.app].normal_mattress
+            self._waist = pending.waist and (self.waist_mattress or APPS[self.app].normal_mattress)
             self._persist_snapshot()
         finally:
             if self._pending is pending:
                 self._pending = None
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        self._notify_callback = callback
         self._require_owner()
+        if self._active_notify_chars:
+            # A retained link can still have subscriptions from interrupted teardown.
+            await self.stop_notify()
+            self._require_owner()
+        self._notify_callback = callback
         self._session_generation += 1
         owner, generation = self._owner_client, self._session_generation
 
@@ -589,11 +630,24 @@ class RichmatMHAppController(RufRichmatController):
                 self._handle_notification(sender, data)
 
         assert owner is not None
+        subscribed = self._active_notify_chars
+        last_error: BleakError | OSError | None = None
         for char in self._notify_chars:
             async with self._ble_lock:
                 if self.client is not owner or generation != self._session_generation:
                     raise ConnectionError("Notification setup lost its physical receiver")
-                await owner.start_notify(char, receive)
+                try:
+                    await owner.start_notify(char, receive)
+                except (BleakError, OSError) as err:
+                    if not self.subscribe_all_matches:
+                        raise
+                    last_error = err
+                else:
+                    subscribed.append(char)
+        if last_error is not None and not subscribed:
+            raise last_error
+        if self.client is not owner or generation != self._session_generation:
+            raise ConnectionError("Notification setup lost its physical receiver")
         task = self._start_session()
         try:
             await task
@@ -611,10 +665,20 @@ class RichmatMHAppController(RufRichmatController):
         owner = self._owner_client
         if owner is None:
             return
-        for char in self._notify_chars:
+        active = self._active_notify_chars
+        for char in tuple(active):
             async with self._ble_lock:
                 if self.client is owner and owner.is_connected:
-                    await owner.stop_notify(char)
+                    try:
+                        await owner.stop_notify(char)
+                    except BleakDBusError as err:
+                        # BlueZ can finish StopNotify before cancellation interrupts the caller.
+                        if (
+                            err.dbus_error != "org.bluez.Error.Failed"
+                            or err.dbus_error_details != "No notify session started"
+                        ):
+                            raise
+                    active.remove(char)
 
     def _apply(self, event: protocol.Event) -> None:
         if event.data.startswith(("6e", "5e")):
@@ -703,6 +767,7 @@ class RichmatMHAppController(RufRichmatController):
     def on_disconnect(self) -> None:
         self._session_generation += 1
         self._owner_client = None
+        self._active_notify_chars = []
         for task in self._delayed_consumers:
             task.cancel()
         super().on_disconnect()

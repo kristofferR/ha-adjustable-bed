@@ -141,7 +141,7 @@ _RICHMAT_NAMES = {
         for profile, name in zip(
             richmat_profiles.RICHMAT_MH.values(),
             (
-                *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Idealbed", "Thomas Cole Sleep"),
+                *("Revive Control", "Best Mattress", "Blvd Home", "HARMONY", "Posh+ Lavish", "Idealbed", "Thomas Cole Sleep"),
                 *("RUF Betten", "W.Silver", "AMERICANSTAR", "Bailey", "TX"),
                 *("Nisco", "MLILY Supreme", "Bed Tech"),
             ),

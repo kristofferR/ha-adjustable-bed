@@ -2070,6 +2070,8 @@ def default_scenario(bed_type: str) -> Scenario:
         )
     if bed_type == const.BED_TYPE_AEROFLEX_BED:
         return aeroflex_scenario(bed_type, "6BRM", "w1")
+    if bed_type == const.BED_TYPE_POSH_LAVISH:
+        return Scenario(bed_type, bed_type, protocol_variant="model_a7rm", layout_id="richmat_revive")
     if bed_type == const.BED_TYPE_RICHMAT_THOMAS:
         return Scenario(bed_type, bed_type, protocol_variant="model_y5rm", layout_id="richmat_revive")
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
@@ -3138,6 +3140,22 @@ def route_scenarios() -> list[Scenario]:
         if bed_type in const.RICHMAT_MH_APP_CATALOGS:
             continue  # Own app-local scenarios below also cover their separate sleep route.
         models = selectable_models(const.RICHMAT_MH_APPS[bed_type])
+        if bed_type == const.BED_TYPE_POSH_LAVISH:
+            for model in models:
+                replies = {"write:6e08010178": "6e09010078"} if model in ("ufrm", "ufrm_fh") else {}
+                snapshot = {"model": model, "transmit_mode": 2} if model == "a7rm_split" else {}
+                scenarios.append(
+                    Scenario(
+                        f"{bed_type}:model_{model}", bed_type, f"model_{model}",
+                        layout_id="richmat_revive", replies=replies,
+                        entry_data={"capabilities": {"richmat_mh": snapshot}},
+                    )
+                )
+            scenarios.append(Scenario(
+                f"{bed_type}:ver1", bed_type, "model_a7rm", layout_id="richmat_revive",
+                replies={"write:6e9a000008": "6e900001ff"},
+            ))
+            continue
         if bed_type == const.BED_TYPE_RICHMAT_THOMAS:
             for model in models:
                 scenario = Scenario(

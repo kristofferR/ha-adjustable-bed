@@ -11,6 +11,8 @@ from typing import Final
 
 from ..const import AUTOMATIC_LABEL
 from .bedtech_classic import SURFACE_IDS as BEDTECH_MODELS
+from .posh_lavish import APP as POSH_LAVISH
+from .posh_lavish import LAYOUTS as POSH_LAVISH_LAYOUTS
 from .richmat import RICHMAT_MH, RichmatProfile
 
 
@@ -38,6 +40,10 @@ APPS: Final = {
     "mlily_supreme": AppProfile(
         "mlily_supreme", "MLILY Supreme", "com.richmat.mlily_supreme", "1.3.1", 5,
         RICHMAT_MH["mlily_supreme"], True, True, True, True, (14, 18, 19), 3,
+    ),
+    POSH_LAVISH: AppProfile(
+        POSH_LAVISH, "Posh+ Lavish", "com.richmat.posh_lavish", "2.8.4", 14,
+        RICHMAT_MH[POSH_LAVISH], False, True, False, False, (14, 18, 19), 0,
     ),
     "bedtech_classic": AppProfile(
         "bedtech_classic", "Bed Tech", "com.richmat.bed_tech", "2.8.3", 13,
@@ -88,6 +94,8 @@ NAMED_MODELS: Final = {
 
 def models(app: str) -> tuple[str, ...]:
     profile = APPS[app]
+    if app == POSH_LAVISH:
+        return tuple(POSH_LAVISH_LAYOUTS)
     if app == "bedtech_classic":
         return BEDTECH_MODELS
     return tuple(
@@ -99,6 +107,8 @@ def models(app: str) -> tuple[str, ...]:
 def variants(app: str) -> dict[str, str]:
     from .bedtech_classic import MODEL_LABELS
 
+    if app == POSH_LAVISH:
+        return {f"model_{model}": layout.name for model, layout in POSH_LAVISH_LAYOUTS.items()}
     labels = MODEL_LABELS if app == "bedtech_classic" else NAMED_MODELS
     choices = {
         "auto": AUTOMATIC_LABEL,

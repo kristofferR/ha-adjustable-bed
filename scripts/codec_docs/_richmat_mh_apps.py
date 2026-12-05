@@ -1,17 +1,19 @@
-"""Tables from the two shipped app catalogs, without merging capabilities."""
+"""Render the app-local Richmat MH catalogs."""
+
+from collections.abc import Iterable
 
 from custom_components.adjustable_bed.beds.richmat_mh.app_catalog import catalog, mode_groups
 from custom_components.adjustable_bed.codec import richmat
+from custom_components.adjustable_bed.profiles.posh_lavish import APP as POSH_LAVISH
 from custom_components.adjustable_bed.profiles.richmat_mh_apps import APPS, models
 
 from ._common import _block, _table
 
 
-def render() -> str:
+def _render(apps: Iterable[str]) -> str:
     lines = []
-    for app, profile in APPS.items():
-        if app == "bedtech_classic":
-            continue  # Bed Tech has its own generated reference table.
+    for app in apps:
+        profile = APPS[app]
         lines.append(f"**{profile.label}**")
         records = catalog(app)
         permitted = set(models(app))
@@ -39,4 +41,15 @@ def render() -> str:
     return _block(*lines)
 
 
-BLOCKS = [("docs/beds/richmat.md", "richmat-mh-apps", render)]
+def render() -> str:
+    return _render(app for app in APPS if app not in ("bedtech_classic", POSH_LAVISH))
+
+
+def render_posh_lavish() -> str:
+    return _render((POSH_LAVISH,))
+
+
+BLOCKS = [
+    ("docs/beds/richmat.md", "richmat-mh-apps", render),
+    ("docs/beds/richmat.md", "posh-lavish-controls", render_posh_lavish),
+]

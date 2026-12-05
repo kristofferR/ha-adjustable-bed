@@ -14786,7 +14786,7 @@
     },
     "richmat_mh_control": {
       "name": "Richmat app: run control",
-      "description": "Run a Nisco or MLILY Supreme control, read a setting, or set the transmit mode for those apps or Thomas Cole Sleep.",
+      "description": "Run a Nisco, MLILY Supreme or Posh+ Lavish control, read a setting, or set the transmit mode for those apps or Thomas Cole Sleep.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -19174,6 +19174,7 @@
         "best_mattress": "Best Mattress app",
         "blvd_home": "Blvd Home app",
         "harmony": "HARMONY app",
+        "posh_lavish": "Posh+ Lavish app",
         "idealbed": "Idealbed app",
         "thomas": "Thomas Cole Sleep app",
         "ruf": "RUF Betten app",
