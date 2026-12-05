@@ -32,6 +32,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`sleepfunction_settings`](#sleepfunction_settings) | SleepFunction: set fan and aroma | Sets the head fan, foot fan or aroma of a SleepFunction bed. |
 | [`name_memory`](#name_memory) | Name a favorite | Saves the favorite label locally for apps that support editable favorites. |
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
+| [`set_aroma_timers`](#set_aroma_timers) | Set aroma timers | Sets the aromatherapy run times and pause on compatible Bedtech and Easy Rest beds. |
 | [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
@@ -98,6 +99,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`limoss_remote_rename_memory`](#limoss_remote_rename_memory) | Limoss Remote: rename memory | Renames a memory in Home Assistant. An empty name is allowed. |
 | [`linak_move_simultaneously`](#linak_move_simultaneously) | Linak: move two motors together | Moves two motors together for a set time on Linak Bed Control, Jensen JMC400 or Vindö, then stops them. |
 | [`ifit_save_preset`](#ifit-save-preset) | iFit: save named preset | Hold Flat and the selected preset together for three seconds, moving the bed before saving. |
+| [`linx_alarm_recall`](#linx_alarm_recall) | Linx: recall alarm position | Moves the bed now using the app’s alarm recall command. |
 | [`linx_snore_intervention`](#linx_snore_intervention) | Linx: snore intervention | Run the bed's anti-snore movement once, then ask the bed for its status. It does not listen for snoring. |
 | [`logicdata_hold_preset`](#logicdata_hold_preset) | LOGICDATA: hold preset | Holds a flat, preset or memory button for a set time, then releases it. |
 | [`luuna`](#luuna) | Luuna: settings | Sets the light of a Luuna bed, or reads the name of its sleep sensor. Set its alarm with Set alarm and its clock with Set bed clock. Only the options your bed reports can run. |
@@ -483,6 +485,7 @@ the name against its own rules before any name changes:
 | [Dream Motion HD](beds/jiecang.md#dream-motion-hd) | 1 to 20 plain letters, digits, spaces and punctuation |
 | [Comfort Motion app](beds/jiecang.md#comfort-motion-app) | 1 to 18 plain letters, digits, dots or underscores, on beds that report a renameable name |
 | [Dunlopillo Remote](beds/keeson.md#dunlopillo-remote) | 1 to 14 characters after outer spaces are removed; ASCII recommended because multibyte names can be cut short |
+| [Softide BLE H and Softide BLE M](beds/softide-eebb.md) | 1 to 14 printable ASCII characters after outer spaces are removed |
 | [Enso Remote](beds/keeson.md#enso-remote) | 1 to 14 characters after leading and trailing spaces are removed; names with accented letters are cut short (see the guide) |
 | [INNOVA](beds/keeson.md#innova-profile) | At most 14 characters as typed, not empty after leading and trailing spaces are removed |
 | [FurniMove](beds/furnimove.md#controls-and-actions) | One bed at a time; a name of at most 18 characters, after leading and trailing spaces are removed, that no other bed uses |
@@ -535,6 +538,19 @@ module; on a hub, select the module first.
 this action to resynchronize it.
 HJBed's own `hjbed` action also keeps its Set bed clock operation, which does
 the same. A bed whose two sides share one receiver has its clock set once.
+
+### `set_aroma_timers`
+
+Sets aromatherapy timers on a Bedtech Bed Control or Richmat Easy Rest
+receiver that reports the accessory on its current connection.
+
+| Field | Values |
+|-------|--------|
+| `device_id` | One or more bed devices |
+| `mode_2_minutes` | 1 to 60 minutes |
+| `mode_3_minutes` | 1 to 60 minutes |
+| `pause_hours` | 1 to 12 hours between runs in mode 3 |
+| `side` | Optional side of a combined bed |
 
 ### `aeroflex_aroma_timers`
 
@@ -1787,6 +1803,16 @@ uses the app's ordered pair; see [Carpe Diem Beds](beds/linak.md#carpe-diem-beds
 
 ## Linx
 
+<a id="linx_alarm_recall"></a>
+**`linx_alarm_recall`** moves the bed now using the app’s alarm recall
+command. Use it with a Home Assistant time trigger for a scheduled recall.
+
+| Field | Name | Meaning |
+|-------|------|---------|
+| `device_id` | Bed | One or more Linx beds. |
+| `side` | Side | Optional side of a combined bed. |
+| `position` | Position | `zero_g` on either model, `memory_1` through `memory_4` on Quest, or `anti_snore` (Sleep / anti-snore) on Orbes. |
+
 <a id="linx_snore_intervention"></a>
 **`linx_snore_intervention`**: Run the bed's anti-snore movement once, then ask the bed for its status. It does not listen for snoring.
 
@@ -1981,9 +2007,14 @@ privacy and the shared alarm action for wake schedules.
 | `position` | `head` or `elevation` for automatic anti-snore. |
 | `level` | `low`, `medium` or `high` for automatic anti-snore. |
 | `all_records` | For history, request all stored records. The default requests only new records. |
+| `acknowledge` | Send the app’s acknowledgement after receiving valid history records. Defaults to off. |
 
 History returns whether the bed replied and the decoded records with their
-timestamps. The read leaves acknowledgement to the app.
+timestamps. When acknowledgement is enabled, the response reports whether
+both acknowledgement writes were sent.
+
+The **Test anti-snore head lift** and **Test anti-snore elevation** buttons
+run the corresponding demo after confirmation.
 
 ## MLILY
 

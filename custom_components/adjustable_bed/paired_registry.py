@@ -447,8 +447,13 @@ async def async_unpair_entry(hass: HomeAssistant, entry: ConfigEntry) -> list[Co
             if not await hass.config_entries.async_setup(entry.entry_id):
                 raise RuntimeError("standalone entry setup failed")
             registry = er.async_get(hass)
+            # The standalone setup's own controls can end in a side too, and the
+            # app may have changed since the sides were turned on.
+            from .entity_sweep import built_unique_ids
+
+            kept = preserved | built_unique_ids(hass, entry)
             for row in list(er.async_entries_for_config_entry(registry, entry.entry_id)):
-                if row.unique_id not in preserved and row.unique_id.endswith(
+                if row.unique_id not in kept and row.unique_id.endswith(
                     ("_left", "_right", "_both")
                 ):
                     registry.async_remove(row.entity_id)

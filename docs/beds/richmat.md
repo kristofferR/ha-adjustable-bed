@@ -1077,37 +1077,38 @@ its 120 ms delay); the other frames are the pre-v5 controller's.
 
 **App:** Bedtech Bed Control 2.2.11 (24), `com.richmat.bedtech3`
 
-**Status:** Not yet tested on hardware. Supports the two-motor A8RM panel on
-the receiver that advertises exactly as `200IV2`.
+**Status:** Hardware unverified.
 
 #### Setup
 
-Select **Bedtech Bed Control**, then **200IV2 / A8RM (FEE9)**. Wake the bed
-and close the phone app. Use a Bluetooth adapter or proxy that provides raw
-advertisements to Home Assistant. Setup, Reconfigure and reconnects require a
-recent packet from the receiver's address that includes `200IV2` as its
-Complete Local Name (AD type `0x09`), plus verified write and notification
-characteristics. An ESPHome proxy must support clearing the receiver's GATT
-cache so Home Assistant can verify current handles.
+Select **Bedtech Bed Control** and choose the layout used by the phone app.
+The picker lists the known Bluetooth names next to their layout codes. For
+example, 400I selects A0RM and 800I selects A1RM. COOL TOUCH, QRRM and 209A05
+let you choose the layout manually. Use an adapter or proxy that supplies a
+recent raw Complete Local Name for the receiver. On ESPHome the proxy must
+also support clearing the GATT cache.
 
 #### Controls
 
-Motor 1 and Motor 2 have up, down and stop controls. The panel has Flat,
-Zero gravity, a confirmation for saving Zero gravity, and a bed-light toggle.
-Use **Refresh bed settings** to check for the light's current state. A valid
-LED reply enables RGB and a 0–300 second timeout. Zero keeps the light on.
-The timeout records the last setting sent by Home Assistant.
+The selected panel defines which motors, recall and save controls, massage
+and bed-light buttons appear. The original A8RM panel has two motors, Flat,
+Zero gravity and a light toggle. Layouts with remote modes offer a numbered
+mode selection on framed transports. Child lock, synchronization and reset
+are offered where the panel binds them. Reset requires confirmation.
 
-The panel has no alarm, massage, numbered memory, position feedback or
-single-address side selector. Motor numbers identify the controls without
-assigning them to physical axes.
+**Refresh bed settings** reads the receiver's accessory flags. A light
+report enables RGB and a 0–300 second timeout. A qualifying layout with a
+current alarm report can use [Set alarm](../SERVICES.md#set_alarm). The buzzer
+is a separate alarm choice from movement and massage. Use
+[Set aroma timers](../SERVICES.md#set_aroma_timers) on a receiver that reports
+the aroma accessory.
 
 #### Timing
 
-The panel uses mode zero and the W1 transport. Initialization follows
-notification subscription. Held movement refreshes until release, and
-one-shot gestures send neutral on the same connection. Saving Zero gravity
-waits for the full save threshold.
+The controller tries W1, W2, Nordic UART, and WLT in that order. Framed
+links initialize after subscribing. Nordic UART uses raw keys and skips the
+framed startup. Held commands repeat until release and send neutral on the
+same link. Confirmed preset saves use the selected layout's delay.
 
 <!-- generated:bedtech-bed-control -->
 | Action | P1 value |
@@ -1136,51 +1137,70 @@ waits for the full save threshold.
 | Held refresh / release delay | 150 / 50 ms |
 | Tap release delay / save threshold | 150 / 3000 ms |
 | Initialization delay / query spacing | 300 / 500 ms |
+
+| Priority | Service | Key encoding |
+|---|---|---|
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | Framed key |
+| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | Framed key |
+| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | Raw key |
+| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | Framed key |
+
+| Layout | Action | Framed | Raw |
+|---|---|---|---|
+| A0RM | anti snore | `6E 01 00 46 B5` | `46` |
+| A0RM | motor 3 down | `6E 01 00 40 AF` | `40` |
+| A0RM | motor 3 up | `6E 01 00 3F AE` | `3F` |
+| A0RM | tv | `6E 01 00 58 C7` | `58` |
+| A1RM | motor 3 down | `6E 01 00 40 AF` | `40` |
+| A1RM | motor 3 up | `6E 01 00 3F AE` | `3F` |
+| A1RM | motor 4 down | `6E 01 00 42 B1` | `42` |
+| A1RM | motor 4 up | `6E 01 00 41 B0` | `41` |
 <!-- /generated -->
 
 #### Notifications
 
-The light controls use complete LED on and off replies from the current link.
-An aroma capability reply is recorded in diagnostics.
+Current-link LED reports supply the light's on/off state. Alarm and aroma
+capability reports gate their writes. The aroma reply does not provide a
+usable timer readback.
 
 #### Evidence
 
-The app's 200IV2 route selects A8RM. The shared Richmat codec and A8RM runtime
-have offline coverage for this profile. Physical motor assignments, hardware
-timing and on-air write mode remain unverified.
+The app's frozen layout bindings supply the panel-specific values. The
+shared Richmat codec has offline coverage for both key encodings and the
+settings packet builders. Physical motor assignments, timing and on-air write
+mode remain unverified.
 
 ### Richmat Easy Rest
 
 **App:** Easy Rest 1.1.1 (3), `com.richmat.easyrest`
 
-**Status:** Not yet tested on hardware. This profile covers the two-motor
-A8RM panel in the Richmat app. The Okin Easy Rest ER-800 A30 uses a different
-protocol.
+**Status:** Hardware unverified. This app covers A8RM, A0RM and A1RM. The
+Okin Easy Rest ER-800 A30 uses a different protocol.
 
 #### Setup
 
-Select **Richmat Easy Rest (A8RM)** and confirm **A8RM (FEE9)**. Check that
-the Easy Rest app uses the A8RM panel for your bed. Home Assistant requires
-a recent raw advertisement with the exact Complete Local Name `A8RM`
-from the selected address. Setup, Reconfigure and each connection verify the
-FEE9 write and notification characteristics. Use an adapter or proxy that
-reports raw advertisements. An ESPHome proxy must also support clearing the
-receiver's GATT cache.
+Select **Richmat Easy Rest** and confirm the layout used by the Easy Rest
+app. A8RM has two motors, 400I and 200U&I select the three-motor A0RM, and
+800I selects the four-motor A1RM. Home Assistant checks the receiver's
+recent raw Complete Local Name and current GATT table during setup,
+Reconfigure and reconnect. Use an adapter or proxy that reports raw
+advertisements. An ESPHome proxy must also support clearing the GATT cache.
 
 #### Controls
 
-Motor 1 and Motor 2 each have up, down and stop. The panel also has Flat,
-Zero gravity, a confirmation for saving Zero gravity, and a bed-light toggle.
-**Refresh bed settings** checks for a light report. The panel has no alarm
-or numbered memories. Motor numbers follow the panel's two controls.
+All three panels have Flat and Zero gravity. A0RM adds TV, anti-snore,
+three memories and massage. A1RM adds two memories, massage and a light
+toggle. The A8RM panel retains its light toggle. Preset saves use the
+panel's separate save command. Use **Refresh bed settings** to check for a
+light report or [Set aroma timers](../SERVICES.md#set_aroma_timers) when the
+receiver reports the aroma accessory.
 
 #### Timing
 
-The fixed W1 panel uses mode zero. Initialization follows notification
-subscription. Held movement refreshes until release, which sends neutral
-on the original connection. Preset presses and the light toggle send
-neutral after the tap release delay. Saving Zero gravity waits for the save
-threshold after confirmation.
+Home Assistant uses the app's W1, W2, Nordic UART and W4 priority.
+Subscription precedes framed startup. Nordic UART sends raw keys and skips
+framed startup. Held movement refreshes until release and sends neutral on
+the original connection. Preset presses send neutral after the tap delay.
 
 <!-- generated:richmat-easy-rest -->
 | Action | W1 value |
@@ -1209,6 +1229,24 @@ threshold after confirmation.
 | Held refresh / release delay | 150 / 50 ms |
 | Tap release delay / save threshold | 150 / 3000 ms |
 | Initialization delay / query spacing | 300 / 500 ms |
+
+| Priority | Service | Key encoding |
+|---|---|---|
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | Framed key |
+| W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | Framed key |
+| N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | Raw key |
+| W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | Framed key |
+
+| Layout | Action | Framed | Raw |
+|---|---|---|---|
+| A0RM | anti snore | `6E 01 00 46 B5` | `46` |
+| A0RM | motor 3 down | `6E 01 00 40 AF` | `40` |
+| A0RM | motor 3 up | `6E 01 00 3F AE` | `3F` |
+| A0RM | tv | `6E 01 00 58 C7` | `58` |
+| A1RM | motor 3 down | `6E 01 00 40 AF` | `40` |
+| A1RM | motor 3 up | `6E 01 00 3F AE` | `3F` |
+| A1RM | motor 4 down | `6E 01 00 42 B1` | `42` |
+| A1RM | motor 4 up | `6E 01 00 41 B0` | `41` |
 <!-- /generated -->
 
 #### Notifications

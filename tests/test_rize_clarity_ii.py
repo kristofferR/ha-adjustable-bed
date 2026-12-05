@@ -20,6 +20,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.pairing import supports_single_address_pairing
 from custom_components.adjustable_bed.profiles.rize_clarity_ii import RIZE_CLARITY_II
 from custom_components.adjustable_bed.profiles.rize_contempo_iii import RIZE_CONTEMPO_III, TEARDOWN
+from tests.form_helpers import past_fitting_apps
 from tests.rize_clarity_ii_vectors import VECTORS
 from tests.test_config_flow import _fresh_gate
 from tests.test_okin_family_flow import ADDRESS, finish_check
@@ -115,6 +116,7 @@ async def test_reconfigure_requires_new_owner_confirmation_and_live_probe(
             const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
         )
         flow_id = result["flow_id"]
+        result = await past_fitting_apps(hass, result)
         assert result["step_id"] == "reconfigure_bed_type"
         result = await manager.async_configure(flow_id, {const.CONF_BED_TYPE: bed_type})
         assert result["step_id"] == f"{bed_type}_confirm"

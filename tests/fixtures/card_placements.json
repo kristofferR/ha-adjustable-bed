@@ -2324,6 +2324,12 @@
  "button:maxprime_massage_timer_toggle": {
   "card_section": "massage"
  },
+ "button:meise_motion_anti_snore_demo_elevation": {
+  "card_section": "utility"
+ },
+ "button:meise_motion_anti_snore_demo_head": {
+  "card_section": "utility"
+ },
  "button:meisemobell_close_alarms": {
   "card_section": "hidden"
  },
@@ -3626,6 +3632,10 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "smart_comfort_reclining"
+ },
+ "button:smart_life_massage_timer_cycle": {
+  "card_section": "massage",
+  "card_role": "timer"
  },
  "button:smart_sleep_ai_zero": {
   "card_section": "presets"
@@ -5554,6 +5564,14 @@
  "number:massage_wave_intensity": {
   "card_section": "massage"
  },
+ "number:mattress1st_foot_lift_target": {
+  "card_section": "motors",
+  "card_motor": "legs"
+ },
+ "number:mattress1st_head_lift_target": {
+  "card_section": "motors",
+  "card_motor": "back"
+ },
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
  },
@@ -7413,6 +7431,10 @@
  "sensor:sleep_assistant_alarm_6": {
   "card_section": "utility"
  },
+ "sensor:sleep_assistant_massage_timer": {
+  "card_section": "massage",
+  "card_role": "timer"
+ },
  "sensor:sleeptime_alarm_status": {
   "card_section": "hidden"
  },
@@ -7875,6 +7897,9 @@
  },
  "switch:ai_bed_massage_head": {
   "card_section": "massage"
+ },
+ "switch:aireloom_outlet": {
+  "card_section": "utility"
  },
  "switch:ar_connect_silent": {
   "card_section": "utility"

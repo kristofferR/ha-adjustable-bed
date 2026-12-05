@@ -91,6 +91,10 @@ class EntityLedger:
         """Add identities to a record that only grows."""
         self._records[key] = self._records.get(key, frozenset()).union(identities)
 
+    def built(self) -> tuple[frozenset[EntityIdentity], ...]:
+        """Return what each builder has created."""
+        return tuple(self._records.values())
+
     def platform_finished(self, domain: str) -> None:
         self._finished.add(domain)
 
@@ -162,6 +166,16 @@ def _entity_ledger(hass: HomeAssistant, entry: ConfigEntry) -> EntityLedger:
 
         entry.async_on_unload(drop)
     return ledger
+
+
+def built_unique_ids(hass: HomeAssistant, entry: ConfigEntry) -> frozenset[str]:
+    """Return the unique IDs the entry's current setup has created so far."""
+    ledger = hass.data.get(_LEDGERS, {}).get(entry.entry_id)
+    if ledger is None:
+        return frozenset()
+    return frozenset(
+        unique_id for record in ledger.built() for _domain, unique_id in record
+    )
 
 
 class PlatformEntities:

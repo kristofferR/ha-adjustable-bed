@@ -156,8 +156,8 @@ async def bed(
         domain=const.DOMAIN,
         title="Dunlopillo",
         unique_id=ADDRESS,
-        version=5,
-        minor_version=11,
+        version=AdjustableBedConfigFlow.VERSION,
+        minor_version=AdjustableBedConfigFlow.MINOR_VERSION,
         data={
             **mock_config_entry_data,
             CONF_ADDRESS: ADDRESS,

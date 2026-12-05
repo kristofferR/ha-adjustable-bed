@@ -419,7 +419,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         for motor in MOTORS:
             for action in ("up", "down", "stop"):
                 plan.append(Command(f"{motor}_{action}", _method(f"move_{motor}_{action}")))
-    if controller._coordinator.bed_type == "flex_remote":
+    if controller._coordinator.bed_type in {"flex_remote", "aireloom_remote"}:
         plan.append(Command("overlap:back_and_legs", _flex_overlapping_motors, True, movement=True))
     for name in ("stop_all", "preset_flat", "preset_zero_g", "preset_anti_snore", "preset_tv"):
         if mattress1st_without_release and name in {"stop_all", "preset_zero_g"}:
@@ -532,6 +532,13 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         if name not in done and _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
     plan.extend(_argument_commands(controller))
+    if controller._coordinator.bed_type == "linx":
+        from custom_components.adjustable_bed.profiles.linx import ALARM_POSITIONS
+
+        plan.extend(
+            Command(f"alarm_recall:{position}", _method("recall_alarm_position", position), True)
+            for position in ALARM_POSITIONS[controller.profile.key]
+        )
     # The user presses STOP while each cover moves.
     for spec in specs:
         # These STOP paths consume the interrupted command's release receipt.
@@ -2164,6 +2171,8 @@ def default_scenario(bed_type: str) -> Scenario:
         return okin_legacy_remote_scenario(bed_type, variant, "r0", sid=bed_type)
     if bed_type == "hastens":
         return hastens_scenario(bed_type, "HE150", "p1")
+    if bed_type == const.BED_TYPE_AIRELOOM_REMOTE:
+        return aireloom_scenario(bed_type, plain=False)
     if bed_type == const.BED_TYPE_DAUPHIN:
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="p1", layout_id="harlequin",
@@ -2212,6 +2221,13 @@ def default_scenario(bed_type: str) -> Scenario:
         from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
 
         return Scenario(id=bed_type, bed_type=bed_type, replies={TX: "b0020101b4"})
+    if bed_type in const.MOTECK_TBA3_BED_TYPES:
+        from custom_components.adjustable_bed.profiles.moteck_tba5 import TX
+
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_MOTECK_TBA5,
+            replies={TX: "b0020101b4"}, entry_data={"product_type": "3", "motor_count": 3},
+        )
     if bed_type in const.ORTHO_APP_BED_TYPES:
         return Scenario(id=bed_type, bed_type=bed_type, layout_id=const.BED_TYPE_JALON_BED)
     if bed_type == const.BED_TYPE_LUFFABENZPRO3:
@@ -2248,6 +2264,8 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "softide":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="3", layout_id="softide",
                         entry_data={"protocol_variant": "3", "product_type": "primary", "ble_device_name": "KSWF16S182"})
+    if bed_type in const.SOFTIDE_EEBB_BED_TYPES:
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="softide_eebb")
     if bed_type == const.BED_TYPE_SOFTIDE_335:
         name = "Softide test receiver"
         return Scenario(
@@ -2649,6 +2667,16 @@ def default_scenario(bed_type: str) -> Scenario:
         return Scenario(
             id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
             entry_data={const.CONF_BLE_DEVICE_NAME: "00000000", const.CONF_PRODUCT_TYPE: "renew"},
+        )
+    if bed_type == const.BED_TYPE_SMART_LIFE_BASE:
+        return Scenario(
+            id=bed_type, bed_type=bed_type, layout_id="sleep_assistant",
+            entry_data={
+                const.CONF_BLE_DEVICE_NAME: "KSBT001020304",
+                "sleep_assistant_presets": ["o1", "o2", "o3", "o4"],
+                "sleep_assistant_controls": ["m1", "m2", "m3", "m4"],
+                "has_light": True,
+            },
         )
     if bed_type == "sleep_assistant":
         return Scenario(id=bed_type, bed_type=bed_type, layout_id="sleep_assistant")
@@ -3232,6 +3260,13 @@ def route_scenarios() -> list[Scenario]:
                 protocol_variant=layout, layout_id="konfurt", properties=properties))
     from custom_components.adjustable_bed.profiles.softide import MODELS as SOFTIDE_MODELS
     from custom_components.adjustable_bed.profiles.softide import ROUTES as SOFTIDE_ROUTES
+
+    for bed_type in (const.BED_TYPE_SOFTIDE_BLE_H, const.BED_TYPE_SOFTIDE_BLE_M):
+        for side in ("right", "both"):
+            scenarios.append(dataclasses.replace(
+                default_scenario(bed_type), id=f"{bed_type}:{side}",
+                entry_data={const.CONF_SOFTIDE_BED_SIDE: side},
+            ))
 
     for model in SOFTIDE_MODELS:
         for route in SOFTIDE_ROUTES:
@@ -3885,6 +3920,15 @@ def hastens_scenario(sid: str, model: str, route: str) -> Scenario:
     )
 
 
+def aireloom_scenario(sid: str, *, plain: bool) -> Scenario:
+    from custom_components.adjustable_bed.codec.okin_nframe import STATUS_UUID
+
+    return Scenario(
+        id=sid, bed_type="aireloom_remote", layout_id="flex_remote:k1" if plain else "flex_remote",
+        replies={STATUS_UUID: "060b020000020000" if plain else "e7fe0b020000020000"},
+    )
+
+
 def dewert_smart_remote_scenario(sid: str, route: str) -> Scenario:
     from custom_components.adjustable_bed.const import (
         BED_TYPE_DEWERT_SMART_REMOTE,
@@ -4162,6 +4206,14 @@ def build_scenarios() -> list[Scenario]:
         entry_data={"motor_count": 1}, properties=("write",),
     ))
     scenarios.extend(
+        replace(
+            default_scenario(bed_type), id=f"{bed_type}:class:{layout}",
+            entry_data={"product_type": layout, "motor_count": motor_count},
+        )
+        for bed_type in const.MOTECK_TBA3_BED_TYPES
+        for layout, motor_count in (("2", 2), ("4", 2), ("5", 3))
+    )
+    scenarios.extend(
         Scenario(id=f"dunlopillo:{layout}", bed_type="dunlopillo", protocol_variant=layout,
                  layout_id="dunlopillo")
         for layout in ("b1", "b2", "c1", "d1")
@@ -4247,6 +4299,7 @@ def build_scenarios() -> list[Scenario]:
         entry_data={"product_type": model}, layout_id="flexispot")
         for model in ("eb703", "eb704", "eb803"))
     scenarios.append(Scenario(id="flex_remote:k1", bed_type="flex_remote"))
+    scenarios.append(aireloom_scenario("aireloom_remote:p2", plain=True))
     scenarios.append(_ambient_scenario(split=True))
     for branch in ("box15", "box1220", "box24"):
         for layout in ("prime", "lombar", "infinity"):
@@ -4665,7 +4718,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data["motor_count"]
     if scenario.bed_type in {"aminach", "aminach_basic"}:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
-    if scenario.bed_type == "moteck_tba5":
+    if scenario.bed_type in {"moteck_tba5", "moteck_tba3", "umec_tba3"}:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
@@ -4690,7 +4743,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             coordinator.controller_state.update((update.key, update.value) for update in updates)
 
         coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {"askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life"} or (
+    if scenario.bed_type in {"aireloom_remote", "askona", "ar_connect", "axis", "lp_comfort", "sealy_smart_life"} or (
         scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
     ):
         # These commands require the state published by their notification handlers.
@@ -4755,7 +4808,7 @@ async def _timed(awaitable: Awaitable[Any], recorder: Recorder, clock: FakeClock
     return {"status": "ok", "writes": _collapse(recorder.events)}
 
 
-async def _connect_moteck_tba5(controller: Any) -> None:
+async def _connect_moteck_adapter(controller: Any) -> None:
     from unittest.mock import AsyncMock, Mock, patch
 
     from bleak.backends.bluezdbus.client import BleakClientBlueZDBus
@@ -4861,8 +4914,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             if (startup_task := controller._startup_task) is not None:
                 await startup_task
             return
-        if controller._coordinator.bed_type == "moteck_tba5":
-            await _connect_moteck_tba5(controller)
+        if controller._coordinator.bed_type in {"moteck_tba5", "moteck_tba3", "umec_tba3"}:
+            await _connect_moteck_adapter(controller)
             return
         if controller._coordinator.bed_type == "cheers_smart_bed":
             await controller.async_on_connect(SimpleNamespace(
@@ -5029,7 +5082,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         )
 
         if controller._coordinator.bed_type in {
-            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote", "flex_remote", "vispring",
+            "customatic_demo", "askona", "roewa", "hastens", "hilding_anders", "dewert_smart_remote", "flex_remote", "aireloom_remote", "vispring",
             *OKIN_GATEWAY_APP_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
         }:
             session = SimpleNamespace(
@@ -5066,6 +5119,12 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             client._backend = Mock(spec=ESPHomeClient)
             controller._coordinator.connection_generation += 1
             await controller.async_on_connect(SimpleNamespace(client=client, is_current=lambda: True))
+            return
+        if bed_type in {"luxury_20_remote", "softide_ble_h", "softide_ble_m"}:
+            await controller.async_on_connect(SimpleNamespace(
+                client=controller.client, is_current=lambda: controller.client.is_connected,
+                async_start_notify=controller.start_notify,
+            ))
             return
         if bed_type == "qms_trimix":
             await controller.async_on_connect(SimpleNamespace(
@@ -5194,7 +5253,8 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             return
         if controller._coordinator.bed_type in {
             "sven", "symphony", "linx", "lp_comfort", "agingplace", "ergo_wellness", "sleep_assistant",
-            "ergoguest", "wellness_retreat", "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
+            "ergoguest", "smart_life_base", "wellness_retreat",
+            "sinca_comfort", "meise_motion", "leva", "sleep_assist_pro",
             "atlas_lift", "purely_sleep", "topcare", "comfort_bed", "smart_base", "ambient",
             "ergobq", "ronco_motion", "aminach_control",
         }:
