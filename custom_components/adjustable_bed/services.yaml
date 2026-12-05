@@ -6169,12 +6169,9 @@ ergosportive_settings:
         boolean:
     minutes:
       selector:
-        number:
-          min: 0
-          max: 240
-          step: 20
-          mode: box
-          unit_of_measurement: min
+        select:
+          options: ["0", "20", "40", "60", "80", "100", "120", "240"]
+          translation_key: ergosportive_flat_delay
     storage_side:
       selector:
         select:
@@ -6188,7 +6185,7 @@ ergosportive_settings:
     level:
       selector:
         select:
-          options: [off, low, medium, high]
+          options: ["off", low, medium, high]
           translation_key: ergosportive_anti_snore_level
     head_angle:
       selector:

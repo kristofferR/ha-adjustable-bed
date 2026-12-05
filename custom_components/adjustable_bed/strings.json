@@ -20985,6 +20985,18 @@
     "ergosportive_anti_snore_level": {
       "options": {"off": "Off", "low": "Low", "medium": "Medium", "high": "High"}
     },
+    "ergosportive_flat_delay": {
+      "options": {
+        "0": "Cancel timer",
+        "20": "20 minutes",
+        "40": "40 minutes",
+        "60": "60 minutes",
+        "80": "80 minutes",
+        "100": "100 minutes",
+        "120": "120 minutes",
+        "240": "240 minutes"
+      }
+    },
     "set_alarm_sound": {
       "options": {
         "none": "None",

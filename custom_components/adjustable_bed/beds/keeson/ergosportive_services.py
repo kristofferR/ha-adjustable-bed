@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from .ergosportive import ErgoSportiveController
 
 type Command = Callable[[ErgoSportiveController], Awaitable[None]]
+# The app writes Low as 01 and High as 03. Replies use 03 for Low and 01 for High.
 _LEVELS = ("off", "low", "medium", "high")
 _CALIBRATION = ("calibrate_motion", "calibrate_magnitude", "calibrate_leave_bed")
 

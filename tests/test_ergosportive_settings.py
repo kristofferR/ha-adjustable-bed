@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime
+from pathlib import Path
 
 import pytest
+import yaml
 from bleak.exc import BleakError
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -15,6 +17,7 @@ from custom_components.adjustable_bed.beds.keeson import ergosportive as bed
 from custom_components.adjustable_bed.beds.keeson import ergosportive_services
 from custom_components.adjustable_bed.codec import ergosportive_settings as settings
 from custom_components.adjustable_bed.codec import sleep_assistant as codec
+from custom_components.adjustable_bed.profiles.ergosportive import FLAT_DELAYS
 from tests.hold_lease_wire import virtual_clock
 from tests.test_ergosportive import ADDRESS, connected, native
 
@@ -26,6 +29,35 @@ def _received(client, frame):
 
 def _written(client):
     return [bytes(call.args[1]) for call in client.write_gatt_char.await_args_list]
+
+
+def test_settings_form_supplies_the_supported_levels_and_flat_delays():
+    path = Path(__file__).parents[1] / "custom_components/adjustable_bed/services.yaml"
+    fields = yaml.safe_load(path.read_text(encoding="utf-8"))["ergosportive_settings"]["fields"]
+    assert fields["level"]["selector"]["select"]["options"] == ["off", "low", "medium", "high"]
+    assert fields["minutes"]["selector"]["select"]["options"] == list(map(str, FLAT_DELAYS))
+
+
+@pytest.mark.parametrize(("label", "write_code", "report_code"), [
+    ("off", b"00", 0),
+    ("low", b"01", 3),
+    ("medium", b"02", 2),
+    ("high", b"03", 1),
+])
+async def test_anti_snore_level_uses_app_write_and_report_codes(
+    hass, mock_bleak_client, label, write_code, report_code,
+):
+    client = mock_bleak_client
+    coordinator, controller = await connected(hass, client)
+    await ergosportive_services._command({
+        "operation": "anti_snore", "level": label,
+        "intensity": 0, "samples": 0, "period": 0, "movement": 0,
+    })(controller)
+    (write,) = _written(client)
+    assert write[:6] == b"7815" + write_code
+
+    controller._receive_remote(bytes((0x84, 0, report_code)) + bytes(15))
+    assert coordinator.controller_state[bed.SNORE_LEVEL] == label
 
 
 @pytest.mark.parametrize(("fields", "expected"), [
@@ -104,16 +136,25 @@ async def test_public_alarm_gates_and_writes_selected_slot(
     ("8b00000216000001050200", b"7B0706071E00800001D1"),
     ("8b00000218000001050205", b"7B0906071E00800001000000CF"),
 ])
-async def test_timed_flat_uses_the_separate_sixth_slot(
-    hass, mock_bleak_client, monkeypatch, versions, write,
+async def test_timed_flat_accepts_selector_value_and_uses_the_sixth_slot(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    monkeypatch, versions, write,
 ):
     client = mock_bleak_client
-    _, controller = await connected(hass, client)
+    entry, _ = await native(hass, client)
+    target = dr.async_get(hass).async_get_device_by_identifier((const.DOMAIN, ADDRESS), entry.entry_id)
+    assert target is not None
     _received(client, bytes.fromhex(versions))
+    client.write_gatt_char.reset_mock()
     monkeypatch.setattr(bed.dt_util, "now", lambda: datetime.fromisoformat("2026-12-05T07:10:00+01:00"))
     with virtual_clock():
-        await controller.set_timed_flat(20)
+        await hass.services.async_call(
+            const.DOMAIN, "ergosportive_settings",
+            {"device_id": target.id, "operation": "timed_flat", "minutes": "20"},
+            blocking=True,
+        )
     assert _written(client) == [write]
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 @pytest.mark.parametrize(("layout", "angle_frame"), [
