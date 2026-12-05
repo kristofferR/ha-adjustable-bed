@@ -124800,7 +124800,7 @@
 "tempur_china": {
 "info": {"bed_type": "tempur_china", "controller": "TempurChinaController", "module": "keeson.tempur_china", "pulse": [1, 100]},
 "commands": {
-"connect": {"status":"no_writes"},
+"connect": {"status":"ok","writes":[[300,"0000ffe9",false,"e780017e00020304050b",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160100000005",1,0],[100,"0000ffe9",false,"04020000000000",1,0]]},
 "head_down": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160200000004",1,0],[100,"0000ffe9",false,"04020000000000",1,0]]},
 "head_stop": {"status":"no_writes"},
@@ -124816,6 +124816,7 @@
 "stop_all": {"status":"no_writes"},
 "preset_flat": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe1600000008fe",1,0]]},
 "preset_zero_g": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe1600100000f6",1,0]]},
+"preset_anti_snore": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160080000086",1,0]]},
 "preset_tv": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe1600400000c6",1,0]]},
 "memory_recall_1": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160000010005",1,0]]},
 "memory_program_1": {"error":"ServiceValidationError","status":"error","writes":[]},
@@ -124838,10 +124839,12 @@
 "button:preset_zero_g": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe1600100000f6",1,0]]},
 "button:preset_tv": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe1600400000c6",1,0]]},
 "button:preset_spa": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe1600000040c6",1,0]]},
+"button:preset_anti_snore": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160080000086",1,0]]},
 "button:head_massage": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe1600080000fe",1,0]]},
 "button:foot_massage": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160004000002",1,0]]},
 "button:massage_timer": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160002000004",1,0]]},
-"button:under_bed_light": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160000020004",1,0]]}
+"button:under_bed_light": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe160000020004",1,0]]},
+"button:tempur_china_restore_flat": {"status":"ok","writes":[[0,"0000ffe9",false,"e5fe1600000008fe",1,0]]}
 }},
 "tempur_curve": {
 "info": {"bed_type": "tempur_curve", "controller": "TempurCurveController", "module": "tempur_curve", "pulse": [10, 100]},

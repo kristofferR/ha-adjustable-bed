@@ -6,6 +6,8 @@ from ..codec import keeson as codec
 from ..execution import ExecutionCapabilities
 
 NAME_FRAGMENT: Final = "BASE-I"
+CLOCK_STARTUP_DELAY_S: Final = 0.3
+FLAT_REPEAT_DELAY_S: Final = 120
 MOVES: Final = {
     "back_up": codec.HEAD_UP,
     "back_down": codec.HEAD_DOWN,
@@ -18,6 +20,7 @@ PRESETS: Final = {
     "zero_g": (0x00001000, "Zero gravity"),
     "tv": (0x00004000, "TV"),
     "spa": (0x40000000, "Spa"),
+    "anti_snore": (0x00008000, "Anti-snore"),
 }
 MEMORY: Final = 0x00010000
 MASSAGE_BUTTONS: Final = {
