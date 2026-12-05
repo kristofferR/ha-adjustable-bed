@@ -2781,6 +2781,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     to the entry that raised it.
     """
     async_forget_removed_entities(hass, entry.entry_id)
+    from .previous_setup import async_forget_previous_setup
+
+    await async_forget_previous_setup(hass, entry.entry_id)
     # Unpair and combine restore other entries for the same beds first, so only
     # addresses nobody else owns lose their app state and estimates.
     owned = {

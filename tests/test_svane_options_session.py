@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from tests.app_state_helpers import stored_app_state, write_app_state
+from tests.form_helpers import past_fitting_apps
 from tests.test_svane import make_controller, written
 
 
@@ -47,6 +48,7 @@ async def change_profile(hass, entry, variant):
     result = await manager.async_init(
         DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
     )
+    result = await past_fitting_apps(hass, result)
     result = await manager.async_configure(result["flow_id"], {"choice": answer})
     if result["step_id"] == "profile_questions":
         # LinOn asks its motor count; keep the staged one.
