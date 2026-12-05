@@ -15,6 +15,8 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.hastens import (
@@ -162,6 +164,51 @@ async def test_rf_eco_rejects_he150_keys():
     with pytest.raises(ServiceValidationError):
         await ctrl.save_position()
     client.write_gatt_char.assert_not_called()
+
+
+async def test_he150_memory_controls_through_home_assistant(
+    hass, enable_custom_integrations, mock_coordinator_connected, mock_establish_connection,
+):
+    client = make_client()
+    mock_establish_connection.side_effect = None
+    mock_establish_connection.return_value = client
+    entry = entry_for(hass, {
+        const.CONF_BED_TYPE: const.BED_TYPE_HASTENS,
+        const.CONF_PROTOCOL_VARIANT: "HE150",
+        const.CONF_HASTENS_RECEIVER_ADDRESS: ADDRESS,
+        const.CONF_CONNECTION_MODE: "always",
+    })
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    buttons = {
+        row.unique_id: row.entity_id
+        for row in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if row.domain == "button"
+    }
+    assert [key.rsplit("_", 1)[-1] for key in sorted(buttons) if "_preset_memory_" in key] == [
+        "1", "2", "3", "4",
+    ]
+    recall = next(entity_id for key, entity_id in buttons.items() if key.endswith("_preset_memory_1"))
+    save = next(entity_id for key, entity_id in buttons.items() if key.endswith("_save_position"))
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+
+    async def call(domain, service, **data):
+        await hass.services.async_call(domain, service, data, blocking=True)
+
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        with pytest.raises(ServiceValidationError) as error:
+            await call("button", "press", entity_id=save)
+        assert error.value.translation_key == "button_confirmation_required"
+        client.write_gatt_char.assert_not_awaited()
+        await call("button", "press", entity_id=recall)
+        assert written(client) == [PRESETS["p2"][0]] * 2 + [FRAMES["p2"]["stop"]] * 11
+        client.write_gatt_char.reset_mock()
+        await call(const.DOMAIN, "goto_preset", device_id=[device.id], preset=4)
+        assert written(client) == [PRESETS["p2"][3]] * 2 + [FRAMES["p2"]["stop"]] * 11
+        client.write_gatt_char.reset_mock()
+        await call(const.DOMAIN, "press_confirmed", entity_id=save, confirmed=True)
+        assert written(client) == [PRESETS["p2"][-1]] * 2 + [FRAMES["p2"]["stop"]] * 11
 
 
 @pytest.mark.parametrize(("route", "selected", "cleared"), [

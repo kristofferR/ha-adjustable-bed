@@ -149,8 +149,12 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
         return False
 
     @property
+    def supports_memory_presets(self) -> bool:
+        return self._model == HASTENS_PRESET_LAYOUT
+
+    @property
     def memory_slot_count(self) -> int:
-        return len(HASTENS_PRESET_KEYS) if self._model == HASTENS_PRESET_LAYOUT else 0
+        return len(HASTENS_PRESET_KEYS) if self.supports_memory_presets else 0
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -469,6 +473,7 @@ class HastensController(ProfileExecution[OkinNFrameProfile], BedController):
         return (save_button(
             "save_position", "Save position",
             lambda ctrl: require_controller(ctrl, HastensController).save_position(),
+            enforce_confirmation=True,
         ),)
 
     @property
