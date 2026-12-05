@@ -280,6 +280,7 @@ async def _create_controller_for_bed_type(
         coordinator.entry.data[const.CONF_BLE_DEVICE_NAME] = names[saved]
     if bed_type == const.BED_TYPE_TSI_RFP:
         coordinator.entry.data[const.CONF_TSI_RFP_RECEIVER] = coordinator.address
+        coordinator.entry.data[const.CONF_TSI_RFP_LAYOUT] = "BEST+_BOX"
     if bed_type == const.BED_TYPE_MORPHEUS:
         coordinator.entry.data[const.CONF_MORPHEUS_RECEIVER] = coordinator.address
     if bed_type in const.BEYOND_SLEEP_BED_TYPES:

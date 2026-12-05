@@ -333,6 +333,8 @@ from .const import (
     CONF_SYMPHONY_SIDE,
     CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
     CONF_TITAN_ENSO_CONFIRMED_ADDRESS,
+    CONF_TSI_RFP_CHANNEL,
+    CONF_TSI_RFP_LAYOUT,
     CONF_TSI_RFP_RECEIVER,
     CONF_VIBRADORM_APP_METADATA,
     CONF_VIBRADORM_APP_PROFILE,
@@ -435,6 +437,7 @@ from .profiles import sleep_assistant as sleep_assistant_app
 from .profiles import softide as softide_app
 from .profiles import stareep as stareep_app
 from .profiles import taly as taly_app
+from .profiles import tsi_rfp as tsi_rfp_app
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
 from .profiles.awmotion import CHOICES as AWMOTION_CHOICES
 from .profiles.baseremote import SIDE_LAYOUTS as BASEREMOTE_SIDE_LAYOUTS
@@ -4765,9 +4768,11 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                 CONF_TSI_RFP_RECEIVER,
                 lambda data: {data[CONF_ADDRESS]: "Yes, TSI RFP 1.0.3 controls this receiver"},
             ),
+            Question(CONF_TSI_RFP_LAYOUT, tsi_rfp_app.LAYOUT_CHOICES, "auto"),
+            Question(CONF_TSI_RFP_CHANNEL, {key: label for key, (label, _) in tsi_rfp_app.CHANNELS.items()}, "both"),
         ),
         owns={
-            CONF_MOTOR_COUNT: 2,
+            CONF_MOTOR_COUNT: 3,
             CONF_HAS_MASSAGE: False,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,

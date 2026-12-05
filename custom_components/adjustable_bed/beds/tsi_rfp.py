@@ -1,24 +1,39 @@
-"""Explicit status and guarded under-bed light toggle for TSI RFP."""
+"""TSI RFP receiver controls, with layout selection and session-scoped status."""
 
 from __future__ import annotations
 
 import asyncio
+import logging
 import sys
 from collections.abc import Callable
+from contextvars import Context
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Final
 from weakref import WeakKeyDictionary
 
+from bleak.exc import BleakError
+from homeassistant.exceptions import HomeAssistantError
+
+from ..card import CARD_MASSAGE
 from ..codec import tsi_rfp as codec
 from ..command_scheduler import note_frame_skipped
-from ..const import CONF_TSI_RFP_RECEIVER
+from ..const import CONF_TSI_RFP_CHANNEL, CONF_TSI_RFP_LAYOUT, CONF_TSI_RFP_RECEIVER
+from ..controller_state import StateKey
 from ..errors import BedNotConnectedError, invalid
+from ..execution import STREAM_HOLD, ExecutionCapabilities
 from ..profiles import tsi_rfp as app
 from .base import BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
 from .cancellation import cancellable
 from .catalog_buttons import Kind, catalog_button
-from .entity_specs import ControllerButtonSpec, MotorControlSpec
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerHoldSpec,
+    ControllerMotorHoldSpec,
+    ControllerNumberSpec,
+    MotorControlSpec,
+)
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -28,6 +43,8 @@ if TYPE_CHECKING:
     from .builder import BuildContext
 
 _WRITE_TIMEOUT: Final = 5.0
+_FREQUENCY: Final = StateKey[int | None]("tsi_rfp_massage_frequency")
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -80,13 +97,15 @@ def qualify_receiver(client: BleakClient, address: str) -> _Roles:
     ):
         raise BedNotConnectedError("tsi_rfp_gatt")
     modes = {"write", "write-without-response"}.intersection(write.properties)
-    if len(modes) != 1 or "notify" not in notify.properties or "indicate" in notify.properties:
+    if not modes or "notify" not in notify.properties or "indicate" in notify.properties:
         raise BedNotConnectedError("tsi_rfp_gatt")
     if any(char.descriptors for char in table.characteristics.values()):
         cccds = [desc for desc in notify.descriptors if desc.uuid == app.CCCD]
         if len(cccds) != 1 or cccds[0].characteristic_handle != notify.handle:
             raise BedNotConnectedError("tsi_rfp_gatt")
-    return _Roles(write, notify, "write" in modes)
+    # Android's discovered characteristic defaults to write without response
+    # when that property is present, including dual-property writers.
+    return _Roles(write, notify, "write-without-response" not in modes)
 
 
 @dataclass(slots=True)
@@ -111,13 +130,27 @@ async def _toggle_light(controller: BedController) -> None:
     await require_controller(controller, TsiRfpController).toggle_light()
 
 
-class TsiRfpController(BedController):
-    """Two opt-in actions on one explicitly selected AB receiver."""
+async def _move(controller: BedController, *, action: str) -> None:
+    await require_controller(controller, TsiRfpController)._tap_motion(action)
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+
+async def _routine(controller: BedController, *, action: str) -> None:
+    await require_controller(controller, TsiRfpController).start_routine(action)
+
+
+class TsiRfpController(BedController):
+    """One explicitly selected receiver and app remote layout."""
+
+    def __init__(
+        self, coordinator: AdjustableBedCoordinator, *, layout: app.Layout | None = None,
+        side: int = app.AB,
+    ) -> None:
         super().__init__(coordinator)
         self._address = coordinator.address.casefold()
         self._link: _Link | None = None
+        self._layout = layout
+        self._side = side
+        self._sleep_aid_timer: asyncio.TimerHandle | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -137,19 +170,87 @@ class TsiRfpController(BedController):
 
     @property
     def supports_motor_control(self) -> bool:
-        return False
+        return self._layout is not None
+
+    @property
+    def has_lumbar_support(self) -> bool:
+        return self.supports_motor_control
+
+    @property
+    def execution(self) -> ExecutionCapabilities:
+        return STREAM_HOLD if self.supports_motor_control else super().execution
+
+    @property
+    def auto_stops_on_idle(self) -> bool:
+        return self.supports_motor_control
+
+    @property
+    def requires_persistent_connection(self) -> bool:
+        return self._sleep_aid_timer is not None
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        return ()
+        if not self.supports_motor_control:
+            return ()
+        return tuple(
+            MotorControlSpec(
+                key, key,
+                partial(_move, action=f"{axis}_up"),
+                partial(_move, action=f"{axis}_down"),
+                lambda ctrl: ctrl.stop_all(),
+                hold=ControllerMotorHoldSpec(f"{axis}_up", f"{axis}_down", stop_scope="side"),
+            )
+            for key, axis in (("back", "head"), ("legs", "foot"), ("lumbar", "lumbar"))
+        )
 
     @property
     def supports_stop_all(self) -> bool:
-        return False
+        return self.supports_motor_control
 
     @property
     def supports_preset_flat(self) -> bool:
-        return False
+        return self.supports_motor_control
+
+    @property
+    def supports_preset_zero_g(self) -> bool:
+        return self.supports_motor_control
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        return self._layout is not None
+
+    @property
+    def memory_slot_count(self) -> int:
+        return max(self._layout.slots) if self._layout is not None else 0
+
+    def is_memory_slot_recallable(self, memory_num: int) -> bool:
+        return self._layout is not None and memory_num in self._layout.slots
+
+    @property
+    def supports_massage(self) -> bool:
+        return self._layout is not None and self._layout.massage
+
+    @property
+    def auto_enable_massage(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def supports_head_massage_intensity_up_control(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def supports_head_massage_intensity_step_control(self) -> bool:
+        return self._layout is not None and self._layout.weaken_head
+
+    @property
+    def supports_foot_massage_intensity_up_control(self) -> bool:
+        return self._layout is not None and self._layout.massage and not self._layout.weaken_head
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        if self._layout is None:
+            return ()
+        return tuple(codec.MOTION) + (("massage_mode",) if self.supports_massage else ())
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -160,7 +261,7 @@ class TsiRfpController(BedController):
             kind=Kind.LIGHT,
         )
         assert toggle is not None
-        return (
+        buttons = [
             ControllerButtonSpec(
                 "tsi_rfp_status_refresh",
                 "Refresh receiver status",
@@ -170,7 +271,44 @@ class TsiRfpController(BedController):
                 diagnostic=True,
             ),
             toggle,
-        )
+        ]
+        if self._layout is not None:
+            for action, label in (("yoga", "Yoga"), ("sleep_aid", "Sleep aid")):
+                button = catalog_button(
+                    f"tsi_rfp_{action}", label, partial(_routine, action=action),
+                    kind=Kind.PRESET, invalidates_position=True,
+                )
+                if button is not None:
+                    buttons.append(button)
+            buttons.append(ControllerButtonSpec(
+                "tsi_rfp_interrupt_routine", "Interrupt bed routine",
+                lambda ctrl: require_controller(ctrl, TsiRfpController).interrupt_routine(),
+                translation_key="tsi_rfp_interrupt_routine", scheduler_resource="motor:*",
+            ))
+        if self.supports_massage:
+            buttons.append(ControllerButtonSpec(
+                "tsi_rfp_massage_mode", "Cycle massage mode",
+                lambda ctrl: ctrl.hold_control("massage_mode", app.BURST_INTERVAL_MS),
+                translation_key="massage_mode_step", card=CARD_MASSAGE,
+                hold=ControllerHoldSpec("massage_mode"),
+            ))
+        if self._layout is not None and self._layout.frequency:
+            buttons.append(ControllerButtonSpec(
+                "tsi_rfp_restore_frequency", "Restore massage frequency",
+                lambda ctrl: require_controller(ctrl, TsiRfpController).set_frequency(app.FREQUENCY_DEFAULT),
+                translation_key="tsi_rfp_restore_frequency", card=CARD_MASSAGE,
+            ))
+        return tuple(buttons)
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if self._layout is None or not self._layout.frequency:
+            return ()
+        return (ControllerNumberSpec(
+            _FREQUENCY, _FREQUENCY, _FREQUENCY, app.FREQUENCY_MIN, app.FREQUENCY_MAX, 1,
+            lambda ctrl, value: require_controller(ctrl, TsiRfpController).set_frequency(value),
+            card=CARD_MASSAGE,
+        ),)
 
     @property
     def protocol_diagnostics(self) -> dict[str, bool | int | tuple[int, int, int] | None]:
@@ -233,6 +371,15 @@ class TsiRfpController(BedController):
         ):
             link.status = status
             link.diagnostic_deadline = now + app.STATUS_FRESH_SECONDS
+            if self._layout is not None and self._layout.frequency:
+                frequency = (
+                    status.best_plus_frequency if self._layout.frequency_from_tail
+                    else status.mode_or_best_frequency
+                )
+                self.forward_controller_state_updates(_FREQUENCY(
+                    frequency if not status.music_massage and app.FREQUENCY_MIN <= frequency <= app.FREQUENCY_MAX
+                    else None
+                ))
             if reply is not None:
                 reply.set()
 
@@ -267,6 +414,9 @@ class TsiRfpController(BedController):
 
     def on_disconnect(self) -> None:
         link, self._link = self._link, None
+        self._cancel_sleep_aid_timer()
+        if self._layout is not None and self._layout.frequency:
+            self.forward_controller_state_updates(_FREQUENCY(None))
         if link is not None and link.explicit_reply is not None:
             link.explicit_reply.set()
 
@@ -275,6 +425,7 @@ class TsiRfpController(BedController):
         if link is None or not link.ready:
             return
         link.ready = False
+        self._cancel_sleep_aid_timer()
         link.baseline_deadline = 0.0
         if link.explicit_reply is not None:
             link.explicit_reply.set()
@@ -289,8 +440,10 @@ class TsiRfpController(BedController):
         key: bytes,
         *,
         count: int = 1,
+        parameter: int | None = None,
         on_submit: Callable[[], None] | None = None,
         admit: Callable[[], None] | None = None,
+        track: bool = True,
     ) -> None:
         def check() -> None:
             self._require_current(link)
@@ -329,10 +482,10 @@ class TsiRfpController(BedController):
             characteristic=writer,
             expected_client=link.client,
             before_write=check,
-            command_factory=lambda: codec.frame(codec.next_csn(link.session.csn), app.AB, key),
+            command_factory=lambda: codec.frame(codec.next_csn(link.session.csn), self._side, key, parameter),
             on_submit=submitted if backend is None else None,
             write_operation=bluez_write if backend is not None else None,
-            track_command_write=True,
+            track_command_write=track,
             settle_write=True,
             write_timeout=_WRITE_TIMEOUT,
         )
@@ -357,6 +510,8 @@ class TsiRfpController(BedController):
 
         require_unused_link()
         try:
+            if (remaining := link.reply_deadline - loop.time()) > 0:
+                await cancellable(asyncio.sleep(remaining), cancel)
             await self._send(
                 link, cancel, codec.STATUS, on_submit=open_window, admit=require_unused_link
             )
@@ -389,9 +544,6 @@ class TsiRfpController(BedController):
                 note_frame_skipped()
                 raise invalid("tsi_rfp_status_required")
 
-        def open_followup_window() -> None:
-            link.reply_deadline = loop.time() + app.STATUS_REPLY_SECONDS
-
         fresh_baseline()
         link.status = None
         previous = link.session.csn
@@ -405,14 +557,194 @@ class TsiRfpController(BedController):
             await self._send(
                 link, cancel, codec.LIGHT_TOGGLE, count=app.BURST_COUNT, admit=admit_first
             )
-            await self._send(
-                link, cancel, codec.STATUS, count=app.BURST_COUNT, on_submit=open_followup_window
-            )
+            await self._status_burst(link, cancel)
             complete = not cancel.is_set()
         finally:
             if not complete:
                 link.reply_deadline = 0.0
                 link.status = None
+
+    def _require_layout(self) -> app.Layout:
+        if self._layout is None:
+            note_frame_skipped()
+            raise invalid("tsi_rfp_unsupported")
+        return self._layout
+
+    async def _status_burst(self, link: _Link, cancel: asyncio.Event, *, track: bool = True) -> None:
+        def open_window() -> None:
+            link.reply_deadline = asyncio.get_running_loop().time() + app.STATUS_REPLY_SECONDS
+
+        await self._send(link, cancel, codec.STATUS, count=app.BURST_COUNT, on_submit=open_window, track=track)
+
+    async def _burst(
+        self, key: bytes, *, parameter: int | None = None, on_submit: Callable[[], None] | None = None
+    ) -> None:
+        self._require_layout()
+        link = self._ready_link()
+        link.baseline_deadline = 0
+        cancel = self._coordinator.cancel_command
+        await self._send(link, cancel, key, count=app.BURST_COUNT, parameter=parameter, on_submit=on_submit)
+        await self._status_burst(link, cancel)
+
+    async def _query_status(self, link: _Link, cancel: asyncio.Event) -> codec.Status:
+        # A preceding burst can produce several zero-key echoes. Let its
+        # receive window finish before admitting another query on this link.
+        loop = asyncio.get_running_loop()
+        if (remaining := link.reply_deadline - loop.time()) > 0:
+            await cancellable(asyncio.sleep(remaining), cancel)
+        reply = asyncio.Event()
+
+        def expect_reply() -> None:
+            link.explicit_reply = reply
+            link.reply_deadline = loop.time() + app.STATUS_REPLY_SECONDS
+
+        link.baseline_deadline = 0
+        link.status = None
+        try:
+            await self._send(link, cancel, codec.STATUS, on_submit=expect_reply, track=False)
+            self._require_current(link)
+            if cancel.is_set():
+                raise asyncio.CancelledError
+            async with asyncio.timeout_at(link.reply_deadline):
+                await cancellable(reply.wait(), cancel)
+            self._require_current(link)
+            if cancel.is_set():
+                raise asyncio.CancelledError
+            if link.status is None:
+                raise BedNotConnectedError
+            return link.status
+        finally:
+            if link.explicit_reply is reply:
+                link.explicit_reply = None
+                link.reply_deadline = 0.0
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        self.validate_hold_control(control, duration_ms)
+        link = self._ready_link()
+        link.baseline_deadline = 0
+        cancel = self._coordinator.cancel_command
+        interval = app.BURST_INTERVAL_MS
+        count = self.leased_hold_refreshes(interval) or max(1, (duration_ms + interval - 1) // interval)
+        massage = control == "massage_mode"
+        key = codec.MASSAGE_MODE if massage else codec.MOTION[control]
+        submitted = False
+
+        def started() -> None:
+            nonlocal submitted
+            submitted = True
+
+        try:
+            await self._send(link, cancel, key, count=count, on_submit=started)
+        finally:
+            # Ending the refresh is the movement release. Only the massage
+            # mode uses a separate status burst after release.
+            if massage and submitted and self._is_current(link) and link.ready:
+                await self._status_burst(link, asyncio.Event(), track=False)
+
+    def validate_hold_control(self, control: str, duration_ms: int) -> None:
+        if control not in self.held_control_options or duration_ms <= 0:
+            raise invalid("tsi_rfp_unsupported")
+
+    async def _tap_motion(self, action: str) -> None:
+        self._require_layout()
+        await self.hold_control(action, self._coordinator.motor_pulse_count * app.BURST_INTERVAL_MS)
+
+    async def start_routine(self, action: str) -> None:
+        layout = self._require_layout()
+        link = self._ready_link()
+        cancel = self._coordinator.cancel_command
+        status = await self._query_status(link, cancel)
+        if status.routine_gate or max(status.counter_magnitudes[:layout.routine_counters]) >= app.ROUTINE_COUNTER_LIMIT:
+            note_frame_skipped()
+            raise invalid("tsi_rfp_routine_requires_flat")
+        if action == "yoga":
+            await cancellable(asyncio.sleep(app.YOGA_DELAY_SECONDS), cancel)
+        self._require_current(link)
+
+        def started() -> None:
+            if action == "sleep_aid" and self._sleep_aid_timer is None:
+                self._sleep_aid_timer = asyncio.get_running_loop().call_later(
+                    app.SLEEP_AID_SECONDS, self._auto_interrupt, link, context=Context(),
+                )
+
+        await self._burst(codec.ROUTINES[action], on_submit=started)
+
+    def _cancel_sleep_aid_timer(self) -> None:
+        if self._sleep_aid_timer is not None:
+            self._sleep_aid_timer.cancel()
+            self._sleep_aid_timer = None
+
+    def _auto_interrupt(self, link: _Link) -> None:
+        timer = self._sleep_aid_timer
+
+        def current() -> bool:
+            return self._sleep_aid_timer is timer and self._is_current(link) and link.ready
+
+        async def interrupt(controller: BedController) -> None:
+            if controller is self and current():
+                await self.interrupt_routine()
+
+        async def run() -> None:
+            try:
+                await self._coordinator.async_execute_controller_command(
+                    interrupt, resource="motor:*", admit_if=current, read_positions_after_operation=False,
+                )
+            except (BleakError, OSError, HomeAssistantError):
+                _LOGGER.debug("TSI RFP sleep aid interrupt did not complete", exc_info=True)
+            finally:
+                if self._sleep_aid_timer is timer:
+                    self._cancel_sleep_aid_timer()
+
+        self._coordinator.hass.async_create_task(run())
+
+    async def interrupt_routine(self) -> None:
+        await self._burst(codec.INTERRUPT)
+        if not self._coordinator.cancel_command.is_set():
+            self._cancel_sleep_aid_timer()
+
+    async def set_frequency(self, value: float) -> None:
+        if (
+            not self._require_layout().frequency or not float(value).is_integer()
+            or not app.FREQUENCY_MIN <= value <= app.FREQUENCY_MAX
+        ):
+            raise invalid("tsi_rfp_frequency_unavailable")
+        link = self._ready_link()
+        if (await self._query_status(link, self._coordinator.cancel_command)).music_massage:
+            note_frame_skipped()
+            raise invalid("tsi_rfp_frequency_unavailable")
+        await self._burst(codec.MASSAGE_MODE, parameter=int(value))
+
+    async def massage_head_up(self) -> None:
+        if not self.supports_head_massage_intensity_up_control:
+            await self._unsupported()
+        await self._burst(codec.HEAD_MASSAGE)
+
+    async def massage_head_down(self) -> None:
+        if not self.supports_head_massage_intensity_step_control:
+            await self._unsupported()
+        await self._burst(codec.WEAKEN_HEAD_MASSAGE)
+
+    async def massage_foot_up(self) -> None:
+        if not self.supports_foot_massage_intensity_up_control:
+            await self._unsupported()
+        await self._burst(codec.FOOT_MASSAGE)
+
+    async def preset_flat(self) -> None:
+        await self._burst(codec.FLAT)
+
+    async def preset_zero_g(self) -> None:
+        await self._burst(codec.ZERO_G)
+
+    async def preset_memory(self, memory_num: int) -> None:
+        layout = self._require_layout()
+        self.validate_memory_recall(memory_num)
+        frame = codec.MEMORY[memory_num]
+        if layout.picker and memory_num in (2, 6, 7, 8):
+            link = self._ready_link()
+            link.baseline_deadline = 0
+            await self._send(link, self._coordinator.cancel_command, frame)
+        else:
+            await self._burst(frame)
 
     async def write_command(
         self,
@@ -427,14 +759,44 @@ class TsiRfpController(BedController):
         note_frame_skipped()
         raise invalid("tsi_rfp_unsupported")
 
-    move_head_up = move_head_down = move_head_stop = _unsupported
-    move_back_up = move_back_down = move_back_stop = _unsupported
-    move_legs_up = move_legs_down = move_legs_stop = _unsupported
-    move_feet_up = move_feet_down = move_feet_stop = _unsupported
-    stop_all = preset_flat = preset_memory = program_memory = _unsupported
+    async def move_head_up(self) -> None:
+        await self._tap_motion("head_up")
+
+    async def move_head_down(self) -> None:
+        await self._tap_motion("head_down")
+
+    async def move_feet_up(self) -> None:
+        await self._tap_motion("foot_up")
+
+    async def move_feet_down(self) -> None:
+        await self._tap_motion("foot_down")
+
+    async def move_lumbar_up(self) -> None:
+        await self._tap_motion("lumbar_up")
+
+    async def move_lumbar_down(self) -> None:
+        await self._tap_motion("lumbar_down")
+
+    async def stop_all(self) -> None:
+        self._require_layout()
+        note_frame_skipped()
+
+    move_back_up = move_head_up
+    move_back_down = move_head_down
+    move_legs_up = move_feet_up
+    move_legs_down = move_feet_down
+    move_head_stop = move_back_stop = move_legs_stop = move_feet_stop = stop_all
+    program_memory = _unsupported
 
 
 async def build_controller(ctx: BuildContext) -> TsiRfpController:
     if not app.receiver_confirmed(ctx.coordinator.address, ctx.data.get(CONF_TSI_RFP_RECEIVER)):
         raise BedNotConnectedError("tsi_rfp_receiver")
-    return TsiRfpController(ctx.coordinator)
+    return TsiRfpController(
+        ctx.coordinator,
+        layout=app.selected_layout(
+            ctx.data.get(CONF_TSI_RFP_LAYOUT),
+            ctx.advertisement_local_name or ctx.advertisement_name or ctx.device_name,
+        ),
+        side=app.selected_channel(ctx.data.get(CONF_TSI_RFP_CHANNEL)),
+    )

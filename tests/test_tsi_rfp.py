@@ -35,6 +35,7 @@ from custom_components.adjustable_bed.pairing import standalone_only_app
 from custom_components.adjustable_bed.profiles import tsi_rfp as app
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
+from tests.hold_lease_wire import virtual_clock
 from tests.tsi_rfp_vectors import RX, RX_STATUS_FIELDS, TX
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -129,7 +130,6 @@ def _reply_to_status(client, packet=LIGHT_OFF):
     "write,notify",
     [
         ((), ("notify",)),
-        (("write", "write-without-response"), ("notify",)),
         (("write",), ("indicate",)),
         (("write",), ("notify", "indicate")),
     ],
@@ -142,6 +142,99 @@ async def test_rejects_ambiguous_or_missing_roles_before_subscribing(write, noti
     assert raised.value.translation_key == "tsi_rfp_gatt"
     client.start_notify.assert_not_awaited()
     client.write_gatt_char.assert_not_awaited()
+
+
+def test_dual_property_writer_uses_the_android_default():
+    client = _client(("write", "write-without-response"))
+    assert not runtime.qualify_receiver(client, ADDRESS).response
+
+
+@pytest.mark.parametrize(
+    ("name", "slots", "massage", "frequency"),
+    [
+        ("GOOD_BOX", (4,), False, False),
+        ("GOOD+_BOX", (2, 4, 5), True, False),
+        ("BETTER_BOX", (2, 3, 4, 5), True, False),
+        ("BEST_BOX", (2, 3, 4, 5, 6, 7, 8), True, True),
+        ("BEST+_BOX", (2, 3, 4, 5, 6, 7, 8), True, True),
+    ],
+)
+def test_named_layout_declares_exact_controls(name, slots, massage, frequency):
+    layout = app.selected_layout("auto", name + "_123456")
+    controller = runtime.TsiRfpController(_coordinator(_client()), layout=layout)
+    assert [spec.key for spec in controller.motor_control_specs] == ["back", "legs", "lumbar"]
+    assert tuple(slot for slot in range(1, 9) if controller.is_memory_slot_recallable(slot)) == slots
+    assert controller.supports_massage is massage
+    assert bool(controller.controller_number_specs) is frequency
+
+
+async def test_held_directions_and_picker_recall_use_the_selected_channel():
+    client = _client()
+    controller = runtime.TsiRfpController(_coordinator(client), layout=app.LAYOUTS["BEST_BOX"], side=2)
+    await controller.start_notify()
+    with virtual_clock() as clock:
+        await controller.hold_control("lumbar_down", 220)
+        assert clock.time() == pytest.approx(0.2)
+        await controller.stop_all()
+        await controller.preset_memory(7)
+    assert _writes(client) == [
+        "0801040200000020", "0802040200000020", "0803040200000020", "0804040280000000",
+    ]
+
+
+async def test_routine_checks_counters_and_yoga_waits_for_its_start():
+    client = _client()
+    controller = runtime.TsiRfpController(_coordinator(client), layout=app.LAYOUTS["BEST+_BOX"], side=1)
+    await controller.start_notify()
+    reply = bytearray(LIGHT_OFF)
+    reply[24:26] = (50).to_bytes(2, "little")
+    _reply_to_status(client, reply)
+    with virtual_clock() as clock:
+        with pytest.raises(ServiceValidationError) as error:
+            await controller.start_routine("yoga")
+        assert error.value.translation_key == "tsi_rfp_routine_requires_flat"
+        assert _writes(client) == ["0801040100000000"]
+        reply[24:26] = bytes(2)
+        await controller.start_routine("yoga")
+        assert clock.time() == pytest.approx(5.4)
+        await controller.interrupt_routine()
+    assert [data[8:] for data in _writes(client)] == [
+        "00000000", "00000000", *(["00400000"] * 3), *(["00000000"] * 3),
+        *(["02000003"] * 3), *(["00000000"] * 3),
+    ]
+
+
+async def test_sleep_aid_timer_interrupts_on_the_starting_link(monkeypatch):
+    monkeypatch.setattr(app, "SLEEP_AID_SECONDS", 1)
+    client = _client()
+    coordinator = _coordinator(client)
+    controller = runtime.TsiRfpController(coordinator, layout=app.LAYOUTS["BEST_BOX"])
+    tasks = []
+
+    def spawn(coro):
+        tasks.append(asyncio.create_task(coro))
+
+    async def execute(command, *, admit_if, **kwargs):
+        assert admit_if()
+        await command(controller)
+
+    coordinator.hass = SimpleNamespace(async_create_task=spawn)
+    coordinator.async_execute_controller_command.side_effect = execute
+    await controller.start_notify()
+    ready = bytearray(LIGHT_OFF)
+    ready[20:26] = bytes(6)
+    _reply_to_status(client, ready)
+    with virtual_clock():
+        await controller.start_routine("sleep_aid")
+        assert controller.requires_persistent_connection
+        await asyncio.sleep(1)
+        await asyncio.gather(*tasks)
+    assert len(tasks) == 1
+    assert [data[8:] for data in _writes(client)] == [
+        "00000000", *(["00000100"] * 3), *(["00000000"] * 3),
+        *(["02000003"] * 3), *(["00000000"] * 3),
+    ]
+    assert not controller.requires_persistent_connection
 
 
 @pytest.mark.parametrize(

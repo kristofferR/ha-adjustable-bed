@@ -35,7 +35,10 @@ orientation and the receiver's internal topology need hardware verification.
 |---|---|
 | Receiver status | One explicit refresh per Bluetooth connection |
 | Under-bed light | One toggle per connection after a fresh status report |
-| Motor control, position feedback, memory presets, massage and routines | Unavailable |
+| Motor control | Hold or tap to move the head, feet and lumbar |
+| Presets | Flat, Zero gravity and the selected layout's memory recalls |
+| Massage | Zone steps, mode and frequency, depending on the layout |
+| Routines | Yoga, Sleep aid and Interrupt bed routine |
 
 ## Choosing a profile
 
@@ -44,7 +47,7 @@ orientation and the receiver's internal topology need hardware verification.
 
 | Profile | Bed type | Selection | Wire selector |
 |---|---|---|---|
-| TSI RFP | `tsi_rfp` | Explicit | Logical AB (`00`) |
+| TSI RFP | `tsi_rfp` | Bluetooth name or explicit layout | Both channels (`00`), Channel A (`01`), Channel B (`02`) |
 <!-- /generated -->
 
 ## Wire codec
@@ -62,8 +65,8 @@ orientation and the receiver's internal topology need hardware verification.
 | Notification CCCD | `00002902-0000-1000-8000-00805f9b34fb` |
 <!-- /generated -->
 
-The live receiver must expose one instance of each role. The writer must
-offer exactly one of Write or Write Without Response. The notification
+The live receiver must expose one instance of each role. The writer uses
+Write Without Response when available, and Write otherwise. The notification
 characteristic must offer Notify alone. When Bluetooth exposes the
 descriptors, the notification characteristic must own the CCCD.
 
@@ -73,7 +76,7 @@ An eight-byte command carries its size, CSN, `04`, logical selector and a
 four-byte key. The codec also handles records with an optional ninth parameter
 byte. There is no checksum. Each attempted submission takes a fresh CSN from
 `01` to `FF`, wrapping to `01`. Reconnects retain the counter for the running
-entry. The controller sends only the eight-byte AB records below.
+entry. The controller stamps the channel selected in setup on each command.
 
 ### Command encoders
 
@@ -84,6 +87,29 @@ entry. The controller sends only the eight-byte AB records below.
 |---|---|---|
 | Refresh receiver status | `08 01 04 00 00 00 00 00` | One write, with a 2 s reply window |
 | Toggle under-bed light | `08 01 04 00 00 02 00 00` | Fresh refresh within 10 s of its submission. Toggle writes at 0, 100, 200 ms, then status queries at 0, 100, 200 ms |
+| Head up | `08 01 04 00 00 00 00 01` | Held, every 100 ms |
+| Head down | `08 01 04 00 00 00 00 02` | Held, every 100 ms |
+| Foot up | `08 01 04 00 00 00 00 04` | Held, every 100 ms |
+| Foot down | `08 01 04 00 00 00 00 08` | Held, every 100 ms |
+| Lumbar up | `08 01 04 00 00 00 00 10` | Held, every 100 ms |
+| Lumbar down | `08 01 04 00 00 00 00 20` | Held, every 100 ms |
+| Flat | `08 01 04 00 08 00 00 00` | Three writes, then three status queries |
+| Zero gravity | `08 01 04 00 00 00 10 00` | Three writes, then three status queries |
+| Increase head massage | `08 01 04 00 00 00 08 00` | Three writes, then three status queries |
+| Decrease head massage | `08 01 04 00 00 80 00 00` | Three writes, then three status queries |
+| Increase foot massage | `08 01 04 00 00 00 04 00` | Three writes, then three status queries |
+| Start yoga | `08 01 04 00 00 40 00 00` | Three writes, then three status queries |
+| Start sleep aid | `08 01 04 00 00 00 01 00` | Three writes, then three status queries |
+| Interrupt routine | `08 01 04 00 02 00 00 03` | Three writes, then three status queries |
+| Memory 2 | `08 01 04 00 00 00 20 00` | Picker: one write. Direct button: three writes, then three status queries |
+| Memory 3 | `08 01 04 00 00 00 40 00` | Three writes, then three status queries |
+| Memory 4 | `08 01 04 00 00 00 80 00` | Three writes, then three status queries |
+| Memory 5 | `08 01 04 00 00 01 00 00` | Three writes, then three status queries |
+| Memory 6 | `08 01 04 00 40 00 00 00` | One write from the picker |
+| Memory 7 | `08 01 04 00 80 00 00 00` | One write from the picker |
+| Memory 8 | `08 01 04 00 10 00 00 00` | One write from the picker |
+| Cycle massage mode | `08 01 04 00 04 00 00 00` | Held, every 100 ms, then three status queries |
+| Set massage frequency | `09 01 04 00 04 00 00 00 23` | Three writes, then three status queries |
 <!-- /generated -->
 
 ### Responses
@@ -100,10 +126,9 @@ a status to an outbound CSN.
 
 ### STOP and release behavior
 
-The profile sends no motion or STOP frames. Interrupted or failed bursts end
-on the current connection. A write already submitted can still complete.
-In the Android app, holding a direction sends a frame immediately and repeats
-every 100 ms. Releasing the direction ends those submissions. Preset buttons
+Holding a direction sends a frame immediately and repeats every 100 ms.
+Release or Stop ends those submissions. A write already submitted can still
+complete. Preset buttons
 use three writes followed by three status queries, while the memory picker
 sends one recall. The app's routine interrupt is a separate command. Physical
 release behavior and preset interruption still need hardware verification.
@@ -125,10 +150,14 @@ The signed transmit vectors and synthetic receive fixtures are in
 #### Setup
 
 Select TSI RFP with **Set up by app or remote** and confirm the exact Bluetooth
-address that the app controls. Setup checks the live Bluetooth table. At
-runtime each connection qualifies the table again and subscribes before it
-accepts either action. Use a connection mode that keeps the link between
-actions, such as the default idle mode. The profile supports one receiver.
+address that the app controls. The integration selects the advertised layout
+when its name matches the table above. Choose a layout explicitly if the name
+is unavailable. Select **Both channels**, **Channel A** or **Channel B** to
+match the app's AB, A or B selection.
+
+Setup checks the live Bluetooth table. At runtime each connection qualifies
+the table again and subscribes before accepting commands. Use a connection
+mode that keeps the link between actions, such as the default idle mode.
 
 #### Controls
 
@@ -138,6 +167,11 @@ is fresh on the same connection. For another check, press **Disconnect** and
 then **Refresh receiver status**. Refresh opens and verifies a fresh Bluetooth
 connection. Each submitted refresh uses its connection's one opportunity,
 including when the command is interrupted, times out or the report expires.
+
+Yoga and Sleep aid require the receiver's flat status. **Interrupt bed
+routine** can end either mode. Sleep aid also schedules an interrupt after
+15 minutes on the current connection. Massage frequency is available on
+BEST and BEST+ layouts when the receiver's music massage mode is inactive.
 
 #### Timing
 
@@ -154,8 +188,7 @@ identifier or established maximum latency. Each physical connection therefore
 gets one qualifying query. Fresh replies also update raw protocol diagnostics
 for the current connection, including its light bit, flags and counter
 magnitudes. The frequency candidates appear only when the music massage flag
-is clear. Physical light state, massage settings and motor positions remain
-unavailable.
+is clear.
 
 #### Evidence
 

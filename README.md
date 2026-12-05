@@ -165,7 +165,7 @@ bed has been tested on real hardware.
 | [Taly Sleep](docs/beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Taly Sleep, Sealy |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | [Tempur Sleeptracker-AI processor (TEMPUR-Ergo ProSmart / ProSmart Air, ActiveBreeze)](docs/beds/sleeptracker.md) | Tempur |
 | [TiMOTION AHF](docs/beds/timotion-ahf.md) | [TiMOTION AHF](docs/beds/timotion-ahf.md) | TiMOTION |
-| [TSI RFP](docs/beds/tsi-rfp.md) | TSI RFP 1.0.3, receiver status and under-bed light toggle | TSI RFP |
+| [TSI RFP](docs/beds/tsi-rfp.md) | GOOD, GOOD+, BETTER, BEST and BEST+ layouts in TSI RFP 1.0.3 | TSI RFP |
 | [Vibradorm](docs/beds/vibradorm.md) | [Vibradorm remotes](docs/beds/vibradorm.md), [VMAT](docs/beds/vibradorm.md#vmat), [Froli Control](docs/beds/vibradorm.md#froli-control), [Caresse Diamant and Werkmeister](docs/beds/vibradorm.md#caresse-and-werkmeister), [V-MAT Basic (CBI / XT-Box)](docs/beds/vibradorm.md#v-mat-basic), [Lattoflex app](docs/beds/vibradorm.md#lattoflex) | Vibradorm, Caresse, Werkmeister, Lattoflex |
 | [Vindö](docs/beds/vindo.md) | Vindö app, Carpe Diem Beds | Carpe Diem Beds |
 | [Zinus智能](docs/beds/zinus.md) | Zinus智能 B800 / B900 app controls | Zinus |
