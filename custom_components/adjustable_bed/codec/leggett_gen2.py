@@ -1,5 +1,61 @@
 """ASCII commands shared by the Leggett & Platt Gen2 apps."""
 
+import re
+from typing import Final
+
+LP_ESP_VERSION: Final = b"ESP VER"
+LP_STM_VERSION: Final = b"STM VER"
+LP_SYNC_STATUS: Final = b"SYNC STATUS"
+LP_SYNC_DATA: Final = b"SYNC DATA"
+LP_SECONDARY_ESP_VERSION: Final = b"S ESP VER"
+LP_SECONDARY_STM_VERSION: Final = b"S STM VER"
+LP_SECONDARY_SERIAL: Final = b"S ESP SERIAL"
+LP_LIGHT_TIMEOUT: Final = b"UTG 0"
+LP_LIGHT_DEFAULT: Final = b"RGD 0"
+
+_VERSION: Final = re.compile(
+    rb"([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?"
+    rb"(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?"
+)
+
+
+def lp_comfort_version(reply: bytes) -> tuple[int, int, int, bool] | None:
+    """Decode a bare numeric version and whether it is a release."""
+    if (match := _VERSION.fullmatch(reply)) is None:
+        return None
+    major, minor, patch, prerelease = match.groups()
+    return int(major), int(minor or b"0"), int(patch or b"0"), prerelease is None
+
+
+def lp_comfort_legacy_secondary(reply: bytes) -> tuple[str, str] | None:
+    """Return the legacy serial and version, omitting the network status."""
+    if len(reply) < 20 or not reply[16:19].isdigit():
+        return None
+    serial = reply[:16]
+    if not serial.isascii() or not serial.decode().isprintable():
+        return None
+    return serial.decode(), ".".join(reply[16:19].decode())
+
+
+def lp_comfort_light_timeout(reply: bytes) -> int | None:
+    """Read the one- or two-digit light timeout from an ordinary reply."""
+    field = reply[6:]
+    if reply.startswith(b"UTG 0,") and len(field) in (1, 2) and field.isdigit():
+        return int(field)
+    return None
+
+
+def lp_comfort_light_default(reply: bytes) -> tuple[int, int, int] | None:
+    """Read the first three bytes of the app's formatted 32-bit color."""
+    field = reply[6:]
+    if not reply.startswith(b"RGD 0,") or len(field) != 10 or not field.lstrip(b"-+").isdigit():
+        return None
+    try:
+        argb = int(field) & 0xFFFFFFFF
+    except ValueError:
+        return None
+    return (argb >> 24) & 0xFF, (argb >> 16) & 0xFF, (argb >> 8) & 0xFF
+
 
 class LeggettGen2Commands:
     """Leggett & Platt Gen2 ASCII commands."""
@@ -109,6 +165,29 @@ class LeggettGen2Commands:
 def rgb_enable(enabled: bool) -> bytes:
     """Encode LP Comfort's separate under-bed light power action."""
     return b"RGBENABLE 0:1" if enabled else b"RGBENABLE 0:0"
+
+
+def memory_recall(index: int) -> bytes:
+    """Recall a LP Comfort catalog position by its wire index."""
+    return f"MEM {index:x}".encode("ascii")
+
+
+def memory_save(index: int) -> bytes:
+    """Save a LP Comfort catalog position by its original index."""
+    return f"SMEM {index:x}".encode("ascii")
+
+
+def rgb_save(rgb: tuple[int, int, int], brightness: int | None = None) -> bytes:
+    """Save the light default, with brightness only on the basic page."""
+    color = "".join(f"{value:02X}" for value in rgb)
+    suffix = "" if brightness is None else f"{brightness:02X}"
+    return f"RGBSAVE 0:{color}{suffix}".encode("ascii")
+
+
+def lp_comfort_timer(kind: str, minutes: int) -> bytes:
+    """Build a LP Comfort settings timer using decimal minutes."""
+    prefix = {"light": "UTO 0,", "massage": "MTO 0,", "snore": "STO "}[kind]
+    return f"{prefix}{minutes}".encode("ascii")
 
 
 def lp_comfort_light_flags(mode: int) -> tuple[bool, bool] | None:

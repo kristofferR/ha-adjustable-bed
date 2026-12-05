@@ -525,7 +525,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_MALOUF_APP: SideProfile("Malouf / Lucid app"),
     BED_TYPE_LEGGETT_LP_LEGACY: SideProfile("L&P legacy app"),
-    BED_TYPE_LP_COMFORT: SideProfile("LP Comfort"),
+    BED_TYPE_LP_COMFORT: SideProfile("LP Comfort", frozenset({CONF_PRODUCT_TYPE})),
     BED_TYPE_LEGGETT_OKIN: SideProfile(
         "Leggett & Platt app", frozenset({CONF_LEGGETT_APP_PROFILE})
     ),

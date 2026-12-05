@@ -59,7 +59,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Kaidi](beds/kaidi.md) | Rize Beds, Rize Seat, Floyd Home, ISleep, KomfyD and ComfyDS | Shared |
 | [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, the ORE apps including SIALIY, Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada, Axis Adjustable Base and other Keeson-based apps | Shared |
 | [Langjue](beds/langjue.md) | Comfort Smart Bed and Alya Smart Bed (Affairs) | |
-| [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy HF), LP Control, LP Comfort Connect and the L&P remotes | |
+| [Leggett & Platt](beds/leggett-platt.md) | LP Comfort (Prodigy, Flight and Gen2 beds), LP Control, LP Comfort Connect and the L&P remotes | |
 | [Limoss](beds/limoss.md) | Limoss Remote, FSM Relax, Caresse, Stawett and older Limoss controls | Shared |
 | [Linak](beds/linak.md) | Linak Bed Control, Bed Connect, Tempur Relax Control, iloom bed control, Performance Series and AR Connect native beds and headboards | |
 | [Linx](beds/linx.md) | The Linx app | |

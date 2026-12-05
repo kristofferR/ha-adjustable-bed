@@ -18,10 +18,12 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.adjustable_bed import config_flow, services
+from custom_components.adjustable_bed.codec.leggett_gen2 import lp_comfort_version
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LP_COMFORT,
     CONF_CONNECTION_MODE,
+    CONF_PRODUCT_TYPE,
     DOMAIN,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
@@ -32,6 +34,7 @@ from custom_components.adjustable_bed.profiles import lp_comfort as profile
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.state_keys import (
     LIGHT_LEVEL,
+    LIGHT_TIMER_OPTION,
     UNDER_BED_LIGHTS_ON,
     UNDER_BED_LIGHTS_RGB,
     massage_intensity,
@@ -47,6 +50,7 @@ ADDRESS = "11:22:33:44:55:66"
 NAME = "Prodigy Smart Bed HF"
 PRODUCT = {0x1234: bytes.fromhex("43501027")}
 OTHER_PRODUCT = {0x1234: bytes.fromhex("43501227")}
+UNKNOWN_PRODUCT = {0x1234: bytes.fromhex("43500600")}
 # Corrected nibble-4 state with a nonblack RGB value and a 25% brightness byte.
 OFF_STATE = bytes.fromhex("000080820000a411223340000000")
 ON_STATE = bytes.fromhex("000080820000a311223380000000")
@@ -67,6 +71,7 @@ class Receiver:
         self.write_times: list[float] = []
         self.receivers = {}
         self.state_report: bytes | None = OFF_STATE
+        self.info: dict[bytes, bytes] = {}
         self.ack = SimpleNamespace(
             uuid=profile.ACK, handle=5, properties=["notify"], descriptors=[]
         )
@@ -111,6 +116,8 @@ class Receiver:
             self.notify(profile.ACK, b"LOCK ACK")
         elif data.startswith(b"M ") and data != b"M ::0123" and self.acknowledgement is not None:
             self.notify(profile.ACK, self.acknowledgement)
+        elif data in self.info:
+            self.notify(profile.ACK, self.info[data])
 
     def frames(self):
         return [
@@ -119,12 +126,16 @@ class Receiver:
         ]
 
 
-async def build(hass, receiver, *, name=NAME, product=PRODUCT):
+async def build(hass, receiver, *, name=NAME, product=PRODUCT, saved_product=None):
     coordinator = Mock(spec=AdjustableBedCoordinator)
     coordinator.hass = hass
     coordinator.address = ADDRESS
     coordinator.name = "Prodigy HF"
-    coordinator.entry = SimpleNamespace(data={})
+    coordinator.motor_count = 2
+    coordinator.entry = SimpleNamespace(
+        data={CONF_PRODUCT_TYPE: saved_product} if saved_product is not None else {},
+        async_create_background_task=lambda _hass, work, _name: asyncio.create_task(work),
+    )
     coordinator.controller_side = None
     coordinator.connection_generation = 1
     coordinator.client = receiver.client
@@ -142,31 +153,250 @@ async def build(hass, receiver, *, name=NAME, product=PRODUCT):
         manufacturer_data=product,
     )
     coordinator.capability_controller = controller
+    coordinator.async_execute_controller_inspection = AsyncMock()
     return coordinator, controller
 
 
-async def connected(hass, receiver):
-    coordinator, controller = await build(hass, receiver)
-    await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
+async def connected(hass, receiver, *, after_connect=False, **kwargs):
+    coordinator, controller = await build(hass, receiver, **kwargs)
+
+    async def inspect(command):
+        await command(controller)
+
+    coordinator.async_execute_controller_inspection.side_effect = inspect
+    session = SimpleNamespace(
+        async_start_notify=controller.start_notify,
+        persist_capability_snapshot=Mock(),
+    )
+    await controller.async_on_connect(session)
+    if after_connect:
+        await controller.async_after_connect(session)
     return coordinator, controller
 
 
 @pytest.mark.parametrize(
-    ("name", "manufacturer", "matches"),
+    ("name", "manufacturer", "product"),
     [
-        (NAME, PRODUCT, True),
-        ("Smart Bed", {0: b"XP\x10\x27\x00\x00"}, True),
-        ("Prodigy smart bed HF", PRODUCT, False),
-        (NAME, OTHER_PRODUCT, False),
-        (NAME, {0: b"1234CP\x10\x27"}, False),
-        (NAME, {0: b"CP\x00\x00", 1: b"XP\x10\x27"}, False),
-        (NAME, {0: b"CP\x10\x27", 1: b"XP\x12\x27"}, False),
+        (NAME, PRODUCT, 10000),
+        ("Smart Bed", {0: b"XP\x10\x27\x00\x00"}, 10000),
+        ("Prodigy smart bed HF", PRODUCT, None),
+        (NAME, OTHER_PRODUCT, 10002),
+        (NAME, UNKNOWN_PRODUCT, None),
+        (NAME, {0: b"1234CP\x10\x27"}, None),
+        (NAME, {0: b"CP\x00\x00", 1: b"XP\x10\x27"}, None),
+        (NAME, {0: b"CP\x10\x27", 1: b"XP\x12\x27"}, None),
     ],
 )
-def test_selected_app_requires_the_case_sensitive_name_and_exact_product(
-    name, manufacturer, matches
+def test_selected_app_requires_the_case_sensitive_name_and_unambiguous_product(
+    name, manufacturer, product
 ):
-    assert profile.matches_receiver(name, manufacturer) is matches
+    assert profile.receiver_product(name, manufacturer) == product
+
+
+@pytest.mark.parametrize(
+    ("pair", "advertised", "catalog"),
+    [
+        ("0400", None, None), ("0600", None, None), ("1127", 10001, 5),
+        ("E42E", 12004, 5), ("E62E", 12006, 5), ("E72E", 12007, 7),
+        ("1C27", 10012, 10012), ("204E", None, None),
+    ],
+)
+def test_catalog_fallback_uses_the_first_manufacturer_product_word(pair, advertised, catalog):
+    for marker in ("4350", "5850"):
+        raw = bytes.fromhex(marker + pair)
+        assert profile.receiver_product(NAME, {0x3210: raw}) == advertised
+    assert (profile.catalog_id(advertised) if advertised is not None else None) == catalog
+
+
+@pytest.mark.parametrize(
+    ("product", "axes", "zones", "modes", "colors", "slots"),
+    [
+        (5, "pillow back lumbar legs", "head foot", "regular wave", 15, 4),
+        (7, "pillow back lumbar legs", "head foot", "regular wave", 15, 4),
+        (8, "back legs", "head foot", "regular wave", 10, 4),
+        (9, "pillow back legs", "head foot", "regular wave", 10, 4),
+        (10000, "back legs", "head foot", "regular wave", 15, 4),
+        (10002, "pillow back legs", "head foot", "regular wave", 15, 4),
+        (10010, "pillow back lumbar legs", "head foot", "regular wave", 15, 4),
+        (10011, "back", "", "", 0, 1),
+        (10012, "back legs", "head", "regular pulse", 1, 3),
+        (10013, "pillow back legs", "", "", 0, 2),
+        (10014, "", "head foot", "regular wave pulse", 15, 0),
+        (10015, "pillow lumbar", "head foot", "regular pulse", 1, 0),
+        (10016, "lumbar", "head", "", 1, 2),
+        (10017, "back lumbar legs", "foot", "regular wave", 0, 0),
+        (10018, "pillow back lumbar legs", "", "", 0, 4),
+        (10019, "back", "", "", 1, 1),
+    ],
+)
+def test_populated_catalog_layouts(product, axes, zones, modes, colors, slots):
+    record = profile.CATALOG[product]
+    assert record.axes == tuple(axes.split())
+    assert record.zones == tuple(zones.split())
+    assert record.modes == tuple(modes.split())
+    assert (len(record.light.colors) if record.light else 0) == colors
+    assert len(record.memories) == slots
+    assert record.settings_timers is (product == 10010)
+    assert bool(record.light and record.light.advanced) is (product in (7, 10010))
+
+
+def _advertised(product_id):
+    return {0x1234: b"CP" + product_id.to_bytes(2, "little")}
+
+
+async def test_four_axis_profile_uses_catalog_axes_and_original_release(hass):
+    receiver = Receiver()
+    _, controller = await connected(hass, receiver, product=_advertised(12005), saved_product=12005)
+    assert {spec.key for spec in controller.motor_control_specs} == {
+        "pillow", "back", "lumbar", "legs",
+    }
+    with virtual_clock():
+        await controller.move_pillow_up()
+        await controller.move_lumbar_down()
+    assert receiver.frames()[2:] == [
+        (b"M :2:", True), (b"M ::0123", True), (b"M 3::", True), (b"M ::0123", True),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("product", "label", "save"), [(10012, "Sleep", b"SMEM 0"), (10018, "Sleep", b"SMEM 1")]
+)
+async def test_memory_recall_and_override_use_the_profile_indices(hass, product, label, save):
+    receiver = Receiver()
+    _, controller = await connected(hass, receiver, product=_advertised(product), saved_product=product)
+    assert controller.memory_slot_names[0] == label
+    await controller.preset_memory(1)
+    await controller.program_memory_confirmed(1)
+    await controller.preset_flat()
+    await controller.preset_anti_snore()
+    await controller.save_snore()
+    assert receiver.frames()[2:] == [
+        (b"MEM 1", True), (save, True), (b"MEM 0", True),
+        (b"SNR", True), (b"SNPOS 0", True),
+    ]
+
+
+async def test_massage_only_bed_selects_pulse_locally_then_applies_it(hass):
+    receiver = Receiver()
+    _, controller = await connected(hass, receiver, product=_advertised(10014), saved_product=10014)
+    assert not controller.motor_control_specs
+    assert not controller.supports_preset_flat
+    assert not controller.supports_memory_presets
+    assert not controller.supports_light_level_control
+    assert controller.massage_intensity_zones == ["head", "foot"]
+    selection = next(spec for spec in controller.controller_select_specs if spec.key == "massage_pattern")
+    selection.local_select_fn("pulse")
+    assert len(receiver.frames()) == 2
+    with virtual_clock():
+        await controller.set_massage_pattern_enabled(True)
+        await controller.set_wave_speed("3")
+        await controller.set_massage_pattern_enabled(False)
+    assert receiver.frames()[2:] == [
+        (b"MMODE 0:1", True), (b"WSP 0:1", True),
+        (b"WSP 0:2", True), (b"MMODE 0:2", True),
+    ]
+
+
+async def test_single_color_default_uses_the_catalog_color_and_brightness(hass):
+    receiver = Receiver()
+    _, controller = await connected(hass, receiver, product=_advertised(10016), saved_product=10016)
+    assert controller.massage_intensity_zones == ["head"]
+    assert controller.supports_light_level_control
+    assert [spec.key for spec in controller.motor_control_specs] == ["lumbar"]
+    await controller.set_light_level(2)
+    await controller.save_light_default()
+    await controller.set_massage_intensity("head", 0)
+    assert receiver.frames()[2:] == [
+        (b"RGBBRT 0:80", True), (b"RGBSAVE 0:0000FF80", True), (b"MVI 0:0", True),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("esp", "stm", "advanced"),
+    [(b"1.3", b"0.3.0", True), (b"1.2.9", b"0.3.0", False), (b"1.3.0", b"0.2.9", False)],
+)
+async def test_advanced_flag_drives_preview_and_firmware_drives_save(
+    hass, esp, stm, advanced,
+):
+    receiver = Receiver()
+    receiver.info = {
+        b"ESP VER": esp,
+        b"STM VER": stm,
+        b"UTG 0": b"UTG 0,15",
+        b"RGD 0": b"RGD 0,4279312947",
+    }
+    with virtual_clock():
+        coordinator, controller = await connected(
+            hass, receiver, product=_advertised(7), saved_product=7, after_connect=True,
+        )
+        assert controller.supports_light_color_control is advanced
+        assert controller.supports_light_timer is advanced
+        assert controller.supports_light_level_control is not advanced
+        assert controller.default_light_rgb_color == (255, 17, 34)
+        assert coordinator.controller_state.get(LIGHT_TIMER_OPTION) == "15 min"
+        if advanced:
+            await controller.set_light_color((17, 34, 51))
+        else:
+            await controller.set_light_preset("crimson")
+        await controller.save_light_default()
+    assert receiver.frames()[2:6] == [
+        (b"ESP VER", True), (b"STM VER", True), (b"UTG 0", True), (b"RGD 0", True),
+    ]
+    assert receiver.write_times[3] - receiver.write_times[2] >= 0.750
+    assert receiver.write_times[5] - receiver.write_times[4] >= 0.250
+    assert receiver.frames()[6:] == (
+        [(b"RGBSET 0:112233FF", False), (b"RGBSET 0:112233FF", False), (b"RGBSAVE 0:112233", True)]
+        if advanced else [(b"RGBSET 0:DB143CFF", False), (b"RGBSAVE 0:DB143C40", True)]
+    )
+
+
+@pytest.mark.parametrize(
+    ("reply", "decoded"),
+    [
+        (b"1.3.0-rc.1", (1, 3, 0, False)), (b"0.3+build.1", (0, 3, 0, True)),
+        (b"1", (1, 0, 0, True)), (b"ESP VER 1.3.0", None), (b"NACK", None),
+    ],
+)
+def test_firmware_parser_uses_the_entire_bare_version(reply, decoded):
+    assert lp_comfort_version(reply) == decoded
+
+
+async def test_10010_settings_timers_use_decimal_minutes(hass):
+    receiver = Receiver()
+    _, controller = await connected(hass, receiver, product=_advertised(10010), saved_product=10010)
+    assert controller.supports_massage_timer
+    assert not controller.massage_timer_can_turn_off
+    await controller.set_massage_timer(15)
+    await controller.set_light_timer("15 min")
+    await controller.set_snore_timer(15)
+    assert receiver.frames()[2:] == [(b"MTO 0,15", True), (b"UTO 0,15", True), (b"STO 15", True)]
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_split_king_queries_follow_the_state_flag_and_acknowledgements(hass, legacy):
+    receiver = Receiver()
+    receiver.info = {
+        b"SYNC STATUS": b"SYNC STATUS ACK",
+        b"S ESP VER": b"1.3.0",
+        b"S STM VER": b"NACK" if legacy else b"0.3.0",
+        b"S ESP SERIAL": b"0123456789ABCDEF",
+        b"SYNC DATA": b"0123456789ABCDEF1042",
+    }
+    _, controller = await connected(hass, receiver, after_connect=True)
+    assert receiver.frames() == [(b"HBEAT", True), (b"GET STATE", True)]
+    receiver.notify(profile.STATE, OFF_STATE[:11] + b"\x80" + OFF_STATE[12:])
+    await controller._secondary_task
+    assert receiver.frames()[2:] == [
+        (b"SYNC STATUS", True), (b"S ESP VER", True), (b"S STM VER", True),
+        (b"SYNC DATA" if legacy else b"S ESP SERIAL", True),
+    ]
+    assert controller.protocol_diagnostics["has_secondary_bed"] is True
+    assert controller.protocol_diagnostics["secondary_serial_reported"] is True
+    assert controller.protocol_diagnostics["firmware"] == (
+        {"secondary_esp": "1.0.4"} if legacy
+        else {"secondary_esp": "1.3.0", "secondary_stm": "0.3.0"}
+    )
+    assert "0123456789ABCDEF" not in repr(controller.protocol_diagnostics)
 
 
 @pytest.mark.parametrize("mismatch", ["address", "name", "product", "duplicate", "wrong_property"])
@@ -346,8 +576,12 @@ async def test_ha_preset_actions_validate_confirmation_and_slot_count(hass):
     assert receiver.frames()[2:] == [(b"MEM 4", True), (b"SMEM 4", True)]
 
 
-@pytest.mark.parametrize("product", [PRODUCT, OTHER_PRODUCT])
-async def test_ha_app_selection_checks_the_actual_peer(hass, enable_custom_integrations, product):
+@pytest.mark.parametrize(
+    ("product", "product_id"), [(PRODUCT, 10000), (OTHER_PRODUCT, 10002), (UNKNOWN_PRODUCT, None)]
+)
+async def test_ha_app_selection_checks_the_actual_peer(
+    hass, enable_custom_integrations, product, product_id,
+):
     entry = entry_for(hass, bed_type=BED_TYPE_LEGGETT_GEN2)
     receiver = Receiver()
     manager = hass.config_entries.flow
@@ -373,12 +607,13 @@ async def test_ha_app_selection_checks_the_actual_peer(hass, enable_custom_integ
         assert result["step_id"] == "leggett_family"
         result = await manager.async_configure(result["flow_id"], {"choice": "lp_comfort"})
         result = await finish_check(hass, result)
-        if product is PRODUCT:
+        if product_id is not None:
             assert result["step_id"] == "migration_confirm"
             result = await manager.async_configure(result["flow_id"], {"action": "apply"})
             assert result["type"] is FlowResultType.ABORT
             assert result["reason"] == "migration_applied"
             assert entry.data["bed_type"] == BED_TYPE_LP_COMFORT
+            assert entry.data[CONF_PRODUCT_TYPE] == product_id
         else:
             assert result["step_id"] == "migration_check_failed"
             assert entry.data["bed_type"] == BED_TYPE_LEGGETT_GEN2
@@ -393,7 +628,7 @@ async def test_ha_new_entry_requires_receiver_verification(
     advertisement = mock_bluetooth_service_info_leggett
     advertisement.address = ADDRESS
     advertisement.name = NAME
-    advertisement.manufacturer_data = PRODUCT
+    advertisement.manufacturer_data = OTHER_PRODUCT
     advertisement.device = BLEDevice(ADDRESS, NAME, {})
     receiver = Receiver()
     manager = hass.config_entries.flow
@@ -429,6 +664,7 @@ async def test_ha_new_entry_requires_receiver_verification(
         created = await manager.async_configure(verified["flow_id"], {})
         assert created["type"] is FlowResultType.CREATE_ENTRY
         assert created["data"]["bed_type"] == BED_TYPE_LP_COMFORT
+        assert created["data"][CONF_PRODUCT_TYPE] == 10002
         assert created["data"]["motor_count"] == 2
         assert created["data"]["has_massage"] is True
     assert receiver.frames() == []
