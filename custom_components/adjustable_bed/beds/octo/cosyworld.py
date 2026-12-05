@@ -519,7 +519,7 @@ class CosyworldController(OctoController):
             return tuple(
                 MotorControlSpec(
                     key=axis,
-                    translation_key=axis,
+                    translation_key=app.QUAD_MOTOR_LABELS.get(axis, axis),
                     open_fn=lambda ctrl, mask=mask: cast(CosyworldController, ctrl)._octo_move_with_stop(
                         mask, "up"
                     ),

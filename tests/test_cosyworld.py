@@ -23,6 +23,7 @@ from custom_components.adjustable_bed.codec.octo import (
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import _cover_entities_for
+from custom_components.adjustable_bed.position_estimate_flow import eligible_motors
 from custom_components.adjustable_bed.profiles import cosyworld as app
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
@@ -164,7 +165,7 @@ async def test_layout_and_unsupported_sibling_features(runtime, count):
         assert "all_down" in c.held_control_options
         assert "all_up" not in c.held_control_options
         assert c.estimated_position_motor_groups["head_back"] == ("head", "back")
-        assert c.estimated_position_motor_groups["legs"] == ("thighs", "lower_legs")
+        assert c.estimated_position_motor_groups["legs_feet"] == ("legs", "feet")
         assert [s.key for s in c.controller_button_specs] == ["octo_all_down"]
     elif count != 1 and count != 2:
         assert c.held_control_options == ()
@@ -907,19 +908,19 @@ async def test_public_timed_hold_obeys_elapsed_deadline(
 
 
 @pytest.mark.parametrize(
-    ("axis", "motor"),
+    ("axis", "label", "motor"),
     [
-        ("head", "M1"),
-        ("back", "M2"),
-        ("thighs", "M3"),
-        ("lower_legs", "M4"),
-        ("head_back", "M12"),
-        ("legs", "M34"),
+        ("head", "head", "M1"),
+        ("back", "back", "M2"),
+        ("legs", "thighs", "M3"),
+        ("feet", "lower_legs", "M4"),
+        ("head_back", "head_back", "M12"),
+        ("legs_feet", "legs", "M34"),
     ],
 )
 @pytest.mark.parametrize("direction", ("up", "down"))
 async def test_quad_covers_and_held_actions_follow_the_pictograms(
-    public_hold_runtime, hass, axis, motor, direction
+    public_hold_runtime, hass, axis, label, motor, direction
 ):
     co, controller, client, device = public_hold_runtime
     complete(controller, record(1, characteristic=b"\x04"))
@@ -930,7 +931,7 @@ async def test_quad_covers_and_held_actions_follow_the_pictograms(
         entity for entity in _cover_entities_for(hass, co)
         if entity.entity_description.key == axis
     )
-    assert cover.translation_key == axis
+    assert cover.translation_key == label
     cover.hass = hass
     cover.async_write_ha_state = MagicMock()
     action = cover.async_open_cover if direction == "up" else cover.async_close_cover
@@ -947,6 +948,24 @@ async def test_quad_covers_and_held_actions_follow_the_pictograms(
             blocking=True,
         )
     assert writes(client) == [expected, stop]
+
+
+@pytest.mark.parametrize(("motor", "vector"), [("legs", "V-M3-up"), ("feet", "V-M4-up")])
+async def test_quad_calibration_motors_move_the_individual_leg_sections(
+    public_hold_runtime, hass, motor, vector
+):
+    _, controller, client, device = public_hold_runtime
+    complete(controller, record(1, characteristic=b"\x04"))
+    assert eligible_motors(controller) == ["back", "legs", "head", "feet"]
+    expected = bytes.fromhex(next(r["expected_bytes"] for r in VECTORS if r["id"] == vector))
+    with virtual_clock():
+        await hass.services.async_call(
+            const.DOMAIN,
+            "timed_move",
+            {"device_id": device.id, "motor": motor, "direction": "up", "duration_ms": 350},
+            blocking=True,
+        )
+    assert writes(client) == [expected, bytes.fromhex("40 02 73 00 00 0b 40")]
 
 
 @pytest.mark.parametrize("lane_released", (0.2, 1.1))

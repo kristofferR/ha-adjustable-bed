@@ -35,11 +35,12 @@ MOTOR_MASKS: Final = {"M1": 2, "M2": 4, "M3": 8, "M4": 16, "M12": 6, "M34": 24}
 QUAD_MOTOR_MASKS: Final = {
     "head": MOTOR_MASKS["M1"],
     "back": MOTOR_MASKS["M2"],
-    "thighs": MOTOR_MASKS["M3"],
-    "lower_legs": MOTOR_MASKS["M4"],
+    "legs": MOTOR_MASKS["M3"],
+    "feet": MOTOR_MASKS["M4"],
     "head_back": MOTOR_MASKS["M12"],
-    "legs": MOTOR_MASKS["M34"],
+    "legs_feet": MOTOR_MASKS["M34"],
 }
+QUAD_MOTOR_LABELS: Final = {"legs": "thighs", "feet": "lower_legs", "legs_feet": "legs"}
 
 
 @dataclass(frozen=True, slots=True)
