@@ -167,6 +167,9 @@
  "binary_sensor:hastens_preset_4_selected": {
   "card_section": "hidden"
  },
+ "binary_sensor:hugel_massage_active": {
+  "card_section": "massage"
+ },
  "binary_sensor:jobs_sleep_enabled": {
   "card_section": "hidden"
  },
@@ -7147,9 +7150,15 @@
  "sensor:hjbed_status": {
   "card_section": "hidden"
  },
+ "sensor:hugel_head_massage_intensity": {
+  "card_section": "massage"
+ },
  "sensor:hugel_massage_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "sensor:hugel_massage_wave": {
+  "card_section": "massage"
  },
  "sensor:hush_sleep_settings": {
   "card_section": "hidden"

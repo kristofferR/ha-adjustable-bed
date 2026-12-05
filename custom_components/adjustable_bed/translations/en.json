@@ -6818,6 +6818,12 @@
       "hugel_massage_timer": {
         "name": "Massage timer"
       },
+      "hugel_massage_wave": {
+        "name": "Massage wave"
+      },
+      "hugel_head_massage_intensity": {
+        "name": "Head massage intensity"
+      },
       "falcon_massage_timer": {
         "name": "Massage timer"
       },
@@ -8974,6 +8980,9 @@
         "name": "Bed light available"
       },
       "banville_massage_active": {
+        "name": "Massage running"
+      },
+      "hugel_massage_active": {
         "name": "Massage running"
       },
       "taly_child_lock": {

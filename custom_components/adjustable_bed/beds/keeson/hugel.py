@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 from bleak.exc import BleakError, BleakGATTProtocolError
 
 from ...address_lock import async_get_connect_lock
-from ...card import CARD_MASSAGE_TIMER, memory_card
+from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER, memory_card
 from ...codec import keeson
 from ...command_scheduler import (
     capture_caller_cancellation,
@@ -21,13 +21,14 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles import hugel as app
 from ...profiles.hugel import Action
 from ...profiles.keeson_qualified import HUGEL_RECEIVER, HugelRoles
-from ...state_keys import MASSAGE_TIMER_MINUTES
+from ...state_keys import MASSAGE_ACTIVE, MASSAGE_PATTERN, MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController, require_controller
 from ..bluez_write import native_bluez_backend, write_bluez_with_admission
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorControlSpec,
     massage_timer_sensor_spec,
@@ -47,6 +48,7 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 _IO_TIMEOUT_S = 3.0
+_HEAD_INTENSITY = massage_intensity("head")
 
 
 @dataclass(slots=True)
@@ -164,7 +166,12 @@ class HugelController(BedController):
                     self.forward_raw_notification(sender.uuid, packet)
                     if (status := owner.receive(packet)) is not None:
                         self._status = status
-                        self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(status.timer_minutes))
+                        self.forward_controller_state_updates(
+                            MASSAGE_TIMER_MINUTES(status.timer_minutes),
+                            MASSAGE_PATTERN(status.wave),
+                            _HEAD_INTENSITY(status.head_strength),
+                            MASSAGE_ACTIVE(status.total_strength > 0),
+                        )
 
                 try:
                     async with asyncio.timeout(_IO_TIMEOUT_S):
@@ -190,7 +197,12 @@ class HugelController(BedController):
 
     def _clear_status(self) -> None:
         self._status = None
-        self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None))
+        self.forward_controller_state_updates(
+            MASSAGE_TIMER_MINUTES(None),
+            MASSAGE_PATTERN(None),
+            _HEAD_INTENSITY(None),
+            MASSAGE_ACTIVE(None),
+        )
 
     def on_disconnect(self) -> None:
         self._link = None
@@ -582,6 +594,26 @@ class HugelController(BedController):
             massage_timer_sensor_spec(
                 "hugel_massage_timer", "hugel_massage_timer", MASSAGE_TIMER_MINUTES,
                 card=CARD_MASSAGE_TIMER,
+            ),
+            ControllerStateSensorSpec(
+                "hugel_massage_wave", "hugel_massage_wave", MASSAGE_PATTERN,
+                "mdi:waves", entity_registry_enabled_default=True,
+                card=CARD_MASSAGE, entity_category=None,
+            ),
+            ControllerStateSensorSpec(
+                "hugel_head_massage_intensity", "hugel_head_massage_intensity", _HEAD_INTENSITY,
+                "mdi:vibrate", entity_registry_enabled_default=True,
+                card=CARD_MASSAGE, entity_category=None,
+            ),
+        )
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return (
+            ControllerStateBinarySensorSpec(
+                "hugel_massage_active", "hugel_massage_active", MASSAGE_ACTIVE,
+                "mdi:vibrate", entity_registry_enabled_default=True,
+                card=CARD_MASSAGE, entity_category=None,
             ),
         )
 
