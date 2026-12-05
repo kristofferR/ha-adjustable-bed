@@ -152,6 +152,7 @@ def test_aa_timer_info_uses_signed_time_and_action_bytes() -> None:
     )
     info = decode_timer(enabled, signed_info=True)
     assert (info.status, info.enabled, info.seconds) == ("scheduled", True, 32768)
+    assert info.timer_index == 1
     assert info.first_action == LinakAlarmStep(LinakAlarmAction.MEMORY_1, lifetime=5)
     action_bytes = bytes.fromhex("20 01 00 01 0e 00 ff 80")
     assert decode_timer(action_bytes, signed_info=True).first_action == LinakAlarmStep(
@@ -159,6 +160,11 @@ def test_aa_timer_info_uses_signed_time_and_action_bytes() -> None:
     )
     assert decode_timer(disabled).seconds == 32768
     assert decode_timer(enabled).seconds == 98304
+    assert decode_timer(b"", signed_info=True).status == "error"
+    assert decode_timer(enabled + bytes.fromhex("91 00 05 00"), signed_info=True) == info
+    for length in range(4, 8):
+        with pytest.raises(ValueError, match="action"):
+            decode_timer(enabled[:length], signed_info=True)
 
 
 def test_configuration_and_all_40_two_section_commands() -> None:

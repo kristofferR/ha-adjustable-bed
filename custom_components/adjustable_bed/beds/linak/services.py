@@ -7,10 +7,18 @@ from homeassistant.const import CONF_DEVICE_ID
 from homeassistant.core import HomeAssistant, ServiceCall
 
 from ...command_scheduler import PAIRED_SESSION_BOUND_ABORTS
-from ...const import DOMAIN
+from ...const import (
+    BED_TYPE_LINAK,
+    DOMAIN,
+    LINAK_VARIANT_AA_CONTROL_MY_BED,
+    SIDE_BOTH,
+    SIDE_LEFT,
+    SIDE_RIGHT,
+)
 from ...errors import invalid
 from ...import_executor import async_import_modules
-from ...paired_coordinator import BedChild
+from ...paired_coordinator import BedChild, PairedBedCoordinator
+from ...profile_id import entry_profile_id, profile_route
 from ...services import (
     ATTR_DURATION_MS,
     ATTR_FIRST_DIRECTION,
@@ -43,11 +51,36 @@ async def handle_linak_move_simultaneously(call: ServiceCall) -> None:
     duration_ms = call.data[ATTR_DURATION_MS]
     if first_motor == second_motor:
         raise invalid("motors_must_differ")
+    targets = _call_targets(call)
+    aa_primary_by_secondary: dict[str, BedChild] = {}
+    for pair, side in targets:
+        if sections or side != SIDE_BOTH or not isinstance(pair, PairedBedCoordinator):
+            continue
+        primary, secondary = pair.child_for_side(SIDE_LEFT), pair.child_for_side(SIDE_RIGHT)
+        if primary is None or secondary is None or any(
+            child.bed_type != BED_TYPE_LINAK for child in (primary, secondary)
+        ):
+            continue
+        if not all(
+            profile_route(entry_profile_id(child.entry.data)).variant == LINAK_VARIANT_AA_CONTROL_MY_BED
+            for child in (primary, secondary)
+        ):
+            continue
+        if primary.address == secondary.address:
+            raise invalid("feature_not_supported", device_name=primary.name, feature="moving two motors together")
+        aa_primary_by_secondary[secondary.address] = primary
+
     session_bound_receivers: set[str] = set()
 
     async def check(target: BedChild, controller: BedController) -> None:
         if isinstance(controller, LinakController):
             await controller.prepare_simultaneous_movement()
+        if target.address in aa_primary_by_secondary:
+            if not isinstance(controller, LinakController) or controller._profile is not LinakProfile.AA_CONTROL_MY_BED:
+                raise invalid("feature_not_supported", device_name=target.name, feature="moving two motors together")
+            controller.validate_simultaneous_directions(first_up, second_up)
+            session_bound_receivers.add(target.address)
+            return
         if not sections and not controller.supports_simultaneous_movement:
             raise invalid(
                 "feature_not_supported",
@@ -80,6 +113,14 @@ async def handle_linak_move_simultaneously(call: ServiceCall) -> None:
         if sections and isinstance(controller, LinakController):
             await controller.move_selected_sections(sections, first_up, duration_ms)
             return
+        if isinstance(controller, LinakController):
+            primary = aa_primary_by_secondary.get(controller._coordinator.address)
+            if primary is not None:
+                owner = primary.capability_controller
+                if not isinstance(owner, LinakController) or owner._profile is not LinakProfile.AA_CONTROL_MY_BED:
+                    raise invalid("feature_not_supported", device_name=primary.name, feature="moving two motors together")
+                await controller.move_aa_grouped(first_motor, second_motor, first_up, duration_ms, axes_owner=owner)
+                return
         await controller.move_simultaneously(
             first_motor,
             first_up,
@@ -88,7 +129,6 @@ async def handle_linak_move_simultaneously(call: ServiceCall) -> None:
             duration_ms,
         )
 
-    targets = _call_targets(call)
     resources = tuple(
         f"motor:{'bed_height' if motor == 'base' else motor}"
         for motor in (sorted(sections) if sections else (first_motor, second_motor))

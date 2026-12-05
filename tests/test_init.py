@@ -132,6 +132,54 @@ def _configure_linak_advanced(
     client.read_gatt_char.side_effect = read_gatt_char
 
 
+@pytest.fixture
+def aa_linak_pair(hass):
+    from custom_components.adjustable_bed.beds.linak.controller import LinakController
+    from custom_components.adjustable_bed.beds.linak.protocol import (
+        LinakCapabilitySnapshot,
+        LinakModelVariant,
+        LinakProfile,
+    )
+    from custom_components.adjustable_bed.const import (
+        PAIR_CONNECTION_MODE_CONCURRENT,
+        SIDE_LEFT,
+        SIDE_RIGHT,
+    )
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+    from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+
+    def receiver(side: str, suffix: str, mask: int) -> AdjustableBedCoordinator:
+        snapshot = LinakCapabilitySnapshot(
+            profile=LinakProfile.AA_CONTROL_MY_BED, model_variant=LinakModelVariant.ADVANCED,
+            actuator_mask=mask, discovery_complete=True,
+        )
+        entry = MockConfigEntry(
+            domain=DOMAIN,
+            data={
+                CONF_ADDRESS: f"AA:BB:CC:DD:EE:{suffix}",
+                CONF_NAME: f"Bed {side}", CONF_BED_TYPE: BED_TYPE_LINAK,
+                CONF_PROTOCOL_VARIANT: LINAK_VARIANT_AA_CONTROL_MY_BED,
+                "capabilities": {"linak": snapshot.as_dict()},
+            },
+        )
+        entry.add_to_hass(hass)
+        child = AdjustableBedCoordinator(hass, entry)
+        client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
+        controller = LinakController(child, profile=snapshot.profile, capability_snapshot=snapshot.as_dict())
+        child._client = client
+        child._controller = controller
+        child._link_ready = True
+        controller._mask_client = client
+        controller._session_ready = True
+        return child
+
+    left, right = receiver(SIDE_LEFT, "01", 0xE0), receiver(SIDE_RIGHT, "02", 0xC0)
+    return PairedBedCoordinator(
+        hass, MockConfigEntry(domain=DOMAIN, data={CONF_PAIR_ID: "aa_pair"}),
+        {SIDE_LEFT: left, SIDE_RIGHT: right}, connection_mode=PAIR_CONNECTION_MODE_CONCURRENT,
+    ), left, right
+
+
 class TestIntegrationSetup:
     """Test integration setup."""
 
@@ -1991,7 +2039,7 @@ class TestServices:
             mock_config_entry,
             data={**mock_config_entry.data, CONF_PROTOCOL_VARIANT: LINAK_VARIANT_AA_CONTROL_MY_BED},
         )
-        _configure_linak_advanced(mock_bleak_client)
+        _configure_linak_advanced(mock_bleak_client, actuator_mask=0xE0)
         await hass.config_entries.async_setup(mock_config_entry.entry_id)
         await hass.async_block_till_done()
         device_id = dr.async_entries_for_config_entry(
@@ -2018,7 +2066,7 @@ class TestServices:
             {
                 "device_id": device_id, "duration_ms": 100,
                 "first_motor": "back", "first_direction": "up",
-                "second_motor": "legs", "second_direction": "down" if change == "mixed" else "up",
+                "second_motor": "head", "second_direction": "down" if change == "mixed" else "up",
             },
             blocking=True,
         )
@@ -2106,61 +2154,90 @@ class TestServices:
         assert mock_bleak_client.write_gatt_char.await_count == int(replace_after_first_write)
         replacement.write_gatt_char.assert_not_awaited()
 
-    async def test_aa_paired_abort_never_sends_stop_to_a_preparing_receiver(
-        self, hass, monkeypatch,
+    @pytest.mark.parametrize("secondary_ready_delay", [0, 0.2])
+    async def test_aa_both_grouped_move_uses_primary_picker_and_write_order(
+        self, hass, monkeypatch, aa_linak_pair, secondary_ready_delay,
     ) -> None:
-        from dataclasses import replace
-
         from homeassistant.exceptions import ServiceValidationError
 
         from custom_components.adjustable_bed import services
-        from custom_components.adjustable_bed.beds.linak.controller import LinakController
-        from custom_components.adjustable_bed.beds.linak.protocol import (
-            LinakCapabilitySnapshot,
-            LinakModelVariant,
-            LinakProfile,
-        )
-        from custom_components.adjustable_bed.const import (
-            PAIR_CONNECTION_MODE_CONCURRENT,
-            SIDE_BOTH,
-            SIDE_LEFT,
-            SIDE_RIGHT,
-        )
-        from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
-        from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+        from custom_components.adjustable_bed.const import SIDE_BOTH, SIDE_LEFT, SIDE_RIGHT
 
-        profile = LinakProfile.AA_CONTROL_MY_BED
-        snapshot = LinakCapabilitySnapshot(
-            profile=profile, model_variant=LinakModelVariant.ADVANCED,
-            actuator_mask=0xC0, discovery_complete=True,
+        pair, left, right = aa_linak_pair
+        monkeypatch.setattr(
+            services, "_resolve_sided_targets",
+            lambda _hass, _devices, side: ([(pair, side or SIDE_BOTH)], []),
         )
+        await services.async_register_services(hass)
+        frames = []
+        secondary_ready = asyncio.Event()
+        early_moves = []
 
-        def receiver(side: str, suffix: str) -> AdjustableBedCoordinator:
-            entry = MockConfigEntry(
-                domain=DOMAIN,
-                data={
-                    CONF_ADDRESS: f"AA:BB:CC:DD:EE:{suffix}",
-                    CONF_NAME: f"Bed {side}", CONF_BED_TYPE: BED_TYPE_LINAK,
-                    CONF_PROTOCOL_VARIANT: LINAK_VARIANT_AA_CONTROL_MY_BED,
-                    "capabilities": {"linak": snapshot.as_dict()},
-                },
+        def record(side):
+            async def write(uuid, payload, *, response):
+                assert uuid == LINAK_CONTROL_CHAR_UUID
+                frames.append((side, payload))
+                if payload == b"\x33\x00" and not secondary_ready.is_set():
+                    early_moves.append(side)
+
+            return write
+
+        left._client.write_gatt_char.side_effect = record(SIDE_LEFT)
+        right._client.write_gatt_char.side_effect = record(SIDE_RIGHT)
+        target = {
+            "device_id": "bed", "duration_ms": 100,
+            "first_motor": "head", "first_direction": "up",
+            "second_motor": "back", "second_direction": "up",
+        }
+        with raises_key("feature_not_supported", ServiceValidationError):
+            await hass.services.async_call(
+                DOMAIN, SERVICE_LINAK_MOVE_SIMULTANEOUS, {**target, "side": SIDE_RIGHT}, blocking=True,
             )
-            entry.add_to_hass(hass)
-            child = AdjustableBedCoordinator(hass, entry)
-            client = MagicMock(is_connected=True, write_gatt_char=AsyncMock())
-            controller = LinakController(child, profile=profile, capability_snapshot=snapshot.as_dict())
-            child._client = client
-            child._controller = controller
-            child._link_ready = True
-            controller._mask_client = client
-            controller._session_ready = True
-            return child
+        assert frames == []
+        original_ready = right._controller._await_control_ready
 
-        left, right = receiver(SIDE_LEFT, "01"), receiver(SIDE_RIGHT, "02")
-        pair = PairedBedCoordinator(
-            hass, MockConfigEntry(domain=DOMAIN, data={CONF_PAIR_ID: "aa_pair"}),
-            {SIDE_LEFT: left, SIDE_RIGHT: right}, connection_mode=PAIR_CONNECTION_MODE_CONCURRENT,
+        async def wait_for_secondary(*, expected_client):
+            await asyncio.sleep(secondary_ready_delay)
+            await original_ready(expected_client=expected_client)
+            secondary_ready.set()
+
+        with monkeypatch.context() as patch_ready:
+            patch_ready.setattr(right._controller, "_await_control_ready", wait_for_secondary)
+            await hass.services.async_call(
+                DOMAIN, SERVICE_LINAK_MOVE_SIMULTANEOUS, target, blocking=True,
+            )
+        assert not early_moves
+        moves = [(side, payload) for side, payload in frames if payload != b"\xff\x00"]
+        assert moves == [(SIDE_LEFT, b"\x33\x00"), (SIDE_RIGHT, b"\x33\x00")]
+        assert {side for side, payload in frames if payload == b"\xff\x00"} == {SIDE_LEFT, SIDE_RIGHT}
+
+        frames.clear()
+        await pair.async_execute_controller_command(lambda controller: controller.lights_toggle())
+        assert frames == [(SIDE_LEFT, b"\x94\x00"), (SIDE_RIGHT, b"\x94\x00")]
+
+    async def test_aa_both_aux_primary_error_sends_nothing_to_the_secondary(
+        self, aa_linak_pair,
+    ) -> None:
+        from custom_components.adjustable_bed.paired_topology import PairedSideError
+
+        pair, left, right = aa_linak_pair
+        left._client.write_gatt_char.side_effect = RuntimeError("primary AUX write failed")
+        with pytest.raises(PairedSideError, match="primary AUX write failed"):
+            await pair.async_execute_controller_command(lambda controller: controller.lights_toggle())
+        left._client.write_gatt_char.assert_awaited_once_with(
+            LINAK_CONTROL_CHAR_UUID, b"\x94\x00", response=True,
         )
+        right._client.write_gatt_char.assert_not_awaited()
+
+    async def test_aa_paired_abort_never_sends_stop_to_a_preparing_receiver(
+        self, hass, monkeypatch, aa_linak_pair,
+    ) -> None:
+        from homeassistant.exceptions import ServiceValidationError
+
+        from custom_components.adjustable_bed import services
+        from custom_components.adjustable_bed.const import SIDE_BOTH
+
+        pair, left, right = aa_linak_pair
         monkeypatch.setattr(services, "_resolve_sided_targets", lambda *_args: ([(pair, SIDE_BOTH)], []))
         await services.async_register_services(hass)
         preparing = asyncio.Event()
@@ -2177,10 +2254,7 @@ class TestServices:
         async def prepare_right(_operation):
             await preparing.wait()
             left._client = replacement
-            controller = right._controller
-            assert isinstance(controller, LinakController)
-            controller._capabilities = replace(snapshot, actuator_mask=0x80)
-            return controller
+            return right._controller
 
         def admit_left_abort(**kwargs):
             stop = left_admit_stop(**kwargs)

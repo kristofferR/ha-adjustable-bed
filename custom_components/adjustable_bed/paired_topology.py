@@ -890,19 +890,20 @@ class ConcurrentTwoLinkTopology(_SideLaneTopology):
             return
         group_id = uuid4().hex
         child_by_side = dict(targets)
-        def ordered(child: BedChild) -> bool:
+        def ordered_linak_variant(child: BedChild) -> str | None:
             if child.bed_type != BED_TYPE_LINAK:
-                return False
+                return None
             if getattr(child, "entry", None) is None:
-                return False
+                return None
             route = profile_route(entry_profile_id(child.entry.data))
             policy = pair_profile(route.bed_type, route.variant)
-            return policy is not None and policy.ordered_pair
+            return route.variant if policy is not None and policy.ordered_pair else None
 
         secret_pair = reservation_kind is not CommandKind.INSPECTION and all(
             child.bed_type == BED_TYPE_SECRET_MOTIONBED for _, child in targets
         )
-        linak_ordered = all(ordered(child) for _, child in targets)
+        linak_variants = {ordered_linak_variant(child) for _, child in targets}
+        linak_ordered = len(linak_variants) == 1 and None not in linak_variants
         aviada_ordered = len(targets) == 2 and all(
             child.bed_type == BED_TYPE_RIZE_AVIADA for _, child in targets
         )
