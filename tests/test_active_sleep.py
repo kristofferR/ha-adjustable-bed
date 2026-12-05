@@ -521,18 +521,52 @@ def test_excluded_device_named_active_is_not_detected_as_active_sleep():
     assert "app_hint:active_sleep" not in result.signals
 
 
-async def test_local_template_save_and_reset_never_program_bed_memory(bed):
+@pytest.mark.parametrize(("model", "slot", "expected_saved", "expected_reset"), [
+    (3, 1, (10, 5, 40, 255), (70, 5, 30, 255)),
+    (5, 10, (10, 5, 255, 4), (0, 0, 255, 3)),
+])
+async def test_local_template_save_preserves_unused_axes_and_reset_stays_local(
+    bed, model, slot, expected_saved, expected_reset,
+):
+    bed.model = model
+    bed.position = replace(bed.position, posture=(10, 5, 40, 4))
     ctrl = await bed.connect()
-    await ctrl.press("save_bed_1")
-    assert bed.writes == [codec.frame(0xB2)]
-    assert ctrl._bed_templates[0] == bed.position.posture
-    bed.writes.clear()
-    await ctrl.press("reset_bed_1")
-    assert not bed.writes
-    assert ctrl._bed_templates[0] == (70, 5, 30, 255)
+    await ctrl.press(f"save_bed_{slot}")
+    assert bed.writes == [bytes.fromhex("b2 00 b2")]
+    assert ctrl._bed_templates[slot - 1] == expected_saved
     restored = ActiveSleepController(bed.coordinator)
     restored.restore_persisted_app_state(ctrl.persisted_app_state)
     assert restored.persisted_app_state == ctrl.persisted_app_state
+
+    bed.writes.clear()
+    await ctrl.press(f"reset_bed_{slot}")
+    assert not bed.writes
+    assert ctrl._bed_templates[slot - 1] == expected_reset
+    restored.restore_persisted_app_state(ctrl.persisted_app_state)
+    assert restored.persisted_app_state == ctrl.persisted_app_state
+
+
+@pytest.mark.parametrize(("slot", "mode", "expected", "fallback"), [
+    (4, 11, "c2 04 21 43 65 9b 5a", "c2 04 24 21 11 9b 49"),
+    (5, 12, "c2 04 21 43 65 9c 5d", "c2 04 15 15 41 9c 1b"),
+])
+async def test_mattress_recall_uses_live_user_template_without_persisting_it(
+    bed, slot, mode, expected, fallback,
+):
+    ctrl = await bed.connect()
+    saved = ctrl.persisted_app_state
+    # Report the user mode only in the next C1 reply, after recall begins.
+    bed.mattress = replace(bed.mattress, mode=mode, fukatto=True, ventilation=3)
+    await ctrl.press(f"mattress_template_{slot}")
+    assert [frame.hex(" ") for frame in bed.writes] == ["c1 00 c1", expected, "c1 00 c1"]
+    assert ctrl.persisted_app_state == saved
+    bed.coordinator.save_app_state.assert_not_called()
+
+    ctrl.on_disconnect()
+    bed.mattress = replace(bed.mattress, mode=1)
+    await bed.connect()
+    await ctrl.press(f"mattress_template_{slot}")
+    assert [frame.hex(" ") for frame in bed.writes] == ["c1 00 c1", fallback, "c1 00 c1"]
 
 
 async def test_setup_side_ownership_secret_redaction_and_real_factory():

@@ -177,14 +177,17 @@ Head and legs provide movement and feedback sliders. Height is available only
 with height-lock support, and tilt only for reported models 3 and 5. Combination
 controls use the shared head/leg selector. App bed templates repeat target
 frames while held; unsupported axes, locks or out-of-range targets reject the
-whole template. Template 10 is offered only for FMC. Template save/reset changes
-Home Assistant's local copy and never writes bed memory.
+whole template. Template 10 is offered only for FMC. Save records the head and
+legs and respects the template's height and tilt settings. Save and Reset edit
+Home Assistant's local templates.
 
 Mattress controls query current state first and preserve unrelated sound and
 Fukatto flags. Each manual slider sets one zone from 1 (soft) to 10 (firm),
 preserving the other five zones. A manual change or template recall turns off
-ventilation, as in the app. The new value is confirmed by a fresh mattress
-reply. Personalized recommendations require records from the app and remain
+ventilation, as in the app. The bed can report updated firmness for presets 4
+and 5. A recall uses those values on the current connection, and only an
+explicit edit updates the saved template. A fresh mattress reply confirms
+settings. Personalized recommendations require records from the app and remain
 unavailable. Enable **Realtime sensor monitor** to query at the app's 100 ms
 interval while the connection is idle. Other state refreshes once per second.
 The raw graph samples stay in diagnostics. Home Assistant provides its own
@@ -192,8 +195,8 @@ sensor history view.
 
 ### Notes
 
-The app can receive replacement templates and timing constants from its server;
-Home Assistant uses the shipped fallback data only. Network provisioning,
+The app can receive replacement templates and timing constants from its server.
+Home Assistant starts with the shipped defaults. Network provisioning,
 accounts, cloud schedules, firmware updates and audio analysis are outside this
 integration. No light, massage motor, lumbar/neck motor, side-addressing or bed
 calibration command is defined here.
