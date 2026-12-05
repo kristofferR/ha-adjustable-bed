@@ -28,6 +28,10 @@ def profiles() -> str:
             ((label, f"`{layout}`") for layout, label in app.LAYOUTS.items()),
         ),
         _table(
+            ("Lift layout", "Layout key"),
+            ((label, f"`{layout}`") for layout, label in app.LIFT_LAYOUTS.items()),
+        ),
+        _table(
             ("Setting", "Range"),
             (
                 ("Heat level", f"{app.HEAT_LEVELS[0]}–{app.HEAT_LEVELS[-1]}"),
@@ -60,6 +64,7 @@ def profiles() -> str:
                 ),
                 ("Feedback wait", f"Up to {app.FEEDBACK_WAIT:g} s"),
                 ("Maximum age of retained feedback", f"{app.FEEDBACK_MAX_AGE:g} s"),
+                ("Held lift step", f"{app.LIFT_STEP_MS} ms"),
                 ("Gauge", f"{app.GAUGE_TICKS} ticks at {app.GAUGE_INTERVAL:g} s intervals"),
             ),
         ),
@@ -108,7 +113,13 @@ def commands() -> str:
                     "Turn off automatic awakening",
                     _hex(codec.schedule(codec.ScheduleKind.AWAKENING, 6, 30, 0)),
                 ),
-                ("Whole Flat target, codec fixture only", _hex(codec.motor_vector(0, 0, 0, 0))),
+                *(
+                    (
+                        f"Whole {name.title()} target",
+                        _hex(codec.motor_vector(head // 5, foot // 5, head // 5, foot // 5)),
+                    )
+                    for name, (head, foot) in app.LIFT_PRESETS.items()
+                ),
             ),
         )
     )

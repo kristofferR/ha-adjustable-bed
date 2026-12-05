@@ -502,8 +502,12 @@ CHEERS Smart Bed 1.3.0 writes four bare ASCII commands to FFF3.
 `AT+IO2=0` and `AT+IO3=0` press the up and down outputs, respectively.
 The corresponding `=1` commands release them. The CheersSleep builders emit
 binary P1 or P2 frames, and the SUTA text builder appends CRLF. Neither
-reproduces these four unterminated writes. `codec/cheers_smart_bed.py` encodes
+reproduces these four unterminated writes. `codec/ascii_io.py` encodes
 the touch edges, and `tests/test_cheers_smart_bed.py` checks the frozen literals.
+CHEERS Smart Bed 1.0.1 reuses those four bytestrings and the fixed initializer
+already used by CHEERS Smart Butler. Its own profile sends the initializer
+once before allowing immediate movement presses. The same controller owns
+directional release on the starting link for both versions.
 
 ORE Ultramatic 1.0.5 selects the existing Keeson codec only after
 all 81 frozen transmit literals reproduce through its production encoders.
@@ -736,6 +740,13 @@ release, program and JSON-consumer behavior through the shared GATT writer,
 command lane, hold leases and native entity shapes. No sibling capability or
 schedule selects Softide. See [Softide](../beds/sleep-assistant.md#softide).
 
+
+Luxury 2.0 Remote, Softide BLE H and Softide BLE M share the timestamps and
+sum/OR/XOR trailer in `codec/softide_eebb.py`. Their frozen 28-byte controls
+cannot be reproduced by Sleep Assistant's 14-byte AA carrier. Independent
+profiles declare the fixed or selectable side byte and the available movement
+keys. The shared controller owns the captured FFF6 link and FFF2 subscription.
+See [Softide BLE remotes](../beds/softide-eebb.md).
 
 ## RÖWA
 
