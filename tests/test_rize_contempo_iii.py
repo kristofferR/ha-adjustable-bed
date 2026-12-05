@@ -858,7 +858,12 @@ async def test_jerome_paired_massage_lost_completion_is_unknown(
     data = build_pair_entry_data(
         selection(bed_type=JEROME), selection(RIGHT, bed_type=JEROME), name="Pair",
     )
-    entry = MockConfigEntry(domain=const.DOMAIN, data=data, version=5, minor_version=11)
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data=data,
+        version=AdjustableBedConfigFlow.VERSION,
+        minor_version=AdjustableBedConfigFlow.MINOR_VERSION,
+    )
     entry.add_to_hass(hass)
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
