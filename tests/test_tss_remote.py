@@ -617,6 +617,9 @@ async def test_proven_appearance_reaches_public_entity(
         ("ATRM", 8, "Head and foot down", "2a", "2a"),
         ("ABRM", 7, "Head down", "25", "25"),
         ("A2RM", 5, "Head and foot up", "29", "29"),
+        ("F9RM", 14, "Head down", "25", "25"),
+        ("F9RM", 10, "Foot up", "26", "26"),
+        ("AVRM", 6, "Head and foot up", "29", "29"),
         # 6BRM sends its legacy operands over Nordic UART.
         ("6BRM", 1, "Head up", "24", "34"),
         ("6BRM", 4, "Foot down", "27", "41"),
@@ -653,6 +656,8 @@ async def test_head_and_foot_artwork_reaches_public_entity(
         ("EZRM", 2),  # Head artwork that sends motor 2.
         ("DARM", 2),  # Foot artwork that sends motor 3.
         ("OWRM", 6),  # Foot artwork that raises the head and lowers the foot.
+        ("OWRM", 1),  # Head artwork that moves one step, not a held movement.
+        ("AERM", 6),  # Both-sections artwork that moves one step.
     ],
 )
 async def test_artwork_bound_to_another_motor_stays_unnamed(hass, layout, node):

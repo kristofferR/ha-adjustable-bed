@@ -731,44 +731,46 @@ MOTION_LABELS: Final = {
     "sel_rec_r_head_down": "Right head down",
 }
 # Controls whose artwork has no text but singles out the head or foot section with
-# its arrow, or draws arrows under both. Such a control is named only where the
-# layout binds it to that section's own key; a layout that sends another motor's
-# key from the same artwork keeps it diagnostic.
+# its arrow, or draws both raised. Such a control is named only where the layout
+# binds it to that section's own held movement key; a layout that sends another
+# motor's key, or a one-step key, from the same artwork keeps it diagnostic.
 _HEAD_ARTWORK: Final = frozenset((
         "sel_cir_first_down4", "sel_cir_first_down5", "sel_cir_first_down6",
         "sel_cir_first_up4", "sel_cir_first_up5", "sel_cir_first_up6",
         "sel_cir_motor1_down", "sel_cir_motor1_down3", "sel_cir_motor1_down6",
-        "sel_cir_motor1_down7", "sel_cir_motor1_up", "sel_cir_motor1_up3",
-        "sel_cir_motor1_up6", "sel_cir_motor1_up7", "sel_rec_first_down",
-        "sel_rec_first_down10", "sel_rec_first_down11", "sel_rec_first_down2",
-        "sel_rec_first_down8", "sel_rec_first_down9", "sel_rec_first_up",
-        "sel_rec_first_up10", "sel_rec_first_up11", "sel_rec_first_up2",
-        "sel_rec_first_up8", "sel_rec_first_up9", "sel_rec_motor1_down3",
-        "sel_rec_motor1_up3",
+        "sel_cir_motor1_down7", "sel_cir_motor1_down8", "sel_cir_motor1_up",
+        "sel_cir_motor1_up3", "sel_cir_motor1_up6", "sel_cir_motor1_up7",
+        "sel_cir_motor1_up8", "sel_rec_first_down", "sel_rec_first_down10",
+        "sel_rec_first_down11", "sel_rec_first_down2", "sel_rec_first_down8",
+        "sel_rec_first_down9", "sel_rec_first_up", "sel_rec_first_up10",
+        "sel_rec_first_up11", "sel_rec_first_up2", "sel_rec_first_up8", "sel_rec_first_up9",
+        "sel_rec_motor1_down3", "sel_rec_motor1_up3",
 ))
 _FOOT_ARTWORK: Final = frozenset((
         "sel_cir_motor2_down", "sel_cir_motor2_down3", "sel_cir_motor2_down6",
-        "sel_cir_motor2_down7", "sel_cir_motor2_up", "sel_cir_motor2_up3",
-        "sel_cir_motor2_up6", "sel_cir_motor2_up7", "sel_cir_second_down4",
-        "sel_cir_second_down5", "sel_cir_second_down6", "sel_cir_second_up4",
-        "sel_cir_second_up5", "sel_cir_second_up6", "sel_rec_motor2_down3",
-        "sel_rec_motor2_up3", "sel_rec_second_down", "sel_rec_second_down10",
-        "sel_rec_second_down2", "sel_rec_second_down8", "sel_rec_second_down9",
-        "sel_rec_second_up", "sel_rec_second_up10", "sel_rec_second_up2",
-        "sel_rec_second_up8", "sel_rec_second_up9",
+        "sel_cir_motor2_down7", "sel_cir_motor2_down8", "sel_cir_motor2_up",
+        "sel_cir_motor2_up3", "sel_cir_motor2_up6", "sel_cir_motor2_up7",
+        "sel_cir_motor2_up8", "sel_cir_second_down4", "sel_cir_second_down5",
+        "sel_cir_second_down6", "sel_cir_second_up4", "sel_cir_second_up5",
+        "sel_cir_second_up6", "sel_rec_motor2_down3", "sel_rec_motor2_up3",
+        "sel_rec_second_down", "sel_rec_second_down10", "sel_rec_second_down2",
+        "sel_rec_second_down8", "sel_rec_second_down9", "sel_rec_second_up",
+        "sel_rec_second_up10", "sel_rec_second_up2", "sel_rec_second_up8",
+        "sel_rec_second_up9",
 ))
 _BOTH_ARTWORK: Final = frozenset((
         "sel_cir_first_second_up2", "sel_cir_motor1_2_down", "sel_cir_motor1_2_down2",
-        "sel_cir_motor1_2_up", "sel_cir_motor1_2_up2", "sel_rec_first_second_down4",
-        "sel_rec_first_second_down6", "sel_rec_first_second_up", "sel_rec_first_second_up4",
+        "sel_cir_motor1_2_up", "sel_cir_motor1_2_up2", "sel_rec_first_second_down3",
+        "sel_rec_first_second_down4", "sel_rec_first_second_down6",
+        "sel_rec_first_second_up", "sel_rec_first_second_up3", "sel_rec_first_second_up4",
         "sel_rec_first_second_up6", "sel_rec_motor1_2_down",
 ))
 _ARTWORK_KEYS: Final = {
-    "Head up": frozenset(("k_motor1_up", "com_first_up_once")),
+    "Head up": frozenset(("k_motor1_up",)),
     "Head down": frozenset(("k_motor1_down",)),
-    "Foot up": frozenset(("k_motor2_up", "com_second_up_once")),
+    "Foot up": frozenset(("k_motor2_up",)),
     "Foot down": frozenset(("com_motor2_down", "k_motor2_down")),
-    "Head and foot up": frozenset(("com_motor1_2_up", "k_motor1_2_up", "com_first_second_once_up")),
+    "Head and foot up": frozenset(("com_motor1_2_up", "k_motor1_2_up")),
     "Head and foot down": frozenset(("com_motor1_2_down", "k_motor1_2_down")),
 }
 
