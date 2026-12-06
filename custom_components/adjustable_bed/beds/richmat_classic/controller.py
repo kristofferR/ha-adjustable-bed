@@ -590,10 +590,10 @@ class RichmatClassicController(BedController):
         programmed = button.mem_special and selection.armed or button.select_special and selection.armed
         up_applied = False
         completed = False
-        if self.app in RISE_APPS:
-            # Android can carry a pending save/latch across gestures. HA owns
-            # one gesture at a time and cancels that stale actuator intent.
-            self._worker.cancel()
+        # Android can carry a pending save/latch across gestures. HA owns one
+        # gesture at a time and cancels that stale actuator intent, so a
+        # long-only press cannot swallow the next preset's short frame.
+        self._worker.cancel()
         selection = self._apply(button, "DOWN", selection)
         try:
             if status == 3 and not long and not button.mem_special and not programmed:
