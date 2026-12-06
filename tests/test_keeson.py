@@ -1557,12 +1557,14 @@ class TestPurpleSmartBaseProtocol:
             with pytest.raises(asyncio.CancelledError):
                 await controller._query_status(asyncio.Event())
             assert controller._status_pending
+            # The switch write is cancelled after submission, before its acknowledgement.
+            with pytest.raises(asyncio.CancelledError):
+                await controller.set_motion_light(False)
             mock_bleak_client.write_gatt_char.side_effect = None
-            await controller.set_motion_light(False)
             controller._on_notification(MagicMock(), status)
 
         state = coordinator.controller_state
-        assert state.get(AUTOMATIC_LIGHT) is False
+        assert state.get(AUTOMATIC_LIGHT) is not True
         assert state.get(LIGHT_TIMER_OPTION) == "3 min"
         assert not controller._status_pending
 

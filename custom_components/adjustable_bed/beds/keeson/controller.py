@@ -21,7 +21,6 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 
 from ...codec import keeson as codec
-from ...command_scheduler import Delivery, delivered
 from ...const import (
     BED_MOTOR_PULSE_DEFAULTS,
     BED_TYPE_KEESON,
@@ -802,12 +801,24 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
     async def set_motion_light(self, enabled: bool) -> None:
         if not self._motion_light_offered():
             raise self.not_supported("the motion light")
-        def count(delivery: Delivery) -> None:
-            if delivery is not Delivery.NONE:
-                self._motion_light_writes += 1
+        cancel = self._coordinator.cancel_command
+        if cancel.is_set():
+            return
 
-        with self.sent_state(AUTOMATIC_LIGHT(enabled)), delivered(count):
-            await self.write_command(codec.purple_motion_light(enabled))
+        def submitted() -> None:
+            # Counted once submitted: the bed may apply it before an acknowledgement
+            # that a replacing command cancels.
+            self._motion_light_writes += 1
+
+        with self.sent_state(AUTOMATIC_LIGHT(enabled)):
+            self._refresh_write_mode()
+            await self._write_gatt_with_retry(
+                self._char_uuid,
+                codec.purple_motion_light(enabled),
+                cancel_event=cancel,
+                response=self._write_with_response,
+                on_submit=submitted,
+            )
 
     @property
     def supports_light_timer(self) -> bool:
