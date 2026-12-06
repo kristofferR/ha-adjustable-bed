@@ -604,6 +604,65 @@ async def test_proven_appearance_reaches_public_entity(
         await coord.async_shutdown()
 
 
+@pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
+@pytest.mark.parametrize(
+    ("layout", "node", "label", "framed", "raw"),
+    [
+        # Text-less head/foot artwork on the common layouts: segmented body,
+        # body with an arrow, circular head/foot and both-section controls.
+        ("A8RM", 1, "Head up", "24", "24"),
+        ("A8RM", 6, "Foot down", "27", "27"),
+        ("ATRM", 4, "Head up", "24", "24"),
+        ("ATRM", 6, "Foot up", "26", "26"),
+        ("ATRM", 8, "Head and foot down", "2a", "2a"),
+        ("ABRM", 7, "Head down", "25", "25"),
+        ("A2RM", 5, "Head and foot up", "29", "29"),
+        # 6BRM sends its legacy operands over Nordic UART.
+        ("6BRM", 1, "Head up", "24", "34"),
+        ("6BRM", 4, "Foot down", "27", "41"),
+        ("6BRM", 6, "Head and foot down", "2a", "39"),
+    ],
+)
+async def test_head_and_foot_artwork_reaches_public_entity(
+    hass, layout, node, label, framed, raw, wire
+):
+    from custom_components.adjustable_bed.button import ControllerActionButton
+    from tests.test_richmat_classic_transport import Services, route
+
+    ctrl, coord = connected_tss(hass, layout)
+    coord.client.services = Services([route(2 if wire == "RAW" else 0)])
+    try:
+        await ctrl.start_notify()
+        hass.config_entries.async_update_entry(
+            coord.entry, data={**coord.entry.data, "motor_pulse_count": 2}
+        )
+        coord.client.write_gatt_char.reset_mock()
+        spec = next(s for s in ctrl.controller_button_specs if s.key == f"tss_{node}")
+        assert spec.name == label
+        assert spec.hold is not None
+        await ControllerActionButton(coord, spec).async_press()
+        expected = raw if wire == "RAW" else "6e0100" + framed + f"{(0x6F + int(framed, 16)) & 255:02x}"
+        assert packets(coord) == [expected] * 2 + ["6e" if wire == "RAW" else "6e01006edd"]
+    finally:
+        await coord.async_shutdown()
+
+
+@pytest.mark.parametrize(
+    ("layout", "node"),
+    [
+        ("EZRM", 2),  # Head artwork that sends motor 2.
+        ("DARM", 2),  # Foot artwork that sends motor 3.
+        ("OWRM", 6),  # Foot artwork that raises the head and lowers the foot.
+    ],
+)
+async def test_artwork_bound_to_another_motor_stays_unnamed(hass, layout, node):
+    ctrl, coord = connected_tss(hass, layout)
+    try:
+        assert not any(s.key == f"tss_{node}" for s in ctrl.controller_button_specs)
+    finally:
+        await coord.async_shutdown()
+
+
 @pytest.mark.parametrize(
     ("layout", "node", "label", "operand"), fixture("public-appearances")["timers"]
     + [("BGRM", 22, "Massage timer 10 minutes", "a1"),

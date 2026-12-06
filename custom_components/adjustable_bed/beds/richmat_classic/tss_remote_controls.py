@@ -45,17 +45,18 @@ def plan(
 
 def name(button: Control, layout: str, *, long: bool, raw: bool) -> str:
     asset = button.resource_keys.get("android:background", "").removeprefix("@drawable/")
+    key = button.resource_keys.get(
+        "press_short_old" if raw and button.short_old is not None else "press_short", ""
+    )
     if not long and (not raw or nordic_label(button) is None):
         visible = (
             app.APPEARANCE_LABELS.get((layout, button.node))
             or app.CONTROL_LABELS.get(asset)
             or app.MOTION_LABELS.get(asset)
+            or app.artwork_label(asset, key.removeprefix("@string/"))
         )
         if visible:
             return visible
-    key = button.resource_keys.get(
-        "press_short_old" if raw and button.short_old is not None else "press_short", ""
-    )
     if not long and "motor" in resource_label(key.removeprefix("@string/")).lower():
         return ""
     result = action_name(button, long=long, raw=raw)

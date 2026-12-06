@@ -1,5 +1,6 @@
 """TSS Remote 1.0.4 (5): app-owned selection and timing, hardware unverified."""
 
+import re
 from typing import Final
 
 from .resource_runtime import ResourceRuntime
@@ -729,6 +730,66 @@ MOTION_LABELS: Final = {
     "sel_rec_r_head_up": "Right head up",
     "sel_rec_r_head_down": "Right head down",
 }
+# Controls whose artwork has no text but singles out the head or foot section with
+# its arrow, or draws arrows under both. Such a control is named only where the
+# layout binds it to that section's own key; a layout that sends another motor's
+# key from the same artwork keeps it diagnostic.
+_HEAD_ARTWORK: Final = frozenset((
+        "sel_cir_first_down4", "sel_cir_first_down5", "sel_cir_first_down6",
+        "sel_cir_first_up4", "sel_cir_first_up5", "sel_cir_first_up6",
+        "sel_cir_motor1_down", "sel_cir_motor1_down3", "sel_cir_motor1_down6",
+        "sel_cir_motor1_down7", "sel_cir_motor1_up", "sel_cir_motor1_up3",
+        "sel_cir_motor1_up6", "sel_cir_motor1_up7", "sel_rec_first_down",
+        "sel_rec_first_down10", "sel_rec_first_down11", "sel_rec_first_down2",
+        "sel_rec_first_down8", "sel_rec_first_down9", "sel_rec_first_up",
+        "sel_rec_first_up10", "sel_rec_first_up11", "sel_rec_first_up2",
+        "sel_rec_first_up8", "sel_rec_first_up9", "sel_rec_motor1_down3",
+        "sel_rec_motor1_up3",
+))
+_FOOT_ARTWORK: Final = frozenset((
+        "sel_cir_motor2_down", "sel_cir_motor2_down3", "sel_cir_motor2_down6",
+        "sel_cir_motor2_down7", "sel_cir_motor2_up", "sel_cir_motor2_up3",
+        "sel_cir_motor2_up6", "sel_cir_motor2_up7", "sel_cir_second_down4",
+        "sel_cir_second_down5", "sel_cir_second_down6", "sel_cir_second_up4",
+        "sel_cir_second_up5", "sel_cir_second_up6", "sel_rec_motor2_down3",
+        "sel_rec_motor2_up3", "sel_rec_second_down", "sel_rec_second_down10",
+        "sel_rec_second_down2", "sel_rec_second_down8", "sel_rec_second_down9",
+        "sel_rec_second_up", "sel_rec_second_up10", "sel_rec_second_up2",
+        "sel_rec_second_up8", "sel_rec_second_up9",
+))
+_BOTH_ARTWORK: Final = frozenset((
+        "sel_cir_first_second_up2", "sel_cir_motor1_2_down", "sel_cir_motor1_2_down2",
+        "sel_cir_motor1_2_up", "sel_cir_motor1_2_up2", "sel_rec_first_second_down4",
+        "sel_rec_first_second_down6", "sel_rec_first_second_up", "sel_rec_first_second_up4",
+        "sel_rec_first_second_up6", "sel_rec_motor1_2_down",
+))
+_ARTWORK_KEYS: Final = {
+    "Head up": frozenset(("k_motor1_up", "com_first_up_once")),
+    "Head down": frozenset(("k_motor1_down",)),
+    "Foot up": frozenset(("k_motor2_up", "com_second_up_once")),
+    "Foot down": frozenset(("com_motor2_down", "k_motor2_down")),
+    "Head and foot up": frozenset(("com_motor1_2_up", "k_motor1_2_up", "com_first_second_once_up")),
+    "Head and foot down": frozenset(("com_motor1_2_down", "k_motor1_2_down")),
+}
+
+
+def artwork_label(asset: str, key: str) -> str | None:
+    """Name a text-less head/foot control when its key moves the section drawn.
+
+    ``key`` is the control's string resource, legacy ``_old``/``_old2`` included.
+    """
+    section = (
+        "Head" if asset in _HEAD_ARTWORK
+        else "Foot" if asset in _FOOT_ARTWORK
+        else "Head and foot" if asset in _BOTH_ARTWORK
+        else None
+    )
+    if section is None:
+        return None
+    label = f"{section} {'down' if asset.rsplit('_', 1)[-1].startswith('down') else 'up'}"
+    return label if re.sub(r"_old\d*$", "", key) in _ARTWORK_KEYS[label] else None
+
+
 # These meanings belong to the actual layout appearances, not their generic
 # motor resource names. A labelled side control does not establish side routing.
 APPEARANCE_LABELS: Final = {
