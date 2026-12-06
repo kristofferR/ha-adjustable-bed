@@ -17,6 +17,7 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const, coordinator_connection
@@ -431,7 +432,7 @@ async def test_public_controls_emit_only_frozen_frames(runtime, hass, monkeypatc
     assert not controller.supports_memory_programming
     assert not _position_number_specs(target)
     assert not controller.supports_lights and not controller.supports_massage
-    assert controller.alarm_capability is None
+    assert controller.alarm_capability.slots == 3
     assert bus.call.await_args.args[0].body[0].startswith(bytes.fromhex("e7 80 01"))
     bus.call.reset_mock()
 
@@ -578,3 +579,106 @@ async def test_release_settles_only_the_original_submitted_write(runtime, end):
     assert written(client) == [MOVES["back_up"], *([] if end == "new_link" else [RELEASE])]
     assert all(call.args[0] is writer and call.kwargs == {"response": False} for call in client.write_gatt_char.await_args_list)
     replacement.write_gatt_char.assert_not_awaited()
+
+
+async def test_set_alarm_writes_the_whole_three_slot_table(runtime, hass):
+    target, client = runtime
+    _configure(client)
+    bus = client._backend._bus
+    assert await target.async_connect()
+    assert isinstance(target.controller, TempurChinaController)
+    device_id = register_bed_device(hass, target, ADDRESS)
+    await async_register_services(hass)
+
+    async def set_alarm(**data) -> bytes:
+        await hass.services.async_call(
+            const.DOMAIN, "set_alarm", {"device_id": device_id, **data}, blocking=True,
+        )
+        return bus.call.await_args.args[0].body[0]
+
+    # The app's four sealed alarm tables, reached slot by slot.
+    assert await set_alarm(
+        enabled=True, time="07:30", weekdays=["monday", "wednesday", "friday"],
+        wake_action="zero_g", massage=True,
+    ) == bytes.fromhex("ed 80 03 07 1e aa 12 00 00 00 00 00 00 00 00 ae")
+    assert await set_alarm(
+        enabled=True, time="08:05", weekdays=["saturday"], wake_action="tv", massage=True,
+    ) == bytes.fromhex("ed 80 03 08 05 81 32 00 00 00 00 00 00 00 00 cf")
+    assert await set_alarm(enabled=True, time="06:00", wake_action="zero_g") == codec.alarm_table(
+        3, bytes.fromhex("06 00 7f 10")
+    )
+    assert await set_alarm(
+        enabled=True, slot=3, time="23:59", weekdays=["saturday", "sunday"], wake_action="tv",
+    ) == bytes.fromhex("ed 80 03 06 00 7f 10 00 00 00 00 17 3b c1 30 b7")
+    await set_alarm(enabled=False, slot=1)
+    assert await set_alarm(enabled=False, slot=3) == bytes.fromhex(
+        "ed 80 03 00 00 00 00 00 00 00 00 00 00 00 00 8f"
+    )
+
+
+async def test_alarm_table_keeps_only_alarms_the_bed_received(runtime, hass, freezer):
+    target, client = runtime
+    writer = _configure(client)
+    bus = client._backend._bus
+    assert await target.async_connect()
+    device_id = register_bed_device(hass, target, ADDRESS)
+    await async_register_services(hass)
+    freezer.move_to(datetime(2026, 12, 6, 12, 0, tzinfo=dt_util.get_default_time_zone()))
+
+    async def set_alarm(**data) -> bytes:
+        await hass.services.async_call(
+            const.DOMAIN, "set_alarm", {"device_id": device_id, "wake_action": "zero_g", **data}, blocking=True,
+        )
+        return bus.call.await_args.args[0].body[0]
+
+    async def fail(message):
+        assert message.path == writer.obj[0]
+        return Message(message_type=MessageType.ERROR, reply_serial=1, error_name="org.bluez.Error.Failed")
+
+    bus.call.side_effect = fail
+    with pytest.raises(BedCommandFailedError):
+        await set_alarm(enabled=True, slot=3, time="23:59", weekdays=["sunday"])
+    stops = []
+
+    async def busy_then_stop(message):
+        # Stop arrives while BlueZ refuses the write, so it is never retried.
+        bus.call.side_effect = None
+        stops.append(asyncio.ensure_future(target.async_stop_command()))
+        await asyncio.sleep(0)
+        return Message(message_type=MessageType.ERROR, reply_serial=1, error_name=BLUEZ_ERROR_IN_PROGRESS)
+
+    bus.call.side_effect = busy_then_stop
+    await set_alarm(enabled=True, slot=3, time="22:00", weekdays=["sunday"])
+    await asyncio.gather(*stops)
+    # Once, at 06:00 tomorrow: sent until it has gone off.
+    assert await set_alarm(enabled=True, time="06:00") == codec.alarm_table(3, bytes.fromhex("06 00 7f 10"))
+    assert await set_alarm(enabled=True, slot=2, time="07:30", weekdays=["monday"]) == codec.alarm_table(
+        3, bytes.fromhex("06 00 7f 10 07 1e a0 10")
+    )
+    freezer.move_to(datetime(2026, 12, 7, 6, 0, tzinfo=dt_util.get_default_time_zone()))
+    assert await set_alarm(enabled=False, slot=3) == codec.alarm_table(3, bytes.fromhex("00 00 00 00 07 1e a0 10"))
+    # After the clocks go back, the second 01:15 comes after the first 01:30.
+    assert str(dt_util.get_default_time_zone()) == "US/Pacific"
+    freezer.move_to(datetime(2026, 10, 31, 12, 0, tzinfo=dt_util.UTC))
+    assert await set_alarm(enabled=True, time="01:30") == codec.alarm_table(
+        3, bytes.fromhex("01 1e 7f 10 07 1e a0 10")
+    )
+    freezer.move_to(datetime(2026, 11, 1, 9, 15, tzinfo=dt_util.UTC))
+    assert await set_alarm(enabled=False, slot=3) == codec.alarm_table(3, bytes.fromhex("00 00 00 00 07 1e a0 10"))
+
+
+async def test_alarm_table_survives_a_restart_through_app_state(runtime):
+    target, _ = runtime
+    saved = {"alarms": [
+        None, [6, 0, [], "zero_g", False, "2026-12-07T06:00:00+01:00"], [23, 59, [5, 6], "tv", False, None],
+    ]}
+    controller = TempurChinaController(target)
+    controller.restore_persisted_app_state(saved)
+    assert controller.persisted_app_state == saved
+    assert app.alarm_table([slot and slot[0] for slot in controller._alarms]) == codec.alarm_table(
+        3, bytes.fromhex("00 00 00 00 06 00 7f 10 17 3b c1 30")
+    )
+    controller.restore_persisted_app_state({"alarms": [
+        [25, 0, [], "zero_g", False, "2026-12-07T06:00:00+01:00"], [6, 0, [], "tv", False, None], "x",
+    ]})
+    assert controller.persisted_app_state == {"alarms": [None, None, None]}

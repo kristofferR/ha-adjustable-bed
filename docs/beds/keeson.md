@@ -9010,14 +9010,20 @@ position, light, massage, or timer feedback for this profile.
 #### Services
 
 Home Assistant sends its local time after qualifying each new Bluetooth
-connection. Use `adjustable_bed.sync_clock` to send it again. The app sends
-all three alarm slots together without reading back the receiver’s schedule,
-so Home Assistant leaves the installed alarm table alone.
+connection. Use `adjustable_bed.sync_clock` to send it again.
+
+Use `adjustable_bed.set_alarm` with `slot` 1, 2 or 3 to set an alarm that
+raises the bed to Zero gravity or TV. `massage` adds foot vibration. Choose
+`weekdays` to repeat the alarm, or leave them empty for once. The app sends
+all three alarms as one table and the receiver reports none back, so Home
+Assistant keeps its own three alarms and sends them all with each change.
+A one-time alarm that has gone off is left out of the next change. The first
+alarm set from Home Assistant replaces the alarms set in the app.
 
 #### Evidence
 
 Based on Tempur China 2.0.3 (9) and byte-for-byte checks against the signed
-app's control and clock vectors.
+app's control, clock and alarm vectors.
 
 ### Gardaflex
 

@@ -1,5 +1,7 @@
 """Direct Bluetooth controls from Tempur China 2.0.3 (9)."""
 
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Final
 
 from ..codec import keeson as codec
@@ -39,3 +41,42 @@ def matches_device_name(name: str | None) -> bool:
 def release_frame() -> bytes:
     """Encode the seven-byte neutral emitted when a direction is released."""
     return codec.p2(0, "p2_padded")
+
+
+# Bed alarms: the app writes its first three alarms as one ED 80 03 table. Each
+# record is hour, minute, a day byte and an effect: zero gravity or TV, each
+# optionally with foot vibration.
+ALARM_SLOTS: Final = 3
+ALARM_WAKE_ACTIONS: Final = ("zero_g", "tv")
+ALARM_EFFECTS: Final = {
+    ("zero_g", False): 0x10,
+    ("zero_g", True): 0x12,
+    ("tv", False): 0x30,
+    ("tv", True): 0x32,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Alarm:
+    hour: int
+    minute: int
+    # Monday is 0. Empty is a one-time alarm.
+    weekdays: tuple[int, ...]
+    wake_action: str
+    vibration: bool
+
+    def record(self) -> bytes:
+        """The app's four bytes: its day byte is the repeat flag, then Sunday to Saturday.
+
+        A one-time alarm sends every day with the repeat flag clear.
+        """
+        days = self.weekdays or range(7)
+        # The app's cron numbers days from Sunday (1) to Saturday (7); day N sets bit 7 - N.
+        bits = sum(1 << (7 - ((day + 1) % 7 + 1)) for day in set(days))
+        flags = (0x80 if self.weekdays else 0) | bits
+        return bytes((self.hour, self.minute, flags, ALARM_EFFECTS[(self.wake_action, self.vibration)]))
+
+
+def alarm_table(alarms: Sequence[Alarm | None]) -> bytes:
+    """Encode the whole three-slot table; an empty or disabled slot is four zeros."""
+    return codec.alarm_table(3, b"".join(bytes(4) if a is None else a.record() for a in alarms))
