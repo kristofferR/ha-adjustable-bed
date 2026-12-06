@@ -13,6 +13,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from ...const import (
+    BED_TYPE_LEGGETT_WILINKE,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_PRODUCT_TYPE,
@@ -153,9 +154,22 @@ async def build_controller(ctx: BuildContext) -> BedController:
     from .lp_control import LpControlRichmatController
 
     product = ctx.data.get(CONF_PRODUCT_TYPE)
+    # A live link shows whether the receiver is enhanced and its model reports
+    # what it has; offline the last link's snapshot says the same.
+    stored = ctx.stored_capabilities(BED_TYPE_LEGGETT_WILINKE) or {}
+    if ctx.client is not None:
+        enhanced = ctx.has_characteristic(lp_control.DEVICE_INFO_SERVICE, lp_control.MODEL_NUMBER)
+        capabilities = lp_control.capabilities(ctx.ble_model)
+    else:
+        enhanced = stored.get("enhanced") is True
+        capabilities = 0
+    if not capabilities and isinstance(stored.get("capabilities"), int):
+        capabilities = stored["capabilities"]
     return LpControlRichmatController(
         ctx.coordinator,
         motors=product if isinstance(product, str) else None,
         massage=bool(ctx.data.get(CONF_HAS_MASSAGE, True)),
         light=bool(ctx.data.get(CONF_HAS_LIGHT, True)),
+        enhanced=enhanced,
+        capabilities=capabilities,
     )

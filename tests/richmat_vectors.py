@@ -2351,6 +2351,8 @@ FROZEN_FRAMES["lp_control"] = frozenset(
         "6e010071e0", "6e010072e1", "6e010073e2", "6e010074e3", "6e0100d03f", "6e0100d140",
         "6e0100d847", "6e0100dd4c", "6e0100de4d", "6e0100df4e", "6e012e009d", "6e014500b4",
         "6e014600b5",
+        # The enhanced receiver's head massage level 3.
+        "6e200902010101039f",
     }
 )
 

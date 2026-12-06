@@ -8751,6 +8751,21 @@
       "sleeptracker_sound_massage": {
         "name": "Sound massage"
       },
+      "lp_control_massage": {
+        "name": "Massage"
+      },
+      "lp_control_motion_light": {
+        "name": "Motion-activated light"
+      },
+      "lp_control_bed_detection": {
+        "name": "Occupancy detection"
+      },
+      "lp_control_press_and_hold": {
+        "name": "Press and hold"
+      },
+      "lp_control_special_memory": {
+        "name": "Non-synchronized memory mode"
+      },
       "purely_sleep_detection": {
         "name": "Detection"
       },
@@ -10537,6 +10552,31 @@
           "25": "25 minutes",
           "30": "30 minutes",
           "35": "35 minutes"
+        }
+      },
+      "lp_control_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "continuous": "Continuous",
+          "wave": "Wave",
+          "wave_medium": "Medium wave",
+          "wave_fast": "Fast wave"
+        }
+      },
+      "lp_control_sonic_level": {
+        "name": "Sonic massage level",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
+        }
+      },
+      "lp_control_sonic_frequency": {
+        "name": "Sonic massage frequency",
+        "state": {
+          "28_hz": "28 Hz",
+          "40_hz": "40 Hz"
         }
       },
       "harlequin_side": {

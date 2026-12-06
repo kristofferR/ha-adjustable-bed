@@ -2,23 +2,42 @@
 
 LP Control finds this receiver by its ``FEE9`` service and writes classic
 ``6E 01 00 code`` keys to the WiLinke characteristic. The user's choice of
-motors, massage and light sets the controls, as the app's setup does. See
+motors, massage and light sets the controls, as the app's setup does. A
+receiver with a Device Information model number is "enhanced": its model is a
+capability mask, and the app adds massage levels and modes, sonic massage, a
+colour light, settings, alarms and the clock as ``6E 20`` records. See
 ``profiles/lp_control.py``.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any, Final
 
+from homeassistant.util import dt as dt_util
+
+from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_LIGHTING, CARD_MASSAGE
+from ...codec import richmat as codec
 from ...const import LEGGETT_RICHMAT_CHAR_UUID
+from ...controller_state import StateKey
+from ...errors import invalid
 from ...profiles import lp_control
+from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB, massage_intensity
 from ..base import BedController, require_controller
-from ..catalog_buttons import massage_button
-from ..entity_specs import ControllerButtonSpec, MotorControlSpec
+from ..catalog_buttons import Kind, catalog_button, massage_button
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerSelectSpec,
+    ControllerSwitchSpec,
+    MotorControlSpec,
+)
+from ..lifecycle import CapabilitySnapshotPolicy
 from ..richmat.controller import RichmatProfileController
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+    from ..lifecycle import ControllerSession
 
 # Each motor's entity key; the head and foot keep the MlRM route's keys.
 _SPECS: dict[str, tuple[str, str]] = {
@@ -28,6 +47,21 @@ _SPECS: dict[str, tuple[str, str]] = {
     "lumbar": ("lumbar", "lumbar"),
     "head_2": ("second_head", "lp_control_second_head"),
 }
+_MASSAGE_ON: Final = StateKey[bool | None]("lp_control_massage")
+_MASSAGE_MODE: Final = StateKey[str | None]("lp_control_massage_mode")
+_SONIC_LEVEL: Final = StateKey[str | None]("lp_control_sonic_level")
+_SONIC_FREQUENCY: Final = StateKey[str | None]("lp_control_sonic_frequency")
+_MOTION_LIGHT: Final = StateKey[bool | None]("lp_control_motion_light")
+_BED_DETECTION: Final = StateKey[bool | None]("lp_control_bed_detection")
+_PRESS_AND_HOLD: Final = StateKey[bool | None]("lp_control_press_and_hold")
+_SPECIAL_MEMORY: Final = StateKey[bool | None]("lp_control_special_memory")
+_ANY_MASSAGE: Final = (
+    lp_control.HEAD_MASSAGE
+    | lp_control.FOOT_MASSAGE
+    | lp_control.SONIC_HEAD_MASSAGE
+    | lp_control.SONIC_FOOT_MASSAGE
+)
+_SONIC: Final = lp_control.SONIC_HEAD_MASSAGE | lp_control.SONIC_FOOT_MASSAGE
 
 
 class LpControlRichmatController(RichmatProfileController):
@@ -40,13 +74,23 @@ class LpControlRichmatController(RichmatProfileController):
         motors: str | None,
         massage: bool,
         light: bool,
+        enhanced: bool = False,
+        capabilities: int = 0,
     ) -> None:
         super().__init__(
             coordinator,
-            lp_control.profile(motors, massage=massage, light=light),
+            lp_control.profile(motors, massage=massage, light=light, enhanced=enhanced),
             char_uuid=LEGGETT_RICHMAT_CHAR_UUID,
         )
         self._motors = lp_control.motors(motors)
+        self._enhanced = enhanced
+        self._caps = capabilities if enhanced else 0
+        self._light_on: bool | None = None
+
+    def _has(self, capability: int) -> bool:
+        return bool(self._caps & capability)
+
+    # --- Motors and memories ------------------------------------------------
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -88,15 +132,104 @@ class LpControlRichmatController(RichmatProfileController):
             repeat_delay_ms=lp_control.REFRESH_MS,
         )
 
-    # Lights and massage exist only where the user chose them. The app has no
-    # massage toggle or mode cycle on this receiver.
+    async def recall_sleep_position(self, number: int) -> None:
+        """A Frame7 base's Sleep 1 to 3, streamed like the other positions."""
+        if not self._has(lp_control.FRAME7) or not 1 <= number <= 3:
+            raise self.not_supported(f"Sleep {number}")
+        side, code = lp_control.SLEEP_POSITIONS[number - 1]
+        recall = self.profile.recall
+        await self.write_command(
+            codec.command(code, side),
+            repeat_count=recall.repeats,
+            repeat_delay_ms=recall.repeat_ms,
+        )
+
+    # --- The enhanced receiver's capabilities --------------------------------
+
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        """Store what this receiver reported, so offline entities match it."""
+        session.persist_capability_snapshot()
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
+        return CapabilitySnapshotPolicy(deferred_reload=True)
+
+    def capability_snapshot(self) -> dict[str, object]:
+        return {"enhanced": self._enhanced, "capabilities": self._caps}
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, Any]:
+        return {"enhanced": self._enhanced, "capabilities": f"{self._caps:05X}"}
+
+    # --- Lights -------------------------------------------------------------
+
     @property
     def supports_lights(self) -> bool:
-        return "light_toggle" in (self.profile.codes or {})
+        return "light_toggle" in (self.profile.codes or {}) or self._has(
+            lp_control.UNDER_BED_LIGHT | lp_control.RGB_LIGHT
+        )
 
     @property
     def supports_light_toggle_control(self) -> bool:
         return self.supports_lights
+
+    @property
+    def supports_light_color_control(self) -> bool:
+        return self._has(lp_control.RGB_LIGHT)
+
+    @property
+    def default_light_rgb_color(self) -> tuple[int, int, int] | None:
+        return (255, 255, 255) if self.supports_light_color_control else None
+
+    async def lights_toggle(self) -> None:
+        await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
+        if self._light_on is not None:
+            self._light_on = not self._light_on
+
+    async def lights_on(self) -> None:
+        """The power key only toggles, so on and off follow the last command."""
+        if self._light_on is not True:
+            with self.sent_state(UNDER_BED_LIGHTS_ON(True)):
+                await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
+            self._light_on = True
+
+    async def lights_off(self) -> None:
+        if self._light_on is not False:
+            with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
+                await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
+            self._light_on = False
+
+    async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
+        if not self.supports_light_color_control:
+            raise self.not_supported("light colour")
+        if not all(0 <= value <= 255 for value in rgb_color):
+            raise invalid("invalid_rgb_color")
+        with self.sent_state(UNDER_BED_LIGHTS_RGB(rgb_color)):
+            await self.write_command(lp_control.light_color(*rgb_color))
+
+    # --- Massage --------------------------------------------------------------
+    # The page the user chose has head and foot up and down, Wave and Stop; an
+    # enhanced receiver's page adds levels, modes and sonic massage.
+
+    @property
+    def supports_massage(self) -> bool:
+        return "massage_off" in (self.profile.codes or {}) or self._has(_ANY_MASSAGE)
+
+    @property
+    def auto_enable_massage(self) -> bool:
+        return self._has(_ANY_MASSAGE)
+
+    @property
+    def supports_massage_off_control(self) -> bool:
+        return self.supports_massage
+
+    @property
+    def supports_head_massage_intensity_step_control(self) -> bool:
+        return "massage_head_up" in (self.profile.codes or {})
+
+    @property
+    def supports_foot_massage_intensity_step_control(self) -> bool:
+        return "massage_foot_up" in (self.profile.codes or {})
 
     @property
     def supports_massage_toggle_control(self) -> bool:
@@ -115,17 +248,27 @@ class LpControlRichmatController(RichmatProfileController):
         return False
 
     @property
-    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        if "massage_wave" not in (self.profile.codes or {}):
-            return ()
-        return (
-            massage_button(
-                "lp_control_massage_wave", "Wave massage", _massage_wave
-            ),
-        )
+    def supports_massage_intensity_control(self) -> bool:
+        return bool(self.massage_intensity_zones)
+
+    @property
+    def massage_intensity_zones(self) -> list[str]:
+        zones = (("head", lp_control.HEAD_MASSAGE), ("foot", lp_control.FOOT_MASSAGE))
+        return [zone for zone, capability in zones if self._has(capability)]
+
+    @property
+    def massage_intensity_max(self) -> int:
+        return 3
+
+    async def set_massage_intensity(self, zone: str, level: int) -> None:
+        if zone not in self.massage_intensity_zones or not 0 <= level <= 3:
+            raise self.not_supported(f"{zone} massage level {level}")
+        with self.sent_state(massage_intensity(zone)(level)):
+            await self.write_command(lp_control.massage_level(zone, level))
 
     async def massage_off(self) -> None:
-        await self._send("massage_off")
+        """The app's Stop: the receiver's massage stop key."""
+        await self.write_command(self._build_command(lp_control.MASSAGE_STOP))
 
     async def massage_head_up(self) -> None:
         await self._send("massage_head_up")
@@ -142,6 +285,213 @@ class LpControlRichmatController(RichmatProfileController):
     async def massage_wave_toggle(self) -> None:
         await self._send("massage_wave")
 
+    async def set_massage(self, on: bool) -> None:
+        with self.sent_state(_MASSAGE_ON(on)):
+            await self.write_command(lp_control.massage_switch(on))
+
+    async def set_massage_mode(self, mode: str) -> None:
+        if mode not in lp_control.MASSAGE_MODES:
+            raise self.not_supported(f"massage mode {mode}")
+        with self.sent_state(_MASSAGE_MODE(mode)):
+            await self.write_command(lp_control.massage_mode(mode))
+
+    async def set_sonic_level(self, level: str) -> None:
+        if level not in lp_control.SONIC_LEVELS:
+            raise self.not_supported(f"sonic massage level {level}")
+        with self.sent_state(_SONIC_LEVEL(level)):
+            await self.write_command(lp_control.sonic_level(level))
+
+    async def set_sonic_frequency(self, frequency: str) -> None:
+        if frequency not in lp_control.SONIC_FREQUENCIES:
+            raise self.not_supported(f"sonic massage frequency {frequency}")
+        with self.sent_state(_SONIC_FREQUENCY(frequency)):
+            await self.write_command(lp_control.sonic_frequency(frequency))
+
+    # --- Settings -------------------------------------------------------------
+
+    async def set_setting(self, key: StateKey[bool | None], on: bool) -> None:
+        frames = {
+            _MOTION_LIGHT: lp_control.motion_light,
+            _BED_DETECTION: lp_control.bed_detection,
+            _PRESS_AND_HOLD: lp_control.press_and_hold,
+            _SPECIAL_MEMORY: lp_control.special_memory,
+        }
+        with self.sent_state(key(on)):
+            await self.write_command(frames[key](on))
+
+    # --- Alarms and the clock ------------------------------------------------
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return self._enhanced
+
+    async def sync_clock(self) -> None:
+        if not self._enhanced:
+            raise invalid("clock_sync_not_supported", device_name=self._coordinator.name)
+        await self.write_command(lp_control.set_time(dt_util.now()))
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self._enhanced:
+            return None
+        return AlarmCapability(
+            wake_actions=tuple(lp_control.ALARM_ACTIONS),
+            weekdays=True,
+            slots=lp_control.ALARM_SLOTS,
+            time_to_turn_off=True,
+            requires_wake_action=True,
+        )
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        """Set the clock, then the slot, as the app's alarm page does."""
+        if not self._enhanced:
+            raise self.not_supported("alarms")
+        action = alarm.wake_action
+        if action not in lp_control.ALARM_ACTIONS:
+            action = next(iter(lp_control.ALARM_ACTIONS))
+        await self.write_command(lp_control.set_time(dt_util.now()))
+        await self.write_command(
+            lp_control.alarm(
+                alarm.slot,
+                alarm.hour,
+                alarm.minute,
+                action,
+                alarm.weekdays,
+                enabled=alarm.enabled,
+            )
+        )
+
+    # --- Extra entities ---------------------------------------------------------
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        specs: list[ControllerButtonSpec] = []
+        if "massage_wave" in (self.profile.codes or {}):
+            specs.append(massage_button("lp_control_massage_wave", "Wave massage", _massage_wave))
+        if self._has(lp_control.FRAME7):
+            for number in (1, 2, 3):
+                spec = catalog_button(
+                    f"lp_control_sleep_{number}",
+                    f"Sleep {number}",
+                    lambda ctrl, number=number: _sleep_position(ctrl, number),
+                    kind=Kind.PRESET,
+                )
+                if spec is not None:
+                    specs.append(spec)
+        return tuple(specs)
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self._enhanced:
+            return ()
+        specs: list[ControllerSwitchSpec] = []
+        if self._has(_ANY_MASSAGE):
+            specs.append(_MASSAGE_SWITCH)
+        if self._has(lp_control.RGB_LIGHT):
+            specs.append(_MOTION_LIGHT_SWITCH)
+        if self._has(lp_control.SLEEP_METRIC_A | lp_control.SLEEP_METRIC_B):
+            specs.append(_BED_DETECTION_SWITCH)
+        specs += (_PRESS_AND_HOLD_SWITCH, _SPECIAL_MEMORY_SWITCH)
+        return tuple(specs)
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        specs: list[ControllerSelectSpec] = []
+        if self._has(lp_control.HEAD_MASSAGE | lp_control.FOOT_MASSAGE):
+            specs.append(_MASSAGE_MODE_SELECT)
+        if self._has(_SONIC):
+            specs += (_SONIC_LEVEL_SELECT, _SONIC_FREQUENCY_SELECT)
+        return tuple(specs)
+
+
+def _lp_control(controller: BedController) -> LpControlRichmatController:
+    return require_controller(controller, LpControlRichmatController)
+
 
 async def _massage_wave(controller: BedController) -> None:
-    await require_controller(controller, LpControlRichmatController).massage_wave_toggle()
+    await _lp_control(controller).massage_wave_toggle()
+
+
+async def _sleep_position(controller: BedController, number: int) -> None:
+    await _lp_control(controller).recall_sleep_position(number)
+
+
+async def _set_massage(controller: BedController, on: bool) -> None:
+    await _lp_control(controller).set_massage(on)
+
+
+async def _select_massage_mode(controller: BedController, option: str) -> None:
+    await _lp_control(controller).set_massage_mode(option)
+
+
+async def _select_sonic_level(controller: BedController, option: str) -> None:
+    await _lp_control(controller).set_sonic_level(option)
+
+
+async def _select_sonic_frequency(controller: BedController, option: str) -> None:
+    await _lp_control(controller).set_sonic_frequency(option)
+
+
+def _setting(key: StateKey[bool | None]) -> Any:
+    async def set_fn(controller: BedController, on: bool) -> None:
+        await _lp_control(controller).set_setting(key, on)
+
+    return set_fn
+
+
+_MASSAGE_SWITCH: Final = ControllerSwitchSpec(
+    key="lp_control_massage",
+    translation_key="lp_control_massage",
+    set_fn=_set_massage,
+    state_key=_MASSAGE_ON,
+    card=CARD_MASSAGE,
+)
+_MOTION_LIGHT_SWITCH: Final = ControllerSwitchSpec(
+    key="lp_control_motion_light",
+    translation_key="lp_control_motion_light",
+    set_fn=_setting(_MOTION_LIGHT),
+    state_key=_MOTION_LIGHT,
+    card=CARD_LIGHTING,
+)
+_BED_DETECTION_SWITCH: Final = ControllerSwitchSpec(
+    key="lp_control_bed_detection",
+    translation_key="lp_control_bed_detection",
+    set_fn=_setting(_BED_DETECTION),
+    state_key=_BED_DETECTION,
+)
+_PRESS_AND_HOLD_SWITCH: Final = ControllerSwitchSpec(
+    key="lp_control_press_and_hold",
+    translation_key="lp_control_press_and_hold",
+    set_fn=_setting(_PRESS_AND_HOLD),
+    state_key=_PRESS_AND_HOLD,
+)
+_SPECIAL_MEMORY_SWITCH: Final = ControllerSwitchSpec(
+    key="lp_control_special_memory",
+    translation_key="lp_control_special_memory",
+    set_fn=_setting(_SPECIAL_MEMORY),
+    state_key=_SPECIAL_MEMORY,
+)
+_MASSAGE_MODE_SELECT: Final = ControllerSelectSpec(
+    "lp_control_massage_mode",
+    "lp_control_massage_mode",
+    _MASSAGE_MODE,
+    tuple(lp_control.MASSAGE_MODES),
+    _select_massage_mode,
+    card=CARD_MASSAGE,
+)
+_SONIC_LEVEL_SELECT: Final = ControllerSelectSpec(
+    "lp_control_sonic_level",
+    "lp_control_sonic_level",
+    _SONIC_LEVEL,
+    tuple(lp_control.SONIC_LEVELS),
+    _select_sonic_level,
+    card=CARD_MASSAGE,
+)
+_SONIC_FREQUENCY_SELECT: Final = replace(
+    _SONIC_LEVEL_SELECT,
+    key="lp_control_sonic_frequency",
+    translation_key="lp_control_sonic_frequency",
+    state_key=_SONIC_FREQUENCY,
+    options=tuple(lp_control.SONIC_FREQUENCIES),
+    select_fn=_select_sonic_frequency,
+)
