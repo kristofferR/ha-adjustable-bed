@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.beds.richmat_classic.tss_remote import (
     TssReceiveState,
     TssRemoteController,
 )
+from custom_components.adjustable_bed.card import CardSection
 from custom_components.adjustable_bed.profiles import tss_remote as app
 from custom_components.adjustable_bed.setup_questions import setup_profile
 
@@ -594,6 +595,17 @@ def test_every_layout_offers_each_movement_it_sends():
             plan = ctrl._plan(button, "FRAMED", long=False)
             if plan is not None and plan.held and not button.hold_affected:
                 assert f"tss_{button.node}" in holds, (layout, button.node)
+
+
+def test_one_shot_motor_binding_is_an_action_tile_not_a_motor_row():
+    # BERM's node 15 is the light on FRAMED but a one-shot 36 on Nordic UART.
+    ctrl, _ = controller("BERM", "RAW")
+    spec = next(s for s in ctrl.controller_button_specs if s.key == "tss_15_raw")
+    assert spec.name == "Head and foot up" and spec.hold is None
+    assert spec.card.section is CardSection.UTILITY
+    held, _ = controller("MMRM", "RAW")
+    row = next(s for s in held.controller_button_specs if s.key == "tss_6")
+    assert row.hold is not None and row.card.section is CardSection.MOTORS
 
 
 async def test_u3rm_selected_motor_follows_its_select(clock):

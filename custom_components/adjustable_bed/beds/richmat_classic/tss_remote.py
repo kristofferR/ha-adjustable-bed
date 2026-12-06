@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from bleak.backends.characteristic import BleakGATTCharacteristic
 
 from ...alarm import AlarmCapability
-from ...card import CARD_MASSAGE, CARD_UTILITY
+from ...card import CARD_MASSAGE, CARD_UTILITY, CardSection
 from ...codec.richmat import is_valid
 from ...command_scheduler import Delivery, delivered, note_frame_skipped
 from ...const import SIDE_LEFT, SIDE_RIGHT
@@ -147,6 +147,16 @@ class TssRemoteController(DreamlabController):
 
     def _action_name(self, button: Control, *, long: bool, raw: bool) -> str:
         return name(button, self.layout, long=long, raw=raw)
+
+    def _button_spec(
+        self, button: Control, *, long: bool, raw: bool
+    ) -> ControllerButtonSpec | None:
+        spec = super()._button_spec(button, long=long, raw=raw)
+        # A one-shot binding with a motor name (ACRM's Legs up, BERM's Nordic
+        # node 15) is an action tile: a card motor row would repeat it while held.
+        if spec is not None and spec.hold is None and spec.card.section is CardSection.MOTORS:
+            return replace(spec, card=CARD_UTILITY)
+        return spec
 
     def _selection_after(self, button: Control) -> None:
         if button.tag in ("53", "54", "55"):
