@@ -180,6 +180,18 @@ def test_name_rejects_empty_or_unsafe_payload_overflow(name):
         name_frame(name)
 
 
+@pytest.mark.parametrize("app", APPS)
+async def test_rename_trace_keeps_the_typed_name_out(app):
+    ctrl, coord = await ready(app)
+    if not ctrl.supports_device_rename:
+        return
+    await ctrl.rename_device("PrivateBed")
+    assert packets(coord) == [name_frame("PrivateBed")]
+    payload = coord.record_command_trace.call_args.kwargs["payload"]
+    assert payload == {"redacted": True, "length": 18, "command": "rename"}
+
+
+
 @pytest.mark.parametrize("app", [a for a in APPS if a != "serta_mp_remote"])
 def test_alarm_exact_weekday_wake_fields_and_disabled_rows(app):
     spec = app_profile(app).alarm
