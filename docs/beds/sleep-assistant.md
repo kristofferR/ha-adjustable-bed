@@ -848,10 +848,11 @@ ATT delivery and any initialization requirements still need hardware validation.
 Home Assistant connects through its own Bluetooth stack and leaves the
 receiver's authorization requirements in place.
 
-ErgoGuest connects only to the receiver whose Bluetooth name equals the bed ID
-from the hotel account, so that name is the bed ID. Home Assistant uses the
-name the receiver advertises, or the name saved when it was picked from the
-discovered devices during setup.
+ErgoGuest searches for the bed ID from the hotel account as a Bluetooth name
+and keeps scanning until a receiver's name equals it, so the bed ID is the
+receiver's own name. Home Assistant takes it from the name the selected
+receiver advertises, or the name saved when it was picked from the discovered
+devices during setup.
 When the name ends in eight decimal digits, every connection sends the app's
 identity frame built from them (the identity row under Commands). The frame is
 uppercase ASCII: `7D0E00`, the four digit pairs in reverse order as two hex

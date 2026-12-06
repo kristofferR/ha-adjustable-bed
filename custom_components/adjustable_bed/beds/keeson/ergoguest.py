@@ -16,6 +16,7 @@ from ...card import CARD_MASSAGE_TIMER
 from ...codec import sleep_assistant as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...const import CONF_BLE_DEVICE_NAME
+from ...detection import is_mac_like_name
 from ...errors import BedGattAccessDeniedError, BedNotConnectedError, invalid
 from ...execution import STREAM_HOLD, ExecutionCapabilities
 from ...profiles import ergoguest as app
@@ -136,11 +137,12 @@ class ErgoGuestController(BedController):
             _LOGGER.debug("ErgoGuest feedback channel unavailable", exc_info=True)
             # The app sends its identity only after a successful subscription.
             return
-        # The app's bed ID is the exact Bluetooth name of the receiver it connects to.
-        frame = app.identity(
-            self._coordinator.observed_ble_device_name
-            or self._coordinator.entry.data.get(CONF_BLE_DEVICE_NAME)
-        )
+        # The app's bed ID is the receiver's Bluetooth name. An address-like name is
+        # none, so the raw name saved at setup applies.
+        name = self._coordinator.observed_ble_device_name
+        if is_mac_like_name(name):
+            name = self._coordinator.entry.data.get(CONF_BLE_DEVICE_NAME)
+        frame = app.identity(name)
         link, generation, token = self._session()
         if frame is None or token is None:
             return
@@ -148,7 +150,7 @@ class ErgoGuestController(BedController):
         await asyncio.sleep(app.IDENTITY_DELAY_MS / 1000)
         try:
             await self._send(link, generation, frame, asyncio.Event(), token=token, cleanup=True)
-        except (BleakError, TimeoutError):
+        except (BleakError, OSError):
             # The app only logs a failed identity write and keeps the connection.
             _LOGGER.debug("ErgoGuest identity write failed", exc_info=True)
 

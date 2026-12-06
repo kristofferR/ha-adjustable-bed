@@ -41,9 +41,9 @@ def frame(action: str) -> bytes:
 def identity(name: str | None) -> bytes | None:
     """Return the identity frame for a receiver whose Bluetooth name is its bed ID.
 
-    The app scans for its bed ID as an exact Bluetooth name and sends the ID's
-    last eight characters, which must be decimal digits. Any other name never
-    reaches the frame in the app, so it gets none here either.
+    The app scans until a receiver's Bluetooth name equals its bed ID and sends
+    the ID's last eight characters, which must be decimal digits. It cannot
+    build the frame from any other name, so none gets one here either.
     """
     try:
         return serial_identity((name or "")[-8:])

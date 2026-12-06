@@ -156,9 +156,10 @@ async def bed(
         ("KSBT012345678", None, b"7D0E004E38220CAB54C1"),
         (None, "KSBT012345678", b"7D0E004E38220CAB54C1"),
         ("Test Bed", "KSBT012345678", None),
+        ("AA-BB-CC-DD-01-42", "KSBT012345678", b"7D0E004E38220CAB54C1"),
         ("KSBT01234567X", None, None),
     ],
-    ids=["advertised", "stored", "advertised-first", "not-a-bed-id"],
+    ids=["advertised", "stored", "advertised-first", "address-like", "not-a-bed-id"],
 )
 async def test_identity_follows_subscription_on_every_connection(
     hass,
@@ -214,8 +215,10 @@ async def test_identity_needs_a_subscription(
     mock_bleak_client.write_gatt_char.assert_not_awaited()
 
 
+@pytest.mark.parametrize("error", [BleakError("write rejected"), OSError("backend failed")])
 async def test_failed_identity_write_keeps_the_connection(
     hass,
+    error,
     monkeypatch,
     mock_coordinator_connected,
     mock_bleak_client,
@@ -224,7 +227,7 @@ async def test_failed_identity_write_keeps_the_connection(
 ):
     monkeypatch.setattr(app, "IDENTITY_DELAY_MS", 0)
     mock_async_ble_device_from_address.return_value.name = "KSBT012345678"
-    mock_bleak_client.write_gatt_char.side_effect = BleakError("write rejected")
+    mock_bleak_client.write_gatt_char.side_effect = error
     coordinator, client = await _setup(hass, mock_bleak_client)
     assert coordinator.is_connected
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
