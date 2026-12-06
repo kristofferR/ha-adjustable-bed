@@ -5793,6 +5793,12 @@
       "kingkoil_head_b_up": {
         "name": "Head B up"
       },
+      "lp_control_second_head_up": {
+        "name": "Second head up"
+      },
+      "lp_control_second_head_down": {
+        "name": "Second head down"
+      },
       "kingkoil_head_b_down": {
         "name": "Head B down"
       },
