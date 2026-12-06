@@ -339,19 +339,22 @@ class LeggettGen2Controller(BedController):
             self.sent_state(
                 LIGHT_LEVEL(level),
                 UNDER_BED_LIGHTS_RGB(rgb_color),
-                UNDER_BED_LIGHTS_ON(any(rgb_color)),
+                UNDER_BED_LIGHTS_ON(True),
             ),
-            self._showing(rgb_color, level),
+            # The light shows this as on, as the light entity does, whatever the colour.
+            self._showing(rgb_color, level, on=True),
         ):
             await self.write_command(LeggettGen2Commands.rgb_set(*rgb_color, level))
 
-    def _showing(self, rgb: tuple[int, int, int], alpha: int) -> AbstractContextManager[None]:
+    def _showing(
+        self, rgb: tuple[int, int, int], alpha: int, *, on: bool
+    ) -> AbstractContextManager[None]:
         """Remember the colour once its frame went out; one cut off is forgotten."""
 
         def show(delivery: Delivery) -> None:
             if delivery is Delivery.SENT:
                 self._light_rgb, self._light_alpha, self._shown_alpha = rgb, alpha, alpha
-                self._light_on = any(rgb)
+                self._light_on = on
             elif delivery is Delivery.PARTIAL:
                 self._shown_alpha = None
 
@@ -614,7 +617,7 @@ class LeggettGen2Controller(BedController):
         if not all(0 <= v <= 255 for v in (r, g, b)):
             raise ValueError(f"RGB values must be 0-255, got {rgb_color}")
         alpha = self._light_alpha or 0xFF
-        with self._showing(rgb_color, alpha):
+        with self._showing(rgb_color, alpha, on=any(rgb_color)):
             await self.write_command(LeggettGen2Commands.rgb_set(r, g, b, alpha))
 
     # ---- Live light state from 45e25103 STATE notifications -----------------

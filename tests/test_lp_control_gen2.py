@@ -269,3 +269,17 @@ async def test_massage_off_cut_off_after_the_head_shows_only_the_head_off(
     await coordinator.async_execute_controller_command(lambda c: c.massage_off())
     assert coordinator.controller_state.get(head) == 0
     assert coordinator.controller_state.get(foot) == 2
+
+
+async def test_black_with_brightness_stays_on_so_off_still_toggles(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    await _setup(hass, 5)
+    light = _entity_id(hass, "light", "under_bed_lights")
+    await _call(
+        hass, mock_bleak_client, "light", "turn_on",
+        {"entity_id": light, "rgb_color": (0, 0, 0), "brightness": 128},
+    )
+    assert await _call(hass, mock_bleak_client, "light", "turn_off", {"entity_id": light}) == [
+        b"UBL TOGGLE"
+    ]
