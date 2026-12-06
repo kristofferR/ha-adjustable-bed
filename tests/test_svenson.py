@@ -1233,7 +1233,10 @@ async def test_hold_mode_makes_the_apps_toggled_recalls_held(layout):
     with virtual_clock() as clock:
         await controller.async_on_connect(session)
         frames()
-        assert controller.standard_button_hold_spec("preset_flat") is None
+        # Hold controls stay published in both modes; Press and release holds send a tap.
+        assert controller.standard_button_hold_spec("preset_flat").control == "flat"
+        await controller.hold_control("flat", 460)
+        assert frames() == ["6e010031a0", "6e01006edd"]
         await gesture.select_fn(controller, "hold")
         assert frames() == ["6e01002291", "6e01006edd"]
         assert controller.persisted_app_state == {"gesture": "hold"}
@@ -1247,6 +1250,13 @@ async def test_hold_mode_makes_the_apps_toggled_recalls_held(layout):
         assert clock.now - start == pytest.approx(0.15)
         await gesture.select_fn(controller, "release")
         assert frames() == ["6e01002190", "6e01006edd"]
-        assert "flat" not in controller.held_control_options
         await controller.preset_flat()
         assert frames() == ["6e010031a0", "6e01006edd"]
+        controller.on_disconnect()
+        assert controller._coordinator.controller_state.get("svenson_preset_gesture") == "release"
+
+
+async def test_restored_preset_gesture_is_published_before_connecting():
+    controller, _ = controller_for(client_for(route(0)), layout="BRRM", name="BRRM")
+    controller.restore_persisted_app_state({"gesture": "hold"})
+    assert controller._coordinator.controller_state.get("svenson_preset_gesture") == "hold"

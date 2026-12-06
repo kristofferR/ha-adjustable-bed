@@ -134,6 +134,9 @@ class SvenSonController(FixedRichmatAppController):
             raise ValueError("Invalid saved preset gesture")
         self._mode = mode
         self._preset_gesture = str(gesture)
+        if self.panel.hold_mode_recalls:
+            # The app-local choice governs recalls before and between connections.
+            self.forward_controller_state_updates(_PRESET_GESTURE(self._preset_gesture))
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self.on_disconnect()
@@ -193,8 +196,6 @@ class SvenSonController(FixedRichmatAppController):
         self._lamp_on = None
         if self.panel.modes > 1:
             self.forward_controller_state_update(_REMOTE_MODE, None)
-        if self.panel.hold_mode_recalls:
-            self.forward_controller_state_updates(_PRESET_GESTURE(None))
         if self.supports_synchro:
             self.forward_controller_state_update(SYNCHRO_MODE, None)
 
@@ -499,7 +500,11 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def _held_presets(self) -> dict[str, int]:
-        """Held recalls by their hold control, named like the standard preset buttons."""
+        """Recalls a hold can run, by hold control, named like the standard preset buttons.
+
+        A Press and hold recall stays listed in Press and release mode, so published hold
+        controls never change with the choice; holding it there sends the app's tap.
+        """
         presets = {
             "flat": (self.panel.flat, None),
             "zero_g": self.panel.zero_g,
@@ -511,7 +516,9 @@ class SvenSonController(FixedRichmatAppController):
         return {
             control: pair[0]
             for control, pair in presets.items()
-            if pair is not None and pair[0] is not None and self._held_recall(pair[0])
+            if pair is not None
+            and pair[0] is not None
+            and (pair[0] in self.panel.held_recall or pair[0] in self.panel.hold_mode_recalls)
         }
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
@@ -585,7 +592,9 @@ class SvenSonController(FixedRichmatAppController):
         if control == _COMBINED_RAISE:
             code = self.panel.combined_raise
         elif control in self._held_presets:
-            code = self._held_presets[control]
+            if not self._held_recall(code := self._held_presets[control]):
+                await self._tap(code)
+                return
         else:
             code = self._extra_codes.get(control)
             if code is not None and self._extras[code].gesture != "hold":
