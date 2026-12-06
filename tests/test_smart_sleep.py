@@ -795,3 +795,26 @@ def test_preset_saves_are_confirmed_save_buttons():
     saves = [s for s in controller("p2").controller_button_specs if "_save_" in s.key]
     assert saves
     assert all(s.requires_confirmation and s.card == CARD_PRESET_SAVE for s in saves)
+
+
+@pytest.mark.parametrize(("fmt", "model", "offered"), [("p1", 67, True), ("p1", 3, False), ("p2", 80, False)])
+async def test_set_alarm_reaches_model_67_flexible_wake(hass, fmt, model, offered):
+    """The app's flexible-wake toggle is the shared action's gentle_wake on model 67 only."""
+    from tests.alarm_helpers import call_set_alarm
+
+    ctrl = controller(fmt, model) if fmt == "p1" else controller(fmt)
+    assert ctrl.alarm_capability.gentle_wake is offered
+    if not offered:
+        return
+    written = []
+
+    async def configure(**kwargs):
+        written.append(ctrl.alarm_frame(**kwargs, now=datetime(2026, 11, 12, 12)))
+
+    ctrl.configure_clock_alarm = configure
+    await call_set_alarm(
+        hass,
+        ctrl,
+        {"enabled": True, "time": "06:30:00", "wake_action": "flat", "gentle_wake": True},
+    )
+    assert written[0][-1] == 1

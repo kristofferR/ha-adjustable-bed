@@ -2492,7 +2492,11 @@ Three-slot alarms recall M1/M2/M3 with `2e`/`2f`/`30`.
 #### Timing
 
 See [Catalog app timing](#catalog-app-timing). KEEP intervals are per control, in
-the catalog.
+the catalog. A KEEP button outside the motor pairs, such as the VER1 Flat of
+CERM and ELRM (3000 ms in Revive, Best Mattress and HARMONY, 120 ms in Blvd
+Home and Idealbed) or Blvd Home LPRM's Back Foot Both up (100 ms), repeats at
+its interval for the configured pulse count, then sends STOP 120 ms later, as a
+held motor does.
 
 After a VER1 angle target, or a preset, memory recall or Flat sent as one frame,
 the command stays open while the bed moves, so the link is kept in every
@@ -13766,6 +13770,12 @@ Save buttons ask for confirmation. V1 additionally offers a confirmed
 **Run bed positioning sequence** button that sends Flat, Head up and Foot up
 in order. Stop cancels the sequence.
 
+T2 and T3 show three picture-only keys whose bed effect the app does not
+name. **Head section** and **Foot section** are the bed pictures between each
+row's arrows, and **Flashlight** is the flashlight key. Each sends one function
+event; their physical effect is unverified, so they start disabled. Enable them
+on the device page to use them.
+
 #### Timing
 
 The bed receives one ASCII character per Nordic UART write. The discovered
@@ -16001,6 +16011,9 @@ Exact name gates: `T2*`. Schedules (screen, initial/period ms): T2: 0/300.
 | `h26_mfinc` | Foot up | T2 | `6D` | tick: `4C` | none | `6E` | none |
 | `h26_mode` | Bed light | T2 | `6D` | tick: `48` | none | `6E` | none |
 | `h26_mfdec` | Foot down | T2 | `6D` | tick: `4E` | none | `6E` | none |
+| `h26_tiltup` | Head section | T2 | `6D` | tick: `3F` | none | `6E` | none |
+| `h26_mhinc` | Foot section | T2 | `6D` | tick: `3C` | none | `6E` | none |
+| `h26_moff` | Flashlight | T2 | `6D` | tick: `5F` | none | `6E` | none |
 
 ###### T3
 
@@ -16016,6 +16029,9 @@ Exact name gates: `T3*`. Schedules (screen, initial/period ms): T3: 0/300.
 | `h26_mfinc` | Foot up | T3 | `6D` | tick: `4C` | none | `6E` | none |
 | `h26_mode` | Bed light | T3 | `6D` | tick: `48` | none | `6E` | none |
 | `h26_mfdec` | Foot down | T3 | `6D` | tick: `4E` | none | `6E` | none |
+| `h26_tiltup` | Head section | T3 | `6D` | tick: `3F` | none | `6E` | none |
+| `h26_mhinc` | Foot section | T3 | `6D` | tick: `3C` | none | `6E` | none |
+| `h26_moff` | Flashlight | T3 | `6D` | tick: `5F` | none | `6E` | none |
 
 ###### T4
 

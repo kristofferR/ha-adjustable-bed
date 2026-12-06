@@ -757,6 +757,8 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
                 if name in (app.LEGACY_ALARM_ACTIONS if self.profile.key == "p1" else _P2_WAKE)
             ),
             weekdays=self.profile.key == "p2",
+            # The app's flexible-wake toggle exists only on legacy model 67.
+            gentle_wake=self.profile.key == "p1" and self.model == 67,
             cancel_running=True,
             resource=None,
         )
@@ -771,6 +773,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
             hour=alarm.hour,
             minute=alarm.minute,
             preset=self._alarm_preset(alarm.wake_action),
+            flexible=alarm.gentle_wake,
             now=alarm.reference_time,
         )
 
@@ -781,6 +784,7 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
             hour=alarm.hour,
             minute=alarm.minute,
             preset=self._alarm_preset(alarm.wake_action),
+            flexible=alarm.gentle_wake,
         )
 
     def alarm_frame(

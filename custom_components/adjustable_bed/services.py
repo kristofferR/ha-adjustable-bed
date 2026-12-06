@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import importlib
 import logging
 import math
 from collections.abc import (
@@ -83,6 +84,8 @@ from .const import (
     BED_TYPE_EASY_REST,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_HARLEQUIN,
+    BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HUGEL,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
@@ -2315,6 +2318,15 @@ async def handle_name_memory(call: ServiceCall) -> None:
     )
 
 
+# DewertOkin apps whose settings page renames the receiver on a separate connection.
+_SETTINGS_PAGE_RENAME: Final = frozenset({
+    BED_TYPE_DEWERT_SMART_REMOTE,
+    BED_TYPE_HASTENS,
+    BED_TYPE_HILDING_ANDERS,
+    BED_TYPE_OKIN_REMOTE_BTS,
+})
+
+
 async def handle_rename(call: ServiceCall) -> None:
     """Write a new Bluetooth name to every targeted controller that supports it."""
     # The other family action modules load with the services, this one does not.
@@ -2329,24 +2341,26 @@ async def handle_rename(call: ServiceCall) -> None:
         {
             BED_TYPE_DUNLOPILLO_OFFLINE: "dunlopillo",
             BED_TYPE_FURNIMOVE: "furnimove",
-            BED_TYPE_OKIN_REMOTE_BTS: "okin_remote_bts",
             BED_TYPE_VMATBASIC: "vmatbasic",
+            **{bed_type: bed_type for bed_type in _SETTINGS_PAGE_RENAME},
         },
         SERVICE_RENAME,
     )
     if route in ("dunlopillo", "furnimove"):
         await _rename_furnimove(call, targets, name, dunlopillo=route == "dunlopillo")
         return
-    if route == "okin_remote_bts":
+    if route in _SETTINGS_PAGE_RENAME:
         from .coordinator import AdjustableBedCoordinator
 
         physical = [target for parent, side in targets for target in _command_targets(parent, side)]
         if len(physical) != 1 or not isinstance(physical[0], AdjustableBedCoordinator):
             raise invalid("one_bed_only")
-        await async_import_modules(call.hass, "beds.okin_remote_bts")
-        from .beds.okin_remote_bts import async_rename_receiver
-
-        await async_rename_receiver(physical[0], name)
+        # Each app renames on its own settings connection, not the command link.
+        module = f"beds.{route}"
+        await async_import_modules(call.hass, "beds.okin_remote_bts", module)
+        await importlib.import_module(f".{module}", __package__).async_rename_receiver(
+            physical[0], name
+        )
         return
     if route == "vmatbasic":
         await async_import_modules(call.hass, "beds.vmatbasic.controller")

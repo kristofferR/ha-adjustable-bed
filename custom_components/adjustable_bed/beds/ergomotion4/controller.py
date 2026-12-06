@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from dataclasses import replace
 from time import monotonic
 from typing import TYPE_CHECKING, Final, TypedDict, cast
 
-from ...card import CARD_MASSAGE_TIMER
+from ...card import CARD_MASSAGE_TIMER, CardRole, motor_card
 from ...codec import keeson as codec
 from ...controller_state import StateKey, StateUpdate
 from ...profiles.keeson import ergomotion_4_profile
@@ -50,6 +51,41 @@ RX_UUIDS = frozenset(
         "6e400003-b5a3-f393-e0a9-38534c454550",
     )
 )
+# Controls the app names by icon or terse button text the shared description
+# cannot read, by action key or label, as (name, kind). The bits each sends
+# stay the app's.
+_CONTROLS: Final[dict[str, tuple[str, Kind | None]]] = {
+    "Head up simple": ("Head up", Kind.MOTOR),
+    "Head down simple": ("Head down", Kind.MOTOR),
+    "Foot up simple": ("Foot up", Kind.MOTOR),
+    "Foot down simple": ("Foot down", Kind.MOTOR),
+    "Foot up double": ("Foot up", Kind.MOTOR),
+    "Foot down double": ("Foot down", Kind.MOTOR),
+    # The head beside a waist motor.
+    "Waist head up": ("Head up", Kind.MOTOR),
+    "Waist head down": ("Head down", Kind.MOTOR),
+    # A dual-head bed's two heads; the app does not say which side is which.
+    "Head up side1": ("Head up", Kind.MOTOR),
+    "Head down side1": ("Head down", Kind.MOTOR),
+    "Head up side2": ("Head 2 up", Kind.MOTOR),
+    "Head down side2": ("Head 2 down", Kind.MOTOR),
+    "Head foot up": ("Head and foot up", Kind.MOTOR),
+    "Head foot down": ("Head and foot down", Kind.MOTOR),
+    "Flat simple": ("Flat", Kind.PRESET),
+    "Flat double": ("Flat", Kind.PRESET),
+    "Zero G double": ("Zero G", Kind.PRESET),
+    "Memory": ("Memory", Kind.PRESET),
+    # M8's M recalls the same key as Memory; M4's sends a key of unknown meaning.
+    "c339": ("Memory", Kind.PRESET),
+    "Level": ("Massage level", Kind.MASSAGE),
+    "Timer": ("Massage timer", None),
+    "Brightness high": ("Brightness high", Kind.LIGHT),
+    "Brightness medium": ("Brightness medium", Kind.LIGHT),
+    "Brightness low": ("Brightness low", Kind.LIGHT),
+}
+# The second head has no shared motor row of its own.
+_SECOND_HEAD: Final = {"Head 2 up": CardRole.UP, "Head 2 down": CardRole.DOWN}
+
 # This subscribed suffix never reaches the app's broadcast receiver.
 SILENT_RX = "6e400003-b5a3-f393-e0a9-38534c454550"
 P2_KEYS = frozenset(
@@ -292,14 +328,24 @@ class Ergomotion4Controller(AppController):
 
             return run
 
-        specs = [
-            catalog_button(
+        def button(a: Action) -> ControllerButtonSpec | None:
+            # The Light binary sensor shows the state this button toggles.
+            name, kind = _CONTROLS.get(
+                a.key, _CONTROLS.get(a.name, ("Toggle light" if a.name == "Light" else a.name, None))
+            )
+            spec = catalog_button(
                 a.key,
-                # The Light binary sensor shows the state this button toggles.
-                "Toggle light" if a.name == "Light" else a.name,
+                name,
                 press(a.key),
+                kind=kind,
                 hold=ControllerHoldSpec(a.key, 0, 0) if a.held else None,
             )
+            if spec is not None and (role := _SECOND_HEAD.get(name)) is not None:
+                spec = replace(spec, card=motor_card("head_2", role))
+            return spec
+
+        specs = [
+            button(a)
             for a in self._actions()
             # Where the light reports its state, the light entity switches it.
             if not (self.supports_light_state_feedback and a is self._light_action())

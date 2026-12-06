@@ -21,3 +21,8 @@ PRESETS: Final = {
 MEMORY: Final = {1: 0x21000004, 2: 0x21000006}
 SAVE_MEMORY: Final = {1: 0x21000013, 2: 0x21000016}
 SAVE_ZERO_G: Final = 0x21000011
+# SmartSleep schedules the bed's return for the phone's time plus 40 minutes,
+# then recalls Zero gravity 300 ms later.
+SMART_SLEEP_MINUTES: Final = 40
+SMART_SLEEP_OPTIONS: Final = (0, 0, 0, 2)
+SMART_SLEEP_RECALL_S: Final = 0.3

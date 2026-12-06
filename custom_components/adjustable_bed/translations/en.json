@@ -3585,6 +3585,12 @@
       "calma_reset_memory": {
         "name": "Reset saved positions"
       },
+      "sleepstar_reset_memory": {
+        "name": "Reset saved positions"
+      },
+      "sleepstar_massage_mode": {
+        "name": "Switch to massage"
+      },
       "sleeptime_release": {
         "name": "Release held control"
       },
@@ -11147,6 +11153,14 @@
           "off": "Off"
         }
       },
+      "sleepstar_massage_frequency": {
+        "name": "Massage frequency",
+        "state": {
+          "30": "30 Hz",
+          "40": "40 Hz",
+          "50": "50 Hz"
+        }
+      },
       "sleeptracker_wave_frequency": {
         "name": "Relaxation frequency",
         "state": {
@@ -18537,6 +18551,9 @@
     },
     "okin_gateway_name": {
       "message": "Enter a Bluetooth name of 1 to {limit} UTF-16 code units. Most characters use one, and supplementary characters such as most emoji use two."
+    },
+    "hilding_anders_name": {
+      "message": "Enter a Bluetooth name of 1 to {limit} UTF-16 units. Most characters use one unit; some emoji, such as 😀, use two."
     },
     "secret_motionbed_selection": {
       "message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."

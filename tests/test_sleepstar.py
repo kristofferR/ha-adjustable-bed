@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.exceptions import ServiceValidationError
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.sleepstar import (
     SleepStarCommands,
@@ -27,12 +30,22 @@ from custom_components.adjustable_bed.beds.sleepstar import (
     wrap_control_box,
     wrap_environment,
 )
+from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import okin_5a as star
 from custom_components.adjustable_bed.const import (
     BED_TYPE_SLEEPSTAR,
+    CONF_BED_TYPE,
+    CONF_CONNECTION_MODE,
+    CONF_DISABLE_ANGLE_SENSING,
+    DOMAIN,
     NORDIC_UART_READ_CHAR_UUID,
+    NORDIC_UART_SERVICE_UUID,
+    NORDIC_UART_WRITE_CHAR_UUID,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
+from scripts.wire_snapshot import FakeClock, FakeServices, virtual_time
 from tests.state_helpers import published
 
 
@@ -418,3 +431,146 @@ def test_control_box_wrapper_rejects_oversized_payload() -> None:
     """The one-byte wrapper length cannot encode payloads larger than 255 bytes."""
     with pytest.raises(ValueError, match="too long"):
         wrap_control_box(bytes(256))
+
+
+async def _runtime(hass) -> AdjustableBedCoordinator:
+    """A loaded SLEEPSTAR coordinator whose session is already initialized."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="SLEEPSTAR",
+        data={
+            "address": "AA:BB:CC:DD:EE:47",
+            "name": "SLEEPSTAR",
+            CONF_BED_TYPE: BED_TYPE_SLEEPSTAR,
+            CONF_CONNECTION_MODE: "idle",
+            # Without this the coordinator reads the motors after each command.
+            CONF_DISABLE_ANGLE_SENSING: True,
+        },
+    )
+    entry.add_to_hass(hass)
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    layout = {
+        "services": {
+            NORDIC_UART_SERVICE_UUID: [NORDIC_UART_WRITE_CHAR_UUID, NORDIC_UART_READ_CHAR_UUID]
+        }
+    }
+    coordinator._client = SimpleNamespace(
+        is_connected=True,
+        services=FakeServices(layout),
+        write_gatt_char=AsyncMock(),
+        disconnect=AsyncMock(),
+        start_notify=AsyncMock(),
+        stop_notify=AsyncMock(),
+    )
+    controller = await create_controller(
+        coordinator, BED_TYPE_SLEEPSTAR, None, coordinator.client
+    )
+    assert isinstance(controller, SleepStarController)
+    controller._session_initialized = controller._notify_started = True
+    coordinator._controller = controller
+    coordinator.async_ensure_connected = AsyncMock(return_value=True)
+    coordinator._async_refresh_controller_auth = AsyncMock()
+    return coordinator
+
+
+def _frames(coordinator: AdjustableBedCoordinator) -> list[str]:
+    calls = coordinator.client.write_gatt_char.await_args_list
+    return [call.args[1].hex().upper() for call in calls]
+
+
+STOP_HEX = "AA00000902075A010310300FA5"
+
+
+@pytest.mark.parametrize(
+    ("key", "option", "frame"),
+    [
+        # The light page's third and last swatches (orange, purple).
+        ("sleepstar_light_color", "3", "AA00000902085AE00401030000A5"),
+        ("sleepstar_light_color", "7", "AA00000902085AE00401070000A5"),
+        # The sonic massage frequency slider's 30, 40 and 50 Hz stops.
+        ("sleepstar_massage_frequency", "30", "AA00000902085AE00409050000A5"),
+        ("sleepstar_massage_frequency", "40", "AA00000902085AE00409090000A5"),
+        ("sleepstar_massage_frequency", "50", "AA00000902085AE004090D0000A5"),
+    ],
+)
+async def test_selects_send_the_app_frame_twice_then_stop(hass, key, option, frame) -> None:
+    """The light color and massage frequency selects write the app's sequence."""
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_select_specs if s.key == key)
+    select = AdjustableBedControllerSelect(coordinator, spec)
+    select.hass, select.async_write_ha_state = hass, MagicMock()
+    with virtual_time(FakeClock()):
+        await select.async_select_option(option)
+    assert _frames(coordinator) == [frame, frame, STOP_HEX]
+    assert select.current_option == option
+
+
+async def test_light_color_shows_what_reached_the_bed(hass) -> None:
+    """A color whose frames went out still shows when the closing STOP fails."""
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_select_specs if s.key == "sleepstar_light_color")
+    select = AdjustableBedControllerSelect(coordinator, spec)
+    select.hass, select.async_write_ha_state = hass, MagicMock()
+
+    async def stop_fails(_char, frame, **_kwargs) -> None:
+        if frame.hex().upper() == STOP_HEX:
+            raise RuntimeError("link lost")
+
+    with virtual_time(FakeClock()):
+        await select.async_select_option("3")
+        coordinator.client.write_gatt_char.side_effect = stop_fails
+        with pytest.raises(RuntimeError):
+            await select.async_select_option("7")
+    assert select.current_option == "7"
+
+
+def _button(coordinator: AdjustableBedCoordinator, key: str, hass) -> ControllerActionButton:
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_button_specs if s.key == key)
+    button = ControllerActionButton(coordinator, spec)
+    button.hass = hass
+    return button
+
+
+@pytest.mark.parametrize(
+    ("key", "frame"),
+    [
+        ("sleepstar_save_tv", "AA00000902075A0103103092A5"),
+        ("sleepstar_save_zero_g", "AA00000902075A0103103090A5"),
+        ("sleepstar_save_lounge", "AA00000902075A0103103091A5"),
+    ],
+)
+async def test_preset_saves_repeat_like_the_memory_store(hass, key, frame) -> None:
+    """Flat held with TV, ZG or Reading in the app saves that preset, 55 writes."""
+    coordinator = await _runtime(hass)
+    button = _button(coordinator, key, hass)
+    with virtual_time(FakeClock()):
+        await button.async_press_confirmed(True)
+    assert _frames(coordinator) == [frame] * 55
+
+
+async def test_reset_saved_positions_needs_confirmation(hass) -> None:
+    """Reading held with ZG in the app resets saved positions; HA asks first."""
+    coordinator = await _runtime(hass)
+    button = _button(coordinator, "sleepstar_reset_memory", hass)
+    with pytest.raises(ServiceValidationError):
+        await button.async_press()
+    assert _frames(coordinator) == []
+    with virtual_time(FakeClock()):
+        await button.async_press_confirmed(True)
+    assert _frames(coordinator) == ["AA00000902075A0103103096A5"] * 55
+
+
+async def test_switch_to_massage_selects_the_normal_sonic_type(hass) -> None:
+    """The massage page's change-mode button leaves acoustic playback."""
+    coordinator = await _runtime(hass)
+    button = _button(coordinator, "sleepstar_massage_mode", hass)
+    with virtual_time(FakeClock()):
+        await button.async_press()
+    normal = "AA00000902075A0103104012A5"
+    assert _frames(coordinator) == [normal, normal, STOP_HEX]

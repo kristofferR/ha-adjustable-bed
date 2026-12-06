@@ -715,3 +715,16 @@ async def build_controller(ctx: BuildContext) -> DewertSmartRemoteController:
         lamp=ctx.data.get(CONF_HAS_LAMP, True),
         under_bed_light=ctx.data.get(CONF_HAS_LIGHT, True) if CONF_HAS_LAMP in ctx.data else True,
     )
+
+
+async def async_rename_receiver(coordinator: AdjustableBedCoordinator, name: str) -> None:
+    """Rename the confirmed receiver through the app's shared settings page."""
+    if not app.confirmed_receiver(
+        coordinator.address, coordinator.entry.data.get(CONF_DEWERT_SMART_REMOTE_RECEIVER),
+    ):
+        raise BedNotConnectedError(RECEIVER_ERROR)
+    from .okin_remote_bts import async_rename_settings, settings_page_name
+
+    await async_rename_settings(
+        coordinator, name, settings_page_name(name), receiver_error=RECEIVER_ERROR
+    )

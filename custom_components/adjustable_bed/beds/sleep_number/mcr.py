@@ -27,6 +27,7 @@ from ...const import (
     SLEEP_NUMBER_MCR_TX_CHAR_UUID,
 )
 from ...controller_state import StateKey, StateUpdate, sided
+from ...errors import invalid
 from ...profiles.sleepiq import MCR
 from ...state_keys import (
     FOOTWARMING_HVAC_MODE,
@@ -40,8 +41,10 @@ from ...state_keys import (
 from ..base import BedController
 from ..builder import BuildContext
 from ..cancellation import cancellable, settled
+from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
+    ControllerButtonSpec,
     ControllerSwitchSpec,
     MotorCommandCallable,
     MotorControlSpec,
@@ -290,6 +293,29 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
     def supports_lights(self) -> bool:
         """Only expose lighting reported by foundation system status."""
         return bool(self._foundation_features and self._foundation_features.light)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        """Reset one side's saved foundation preset to its default, after confirmation.
+
+        The app resets a named preset per side (``MFRL`` / ``MFRR``).
+        """
+        specs: list[ControllerButtonSpec] = []
+        for side in self.foundation_preset_sides:
+            for preset in self.foundation_preset_options:
+                spec = catalog_button(
+                    f"sleepiq_reset_{side}_{preset.lower().replace(' ', '_')}",
+                    f"Reset {side} {preset} position",
+                    _confirmation_required,
+                    kind=Kind.EXTRA,
+                    diagnostic=True,
+                    requires_confirmation=True,
+                    enforce_confirmation=True,
+                    confirmed_press_fn=action("preset_reset", {"side": side, "preset": preset}),
+                )
+                if spec is not None:
+                    specs.append(spec)
+        return tuple(specs)
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -587,6 +613,11 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
 
     @property
     def has_dynamic_controller_entities(self) -> bool:
+        return True
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        """A foundation found after setup adds its preset reset buttons."""
         return True
 
     async def set_sleep_number_setting_for_side(self, side: str, value: int) -> None:
@@ -2139,3 +2170,7 @@ async def build_controller(ctx: BuildContext) -> SleepNumberMcrController:
     return SleepNumberMcrController(
         coordinator, client_identifier=identifier, manufacturer_data=ctx.manufacturer_data
     )
+
+
+async def _confirmation_required(_controller: BedController) -> None:
+    raise invalid("button_confirmation_required")

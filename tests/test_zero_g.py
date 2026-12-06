@@ -41,8 +41,7 @@ def test_zero_g_rejects_other_apps_and_wrong_case():
 _UNEXPOSED = {
     "01:h26_mhdec", "02:h26_mhdec", "0B:h26_mhdec", "GV:btn_poweroff",
     "M2:h26_mhdec", "M3:h26_mhdec", "ON:tv_post2", "ON:tv_set",
-    "T2:h26_tiltup", "T2:h26_mhinc", "T2:h26_moff", "T2:h26_mhdec",
-    "T3:h26_tiltup", "T3:h26_mhinc", "T3:h26_moff", "T3:h26_mhdec",
+    "T2:h26_mhdec", "T3:h26_mhdec",
     "T4:h26_mhdec", "TH:tv_set", "TL:iv_post7", "TW:iv_post7", "TZ:iv_post7",
 }
 
@@ -111,6 +110,20 @@ async def test_button_press_sends_one_control_event(clock, code, key, expected):
     await controller.start_notify()
     await controller.action(key, press=True)
     assert frames(coordinator) == expected
+
+
+@pytest.mark.parametrize("code", ["T2", "T3"])
+@pytest.mark.parametrize(
+    ("key", "name", "tick"),
+    [("h26_tiltup", "Head section", "3f"), ("h26_mhinc", "Foot section", "3c"), ("h26_moff", "Flashlight", "5f")],
+)
+async def test_touch_icons_are_buttons_named_after_their_pictures(clock, code, key, name, tick):
+    controller, coordinator = make("zero_g", code)
+    await controller.start_notify()
+    spec = next(s for s in controller.controller_button_specs if s.key == f"richmat_legacy_{key}")
+    assert spec.name == name and spec.hold is None
+    await spec.press_fn(controller)
+    assert frames(coordinator) == ["6d", tick, "6e"]
 
 
 async def test_v1_startup_save_delay_and_confirmation(clock):
