@@ -5277,6 +5277,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         "aireloom_remote", "askona", "ar_connect", "axis", "electrobed", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
     } or (
         scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
+    ) or (
+        scenario.bed_type == "keeson" and scenario.protocol_variant == "purple"
     ):
         # These commands require the state published by their notification handlers.
         from custom_components.adjustable_bed.controller_state import ControllerState
@@ -5854,6 +5856,22 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type in {"mline", "nerum", "berun"}:
             await controller.async_on_connect(None)
             await controller.async_after_connect(None)
+            return
+        if getattr(getattr(controller, "profile", None), "motion_light", False):
+            # Purple Premium Plus answering the firmware query with version 121,
+            # which offers the motion light.
+            client = controller.client
+            original_write = client.write_gatt_char
+
+            async def reply(char: Any, frame: bytes, *args: Any, **kwargs: Any) -> None:
+                await original_write(char, frame, *args, **kwargs)
+                if bytes(frame) == b"\x01\xc0\x00":
+                    controller._on_notification(None, bytearray.fromhex("a50c" + "00" * 9 + "79"))
+
+            client.write_gatt_char = reply
+            await controller.async_on_connect(SimpleNamespace(
+                async_start_notify=lambda: controller.start_notify(lambda *_: None),
+            ))
             return
         await controller.start_notify(lambda *_: None)
         if bed_type == "richmat_sleep_receiver" and controller.app == "thomas":

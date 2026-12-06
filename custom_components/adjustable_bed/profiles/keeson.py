@@ -152,6 +152,8 @@ class KeesonProfile:
     lights_listed: bool = True
     massage: Massage = "step"
     massage_off: int | None = None
+    massage_off_release: bool = True
+    """Whether the massage-off write is followed by the profile's tap release."""
     wave_controls: bool = False
     tilt: bool = True
     lumbar: bool = True
@@ -162,6 +164,9 @@ class KeesonProfile:
     status_timer: bool = False
     held_controls: Mapping[str, tuple[int, bool]] = MappingProxyType({})
     """App controls by name: (word, refreshed while held)."""
+    motion_light: bool = False
+    """Purple Premium Plus motion-detection light, offered once the firmware
+    reply reports at least ``MOTION_LIGHT_MIN_VERSION``."""
 
 
 K = KeesonCommands
@@ -346,7 +351,14 @@ PURPLE_PLUS: Final = replace(
     memory_slots=3,
     memory_save=MemorySave(words=_PURPLE_PLUS_MEMORY, repeats=26, repeat_ms=200, wait_first=True),
     lights_listed=True,
+    notify="ksbt",
+    # The massage page's Stop writes the Sleep Harmony all-zone stop word, alone.
+    massage_off=K.MASSAGE_ALL_STOP,
+    massage_off_release=False,
+    motion_light=True,
 )
+# The app hides the motion light below this firmware version (``A5 0C`` offset 11).
+MOTION_LIGHT_MIN_VERSION: Final = 121
 # Adjustable Lite 1.0.2 (com.keeson.adjustablelite): MI/MII/MIII labels; release only
 # cancels the 300 ms refresh; both remotes poll 00 B0 every 500 ms.
 ADJUSTABLE_LITE: Final = KeesonProfile(

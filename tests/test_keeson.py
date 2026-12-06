@@ -1321,6 +1321,113 @@ class TestPurpleSmartBaseProtocol:
         assert not release_event.is_set()
         assert [call.args for call in sleep.await_args_list] == expected_delays
 
+    async def test_plus_stops_massage_with_the_massage_page_word(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+    ):
+        """Only Plus has the massage page; its Stop writes one frame, no release."""
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        premium = KeesonController(coordinator, variant="purple", device_name="base-i5.123456")
+        plus = KeesonController(coordinator, variant="purple", device_name="KSBT04C123456789")
+        plus.write_command = AsyncMock()
+
+        assert not premium.supports_massage_off_control
+        assert plus.supports_massage_off_control
+        await plus.massage_off()
+
+        assert [call.args[0] for call in plus.write_command.await_args_list] == [
+            bytes.fromhex("04020200000000")
+        ]
+
+    async def test_plus_asks_for_its_firmware_once_notifications_are_on(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Plus subscribes to the Nordic UART notifications, then sends 01 C0 00."""
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        premium = KeesonController(coordinator, variant="purple", device_name="base-i5.123456")
+        plus = KeesonController(coordinator, variant="purple", device_name="KSBT04C123456789")
+        plus.write_command = AsyncMock()
+        mock_bleak_client.start_notify.reset_mock()
+
+        await plus.async_on_connect(SimpleNamespace(async_start_notify=plus.start_notify))
+
+        assert mock_bleak_client.start_notify.await_args.args[0] == (
+            "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        )
+        assert [call.args for call in plus.write_command.await_args_list] == [
+            (bytes.fromhex("01c000"),),
+        ]
+        assert premium.controller_switch_specs == ()
+
+        # The coordinator subscribes even with position reads off, as this entry has.
+        mock_bleak_client.start_notify.reset_mock()
+        coordinator._controller = plus
+        await coordinator.async_start_notify()
+        assert mock_bleak_client.start_notify.await_args.args[0] == (
+            "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        )
+
+    async def test_plus_motion_light_follows_the_app(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """The app offers the motion light from firmware 121 and reads it back."""
+        from custom_components.adjustable_bed.switch import _switch_entities_for
+
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        controller = KeesonController(
+            coordinator, variant=KEESON_VARIANT_PURPLE, device_name="KSBT04C123456789"
+        )
+        coordinator._controller = controller
+        switch = next(
+            entity
+            for entity in _switch_entities_for(hass, coordinator)
+            if entity.translation_key == "automatic_light"
+        )
+        switch.hass = hass
+        switch.async_write_ha_state = MagicMock()
+        version = bytearray(12)
+        version[:2] = b"\xa5\x0c"
+        status = bytearray(16)
+        status[:2] = b"\xa5\x0b"
+        status[14] = 1
+
+        with patch.object(coordinator, "save_app_state"):
+            assert not switch.available
+            version[11] = 120
+            controller._on_notification(MagicMock(), version)
+            assert not switch.available
+            version[11] = 121
+            controller._on_notification(MagicMock(), version)
+            assert switch.available
+            assert switch.is_on is None
+            controller._on_notification(MagicMock(), status)
+            assert switch.is_on
+
+            mock_bleak_client.write_gatt_char.reset_mock()
+            await switch.async_turn_off()
+            await switch.async_turn_on()
+
+        calls = mock_bleak_client.write_gatt_char.await_args_list
+        assert [bytes(call.args[1]) for call in calls] == [
+            bytes.fromhex("010500"),
+            bytes.fromhex("010501"),
+        ]
+        assert {call.args[0] for call in calls} == {KEESON_KSBT_CHAR_UUID}
+        assert switch.is_on
+
     async def test_plus_program_memory_matches_send_memory_sequence(
         self,
         hass: HomeAssistant,

@@ -12,6 +12,7 @@ from homeassistant.components.light import ColorMode
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
+from custom_components.adjustable_bed.beds.keeson import betterliving2 as runtime
 from custom_components.adjustable_bed.beds.keeson import betterliving2_services as actions
 from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.const import DOMAIN
@@ -128,6 +129,47 @@ async def test_real_p1_intensity_number_can_send_its_zero_minimum(hass, zone):
             await number.async_set_native_value(0)
         assert [frame.hex() for frame in writes(client)] == [expected]
         assert number.native_value == 0
+    finally:
+        await child.async_shutdown()
+
+
+async def test_real_p1_massage_timer_cycles_as_the_app_page_does(hass):
+    child, controller, client, _ = await bed(hass)
+    spec = next(
+        spec for spec in controller.controller_button_specs
+        if spec.key == "betterliving2_massage_timer"
+    )
+    button = ControllerActionButton(child, spec)
+    button.hass = hass
+
+    def level(zone, value):
+        return wire.command("P1", wire.P1_MASSAGE_BASES[zone] + value)
+
+    try:
+        assert (spec.translation_key, button._card.attributes["card_section"]) == (
+            "massage_timer_step",
+            "massage",
+        )
+        with ready(child), virtual_clock():
+            await startup(controller)
+            # A tap that reached nothing is tried again rather than skipped.
+            with (
+                patch.object(controller, "set_level", side_effect=RuntimeError),
+                pytest.raises(RuntimeError),
+            ):
+                await button.async_press()
+            assert child.controller_state.get(runtime.TIMER_CYCLE) is None
+            client.write_gatt_char.reset_mock()
+            for _ in range(6):
+                await button.async_press()
+        # The page starts at -1, sends three timer levels, then closes massage.
+        assert writes(client) == [
+            *(wire.command("P1", wire.P1_TIMER_BASE + step) for step in (-1, 0, 1, 2)),
+            *(level(zone, 0) for zone in ("feet", "feet", "head", "head", "wave", "wave")),
+            wire.command("P1", wire.P1_TIMER_BASE),
+        ]
+        # The position outlives this controller, as the app page outlives a reconnect.
+        assert child.controller_state.get(runtime.TIMER_CYCLE) == 1
     finally:
         await child.async_shutdown()
 
