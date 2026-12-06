@@ -552,6 +552,13 @@ class AxisDriveController(SessionController):
     def validate_richmat_classic_request(self, request: Request) -> None:
         if request.operation == "query":
             return
+        if request.operation == "aroma":
+            # The save asks for the accessory itself (_prepare_aroma).
+            try:
+                p.aroma_settings(request.aroma_values)
+            except ValueError as err:
+                raise invalid("axisdrive_control") from err
+            return
         if self._receive.light_capable:
             if (
                 request.operation == "rgb"
@@ -568,6 +575,42 @@ class AxisDriveController(SessionController):
                 return
         raise invalid("axisdrive_control")
 
+    async def _prepare_aroma(self) -> Transport:
+        """Ask for the aroma accessory unless this connection has reported it."""
+        with self._transaction() as session:
+            if not self._receive.aroma_capable:
+
+                async def probe() -> None:
+                    with command_frames_not_counted():
+                        await self.write_command(p.AROMA_QUERY)
+                    # The app's settings worker pauses 500 ms after its aroma question
+                    # and shows the aroma row whenever the report arrives.
+                    await asyncio.sleep(p.QUERY_SPACING_MS / 1000)
+                    while self.settings_transport is session and not self._receive.aroma_capable:
+                        await asyncio.sleep(0.05)
+
+                try:
+                    async with asyncio.timeout(2):
+                        await cancellable(probe(), self._coordinator.cancel_command)
+                except TimeoutError as err:
+                    raise invalid("axisdrive_aroma") from err
+            if self.settings_transport is not session or not self._receive.aroma_capable:
+                raise invalid("axisdrive_aroma")
+            return session
+
+    def settings_session(self, request: Request) -> Transport:
+        link = super().settings_session(request)
+        if request.operation == "aroma" and not self._receive.aroma_capable:
+            # A batch rechecks before each receiver's save that its report still stands.
+            raise invalid("axisdrive_aroma")
+        return link
+
+    async def async_prepare_settings(self, request: Request) -> Transport:
+        if request.operation != "aroma":
+            return await super().async_prepare_settings(request)
+        self.validate_richmat_classic_request(request)
+        return await self._prepare_aroma()
+
     async def async_execute_richmat_classic_request(self, request: Request) -> None:
         self.validate_richmat_classic_request(request)
         with self._transaction():
@@ -576,6 +619,17 @@ class AxisDriveController(SessionController):
             elif request.operation == "rgb":
                 assert request.color is not None
                 await self.set_light_color(request.color)
+            elif request.operation == "aroma":
+                await self._prepare_aroma()
+                # Save sends the three times 150 ms apart.
+                for index, frame in enumerate(p.aroma_settings(request.aroma_values)):
+                    if self._coordinator.cancel_command.is_set() or (
+                        index
+                        and not await self._wait(p.SETTINGS_SPACING_MS, self._coordinator.cancel_command)
+                    ):
+                        note_frame_skipped()
+                        return
+                    await self.write_command(frame)
             else:
                 assert request.seconds is not None
                 await self.write_command(lamp_timeout(request.seconds))

@@ -21,6 +21,7 @@ from ...const import (
 from ...errors import invalid
 from ...paired_coordinator import BedChild, SingleAddressSideCoordinator
 from ...profile_id import ProfileRoute
+from ...profiles.axisdrive import APP as AXISDRIVE
 from ...profiles.maxprime import APP as MAXPRIME
 from ...profiles.svenson import APP as SVENSON
 from ...profiles.tss_remote import APP as TSS_REMOTE
@@ -44,6 +45,7 @@ from .requests import BEFORE_SETTINGS_WRITE, Operation, Request, SettingsControl
 
 _MAXPRIME_PROFILE_ID = ProfileRoute(BED_TYPE_RICHMAT_CLASSIC_APPS, MAXPRIME).profile_id
 _TSS_PROFILE_ID = ProfileRoute(BED_TYPE_RICHMAT_CLASSIC_APPS, TSS_REMOTE).profile_id
+_AXISDRIVE_PROFILE_ID = ProfileRoute(BED_TYPE_RICHMAT_CLASSIC_APPS, AXISDRIVE).profile_id
 _SVENSON_PROFILE_ID = ProfileRoute(BED_TYPE_RICHMAT_CLASSIC_APPS, SVENSON).profile_id
 
 OPERATIONS = (
@@ -101,8 +103,11 @@ async def handle_richmat_classic(call: ServiceCall) -> None:
 
 def _requires_live_settings(target: BedChild, operation: Operation) -> bool:
     coordinator = target.inner if isinstance(target, SingleAddressSideCoordinator) else target
-    return coordinator.profile_id == _SVENSON_PROFILE_ID or (
-        operation != "lamp_timeout" and coordinator.profile_id in (_MAXPRIME_PROFILE_ID, _TSS_PROFILE_ID)
+    return (
+        coordinator.profile_id == _SVENSON_PROFILE_ID
+        or (operation != "lamp_timeout" and coordinator.profile_id in (_MAXPRIME_PROFILE_ID, _TSS_PROFILE_ID))
+        # AxisDrive asks every receiver for its aroma accessory before the first save.
+        or (operation == "aroma" and coordinator.profile_id == _AXISDRIVE_PROFILE_ID)
     )
 
 
