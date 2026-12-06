@@ -42,9 +42,10 @@ class TestCapabilityLookup:
         assert caps.has_pillow and caps.has_lumbar
         assert caps.has_massage and caps.memory_slots == 3
 
-    def test_toggle_light_bed_without_pillow_lumbar(self):
+    def test_palette_light_bed_without_pillow_lumbar(self):
+        # A ``colors`` palette without a ``colorPallet`` name is the full lighting page.
         caps = capabilities_for_product(8)
-        assert caps.light == "toggle"
+        assert caps.light == "rgb"
         assert not caps.has_pillow and not caps.has_lumbar
 
     def test_bed_with_no_light(self):

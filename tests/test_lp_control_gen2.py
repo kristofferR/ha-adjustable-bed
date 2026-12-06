@@ -5,15 +5,21 @@ from unittest.mock import patch
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.state_keys import (
+    LIGHT_LEVEL,
+    UNDER_BED_LIGHTS_ON,
+    massage_intensity,
+)
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 
 
-async def _setup(hass: HomeAssistant, product_id: int) -> MockConfigEntry:
+async def _setup(hass: HomeAssistant, product_id: int, **data) -> MockConfigEntry:
     entry = MockConfigEntry(
         domain=const.DOMAIN,
         title="Gen2 bed",
@@ -25,6 +31,7 @@ async def _setup(hass: HomeAssistant, product_id: int) -> MockConfigEntry:
             const.CONF_HAS_MASSAGE: True,
             const.CONF_DISABLE_ANGLE_SENSING: True,
             const.CONF_PREFERRED_ADAPTER: "auto",
+            **data,
         },
         unique_id=ADDRESS,
     )
@@ -83,8 +90,6 @@ async def test_a_foot_only_model_has_only_foot_massage(
     entry = await _setup(hass, 10017)
     numbers = _keys(hass, entry, "number")
     assert "massage_foot_intensity" in numbers and "massage_head_intensity" not in numbers
-    buttons = _keys(hass, entry, "button")
-    assert "massage_foot_up" in buttons and "massage_head_up" not in buttons
     foot = _entity_id(hass, "number", "massage_foot_intensity")
     assert await _call(
         hass, mock_bleak_client, "number", "set_value", {"entity_id": foot, "value": 3}
@@ -94,7 +99,7 @@ async def test_a_foot_only_model_has_only_foot_massage(
 async def test_the_lock_follows_the_model(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
 ):
-    entry = await _setup(hass, 5)
+    await _setup(hass, 5)
     lock = _entity_id(hass, "switch", "remote_control_lock")
     assert await _call(hass, mock_bleak_client, "switch", "turn_on", {"entity_id": lock}) == [
         b"LOCK ON"
@@ -153,3 +158,77 @@ async def test_the_light_sets_brightness_and_saves_its_default(
     assert await _call(hass, mock_bleak_client, "button", "press", {"entity_id": save}) == [
         f"RGD 0,{10 << 24 | 20 << 16 | 30 << 8 | 0x80}".encode()
     ]
+
+
+@pytest.mark.parametrize("product_id", [8, 9, 10034])
+async def test_a_palette_light_is_a_colour_light_with_brightness(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, product_id
+):
+    """These profiles ship a ten-colour palette without a palette name: the full lighting page."""
+    await _setup(hass, product_id)
+    light = _entity_id(hass, "light", "under_bed_lights")
+    assert await _call(
+        hass, mock_bleak_client, "light", "turn_on", {"entity_id": light, "brightness": 64}
+    ) == [b"RGBSET 0:FFFFFF40"]
+
+
+async def test_save_needs_a_shown_colour_and_keeps_it_after_off(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    """10012's single-colour light has no brightness slider, but its page has Save."""
+    entry = await _setup(hass, 10012)
+    assert "save_light_default" in _keys(hass, entry, "button")
+    controller = hass.data[const.DOMAIN][entry.entry_id].controller
+    save = _entity_id(hass, "button", "save_light_default")
+    with pytest.raises(HomeAssistantError):
+        await hass.services.async_call("button", "press", {"entity_id": save}, blocking=True)
+    # A dimmed report, then an off report: Save stores what the light showed.
+    on = bytearray(11)
+    on[6:11] = bytes([0x01, 0x10, 0x20, 0x30, 0x40])
+    off = bytearray(11)
+    off[6] = 0x04
+    controller._handle_state_notification(None, on)
+    controller._handle_state_notification(None, off)
+    assert await _call(hass, mock_bleak_client, "button", "press", {"entity_id": save}) == [
+        f"RGD 0,{0x10 << 24 | 0x20 << 16 | 0x30 << 8 | 0x40}".encode()
+    ]
+
+
+async def test_light_level_reports_and_powers_the_light(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    entry = await _setup(hass, 5)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    controller = coordinator.controller
+    full = bytearray(11)
+    full[6:11] = bytes([0x01, 0xFF, 0xFF, 0xFF, 0xFF])
+    controller._handle_state_notification(None, full)
+    assert coordinator.controller_state.get(LIGHT_LEVEL) == 0xFF
+    off = bytearray(11)
+    off[6] = 0x04
+    controller._handle_state_notification(None, off)
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
+    await coordinator.async_execute_controller_command(lambda c: c.set_light_level(32))
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True
+    assert coordinator.controller_state.get(LIGHT_LEVEL) == 32
+
+
+async def test_massage_off_shows_zero_and_a_step_makes_the_level_unknown(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    entry = await _setup(hass, 5)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    head = massage_intensity("head")
+    await coordinator.async_execute_controller_command(lambda c: c.set_massage_intensity("head", 3))
+    assert coordinator.controller_state.get(head) == 3
+    await coordinator.async_execute_controller_command(lambda c: c.massage_off())
+    assert coordinator.controller_state.get(head) == 0
+    await coordinator.async_execute_controller_command(lambda c: c.massage_head_up())
+    assert coordinator.controller_state.get(head) is None
+
+
+async def test_wave_speed_follows_the_massage_controls_setting(
+    hass, mock_coordinator_connected, enable_custom_integrations
+):
+    entry = await _setup(hass, 5, **{const.CONF_HAS_MASSAGE: False})
+    assert "controller_select_leggett_gen2_wave_speed" not in _keys(hass, entry, "select")

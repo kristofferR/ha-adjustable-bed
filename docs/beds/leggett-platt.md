@@ -312,9 +312,10 @@ mode byte (`OperatingMode` `CONSTANT_COLOR`/`OFF`) with RGBA bytes.
 
 On models with a brightness slider, the light's brightness and the **Light level**
 number send `RGBSET` with the shown colour and the brightness as its alpha byte,
-as the app's slider does. **Save light default** stores the shown colour and
-brightness as the light's default: `RGD 0,<decimal>`, the decimal of the
-`RRGGBBAA` value.
+as the app's slider does. **Save light default**, on every colour or
+single-colour light, stores the colour and brightness the light last showed as
+its default: `RGD 0,<decimal>`, the decimal of the `RRGGBBAA` value. It needs
+the light to have shown a colour since the bed connected.
 
 ### Settings
 
@@ -331,7 +332,8 @@ profile per model (`assets/ID_<productId>.json`) and selects it by a `productId`
 it derives from the advertisement manufacturer data (hex each payload byte after
 the `XP`/`CP` prefix, reverse, take the first four, parse base-16, for example
 `58 50 05 …` → `5`). The profile declares the under-bed light style
-(**none / toggle / single-colour / RGB**), which actuators are present (**pillow
+(**none / toggle / single-colour / RGB**; a ten-colour palette without a
+palette name, as on 8, 9 and 10034, is RGB), which actuators are present (**pillow
 and lumbar vary by model**), massage and its zones (10012 and 10016 have head
 massage only, 10017 foot massage only), the lock, the sensor sensitivity scale and
 memory slot count (**typically 3**). Unknown product ids fall back to a

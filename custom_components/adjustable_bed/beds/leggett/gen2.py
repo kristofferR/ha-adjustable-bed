@@ -37,6 +37,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Any, Final
 
 from ...card import CARD_MASSAGE
@@ -117,6 +118,9 @@ class LeggettGen2Controller(BedController):
         # Brightness byte the app appends to every colour it sends: the last
         # reported one, 0xFF until a report arrives or while the light is off.
         self._light_alpha = 0xFF
+        # The last brightness the light showed while on, kept across an off
+        # report so Save light default never stores an invented value.
+        self._shown_alpha: int | None = None
         self._notify_started = False
         # Index into the model's massage-mode cycle for massage_mode_step().
         self._massage_mode_idx = 0
@@ -235,11 +239,11 @@ class LeggettGen2Controller(BedController):
 
     @property
     def supports_head_massage_intensity_step_control(self) -> bool:
-        return "head" in self.massage_intensity_zones
+        return self._caps.has_massage
 
     @property
     def supports_foot_massage_intensity_step_control(self) -> bool:
-        return "foot" in self.massage_intensity_zones
+        return self._caps.has_massage
 
     @property
     def supports_massage_off_control(self) -> bool:
@@ -329,20 +333,25 @@ class LeggettGen2Controller(BedController):
     async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
         if not 1 <= level <= 255 or not all(0 <= v <= 255 for v in rgb_color):
             raise ValueError(f"Invalid colour {rgb_color} or level {level}")
-        with self.sent_state(LIGHT_LEVEL(level), UNDER_BED_LIGHTS_RGB(rgb_color)):
+        with self.sent_state(
+            LIGHT_LEVEL(level), UNDER_BED_LIGHTS_RGB(rgb_color), UNDER_BED_LIGHTS_ON(True)
+        ):
             await self.write_command(LeggettGen2Commands.rgb_set(*rgb_color, level))
         self._light_rgb = rgb_color
-        self._light_alpha = level
+        self._light_alpha = self._shown_alpha = level
         self._light_on = True
 
     async def save_light_default(self) -> None:
         """Save the shown colour and brightness as the light's default (``RGD``)."""
-        await self.write_command(rgb_default(self._shown_rgb(), self._light_alpha or 0xFF))
+        if self._light_rgb is None or self._shown_alpha is None:
+            raise self.not_supported("saving the light default before the light shows a colour")
+        await self.write_command(rgb_default(self._light_rgb, self._shown_alpha))
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
         specs: list[ControllerSelectSpec] = []
-        if self._caps.has_massage and self._caps.has_massage_wave:
+        # The massage page, when the user keeps its controls.
+        if self._caps.has_massage and self._caps.has_massage_wave and self._coordinator.has_massage:
             specs.append(_WAVE_SPEED_SELECT)
         if self._caps.lp_sense != "none":
             specs.append(
@@ -358,7 +367,7 @@ class LeggettGen2Controller(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        if not self.supports_light_level_control:
+        if self._caps.light not in ("rgb", "single"):
             return ()
         spec = catalog_button(
             "save_light_default", "Save light default", _save_light_default, kind=Kind.LIGHT,
@@ -588,8 +597,10 @@ class LeggettGen2Controller(BedController):
         r, g, b = rgb_color
         if not all(0 <= v <= 255 for v in (r, g, b)):
             raise ValueError(f"RGB values must be 0-255, got {rgb_color}")
-        await self.write_command(LeggettGen2Commands.rgb_set(r, g, b, self._light_alpha or 0xFF))
+        alpha = self._light_alpha or 0xFF
+        await self.write_command(LeggettGen2Commands.rgb_set(r, g, b, alpha))
         self._light_rgb = rgb_color
+        self._shown_alpha = alpha
         self._light_on = any(rgb_color)
 
     # ---- Live light state from 45e25103 STATE notifications -----------------
@@ -639,9 +650,12 @@ class LeggettGen2Controller(BedController):
         updates: list[StateUpdate] = []
         if mode == 0x01:
             light_on = True
-            if data[10] != self._light_alpha and self.supports_light_level_control:
+            if (
+                self.supports_light_level_control
+                and self._coordinator.controller_state.get(LIGHT_LEVEL) != data[10]
+            ):
                 updates.append(LIGHT_LEVEL(data[10]))
-            self._light_alpha = data[10]
+            self._light_alpha = self._shown_alpha = data[10]
             rgb = (data[7], data[8], data[9])
             if rgb != self._light_rgb:
                 self._light_rgb = rgb
@@ -662,24 +676,35 @@ class LeggettGen2Controller(BedController):
     # stopMassage(ALL)).
     async def massage_off(self) -> None:
         """Turn off massage (set every channel's intensity to 0)."""
-        for channel in (0, 1, 2, 3):
-            await self.write_command(LeggettGen2Commands.massage_set(channel, 0))
+        with self.sent_state(*(massage_intensity(zone)(0) for zone in self.massage_intensity_zones)):
+            for channel in (0, 1, 2, 3):
+                await self.write_command(LeggettGen2Commands.massage_set(channel, 0))
+
+    def _stepped(self, *zones: str) -> AbstractContextManager[None]:
+        """A relative step leaves the zone's level unknown."""
+        return self.sent_state(
+            *(massage_intensity(zone)(None) for zone in zones if zone in self.massage_intensity_zones)
+        )
 
     async def massage_head_up(self) -> None:
         """Increase head massage intensity (relative)."""
-        await self.write_command(LeggettGen2Commands.MASSAGE_HEAD_UP)
+        with self._stepped("head"):
+            await self.write_command(LeggettGen2Commands.MASSAGE_HEAD_UP)
 
     async def massage_head_down(self) -> None:
         """Decrease head massage intensity (relative)."""
-        await self.write_command(LeggettGen2Commands.MASSAGE_HEAD_DOWN)
+        with self._stepped("head"):
+            await self.write_command(LeggettGen2Commands.MASSAGE_HEAD_DOWN)
 
     async def massage_foot_up(self) -> None:
         """Increase foot massage intensity (relative)."""
-        await self.write_command(LeggettGen2Commands.MASSAGE_FOOT_UP)
+        with self._stepped("foot"):
+            await self.write_command(LeggettGen2Commands.MASSAGE_FOOT_UP)
 
     async def massage_foot_down(self) -> None:
         """Decrease foot massage intensity (relative)."""
-        await self.write_command(LeggettGen2Commands.MASSAGE_FOOT_DOWN)
+        with self._stepped("foot"):
+            await self.write_command(LeggettGen2Commands.MASSAGE_FOOT_DOWN)
 
     async def massage_toggle(self) -> None:
         """Toggle the wave massage mode (the only Gen2 massage toggle)."""
@@ -687,11 +712,13 @@ class LeggettGen2Controller(BedController):
 
     async def massage_intensity_up(self) -> None:
         """Raise overall (all-channel) massage intensity."""
-        await self.write_command(LeggettGen2Commands.MASSAGE_ALL_UP)
+        with self._stepped("head", "foot"):
+            await self.write_command(LeggettGen2Commands.MASSAGE_ALL_UP)
 
     async def massage_intensity_down(self) -> None:
         """Lower overall (all-channel) massage intensity."""
-        await self.write_command(LeggettGen2Commands.MASSAGE_ALL_DOWN)
+        with self._stepped("head", "foot"):
+            await self.write_command(LeggettGen2Commands.MASSAGE_ALL_DOWN)
 
     def _massage_modes(self) -> tuple[int, ...]:
         """Massage modes to cycle for this model (wave only if supported)."""

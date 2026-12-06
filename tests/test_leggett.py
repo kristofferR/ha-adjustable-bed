@@ -825,11 +825,12 @@ class TestLeggettGen2Capabilities:
         assert c.has_pillow_support and c.has_lumbar_support
         assert c.memory_slot_count == 3  # not the old hardcoded 4
 
-    async def test_toggle_light_bed_without_pillow_lumbar(
+    async def test_palette_light_bed_without_pillow_lumbar(
         self, hass: HomeAssistant, mock_leggett_gen2_config_entry
     ):
+        # Product 8 ships a colour palette, so its light takes colours.
         c = self._controller(hass, mock_leggett_gen2_config_entry, 8)
-        assert c.supports_lights and not c.supports_light_color_control
+        assert c.supports_lights and c.supports_light_color_control
         assert not c.has_pillow_support and not c.has_lumbar_support
 
     async def test_bed_without_light(

@@ -32,7 +32,8 @@ from ...const import MANUFACTURER_ID_LEGGETT_GEN2
 
 # Under-bed light style declared by the profile's ``lightConfig.colorPallet`` +
 # ``ublEnabled``: no light, a plain on/off toggle, a single (non-RGB) colour, or
-# full RGB colour control.
+# full RGB colour control. A profile with a ``colors`` palette and no
+# ``colorPallet`` gets the app's full lighting page, so it is RGB.
 LightStyle = Literal["none", "toggle", "single", "rgb"]
 # LP Sense (``LPSenseEnabled``): none, the older four-step scale, or the
 # five-level one (``attributes.lpsense.legacy`` false).
@@ -94,8 +95,8 @@ def _c(
 GEN2_PROFILES: Final[dict[int, Gen2Capabilities]] = {
     5: _c("rgb", True, True, True, True, True, True, True, 3, False),
     7: _c("rgb", True, True, True, True, True, True, True, 3, False),
-    8: _c("toggle", True, False, False, True, True, True, True, 3, False),
-    9: _c("toggle", True, True, False, True, True, True, True, 3, False),
+    8: _c("rgb", True, False, False, True, True, True, True, 3, False),
+    9: _c("rgb", True, True, False, True, True, True, True, 3, False),
     10: _c("rgb", True, False, False, True, True, True, True, 3, False),
     11: _c("rgb", True, True, False, True, True, True, True, 3, False),
     12: _c("rgb", True, False, False, True, True, True, True, 3, False),
@@ -121,7 +122,7 @@ GEN2_PROFILES: Final[dict[int, Gen2Capabilities]] = {
     10030: _c("none", False, False, True, True, True, False, False, 0, True),
     10031: _c("none", False, False, True, True, True, False, False, 0, True),
     10032: _c("none", False, False, False, True, True, False, False, 0, True),
-    10034: _c("toggle", True, False, False, True, True, True, True, 3, False),
+    10034: _c("rgb", True, False, False, True, True, True, True, 3, False),
     10036: _c("rgb", True, True, True, True, True, True, True, 3, False),
     10038: _c("none", False, False, False, True, True, False, False, 0, True),
     10039: _c("none", False, False, False, True, True, False, False, 0, True),
