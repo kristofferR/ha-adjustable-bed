@@ -153,12 +153,14 @@ async def test_entity_actions_are_exact_model_commands(hass, model):
         (light,) = lights
         light.hass = hass
         light.async_write_ha_state = Mock()
+        unsub = coord.register_controller_state_callback(light._handle_controller_state_update)
         await light.async_turn_on()
         assert frames(client)[-1] == codec.frame(4, 1)
-        assert coord.controller_state[UNDER_BED_LIGHTS_ON] is True
+        assert light.is_on is True
         await light.async_turn_off()
         assert frames(client)[-1] == codec.frame(4, 2)
-        assert coord.controller_state[UNDER_BED_LIGHTS_ON] is False
+        assert light.is_on is False
+        unsub()
     from custom_components.adjustable_bed.select import (
         MASSAGE_TIMER_DESCRIPTION,
         AdjustableBedMassageTimerSelect,

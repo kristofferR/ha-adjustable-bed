@@ -192,12 +192,14 @@ async def test_native_controls_and_no_inferred_capabilities(hass):
     (light,) = _light_entities_for(hass, coord)
     light.hass = hass
     light.async_write_ha_state = Mock()
+    unsub = coord.register_controller_state_callback(light._handle_controller_state_update)
     await light.async_turn_on()
     assert frames(client)[-1] == codec.frame(4, 1)
-    assert coord.controller_state[UNDER_BED_LIGHTS_ON] is True
+    assert light.is_on is True
     await light.async_turn_off()
     assert frames(client)[-1] == codec.frame(4, 2)
-    assert coord.controller_state[UNDER_BED_LIGHTS_ON] is False
+    assert light.is_on is False
+    unsub()
     for spec in bed.controller_select_specs:
         if spec.key == "massage_mode":
             entity = AdjustableBedControllerSelect(coord, spec)
