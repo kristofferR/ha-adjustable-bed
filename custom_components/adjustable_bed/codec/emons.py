@@ -1,5 +1,6 @@
 """Emons Motion Bed P1 frames."""
 
+from datetime import datetime
 from typing import Final
 
 from .keeson import checked
@@ -16,6 +17,13 @@ MOTION: Final = {
     "legs_up": 0x54, "legs_down": 0x44,
     "third_up": 0x20, "third_down": 0xAB,
 }
+
+# Model 0's vibration: off, the intensity and wave in the app's order, and
+# the timer by its minutes.
+MASSAGE_OFF: Final = 0xCB
+MASSAGE_INTENSITY: Final = (0x1A, 0x65, 0xC1)
+MASSAGE_WAVE: Final = (0x37, 0x73, 0x7C)
+MASSAGE_TIMER: Final = {10: 0x91, 20: 0x30, 30: 0x88}
 
 _PREFIX: Final = b"\x1d\x5c"
 _WEEKDAYS: Final = (0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01)
@@ -55,3 +63,29 @@ def alarm(
 def sleep_timer(minutes: int) -> bytes:
     """Encode the actual duration selected by the app handler."""
     return _time_frame(0xDF, 0, 0, minutes * 60)
+
+
+def massage_on(wave: int, intensity: int) -> tuple[bytes, ...]:
+    """Start vibration at the app's current wave and intensity, on the 10 minute timer."""
+    return massage_timer(10, wave, intensity)[1:]
+
+
+def massage_wave(wave: int, intensity: int) -> tuple[bytes, ...]:
+    """Choose a wave, then resend the current intensity."""
+    return command(MASSAGE_WAVE[wave]), command(MASSAGE_INTENSITY[intensity])
+
+
+def massage_timer(minutes: int, wave: int, intensity: int) -> tuple[bytes, ...]:
+    """Restart vibration on a timer at the current wave and intensity."""
+    codes = (MASSAGE_OFF, MASSAGE_TIMER[minutes], MASSAGE_INTENSITY[0])
+    return (*map(command, codes), *massage_wave(wave, intensity))
+
+
+def stop_alarm() -> tuple[bytes, ...]:
+    """Stop a sounding alarm: cancel its movement, then its vibration."""
+    return command(CANCEL_PRESET), command(MASSAGE_OFF)
+
+
+def clock_at(now: datetime) -> bytes:
+    """The clock frame for a local time, its weekday counted from Sunday zero."""
+    return clock(now.isoweekday() % 7, now.hour * 3600 + now.minute * 60 + now.second)

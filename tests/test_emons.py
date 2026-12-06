@@ -345,7 +345,8 @@ async def test_movement_axes_and_confirmed_preset_saves(runtime, model, third):
     assert tuple(spec.key for spec in controller.motor_control_specs) == ("back", "legs", third)
     assert controller.memory_slot_count == 2
     assert not controller.supports_stop_all
-    cancel, *saves = controller.controller_button_specs
+    cancel, *others = controller.controller_button_specs
+    saves = [spec for spec in others if spec.key.startswith(("emons_save", "program_memory"))]
     assert len(saves) == 4
     assert all(spec.enforce_confirmation and spec.requires_confirmation and spec.hold is None for spec in saves)
     client.write_gatt_char.assert_not_awaited()
@@ -493,3 +494,174 @@ async def test_write_timeout_propagates_after_the_dwell_deadline(runtime):
     assert [call.args for call in client.write_gatt_char.await_args_list] == [
         (writer, START), (writer, RELEASE),
     ]
+
+
+def frames(*codes):
+    from custom_components.adjustable_bed.codec.emons import command
+
+    return [command(code) for code in codes]
+
+
+def sent(client):
+    return [call.args[1] for call in client.write_gatt_char.await_args_list]
+
+
+async def test_model_0_vibration_resends_the_current_wave_and_intensity(runtime):
+    client, _ = receiver()
+    controller = await bind(runtime, client)
+    switch, = controller.controller_switch_specs
+    waves = {spec.key: spec for spec in controller.controller_button_specs if "wave" in spec.key}
+    assert controller.auto_enable_massage and controller.massage_timer_options == [10, 20, 30]
+    await switch.set_fn(controller, True)
+    await controller.set_massage_intensity("all", 2)
+    await waves["emons_massage_wave_3"].press_fn(controller)
+    await controller.set_massage_timer(20)
+    await switch.set_fn(controller, False)
+    # The app's own frames: start on the 10 minute timer at wave 1, intensity 1.
+    assert sent(client) == [
+        *frames(0x91, 0x1A, 0x37, 0x1A),
+        *frames(0x65),
+        *frames(0x7C, 0x65),
+        *frames(0xCB, 0x30, 0x1A, 0x7C, 0x65),
+        *frames(0xCB),
+    ]
+
+
+async def test_model_0_stops_a_sounding_alarm(runtime):
+    from custom_components.adjustable_bed.state_keys import MASSAGE_ACTIVE
+
+    client, _ = receiver()
+    controller = await bind(runtime, client)
+    switch, = controller.controller_switch_specs
+    await switch.set_fn(controller, True)
+    client.write_gatt_char.reset_mock()
+    stop = next(s for s in controller.controller_button_specs if s.key == "emons_stop_alarm")
+    assert stop.entity_registry_enabled_default
+    await stop.press_fn(controller)
+    assert runtime.controller_state[MASSAGE_ACTIVE] is False
+    assert sent(client) == [bytes.fromhex("1d 5c 55 00 00 00 83 ae"), bytes.fromhex("1d 5c 55 00 00 00 cb 66")]
+
+
+@pytest.mark.parametrize("model", ["m1", "m2"])
+async def test_models_without_vibration_keep_only_the_sleep_timer_and_clock(runtime, model):
+    client, _ = receiver()
+    controller = await bind(runtime, client, model)
+    assert not controller.supports_massage and not controller.supports_massage_timer
+    assert controller.controller_switch_specs == () and controller.alarm_capability is None
+    assert not any(s.key in ("emons_stop_alarm", "emons_massage_wave_1") for s in controller.controller_button_specs)
+    assert controller.supports_clock_sync
+    assert [spec.key for spec in controller.controller_select_specs] == ["emons_sleep_timer"]
+
+
+@pytest.mark.parametrize(("option", "timer"), [("off", "00 00 00 a7"), ("30", "07 08 98"), ("35", "08 34 6b")])
+async def test_sleep_timer_sends_the_clock_then_the_chosen_minutes(runtime, monkeypatch, option, timer):
+    from datetime import datetime
+
+    from custom_components.adjustable_bed.beds import emons
+
+    # A Friday at 15:03:31, as in the app's sleep timer vectors.
+    monkeypatch.setattr(emons.dt_util, "now", lambda: datetime(2026, 12, 4, 15, 3, 31))
+    client, _ = receiver()
+    controller = await bind(runtime, client, "m1")
+    select, = controller.controller_select_specs
+    await select.select_fn(controller, option)
+    clock, sleep = sent(client)
+    assert clock == bytes.fromhex("1d 5c a7 04 01 2b 03 ac")
+    assert sleep.hex(" ").endswith(timer)
+
+
+async def test_model_0_alarm_wakes_to_memory_b_with_vibration(runtime, monkeypatch):
+    from datetime import datetime, timedelta
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+    from custom_components.adjustable_bed.beds import emons
+
+    client, _ = receiver()
+    controller = await bind(runtime, client)
+    capability = controller.alarm_capability
+    assert capability is not None and capability.wake_actions == ("massage", "memory_1", "memory_2")
+    assert capability.confirm_actions == {"memory_1", "memory_2"}
+    now = datetime(2026, 11, 29) + timedelta(days=6, seconds=40327)
+    monkeypatch.setattr(emons.dt_util, "now", lambda: now)
+    with pytest.raises(ValueError, match="weekday"):
+        controller.validate_alarm(AlarmRequest(enabled=True, hour=7, reference_time=now))
+    with pytest.raises(ValueError, match="intensity"):
+        controller.validate_alarm(AlarmRequest(
+            enabled=True, weekdays=(0,), wake_action="memory_1", massage_intensity=2,
+            reference_time=now,
+        ))
+    await controller.configure_alarm(AlarmRequest(
+        enabled=True, hour=21, minute=40, weekdays=(4, 6), wake_action="memory_2",
+        reference_time=now,
+    ))
+    # The app's sealed mode 2, memory B vector.
+    assert sent(client) == [
+        bytes.fromhex("1d 5c a7 02 00 9d 87 b9"), bytes.fromhex("1d 5c 8b 85 11 87 f0 ee"),
+    ]
+
+
+async def test_vibration_choices_survive_a_reconnect(runtime):
+    client, _ = receiver()
+    controller = await bind(runtime, client)
+    await controller.set_massage_intensity("all", 3)
+    wave = next(s for s in controller.controller_button_specs if s.key == "emons_massage_wave_2")
+    await wave.press_fn(controller)
+    replacement, _ = receiver()
+    controller = await bind(runtime, replacement)
+    await controller.set_massage_timer(30)
+    assert sent(replacement) == frames(0xCB, 0x88, 0x1A, 0x73, 0xC1)
+
+
+async def test_a_held_back_choice_is_not_remembered(runtime):
+    client, _ = receiver()
+    await bind(runtime, client)
+
+    async def stopped(controller):
+        runtime.cancel_command.set()  # A STOP arrives before the frame goes out.
+        await controller.set_massage_intensity("all", 3)
+
+    await runtime.async_execute_controller_command(stopped)
+    await runtime.async_execute_controller_command(lambda c: c.set_massage_timer(10))
+    assert sent(client) == frames(0xCB, 0x91, 0x1A, 0x37, 0x1A)
+
+
+async def test_stop_alarm_cut_off_after_its_first_frame_leaves_massage_unknown(runtime):
+    from custom_components.adjustable_bed.state_keys import MASSAGE_ACTIVE
+
+    client, _ = receiver()
+    controller = await bind(runtime, client)
+    switch, = controller.controller_switch_specs
+    await switch.set_fn(controller, True)
+    stop = next(s for s in controller.controller_button_specs if s.key == "emons_stop_alarm")
+    task = asyncio.create_task(runtime.async_execute_controller_command(stop.press_fn))
+
+    async def cancel_after_first(_writer, data, *, response):
+        task.cancel()
+
+    client.write_gatt_char.side_effect = cancel_after_first
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert runtime.controller_state[MASSAGE_ACTIVE] is None
+
+
+async def test_alarm_is_admitted_after_the_clock(runtime):
+    from datetime import datetime
+
+    from custom_components.adjustable_bed.alarm import ALARM_WRITE_ADMISSION, AlarmRequest
+
+    client, _ = receiver()
+    controller = await bind(runtime, client)
+
+    class Stopped(Exception):
+        pass
+
+    def stopped():
+        raise Stopped
+
+    with ALARM_WRITE_ADMISSION.set(stopped), pytest.raises(Stopped):
+        await controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=7, weekdays=(0,), wake_action="massage",
+            reference_time=datetime(2026, 12, 6, 6, 0),
+        ))
+    clock, = sent(client)
+    assert clock[2] == 0xA7

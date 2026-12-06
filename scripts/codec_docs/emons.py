@@ -56,10 +56,29 @@ def release() -> list[str]:
     )
 
 
+def massage() -> list[str]:
+    def frames(codes: tuple[int, ...]) -> str:
+        return " then ".join(_hex(codec.command(code)) for code in codes)
+
+    rows = [
+        ("Massage on", "Timer 10 min, intensity 1, then the current wave and intensity"),
+        ("Massage off", frames((codec.MASSAGE_OFF,))),
+        *((f"Massage intensity {n}", frames((code,))) for n, code in enumerate(codec.MASSAGE_INTENSITY, 1)),
+        *((f"Massage wave {n}", f"{frames((code,))}, then the current intensity")
+          for n, code in enumerate(codec.MASSAGE_WAVE, 1)),
+        *((f"Massage timer {minutes} min",
+           f"{frames((codec.MASSAGE_OFF, code, codec.MASSAGE_INTENSITY[0]))}, then the current wave and intensity")
+          for minutes, code in codec.MASSAGE_TIMER.items()),
+        ("Stop alarm", " then ".join(_hex(frame) for frame in codec.stop_alarm())),
+    ]
+    return _table(("Control (M0)", "Frames"), rows)
+
+
 BLOCKS = [
     ("docs/beds/emons.md", "emons-profiles", lambda: _block(profiles())),
     ("docs/beds/emons.md", "emons-transport", lambda: _block(transport())),
     ("docs/beds/emons.md", "emons-motion", lambda: _block(motion())),
     ("docs/beds/emons.md", "emons-presets", lambda: _block(presets())),
     ("docs/beds/emons.md", "emons-release", lambda: _block(release())),
+    ("docs/beds/emons.md", "emons-massage", lambda: _block(massage())),
 ]

@@ -1616,6 +1616,9 @@
  "button:emons_cancel_preset": {
   "card_section": "utility"
  },
+ "button:emons_stop_alarm": {
+  "card_section": "utility"
+ },
  "button:enso_foot_massage_decrease": {
   "card_section": "massage"
  },
@@ -6378,6 +6381,9 @@
  "select:easyctrl_swing_timer": {
   "card_section": "massage"
  },
+ "select:emons_sleep_timer": {
+  "card_section": "utility"
+ },
  "select:enso2_mode": {
   "card_section": "utility"
  },
@@ -8572,6 +8578,9 @@
   "card_section": "utility"
  },
  "switch:easyctrl_swing": {
+  "card_section": "massage"
+ },
+ "switch:emons_massage": {
   "card_section": "massage"
  },
  "switch:ergobq_child_lock": {
