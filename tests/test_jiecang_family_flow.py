@@ -79,18 +79,16 @@ async def reconfigure(hass, entry):
 
 
 async def test_detected_legacy_route_can_be_kept_without_a_new_question(hass):
-    flow = setup_flow(hass, const.BED_TYPE_COMFORT_MOTION)
+    flow = setup_flow(hass, const.BED_TYPE_JIECANG)
     result = await flow.async_step_jiecang_family()
     options = result["data_schema"].schema["choice"].config["options"]
     assert options[-1] == "keep"
-    assert result["description_placeholders"]["current"] == bed_type_label(
-        const.BED_TYPE_COMFORT_MOTION
-    )
+    assert result["description_placeholders"]["current"] == bed_type_label(const.BED_TYPE_JIECANG)
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
         kept = await flow.async_step_jiecang_family({"choice": "keep"})
         assert kept["step_id"] == "keep_detected"
         await flow.async_step_keep_continue()
-    assert finish.call_args.args[0][const.CONF_BED_TYPE] == const.BED_TYPE_COMFORT_MOTION
+    assert finish.call_args.args[0][const.CONF_BED_TYPE] == const.BED_TYPE_JIECANG
 
 
 async def test_remote_chosen_from_the_app_row_asks_its_motor_count(hass):
@@ -161,12 +159,8 @@ async def test_app_change_is_refused_when_the_link_lacks_its_transport(
     assert entry.data == before
 
 
-@pytest.mark.parametrize(
-    ("choice", "bed_type"),
-    [("legacy_jiecang", const.BED_TYPE_JIECANG), ("legacy_lierda", const.BED_TYPE_COMFORT_MOTION)],
-)
 async def test_app_entry_changes_to_a_remote_route_without_a_transport_check(
-    hass, enable_custom_integrations, choice, bed_type
+    hass, enable_custom_integrations
 ):
     entry = entry_for(
         hass,
@@ -180,14 +174,14 @@ async def test_app_entry_changes_to_a_remote_route_without_a_transport_check(
     )
     manager = hass.config_entries.flow
     result = await reconfigure(hass, entry)
-    result = await manager.async_configure(result["flow_id"], {"choice": choice})
+    result = await manager.async_configure(result["flow_id"], {"choice": "legacy_jiecang"})
     # The app's layout set the motors; the legacy route asks its own count.
     assert result["step_id"] == "profile_questions"
     result = await manager.async_configure(result["flow_id"], {const.CONF_MOTOR_COUNT: 4})
     assert result["step_id"] == "migration_confirm"
     result = await manager.async_configure(result["flow_id"], {"action": "apply"})
     assert result["reason"] == "migration_applied"
-    assert entry.data[const.CONF_BED_TYPE] == bed_type
+    assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_JIECANG
     assert entry.data[const.CONF_MOTOR_COUNT] == 4
     assert not any(
         key in entry.data for key in (const.CONF_JIECANG_APP_PROFILE, const.CONF_JIECANG_APP_LAYOUT)

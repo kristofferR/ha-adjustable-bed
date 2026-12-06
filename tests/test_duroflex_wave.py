@@ -171,8 +171,8 @@ async def test_layout_and_shared_services_never_default_to_duroflex(mock_bluetoo
         info.name = info.device.name = "Receiver"
         info.service_uuids = [TRANSPORTS[key].service_uuid]
         result = detect_bed_type_detailed(info)
-        assert result.bed_type == const.BED_TYPE_COMFORT_MOTION
-        assert config_flow._confident_auto_detect(result) == const.BED_TYPE_COMFORT_MOTION
+        assert result.bed_type == const.BED_TYPE_JIECANG
+        assert config_flow._confident_auto_detect(result) == const.BED_TYPE_JIECANG
         assert BED in (result.ambiguous_types or ())
     for layout in (None, "auto", "standard_4_bilateral", "split_after_bilateral"):
         client, *_ = receiver()

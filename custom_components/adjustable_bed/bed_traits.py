@@ -46,7 +46,6 @@ from .const import (
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
-    BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COMFORTBASE,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_COMFYDS,
@@ -70,7 +69,6 @@ from .const import (
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
     BED_TYPE_ERGOGUEST,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
@@ -143,7 +141,6 @@ from .const import (
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_ORE,
     BED_TYPE_OKIN_REMOTE_BTS,
@@ -250,6 +247,7 @@ from .const import (
     STARCODE_APP_CONNECTION_TIMEOUT_SECONDS,
     VARIANT_AUTO,
     resolve_explicit_bed_type,
+    resolve_folded_route,
 )
 from .profiles.stareep import MI_MOTOR_MODELS
 
@@ -610,7 +608,6 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_SOMOS: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_COMFORTBASE: _NO_ANGLES_SCOPED,
     BED_TYPE_DYNASTY_BASE_A: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
-    BED_TYPE_COMFORT_MOTION: _SCOPED,
     BED_TYPE_CUSTOMATIC_DEMO: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_CUSTOMATIC_CLARITY: _NO_ANGLES,
     BED_TYPE_CUSTOMATIC_JEROMES: _NO_ANGLES,
@@ -630,7 +627,6 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
         single_command_target=True,
     ),
-    BED_TYPE_ERGOMOTION: _PERCENT_FEEDBACK_SCOPED,
     BED_TYPE_ERGOMOTION_4: _NO_ANGLES,
     BED_TYPE_ESHINE: _NO_ANGLES,
     "motionflex": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
@@ -826,7 +822,6 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "okin_cb24": _SCOPED,
     "smartbed": replace(_SCOPED, no_angle_feedback=True),
     BED_TYPE_OKIN_CST: _NO_ANGLES_SCOPED,
-    BED_TYPE_OKIN_FFE: BedTraits(percentage_positions=True),
     BED_TYPE_OKIN_ORE: _SCOPED,
     # The stair receiver times out on idle reconnects (#344).
     BED_TYPE_OKIN_RF_ECO_BT: _NO_ANGLES_PERSISTENT,
@@ -945,6 +940,7 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
     """Return the static traits of a bed type and protocol variant."""
     if not bed_type:
         return _NONE
+    bed_type, protocol_variant = resolve_folded_route(bed_type, protocol_variant)
     resolved = resolve_explicit_bed_type(bed_type, protocol_variant)
     traits = _BED_TRAITS.get(resolved, _NONE)
     if resolved == BED_TYPE_LUNA and protocol_variant == "aidi":

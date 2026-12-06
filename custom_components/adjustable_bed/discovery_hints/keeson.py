@@ -3,7 +3,6 @@
 from ..const import (
     BED_TYPE_BETTERLIVING2,
     BED_TYPE_COOLBASE,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_JALON,
     BED_TYPE_KEESON,
     BED_TYPE_SERTA_MP_REMOTE,
@@ -21,7 +20,7 @@ HINTS: tuple[Hint, ...] = (
     names(*SMARTBED, bed_types={BED_TYPE_JALON}, connectable=True),
     *services(
         KEESON_BASE_SERVICE_UUID,
-        bed_types={BED_TYPE_KEESON, BED_TYPE_ERGOMOTION, BED_TYPE_SERTA_MP_REMOTE},
+        bed_types={BED_TYPE_KEESON, BED_TYPE_SERTA_MP_REMOTE},
     ),
     *services(
         KEESON_JSON_SERVICE_UUID,

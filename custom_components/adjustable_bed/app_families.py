@@ -29,13 +29,11 @@ from .const import (
     BED_TYPE_BEYOSA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_COMFORT_BED,
-    BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COOLBASE,
     BED_TYPE_CUSTOMATIC_CLARITY,
     BED_TYPE_CUSTOMATIC_JEROMES,
     BED_TYPE_CUSTOMATIC_REMEDY,
     BED_TYPE_DUROFLEX_WAVE,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ERGOMOTION_APP,
     BED_TYPE_FSM_RELAX,
@@ -66,7 +64,6 @@ from .const import (
     BED_TYPE_MOTION_BED,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
@@ -429,6 +426,14 @@ def _current(visit: Visit) -> dict[str, str]:
     return {"current": bed_type_label(visit.incoming[0])}
 
 
+def _current_route(visit: Visit) -> dict[str, str]:
+    """Name the route the question started from, with its variant when it has one."""
+    from .profile_review import route_label
+
+    bed_type, variant = visit.incoming
+    return {"current": route_label({CONF_BED_TYPE: bed_type, CONF_PROTOCOL_VARIANT: variant})}
+
+
 def keep_unless_row(visit: Visit) -> bool:
     """Keep saves the route detection or the saved setup chose; the row alone chose none."""
     return visit.guided or visit.incoming[0] != visit.family.row
@@ -770,17 +775,17 @@ def _jiecang_answers(visit: Visit) -> Mapping[str, Answer]:
 
     A legacy remote chosen in place of an app asks its own motor count, since
     the app set the layout and cadence itself. A suggested app, such as the
-    LOGICDATA app for a Comfort Motion bed, continues in its own question.
+    LOGICDATA app for a bed advertising the Lierda services, continues in its
+    own question.
     """
     from .detection import resolve_bed_type_choice
     from .profile_review import suggested_apps
 
     answers = dict(JIECANG_FAMILY.answers)
     if visit.incoming[0] == BED_TYPE_JIECANG_APP:
-        for key in ("legacy_jiecang", "legacy_lierda"):
-            answers[key] = replace(
-                answers[key], ask=_LEGACY_MOTORS, data={CONF_MOTOR_COUNT: REMOVED}
-            )
+        answers["legacy_jiecang"] = replace(
+            answers["legacy_jiecang"], ask=_LEGACY_MOTORS, data={CONF_MOTOR_COUNT: REMOVED}
+        )
     for app in suggested_apps(visit.hass, visit.data):
         bed_type, variant = resolve_bed_type_choice(app)
         if bed_type not in JIECANG_FAMILY.asks:
@@ -817,10 +822,9 @@ JIECANG_FAMILY: Final = AppFamily(
         },
         "duroflex_wave": Answer(BED_TYPE_DUROFLEX_WAVE, member=False),
         "legacy_jiecang": Answer(BED_TYPE_JIECANG, keeps_settings=True),
-        "legacy_lierda": Answer(BED_TYPE_COMFORT_MOTION, keeps_settings=True),
         "beyosa": Answer(BED_TYPE_BEYOSA),
     },
-    routes=frozenset({BED_TYPE_JIECANG, BED_TYPE_COMFORT_MOTION, BED_TYPE_BEYOSA}),
+    routes=frozenset({BED_TYPE_JIECANG, BED_TYPE_BEYOSA}),
     offers_keep=keep_unless_row,
     offer=_jiecang_answers,
     placeholders=_current,
@@ -1008,12 +1012,12 @@ KEESON_FAMILY: Final = AppFamily(
         "coolbase": Answer(BED_TYPE_COOLBASE),
         "other_route": Answer(BED_TYPE_KEESON, ask=_KEESON_REMOTE_ROUTE),
     },
-    also=frozenset({BED_TYPE_ERGOMOTION, BED_TYPE_OKIN_FFE, BED_TYPE_COOLBASE}),
+    also=frozenset({BED_TYPE_COOLBASE}),
     offers_keep=keep_always,
     keep_then=Then.FINISH,
     preselect=_keeson_restonic_row,
     settled=_keeson_settled,
-    placeholders=_current,
+    placeholders=_current_route,
     guided=True,
     route_keys=(CONF_PROTOCOL_VARIANT,),
 )

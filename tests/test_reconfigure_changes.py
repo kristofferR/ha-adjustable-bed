@@ -235,6 +235,24 @@ async def test_reconfigure_switches_back_to_the_previous_setup_with_its_answers(
     assert await async_previous_setup(hass, entry) is None
 
 
+async def test_a_remembered_folded_bed_type_switches_back_to_its_route(
+    hass, enable_custom_integrations
+):
+    """A setup remembered before schema 5.14 is offered as the route it ran."""
+    from custom_components.adjustable_bed.previous_setup import async_remember_previous_setup
+
+    entry = bed(hass, "motosleep")
+    await async_remember_previous_setup(
+        hass, entry.entry_id, {**entry.data, const.CONF_BED_TYPE: "ergomotion"}, {}
+    )
+    previous = await async_previous_setup(hass, entry)
+    assert previous is not None
+    assert (previous["data"][const.CONF_BED_TYPE], previous["data"][const.CONF_PROTOCOL_VARIANT]) == (
+        const.BED_TYPE_KEESON,
+        const.KEESON_VARIANT_ERGOMOTION,
+    )
+
+
 async def test_switching_back_restores_what_ran_whatever_was_saved_since(
     hass, enable_custom_integrations
 ):

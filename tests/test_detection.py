@@ -9,11 +9,10 @@ import pytest
 
 from custom_components.adjustable_bed.const import (
     BED_TYPE_BEDTECH,
-    BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COOLBASE,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_JENSEN,
+    BED_TYPE_JIECANG,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
@@ -31,7 +30,6 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CB35,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_NORDIC,
     BED_TYPE_OKIN_RF_ECO_BT,
@@ -71,6 +69,8 @@ from custom_components.adjustable_bed.const import (
     KEESON_BASE_SERVICE_UUID,
     KEESON_FALLBACK_GATT_PAIRS,
     KEESON_JSON_SERVICE_UUID,
+    KEESON_VARIANT_ERGOMOTION,
+    KEESON_VARIANT_OKIN,
     LEGGETT_GEN2_SERVICE_UUID,
     LIMOSS_SERVICE_UUID,
     LINAK_CONTROL_SERVICE_UUID,
@@ -635,13 +635,13 @@ class TestDetectBedTypeByServiceUUID:
         assert result.confidence == 0.9
         assert "uuid:suta_fff0" in result.signals
 
-    def test_detect_comfort_motion_lierda3_by_uuid(self):
-        """Test Comfort Motion detection by Lierda3 FE60 service UUID."""
+    def test_detect_jiecang_by_lierda3_uuid(self):
+        """The Lierda3 FE60 service picks the legacy Jiecang route."""
         service_info = _make_service_info(
             name="DreaMOTION",
             service_uuids=[COMFORT_MOTION_LIERDA3_SERVICE_UUID],
         )
-        assert detect_bed_type(service_info) == BED_TYPE_COMFORT_MOTION
+        assert detect_bed_type(service_info) == BED_TYPE_JIECANG
 
     def test_detect_limoss_by_ffe0_uuid_and_name(self):
         """Test Limoss detection by FFE0 UUID + Limoss name pattern."""
@@ -815,20 +815,11 @@ class TestDetectBedTypeByNamePattern:
         assert result.bed_type is None
         assert "name:suta_accessory" in result.signals
 
-    def test_detect_ergomotion_by_name(self):
-        """Test Ergomotion detection by name pattern."""
-        service_info = _make_service_info(name="Ergomotion Bed")
-        assert detect_bed_type(service_info) == BED_TYPE_ERGOMOTION
-
-    def test_detect_ergomotion_by_name_ergo(self):
-        """Test Ergomotion detection by 'ergo' prefix."""
-        service_info = _make_service_info(name="Ergo Smart Base")
-        assert detect_bed_type(service_info) == BED_TYPE_ERGOMOTION
-
-    def test_detect_ergomotion_by_serta_i_prefix(self):
-        """Test Ergomotion detection by Serta-i prefix (Serta-branded ErgoMotion)."""
-        service_info = _make_service_info(name="Serta-i490350")
-        assert detect_bed_type(service_info) == BED_TYPE_ERGOMOTION
+    @pytest.mark.parametrize("name", ["Ergomotion Bed", "Ergo Smart Base", "Serta-i490350"])
+    def test_detect_ergomotion_by_name(self, name):
+        """An Ergomotion name, or a Serta-branded Serta-i one, picks Keeson's Ergomotion route."""
+        result = detect_bed_type_detailed(_make_service_info(name=name))
+        assert (result.bed_type, result.variant) == (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION)
 
     def test_detect_keeson_by_name_base_i4(self):
         """Test Keeson detection by base-i4 prefix."""
@@ -2021,7 +2012,8 @@ class TestFFE5UUIDDisambiguation:
             name="OKIN 15 Series",
             service_uuids=[KEESON_BASE_SERVICE_UUID],
         )
-        assert detect_bed_type(service_info) == BED_TYPE_OKIN_FFE
+        result = detect_bed_type_detailed(service_info)
+        assert (result.bed_type, result.variant) == (BED_TYPE_KEESON, KEESON_VARIANT_OKIN)
 
     def test_ffe5_with_cb_prefix(self):
         """Test OKIN FFE detection with FFE5 UUID + 'CB-' prefix."""
@@ -2029,7 +2021,8 @@ class TestFFE5UUIDDisambiguation:
             name="CB-1234",
             service_uuids=[KEESON_BASE_SERVICE_UUID],
         )
-        assert detect_bed_type(service_info) == BED_TYPE_OKIN_FFE
+        result = detect_bed_type_detailed(service_info)
+        assert (result.bed_type, result.variant) == (BED_TYPE_KEESON, KEESON_VARIANT_OKIN)
 
     def test_ffe5_defaults_to_keeson(self):
         """Test FFE5 UUID defaults to Keeson for unknown name."""
@@ -2039,6 +2032,7 @@ class TestFFE5UUIDDisambiguation:
         )
         result = detect_bed_type_detailed(service_info)
         assert result.bed_type == BED_TYPE_KEESON
+        assert result.variant is None
         assert result.confidence == 0.5
 
 

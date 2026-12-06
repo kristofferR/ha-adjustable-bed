@@ -200,12 +200,12 @@ class _Char:
 
 
 def _services(*chars: tuple[str, list[str]]) -> list[SimpleNamespace]:
+    members = [_Char(uuid, props, index) for index, (uuid, props) in enumerate(chars)]
     return [
         SimpleNamespace(
             uuid="0000ffe5-0000-1000-8000-00805f9b34fb",
-            characteristics=[
-                _Char(uuid, props, index) for index, (uuid, props) in enumerate(chars)
-            ],
+            characteristics=members,
+            get_characteristic=lambda uuid: next((c for c in members if c.uuid == uuid), None),
         )
     ]
 
@@ -831,10 +831,12 @@ async def test_offline_safe_variants_build_without_a_client(coordinator, variant
         client=None,
         device_name="ORE bed",
     )
+    from custom_components.adjustable_bed.beds.keeson.controller import KeesonController
     from custom_components.adjustable_bed.beds.keeson.okin_apps import OkinAppKeesonController
 
     assert isinstance(
-        controller, (InnovaController, OreComfortBedController, OkinAppKeesonController)
+        controller,
+        (InnovaController, OreComfortBedController, OkinAppKeesonController, KeesonController),
     )
     assert controller.motor_control_specs
 

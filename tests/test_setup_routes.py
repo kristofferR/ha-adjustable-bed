@@ -207,6 +207,104 @@ async def test_a_discovered_smartbed_is_set_up_as_the_smartbed_app(
     assert result["data"][const.CONF_BED_TYPE] == const.BED_TYPE_SMARTBED
 
 
+@pytest.mark.parametrize(
+    ("name", "service_uuids", "variant", "cadence"),
+    [
+        ("Ergomotion Bed", [], const.KEESON_VARIANT_ERGOMOTION, (10, 100)),
+        # The cadence the okin_ffe bed type gave these receivers.
+        ("CB-1234", [const.KEESON_BASE_SERVICE_UUID], const.KEESON_VARIANT_OKIN, (7, 150)),
+    ],
+)
+async def test_a_discovered_ergomotion_or_okin_receiver_keeps_its_keeson_route(
+    hass,
+    mock_bluetooth_service_info_ergomotion,
+    enable_custom_integrations,
+    name,
+    service_uuids,
+    variant,
+    cadence,
+):
+    """The name picks the Keeson route's variant; the app question still asks, and Keep saves it."""
+    info = mock_bluetooth_service_info_ergomotion
+    info.name, info.service_uuids = name, service_uuids
+    result = await hass.config_entries.flow.async_init(
+        const.DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info
+    )
+    assert result["step_id"] == "keeson_family"
+    assert const.KEESON_VARIANTS[variant] in result["description_placeholders"]["current"]
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"choice": "keep"})
+    assert result["step_id"] == "keep_detected"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "keep_continue"}
+    )
+    with patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False):
+        result = await complete(hass, result)
+    saved = result["data"]
+    assert (saved[const.CONF_BED_TYPE], saved[const.CONF_PROTOCOL_VARIANT]) == (
+        const.BED_TYPE_KEESON,
+        variant,
+    )
+    assert (saved[const.CONF_MOTOR_PULSE_COUNT], saved[const.CONF_MOTOR_PULSE_DELAY_MS]) == cadence
+
+
+async def test_a_picked_receiver_keeps_the_variant_its_name_shows(hass):
+    """Accepting the app list's suggestion for a picked device keeps the detected variant."""
+    from unittest.mock import AsyncMock
+
+    from tests.test_detection import _make_service_info
+
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {"source": SOURCE_USER}
+    flow._discovery_info = _make_service_info(
+        name="CB-1234", service_uuids=[const.KEESON_BASE_SERVICE_UUID]
+    )
+    flow._app_after_device = "device"
+    result = await flow.async_step_select_app()
+    shown = suggested(result, const.CONF_BED_TYPE)
+    assert shown.endswith("· Keeson")
+    with patch.object(flow, "_async_after_app_choice", new=AsyncMock()):
+        await flow.async_step_select_app({const.CONF_BED_TYPE: shown})
+    assert (flow._selected_bed_type, flow._selected_protocol_variant) == (
+        const.BED_TYPE_KEESON,
+        const.KEESON_VARIANT_OKIN,
+    )
+
+
+async def test_the_okin_13_or_15_series_answer_sets_up_the_receivers_cadence(
+    hass, enable_custom_integrations
+):
+    """The brand list's receiver answer saves the cadence the okin_ffe bed type gave it."""
+    from tests.form_helpers import answer_app
+
+    with patch(
+        "custom_components.adjustable_bed.config_flow.get_discovered_service_info", return_value=[]
+    ):
+        result = await hass.config_entries.flow.async_init(
+            const.DOMAIN, context={"source": SOURCE_USER}
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_ADDRESS: "manual"}
+        )
+        result = await answer_app(hass, result, "keeson_okin")
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_ADDRESS: "AA:BB:CC:DD:EE:13"}
+        )
+    assert result["step_id"] == "keeson_family"
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {"choice": "keep"})
+    assert result["step_id"] == "keep_detected"
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "keep_continue"}
+    )
+    with patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False):
+        result = await complete(hass, result)
+    saved = result["data"]
+    assert (saved[const.CONF_BED_TYPE], saved[const.CONF_PROTOCOL_VARIANT]) == (
+        const.BED_TYPE_KEESON,
+        const.KEESON_VARIANT_OKIN,
+    )
+    assert (saved[const.CONF_MOTOR_PULSE_COUNT], saved[const.CONF_MOTOR_PULSE_DELAY_MS]) == (7, 150)
+
+
 @pytest.mark.parametrize("retired", sorted(const.RETIRED_BED_TYPES))
 async def test_an_entry_saved_under_a_retired_bed_type_loads_as_its_route(
     hass, retired, mock_config_entry_data, mock_coordinator_connected, enable_custom_integrations

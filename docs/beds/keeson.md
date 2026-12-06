@@ -5,9 +5,8 @@
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), [alanbixby](https://github.com/alanbixby), [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt) and [MangoScango](https://github.com/MangoScango)
 
 One wire codec (the K1 `E5/E6 FE 16` frame and the other carriers of the Keeson
-32-bit key word) serves every `keeson` protocol variant, the `ergomotion` and
-`okin_ffe` bed types, the Keeson, Okin and ORE app
-profiles, and the Keeson layout app bed types. This guide covers the codec first, then one section per profile. See
+32-bit key word) serves every `keeson` protocol variant, the Keeson, Okin and
+ORE app profiles, and the Keeson layout app bed types. This guide covers the codec first, then one section per profile. See
 [Protocol codecs and app profiles](../design/protocol-codecs.md) for the
 architecture.
 
@@ -184,9 +183,9 @@ from the profile data.
 ### Home Assistant setup
 
 Choosing **Member's Mark, Purple, Sleep Harmony and Juna Sleep apps, some
-Ergomotion Sync beds · Keeson**, **Ergomotion remote · Keeson** or **Cool Base
-app · Keeson**, an Okin 13 or 15 series
-receiver, or a bed detected as one of them, asks which app or remote you use. Shared names and Bluetooth services never decide it.
+Ergomotion Sync beds · Keeson** or **Cool Base app · Keeson**, an Okin 13 or 15
+series receiver under **Okin (other receivers)**, or a bed detected as one of
+them, asks which app or remote you use. Shared names and Bluetooth services never decide it.
 
 | Answer | Then | Route |
 |---|---|---|
@@ -227,8 +226,8 @@ only through **Reconfigure**, and the app review in Repairs opens it.
 | OkinComfortBed II P2 | bed type `jalon` | K1 `E6`, little-endian, side `00` | app controller | app controller | app controller | renewable lease |
 | OkinComfortBed II P3 | bed type `jalon` | P2 7-byte (`05`) | app controller | app controller | app controller | renewable lease |
 | Base (BaseI4/I5) | `keeson` `base` (Auto default) | K1 `E5`, little-endian | BASE | toggle | step | no |
-| Ergomotion | `keeson` `ergomotion`; bed type `ergomotion` | K1 `E5`, little-endian | BASE | toggle | step | renewable lease |
-| OKIN FFE | `keeson` `okin`; bed type `okin_ffe` | K1 `E6`, little-endian | BASE | toggle | step | no |
+| Ergomotion | `keeson` `ergomotion` | K1 `E5`, little-endian | BASE | toggle | step | renewable lease |
+| OKIN FFE | `keeson` `okin` | K1 `E6`, little-endian | BASE | toggle | step | no |
 | BetterLiving CB1322 | `keeson` `okin`: Auto: as BetterLiving, with a `BLE-4.0 Module` or `DewertOKIN` manufacturer | K1 `E6`, little-endian | BASE | toggle | step | no |
 | Sino | `keeson` `sino` | K1 `E5`, big-endian | BASE | discrete | absolute | no |
 | BetterLiving | `keeson` `sino`: Auto: both fallback services, or an `OKIN-BLE` name with one | K1 `E5`, big-endian | BASE | discrete | absolute | no |
@@ -374,9 +373,9 @@ Titan 1.0, Rondure, Scott Living, SIALIY, Simon Li, Sleepy's BOX15, アシステ
 | Signal | Suggested route |
 |--------|-----------------|
 | `0000a00a-0000-1000-8000-00805f9b34fb` service | JSON/A00A |
-| Name contains `ergomotion`, `ergo` or `serta-i` | bed type `ergomotion` |
+| Name contains `ergomotion`, `ergo` or `serta-i` | `keeson` `ergomotion` |
 | Name contains `serta` or `motion perfect` | bed type `serta_mp_remote` ([Serta MP Remote](#serta-mp-remote)) |
-| FFE5 with a name containing `okin`, `cb-` or `cb.` | bed type `okin_ffe` |
+| FFE5 with a name containing `okin`, `cb-` or `cb.` | `keeson` `okin` |
 | Both FFF0 and FFB0 services, or an `OKIN-BLE` name with one of them | BetterLiving, or CB1322 by manufacturer |
 | Other FFE5 devices | `keeson` Base |
 
@@ -403,25 +402,25 @@ name is still offered as Cool Base. See
 
 ### Aliases
 
-Bed types and routes that build the same controller over the same profile with
-the same default timing, so they send identical bytes. They stay separate so
-existing entries keep their identities; the
+Routes that build the same controller over the same profile with the same
+default timing, so they send identical bytes. They stay separate so existing
+entries keep their identities; the
 wire snapshot (`tests/test_wire_snapshot.py`) proves the equality by capture.
 
-| Bed type or route | Same as | Notes |
-|-------------------|---------|-------|
-| `ergomotion` | `keeson` variant `ergomotion` | See [Ergomotion](#ergomotion) |
+| Route | Same as | Notes |
+|-------|---------|-------|
 | `keeson` variants `avanti_bases`, `bedsense_bases`, `dynasty_bases`, `maxcoil_una`, `okin_comfort_bed` | `keeson` variant `americanstar` | Identical profiles under each app's own key; see [ORE comfort-bed profiles](#ore-comfort-bed-profiles) |
 
-`okin_ffe` and the `keeson` variant `okin` share the [OKIN FFE](#okin-ffe)
-profile but not its timing: `okin_ffe` defaults to 7 pulses 150 ms apart and
-the variant to 10 pulses 100 ms apart, so they are not aliases.
+Each keeps its own [profile id](../design/profile-id.md#aliases). Among the ORE
+apps, Avanti Bases hides more generic setup fields, and each app has its own
+setup label. Every ORE and INNOVA app keeps its motor count (the app's 2M, 3M
+or 4M screen) per side of a pair.
 
-Each keeps its own [profile id](../design/profile-id.md#aliases). `ergomotion` creates its
-entities before the first connection and the `keeson` variant does not, and the
-device manufacturer differs. Among the ORE apps, Avanti Bases hides more generic
-setup fields, and each app has its own setup label. Every ORE and INNOVA app
-keeps its motor count (the app's 2M, 3M or 4M screen) per side of a pair.
+A bed saved as the `ergomotion` or `okin_ffe` bed type is saved as `keeson`
+with the `ergomotion` or `okin` variant, which built the same controller
+(schema 5.14). Its entities, entity IDs and commands are unchanged. An
+`okin_ffe` bed without a saved cadence keeps the one it ran with, 7 pulses
+150 ms apart, rather than the variant's 10 pulses 100 ms apart.
 
 ## Wire codec
 
@@ -805,8 +804,8 @@ Behaves as [Base](#base-basei4i5), except as below.
 
 #### Setup
 
-Bed type `ergomotion`, or `keeson` with the `ergomotion` variant. Detection: a
-name containing `ergomotion`, `ergo` or `serta-i`.
+`keeson` with the `ergomotion` variant. Detection: a name containing
+`ergomotion`, `ergo` or `serta-i`.
 
 #### Controls
 
@@ -827,9 +826,12 @@ Behaves as [Base](#base-basei4i5), except as below.
 
 #### Setup
 
-Bed type `okin_ffe` (OKIN 13/15 series), or `keeson` with the `okin` variant.
-Detection: FFE5 with a name containing `okin`, `cb-` or `cb.`. The `okin_ffe`
-bed type stores its own default cadence, which is kept as configured.
+`keeson` with the `okin` variant (OKIN 13/15 series), also offered as **Okin 13
+or 15 series receiver** under **Okin (other receivers)**. Detection: FFE5 with a
+name containing `okin`, `cb-` or `cb.`. A bed set up through that answer or
+detected by its name, and one once saved as the `okin_ffe` bed type, saves the
+7 × 150 ms cadence that bed type used, which wins over the profile's. Choosing
+the OKIN route in the Keeson remote question keeps the Keeson default.
 
 #### Controls
 
@@ -2487,7 +2489,7 @@ so rename is unavailable.
 **Status:** Not yet tested
 
 Bed type `ergomotion_app` (setup label **Ergomotion app**). It is separate from
-the `ergomotion` bed type, which uses the [Ergomotion](#ergomotion) profile.
+the `keeson` `ergomotion` variant, which uses the [Ergomotion](#ergomotion) profile.
 
 #### Controls
 
@@ -5218,8 +5220,8 @@ values. The values are in [Hold and release timing](#hold-and-release-timing).
 
 For existing Keeson entries, the integration translates only the stored generic
 default cadence to the matching profile. Any pulse count or delay that a user
-customized remains authoritative. Dedicated Ergomotion and OKIN FFE bed
-types store their own defaults and are left unchanged.
+customized remains authoritative. An [OKIN FFE](#okin-ffe) bed set up or saved
+as the Okin 13 or 15 series receiver keeps the 7 × 150 ms cadence it saved.
 
 ### Analysis provenance
 

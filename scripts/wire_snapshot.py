@@ -1916,6 +1916,8 @@ class Scenario:
     properties: tuple[str, ...] | None = None
     # BLE name of the primary receiver, when capturing a split editor.
     pair_primary: str | None = None
+    # Pulse count and delay an entry saved, in place of the route's defaults.
+    pulse: tuple[int, int] | None = None
 
 
 def _base_entry_data() -> dict[str, Any]:
@@ -3281,6 +3283,12 @@ def route_scenarios() -> list[Scenario]:
                     replies={**base.replies, **ROUTE_REPLIES.get(f"{bed_type}:{variant}", {})},
                 )
             )
+    # The okin_ffe bed type's entries became this route with the cadence they ran
+    # with saved (schema 5.14).
+    scenarios.append(Scenario(
+        id="keeson:okin:7x150", bed_type=const.BED_TYPE_KEESON,
+        protocol_variant=const.KEESON_VARIANT_OKIN, layout_id="keeson:okin", pulse=(7, 150),
+    ))
     # Sophie has no fixed service UUID; append app-specific GATT/name cases.
     for suffix, name in (("named", "QMS-MQ-1520"), ("fallback", "1520"),
                          ("side_alarm", "QMS-430-1520"), ("qms2", "QMS2-1520")):
@@ -5161,6 +5169,8 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         {**_base_entry_data(), **scenario.entry_data},
     )
     coordinator.client = client
+    if scenario.pulse is not None:
+        coordinator.motor_pulse_count, coordinator.motor_pulse_delay_ms = scenario.pulse
     if scenario.bed_type == "axis":
         from bleak.backends.device import BLEDevice
 

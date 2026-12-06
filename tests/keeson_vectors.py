@@ -3,8 +3,7 @@
 App profiles list every single-frame literal in the test vectors of their
 accepted APK Protocol Audit report. The other routes have no accepted report;
 their vectors are every frame the pre-v5 controller could send (bed type
-``keeson`` and the ``ergomotion`` and ``okin_ffe`` aliases), including
-the Base and Ergomotion Left/Right side frames.
+``keeson``), including the Base and Ergomotion Left/Right side frames.
 JSON/A00A frames use the device identifier ``Bed``.
 
 The Keeson layout apps (``tempur_curve`` ... ``tempur_au``) list every frame their

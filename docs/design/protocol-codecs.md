@@ -257,7 +257,7 @@ Two payload shapes address the controller: `STANDARD` (`01`) and `BILATERAL`
 
 | Profile | Evidence |
 | --- | --- |
-| `LEGACY` | Pre-v5 controller tests (bed types `jiecang` and `comfort_motion`) |
+| `LEGACY` | Pre-v5 controller tests (bed type `jiecang`) |
 | `COMFORT_MOTION` | Comfort Motion 2.2.1 |
 | `DREAMASK` | Dreamask (ERGOBALANCE) 1.0.8 |
 | `DREAMOTION` | Dreamotion 1.0.5 |
@@ -395,15 +395,14 @@ current firmware.
 
 ## Route decisions
 
-- **Comfort Motion keeps two routes.** The UUID-detected `comfort_motion` bed
-  type uses the legacy profile, which covers G3 (FE60) controllers, three memory
-  slots and 0-10 massage. The Comfort Motion app profile drives G1 and G2 only,
-  with two slots, 0-3 massage and its own timing. Migrating legacy entries would
-  drop entities and break G3 beds, so the setup label now names the UUID route
-  "legacy controls".
-- **`jiecang` and `comfort_motion` are aliases.** Both select the legacy
-  profile; they differ only in detection signal, label and profile-review
-  suggestions. They stay separate bed types until a guided migration (#676).
+- **Comfort Motion keeps two routes.** The legacy `jiecang` route, which the
+  G1 and G3 services detect, covers G3 (FE60) controllers, three memory slots
+  and 0-10 massage. The Comfort Motion app profile drives G1 and G2 only, with
+  two slots, 0-3 massage and its own timing. Migrating legacy entries to the app
+  would drop entities and break G3 beds.
+- **`comfort_motion` folded into `jiecang`.** Both selected the legacy profile.
+  Schema 5.14 saves `comfort_motion` entries as `jiecang`; the LOGICDATA app
+  review follows the advertised G1 or G3 service instead of the bed type.
 
 ## Behavior notes
 

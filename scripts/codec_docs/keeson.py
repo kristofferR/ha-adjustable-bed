@@ -7,7 +7,6 @@ from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any, cast
 
-from custom_components.adjustable_bed import controller_factory
 from custom_components.adjustable_bed.beds import innova as innova_module
 from custom_components.adjustable_bed.beds import ore_comfort_bed as ore_module
 from custom_components.adjustable_bed.beds import serta_mp_remote as serta_mp_module
@@ -176,16 +175,6 @@ def _knames(keys: Iterable[str]) -> str:
     return ", ".join(_kname(key) for key in keys) or "none"
 
 
-def keeson_aliases() -> dict[str, tuple[str, ...]]:
-    """Alias bed types per profile, from the factory registry."""
-    aliases: dict[str, tuple[str, ...]] = {}
-    for bed_type, spec in controller_factory._SIMPLE_CONTROLLERS.items():
-        if (spec.module, spec.class_name) == ("keeson.controller", "KeesonController"):
-            variant = spec.kwargs["variant"]
-            aliases[variant] = (*aliases.get(variant, ()), bed_type)
-    return aliases
-
-
 def _route(key: str) -> str:
     if key == "jd_jingzao":
         return "bed type `jd_jingzao`"
@@ -196,8 +185,7 @@ def _route(key: str) -> str:
         route = f"`keeson` `{variant}`: {rule}"
     else:
         route = f"`keeson` `{key}`" + (" (Auto default)" if key == "base" else "")
-    aliases = keeson_aliases().get(key, ())
-    return route + "".join(f"; bed type `{bed_type}`" for bed_type in aliases)
+    return route
 
 
 def _carrier(profile: keeson_profiles.KeesonProfile) -> str:

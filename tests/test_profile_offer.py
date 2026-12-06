@@ -16,7 +16,7 @@ from homeassistant.data_entry_flow import InvalidData
 from homeassistant.helpers import issue_registry as ir
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import async_migrate_entry
+from custom_components.adjustable_bed import async_migrate_entry, const
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_COOLBASE,
@@ -131,13 +131,13 @@ async def test_migration_marks_only_routes_that_gained_app_profiles(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data.get(CONF_PROFILE_REVIEW_PENDING) == mark
 
 
 async def test_entries_created_now_are_never_marked(hass: HomeAssistant) -> None:
     """Entries created at 4.3 or later are never marked."""
-    assert (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION) == (5, 13)
+    assert (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION) >= (4, 3)
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={CONF_ADDRESS: ADDRESS, CONF_BED_TYPE: BED_TYPE_LINAK, CONF_PROTOCOL_VARIANT: "auto"},
@@ -560,3 +560,33 @@ def test_review_text_is_translated_identically() -> None:
         assert set(issue["fix_flow"]["step"]) == {"init", "unpair", "managed"}
         assert "entry_missing" in issue["fix_flow"]["abort"]
     assert strings["selector"]["app_profile_review"]["options"]["keep"]
+
+
+@pytest.mark.parametrize(
+    ("data", "advertised", "apps"),
+    [
+        # The LOGICDATA app's Sleep Smart beds advertise only the G1 or G3 service.
+        ({CONF_BED_TYPE: const.BED_TYPE_JIECANG}, ("Glide 1234", const.COMFORT_MOTION_SERVICE_UUID), ["logicdata_app"]),
+        ({CONF_BED_TYPE: const.BED_TYPE_JIECANG}, ("Glide 1234", const.COMFORT_MOTION_LIERDA3_SERVICE_UUID), ["logicdata_app"]),
+        ({CONF_BED_TYPE: const.BED_TYPE_JIECANG}, ("Glide 1234",), []),
+        # Simmons beds share the OKIN 13 and 15 series receivers' names.
+        (
+            {CONF_BED_TYPE: BED_TYPE_KEESON, CONF_PROTOCOL_VARIANT: "okin"},
+            ("CB-1234", const.KEESON_BASE_SERVICE_UUID),
+            ["simmons"],
+        ),
+        (
+            {CONF_BED_TYPE: BED_TYPE_KEESON, CONF_PROTOCOL_VARIANT: "okin"},
+            ("Bed 1234", const.KEESON_BASE_SERVICE_UUID),
+            [],
+        ),
+    ],
+)
+def test_an_advertised_signal_suggests_the_apps_its_folded_bed_type_listed(
+    hass: HomeAssistant, data: dict, advertised: tuple[str, ...], apps: list[str]
+) -> None:
+    """The routes the comfort_motion and okin_ffe bed types fold into keep their app review."""
+    from custom_components.adjustable_bed.profile_review import suggested_apps
+
+    with patch(_HISTORY, return_value=_advertisement(*advertised)):
+        assert suggested_apps(hass, {CONF_ADDRESS: ADDRESS, **data}) == apps

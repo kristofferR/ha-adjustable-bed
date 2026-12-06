@@ -75,7 +75,6 @@ from custom_components.adjustable_bed.config_flow import (
 from custom_components.adjustable_bed.const import (
     BED_TYPE_COOLBASE,
     BED_TYPE_DIAGNOSTIC,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_JIECANG,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
@@ -172,6 +171,7 @@ from custom_components.adjustable_bed.detection import (
     bed_type_choice,
     bed_type_label,
     detect_bed_type,
+    detect_bed_type_detailed,
 )
 from custom_components.adjustable_bed.discovery_settings import (
     async_set_discovery_disabled,
@@ -1257,8 +1257,8 @@ class TestDetectBedType:
 
     def test_detect_ergomotion_bed(self, mock_bluetooth_service_info_ergomotion):
         """Test detection of Ergomotion bed by name."""
-        bed_type = detect_bed_type(mock_bluetooth_service_info_ergomotion)
-        assert bed_type == BED_TYPE_ERGOMOTION
+        result = detect_bed_type_detailed(mock_bluetooth_service_info_ergomotion)
+        assert (result.bed_type, result.variant) == (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION)
 
     def test_detect_ergomotion_ergo_name(self):
         """Test Ergomotion detection with 'ergo' in name."""
@@ -1268,8 +1268,8 @@ class TestDetectBedType:
         service_info.service_uuids = []
         service_info.manufacturer_data = {}
 
-        bed_type = detect_bed_type(service_info)
-        assert bed_type == BED_TYPE_ERGOMOTION
+        result = detect_bed_type_detailed(service_info)
+        assert (result.bed_type, result.variant) == (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION)
 
     def test_detect_ergomotion_serta_i_name(self):
         """Test Ergomotion detection with 'serta-i' prefix (e.g., Serta-i490350)."""
@@ -1279,8 +1279,8 @@ class TestDetectBedType:
         service_info.service_uuids = []
         service_info.manufacturer_data = {}
 
-        bed_type = detect_bed_type(service_info)
-        assert bed_type == BED_TYPE_ERGOMOTION
+        result = detect_bed_type_detailed(service_info)
+        assert (result.bed_type, result.variant) == (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION)
 
     def test_detect_keeson_base_i4_name(self):
         """Test Keeson detection with 'base-i4.' prefix (e.g., base-i4.00002574)."""
@@ -1825,7 +1825,6 @@ class TestBluetoothDiscoveryFlow:
             default_connection_mode,
         )
         from custom_components.adjustable_bed.const import (
-            BED_TYPE_COMFORT_MOTION,
             BED_TYPE_JENSEN,
             BED_TYPE_JIECANG,
             BED_TYPE_KAIDI,
@@ -1854,10 +1853,8 @@ class TestBluetoothDiscoveryFlow:
         )
 
         assert (default_connection_mode(BED_TYPE_LINAK, VARIANT_AUTO) == "release") is True
-        assert (default_connection_mode(BED_TYPE_ERGOMOTION, None) == "release") is False
         assert (default_connection_mode(BED_TYPE_LEGGETT_GEN2, None) == "release") is False
         assert (default_connection_mode(BED_TYPE_SLEEP_NUMBER_MCR, None) == "release") is False
-        assert (default_connection_mode(BED_TYPE_COMFORT_MOTION, None) == "release") is False
         assert (default_connection_mode(BED_TYPE_JENSEN, None) == "release") is False
         assert (default_connection_mode(BED_TYPE_JIECANG, None) == "release") is False
         assert (default_connection_mode(BED_TYPE_KAIDI, None) == "release") is False
@@ -4429,6 +4426,12 @@ async def test_an_advertising_bed_that_cannot_be_resolved_offers_retry(
         patch("bleak_retry_connector.establish_connection") as connects,
         patch(f"{_freshness}.async_path_for_source", return_value=None),
         patch(f"{_freshness}.bluetooth.async_last_service_info", return_value=advertising),
+        # That stub replaces Home Assistant's lookup everywhere; the app question
+        # reads the detected bed's advertisement from the discovery instead.
+        patch(
+            "custom_components.adjustable_bed.profile_review._last_service_info",
+            return_value=mock_bluetooth_service_info,
+        ),
         # The bed is advertising; only the handle to it is missing.
         patch(f"{_freshness}.async_resolve_ble_device", return_value=None),
         # Keep the built-in wait from holding the test for its full duration.

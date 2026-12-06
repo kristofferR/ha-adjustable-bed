@@ -674,7 +674,7 @@ def test_movita_candidate_uses_bluetooth_names_and_shared_ffe5():
 
     info = _make_service_info("OkIn 001", service_uuids=[const.KEESON_BASE_SERVICE_UUID])
     result = detect_new_bed(info)
-    assert result.bed_type == const.BED_TYPE_OKIN_FFE
+    assert (result.bed_type, result.variant) == (const.BED_TYPE_KEESON, const.KEESON_VARIANT_OKIN)
     assert const.BED_TYPE_MOVITA in result.ambiguous_types
     assert result.confidence < 0.7
 
@@ -703,7 +703,8 @@ async def test_movita_packet_name_reaches_bluetooth_setup(
     choices = select_options(result, "bed_type_choice")
     assert const.BED_TYPE_MOVITA in choices
     if with_ffe5:
-        assert const.BED_TYPE_OKIN_FFE in choices
+        # The Keeson question then offers its OKIN 13 or 15 series route.
+        assert const.BED_TYPE_KEESON in choices
     hass.config_entries.flow.async_abort(result["flow_id"])
 
 
@@ -723,7 +724,7 @@ def test_movita_setup_hint_is_not_a_repair_choice():
         {},
     )
     assert shared_ffe is not None
-    assert const.BED_TYPE_OKIN_FFE in shared_ffe.choices
+    assert shared_ffe.choices == ("keeson:okin",)
 
 
 async def test_held_refresh_stops_on_original_connection(

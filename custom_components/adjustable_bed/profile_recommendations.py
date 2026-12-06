@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from hashlib import sha256
 from itertools import product
@@ -82,12 +82,15 @@ from .const import (
     CONF_PROTOCOL_VARIANT,
     CONF_RICHMAT_REMOTE,
     DOMAIN,
+    FOLDED_BED_TYPES,
     KEESON_VARIANT_ADJUSTABLE_LITE,
     KEESON_VARIANT_BASE,
+    KEESON_VARIANT_ERGOMOTION,
     KEESON_VARIANT_JSON,
     KEESON_VARIANT_KSBT,
     KEESON_VARIANT_KSBT04C,
     KEESON_VARIANT_KSBT_CR,
+    KEESON_VARIANT_OKIN,
     KEESON_VARIANT_SINO,
     NORDIC_UART_SERVICE_UUID,
     OCTO_VARIANT_STANDARD,
@@ -101,6 +104,7 @@ from .const import (
     RICHMAT_REMOTES,
     SUPPORTED_BED_TYPES,
     VARIANT_AUTO,
+    DetectionResult,
 )
 from .detection import (
     APP_VARIANT_CHOICES,
@@ -118,6 +122,7 @@ from .profile_decisions import (
 )
 from .profile_migration import managed_family, reconfigure_context
 from .profile_review import (
+    advertised_apps,
     async_clear_profile_review_issue,
     async_refresh_profile_review_issue,
     choice_label,
@@ -181,6 +186,8 @@ class Recommendation:
     translation_key: str = "lumbar_star254202_box25"
     # The ids this had while one of its routes was saved under an earlier name.
     earlier_rules: tuple[str, ...] = ()
+    # The variant of ``suggested`` the advertisement names, which Reconfigure stages.
+    suggested_variant: str | None = None
 
 
 def _recommendation_label(choice: str) -> str:
@@ -196,9 +203,15 @@ def _recommendation_label(choice: str) -> str:
     return choice_label(choice)
 
 
-def _variant_review(bed_type: str, variant: str, observed: str) -> Recommendation:
+def _variant_review(
+    bed_type: str, variant: str, observed: str, earlier_rules: tuple[str, ...] = ()
+) -> Recommendation:
     """Offer existing variants without submitting a non-app selector value."""
-    choices = (f"{bed_type}:{VARIANT_AUTO}", f"{bed_type}:{observed}")
+    choices = tuple(
+        choice
+        for choice in (f"{bed_type}:{VARIANT_AUTO}", f"{bed_type}:{observed}")
+        if choice != f"{bed_type}:{variant}"
+    )
     identity = repr((bed_type, variant, choices)).encode()
     return Recommendation(
         f"profile_variant_{sha256(identity).hexdigest()[:20]}",
@@ -206,16 +219,27 @@ def _variant_review(bed_type: str, variant: str, observed: str) -> Recommendatio
         None,
         choices,
         "profile_ambiguous",
+        earlier_rules,
     )
 
 
-def _keeson_observed_variant(name: str | None, signals: Collection[str]) -> str | None:
+def _folded_detection(detected: DetectionResult) -> tuple[str, ...]:
+    """Return the bed type detection named for this advertisement before schema 5.14."""
+    return tuple(
+        folded
+        for signal in detected.signals
+        if (folded := _FOLDED_DETECTIONS.get(signal)) is not None
+        and FOLDED_BED_TYPES[folded][0] == detected.bed_type
+    )
+
+
+def _keeson_observed_variant(name: str | None, detected: DetectionResult) -> str | None:
     """Resolve existing transport evidence in the detector's precedence order."""
-    if "uuid:keeson_json" in signals:
+    if "uuid:keeson_json" in detected.signals:
         return KEESON_VARIANT_JSON
-    if "name:keeson_sino" in signals:
+    if "name:keeson_sino" in detected.signals:
         return KEESON_VARIANT_SINO
-    return keeson_variant_from_device_name(name)
+    return detected.variant or keeson_variant_from_device_name(name)
 
 
 def _reported_recommendation(
@@ -319,17 +343,16 @@ def recommend_profile(
         return None
     assert detected.bed_type is not None
     if bed_type == detected.bed_type:
+        keeson_variant = variant if isinstance(variant, str) else VARIANT_AUTO
         if (
             bed_type == BED_TYPE_KEESON
-            and isinstance(variant, str)
-            and variant in (get_variants_for_bed_type(bed_type) or {})
-            and variant != VARIANT_AUTO
+            and keeson_variant in (get_variants_for_bed_type(bed_type) or {})
             and current == bed_type
         ):
-            observed = _keeson_observed_variant(info.name, detected.signals)
+            observed = _keeson_observed_variant(info.name, detected)
             # Shared names cannot distinguish explicitly selected app layouts,
             # including apps configured through the protocol-variant selector.
-            generic_variant = variant in (
+            generic_variant = keeson_variant in (
                 KEESON_VARIANT_BASE,
                 KEESON_VARIANT_JSON,
                 KEESON_VARIANT_KSBT,
@@ -337,12 +360,27 @@ def recommend_profile(
                 KEESON_VARIANT_KSBT04C,
                 KEESON_VARIANT_SINO,
             )
-            if (
+            if keeson_variant == VARIANT_AUTO:
+                # Auto finds every observed route but these, which only the name shows.
+                if observed in (KEESON_VARIANT_ERGOMOTION, KEESON_VARIANT_OKIN):
+                    # Before schema 5.14 this suggested the folded bed type and its apps.
+                    apps = advertised_apps(detected.signals)
+                    kind = "profile_ambiguous" if apps else "profile_mismatch"
+                    return _variant_review(
+                        bed_type,
+                        keeson_variant,
+                        observed,
+                        tuple(
+                            _route_rule(kind, bed_type, variant, (folded, *apps))
+                            for folded in _folded_detection(detected)
+                        ),
+                    )
+            elif (
                 observed is not None
-                and observed != variant
+                and observed != keeson_variant
                 and (generic_variant or observed == KEESON_VARIANT_JSON)
             ):
-                return _variant_review(bed_type, variant, observed)
+                return _variant_review(bed_type, keeson_variant, observed)
         if (
             bed_type == BED_TYPE_OCTO
             and variant == OCTO_VARIANT_STANDARD
@@ -383,9 +421,12 @@ def recommend_profile(
     observed_variant = variant if bed_type == detected.bed_type else VARIANT_AUTO
     if detected.bed_type == BED_TYPE_KEESON and observed_variant in (None, "", VARIANT_AUTO):
         observed_variant = (
-            _keeson_observed_variant(info.name, detected.signals) or KEESON_VARIANT_BASE
+            _keeson_observed_variant(info.name, detected) or KEESON_VARIANT_BASE
         )
-    apps = related_app_choices(detected.bed_type, observed_variant)
+    apps = [
+        *related_app_choices(detected.bed_type, observed_variant),
+        *advertised_apps(detected.signals),
+    ]
     # Thomas Cole Sleep and Posh+ Lavish layouts come from the app's picker,
     # independently of the receiver's Bluetooth identity.
     receiver_apps = set(apps) - {BED_TYPE_RICHMAT_THOMAS, BED_TYPE_POSH_LAVISH}
@@ -436,13 +477,47 @@ def recommend_profile(
         else None
     )
     kind = "profile_mismatch" if suggested else "profile_ambiguous"
-    names = (bed_type, *choices)
+    folded_detection = _folded_detection(detected)
     rules = [
         _route_rule(kind, earlier[0], variant, earlier[1:])
-        for earlier in product(*((name, *_EARLIER_NAMES.get(name, ())) for name in names))
+        for earlier in product(
+            (bed_type, *_EARLIER_NAMES.get(bed_type, ())),
+            *(
+                (
+                    name,
+                    *_EARLIER_NAMES.get(name, ()),
+                    *(folded_detection if name == detected.bed_type else ()),
+                )
+                for name in choices
+            ),
+        )
     ]
-    return Recommendation(rules[0], current, suggested, choices, kind, tuple(rules[1:]))
+    # A decision saved on a bed type schema 5.14 folded into this route, which
+    # stored no variant of its own.
+    rules += [
+        _route_rule(kind, folded, VARIANT_AUTO if target_variant else variant, choices)
+        for folded, (target, target_variant) in FOLDED_BED_TYPES.items()
+        if target == bed_type and target_variant in (None, variant)
+    ]
+    return Recommendation(
+        rules[0],
+        current,
+        suggested,
+        choices,
+        kind,
+        tuple(rules[1:]),
+        detected.variant if suggested else None,
+    )
 
+
+# Detection signals whose bed type schema 5.14 folded into the route detection
+# now returns for them.
+_FOLDED_DETECTIONS: Final = {
+    "name:ergomotion": "ergomotion",
+    "name:okin_ffe": "okin_ffe",
+    "uuid:comfort_motion": "comfort_motion",
+    "uuid:comfort_motion_lierda3": "comfort_motion",
+}
 
 # What a route was saved as before a schema step renamed it. A decision saved
 # under the earlier name still answers the same recommendation.
@@ -1003,6 +1078,7 @@ class ProfileRecommendationRepairFlow(RepairsFlow):
                 if recommendation.suggested
                 and not recommendation.suggested.startswith(_REMOTE_PREFIX)
                 else None,
+                recommendation.suggested_variant,
             ),
         )
         if result.get("type") is not FlowResultType.FORM:

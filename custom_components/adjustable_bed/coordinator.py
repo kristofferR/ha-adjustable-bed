@@ -16,7 +16,7 @@ from collections.abc import (
     Mapping,
 )
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Literal, Self, TypeGuard, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Final, Literal, Self, TypeGuard, TypeVar, cast
 from uuid import uuid4
 from weakref import WeakKeyDictionary
 
@@ -78,11 +78,9 @@ from .const import (
     BED_TYPE_CALMA,
     BED_TYPE_CARESSE_LIMOSS,
     BED_TYPE_CHEERS_SMART_BED,
-    BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COSYWORLD,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_DUROFLEX_WAVE,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_JENSEN,
@@ -104,7 +102,6 @@ from .const import (
     BED_TYPE_OCTO,
     BED_TYPE_OKIN_7BYTE,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_NORDIC,
     BED_TYPE_OKIN_RF_ECO_BT,
@@ -171,6 +168,8 @@ from .const import (
     DOMAIN,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     IFLEX_RECEIVER_KEYS,
+    KEESON_VARIANT_ERGOMOTION,
+    KEESON_VARIANT_OKIN,
     LEGGETT_OKIN_SUPERSEDED_PULSE_DEFAULTS,
     LINAK_VARIANT_PERFORMANCE,
     NAME_RULE_VARIANTS_BY_BED_TYPE,
@@ -256,6 +255,12 @@ _READABLE_LIGHT_STATE_MAX_RETRIES = 3
 _OKIN_PRESERVED_PROFILE_DEVICE_INFO_MAX_READ_ATTEMPTS = 2
 
 MAX_COMMAND_TRACE_ENTRIES = 100
+
+# The device manufacturer of the Keeson variants whose control box is another's.
+_KEESON_VARIANT_MANUFACTURERS: Final = {
+    KEESON_VARIANT_ERGOMOTION: "Ergomotion",
+    KEESON_VARIANT_OKIN: "Okin",
+}
 
 MAX_CONNECTION_ATTEMPT_DETAILS = 25
 
@@ -425,7 +430,7 @@ class AdjustableBedCoordinator(
         if (
             is_paired(entry.data)
             and entry.data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS
-            and self._bed_type in {BED_TYPE_KEESON, BED_TYPE_ERGOMOTION}
+            and self._bed_type == BED_TYPE_KEESON
         ):
             self._disable_angle_sensing = True
         self._passive_position_reconciliation_enabled: bool = bool(
@@ -1014,7 +1019,7 @@ class AdjustableBedCoordinator(
             if not (
                 is_paired(entry_data)
                 and entry_data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS
-                and corrected_bed_type in {BED_TYPE_KEESON, BED_TYPE_ERGOMOTION}
+                and corrected_bed_type == BED_TYPE_KEESON
             ):
                 self._disable_angle_sensing = not reads_positions(entry_data)
 
@@ -1765,19 +1770,19 @@ class AdjustableBedCoordinator(
             BED_TYPE_LIMOSS: "Limoss",
             BED_TYPE_REVERIE: "Reverie",
             BED_TYPE_REVERIE_NIGHTSTAND: "Reverie",
-            BED_TYPE_ERGOMOTION: "Ergomotion",
             BED_TYPE_JIECANG: "Jiecang",
             BED_TYPE_OKIN_HANDLE: "Okin",
             BED_TYPE_OKIN_UUID: "Okin",
             BED_TYPE_OKIN_7BYTE: "Okin",
             BED_TYPE_OKIN_NORDIC: "Okin",
-            BED_TYPE_OKIN_FFE: "Okin",
             BED_TYPE_OCTO: "Octo",
             BED_TYPE_MALOUF_NEW_OKIN: "Malouf",
             BED_TYPE_MALOUF_LEGACY_OKIN: "Malouf",
-            BED_TYPE_COMFORT_MOTION: "Comfort Motion",
             BED_TYPE_DIAGNOSTIC: "Unknown",
         }
+        if self._bed_type == BED_TYPE_KEESON:
+            # The Ergomotion and Okin control boxes are not Keeson's.
+            return _KEESON_VARIANT_MANUFACTURERS.get(self._protocol_variant or "", "Keeson")
         return manufacturers.get(self._bed_type, "Unknown")
 
     def _get_model(self) -> str:

@@ -58,7 +58,6 @@ from .const import (
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
-    BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COMFORTBASE,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_COMFYDS,
@@ -83,7 +82,6 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ESHINE,
     BED_TYPE_ESHINE_OKIN,
@@ -168,7 +166,6 @@ from .const import (
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CB35,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_NORDIC,
@@ -266,8 +263,6 @@ from .const import (
     CONF_BED_TYPE,
     CONF_SLEEPYS_ELITE_SELECTOR,
     KEESON_BASE_WRITE_CHAR_UUID,
-    KEESON_VARIANT_ERGOMOTION,
-    KEESON_VARIANT_OKIN,
     LEGGETT_VARIANT_GEN2,
     LEGGETT_VARIANT_MLRM,
     LOGICDATA_CHAR_UUID,
@@ -479,18 +474,9 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_MALOUF_NEW_OKIN: _ControllerSpec("malouf.controller", "MaloufNewOkinController"),
     BED_TYPE_MALOUF_LEGACY_OKIN: _ControllerSpec("malouf.controller", "MaloufLegacyOkinController"),
     BED_TYPE_LEGGETT_WILINKE: _ControllerSpec("leggett.wilinke", "LeggettWilinkeController"),
-    # OKIN FFE uses the Keeson protocol with an 0xE6 prefix.
-    BED_TYPE_OKIN_FFE: _ControllerSpec(
-        "keeson.controller", "KeesonController", MappingProxyType({"variant": KEESON_VARIANT_OKIN})
-    ),
     BED_TYPE_TIMOTION_AHF: _ControllerSpec("timotion_ahf", "TiMOTIONAhfController"),
     BED_TYPE_BEDJET_POWERLAYER: _ControllerSpec(
         "bedjet_powerlayer", "BedJetPowerLayerController"
-    ),
-    BED_TYPE_COMFORT_MOTION: _ControllerSpec("jiecang.controller", "JiecangController"),
-    # Ergomotion is the Keeson protocol with position feedback.
-    BED_TYPE_ERGOMOTION: _ControllerSpec(
-        "keeson.controller", "KeesonController", MappingProxyType({"variant": KEESON_VARIANT_ERGOMOTION})
     ),
     BED_TYPE_ERGOMOTION_4: _ControllerSpec("ergomotion4.controller", "Ergomotion4Controller"),
     BED_TYPE_JIECANG: _ControllerSpec("jiecang.controller", "JiecangController"),

@@ -40,7 +40,7 @@ from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.const import (
-    BED_TYPE_ERGOMOTION,
+    BED_TYPE_KEESON,
     BED_TYPE_RICHMAT,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SMARTBED,
@@ -49,7 +49,9 @@ from custom_components.adjustable_bed.const import (
     CONF_DISABLE_ANGLE_SENSING,
     CONF_PAIR_ID,
     CONF_PAIR_MODE,
+    CONF_PROTOCOL_VARIANT,
     DOMAIN,
+    KEESON_VARIANT_ERGOMOTION,
     PAIR_CONNECTION_MODE_AUTO,
     PAIR_CONNECTION_MODE_CONCURRENT,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
@@ -230,8 +232,12 @@ def _physical(
     address: str,
     bed_type: str,
     failing: frozenset[str],
+    *,
+    variant: str | None = None,
     **entry_data: Any,
 ) -> AdjustableBedCoordinator:
+    # Only the SmartBed app's CB24AB receiver sends a side.
+    variant = "cb24_ab" if bed_type == BED_TYPE_SMARTBED else variant
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -240,14 +246,13 @@ def _physical(
             CONF_BED_TYPE: bed_type,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_CONNECTION_MODE: "idle",
-            # Only the SmartBed app's CB24AB receiver sends a side.
-            **({"protocol_variant": "cb24_ab"} if bed_type == BED_TYPE_SMARTBED else {}),
+            **({"protocol_variant": variant} if variant else {}),
             **entry_data,
         },
     )
     entry.add_to_hass(hass)
     coordinator = AdjustableBedCoordinator(hass, entry)
-    layout = LAYOUTS[bed_type]
+    layout = LAYOUTS[f"{bed_type}:{variant}" if variant and bed_type != BED_TYPE_SMARTBED else bed_type]
 
     async def connect_locked(self: AdjustableBedCoordinator, reset_timer: bool = True) -> bool:
         trace.add(who, "link_up")
@@ -265,7 +270,6 @@ def _physical(
         self._connection_source = "proxy"
         client = TraceClient(who, trace, layout)
         self._client = client
-        variant = "cb24_ab" if bed_type == BED_TYPE_SMARTBED else None
         self._controller = await create_controller(self, bed_type, variant, client)
         self._notify_connection_state_change(True)
         if reset_timer:
@@ -321,10 +325,17 @@ def _single_link_legacy_feedback(
     data = {CONF_PAIR_ID: "pair-ergomotion", CONF_PAIR_MODE: PAIR_MODE_SINGLE_ADDRESS}
     # Angle sensing is requested; the paired entry must still never read it.
     inner = _physical(
-        hass, trace, "link", SINGLE_ADDRESS, BED_TYPE_ERGOMOTION, failing,
-        **data, **{CONF_DISABLE_ANGLE_SENSING: False},
+        hass, trace, "link", SINGLE_ADDRESS, BED_TYPE_KEESON, failing,
+        variant=KEESON_VARIANT_ERGOMOTION, **data, **{CONF_DISABLE_ANGLE_SENSING: False},
     )
-    entry = MockConfigEntry(domain=DOMAIN, data={**data, CONF_BED_TYPE: BED_TYPE_ERGOMOTION})
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={
+            **data,
+            CONF_BED_TYPE: BED_TYPE_KEESON,
+            CONF_PROTOCOL_VARIANT: KEESON_VARIANT_ERGOMOTION,
+        },
+    )
     entry.add_to_hass(hass)
     return SingleAddressPairedCoordinator(hass, entry, inner)
 

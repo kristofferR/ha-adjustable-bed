@@ -78,7 +78,6 @@ from .const import (
     BED_TYPE_COMFORT_BED,
     BED_TYPE_COMFORT_ENHANCEMENT3,
     BED_TYPE_COMFORT_ENHANCEMENTS,
-    BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COMFORTBASE,
     BED_TYPE_COMFORTBASE_ORE,
     BED_TYPE_COMFYDS,
@@ -104,7 +103,6 @@ from .const import (
     BED_TYPE_EMONS,
     BED_TYPE_ENSO2,
     BED_TYPE_ERGOBED,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_ERGOMOTION_4,
     BED_TYPE_ERGOSPORTIVE,
     BED_TYPE_ESHINE,
@@ -195,7 +193,6 @@ from .const import (
     # Protocol-based bed types (new)
     BED_TYPE_OKIN_CB35,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_NORDIC,
@@ -352,6 +349,7 @@ from .const import (
     KEESON_VARIANT_KSBT_CR,
     KEESON_VARIANT_LEVA_SLEEP,
     KEESON_VARIANT_MAXCOIL_UNA,
+    KEESON_VARIANT_OKIN,
     KEESON_VARIANT_OKIN_COMFORT_BED,
     KEESON_VARIANT_OKIN_SEATING,
     KEESON_VARIANT_ORE_ULTRAMATIC,
@@ -1000,7 +998,6 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_OKIN_7BYTE: "Okin receiver (Nectar beds)",
     BED_TYPE_OKIN_NORDIC: "Okin receiver (Mattress Firm 900 and iFlex beds)",
     "smartbed": "SmartBed app (Okin receivers, Amada beds)",
-    BED_TYPE_OKIN_FFE: "Okin receiver (13 and 15 series)",
     "mattresspoint": "MattressPoint app (BOX2422 / BOX2442)",
     "powersbedding": "PowersBedding app",
     "hestia_motion": "Hestia Motion app",
@@ -1056,9 +1053,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     # Brand-specific types
     BED_TYPE_BEDTECH: "BedTech app (newer app)",
     BED_TYPE_COOLBASE: "Cool Base app",
-    BED_TYPE_ERGOMOTION: "Ergomotion remote",
     BED_TYPE_ERGOMOTION_4: "Ergomotion 4.0 app",
-    BED_TYPE_JIECANG: "Glide and Comfort Motion remotes (Jiecang)",
+    BED_TYPE_JIECANG: "Glide, Comfort Motion and Lierda remotes (Jiecang)",
     BED_TYPE_JIECANG_APP: (
         "Jiecang: Beyosa, ERGOBALANCE, Dream Motion, Dream Motion HD and Comfort Motion apps, "
         "Glide and Lierda remotes"
@@ -1109,7 +1105,6 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_RICHMAT: "Richmat / RMControl app",
     BED_TYPE_RONDURE: "1500 Tilt Base (Rondure)",
     BED_TYPE_REMACRO: "Slumberland app (Remacro)",
-    BED_TYPE_COMFORT_MOTION: "Comfort Motion and Lierda remotes",
     BED_TYPE_LATTOFLEX: "Lattoflex app",
     BED_TYPE_LIMOSS: "Limoss and Stawett remotes",
     BED_TYPE_LIMOSS_REMOTE: "Limoss Remote app",
@@ -1363,7 +1358,6 @@ PROTOCOL_ROUTES: Final = frozenset(
         BED_TYPE_OKIN_64BIT,
         BED_TYPE_OKIN_7BYTE,
         BED_TYPE_OKIN_CB35,
-        BED_TYPE_OKIN_FFE,
         BED_TYPE_OKIN_HANDLE,
         BED_TYPE_OKIN_NORDIC,
         BED_TYPE_OKIN_ORE,
@@ -1839,7 +1833,7 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
         return DetectionResult("smartbed", 0.9, ["name:smartbed_headboard"])
     first = first_pass(service_info)
     result = _detect_with_first_pass(service_info, first)
-    shared_okin_ffe = result.bed_type == BED_TYPE_OKIN_FFE and "uuid:ffe5" in result.signals
+    shared_okin_ffe = result.bed_type == BED_TYPE_KEESON and result.variant == KEESON_VARIANT_OKIN
     movita_candidate = (
         (result.confidence < 0.8 or shared_okin_ffe)
         and any(
@@ -2440,7 +2434,7 @@ def _detect_shared_app_candidates(
             ]))
         result.signals.append("hint:mpe_v2_app_candidate")
 
-    shared_okin_ffe = result.bed_type == BED_TYPE_OKIN_FFE and "uuid:ffe5" in result.signals
+    shared_okin_ffe = result.bed_type == BED_TYPE_KEESON and result.variant == KEESON_VARIANT_OKIN
     if (result.confidence < 0.8 or shared_okin_ffe) and first.name(BED_TYPE_ORTHO_FALCON) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
@@ -4365,7 +4359,7 @@ def _detect_bed_type_detailed(
             service_info.address,
             service_info.name,
         )
-        return DetectionResult(bed_type=BED_TYPE_ERGOMOTION, confidence=0.9, signals=signals)
+        return DetectionResult(bed_type=BED_TYPE_KEESON, confidence=0.9, signals=signals)
 
     # Check for Sleepy's Elite BOX15 - name pattern + FFE5 service (before Keeson)
     # Sleepy's BOX15 uses FFE5 service UUID with 9-byte checksum protocol
@@ -4457,7 +4451,7 @@ def _detect_bed_type_detailed(
         )
         # A shared service offers the app as an explicit choice only.
         return DetectionResult(
-            bed_type=BED_TYPE_COMFORT_MOTION, confidence=1.0, signals=signals,
+            bed_type=BED_TYPE_JIECANG, confidence=1.0, signals=signals,
             ambiguous_types=[
                 app for app in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION) if first.service(app)
             ] or None,
@@ -4511,7 +4505,7 @@ def _detect_bed_type_detailed(
                 service_info.address,
                 service_info.name,
             )
-            return DetectionResult(bed_type=BED_TYPE_OKIN_FFE, confidence=0.9, signals=signals)
+            return DetectionResult(bed_type=BED_TYPE_KEESON, confidence=0.9, signals=signals)
         # Default to Keeson Base for other FFE5 devices
         # This UUID is shared by Keeson, Malouf LEGACY, OKIN FFE and Serta MP Remote
         _LOGGER.info(
@@ -4523,11 +4517,7 @@ def _detect_bed_type_detailed(
             bed_type=BED_TYPE_KEESON,
             confidence=0.5,
             signals=signals,
-            ambiguous_types=[
-                BED_TYPE_MALOUF_LEGACY_OKIN,
-                BED_TYPE_OKIN_FFE,
-                BED_TYPE_SERTA_MP_REMOTE,
-            ],
+            ambiguous_types=[BED_TYPE_MALOUF_LEGACY_OKIN, BED_TYPE_SERTA_MP_REMOTE],
         )
 
     # The packet name is shared. Keep the existing default and offer the

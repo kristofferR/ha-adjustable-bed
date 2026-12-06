@@ -81,7 +81,6 @@ from .const import (
     BED_TYPE_DEWERT_SMART_REMOTE,
     BED_TYPE_DUNLOPILLO_OFFLINE,
     BED_TYPE_EASY_REST,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_FURNIMOVE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HUGEL,
@@ -1249,8 +1248,8 @@ def _position_config(
             for spec in specs
         }
         valid_motors = set(motor_configs)
-    elif bed_type in (BED_TYPE_KEESON, BED_TYPE_ERGOMOTION):
-        # Keeson/Ergomotion only have head and feet motors
+    elif bed_type == BED_TYPE_KEESON:
+        # Keeson only has head and feet motors
         valid_motors = {"head", "feet"}
         motor_configs = {
             "head": {

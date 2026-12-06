@@ -14,6 +14,7 @@ from custom_components.adjustable_bed.beds.richmat_classic.profiles import (
     LEGACY_KEY_PREFIX,
     current_control_name,
 )
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     CONF_BED_TYPE,
@@ -93,7 +94,7 @@ async def test_a_standalone_entry_moves_its_key_entities_and_app_state(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert dict(entry.data) == {
         CONF_ADDRESS: LEFT,
         CONF_BED_TYPE: BED_TYPE_RICHMAT_CLASSIC_APPS,

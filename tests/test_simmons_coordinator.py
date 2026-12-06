@@ -143,7 +143,7 @@ def test_setup_stores_only_a_real_raw_name():
     assert _name_rule_setup_name(BED_TYPE_SIMMONS, "OKIN-1") == {CONF_BLE_DEVICE_NAME: "OKIN-1"}
     assert _name_rule_setup_name(BED_TYPE_SIMMONS, "AA:BB:CC:DD:EE:FF") == {}
     assert _name_rule_setup_name(BED_TYPE_SIMMONS, None) == {}
-    assert _name_rule_setup_name("okin_ffe", "OKIN-1") == {}
+    assert _name_rule_setup_name("keeson", "OKIN-1") == {}
 
 
 def _side(address: str, variant: str) -> dict[str, object]:

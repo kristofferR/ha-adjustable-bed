@@ -108,9 +108,9 @@ app or remote you use; the bed's name and services never decide it.
    app**, **Dream Motion HD app** or **Comfort Motion app**. Then choose the layout
    the app shows and whether the bed has a light. The transport stays **Automatic (recommended)**
    unless you open **Advanced**. For **Beyosa**, follow the separate [receiver setup](#beyosa).
-2. Without an app, choose the remote's legacy controls: **No app: Glide or Comfort
-   Motion remote** (`jiecang`) or **No app: Comfort Motion remote with a Lierda receiver**
-   (`comfort_motion`), then the motor count. See the [legacy route](#legacy-route).
+2. Without an app, choose the remote's legacy controls: **No app: Glide, Comfort
+   Motion or Lierda remote** (`jiecang`), then the motor count. See the
+   [legacy route](#legacy-route).
 3. When detection found a legacy bed, **Keep the detected or saved controls**
    saves the detected legacy route.
 
@@ -124,8 +124,8 @@ Choosing a legacy route needs no check. A review lists the added and removed
 controls before **Apply this change** saves it, with the same entry, address,
 device and unchanged entity IDs.
 
-Existing legacy Jiecang and Comfort Motion entries keep their original behavior
-until you change them. **Configure** keeps routine settings, such as the light,
+Existing legacy Jiecang entries keep their original behavior until you change
+them. **Configure** keeps routine settings, such as the light,
 massage and connection options; the app, layout, transport and legacy-or-app
 route change only through **Reconfigure**. Settings belong to one physical bed and
 remain independent across a two-address pair.
@@ -143,7 +143,7 @@ The tables below come from the profile data.
 
 | Profile | Bed type | Transports | Memory | Massage levels | Name rule | Startup |
 |---|---|---|---|---|---|---|
-| Legacy route | `comfort_motion`, `jiecang` | G3, G1 | 3 slots, payload `01` | 0-10 (wire equals level) | none | none |
+| Legacy route | `jiecang` | G3, G1 | 3 slots, payload `01` | 0-10 (wire equals level) | none | none |
 | Comfort Motion | `jiecang_app` | G1, G2 | 2 slots, payload `01` | 0-3 (wire 00 02 03 04) | `[._0-9A-Za-z]{1,18}` | 6 queries, last at +700 ms |
 | ERGOBALANCE (Dreamask) | `jiecang_app` | G3, G1, G2 | 2 slots, payload `00 00` | 0-3 (wire 00 02 03 04) | `[0-9A-Za-z]{1,20}` | 14 queries, last at +1900 ms |
 | Dream Motion | `jiecang_app` | G3, G1, G2 | 2 slots, payload `00 00` | 0-3 (wire 00 02 03 04) | `[0-9A-Za-z]{1,20}` | 14 queries, last at +1900 ms |
@@ -228,17 +228,12 @@ Each query is listed with every offset it is sent at.
 
 ### Aliases
 
-Bed types that build the same controller over the same profile with the same
-default timing, so they send identical bytes. They stay separate bed types so
-existing entries keep their identities; the
-wire snapshot (`tests/test_wire_snapshot.py`) proves the equality by capture.
-
-| Bed type | Same as | Differs only in |
-|----------|---------|-----------------|
-| `comfort_motion` | `jiecang` | Detection signal, setup label and profile-review suggestions; both select the [legacy route](#legacy-route) |
-
-Those differences, plus the device manufacturer, keep separate
-[profile ids](../design/profile-id.md#aliases): the profile review is a Repairs issue.
+A bed saved as the `comfort_motion` bed type is saved as `jiecang`, which built
+the same [legacy route](#legacy-route) controller with the same timing
+(schema 5.14). Its entities, entity IDs and commands are unchanged, and so are
+its three memories, 0-10 massage and G3 support. The device manufacturer reads
+**Jiecang**. Its app review still offers the LOGICDATA app while the bed
+advertises the G1 or G3 service.
 
 ## Wire codec
 
@@ -544,13 +539,11 @@ smartbed-mqtt has no Jiecang implementation.
 
 #### Setup
 
-- Bed types `jiecang` ("Jiecang (legacy Glide / Comfort Motion)") and
-  `comfort_motion` ("Comfort Motion / Lierda (legacy controls)") both select this
-  profile. They differ only in detection signal, label and profile-review
-  suggestions.
-- Detection: the G1 or G3 service UUID yields `comfort_motion`. A device name
-  containing `jiecang`, `jc-`, `dream motion`, `glide`, `comfort motion` or
-  `lierda` yields `jiecang`.
+- Bed type `jiecang` ("Glide, Comfort Motion and Lierda remotes (Jiecang)"),
+  which the `comfort_motion` bed type folded into (see [Aliases](#aliases)).
+- Detection: the G1 or G3 service UUID, or a device name containing `jiecang`,
+  `jc-`, `dream motion`, `glide`, `comfort motion` or `lierda`, yields
+  `jiecang`.
 - Transport: G3, then G1, otherwise the generic write characteristic
   `0000ff01-0000-1000-8000-00805f9b34fb`. Always written with response.
 - Motor count selects the motors. The head and feet controls drive the back and
@@ -594,7 +587,7 @@ None beyond the controller's own tests.
 
 The accepted MOTIONrelax 1.0.6 and 1.0.4 apps find a bed only by scanning for
 the G1 (T1) and G3 (T3) services; neither app has a name, manufacturer-data or
-service-data filter. Detection turns either service into `comfort_motion`, whose
+service-data filter. While a `jiecang` bed advertises either service, its
 profile review and Jiecang question offer the
 [LOGICDATA app](#logicdata-app-family). A bed that lands on `jiecang` by its name
 alone is not known to be a MOTIONrelax bed.
@@ -1022,7 +1015,8 @@ configurations retain their previous behavior.
   goes through **Reconfigure**, which checks that the link has the chosen app's
   transport before it saves and lists the controls that change. A bed entry
   never changes into the pump.
-- A Comfort Motion entry's profile review suggests this family. Its Repairs
+- A legacy `jiecang` entry whose bed advertises the G1 or G3 service has a
+  profile review that suggests this family. Its Repairs
   issue opens the Reconfigure question with **LOGICDATA app: MOTIONrelax, or the
   Sleep Smart Air Mattress bed base** as one more answer; that answer continues
   with these questions and the LOGICDATA transport check. The issue stays open
