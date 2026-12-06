@@ -11895,7 +11895,7 @@
 "button:bf_query_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e2fe161d040305e0",1,0]]}
 }},
 "bicoflex": {
-"info": {"bed_type": "bicoflex", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},
+"info": {"bed_type": "bicoflex", "controller": "OkinGatewayAppController", "gaps": ["rename_device"], "module": "okin_gateway_apps", "pulse": [4, 90]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"62741625","notify","",1,0],[0,"00002a29","read","",2,0],[0,"00002a24","read","",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600000010f6",4,90],[360,"62741525",true,"e5fe160000000006",2,7],[457,"62741525",true,"e5fe160000000006",10,90]]},
@@ -11954,6 +11954,7 @@
 "hold_memory_2": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600002000e6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_3": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600004000c6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_4": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000800086",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
+"rename_device": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
@@ -12017,6 +12018,7 @@
 "hold_memory_2": {"status":"ok","writes":[[0,"62741525",false,"040200002000",12,90],[1000,"62741525",false,"040200000000",2,7],[1097,"62741525",false,"040200000000",10,90]]},
 "hold_memory_3": {"status":"ok","writes":[[0,"62741525",false,"040200004000",12,90],[1000,"62741525",false,"040200000000",2,7],[1097,"62741525",false,"040200000000",10,90]]},
 "hold_memory_4": {"status":"ok","writes":[[0,"62741525",false,"040200008000",12,90],[1000,"62741525",false,"040200000000",2,7],[1097,"62741525",false,"040200000000",10,90]]},
+"rename_device": {"status":"ok","writes":[[0,"90311625",true,"0304426564",1,0]]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",false,"040200000001",4,90],[300,"62741525",false,"040200000000",2,7],[397,"62741525",false,"040200000000",10,90],[1214,"62741525",false,"040200000000",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",false,"040200000002",4,90],[300,"62741525",false,"040200000000",2,7],[397,"62741525",false,"040200000000",10,90],[1214,"62741525",false,"040200000000",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",false,"040200000004",4,90],[300,"62741525",false,"040200000000",2,7],[397,"62741525",false,"040200000000",10,90],[1214,"62741525",false,"040200000000",1,0]]},
@@ -113314,7 +113316,7 @@
 "stop:head_feet_close": {"status":"ok","writes":[[0,"6e400002",false,"6e01002a99",3,150],[450,"6e400002",false,"6e01006edd",2,7]]}
 }},
 "rummel_remote": {
-"info": {"bed_type": "rummel_remote", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},
+"info": {"bed_type": "rummel_remote", "controller": "OkinGatewayAppController", "gaps": ["rename_device"], "module": "okin_gateway_apps", "pulse": [4, 90]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"00002a29","read","",2,0],[0,"00002a24","read","",1,0],[0,"62741625","notify","",1,0]]},
 "head_up": {"error":"ServiceValidationError","status":"error","writes":[]},
@@ -113355,6 +113357,7 @@
 "hold_combined_down": {"status":"ok","writes":[[0,"62741525",true,"e5fe16000000aa5c",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_1": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600001000f6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_2": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600002000e6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
+"rename_device": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
@@ -113368,7 +113371,7 @@
 "button:toggle_child_lock": {"status":"ok","writes":[[0,"62741525",true,"e5fe1608000000fe",1,0],[90,"62741525",true,"e5fe160000000006",2,7],[187,"62741525",true,"e5fe160000000006",10,90]]}
 }},
 "rummel_remote:typ3": {
-"info": {"bed_type": "rummel_remote", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},
+"info": {"bed_type": "rummel_remote", "controller": "OkinGatewayAppController", "gaps": ["rename_device"], "module": "okin_gateway_apps", "pulse": [4, 90]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"00002a29","read","",2,0],[0,"00002a24","read","",1,0],[0,"62741625","notify","",1,0]]},
 "head_up": {"error":"ServiceValidationError","status":"error","writes":[]},
@@ -113418,6 +113421,7 @@
 "hold_memory_1": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600001000f6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_2": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600002000e6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_3": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600004000c6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
+"rename_device": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
@@ -113434,7 +113438,7 @@
 "button:toggle_child_lock": {"status":"ok","writes":[[0,"62741525",true,"e5fe1608000000fe",1,0],[90,"62741525",true,"e5fe160000000006",2,7],[187,"62741525",true,"e5fe160000000006",10,90]]}
 }},
 "rummel_remote:typ4": {
-"info": {"bed_type": "rummel_remote", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},
+"info": {"bed_type": "rummel_remote", "controller": "OkinGatewayAppController", "gaps": ["rename_device"], "module": "okin_gateway_apps", "pulse": [4, 90]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"00002a29","read","",2,0],[0,"00002a24","read","",1,0],[0,"62741625","notify","",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600000010f6",4,90],[360,"62741525",true,"e5fe160000000006",2,7],[457,"62741525",true,"e5fe160000000006",10,90]]},
@@ -113489,6 +113493,7 @@
 "hold_memory_1": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600001000f6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_2": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600002000e6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_3": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600004000c6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
+"rename_device": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
@@ -132944,7 +132949,7 @@
 "button:svenson_gvrm_massage_off": {"error":"ServiceValidationError","status":"error","writes":[]}
 }},
 "swissflex": {
-"info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},
+"info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "gaps": ["rename_device"], "module": "okin_gateway_apps", "pulse": [4, 90]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"00002a29","read","",2,0],[0,"00002a24","read","",1,0],[0,"62741625","notify","",1,0],[1710,"62741525",true,"e5fe1608000000fe",10,90],[2610,"62741525",true,"e5fe160000000006",5,90]]},
 "head_up": {"error":"ServiceValidationError","status":"error","writes":[]},
@@ -132994,6 +132999,7 @@
 "hold_memory_3": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600004000c6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_4": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000800086",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_sync_shortcut": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000010005",12,90]]},
+"rename_device": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
@@ -133010,7 +133016,7 @@
 "button:sync_shortcut": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000010005",1,0]]}
 }},
 "swissflex:82": {
-"info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},
+"info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "gaps": ["rename_device"], "module": "okin_gateway_apps", "pulse": [4, 90]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"00002a29","read","",2,0],[0,"00002a24","read","",1,0],[0,"62741625","notify","",1,0],[1710,"62741525",true,"e5fe1608000000fe",10,90],[2610,"62741525",true,"e5fe160000000006",5,90]]},
 "head_up": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600000010f6",4,90],[360,"62741525",true,"e5fe160000000006",2,7],[457,"62741525",true,"e5fe160000000006",10,90]]},
@@ -133065,6 +133071,7 @@
 "hold_memory_3": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600004000c6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_4": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000800086",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_sync_shortcut": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000010005",12,90]]},
+"rename_device": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
@@ -133083,7 +133090,7 @@
 "button:sync_shortcut": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000010005",1,0]]}
 }},
 "swissflex:83": {
-"info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},
+"info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "gaps": ["rename_device"], "module": "okin_gateway_apps", "pulse": [4, 90]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"00002a29","read","",2,0],[0,"00002a24","read","",1,0],[0,"62741625","notify","",1,0],[1710,"62741525",true,"e5fe1608000000fe",10,90],[2610,"62741525",true,"e5fe160000000006",5,90]]},
 "head_up": {"error":"ServiceValidationError","status":"error","writes":[]},
@@ -133138,6 +133145,7 @@
 "hold_memory_3": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600004000c6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_4": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000800086",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_sync_shortcut": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000010005",12,90]]},
+"rename_device": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
@@ -133156,7 +133164,7 @@
 "button:sync_shortcut": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000010005",1,0]]}
 }},
 "swissflex:84": {
-"info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "module": "okin_gateway_apps", "pulse": [4, 90]},
+"info": {"bed_type": "swissflex", "controller": "OkinGatewayAppController", "gaps": ["rename_device"], "module": "okin_gateway_apps", "pulse": [4, 90]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"00002a29","read","",2,0],[0,"00002a24","read","",1,0],[0,"62741625","notify","",1,0],[1710,"62741525",true,"e5fe1608000000fe",10,90],[2610,"62741525",true,"e5fe160000000006",5,90]]},
 "head_up": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600000010f6",4,90],[360,"62741525",true,"e5fe160000000006",2,7],[457,"62741525",true,"e5fe160000000006",10,90]]},
@@ -133216,6 +133224,7 @@
 "hold_memory_3": {"status":"ok","writes":[[0,"62741525",true,"e5fe1600004000c6",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_memory_4": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000800086",12,90],[1000,"62741525",true,"e5fe160000000006",2,7],[1097,"62741525",true,"e5fe160000000006",10,90]]},
 "hold_sync_shortcut": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000010005",12,90]]},
+"rename_device": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000105",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000204",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"e5fe160000000402",4,90],[300,"62741525",true,"e5fe160000000006",2,7],[397,"62741525",true,"e5fe160000000006",10,90],[1214,"62741525",true,"e5fe160000000006",1,0]]},

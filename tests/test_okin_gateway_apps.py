@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from contextlib import ExitStack
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -569,3 +570,78 @@ async def test_manual_owner_confirmation_then_read_only_role_verification(
             assert result["type"] is FlowResultType.FORM
             assert set(result["data_schema"].schema["action"].config["options"]) == {"retry", "change_app"}
             manager.async_abort(flow_id)
+
+
+async def load_receiver(hass, bed_type, layout, client):
+    """Set up one connected gateway receiver whose actions Home Assistant can call."""
+    entry = entry_for(hass, {
+        const.CONF_BED_TYPE: bed_type,
+        const.CONF_PROTOCOL_VARIANT: layout,
+        const.CONF_OKIN_GATEWAY_RECEIVER: p.receiver_confirmation(bed_type, layout, ADDRESS),
+        const.CONF_CONNECTION_MODE: "always",
+    })
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    coordinator._client = client
+    coordinator._link_ready = True
+    controller = await create_controller(coordinator, bed_type, layout, client)
+    coordinator._controller = controller
+    await controller.async_on_connect(session(client))
+    hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
+    await async_register_services(hass)
+    entry._async_set_state(hass, ConfigEntryState.LOADED, None)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(const.DOMAIN, ADDRESS)},
+    )
+    return coordinator, device.id
+
+
+@pytest.mark.parametrize(("bed_type", "layout"), [(SWISS, "81"), (RUMMEL, "typ2")])
+@pytest.mark.parametrize(("modes", "response"), [(["write"], True), (["write-without-response"], False)])
+async def test_rename_writes_the_trimmed_name_to_the_name_characteristic(
+    hass, caplog, bed_type, layout, modes, response,
+):
+    client = make_client()
+    writer = SimpleNamespace(uuid=p.NAME_WRITE, properties=modes, handle=30)
+    client.services.append(SimpleNamespace(characteristics=[writer]))
+    coordinator, device_id = await load_receiver(hass, bed_type, layout, client)
+
+    async def rename(name):
+        client.write_gatt_char.reset_mock()
+        await hass.services.async_call(
+            const.DOMAIN, "rename", {"device_id": device_id, "name": name}, blocking=True,
+        )
+        return [(call.args, call.kwargs) for call in client.write_gatt_char.await_args_list]
+
+    try:
+        with caplog.at_level(logging.DEBUG, logger="custom_components.adjustable_bed"):
+            assert await rename(" Schlafzimmer\t") == [((writer, b"Schlafzimmer"), {"response": response})]
+        # The typed name stays out of logs and support bundles.
+        assert "Schlafzimmer" not in caplog.text and b"Schlafzimmer".hex() not in caplog.text
+        assert coordinator.command_trace[-1]["payload"] == {"redacted": True, "length": 12, "command": "rename"}
+        # Thirty UTF-16 units, so an emoji counts twice.
+        assert await rename("Bett " + "😴" * 12 + "!") == [
+            ((writer, ("Bett " + "😴" * 12 + "!").encode()), {"response": response}),
+        ]
+        for name in (" \n ", "x" * 31, "Bett " + "😴" * 13):
+            with pytest.raises(ServiceValidationError):
+                await rename(name)
+            client.write_gatt_char.assert_not_called()
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("modes", [None, ["read"]])
+async def test_rename_is_refused_without_a_writable_name_characteristic(hass, modes):
+    client = make_client()
+    if modes is not None:
+        writer = SimpleNamespace(uuid=p.NAME_WRITE, properties=modes, handle=30)
+        client.services.append(SimpleNamespace(characteristics=[writer]))
+    coordinator, device_id = await load_receiver(hass, SWISS, "81", client)
+    try:
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                const.DOMAIN, "rename", {"device_id": device_id, "name": "Bett"}, blocking=True,
+            )
+        client.write_gatt_char.assert_not_called()
+    finally:
+        await coordinator.async_shutdown()

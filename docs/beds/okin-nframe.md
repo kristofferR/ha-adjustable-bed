@@ -8196,6 +8196,11 @@ Use the standard movement, hold, STOP and numbered preset actions. The
 Save key uses `adjustable_bed.press_confirmed`. The receiver's sequence for
 programming a specific memory slot still needs verification.
 
+`adjustable_bed.rename` writes a new Bluetooth name on the open connection.
+A receiver with the settings service takes 1 to 18 UTF-8 bytes there, with a
+length byte and `04` in front. Otherwise the plain name characteristic takes
+1 to 20 bytes as typed. A receiver with neither cannot be renamed.
+
 #### Evidence
 
 Based on OKIN smart remote 2.0 (202) for BicoFlex.
@@ -8386,6 +8391,14 @@ Recognized icon appearances are available in
 diagnostics. A red child-lock indicator blocks memory saves, as in the stock
 app. This profile exposes no measured position.
 
+#### Services
+
+`adjustable_bed.rename` writes a new Bluetooth name on the open connection,
+as the app does. Leading and trailing spaces are removed, and the name may
+have 1 to 30 UTF-16 code units. Most characters use one unit and
+supplementary characters such as emoji use two. A receiver without a
+writable name characteristic cannot be renamed.
+
 #### Evidence
 
 Based on Android swissflex 1.0 (6). Hardware behavior of the startup check
@@ -8478,6 +8491,14 @@ writes. The app sends no automatic command frame at startup.
 Home Assistant reads available Device Information before subscribing. Feedback
 identifies the app's icon variants and appears in diagnostics. This profile
 exposes no measured position.
+
+#### Services
+
+`adjustable_bed.rename` writes a new Bluetooth name on the open connection,
+as the app does. Leading and trailing spaces are removed, and the name may
+have 1 to 30 UTF-16 code units. Most characters use one unit and
+supplementary characters such as emoji use two. A receiver without a
+writable name characteristic cannot be renamed.
 
 #### Evidence
 

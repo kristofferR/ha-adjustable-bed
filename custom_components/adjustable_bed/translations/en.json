@@ -18535,6 +18535,9 @@
     "okin_remote_bts_name": {
       "message": "Enter a Bluetooth name with 1 to {limit} bytes in UTF-8."
     },
+    "okin_gateway_name": {
+      "message": "Enter a Bluetooth name of 1 to {limit} UTF-16 code units. Most characters use one, and supplementary characters such as most emoji use two."
+    },
     "secret_motionbed_selection": {
       "message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."
     },
