@@ -140,7 +140,7 @@ async def test_frozen_command_vectors_at_gatt_boundary(monkeypatch, key):
 
 @pytest.mark.parametrize("number", (1, 2, 3))
 async def test_rename_writes_the_frozen_name_frames(monkeypatch, number):
-    controller, _, client, _ = await controller_fixture(monkeypatch)
+    controller, coordinator, client, _ = await controller_fixture(monkeypatch)
     row = VECTORS[f"write-name-{number}"]
     assert controller.supports_device_rename
     controller.validate_device_rename(row["inputs"]["name"])
@@ -148,6 +148,10 @@ async def test_rename_writes_the_frozen_name_frames(monkeypatch, number):
     assert [bytes(c.args[1]) for c in client.write_gatt_char.await_args_list] == [
         bytes.fromhex(row["expected_bytes"])
     ]
+    # The typed name stays out of support bundles.
+    assert coordinator.record_command_trace.call_args.kwargs["payload"] == {
+        "redacted": True, "length": 18, "command": "rename",
+    }
     assert enso.rename(row["inputs"]["name"]) == bytes.fromhex(row["expected_bytes"])
 
 

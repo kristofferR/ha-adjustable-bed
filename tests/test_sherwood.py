@@ -1,6 +1,7 @@
 """Replay signed Sherwood control and timer literals through normal HA paths."""
 
 import asyncio
+import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -564,7 +565,7 @@ async def test_runtime_esphome_only_sends_unacknowledged_start_and_release(
         ("ABCDEFGHIJKLMN", "EF 02 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 00 25"),
     ],
 )
-async def test_rename_action_writes_the_app_name_frame(runtime, name, frame):
+async def test_rename_action_writes_the_app_name_frame(runtime, caplog, name, frame):
     target, client = runtime
     _configure(client)
     assert await target.async_connect()
@@ -572,8 +573,12 @@ async def test_rename_action_writes_the_app_name_frame(runtime, name, frame):
     assert isinstance(controller, SherwoodController)
     assert controller.supports_device_rename
     controller.validate_device_rename(name)
-    await target.async_execute_controller_command(lambda c: c.rename_device(name))
+    with caplog.at_level(logging.DEBUG, logger="custom_components.adjustable_bed"):
+        await target.async_execute_controller_command(lambda c: c.rename_device(name))
     assert written(client)[-1] == bytes.fromhex(frame)
+    # The typed name stays out of logs and support bundles.
+    assert bytes.fromhex(frame).hex() not in caplog.text
+    assert target.command_trace[-1]["payload"] == {"redacted": True, "length": 18, "command": "rename"}
 
 
 @pytest.mark.parametrize("name", [" \t ", "ABCDEFGHIJKLMNO", "ABCDEFGHIJKLM😀"])

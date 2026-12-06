@@ -90,6 +90,12 @@ class SherwoodController(QualifiedKeesonController):
     async def rename_device(self, name: str) -> None:
         await self.write_command(self._device_name_frame(name))
 
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
+        if command.startswith(b"\xef\x02"):
+            # The whole record holds the typed name, including its checksum.
+            return {"redacted": True, "length": len(command), "command": "rename"}
+        return super()._format_command_trace_payload(command)
+
     async def move_tilt_up(self) -> None:
         await self.hold_control("tilt_up", TAP_MS)
 
