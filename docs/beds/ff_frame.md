@@ -1307,9 +1307,9 @@ Brightness uses the shared literal levels after a brightness reply; the
 brightness query is part of every connection's startup. Light timers are receiver commands;
 Home Assistant does not invent countdown tasks or periodic writes.
 
-The app's movement / massage header action (STOP's body with a different
-trailer) has no effect and is not exposed. Use the normal motor STOP for
-release. Bed synchronization is the **Controller sync** switch. The shared movement, massage and lighting command tables above
+**Refresh bed status** sends the app's movement / massage header tap (STOP's
+body with a different trailer), as Sleep Sophie does. Its physical effect is
+unverified; use the normal motor STOP for release. Bed synchronization is the **Controller sync** switch. The shared movement, massage and lighting command tables above
 apply to Sophie; the additional rows and exact startup offsets follow.
 
 <!-- generated:sophie -->
@@ -1320,6 +1320,7 @@ apply to Sophie; the additional rows and exact startup offsets follow.
 | Synchronization off | `FF FF FF FF 01 00 09 0B 00 11 04` |
 | Synchronization on | `FF FF FF FF 01 00 09 0B 01 12 04` |
 | Synchronization query | `FF FF FF FF 01 00 0A 0B 0F 21 04` |
+| Refresh bed status | `FF FF FF FF 05 00 00 00 00 D8 14` |
 | Save memory_1 | `FF FF FF FF 05 00 00 A0 0A 2F 07` |
 | Clear memory_1 | `FF FF FF FF 05 00 00 AF 0A 2A F7` |
 | Recall saved memory_1 | `FF FF FF FF 05 00 00 A1 0A 2E 97` |

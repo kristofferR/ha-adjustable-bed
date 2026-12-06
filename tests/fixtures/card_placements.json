@@ -3995,6 +3995,9 @@
   "card_section": "presets",
   "card_role": "save"
  },
+ "button:sophie_refresh": {
+  "card_section": "hidden"
+ },
  "button:stair_down": {
   "card_section": "motors",
   "card_role": "down",
