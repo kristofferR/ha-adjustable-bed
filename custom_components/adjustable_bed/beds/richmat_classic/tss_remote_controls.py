@@ -3,7 +3,6 @@
 from dataclasses import replace
 
 from ...profiles import tss_remote as app
-from ..richmat.labels import resource_label
 from .caller import Selection, nordic_label
 from .dreamlab_controls import Gesture, action_name, gesture
 from .profiles import Control
@@ -53,10 +52,7 @@ def name(button: Control, layout: str, *, long: bool, raw: bool) -> str:
         )
         if visible:
             return visible
-    key = button.resource_keys.get(
-        "press_short_old" if raw and button.short_old is not None else "press_short", ""
-    )
-    if not long and "motor" in resource_label(key.removeprefix("@string/")).lower():
-        return ""
+    # Motor arrows carry no text; name them from the app's resource, as the
+    # sibling Richmat apps do for the same layouts.
     result = action_name(button, long=long, raw=raw)
-    return "" if any(word in result.lower() for word in ("motor ", "control ", "code ")) else result
+    return "" if any(word in result.lower() for word in ("control ", "code ")) else result

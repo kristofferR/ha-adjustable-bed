@@ -605,6 +605,43 @@ async def test_proven_appearance_reaches_public_entity(
 
 
 @pytest.mark.parametrize(
+    ("wire", "frames"),
+    [
+        ("FRAMED", {1: "6e01002493", 2: "6e01002594", 3: "6e01002695", 4: "6e01002796",
+                    5: "6e01002998", 6: "6e01002a99"}),
+        ("RAW", {1: "34", 2: "37", 3: "36", 4: "41", 5: "38", 6: "39"}),
+    ],
+)
+async def test_motor_arrows_are_held_buttons_named_from_the_app(wire, frames):
+    # 6BRM's arrows carry no artwork text; the app's resources name the motors.
+    ctrl, coord = controller("6BRM", wire)
+    specs = {s.key: s for s in ctrl.controller_button_specs}
+    names = ("Head up", "Head down", "Foot up", "Foot down", "Head and foot up", "Head and foot down")
+    for node, name in enumerate(names, start=1):
+        spec = specs[f"tss_{node}"]
+        assert spec.name == name and spec.hold is not None
+        coord.client.write_gatt_char.reset_mock()
+        await ctrl.execute_action(node, hold_ms=1)
+        assert packets(coord) == [frames[node], "6e" if wire == "RAW" else "6e01006edd"]
+
+
+@pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
+async def test_u3rm_selected_motor_follows_the_motor_select(wire):
+    ctrl, coord = controller("U3RM", wire)
+    select = next(s for s in ctrl.controller_select_specs if s.key == "dreamlab_axis")
+    up = next(s for s in ctrl.controller_button_specs if s.key == "tss_5")
+    assert select.options == ("3", "4", "5") and up.hold is not None
+    for option, operand in (("3", "3f"), ("4", "41"), ("5", "71")):
+        await select.select_fn(ctrl, option)
+        coord.client.write_gatt_char.reset_mock()
+        await ctrl.execute_action(5, hold_ms=1)
+        assert packets(coord) == (
+            [operand, "6e"] if wire == "RAW"
+            else ["6e0100" + operand + f"{(0x6F + int(operand, 16)) & 255:02x}", "6e01006edd"]
+        )
+
+
+@pytest.mark.parametrize(
     ("layout", "node", "label", "operand"), fixture("public-appearances")["timers"]
     + [("BGRM", 22, "Massage timer 10 minutes", "a1"),
        ("BGRM", 23, "Massage timer 20 minutes", "a2"),
