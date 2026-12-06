@@ -34,7 +34,7 @@ so the name does not tell which app's controls your bed needs.
 
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
-| ✅ | [HomeKobo](https://play.google.com/store/apps/details?id=com.ly.homekobo) 1.4 | `com.ly.homekobo` | [Solace name routes](#solace-name-routes) (Home K1, Home K2, common) |
+| ✅ | [HomeKobo](https://play.google.com/store/apps/details?id=com.ly.homekobo) 1.4 | `com.ly.homekobo` | [Solace name routes](#solace-name-routes) (Home K1, Home K2, Home W4) |
 | ✅ | [Sealy MotionFlex](https://play.google.com/store/apps/details?id=com.sealy.motionflex) 1.0.3 | `com.sealy.motionflex` | [Solace name routes](#solace-name-routes) (MotionFlex) |
 | ✅ | [Sweet Night](https://play.google.com/store/apps/details?id=com.sn.dianqi) 1.0.6 | `com.sn.dianqi` | [Solace name routes](#solace-name-routes) (common) |
 | ✅ | [Woosa Sleep](https://play.google.com/store/apps/details?id=com.sn.woosa) 1.1.9 (13) | `com.sn.woosa` | [Woosa Sleep](#woosa-sleep) |
@@ -60,7 +60,7 @@ so the name does not tell which app's controls your bed needs.
 | Position Feedback | ❌ | ❌ | ❌ | ⚠️ Raw positions A–D (units unknown) | ❌ |
 | Presets | ✅ Flat, Zero-G, Anti-Snore, TV on every identified route (none on beds whose route is unknown); relaxing bedtime on MotionFlex | ✅ Flat, Favourite, Anti-Snore, TV, Zero-G | ✅ Flat, TV, Zero Gravity, Anti Snore where your layout has them | ✅ The app's named presets, recall and save | ❌ |
 | Memory Presets | ✅ 2 numbered slots | ✅ 1 Favourite slot, saves for four stored presets | ✅ Five recalls and saves, plus clear buttons | ✅ As named in the app | ❌ |
-| Massage | ⚠️ Home profiles only (zones, wave, K1 circulation, timers) | ✅ Back and leg levels 0–3, four modes, timers, steps, Off | ✅ Circulation (types 1–5), head/foot, wave, timers | ✅ Bed massage; TL-A air programs and pressure | ❌ |
+| Massage | ⚠️ HomeKobo routes only (zones, wave, K1 and K2 circulation, timers) | ✅ Back and leg levels 0–3, four modes, timers, steps, Off | ✅ Circulation (types 1–5), head/foot, wave, timers | ✅ Bed massage; TL-A air programs and pressure | ❌ |
 | Lights | ⚠️ MotionFlex levels 0–10 and timers; timers only on HomeKobo and Sweet Night routes | ✅ Levels 0–10, timed lighting, Off | ⚠️ Light-duration buttons only | ✅ | ❌ |
 | Audio, clock and alarm | ⚠️ MotionFlex | ⚠️ Alarm only | ❌ | ✅ | ❌ |
 | Sleep, thermal and hub controls | ❌ | ❌ | ❌ | ✅ Sleep angles, calibration, timers, reports; TL-W thermal; TL-Q modules | ❌ |
@@ -71,8 +71,9 @@ so the name does not tell which app's controls your bed needs.
 
 - **Solace** (bed type `solace`, variant `auto`) picks the narrowest route its
   Bluetooth name allows (see [Solace name routes](#solace-name-routes)). For
-  beds that use the Woosa Sleep app, answer **Woosa Sleep app** (variant
-  `woosa`) in the [Solace question](#home-assistant-setup).
+  beds that use the HomeKobo app, answer **HomeKobo app** (variant
+  `homekobo`), and for the Woosa Sleep app **Woosa Sleep app** (variant
+  `woosa`), in the [Solace question](#home-assistant-setup).
 - **BedSense** (bed type `bedsense`) is an explicit choice; its layout comes from
   the Bluetooth name or a `bedsense_1` to `bedsense_9` variant.
 - **Adjustable bed 8.0** (bed type `qms_trimix`) requires explicit
@@ -89,7 +90,8 @@ or a bed detected as Solace, asks which app you use:
 
 | Answer | Route |
 |---|---|
-| HomeKobo, Sealy MotionFlex or Sweet Night app | [Solace name routes](#solace-name-routes), variant `auto` |
+| Sealy MotionFlex or Sweet Night app | [Solace name routes](#solace-name-routes), variant `auto` |
+| HomeKobo app | [Solace name routes](#solace-name-routes), variant `homekobo` |
 | Woosa Sleep app | [Woosa Sleep](#woosa-sleep), after a note on its own Favourite, massage, light and alarm controls |
 | Sleep Sophie app | [Sleep Sophie](#sleep-sophie), variant `sleep_sophie` |
 | Motion Bed app | [Motion Bed](#motion-bed), a separate bed type |
@@ -116,8 +118,9 @@ it. **Configure** keeps routine settings; the app changes only through
 | Route | Key | Axes | Presets | Memory | Status query | Massage | Lights | Extras |
 |---|---|---|---|---|---|---|---|---|
 | Common | `common` | back, legs | yes | 2 slots | Q2 | none | light timer | none |
+| Home W4 | `home_w4` | back, legs | yes | 2 slots | Q2 | massage | light timer | none |
 | Home K1 | `home_k1` | back, legs, head, hip | yes | 2 slots | Q1 | massage, circulation | light timer | none |
-| Home K2 | `home_k2` | back, legs, head, lumbar | yes | 2 slots | Q1 (Q2 for compound names) | massage | light timer | none |
+| Home K2 | `home_k2` | back, legs, head, lumbar | yes | 2 slots | Q1 (Q2 for compound names) | massage, circulation | light timer | none |
 | MotionFlex | `motion_flex` | back, legs | yes | 2 slots | Q2 | none | light levels, light timer | relaxing bedtime, audio, alarm, clock sync |
 | Woosa Sleep | `woosa` | back, legs | yes | 1 slot | Woosa | massage | light levels, light timer | alarm |
 | Sophie | `sophie` | back, legs | yes | 2 slots | Named03 / fallback09 | massage | light levels, light timer | none |
@@ -133,6 +136,7 @@ release behavior](#stop-and-release-behavior).
 | Profile | Startup | Other pacing |
 |---|---|---|
 | Common | +300 ms: Q2 queries, 500 ms apart | none |
+| Home W4 | +300 ms: Q2 queries, 500 ms apart | none |
 | Home K1 | +300 ms: Q1 queries, 500 ms apart | none |
 | Home K2 | +300 ms: Q1 (Q2 for compound names) queries, 500 ms apart | none |
 | MotionFlex | +300 ms: clock, Q2 queries, light status, 500 ms apart | none |
@@ -243,8 +247,8 @@ their own tables in their sections.
 
 | Axis | Up | Down | Routes |
 |---|---|---|---|
-| Back | `FF FF FF FF 05 00 00 00 03 97 01` | `FF FF FF FF 05 00 00 00 04 D6 C3` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y, Unverified |
-| Legs | `FF FF FF FF 05 00 00 00 06 57 02` | `FF FF FF FF 05 00 00 00 07 96 C2` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y, Unverified |
+| Back | `FF FF FF FF 05 00 00 00 03 97 01` | `FF FF FF FF 05 00 00 00 04 D6 C3` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y, Unverified |
+| Legs | `FF FF FF FF 05 00 00 00 06 57 02` | `FF FF FF FF 05 00 00 00 07 96 C2` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y, Unverified |
 | Head | `FF FF FF FF 05 00 00 00 01 16 C0` | `FF FF FF FF 05 00 00 00 02 56 C1` | Home K1, Home K2 |
 | Hip | `FF FF FF FF 05 00 00 00 0D 16 C5` | `FF FF FF FF 05 00 00 00 0E 56 C4` | Home K1 |
 | Lumbar | `FF FF FF FF 05 00 00 00 0D 16 C5` | `FF FF FF FF 05 00 00 00 0E 56 C4` | Home K2 |
@@ -267,9 +271,9 @@ frames in replies and echoes.
 |---|---|---|---|---|---|
 | Flat | `FF FF FF FF 05 00 00 00 08 D6 C6` | n/a | n/a | n/a | every route with presets except Legacy S4-Y |
 | Flat (legacy all-flat) | `FF FF FF FF 05 00 00 00 2A 56 DF` | n/a | n/a | n/a | Legacy S4-Y |
-| TV | `FF FF FF FF 05 00 00 00 05 17 03` | `FF FF FF FF 05 00 00 51 05 2A 93` | `FF FF FF FF 05 00 00 50 05 2B 03` | `FF FF FF FF 05 00 00 5F 05 2E F3` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y |
-| Zero-G | `FF FF FF FF 05 00 00 00 09 17 06` | `FF FF FF FF 05 00 00 91 09 7A 96` | `FF FF FF FF 05 00 00 90 09 7B 06` | `FF FF FF FF 05 00 00 9F 09 7E F6` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y |
-| Anti-Snore (Woosa: Love) | `FF FF FF FF 05 00 00 00 0F 97 04` | `FF FF FF FF 05 00 00 F1 0F D2 94` | `FF FF FF FF 05 00 00 F0 0F D3 04` | `FF FF FF FF 05 00 00 FF 0F D6 F4` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y |
+| TV | `FF FF FF FF 05 00 00 00 05 17 03` | `FF FF FF FF 05 00 00 51 05 2A 93` | `FF FF FF FF 05 00 00 50 05 2B 03` | `FF FF FF FF 05 00 00 5F 05 2E F3` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y |
+| Zero-G | `FF FF FF FF 05 00 00 00 09 17 06` | `FF FF FF FF 05 00 00 91 09 7A 96` | `FF FF FF FF 05 00 00 90 09 7B 06` | `FF FF FF FF 05 00 00 9F 09 7E F6` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y |
+| Anti-Snore (Woosa: Love) | `FF FF FF FF 05 00 00 00 0F 97 04` | `FF FF FF FF 05 00 00 F1 0F D2 94` | `FF FF FF FF 05 00 00 F0 0F D3 04` | `FF FF FF FF 05 00 00 FF 0F D6 F4` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y |
 | Relaxing bedtime | `FF FF FF FF 05 00 00 00 6A 57 2F` | n/a | n/a | n/a | MotionFlex |
 <!-- /generated -->
 
@@ -280,8 +284,8 @@ frames in replies and echoes.
 
 | Slot | Recall | Program | Program while selected | Routes |
 |---|---|---|---|---|
-| 1 | `FF FF FF FF 05 00 00 A1 0A 2E 97` | `FF FF FF FF 05 00 00 A0 0A 2F 07` | `FF FF FF FF 05 00 00 AF 0A 2A F7` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y |
-| 2 | `FF FF FF FF 05 00 00 B1 0B E2 97` | `FF FF FF FF 05 00 00 B0 0B E3 07` | `FF FF FF FF 05 00 00 BF 0B E6 F7` | Common, Home K1, Home K2, MotionFlex, Sophie, Sleep Sophie, Legacy S4-Y |
+| 1 | `FF FF FF FF 05 00 00 A1 0A 2E 97` | `FF FF FF FF 05 00 00 A0 0A 2F 07` | `FF FF FF FF 05 00 00 AF 0A 2A F7` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie, Legacy S4-Y |
+| 2 | `FF FF FF FF 05 00 00 B1 0B E2 97` | `FF FF FF FF 05 00 00 B0 0B E3 07` | `FF FF FF FF 05 00 00 BF 0B E6 F7` | Common, Home W4, Home K1, Home K2, MotionFlex, Sophie, Sleep Sophie, Legacy S4-Y |
 
 Woosa saves its Favourite slot with the program frame only.
 <!-- /generated -->
@@ -293,20 +297,21 @@ Woosa saves its Favourite slot with the program frame only.
 
 | Command | Bytes (hex) | Routes |
 |---|---|---|
-| Head + | `FF FF FF FF 05 00 00 00 10 D6 CC` | Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Head - | `FF FF FF FF 05 00 00 00 11 17 0C` | Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Foot + | `FF FF FF FF 05 00 00 00 12 57 0D` | Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Foot - | `FF FF FF FF 05 00 00 00 13 96 CD` | Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Stop | `FF FF FF FF 05 00 00 00 1C D6 C9` | Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Timer 10 min | `FF FF FF FF 05 00 00 00 16 56 CE` | Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Timer 20 min | `FF FF FF FF 05 00 00 00 17 97 0E` | Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Timer 30 min | `FF FF FF FF 05 00 00 00 18 D7 0A` | Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
-| Wave + | `FF FF FF FF 05 00 00 00 14 D7 0F` | Home K1, Home K2, Sophie, Sleep Sophie |
-| Wave - | `FF FF FF FF 05 00 00 00 15 16 CF` | Home K1, Home K2, Sophie, Sleep Sophie |
-| Cycle full body | `FF FF FF FF 05 00 05 00 E4 C7 4A` | Home K1 |
-| Cycle head | `FF FF FF FF 05 00 05 00 E3 86 88` | Home K1 |
-| Cycle leg | `FF FF FF FF 05 00 05 00 E5 06 8A` | Home K1 |
+| Head + | `FF FF FF FF 05 00 00 00 10 D6 CC` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
+| Head - | `FF FF FF FF 05 00 00 00 11 17 0C` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
+| Foot + | `FF FF FF FF 05 00 00 00 12 57 0D` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
+| Foot - | `FF FF FF FF 05 00 00 00 13 96 CD` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
+| Stop | `FF FF FF FF 05 00 00 00 1C D6 C9` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 10 min | `FF FF FF FF 05 00 00 00 16 56 CE` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 20 min | `FF FF FF FF 05 00 00 00 17 97 0E` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 30 min | `FF FF FF FF 05 00 00 00 18 D7 0A` | Home W4, Home K1, Home K2, Woosa Sleep, Sophie, Sleep Sophie |
+| Wave + | `FF FF FF FF 05 00 00 00 14 D7 0F` | Home W4, Home K1, Home K2, Sophie, Sleep Sophie |
+| Wave - | `FF FF FF FF 05 00 00 00 15 16 CF` | Home W4, Home K1, Home K2, Sophie, Sleep Sophie |
+| Cycle full body | `FF FF FF FF 05 00 05 00 E4 C7 4A` | Home K1, Home K2 |
+| Cycle head | `FF FF FF FF 05 00 05 00 E3 86 88` | Home K1, Home K2 |
+| Cycle leg | `FF FF FF FF 05 00 05 00 E5 06 8A` | Home K1, Home K2 |
 | Cycle hip | `FF FF FF FF 05 00 05 00 E6 46 8B` | Home K1 |
+| Cycle lumbar | `FF FF FF FF 05 00 05 00 E6 46 8B` | Home K2 |
 
 **Woosa massage levels and modes**
 
@@ -354,9 +359,9 @@ Woosa saves its Favourite slot with the program frame only.
 | Level 9 | `FF FF FF FF 05 00 00 09 23 90 89` | MotionFlex, Woosa Sleep, Sophie |
 | Level 10 | `FF FF FF FF 05 00 00 0A 23 90 79` | MotionFlex, Woosa Sleep, Sophie |
 | Status query | `FF FF FF FF 05 00 05 FF 23 C7 28` | MotionFlex, Woosa Sleep |
-| Timer 10 min | `FF FF FF FF 05 00 00 00 19 16 CA` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
-| Timer 8 hours | `FF FF FF FF 05 00 00 00 1A 56 CB` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
-| Timer 10 hours | `FF FF FF FF 05 00 00 00 1B 97 0B` | Common, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 10 min | `FF FF FF FF 05 00 00 00 19 16 CA` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 8 hours | `FF FF FF FF 05 00 00 00 1A 56 CB` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
+| Timer 10 hours | `FF FF FF FF 05 00 00 00 1B 97 0B` | Common, Home W4, Home K1, Home K2, MotionFlex, Woosa Sleep, Sophie, Sleep Sophie |
 | Off | `FF FF FF FF 05 00 00 00 4B 97 37` | Woosa Sleep |
 
 Routes with brightness offer an Off light timer, which sends level 0 (Woosa: Off).
@@ -515,8 +520,8 @@ profile can send is among its frozen literals.
 
 #### Setup
 
-Bed type `solace` with variant `auto` picks a route from the observed Bluetooth
-name. Detection is limited to names beginning with the values below, plus
+Bed type `solace` with variant `auto` or `homekobo` picks a route from the
+observed Bluetooth name. Detection is limited to names beginning with the values below, plus
 `My QMS2`; matching is case-folded. The route table in
 [Choosing a profile](#choosing-a-profile) lists what each route exposes.
 
@@ -524,14 +529,15 @@ name. Detection is limited to names beginning with the values below, plus
 |---|---|
 | `QMS-IQ`, `QMS-I06`, `QMS-LQ`, `QMS-L04`, then `QMS-NQ`, `QMS3` | Home K1 |
 | `QMS-JQ-D`, `QMS4` | Home K2 |
-| `QMS2`, `My QMS2`, `QMS-MQ` | Common |
+| `QMS2`, `My QMS2`, `QMS-MQ` | Common; Home W4 with variant `homekobo` |
 | `SealyMF*` | MotionFlex |
 | Exact `S4-Y-<digits>-<id>` | Legacy S4-Y |
 | Any unidentified manual entry | Unverified |
 
-- `QMS2` and `QMS-MQ` use the Common route unless protocol variant `woosa` is
-  selected. HomeKobo and Sweet Night both route these names; only HomeKobo
-  exposes massage, so the Common route does not assume it.
+- HomeKobo and Sweet Night both route `QMS2` and `QMS-MQ`; only HomeKobo adds
+  massage to them, so only variant `homekobo` uses the Home W4 route (HomeKobo's
+  K2 presets and back and legs, plus massage). Variant `auto` keeps the Common
+  route, and variant `woosa` the Woosa Sleep profile.
 - A Home K2 name is a compound Q2 name when it also contains `qms-mq`, `qms2`,
   `qms3` or `s3-2`; it then uses the Q2 queries.
 - Legacy S4-Y keeps a user-confirmed four-cover layout and the deployed legacy
@@ -555,9 +561,10 @@ name. Detection is limited to names beginning with the values below, plus
   selected" branch when the slot is reported selected. Sweet Night's own Memory 2
   short press duplicates Memory 1; the integration sends the distinct Memory 2
   frame that HomeKobo and MotionFlex send.
-- Home routes: head, foot and wave massage steps, stop and timers; K1 also has the
-  four cycle modes ([Massage](#massage)). K2 shares the hip cycle frame with
-  lumbar, so the cycle buttons are withheld there.
+- HomeKobo routes (Home K1, Home K2 and Home W4): head, foot and wave massage
+  steps, stop and timers. K1 and K2 also have the full body, head and leg cycles,
+  plus a fourth cycle named after the layout's fourth axis: hip on K1, lumbar on
+  K2. Both send the same frame ([Massage](#massage)).
 - MotionFlex: brightness 0-10, where level 0 is off; every route with presets
   except Legacy S4-Y has the three light timers ([Lights](#lights)).
 - MotionFlex: relaxing bedtime, music toggle and off buttons

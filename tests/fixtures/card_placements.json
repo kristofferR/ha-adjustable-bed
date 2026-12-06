@@ -2363,6 +2363,9 @@
  "button:massage_circulation_leg": {
   "card_section": "massage"
  },
+ "button:massage_circulation_lumbar": {
+  "card_section": "massage"
+ },
  "button:massage_foot_down": {
   "card_section": "massage"
  },

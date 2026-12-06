@@ -159,7 +159,8 @@ ACTION_FLAGS: dict[str, str] = {
     "massage_wave_frequency_down": "supports_massage_wave_frequency_control",
     "massage_circulation_full_body": "supports_circulation_massage",
     "massage_circulation_head": "supports_circulation_massage",
-    "massage_circulation_hip": "supports_circulation_massage",
+    "massage_circulation_hip": "supports_hip_circulation_massage",
+    "massage_circulation_lumbar": "supports_lumbar_circulation_massage",
     "massage_circulation_leg": "supports_circulation_massage",
     "child_lock_toggle": "supports_child_lock",
     "impulse_toggle": "supports_impulse_control",
@@ -198,6 +199,7 @@ NOT_ACTIONS = frozenset(
 LATE_ACTIONS = frozenset(
     {
         "auxiliary_action",
+        "massage_circulation_lumbar",
         "preset_incline",
         "preset_lounge",
         "preset_swing",
@@ -3260,7 +3262,7 @@ def route_scenarios() -> list[Scenario]:
         if (sample := SAMPLED_ROUTES.get(bed_type)) is not None:
             variants = [*variants[:sample], variants[-1]]
         for variant in variants:
-            if bed_type == "solace" and variant in ("flexirest", "sleep_sophie"):
+            if bed_type == "solace" and variant in ("flexirest", "homekobo", "sleep_sophie"):
                 # Its explicit app/name cases below supply actual config data.
                 continue
             if bed_type == const.BED_TYPE_KEESON and variant == const.KEESON_VARIANT_SIALIY:
@@ -3288,6 +3290,11 @@ def route_scenarios() -> list[Scenario]:
     scenarios.append(Scenario(
         id="keeson:okin:7x150", bed_type=const.BED_TYPE_KEESON,
         protocol_variant=const.KEESON_VARIANT_OKIN, layout_id="keeson:okin", pulse=(7, 150),
+    ))
+    # HomeKobo's own choice only changes the common names, which add its massage.
+    scenarios.append(Scenario(
+        id="solace:homekobo", bed_type="solace", protocol_variant="homekobo",
+        entry_data={const.CONF_BLE_DEVICE_NAME: "QMS-MQ-1520"}, layout_id="solace",
     ))
     # Sophie has no fixed service UUID; append app-specific GATT/name cases.
     for suffix, name in (("named", "QMS-MQ-1520"), ("fallback", "1520"),
