@@ -15861,6 +15861,10 @@
         "soft_wake": {
           "name": "Soft wake",
           "description": "Only when the bed reports three alarms."
+        },
+        "wake_action": {
+          "name": "Wake action",
+          "description": "What the bed does when the alarm goes off: Zero gravity, Flat, Memory 1, Memory 2 or Massage. Defaults to Zero gravity."
         }
       }
     },

@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from unittest.mock import AsyncMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.exceptions import ServiceValidationError
@@ -192,6 +193,37 @@ async def paused_factory(second, *, fail=False):
             yield entered, release, drained
         finally:
             release.set()
+
+
+@pytest.mark.parametrize("alarm_count", [1, 3])
+@pytest.mark.parametrize(
+    ("wake_action", "code"),
+    [(None, 0x01), ("zero_g", 0x01), ("flat", 0x09), ("memory_1", 0x05), ("memory_2", 0x06), ("massage", 0x08)],
+)
+async def test_alarm_wake_action_sends_the_apps_action_code(hass, alarm_count, wake_action, code):
+    """The app's ZG, FLAT, M1, M2 and VIBRATION choices; Zero G is its default."""
+    async with receivers(hass, online=(True,)) as (items, ids, _pair):
+        items[0].coordinator.controller._alarm_count = alarm_count
+        data = {"device_id": ids, "time": "07:30", "weekdays": ["monday"]}
+        if wake_action is not None:
+            data["wake_action"] = wake_action
+        with virtual_clock():
+            await hass.services.async_call(DOMAIN, "onlysnore_set_alarm", data, blocking=True)
+        single = bytes((7, 5, 2, code, 7, 30, 0, 1, 1))
+        triple = bytes((7, 5, 2, code, 7, 30, 0, 1, 0, 0))
+        assert items[0].mutations == [single if alarm_count == 1 else triple]
+
+
+async def test_alarm_wake_action_rejects_a_choice_the_app_lacks(hass):
+    async with receivers(hass, online=(True,)) as (items, ids, _pair):
+        with pytest.raises(vol.Invalid):
+            await hass.services.async_call(
+                DOMAIN,
+                "onlysnore_set_alarm",
+                {"device_id": ids, "time": "07:30", "wake_action": "tv"},
+                blocking=True,
+            )
+        assert not items[0].mutations
 
 
 @pytest.mark.parametrize("topology", ["standalone", "concurrent", "sequential"])
