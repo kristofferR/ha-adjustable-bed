@@ -48,6 +48,7 @@ from ...codec.leggett_gen2 import (
     massage_wave_speed,
     rgb_default,
 )
+from ...command_scheduler import Delivery, delivered
 from ...const import (
     LEGGETT_GEN2_READ_CHAR_UUID,
     LEGGETT_GEN2_WRITE_CHAR_UUID,
@@ -89,6 +90,7 @@ _LP_SENSE_LEVELS: Final = {
     "levels": ("high", "medium_high", "medium", "medium_low", "low", "off"),
 }
 _MASSAGE_CHANNELS: Final = {"head": 0, "foot": 1}
+_ZONES_BY_CHANNEL: Final = {channel: zone for zone, channel in _MASSAGE_CHANNELS.items()}
 
 
 class LeggettGen2Controller(BedController):
@@ -333,12 +335,25 @@ class LeggettGen2Controller(BedController):
     async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
         if not 1 <= level <= 255 or not all(0 <= v <= 255 for v in rgb_color):
             raise ValueError(f"Invalid colour {rgb_color} or level {level}")
-        with self.sent_state(
-            LIGHT_LEVEL(level), UNDER_BED_LIGHTS_RGB(rgb_color), UNDER_BED_LIGHTS_ON(True)
+        with (
+            self.sent_state(
+                LIGHT_LEVEL(level), UNDER_BED_LIGHTS_RGB(rgb_color), UNDER_BED_LIGHTS_ON(True)
+            ),
+            self._showing(rgb_color, level),
         ):
             await self.write_command(LeggettGen2Commands.rgb_set(*rgb_color, level))
-        self._light_rgb = rgb_color
-        self._light_alpha = self._shown_alpha = level
+
+    def _showing(self, rgb: tuple[int, int, int], alpha: int) -> AbstractContextManager[None]:
+        """Remember the colour once its frame went out; one cut off is forgotten."""
+
+        def show(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                self._light_rgb, self._light_alpha, self._shown_alpha = rgb, alpha, alpha
+                self._light_on = any(rgb)
+            elif delivery is Delivery.PARTIAL:
+                self._shown_alpha = None
+
+        return delivered(show)
         self._light_on = True
 
     async def save_light_default(self) -> None:
@@ -598,10 +613,8 @@ class LeggettGen2Controller(BedController):
         if not all(0 <= v <= 255 for v in (r, g, b)):
             raise ValueError(f"RGB values must be 0-255, got {rgb_color}")
         alpha = self._light_alpha or 0xFF
-        await self.write_command(LeggettGen2Commands.rgb_set(r, g, b, alpha))
-        self._light_rgb = rgb_color
-        self._shown_alpha = alpha
-        self._light_on = any(rgb_color)
+        with self._showing(rgb_color, alpha):
+            await self.write_command(LeggettGen2Commands.rgb_set(r, g, b, alpha))
 
     # ---- Live light state from 45e25103 STATE notifications -----------------
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
@@ -676,8 +689,10 @@ class LeggettGen2Controller(BedController):
     # stopMassage(ALL)).
     async def massage_off(self) -> None:
         """Turn off massage (set every channel's intensity to 0)."""
-        with self.sent_state(*(massage_intensity(zone)(0) for zone in self.massage_intensity_zones)):
-            for channel in (0, 1, 2, 3):
+        for channel in (0, 1, 2, 3):
+            zone = _ZONES_BY_CHANNEL.get(channel)
+            shown = zone in self.massage_intensity_zones
+            with self.sent_state(*((massage_intensity(zone)(0),) if zone and shown else ())):
                 await self.write_command(LeggettGen2Commands.massage_set(channel, 0))
 
     def _stepped(self, *zones: str) -> AbstractContextManager[None]:

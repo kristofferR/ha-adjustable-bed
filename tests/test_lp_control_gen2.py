@@ -232,3 +232,40 @@ async def test_wave_speed_follows_the_massage_controls_setting(
 ):
     entry = await _setup(hass, 5, **{const.CONF_HAS_MASSAGE: False})
     assert "controller_select_leggett_gen2_wave_speed" not in _keys(hass, entry, "select")
+
+
+async def test_a_cancelled_colour_never_becomes_the_saved_default(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    entry = await _setup(hass, 5)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    await coordinator.async_execute_controller_command(lambda c: c.set_light_color_with_level((1, 2, 3), 9))
+
+    async def cancelled(c):
+        coordinator.cancel_command.set()
+        await c.set_light_color((200, 100, 50))
+
+    await coordinator.async_execute_controller_command(cancelled)
+    save = _entity_id(hass, "button", "save_light_default")
+    assert await _call(hass, mock_bleak_client, "button", "press", {"entity_id": save}) == [
+        f"RGD 0,{1 << 24 | 2 << 16 | 3 << 8 | 9}".encode()
+    ]
+
+
+async def test_massage_off_cut_off_after_the_head_shows_only_the_head_off(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    entry = await _setup(hass, 5)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    head, foot = massage_intensity("head"), massage_intensity("foot")
+    await coordinator.async_execute_controller_command(lambda c: c.set_massage_intensity("head", 3))
+    await coordinator.async_execute_controller_command(lambda c: c.set_massage_intensity("foot", 2))
+
+    async def cut_after_head(_char, data, *args, **kwargs):
+        if data == b"MVI 0:0":
+            coordinator.cancel_command.set()
+
+    mock_bleak_client.write_gatt_char.side_effect = cut_after_head
+    await coordinator.async_execute_controller_command(lambda c: c.massage_off())
+    assert coordinator.controller_state.get(head) == 0
+    assert coordinator.controller_state.get(foot) == 2
