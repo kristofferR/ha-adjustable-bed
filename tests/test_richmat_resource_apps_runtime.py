@@ -205,7 +205,8 @@ async def test_real_button_select_and_current_hold_metadata_survive_recreation(h
     assert "held_control" not in button.extra_state_attributes
     assert "hold_lease_ms" not in button.extra_state_attributes
     client.write_gatt_char.reset_mock()
-    await button.async_press()
+    with pytest.raises(ServiceValidationError):
+        await button.async_press()
     assert written(client) == []
     await target.async_write_app_state(ctrl, ctrl.persisted_app_state)
     await target.async_disconnect("idle_timeout")

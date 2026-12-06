@@ -647,3 +647,37 @@ async def test_long_only_press_does_not_swallow_the_next_preset(app, instant):
     await ctrl.execute_action(4)
     assert packets(coord) == ["6e01002e9d", "6e01006edd"]
 
+
+@pytest.mark.parametrize("app", APP_NAMES)
+async def test_gvrm_legacy_only_buttons_carry_the_app_names(app, instant):
+    ctrl, coord = controller(app, "GVRM", "RAW")
+    names = {s.key: s.name for s in ctrl.controller_button_specs}
+    assert names["richmat_classic_2"] == "Motor 2 up"
+    assert names["richmat_classic_4"] == "Flat"
+    assert names["richmat_classic_6"] == "Save M1"
+    assert not any(name.startswith("Button ") for name in names.values())
+    save = next(s for s in ctrl.controller_button_specs if s.key == "richmat_classic_6")
+    assert save.requires_confirmation and save.enforce_confirmation
+    await ctrl.execute_action(2, hold_ms=1)
+    assert packets(coord)[0] == "37"
+    framed, framed_coord = controller(app, "GVRM", "FRAMED")
+    # M1 (k_m1_back_old2) has no framed operand, so it is unavailable on a framed bed
+    # and a press that raced the wire is refused instead of sending nothing.
+    assert not framed.controller_button_available("richmat_classic_3")
+    with pytest.raises(ServiceValidationError):
+        await framed.execute_action(3)
+    assert packets(framed_coord) == []
+
+
+@pytest.mark.parametrize(("wire", "frames"), [("FRAMED", ("6e01003fae", "6e010041b0", "6e010071e0")), ("RAW", ("3f", "41", "71"))])
+async def test_u3rm_selected_motor_follows_the_last_tagged_preset(wire, frames, instant):
+    # Zero gravity (tag 54) picks motor 4 and Lounge (tag 55) motor 5, as in the app.
+    ctrl, coord = controller("avocadoecobase", "U3RM", wire)
+    up = next(s for s in ctrl.controller_button_specs if s.key == "richmat_classic_5")
+    assert up.name == "Selected motor up" and up.hold is not None and up.entity_registry_enabled_default
+    for preset, frame in zip((None, 1, 3), frames, strict=True):
+        if preset is not None:
+            await ctrl.execute_action(preset)
+        coord.client.write_gatt_char.reset_mock()
+        await ctrl.execute_action(5, hold_ms=1)
+        assert packets(coord)[0] == frame

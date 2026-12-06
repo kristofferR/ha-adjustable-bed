@@ -163,16 +163,19 @@ def test_offline_the_last_session_wire_keeps_its_raw_only_controls() -> None:
 
 
 async def test_a_framed_session_refuses_a_raw_only_lease_without_writing() -> None:
-    errors: list[str] = []
+    refused: list[bool] = []
+
+    async def move(ctrl: Any) -> None:
+        # The raw-only key is unavailable on a framed session, so the hold is refused up front.
+        with pytest.raises(ValueError, match="Choose a control"):
+            await ctrl.hold_control("richmat_classic_7", HOLD_CEILING_MS)
+        refused.append(True)
+
     wire = await leased_hold(
-        SCENARIO,
-        _hold("richmat_classic_7", errors),
-        end_after_s=1,
-        end="expire",
-        entry_data={"product_type": "GVRM"},
+        SCENARIO, move, end_after_s=1, end="expire", entry_data={"product_type": "GVRM"},
     )
 
-    assert errors == ["control_hold_renewal_not_supported"]
+    assert refused == [True]
     assert wire.held == wire.after == ()
 
 

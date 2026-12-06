@@ -44,7 +44,9 @@ NIGHT_LIGHT = {
 
 def _runtime(bed_type: str = "keeson", suffix: str = "") -> SimpleNamespace:
     return SimpleNamespace(
-        bed_type=bed_type, entity_unique_id=lambda key: f"{ADDRESS}_{key}{suffix}"
+        bed_type=bed_type,
+        capability_controller=None,
+        entity_unique_id=lambda key: f"{ADDRESS}_{key}{suffix}",
     )
 
 
@@ -614,7 +616,9 @@ async def test_only_a_dreamsense_bed_with_the_light_timer_gets_it_for_its_number
         return SimpleNamespace(
             bed_type="dreamsense",
             entity_unique_id=lambda key: f"{ADDRESS}_{key}",
-            capability_controller=SimpleNamespace(supports_light_timer=light_timer),
+            capability_controller=SimpleNamespace(
+                supports_light_timer=light_timer, newly_enabled_entities=frozenset()
+            ),
         )
 
     async_carry_over_retyped_entities(hass, entry, runtime(False))
