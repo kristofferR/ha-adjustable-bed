@@ -37,19 +37,34 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
+from ...card import CARD_MASSAGE
 from ...codec.leggett_gen2 import LeggettGen2Commands as LeggettGen2Commands
+from ...codec.leggett_gen2 import (
+    control_lock,
+    lp_sense,
+    massage_wave_speed,
+    rgb_default,
+)
 from ...const import (
     LEGGETT_GEN2_READ_CHAR_UUID,
     LEGGETT_GEN2_WRITE_CHAR_UUID,
     LEGGETT_VARIANT_MLRM,
 )
-from ...controller_state import StateUpdate
+from ...controller_state import StateKey, StateUpdate
 from ...execution import ExecutionCapabilities
-from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
-from ..base import BedController
+from ...state_keys import (
+    LIGHT_LEVEL,
+    REMOTE_CONTROL_LOCK,
+    UNDER_BED_LIGHTS_ON,
+    UNDER_BED_LIGHTS_RGB,
+    massage_intensity,
+)
+from ..base import BedController, require_controller
 from ..builder import BuildContext
+from ..catalog_buttons import Kind, catalog_button
+from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
 from .gen2_profiles import (
     Gen2Capabilities,
     capabilities_for_product,
@@ -62,6 +77,17 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+_WAVE_SPEED: Final = StateKey[str | None]("leggett_gen2_wave_speed")
+_LP_SENSE: Final = StateKey[str | None]("leggett_gen2_lp_sense")
+# The massage page's wave speeds (``WSP 0:<speed>``).
+_WAVE_SPEEDS: Final = {"slow": 0, "medium": 1, "fast": 2}
+# The settings page's LP Sense choices, most sensitive first.
+_LP_SENSE_LEVELS: Final = {
+    "legacy": ("high", "medium", "low", "off"),
+    "levels": ("high", "medium_high", "medium", "medium_low", "low", "off"),
+}
+_MASSAGE_CHANNELS: Final = {"head": 0, "foot": 1}
 
 
 class LeggettGen2Controller(BedController):
@@ -209,11 +235,11 @@ class LeggettGen2Controller(BedController):
 
     @property
     def supports_head_massage_intensity_step_control(self) -> bool:
-        return self._caps.has_massage
+        return "head" in self.massage_intensity_zones
 
     @property
     def supports_foot_massage_intensity_step_control(self) -> bool:
-        return self._caps.has_massage
+        return "foot" in self.massage_intensity_zones
 
     @property
     def supports_massage_off_control(self) -> bool:
@@ -232,6 +258,113 @@ class LeggettGen2Controller(BedController):
     @property
     def supports_massage_mode_step_control(self) -> bool:
         return self._caps.has_massage
+
+    # The stateful massage page sets each zone's level, the wave speed, and the
+    # lighting page the colour's brightness and the saved default colour.
+    @property
+    def supports_massage_intensity_control(self) -> bool:
+        return self._caps.has_massage and bool(self._caps.massage_zones)
+
+    @property
+    def massage_intensity_zones(self) -> list[str]:
+        return list(self._caps.massage_zones) if self._caps.has_massage else []
+
+    @property
+    def massage_intensity_max(self) -> int:
+        return 3
+
+    async def set_massage_intensity(self, zone: str, level: int) -> None:
+        if zone not in self.massage_intensity_zones or not 0 <= level <= 3:
+            raise self.not_supported(f"{zone} massage level {level}")
+        with self.sent_state(massage_intensity(zone)(level)):
+            await self.write_command(LeggettGen2Commands.massage_set(_MASSAGE_CHANNELS[zone], level))
+
+    async def set_wave_speed(self, speed: str) -> None:
+        if not self._caps.has_massage_wave or speed not in _WAVE_SPEEDS:
+            raise self.not_supported(f"wave speed {speed}")
+        with self.sent_state(_WAVE_SPEED(speed)):
+            await self.write_command(massage_wave_speed(_WAVE_SPEEDS[speed]))
+
+    @property
+    def supports_remote_control_lock(self) -> bool:
+        return self._caps.lock
+
+    async def set_remote_control_lock(self, enabled: bool) -> None:
+        if not self._caps.lock:
+            raise self.not_supported("the bed lock")
+        with self.sent_state(REMOTE_CONTROL_LOCK(enabled)):
+            await self.write_command(control_lock(enabled))
+
+    async def set_lp_sense(self, option: str) -> None:
+        options = _LP_SENSE_LEVELS.get(self._caps.lp_sense, ())
+        if option not in options:
+            raise self.not_supported(f"LP Sense {option}")
+        with self.sent_state(_LP_SENSE(option)):
+            await self.write_command(lp_sense(options.index(option)))
+
+    @property
+    def supports_light_level_control(self) -> bool:
+        return self._caps.light_brightness and self._caps.light in ("rgb", "single")
+
+    @property
+    def light_level_min(self) -> int:
+        return 1
+
+    @property
+    def light_level_max(self) -> int:
+        return 255
+
+    @property
+    def light_color_carries_level(self) -> bool:
+        """RGBSET carries the brightness as the colour's alpha byte."""
+        return self.supports_light_level_control
+
+    def _shown_rgb(self) -> tuple[int, int, int]:
+        """The colour a brightness change keeps: the reported one, else white."""
+        return self._light_rgb or (255, 255, 255)
+
+    async def set_light_level(self, level: int) -> None:
+        await self.set_light_color_with_level(self._shown_rgb(), level)
+
+    async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
+        if not 1 <= level <= 255 or not all(0 <= v <= 255 for v in rgb_color):
+            raise ValueError(f"Invalid colour {rgb_color} or level {level}")
+        with self.sent_state(LIGHT_LEVEL(level), UNDER_BED_LIGHTS_RGB(rgb_color)):
+            await self.write_command(LeggettGen2Commands.rgb_set(*rgb_color, level))
+        self._light_rgb = rgb_color
+        self._light_alpha = level
+        self._light_on = True
+
+    async def save_light_default(self) -> None:
+        """Save the shown colour and brightness as the light's default (``RGD``)."""
+        await self.write_command(rgb_default(self._shown_rgb(), self._light_alpha or 0xFF))
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        specs: list[ControllerSelectSpec] = []
+        if self._caps.has_massage and self._caps.has_massage_wave:
+            specs.append(_WAVE_SPEED_SELECT)
+        if self._caps.lp_sense != "none":
+            specs.append(
+                ControllerSelectSpec(
+                    "leggett_gen2_lp_sense",
+                    "leggett_gen2_lp_sense",
+                    _LP_SENSE,
+                    _LP_SENSE_LEVELS[self._caps.lp_sense],
+                    _select_lp_sense,
+                )
+            )
+        return tuple(specs)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if not self.supports_light_level_control:
+            return ()
+        spec = catalog_button(
+            "save_light_default", "Save light default", _save_light_default, kind=Kind.LIGHT,
+            cancel_movement=False,
+        )
+        return (spec,) if spec is not None else ()
 
     # Gen2 models head/foot as the primary "back"/"legs" controls; the base's
     # extra "head"/"feet" specs (added at higher motor_count) would be duplicates.
@@ -456,6 +589,7 @@ class LeggettGen2Controller(BedController):
         if not all(0 <= v <= 255 for v in (r, g, b)):
             raise ValueError(f"RGB values must be 0-255, got {rgb_color}")
         await self.write_command(LeggettGen2Commands.rgb_set(r, g, b, self._light_alpha or 0xFF))
+        self._light_rgb = rgb_color
         self._light_on = any(rgb_color)
 
     # ---- Live light state from 45e25103 STATE notifications -----------------
@@ -505,6 +639,8 @@ class LeggettGen2Controller(BedController):
         updates: list[StateUpdate] = []
         if mode == 0x01:
             light_on = True
+            if data[10] != self._light_alpha and self.supports_light_level_control:
+                updates.append(LIGHT_LEVEL(data[10]))
             self._light_alpha = data[10]
             rgb = (data[7], data[8], data[9])
             if rgb != self._light_rgb:
@@ -587,3 +723,30 @@ async def build_leggett_platt(ctx: BuildContext) -> BedController:
         return LeggettWilinkeController(ctx.coordinator)
     _LOGGER.debug("Using the Gen2 Leggett & Platt model")
     return await build_controller(ctx)
+
+
+def _gen2(controller: BedController) -> LeggettGen2Controller:
+    return require_controller(controller, LeggettGen2Controller)
+
+
+async def _select_wave_speed(controller: BedController, option: str) -> None:
+    await _gen2(controller).set_wave_speed(option)
+
+
+async def _select_lp_sense(controller: BedController, option: str) -> None:
+    await _gen2(controller).set_lp_sense(option)
+
+
+async def _save_light_default(controller: BedController) -> None:
+    await _gen2(controller).save_light_default()
+
+
+_WAVE_SPEED_SELECT: Final = ControllerSelectSpec(
+    "leggett_gen2_wave_speed",
+    "leggett_gen2_wave_speed",
+    _WAVE_SPEED,
+    tuple(_WAVE_SPEEDS),
+    _select_wave_speed,
+    card=CARD_MASSAGE,
+)
+

@@ -6513,6 +6513,12 @@
  "select:lattoflex_heating_timer": {
   "card_section": "climate"
  },
+ "select:leggett_gen2_lp_sense": {
+  "card_section": "utility"
+ },
+ "select:leggett_gen2_wave_speed": {
+  "card_section": "massage"
+ },
  "select:light_timer": {
   "card_section": "lighting"
  },

@@ -32,7 +32,7 @@
 | Motor Control | ✅ (head, feet, pillow, lumbar) | ✅ (head, feet, tilt, lumbar) | ✅ (discrete) | ✅ (head, feet) |
 | Position Feedback | ❌ | ❌ | ❌ | ❌ |
 | Memory Presets | ✅ (4 slots) | ✅ (4 slots) | ✅ (2 slots) | ✅ (2 slots) |
-| Massage | ✅ (0-10 levels) | ✅ (wave, timer) | ✅ (discrete UP/DOWN) | ❌ |
+| Massage | ✅ (level 0-3 per zone, mode, wave speed) | ✅ (wave, timer) | ✅ (discrete UP/DOWN) | ❌ |
 | Lighting | ✅ RGB | ✅ Toggle | ✅ Toggle | ❌ |
 | Anti-Snore | ✅ | ❌ | ✅ | ❌ |
 | Zero-G | ❌ | ✅ | ✅ | ✅ |
@@ -281,9 +281,11 @@ Combined moves put codes in two fields, e.g. head down + feet up = `M 0:1:`.
 
 ### Massage Commands
 
-Gen2 massage intensity is relative (`VII`); an absolute set (`MVI`) also exists
-and is used to switch everything off. Channel: 0=head, 1=foot, `0123`=all.
-Mode codes: 0=wave, 1=pulse, 2=always-on.
+The massage page sets each zone's level with `MVI`: **Head massage intensity** and
+**Foot massage intensity** (0 to 3, 0 is off), for the zones the model has. The
+step buttons use the relative `VII`. Channel: 0=head, 1=foot, `0123`=all. Mode
+codes: 0=wave, 1=pulse, 2=always-on. **Wave speed** (slow, medium, fast) is `WSP`
+on models with wave massage.
 
 | Command | Text |
 |---------|------|
@@ -291,6 +293,7 @@ Mode codes: 0=wave, 1=pulse, 2=always-on.
 | Decrease intensity | `VII {channel}::` |
 | Set intensity (absolute) | `MVI {channel}:{level}` (level 0-3; 0=off) |
 | Set massage mode | `MMODE 0:{mode}` |
+| Set wave speed | `WSP 0:{speed}` (0 slow, 1 medium, 2 fast) |
 | Toggle wave | `WVE TOGGLE` |
 
 ### Light Commands
@@ -307,6 +310,20 @@ Under-bed light (LightID `0`). The toggle is the only on/off primitive.
 Live light state (on/off + colour) is reported in the `45e25103` STATE frame via a
 mode byte (`OperatingMode` `CONSTANT_COLOR`/`OFF`) with RGBA bytes.
 
+On models with a brightness slider, the light's brightness and the **Light level**
+number send `RGBSET` with the shown colour and the brightness as its alpha byte,
+as the app's slider does. **Save light default** stores the shown colour and
+brightness as the light's default: `RGD 0,<decimal>`, the decimal of the
+`RRGGBBAA` value.
+
+### Settings
+
+| Control | Text | Models |
+|---------|------|--------|
+| **Remote control lock** | `LOCK ON` / `LOCK OFF` | every model except 10027 |
+| **Sensor sensitivity**: high, medium, low, off | `LPSENS 0:{0..3}` | 10, 11, 10036 |
+| **Sensor sensitivity**: high, medium high, medium, medium low, low, off | `LPSENS 0:{0..5}` | 12, 13, 15, 16, 10029 |
+
 ### Per-model capabilities
 
 Gen2 beds **do not report their feature set over BLE**. The app ships a bundled
@@ -315,8 +332,10 @@ it derives from the advertisement manufacturer data (hex each payload byte after
 the `XP`/`CP` prefix, reverse, take the first four, parse base-16, for example
 `58 50 05 …` → `5`). The profile declares the under-bed light style
 (**none / toggle / single-colour / RGB**), which actuators are present (**pillow
-and lumbar vary by model**), massage, and memory slot count (**typically 3**).
-Unknown product ids fall back to a fully-featured profile.
+and lumbar vary by model**), massage and its zones (10012 and 10016 have head
+massage only, 10017 foot massage only), the lock, the sensor sensitivity scale and
+memory slot count (**typically 3**). Unknown product ids fall back to a
+fully-featured profile.
 
 ## LP Comfort (Prodigy HF)
 
