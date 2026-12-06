@@ -104,9 +104,9 @@ custom slots; Home Assistant offers it as the **Comfort program** button. It
 runs the app's 48-frame sequence over about 4 minutes: flat, a series of
 go-to positions, a massage that ramps up and down with the app's 10-minute
 timer bytes, the light at levels 4 and 6, and back to flat. A Stop or another
-command ends it and sends STOP. On a paired bed that controls one receiver at a
-time, a light, massage or fan change waits until the program ends; Stop or a
-movement ends it at once. The go-to targets are the app's literal bytes; their
+command ends it and sends STOP. On a paired bed, a light, massage or fan change
+waits until the program ends when the pair controls one receiver at a time, or
+when the program was started for both sides; Stop or a movement ends it at once. The go-to targets are the app's literal bytes; their
 effect has not been checked on a box type 2 bed.
 
 ### Movement feedback
