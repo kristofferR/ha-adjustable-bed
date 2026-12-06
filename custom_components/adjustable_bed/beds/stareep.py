@@ -938,13 +938,8 @@ class StareepController(BedController):
         if self._fi:
             await self._run_fi_scene(app.fi_stretch_scene(self._variant))
             return
-        if self._mi:
-            groups = ((codec.STRETCH_RAISE,), (codec.STRETCH_FLAT,)) * app.STRETCH_CYCLES
-            interval = app.MI_STRETCH_INTERVAL_MS
-        else:
-            groups = app.fi_stretch_steps(self._variant)
-            interval = app.FI_STRETCH_INTERVAL_MS
-        await self._run_motion_program(groups, interval, app.STRETCH_SETTLE_MS)
+        groups = ((codec.STRETCH_RAISE,), (codec.STRETCH_FLAT,)) * app.STRETCH_CYCLES
+        await self._run_motion_program(groups, app.MI_STRETCH_INTERVAL_MS, app.STRETCH_SETTLE_MS)
 
     async def _run_fi_scene(self, steps: app.FISceneSteps) -> None:
         link = self._live()
@@ -1623,7 +1618,8 @@ class StareepController(BedController):
         buttons: list[ControllerButtonSpec] = []
         for name, (label, _) in app.MI_SCENES.items():
             button = catalog_button(
-                f"stareep_mi_{name}",
+                # Keys from the 1.0.6 choice, kept now that both versions share them.
+                f"stareep_106_mi_{name}",
                 label,
                 lambda ctrl, name=name: require_controller(ctrl, StareepController)._mi_scene(name),
                 kind=Kind.PRESET,
@@ -1791,13 +1787,11 @@ def _massage_power_spec(zone: str, key: str) -> ControllerSwitchSpec:
     return ControllerSwitchSpec(key, key, set_power, massage_active(zone), card=CARD_MASSAGE)
 
 
-def _massage_force_spec(zone: str, key: str, *, minimum: int = 0) -> ControllerNumberSpec:
+def _massage_force_spec(zone: str, key: str) -> ControllerNumberSpec:
     async def set_force(controller: BedController, value: float) -> None:
         await controller.set_massage_intensity(zone, int(value))
 
-    return ControllerNumberSpec(
-        key, key, massage_intensity(zone), minimum, 3, 1, set_force, card=CARD_MASSAGE
-    )
+    return ControllerNumberSpec(key, key, massage_intensity(zone), 0, 3, 1, set_force, card=CARD_MASSAGE)
 
 
 def _massage_frequency_spec(zone: str) -> ControllerNumberSpec:

@@ -85,7 +85,7 @@ async def test_106_offers_the_110_controls(hass, variant):
     _, current = await _controller(hass, variant, _client())
     _, old = await _controller(hass, variant, _client(), version_106=True)
     assert _surface(old) == _surface(current)
-    assert (f"stareep_{'mi' if variant.startswith('mi') else 'fi'}_reading" in _surface(old)[0])
+    assert (f"stareep_{'106_mi' if variant.startswith('mi') else 'fi'}_reading" in _surface(old)[0])
 
 
 @pytest.mark.parametrize(("variant", "parts"), (
@@ -186,7 +186,7 @@ async def test_mi_106_sends_the_shared_mi_presets(hass, monkeypatch):
         await controller.preset_tv()
         scene = next(
             spec for spec in controller.controller_button_specs
-            if spec.key == "stareep_mi_flexible_wake_up"
+            if spec.key == "stareep_106_mi_flexible_wake_up"
         )
         await scene.press_fn(controller)
         assert _writes(client)[1:] == [
