@@ -507,6 +507,27 @@ async def test_selects_send_the_app_frame_twice_then_stop(hass, key, option, fra
     assert select.current_option == option
 
 
+async def test_light_color_shows_what_reached_the_bed(hass) -> None:
+    """A color whose frames went out still shows when the closing STOP fails."""
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_select_specs if s.key == "sleepstar_light_color")
+    select = AdjustableBedControllerSelect(coordinator, spec)
+    select.hass, select.async_write_ha_state = hass, MagicMock()
+
+    async def stop_fails(_char, frame, **_kwargs) -> None:
+        if frame.hex().upper() == STOP_HEX:
+            raise RuntimeError("link lost")
+
+    with virtual_time(FakeClock()):
+        await select.async_select_option("3")
+        coordinator.client.write_gatt_char.side_effect = stop_fails
+        with pytest.raises(RuntimeError):
+            await select.async_select_option("7")
+    assert select.current_option == "7"
+
+
 def _button(coordinator: AdjustableBedCoordinator, key: str, hass) -> ControllerActionButton:
     controller = coordinator.controller
     assert controller is not None

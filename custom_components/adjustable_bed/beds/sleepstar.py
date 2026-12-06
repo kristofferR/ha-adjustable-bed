@@ -33,7 +33,7 @@ from ..const import (
     SLEEPSTAR_MANUFACTURER_ID,
     SLEEPSTAR_SINGLE_SUBTYPE,
 )
-from ..controller_state import StateKey
+from ..controller_state import StateKey, StateUpdate
 from ..state_keys import (
     LIGHT_LEVEL,
     MASSAGE_ACTIVE,
@@ -1106,10 +1106,14 @@ class SleepStarController(BedController):
         """Toggle the RGB light with the app's dedicated key."""
         await self.write_command(SleepStarCommands.LIGHT_TOGGLE)
 
-    async def _send_twice_then_stop(self, command: bytes) -> None:
-        """Send a dynamic control twice, then guarantee STOP."""
+    async def _send_twice_then_stop(self, command: bytes, *updates: StateUpdate) -> None:
+        """Send a dynamic control twice, then guarantee STOP.
+
+        ``updates`` show once both frames reached the bed, whatever STOP does.
+        """
         try:
-            await self.write_command(command, repeat_count=2, repeat_delay_ms=100)
+            with self.sent_state(*updates):
+                await self.write_command(command, repeat_count=2, repeat_delay_ms=100)
             await asyncio.sleep(_SENDER_CADENCE_SECONDS)
         finally:
             with contextlib.suppress(BleakError, ConnectionError):
@@ -1135,8 +1139,9 @@ class SleepStarController(BedController):
         """Select one of the light page's seven swatches."""
         if option not in LIGHT_COLORS:
             raise ValueError("Choose a light color from 1 to 7")
-        await self.set_light_color_index(int(option))
-        self.forward_controller_state_update(LIGHT_COLOR, option)
+        await self._send_twice_then_stop(
+            wrap_control_box(star.extended(0x01, int(option))), LIGHT_COLOR(option)
+        )
 
     async def massage_off(self) -> None:
         """Stop sonic massage by selecting the zero timer value."""
@@ -1148,8 +1153,9 @@ class SleepStarController(BedController):
             value = MASSAGE_FREQUENCIES[hertz]
         except KeyError as err:
             raise ValueError("SLEEPSTAR massage frequency must be 30, 40 or 50 Hz") from err
-        await self._send_twice_then_stop(wrap_control_box(star.extended(0x09, value)))
-        self.forward_controller_state_update(MASSAGE_FREQUENCY, hertz)
+        await self._send_twice_then_stop(
+            wrap_control_box(star.extended(0x09, value)), MASSAGE_FREQUENCY(hertz)
+        )
 
     async def switch_to_massage(self) -> None:
         """Leave acoustic (music) playback so the sonic massage controls apply."""
