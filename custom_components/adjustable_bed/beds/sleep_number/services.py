@@ -42,7 +42,7 @@ INTERNAL_COMMANDS = frozenset(
         "starts_actuator_homing",
         "reboot_system",
         "reset_articulation_presets",
-        # MCR has no confirmed button for this reset, so it is not offered at all.
+        # MCR resets a preset through its confirmed buttons.
         "preset_reset",
     }
 )
