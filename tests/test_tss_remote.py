@@ -567,9 +567,50 @@ def connected_tss(hass, layout, address="AA:BB:CC:DD:EE:60"):
     return connected_profile(hass, layout, address, app.APP, TssRemoteController, release=False)
 
 
+# Generic arrows and pictograms take the shared Classic name of what they send;
+# side letters and text on the artwork name the rest.
+MOVEMENT_APPEARANCES = [
+    ("A8RM", 1, "Head up", "24", True),
+    ("A8RM", 6, "Foot down", "27", True),
+    ("A2RM", 5, "Head and foot up", "29", True),
+    ("A0RM", 2, "Motor 3 up", "3f", True),
+    ("EURM", 6, "Motor 7 up", "d0", True),
+    ("AHRM", 11, "Left foot up", "26", True),
+    ("ZTRM", 13, "Right foot up", "41", True),
+    ("M5RM", 5, "Zero gravity up", "3f", True),
+    ("BRRM", 2, "Synchronized bed operation", "23", False),
+    ("AURM", 15, "Motion massage 15 minutes", "76", False),
+    ("E5RM", 12, "Spine guard massage 15 minutes", "76", False),
+    ("OORM", 3, "Position 2", "22", False),
+    ("DJRM", 6, "Raise head", "3d", False),
+]
+
+
+def test_every_layout_offers_each_movement_it_sends():
+    for layout in app.LAYOUTS:
+        ctrl, _ = controller(layout)
+        holds = {spec.key for spec in ctrl.controller_button_specs if spec.hold is not None}
+        for button in ctrl._controls:
+            plan = ctrl._plan(button, "FRAMED", long=False)
+            if plan is not None and plan.held and not button.hold_affected:
+                assert f"tss_{button.node}" in holds, (layout, button.node)
+
+
+async def test_u3rm_selected_motor_follows_its_select(clock):
+    ctrl, coord = controller("U3RM")
+    select = next(spec for spec in ctrl.controller_select_specs if spec.key == "dreamlab_axis")
+    assert select.options == ("3", "4", "5")
+    up = next(spec for spec in ctrl.controller_button_specs if spec.key == "tss_5")
+    assert up.name == "Selected motor up" and up.hold is not None
+    await select.select_fn(ctrl, "4")
+    await ctrl.hold_control(up.hold.control, 1)
+    assert packets(coord) == ["6e010041b0", "6e01006edd"]
+
+
 @pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
 @pytest.mark.parametrize(
-    ("layout", "node", "label", "operand", "held"), fixture("public-appearances")["controls"]
+    ("layout", "node", "label", "operand", "held"),
+    fixture("public-appearances")["controls"] + MOVEMENT_APPEARANCES,
 )
 async def test_proven_appearance_reaches_public_entity(
     hass, layout, node, label, operand, held, wire

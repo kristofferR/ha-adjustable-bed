@@ -21,7 +21,7 @@ from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
 from ..cancellation import cancellable
 from ..catalog_buttons import on_off_switch
-from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec, ControllerSwitchSpec
+from ..entity_specs import ControllerButtonSpec, ControllerSwitchSpec
 from . import protocol as p
 from .caller import Selection
 from .controller import BEFORE_SETTINGS_WRITE
@@ -148,18 +148,6 @@ class TssRemoteController(DreamlabController):
     def _action_name(self, button: Control, *, long: bool, raw: bool) -> str:
         return name(button, self.layout, long=long, raw=raw)
 
-    def _button_spec(
-        self, button: Control, *, long: bool, raw: bool
-    ) -> ControllerButtonSpec | None:
-        name = self._action_name(button, long=long, raw=raw)
-        # Unlabelled physical axes and unknown resource words stay diagnostic.
-        if not name:
-            return None
-        if any(word in name.lower() for word in ("motor ", "control ", "code ")):
-            if button.tag not in ("51", "52"):
-                return None
-        return super()._button_spec(button, long=long, raw=raw)
-
     def _selection_after(self, button: Control) -> None:
         if button.tag in ("53", "54", "55"):
             self._selection = replace(self._selection, press_flag=button.tag)
@@ -170,14 +158,6 @@ class TssRemoteController(DreamlabController):
     @property
     def _has_press_selector(self) -> bool:
         return self.layout in ("YFRM", "YGRM", "BRRM")
-
-    @property
-    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        # Numbered selected motors have no proven anatomical names. Their local
-        # selector remains in diagnostics; never relabel it as a physical axis.
-        return tuple(
-            spec for spec in super().controller_select_specs if str(spec.key) != "dreamlab_axis"
-        )
 
     @property
     def publishes_rgb_light_state(self) -> bool:
@@ -451,21 +431,6 @@ class TssRemoteController(DreamlabController):
 
     def controller_button_available(self, key: str) -> bool:
         return key == "tss_refresh" or super().controller_button_available(key)
-
-    @property
-    def protocol_diagnostics(self) -> dict[str, object]:
-        return {
-            **super().protocol_diagnostics,
-            "unnamed_motion_controls": [
-                button.node
-                for button in self._controls
-                if not self._action_name(button, long=False, raw=self._resolved_wire == "RAW")
-                and any(
-                    self._gesture(button, wire, self._selection, long=False)
-                    for wire in ("RAW", "FRAMED")
-                )
-            ],
-        }
 
 
 async def _switch_press(controller: BedController, *, feature: str, enabled: bool) -> None:
