@@ -25550,8 +25550,12 @@ them again on connection. Use Reconfigure to change these choices.
   light toggle.
 - Both massage layouts offer 10-, 20- and 30-minute timers.
 - Other layouts expose their own movement, preset and massage bindings.
+  One-touch motor moves (OURM, OWRM and OORM) are preset buttons, and held
+  ones (the ZR70 and ZR80 tilt pair) are motor buttons. ONRM's second Flat
+  button keeps its own Nordic UART code as **Second flat**.
   GVRM offers the app's Head/Foot selection. Its selector-dependent actions
-  are available on Head.
+  are available on Head, including its **Program** button; on Nordic UART it
+  also has a held **Massage 1 off**.
 - Saving a preset or resetting bed settings requires confirmation where the
   handset offers either action.
 - **Refresh bed settings** probes available accessories. The LED reply
@@ -25620,6 +25624,7 @@ them again on connection. Use Reconfigure to change these choices.
 | Massage 1 intensity up | `6E 01 00 4C BB` | `46` | BERM |
 | Massage 1 intensity up | `6E 01 00 4C BB` | `49` | R2RM |
 | Massage 1 intensity up | `6E 01 00 4C BB` | `4C` | A2RM, D0RM, D2RM, D4RM, I0RM, I1RM, I2RM, I4RM, I5RM, I7RM, I8RM, IARM, IBRM, ICRM, IERM, IGRM, IHRM, IIRM, M3RM, MLRM, MRRM, O1RM, O3RM, O4RM, OPRM, OQRM, ORRM, OSRM, OTRM, R5RM, U4RM, U5RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, UJRM, ULRM, UNRM, URRM, USRM, UTRM, UVRM, UYRM, V0RM, V2RM, V4RM, V6RM, V7RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VIRM, VKRM, VLRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W2RM, W3RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, X0RM, Y3RM, ZR50, ZRI0 |
+| Massage 1 off | Unavailable | `47` | GVRM |
 | Massage 1 off | `6E 01 00 47 B6` | `47` | OURM, OWRM |
 | Massage 1 on/off | `6E 01 00 32 A1` | `32` | B1RM, I9RM, OMRM, OORM, R6RM, VGRM, WDRM, WERM |
 | Massage 2 intensity down | `6E 01 00 4F BE` | `4B` | BERM, R2RM |
@@ -25704,6 +25709,7 @@ them again on connection. Use Reconfigure to change these choices.
 | Motor 6 down | `6E 01 00 74 E3` | `74` | M5RM |
 | Motor 6 up | `6E 01 00 73 E2` | `73` | M5RM |
 | One | `6E 01 00 01 70` | `01` | WFRM |
+| Program (Head selected) | `6E 01 00 35 A4` | `35` | GVRM |
 | Relax | `6E 01 00 70 DF` | `70` | BZRM |
 | Reset bed settings | `6E 01 00 62 D1` | `62` | B9TT, I0RM, I4RM, I5RM, M9RM, MLRM, OTRM, S9RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UVRM, V0RM, V6RM, V7RM, VARM, VKRM, Y2RM, ZRI0 |
 | Save M1 | Unavailable | `43` | GVRM |
@@ -25723,6 +25729,7 @@ them again on connection. Use Reconfigure to change these choices.
 | Save tilt | `6E 01 00 64 D3` | `64` | U3RM |
 | Save tv | `6E 01 00 64 D3` | `64` | BZRM, D4RM, I1RM, I2RM, I3RM, IARM, IBRM, IDRM, IGRM, M3RM, M5RM, MRRM, O1RM, O3RM, O4RM, OMRM, OPRM, OQRM, ORRM, OSRM, R5RM, U1RM, U2RM, U4RM, U5RM, UCRM, UERM, UFRM, UGRM, UIRM, UMRM, UNRM, UORM, UPRM, UQRM, USRM, UVRM, UWRM, V0RM, V2RM, V4RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VHRM, VKRM, VMRM, VORM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W2RM, W3RM, W6RM, WARM, WBRM, WCRM, X0RM, Y3RM, ZR10, ZR11, ZR12, ZR50, ZRA0 |
 | Save zero gravity | `6E 01 00 66 D5` | `66` | A6RM, B8RM, B8TT, B9TT, BZRM, D0RM, D4RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, ICRM, IGRM, M3RM, M5RM, MLRM, MRRM, O1RM, O3RM, O4RM, OMRM, OPRM, OQRM, OSRM, OTRM, R5RM, S9RM, SARM, T4RM, U1RM, U2RM, U3RM, U4RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UERM, UFRM, UGRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UQRM, USRM, UTRM, UVRM, UWRM, UXRM, UYRM, V0RM, V1RM, V2RM, V4RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VKRM, VLRM, VMRM, VNRM, VORM, VQRM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, W0RM, W2RM, W3RM, W5RM, W6RM, WARM, WBRM, WCRM, WDRM, WERM, X0RM, X1RM, Y2RM, Y3RM, ZR10, ZR11, ZR12, ZR21, ZR40, ZR50, ZR60, ZRA0, ZRI0 |
+| Second flat | Unavailable | `38` | ONRM |
 | Second zero gravity | `6E 01 00 6B DA` | `6B` | M9RM |
 | Selected motor down (Head selected) | `6E 01 00 38 A7` | `38` | GVRM |
 | Selected motor up (Head selected) | `6E 01 00 37 A6` | `37` | GVRM |
