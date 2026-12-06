@@ -144716,7 +144716,7 @@
 "cover:legs_open": {"as":"legs_up","ok":"ok","status":"same"},
 "cover:legs_close": {"as":"legs_down","ok":"ok","status":"same"},
 "cover:legs_stop": {"as":"legs_stop","ok":"ok","status":"same"},
-"preset_reading": {"error":"ServiceValidationError","status":"error","writes":[]},
+"preset_reading": {"status":"ok","writes":[[1120,"0000ffe1",true,"ffffffff0100161455023c00000000000000ba04",2,1727],[5174,"0000ffe1",true,"ffffffff01001614550313000000000000009204",2,2927]]},
 "read_positions": {"status":"ok","writes":[[120,"0000ffe1",true,"ffffffff01001714a0000000000000000000c804",1,0]]},
 "position_back_30": {"status":"ok","writes":[[120,"0000ffe1",true,"ffffffff0100161464021e00000000000000ab04",1,0],[2747,"0000ffe1",true,"ffffffff01001714a0000000000000000000c804",1,0]]},
 "position_legs_20": {"status":"ok","writes":[[120,"0000ffe1",true,"ffffffff0100161464031400000000000000a204",1,0],[2747,"0000ffe1",true,"ffffffff01001714a0000000000000000000c804",1,0]]},
@@ -144729,7 +144729,8 @@
 "stop:legs_open": {"status":"ok","writes":[[120,"0000ffe1",true,"ffffffff05000000065702",1,0],[290,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
 "stop:legs_close": {"status":"ok","writes":[[120,"0000ffe1",true,"ffffffff050000000796c2",1,0],[290,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
 "button:luna_sleep_aid": {"status":"ok","writes":[[120,"0000ffe1",true,"ffffffff0500000000d700",1,0],[547,"0000ffe1",true,"ffffffff050005006a472e",1,0]]},
-"button:luna_yoga": {"status":"ok","writes":[[120,"0000ffe1",true,"ffffffff0500000000d700",1,0],[547,"0000ffe1",true,"ffffffff050000004e5734",1,0]]}
+"button:luna_yoga": {"status":"ok","writes":[[120,"0000ffe1",true,"ffffffff0500000000d700",1,0],[547,"0000ffe1",true,"ffffffff050000004e5734",1,0]]},
+"button:luna_pregnancy": {"status":"ok","writes":[[1120,"0000ffe1",true,"ffffffff01001614320217000000000000007204",2,1727],[5174,"0000ffe1",true,"ffffffff0100161432031b000000000000007704",2,2927]]}
 }},
 "yuanfang_luna:jinyatu": {
 "info": {"bed_type": "yuanfang_luna", "controller": "LunaJinyatuController", "module": "luna.jinyatu", "pulse": [10, 100]},
