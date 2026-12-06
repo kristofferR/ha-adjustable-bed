@@ -168,7 +168,8 @@ def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _L
         if not write_roles.intersection(tx[0].properties) or not notify_roles.intersection(rx[0].properties):
             raise failed(app.gatt_error)
         return _Link(client, tx[0], rx[0], route.single)
-    if app in (p.SMART_BASE, p.EASY_REST) and len(services) >= 3:
+    # All three apps end their service chain on the third service's property roles.
+    if len(services) >= 3:
         chars = services[2].characteristics
         tx = next((char for char in reversed(chars) if _WRITE_ROLES.intersection(char.properties)), None)
         rx = next((char for char in reversed(chars) if (_NOTIFY_ROLES | {"read"}).intersection(char.properties)), None)
@@ -609,8 +610,6 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def _press_styles(self) -> tuple[str, ...]:
-        if self._app is p.SMART_BASE and self._product in ("YFRM", "YGRM", "BRRM"):
-            return ("release", "hold")
         return tuple(style for style in ("release", "hold") if self._has(f"style_{style}"))
 
     @property
@@ -630,10 +629,7 @@ class SmartBaseController(AtlasLiftController):
     @staticmethod
     async def _set_press_style(controller: BedController, option: str) -> None:
         target = require_controller(controller, SmartBaseController)
-        if target._app is p.SMART_BASE and not target._has(f"style_{option}"):
-            target._press_style = option
-            target.forward_controller_state_update(PRESS_STYLE, option)
-            return
+        # The selector's own touch sends its operand before the app switches the style.
         link = target._current_link()
 
         def selected(delivery: Delivery) -> None:
