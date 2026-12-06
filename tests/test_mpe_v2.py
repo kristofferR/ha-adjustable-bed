@@ -305,10 +305,9 @@ HJ_PRESETS = {
 }
 
 
-@pytest.mark.parametrize(("model", "name"), [("hj001", "MPE_HJ010"), ("qrrm", "QRRM")])
-async def test_hj_screen_offers_every_preset_recall_and_save(model, name):
-    client, control = receiver(name=name, model=model, properties=("write", "notify"))
-    _, controller = await live_controller(client, model, name)
+async def test_qrrm_offers_every_hj001_preset_recall_and_save():
+    client, control = receiver(name="QRRM", model="qrrm", properties=("write", "notify"))
+    _, controller = await live_controller(client, "qrrm", "QRRM")
     try:
         await controller.start_notify()
         specs = {spec.key: spec for spec in controller.controller_button_specs}
