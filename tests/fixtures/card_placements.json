@@ -8878,6 +8878,9 @@
  "switch:superior_sleep_motion": {
   "card_section": "utility"
  },
+ "switch:suta_angle_reports": {
+  "card_section": "utility"
+ },
  "switch:suta_heating": {
   "card_section": "utility"
  },

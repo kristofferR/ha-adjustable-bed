@@ -400,10 +400,15 @@ class SutaController(BedController):
                                      state_key=AUTOMATIC_ADJUSTMENT[side], icon="mdi:tune-variant")
                 for side in (1, 2)
             )
+        specs: list[ControllerSwitchSpec] = []
+        if "angle_on" in self.commands and "angle_off" in self.commands:
+            # The app's angle display on and off buttons; the bed reports no state.
+            specs.append(ControllerSwitchSpec("suta_angle_reports", "suta_angle_reports", _angle_reports,
+                                              icon="mdi:angle-acute"))
         if "set_lock_on" in self.commands and "set_lock_off" in self.commands:
             # The bed reports no lock state, so the switch shows the last command.
-            return (ControllerSwitchSpec("suta_lock", "suta_lock", _lock, icon="mdi:lock"),)
-        return ()
+            specs.append(ControllerSwitchSpec("suta_lock", "suta_lock", _lock, icon="mdi:lock"))
+        return tuple(specs)
 
     def controller_button_available(self, key: str) -> bool:
         for action in BINARY.values():
@@ -1145,6 +1150,10 @@ async def _binary_switch(controller: BedController, enabled: bool, *, action: st
     if not isinstance(controller, SutaController):
         raise ValueError("SUTA controller required")
     await controller.execute_request(Request(action, logical_side=side, value=int(enabled)))
+
+
+async def _angle_reports(controller: BedController, enabled: bool) -> None:
+    await _action(controller, "angle_on" if enabled else "angle_off")
 
 
 async def _lock(controller: BedController, enabled: bool) -> None:

@@ -976,9 +976,10 @@ TWO is "Back and foot" where the panel also has back and foot keys, and plain
 "Up"/"Down" where it is the only motion; B702's BOTT key is "Storage lift".
 Lock/unlock, MOON automatic adjustment and TEMP heating power and light are
 switches. Lock state is not reported, so its switch shows the last command.
-Version, date and alarm queries, the post-connect state queries and the
-unlabelled RBHC/N520 angle commands stay available through the SUTA action
-only. Diagnostics carry the decoded observations. B702 offers four programmable
+RBHC and N520's angle display on and off buttons are the **Angle reports**
+switch (`AT+ANGLE_ON` / `AT+ANGLE_OFF`), which also shows the last command; only
+RBHC reports degrees back. Version, date and alarm queries and the post-connect
+state queries stay available through the SUTA action only. Diagnostics carry the decoded observations. B702 offers four programmable
 memory slots, B803 three; other panels retain their own exact slots.
 Preset M8 does not imply eight programmable memories.
 

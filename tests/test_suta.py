@@ -383,6 +383,10 @@ def test_entity_labels_follow_the_app_buttons():
     assert not {"suta_get_sys_version", "suta_get_alarm", "suta_get_date"} & labels.keys()
     rbhc, _ = make("SUTA-RBHC1")
     assert not {"suta_angle_on", "suta_angle_off"} & _labels(rbhc).keys()
+    # The app's angle display on and off buttons, on RBHC and N520, are one switch.
+    assert [s.key for s in rbhc.controller_switch_specs] == ["suta_angle_reports"]
+    n520, _ = make("SUTA-N520")
+    assert [s.key for s in n520.controller_switch_specs] == ["suta_angle_reports"]
     moon_, _ = make("SUTA-MOON")
     labels = _labels(moon_)
     assert labels["suta_adaptive_14_soft_0203"] == "Right adaptive mode 5: soft"
