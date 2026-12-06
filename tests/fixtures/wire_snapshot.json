@@ -106727,7 +106727,7 @@
 "stop:feet_close": {"status":"ok","writes":[[0,"6e400002",false,"6e01002796",3,100],[420,"6e400002",false,"6e01006edd",2,7]]}
 }},
 "richmat_americanstar:model_karm": {
-"info": {"bed_type": "richmat_americanstar", "controller": "RufRichmatController", "module": "ruf_richmat.controller", "pulse": [10, 100]},
+"info": {"bed_type": "richmat_americanstar", "controller": "RufRichmatController", "gaps": ["select:ruf_richmat_legacy_command_mode=left", "select:ruf_richmat_legacy_command_mode=right"], "module": "ruf_richmat.controller", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[100,"6e400002",false,"6e9a000008",1,0],[407,"6e400002",false,"6e02010071",1,0],[714,"6e400002",false,"6e08010178",1,0],[1021,"6e400002",false,"6e0a000179",1,0],[1328,"6e400002",false,"6e1a000088",1,0],[1635,"6e400002",false,"5e1a000179",1,0],[1942,"6e400002",false,"5e1b00017a",1,0],[2249,"6e400002",false,"6e2100008f",1,0],[2556,"6e400002",false,"6e22000090",1,0],[2863,"6e400002",false,"6e9ac000c8",1,0],[3170,"6e400002",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"6e400002",false,"6e01002493",10,100],[1027,"6e400002",false,"6e01006edd",1,0]]},
@@ -106760,7 +106760,9 @@
 "stop:feet_open": {"status":"ok","writes":[[0,"6e400002",false,"6e01002695",3,100],[420,"6e400002",false,"6e01006edd",2,7]]},
 "stop:feet_close": {"status":"ok","writes":[[0,"6e400002",false,"6e01002796",3,100],[420,"6e400002",false,"6e01006edd",2,7]]},
 "button:richmat_mh_66": {"status":"ok","writes":[[0,"6e400002",false,"6e010066d5",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
-"button:richmat_mh_69": {"status":"ok","writes":[[0,"6e400002",false,"6e010069d8",1,0],[127,"6e400002",false,"6e01006edd",1,0]]}
+"button:richmat_mh_69": {"status":"ok","writes":[[0,"6e400002",false,"6e010069d8",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"select:ruf_richmat_legacy_command_mode=left": {"error":"ServiceValidationError","status":"error"},
+"select:ruf_richmat_legacy_command_mode=right": {"error":"ServiceValidationError","status":"error"}
 }},
 "richmat_app": {
 "info": {"bed_type": "richmat_app", "controller": "RichmatAppController", "module": "richmat_app.controller", "pulse": [10, 100]},

@@ -6,13 +6,14 @@ repository from its accepted APK Protocol Audit report; no generator is checked 
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cache
 from pathlib import Path
 from typing import Final, TypedDict
 
 from ...catalog_json import JsonValue, Node, load
 from ...const import RUF_RICHMAT_APPS
+from ..richmat_mh.protocol import LEFT_RIGHT_MODES, NUMBERED_MODES
 
 DATA_DIR: Final = Path(__file__).with_name("data")
 
@@ -24,13 +25,6 @@ DISPLAY_NAMES = {
     "richmat_tx": "TX (Richmat app)",
 }
 
-# The mode byte is scoped to the exact app, model and route on one receiver.
-LEGACY_COMMAND_MODES: Final[dict[tuple[str, str, str], dict[str, int]]] = {
-    ("americanstar", "kurm", "L"): {"left": 0, "right": 1},
-    ("bailey2", "bgrn", "L"): {"left": 1, "right": 0},
-    ("wsilver2", "dirm", "L"): {"left": 0, "right": 1},
-    ("tx", "7irm", "L"): {"mode1": 0, "mode2": 1, "mode3": 2},
-}
 
 # route, gesture, kind, app group, app label, opcode, repeat interval ms
 type ControlRow = tuple[str, str, str, str, str, int, int]
@@ -99,3 +93,22 @@ def profiles(app: str) -> dict[str, Profile]:
 
 def fields(app: str, model: str) -> dict[str, Field]:
     return profiles(app)[model]["fields"]
+
+
+def legacy_command_modes(app: str, model_id: str) -> Mapping[str, int]:
+    """The legacy motor page's command modes for one receiver, from its single-group map.
+
+    ``11``/``12`` are the Left/Right rows, ``01``-``03`` Mode 1-3 (MotorFrag motorModeMap).
+    """
+    if app == "ruf" or app not in RUF_RICHMAT_APPS.values():
+        return {}
+    if (profile := profiles(app).get(model_id)) is None:
+        return {}
+    mode_map = profile["fields"].get("motorModeMap")
+    rows = mode_map.get("2") if isinstance(mode_map, dict) else None
+    if rows == ["11", "12"]:
+        # Bailey swaps Left and Right on BGRN only.
+        return {"left": 1, "right": 0} if (app, model_id) == ("bailey2", "bgrn") else LEFT_RIGHT_MODES
+    if rows == ["01", "02", "03"]:
+        return NUMBERED_MODES
+    return {}

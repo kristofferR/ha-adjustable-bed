@@ -13,6 +13,7 @@ the ``5e`` header with the same additive checksum and no mode byte.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Final, Literal
 
@@ -537,6 +538,11 @@ class Classifier:
             position += index + 10
         if found:
             self.buffer = ""
+
+
+# The legacy motor page's command-mode rows: the mode byte each one selects.
+LEFT_RIGHT_MODES: Final[Mapping[str, int]] = {"left": 0, "right": 1}
+NUMBERED_MODES: Final[Mapping[str, int]] = {"mode1": 0, "mode2": 1, "mode3": 2}
 
 
 # Alarm page choices: app opcode -> stable service option.

@@ -12,6 +12,7 @@ import pytest
 from custom_components.adjustable_bed.beds.richmat_mh import catalog, protocol
 from custom_components.adjustable_bed.beds.richmat_mh.controller import (
     APP_GROUPS,
+    LEGACY_COMMAND_MODE,
     RichmatMhController,
     SessionFlags,
     load_model,
@@ -22,7 +23,11 @@ from custom_components.adjustable_bed.beds.richmat_mh.models import (
     RICHMAT_MH_MODEL_CHOICES,
     RICHMAT_MH_VARIANTS_BY_APP,
 )
-from custom_components.adjustable_bed.beds.richmat_mh.protocol import ALARM_OPTIONS
+from custom_components.adjustable_bed.beds.richmat_mh.protocol import (
+    ALARM_OPTIONS,
+    control_frame,
+    stop_frame,
+)
 from custom_components.adjustable_bed.const import (
     RICHMAT_MH_APPS,
 )
@@ -704,7 +709,28 @@ async def test_blvd_hnrm_factory_reset_uses_the_common_widget_frame(sleeps) -> N
 
 def test_legacy_route_has_no_ver1_entities_and_stale_keys_cover_them() -> None:
     controller = make(snapshot=vers0("7irm"))
-    assert not controller.controller_number_specs and not controller.controller_select_specs
+    assert not controller.controller_number_specs
+    # The legacy page's command mode is its only select.
+    assert [s.key for s in controller.controller_select_specs] == [LEGACY_COMMAND_MODE]
+
+
+@pytest.mark.parametrize(
+    ("app", "model", "option", "mode"),
+    [("revive", "dirm", "right", 1), ("blvd_home", "lprm", "mode3", 2), ("idealbed", "h4rm", "left", 0)],
+)
+async def test_legacy_command_mode_reaches_every_legacy_frame(sleeps, app, model, option, mode) -> None:
+    controller = make(app, f"{model.upper()}0001", snapshot=vers0(model))
+    await controller.async_discover_capabilities()
+    controller.restore_persisted_app_state({})
+    select = next(s for s in controller.controller_select_specs if s.key == LEGACY_COMMAND_MODE)
+    assert option in select.options
+    assert select.local_select_fn is not None
+    select.local_select_fn(option)
+    await controller.move_axis("head", "up")
+    await controller.stop_all()
+    head, stop = control_frame(0x24, mode).hex(), stop_frame(mode).hex()
+    assert frames(controller) == [head] * 3 + [stop, stop]
+    assert controller.persisted_app_state == {"legacy_command_mode": option}
 
 
 def test_alarm_options_are_stable_service_values() -> None:

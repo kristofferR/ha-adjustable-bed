@@ -15,9 +15,7 @@ from ...alarm import AlarmRequest as SharedAlarm
 from ...card import CARD_MASSAGE, CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ...codec import richmat as codec
 from ...controller_state import StateKey, StateUpdate
-from ...errors import BedNotConnectedError, invalid
-from ...pairing import is_paired
-from ..base import BedController, require_controller
+from ...errors import BedNotConnectedError
 from ..entity_specs import (
     ControllerNumberSpec,
     ControllerSelectSpec,
@@ -63,7 +61,7 @@ from ..richmat_mh.protocol import (
     motor_mode_frame,
     stop_frame,
 )
-from .profiles import LEGACY_COMMAND_MODES, Field, fields, profiles
+from .profiles import Field, fields, legacy_command_modes, profiles
 from .protocol import AlarmRequest
 
 if TYPE_CHECKING:
@@ -133,7 +131,6 @@ MUSIC_STATUS: Final = StateKey[str]("ruf_richmat_music_status")
 MUSIC_VALUES: Final = StateKey[dict[str, object]]("ruf_richmat_music_values")
 CALENDAR_ALARMS: Final = StateKey[dict[int, dict[str, int]]]("ruf_richmat_calendar_alarms")
 CALENDAR_ALARM_COUNT: Final = StateKey[int]("ruf_richmat_calendar_alarm_count")
-LEGACY_COMMAND_MODE: Final = StateKey[str | None]("ruf_richmat_legacy_command_mode")
 
 
 def _mattress_alarm_key(side: str) -> StateKey[str]:
@@ -242,8 +239,6 @@ class RufRichmatController(RichmatMhController):
         self._normal_values: dict[tuple[int, int], int] = {}
         self._ranges: dict[int, tuple[int, int]] = {}
         self._calendar_alarms: dict[int, dict[str, int]] = {}
-        self._legacy_command_mode: str | None = None
-        self._legacy_command_mode_restored = False
 
     def capability_snapshot(self):
         snapshot = super().capability_snapshot()
@@ -267,52 +262,8 @@ class RufRichmatController(RichmatMhController):
     def _controls(self) -> tuple[Control, ...]:
         return tuple(c for c in self.model.controls if c.route == self.route) if self.model else ()
 
-    @property
-    def _legacy_command_modes(self) -> Mapping[str, int]:
-        # A paired child's data describes one side, so check the entry view too.
-        from ...coordinator import ChildEntryView
-
-        entry = self._coordinator.entry
-        if self.model is None or isinstance(entry, ChildEntryView) or is_paired(entry.data):
-            return {}
-        return LEGACY_COMMAND_MODES.get((self._app, self.model.model_id, "L"), {})
-
-    @property
-    def persisted_app_state_key(self) -> str | None:
-        return self.model.model_id if self.model is not None and self._legacy_command_modes else None
-
-    @property
-    def persisted_app_state(self) -> Mapping[str, object] | None:
-        if not self._legacy_command_modes:
-            return None
-        return {"legacy_command_mode": self._legacy_command_mode} if self._legacy_command_mode else {}
-
-    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
-        modes = self._legacy_command_modes
-        option = state.get("legacy_command_mode")
-        self._legacy_command_mode = option if isinstance(option, str) and option in modes else None
-        self._legacy_command_mode_restored = bool(modes)
-        # Existing entries use mode zero, even on Bailey where the app starts on Left.
-        default = next((name for name, mode in modes.items() if mode == 0), None)
-        self.forward_controller_state_update(
-            LEGACY_COMMAND_MODE, self._legacy_command_mode or default
-        )
-
-    def on_app_state_replaced(self) -> None:
-        self._legacy_command_mode_restored = False
-
-    @property
-    def retain_live_controller_offline(self) -> bool:
-        return bool(self._legacy_command_modes)
-
-    def _select_legacy_command_mode(self, option: str) -> None:
-        if self.route != "L" or option not in self._legacy_command_modes:
-            raise invalid("option_unavailable")
-        if not self._legacy_command_mode_restored:
-            # A cancelled startup can discard this controller before its slot is registered.
-            raise invalid("ruf_richmat_legacy_mode_loading")
-        self._legacy_command_mode = option
-        self.forward_controller_state_update(LEGACY_COMMAND_MODE, option)
+    def _legacy_command_mode_table(self, model_id: str) -> Mapping[str, int]:
+        return legacy_command_modes(self._app, model_id)
 
     def _axes(self) -> tuple[Axis, ...]:
         pairs: dict[str, dict[str, Control]] = {}
@@ -856,18 +807,6 @@ class RufRichmatController(RichmatMhController):
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
         specs = list(super().controller_select_specs)
-        modes = self._legacy_command_modes if self.route == "L" else {}
-        if modes:
-            specs.append(
-                ControllerSelectSpec(
-                    LEGACY_COMMAND_MODE,
-                    LEGACY_COMMAND_MODE,
-                    LEGACY_COMMAND_MODE,
-                    tuple(modes),
-                    _select_legacy_command_mode,
-                    local_select_fn=self._select_legacy_command_mode,
-                )
-            )
         if self._normal_ready:
             for side in ("left", "right"):
                 for setting, (_code, options) in self.normal_settings.items():
@@ -1126,5 +1065,3 @@ class RufRichmatController(RichmatMhController):
         self._ranges.clear()
 
 
-async def _select_legacy_command_mode(controller: BedController, option: str) -> None:
-    require_controller(controller, RufRichmatController)._select_legacy_command_mode(option)
