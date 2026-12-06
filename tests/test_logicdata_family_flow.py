@@ -201,17 +201,24 @@ def test_route_check_matches_what_each_route_needs(data, services, ok):
             require_logicdata_route(client, {CONF_ADDRESS: "x", **data})
 
 
-async def test_the_comfort_motion_review_continues_into_the_logicdata_question(
+async def test_the_lierda_receiver_review_continues_into_the_logicdata_question(
     hass, enable_custom_integrations
 ):
     """The review's LOGICDATA suggestion runs the guided change, never a combined form."""
     from custom_components.adjustable_bed.profile_review import async_refresh_profile_review_issue
-    from tests.test_profile_offer import _entry, _issue, _open
+    from tests.test_profile_offer import _HISTORY, _advertisement, _entry, _issue, _open
 
-    entry = _entry(hass, const.BED_TYPE_COMFORT_MOTION, variant=None)
+    entry = _entry(hass, const.BED_TYPE_JIECANG, variant=None)
     manager = hass.config_entries.flow
     with ExitStack() as stack:
         bluetooth_patches(stack, gatt_client(T1))
+        # The bed advertises the G1 service the LOGICDATA app scans for.
+        stack.enter_context(
+            patch(
+                _HISTORY,
+                return_value=_advertisement("Receiver", const.COMFORT_MOTION_SERVICE_UUID),
+            )
+        )
         async_refresh_profile_review_issue(hass, entry)
         review, form = await _open(hass, entry)
         assert form["step_id"] == "managed"
@@ -242,23 +249,26 @@ async def test_the_comfort_motion_review_continues_into_the_logicdata_question(
     assert _issue(hass, entry) is None
 
 
-async def test_the_comfort_motion_review_stays_until_keep(hass, enable_custom_integrations):
+async def test_the_lierda_receiver_review_stays_until_keep(hass, enable_custom_integrations):
     from custom_components.adjustable_bed.profile_review import async_refresh_profile_review_issue
-    from tests.test_profile_offer import _entry, _issue, _open
+    from tests.test_profile_offer import _HISTORY, _advertisement, _entry, _issue, _open
 
-    entry = _entry(hass, const.BED_TYPE_COMFORT_MOTION, variant=None)
+    entry = _entry(hass, const.BED_TYPE_JIECANG, variant=None)
     before = dict(entry.data)
     manager = hass.config_entries.flow
-    async_refresh_profile_review_issue(hass, entry)
-    review, _form = await _open(hass, entry)
-    handoff = await review.async_step_init({"choice": "configure"})
-    flow_id = handoff["next_flow"][1]
-    result = await manager.async_configure(flow_id, {"choice": const.BED_TYPE_LOGICDATA_APP})
-    # Leaving the guided change open answers nothing.
-    assert _issue(hass, entry) is not None
-    result = await manager.async_configure(flow_id, {"choice": "keep"})
+    with patch(
+        _HISTORY, return_value=_advertisement("Receiver", const.COMFORT_MOTION_LIERDA3_SERVICE_UUID)
+    ):
+        async_refresh_profile_review_issue(hass, entry)
+        review, _form = await _open(hass, entry)
+        handoff = await review.async_step_init({"choice": "configure"})
+        flow_id = handoff["next_flow"][1]
+        result = await manager.async_configure(flow_id, {"choice": const.BED_TYPE_LOGICDATA_APP})
+        # Leaving the guided change open answers nothing.
+        assert _issue(hass, entry) is not None
+        result = await manager.async_configure(flow_id, {"choice": "keep"})
     assert result["reason"] == "migration_kept"
-    assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_COMFORT_MOTION
+    assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_JIECANG
     assert {
         k: v
         for k, v in entry.data.items()

@@ -1,9 +1,9 @@
 """Profiles over the Jiecang codec.
 
-``LEGACY`` serves the ``jiecang`` and ``comfort_motion`` bed types. The
-``jiecang_app`` bed type selects one of ``APP_PROFILES``: Comfort Motion 2.2.1,
-Dreamask (ERGOBALANCE) 1.0.8, Dreamotion 1.0.5 and Dream Motion HD 1.0.4, each
-from its accepted APK Protocol Audit report.
+``LEGACY`` serves the ``jiecang`` bed type. The ``jiecang_app`` bed type selects
+one of ``APP_PROFILES``: Comfort Motion 2.2.1, Dreamask (ERGOBALANCE) 1.0.8,
+Dreamotion 1.0.5 and Dream Motion HD 1.0.4, each from its accepted APK Protocol
+Audit report.
 """
 
 from __future__ import annotations

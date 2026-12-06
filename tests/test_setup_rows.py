@@ -190,7 +190,7 @@ def test_every_bed_a_user_can_own_can_be_chosen_in_setup():
         resolve_bed_type_choice(choice)[0] for choice in _bed_type_selector(None).rows().values()
     }
     offered |= {answer.bed_type for family in APP_FAMILIES for answer in family.answers.values()}
-    offered |= set(OKIN_RECEIVER_ROUTES)
+    offered |= {bed_type for bed_type, _variant in OKIN_RECEIVER_ROUTES.values()}
     assert set(const.SUPPORTED_BED_TYPES) - offered == set(_DETECTION_ONLY)
 
 
@@ -219,7 +219,10 @@ async def test_the_brand_list_asks_which_okin_receiver_in_plain_words(hass):
     rows = dict(_family_rows())
     assert not PROTOCOL_ROUTES & set(rows)
     assert rows["okin_receivers"] == "Okin (other receivers)"
-    assert set(OKIN_RECEIVER_ROUTES) == PROTOCOL_ROUTES
+    assert {bed_type for bed_type, _ in OKIN_RECEIVER_ROUTES.values()} == {
+        *PROTOCOL_ROUTES,
+        const.BED_TYPE_KEESON,
+    }
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
     result = await flow.async_step_select_family({const.CONF_BED_TYPE: "Okin (other receivers)"})
@@ -229,9 +232,13 @@ async def test_the_brand_list_asks_which_okin_receiver_in_plain_words(hass):
     assert selector.config["options"] == [*OKIN_RECEIVER_ROUTES, "not_sure"]
     assert selector.config["translation_key"] == "okin_receiver_choice"
     with patch.object(flow, "_async_after_app_choice", new=AsyncMock()) as after:
-        await flow.async_step_okin_receiver({"choice": const.BED_TYPE_OKIN_FFE})
+        await flow.async_step_okin_receiver({"choice": "keeson_okin"})
     after.assert_awaited_once()
-    assert flow._selected_bed_type == const.BED_TYPE_OKIN_FFE
+    # An Okin 13 or 15 series receiver is the Keeson route's OKIN variant.
+    assert (flow._selected_bed_type, flow._selected_protocol_variant) == (
+        const.BED_TYPE_KEESON,
+        const.KEESON_VARIANT_OKIN,
+    )
     with patch.object(flow, "async_step_diagnostic", new=AsyncMock()) as diagnostic:
         await flow.async_step_okin_receiver({"choice": "not_sure"})
     diagnostic.assert_awaited_once()

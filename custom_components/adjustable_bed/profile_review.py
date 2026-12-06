@@ -54,9 +54,9 @@ from homeassistant.helpers.issue_registry import (
 from .const import (
     BED_TYPE_ADJUSTABLE_LUMBAR,
     BED_TYPE_BETTERLIVING2,
-    BED_TYPE_COMFORT_MOTION,
     BED_TYPE_COOLBASE,
     BED_TYPE_FSM_RELAX,
+    BED_TYPE_JIECANG,
     BED_TYPE_KEESON,
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
@@ -70,7 +70,6 @@ from .const import (
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CB35,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_ORE,
     BED_TYPE_OKIN_UUID,
@@ -94,6 +93,7 @@ from .const import (
     CONF_PROFILE_REVIEW_PENDING,
     CONF_PROTOCOL_VARIANT,
     DOMAIN,
+    FOLDED_BED_TYPES,
     KEESON_VARIANT_ADJUSTABLE_LITE,
     KEESON_VARIANT_AMERICANSTAR,
     KEESON_VARIANT_AVANTI_BASES,
@@ -121,6 +121,7 @@ from .const import (
     VARIANT_AUTO,
     ZSERIES_VARIANT_Z230,
     ZSERIES_VARIANT_Z280,
+    resolve_folded_route,
 )
 from .detection import (
     APP_VARIANT_CHOICES,
@@ -283,11 +284,7 @@ _ROUTE_APPS: Final[tuple[_RouteApps, ...]] = (
         (BED_TYPE_RESIDENT,),
     ),
     # Shared OKIN FFE, CB24, Keeson and Richmat routes.
-    _RouteApps(
-        frozenset({BED_TYPE_OKIN_FFE, "okin_cb24", "smartbed", BED_TYPE_RICHMAT}),
-        None,
-        (BED_TYPE_SIMMONS,),
-    ),
+    _RouteApps(frozenset({"okin_cb24", "smartbed", BED_TYPE_RICHMAT}), None, (BED_TYPE_SIMMONS,)),
     _RouteApps(
         frozenset({BED_TYPE_KEESON}),
         frozenset({VARIANT_AUTO, KEESON_VARIANT_BASE}),
@@ -296,8 +293,6 @@ _ROUTE_APPS: Final[tuple[_RouteApps, ...]] = (
     _RouteApps(frozenset({BED_TYPE_RICHMAT}), None, tuple(sorted(RICHMAT_MH_BED_TYPES))),
     _RouteApps(frozenset({BED_TYPE_LIMOSS}), None, (BED_TYPE_LIMOSS_REMOTE, BED_TYPE_FSM_RELAX)),
     _RouteApps(frozenset({BED_TYPE_VIBRADORM}), None, (BED_TYPE_VIBRADORM_APP, BED_TYPE_VMATBASIC)),
-    # The Sleep Smart bed profile of the LOGICDATA app.
-    _RouteApps(frozenset({BED_TYPE_COMFORT_MOTION}), None, (BED_TYPE_LOGICDATA_APP,)),
     # v4.0.2 always used the Slumberland screens (remacro.md).
     _RouteApps(
         frozenset({BED_TYPE_REMACRO}),
@@ -330,10 +325,20 @@ _ADVERTISED_APPS: Final = frozenset({"ai_bed"}) | frozenset(
         BED_TYPE_VMATBASIC,
     }
 )
+# Apps a detection signal suggests while detection still picks the stored route
+# for the bed: the evidence that put their beds on the route v4.0.2 chose.
+_ADVERTISED_SIGNAL_APPS: Final[dict[str, tuple[str, ...]]] = {
+    # The LOGICDATA app's Sleep Smart beds advertise only the G1 or G3 service.
+    "uuid:comfort_motion": (BED_TYPE_LOGICDATA_APP,),
+    "uuid:comfort_motion_lierda3": (BED_TYPE_LOGICDATA_APP,),
+    # Simmons beds share the OKIN 13 and 15 series receivers' names.
+    "name:okin_ffe": (BED_TYPE_SIMMONS,),
+}
 # Routes whose advertisement can add an app above or drift to another route.
 _ADVERTISED_ROUTES: Final = frozenset(
     {
         BED_TYPE_KEESON,
+        BED_TYPE_JIECANG,  # G1 and G3 services
         BED_TYPE_SOLACE,  # Motion Bed names
         BED_TYPE_OCTO,  # Motion Bed names on FFE0
         BED_TYPE_LIMOSS,  # FSM Relax names
@@ -350,9 +355,23 @@ def _is_app_choice(bed_type: str, variant: object) -> bool:
     return isinstance(variant, str) and (bed_type, variant) in APP_VARIANT_CHOICES
 
 
-def _route(bed_type: object) -> object:
-    """Return the route a saved bed type runs: before schema 5.8 it may be a retired one."""
-    return RETIRED_BED_TYPES.get(bed_type, bed_type) if isinstance(bed_type, str) else bed_type
+def _route(bed_type: object, variant: object = None) -> tuple[object, object]:
+    """Return the route a saved bed type and variant run.
+
+    Before schema 5.8 the bed type may be a retired one, and before 5.14 a
+    folded one.
+    """
+    if not isinstance(bed_type, str):
+        return bed_type, variant
+    bed_type = RETIRED_BED_TYPES.get(bed_type, bed_type)
+    if bed_type not in FOLDED_BED_TYPES:
+        return bed_type, variant
+    return resolve_folded_route(bed_type, variant if isinstance(variant, str) else None)
+
+
+def advertised_apps(signals: Iterable[str]) -> list[str]:
+    """Return the app choices an advertisement's detection signals suggest."""
+    return [app for signal in signals for app in _ADVERTISED_SIGNAL_APPS.get(signal, ())]
 
 
 def related_app_choices(
@@ -361,7 +380,7 @@ def related_app_choices(
     """Known app choices for a generic route, not proof of a better match."""
     if not isinstance(bed_type, str) or _is_app_choice(bed_type, variant):
         return []
-    bed_type = _route(bed_type)
+    bed_type, variant = _route(bed_type, variant)
     stored_variant = variant if isinstance(variant, str) else VARIANT_AUTO
     return [
         choice
@@ -414,7 +433,8 @@ def _review_target(
     result = detect_bed_type_detailed(info)
     if result.bed_type == bed_type:
         choices.extend(app for app in result.ambiguous_types or () if app in _ADVERTISED_APPS)
-        return _Review(tuple(choices))
+        choices.extend(advertised_apps(result.signals))
+        return _Review(tuple(dict.fromkeys(choices)))
     if (
         result.bed_type is not None
         and bed_type in _DETECTION_DRIFT.get(result.bed_type, frozenset())
@@ -487,7 +507,7 @@ def profile_review_mark(entry_data: Mapping[str, Any]) -> str | None:
     if any(
         related_app_choices(target.get(CONF_BED_TYPE), target.get(CONF_PROTOCOL_VARIANT))
         or (
-            _route(target.get(CONF_BED_TYPE)) in _ADVERTISED_ROUTES
+            _route(target.get(CONF_BED_TYPE))[0] in _ADVERTISED_ROUTES
             and not _is_app_choice(target[CONF_BED_TYPE], target.get(CONF_PROTOCOL_VARIANT))
         )
         for target in _targets(entry_data)

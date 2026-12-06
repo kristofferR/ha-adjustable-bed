@@ -11,14 +11,16 @@ from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.const import (
-    BED_TYPE_ERGOMOTION,
+    BED_TYPE_KEESON,
     CONF_BED_TYPE,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_HAS_MASSAGE,
     CONF_MOTOR_COUNT,
     CONF_PREFERRED_ADAPTER,
+    CONF_PROTOCOL_VARIANT,
     DOMAIN,
     ERGOMOTION_WRITE_CHAR_UUID,
+    KEESON_VARIANT_ERGOMOTION,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from tests.error_helpers import raises_key
@@ -30,7 +32,8 @@ def mock_ergomotion_config_entry_data() -> dict:
     return {
         CONF_ADDRESS: "AA:BB:CC:DD:EE:FF",
         CONF_NAME: "Ergomotion Test Bed",
-        CONF_BED_TYPE: BED_TYPE_ERGOMOTION,
+        CONF_BED_TYPE: BED_TYPE_KEESON,
+        CONF_PROTOCOL_VARIANT: KEESON_VARIANT_ERGOMOTION,
         CONF_MOTOR_COUNT: 2,
         CONF_HAS_MASSAGE: True,
         CONF_DISABLE_ANGLE_SENSING: False,  # Ergomotion supports position feedback

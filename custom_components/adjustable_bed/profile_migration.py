@@ -183,18 +183,24 @@ class MigrationSnapshot:
 # Context key a repair sets when it opens Reconfigure: the app it suggests, which
 # the bed-type question preselects, or None when it suggests none.
 SUGGESTED_CHOICE: Final = "suggested_choice"
+SUGGESTED_VARIANT: Final = "suggested_variant"
 
 
-def reconfigure_context(entry: ConfigEntry, suggested: str | None = None) -> ConfigFlowContext:
+def reconfigure_context(
+    entry: ConfigEntry, suggested: str | None = None, variant: str | None = None
+) -> ConfigFlowContext:
     """Return the flow context a repair opens Reconfigure with for an entry.
 
     ``suggested`` is a bed-type list value the bed-type question preselects.
     The repair has already named the apps to consider, so its Reconfigure goes
-    straight to that question.
+    straight to that question. ``variant`` is the route of ``suggested`` the
+    bed's advertisement names, which choosing that bed type stages.
     """
     context = ConfigFlowContext(source=SOURCE_RECONFIGURE, entry_id=entry.entry_id)
     # HA passes extra context keys through to the flow.
     context[SUGGESTED_CHOICE] = suggested  # ty: ignore[invalid-typed-dict-key]
+    if variant is not None:
+        context[SUGGESTED_VARIANT] = variant  # ty: ignore[invalid-typed-dict-key]
     return context
 
 

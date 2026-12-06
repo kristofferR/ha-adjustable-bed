@@ -97,7 +97,7 @@ def test_shared_service_suggests_manual_neomotion_selection(key, mock_bluetooth_
     info.name = info.device.name = "Receiver"
     info.service_uuids = [codec.TRANSPORTS[key].service_uuid]
     result = detect_bed_type_detailed(info)
-    assert config_flow._confident_auto_detect(result) == const.BED_TYPE_COMFORT_MOTION
+    assert config_flow._confident_auto_detect(result) == const.BED_TYPE_JIECANG
     assert BED in (result.ambiguous_types or ())
 
 

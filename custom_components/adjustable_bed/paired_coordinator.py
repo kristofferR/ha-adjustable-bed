@@ -59,7 +59,6 @@ from .command_target import (
 )
 from .const import (
     BED_TYPE_EASY_REST,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
     BED_TYPE_KEESON,
@@ -1110,7 +1109,7 @@ class SingleAddressSideCoordinator(EntityRuntimeView):
         return dict(self._single_position_data)
 
     def _sync_position_state(self) -> None:
-        if self._single_inner.bed_type in {BED_TYPE_KEESON, BED_TYPE_ERGOMOTION}:
+        if self._single_inner.bed_type == BED_TYPE_KEESON:
             # Legacy P1 feedback cannot identify which half reported a position.
             return
         positions = self._single_inner.position_data

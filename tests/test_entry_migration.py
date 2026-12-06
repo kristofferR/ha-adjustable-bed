@@ -15,10 +15,12 @@ from custom_components.adjustable_bed import (
     migrate_v5_12_entry,
 )
 from custom_components.adjustable_bed.bed_traits import reads_positions
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_COMFORT_ENHANCEMENTS,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_FURNIMOVE,
+    BED_TYPE_JIECANG,
     BED_TYPE_JIECANG_APP,
     BED_TYPE_KEESON,
     BED_TYPE_LINAK,
@@ -35,6 +37,8 @@ from custom_components.adjustable_bed.const import (
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_MOTOR_COUNT,
+    CONF_MOTOR_PULSE_COUNT,
+    CONF_MOTOR_PULSE_DELAY_MS,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_PAIR_CHILDREN,
     CONF_PAIR_ID,
@@ -48,6 +52,8 @@ from custom_components.adjustable_bed.const import (
     CONNECTION_MODE_IDLE,
     CONNECTION_MODE_RELEASE,
     DOMAIN,
+    KEESON_VARIANT_ERGOMOTION,
+    KEESON_VARIANT_OKIN,
     KEESON_VARIANT_SINO,
 )
 from custom_components.adjustable_bed.pairing import (
@@ -55,6 +61,7 @@ from custom_components.adjustable_bed.pairing import (
     KEY_ORIGIN_OPTIONS,
     effective_child_data,
 )
+from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from tests.pair_mode import CONF_PAIR_CONNECTION_MODE
 
 
@@ -85,7 +92,7 @@ async def test_ore_alias_becomes_sino(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_PROTOCOL_VARIANT] == KEESON_VARIANT_SINO
     assert entry.data[CONF_PROFILE_ID] == "keeson:sino"
 
@@ -142,7 +149,7 @@ async def test_other_entries_keep_their_settings(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     migrated = dict(entry.data)
     assert migrated.pop(CONF_PROFILE_ID) == BED_TYPE_LINAK
     assert migrated.pop(CONF_PROFILE_MIGRATION)["fields"] == {
@@ -283,7 +290,7 @@ async def test_a_4x_pair_drops_obsolete_keys_on_its_way_to_5_2(hass: HomeAssista
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert "pair_schema_version" not in entry.data
     assert dict(entry.options) == {"later_key": 3}
     migrated_left, migrated_right = entry.data[CONF_PAIR_CHILDREN]
@@ -321,7 +328,7 @@ async def test_a_5_1_entry_without_obsolete_keys_only_moves_to_the_current_schem
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert dict(entry.data) == data
     assert dict(entry.options) == {"later_key": 2}
 
@@ -385,7 +392,7 @@ async def test_schema_5_3_turns_massage_off_without_a_massage_page(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_HAS_MASSAGE] is False
     assert entry.data[CONF_PROFILE_MIGRATION] == {
         "from_version": 5,
@@ -409,7 +416,7 @@ async def test_schema_5_3_leaves_a_layout_with_massage_alone(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert dict(entry.data) == data
 
 
@@ -518,7 +525,7 @@ async def test_a_4x_entry_turns_massage_off_on_its_way_to_5_3(hass: HomeAssistan
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_HAS_MASSAGE] is False
     record = entry.data[CONF_PROFILE_MIGRATION]
     assert (record["from_version"], record["from_minor_version"]) == (4, 1)
@@ -626,7 +633,7 @@ async def test_schema_5_5_stores_an_octo_layout_as_its_override(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_OCTO_MOTOR_COUNT_OVERRIDE] == expected
     assert entry.data[CONF_PROFILE_MIGRATION]["octo_motor_count_override"] == ["data"]
 
@@ -874,7 +881,7 @@ async def test_a_5_5_entry_moves_to_5_6(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_CONNECTION_MODE] == CONNECTION_MODE_RELEASE
     assert "connection_profile" not in entry.data
     assert entry.data[CONF_PROFILE_MIGRATION]["settings_5_6"]["data"] == [
@@ -1237,7 +1244,7 @@ async def test_a_5_6_okin_cb24_bed_loads_as_smartbed_with_its_entity_ids(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_BED_TYPE] == "smartbed"
     runtime = loaded_runtime(hass, entry.entry_id)
     assert runtime is not None and type(runtime.controller) is SmartBedController
@@ -1687,7 +1694,7 @@ async def test_a_5_8_sbi_one_address_pair_loads_as_the_qplus_app_and_keeps_its_s
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     # The bed stored no selection, which is Both on either route; its sides keep theirs.
     assert [entry.data[CONF_PROFILE_ID], *(c[CONF_PROFILE_ID] for c in entry.data[CONF_PAIR_CHILDREN])] == [
         "qplus_app",
@@ -2009,7 +2016,7 @@ async def test_a_5_9_serta_bed_loads_as_the_serta_mp_remote_app(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_PROFILE_ID] == "serta_mp_remote"
     assert type(loaded_runtime(hass, entry.entry_id).controller) is SertaMPRemoteController
     for key, row in kept.items():
@@ -2207,7 +2214,7 @@ async def test_a_5_10_leggett_mlrm_bed_loads_as_the_mlrm_bed_type(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_PROFILE_ID] == "leggett_wilinke"
     runtime = loaded_runtime(hass, entry.entry_id)
     assert type(runtime.controller) is LeggettWilinkeController
@@ -2523,7 +2530,7 @@ async def test_a_5_12_okin_dot_bed_loads_as_furnimove(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 13)
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
     assert entry.data[CONF_PROFILE_ID] == "furnimove"
     assert entry.data[CONF_FURNIMOVE_REMOTE] == handset
     controller = loaded_runtime(hass, entry.entry_id).controller
@@ -2534,3 +2541,342 @@ async def test_a_5_12_okin_dot_bed_loads_as_furnimove(
         assert moved is not None, key
         assert moved.unique_id == f"{address}_{renamed.get(key, key)}"
         assert hass.states.get(row.entity_id) is not None, key
+
+
+# The cadence the okin_ffe bed type ran with when an entry saved none.
+_OKIN_FFE_CADENCE = {CONF_MOTOR_PULSE_COUNT: 7, CONF_MOTOR_PULSE_DELAY_MS: 150}
+_KEESON_OKIN = {CONF_BED_TYPE: BED_TYPE_KEESON, CONF_PROTOCOL_VARIANT: KEESON_VARIANT_OKIN}
+
+
+@pytest.mark.parametrize(
+    ("stored", "route"),
+    [
+        pytest.param(
+            {CONF_BED_TYPE: "ergomotion", CONF_PROTOCOL_VARIANT: "auto"},
+            {CONF_BED_TYPE: BED_TYPE_KEESON, CONF_PROTOCOL_VARIANT: KEESON_VARIANT_ERGOMOTION},
+            id="ergomotion",
+        ),
+        pytest.param({CONF_BED_TYPE: "okin_ffe"}, {**_KEESON_OKIN, **_OKIN_FFE_CADENCE}, id="okin_ffe"),
+        pytest.param(
+            {CONF_BED_TYPE: "okin_ffe", CONF_MOTOR_PULSE_COUNT: 3},
+            {**_KEESON_OKIN, CONF_MOTOR_PULSE_COUNT: 3, CONF_MOTOR_PULSE_DELAY_MS: 150},
+            id="okin_ffe with its own count",
+        ),
+        pytest.param(
+            {CONF_BED_TYPE: "okin_ffe", **dict.fromkeys(_OKIN_FFE_CADENCE, 10)},
+            {**_KEESON_OKIN, **dict.fromkeys(_OKIN_FFE_CADENCE, 10)},
+            id="okin_ffe with its own cadence",
+        ),
+        pytest.param(
+            {CONF_BED_TYPE: "comfort_motion", CONF_PROTOCOL_VARIANT: "auto"},
+            {CONF_BED_TYPE: BED_TYPE_JIECANG, CONF_PROTOCOL_VARIANT: "auto"},
+            id="comfort_motion",
+        ),
+    ],
+)
+def test_schema_5_14_saves_a_folded_bed_type_as_its_route(stored: dict, route: dict) -> None:
+    from custom_components.adjustable_bed import migrate_v5_14_entry
+
+    base = {CONF_ADDRESS: "AA:BB:CC:DD:EE:A0", CONF_NAME: "Bed", CONF_MOTOR_COUNT: 3}
+    options = {CONF_PREFERRED_ADAPTER: "hci1"}
+    data, new_options = migrate_v5_14_entry(
+        {**base, **stored}, options, from_version=5, from_minor_version=13
+    )
+
+    assert data.pop(CONF_PROFILE_MIGRATION)["folded_bed_types"] == ["data"]
+    assert data == {**base, **stored, **route}
+    assert new_options == options
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {CONF_BED_TYPE: BED_TYPE_KEESON, CONF_PROTOCOL_VARIANT: KEESON_VARIANT_OKIN},
+        {CONF_BED_TYPE: BED_TYPE_KEESON, CONF_PROTOCOL_VARIANT: "auto"},
+        {CONF_BED_TYPE: BED_TYPE_JIECANG},
+        # A standalone bed never read its options, so they do not pick its route.
+        {CONF_BED_TYPE: BED_TYPE_LINAK},
+    ],
+)
+def test_schema_5_14_leaves_every_other_route(other: dict) -> None:
+    from custom_components.adjustable_bed import migrate_v5_14_entry
+
+    options = {CONF_PREFERRED_ADAPTER: "hci1"}
+    assert migrate_v5_14_entry(other, options, from_version=5, from_minor_version=13) == (
+        other,
+        options,
+    )
+
+
+def test_schema_5_14_keeps_a_beds_options_from_naming_a_folded_bed_type() -> None:
+    """A bed runs its own data; pairing and Reconfigure read its options over it."""
+    from custom_components.adjustable_bed import migrate_v5_14_entry
+
+    data, options = migrate_v5_14_entry(
+        {CONF_BED_TYPE: "ergomotion"},
+        {CONF_PROTOCOL_VARIANT: "auto", CONF_PREFERRED_ADAPTER: "hci1"},
+        from_version=5,
+        from_minor_version=13,
+    )
+
+    assert data.pop(CONF_PROFILE_MIGRATION)["folded_bed_types"] == ["data", "options"]
+    assert options == {CONF_PREFERRED_ADAPTER: "hci1"}
+    assert {**data, **options} == {
+        CONF_BED_TYPE: BED_TYPE_KEESON,
+        CONF_PROTOCOL_VARIANT: KEESON_VARIANT_ERGOMOTION,
+        CONF_PREFERRED_ADAPTER: "hci1",
+    }
+
+
+def test_schema_5_14_stores_on_each_side_of_a_pair_the_route_it_ran() -> None:
+    from custom_components.adjustable_bed import migrate_v5_14_entry
+
+    left, right = "AA:BB:CC:DD:EE:A1", "AA:BB:CC:DD:EE:A2"
+    stored = {
+        CONF_PAIR_ID: "pair_okin_ffe",
+        # The pair's shared layer named the folded bed type.
+        CONF_BED_TYPE: "okin_ffe",
+        CONF_PAIR_CHILDREN: [
+            {
+                CONF_SIDE: "left",
+                CONF_ADDRESS: left,
+                KEY_ORIGIN_DATA: {CONF_ADDRESS: left, CONF_BED_TYPE: "okin_ffe"},
+                KEY_ORIGIN_OPTIONS: {CONF_BED_TYPE: "okin_ffe", CONF_PREFERRED_ADAPTER: "hci1"},
+            },
+            # This side chose its own bed type.
+            {CONF_SIDE: "right", CONF_ADDRESS: right, CONF_BED_TYPE: BED_TYPE_LINAK},
+        ],
+    }
+    # A pair's options override both sides.
+    stored_options = {CONF_PROTOCOL_VARIANT: "auto", CONF_MOTOR_COUNT: 3}
+
+    def read(data: dict, options: dict) -> list[dict]:
+        views = [effective_child_data(data, side, options) for side in ("left", "right")]
+        originals = (KEY_ORIGIN_DATA, KEY_ORIGIN_OPTIONS)
+        return [{k: v for k, v in view.items() if k not in originals} for view in views]
+
+    before = read(stored, stored_options)
+
+    data, options = migrate_v5_14_entry(
+        stored, stored_options, from_version=5, from_minor_version=13
+    )
+
+    assert data.pop(CONF_PROFILE_MIGRATION)["folded_bed_types"] == [
+        "data",
+        "data.left",
+        f"data.left.{KEY_ORIGIN_DATA}",
+        f"data.left.{KEY_ORIGIN_OPTIONS}",
+    ]
+    # The options no longer decide a route, so the renamed side cannot fall back.
+    assert options == {CONF_MOTOR_COUNT: 3}
+    # Each side reads what it read before, the left as the Keeson route with its cadence.
+    assert read(data, options) == [{**before[0], **_KEESON_OKIN, **_OKIN_FFE_CADENCE}, before[1]]
+    # The pair's shared layer is renamed, but its cadence stays each side's own.
+    assert {key: data[key] for key in _KEESON_OKIN} == _KEESON_OKIN
+    assert not _OKIN_FFE_CADENCE.keys() & data.keys()
+    origin = data[CONF_PAIR_CHILDREN][0]
+    assert origin[KEY_ORIGIN_DATA] == {CONF_ADDRESS: left, **_KEESON_OKIN, **_OKIN_FFE_CADENCE}
+    assert origin[KEY_ORIGIN_OPTIONS] == {CONF_PREFERRED_ADAPTER: "hci1"}
+
+
+def test_schema_5_14_keeps_the_other_sides_variant_when_the_shared_layer_folds() -> None:
+    """A side that inherited no variant ran Auto, and still does."""
+    from custom_components.adjustable_bed import migrate_v5_14_entry
+    from custom_components.adjustable_bed.profile_id import resolve_profile_id
+
+    stored = {
+        CONF_PAIR_ID: "pair_mixed",
+        CONF_BED_TYPE: "okin_ffe",
+        CONF_PAIR_CHILDREN: [
+            {CONF_SIDE: "left", CONF_ADDRESS: "AA:BB:CC:DD:EE:A6"},
+            {CONF_SIDE: "right", CONF_ADDRESS: "AA:BB:CC:DD:EE:A7", CONF_BED_TYPE: BED_TYPE_KEESON},
+        ],
+    }
+
+    data, options = migrate_v5_14_entry(stored, {}, from_version=5, from_minor_version=13)
+
+    left, right = (effective_child_data(data, side, options) for side in ("left", "right"))
+    assert resolve_profile_id(left) == "keeson:okin"
+    assert {key: left[key] for key in _OKIN_FFE_CADENCE} == _OKIN_FFE_CADENCE
+    assert resolve_profile_id(right) == resolve_profile_id(
+        effective_child_data(stored, "right")
+    ) == "keeson"
+    assert not _OKIN_FFE_CADENCE.keys() & right.keys()
+
+
+def test_schema_5_14_saves_a_one_address_ergomotion_pair_as_its_route() -> None:
+    from custom_components.adjustable_bed import migrate_v5_14_entry
+    from custom_components.adjustable_bed.pairing import build_single_address_pair_entry_data
+
+    pair = build_single_address_pair_entry_data(
+        {
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:A3",
+            CONF_NAME: "Split",
+            CONF_BED_TYPE: BED_TYPE_KEESON,
+            CONF_PROTOCOL_VARIANT: KEESON_VARIANT_ERGOMOTION,
+        },
+        name="Split",
+    )
+    # As pairing saved it before schema 5.14.
+    stored = {**pair, CONF_BED_TYPE: "ergomotion", CONF_PROTOCOL_VARIANT: "auto"}
+
+    data, options = migrate_v5_14_entry(stored, {}, from_version=5, from_minor_version=13)
+
+    assert data.pop(CONF_PROFILE_MIGRATION)["folded_bed_types"] == ["data"]
+    assert options == {}
+    for side in ("left", "right"):
+        view = effective_child_data(data, side, options)
+        assert (view[CONF_BED_TYPE], view[CONF_PROTOCOL_VARIANT]) == (
+            BED_TYPE_KEESON,
+            KEESON_VARIANT_ERGOMOTION,
+        )
+
+
+def test_schema_5_14_carries_an_open_review_to_the_renamed_route() -> None:
+    from custom_components.adjustable_bed import migrate_v5_14_entry
+    from custom_components.adjustable_bed.const import CONF_PROFILE_REVIEW_PENDING
+
+    data, _options = migrate_v5_14_entry(
+        {
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:A4",
+            CONF_BED_TYPE: "comfort_motion",
+            CONF_PROFILE_REVIEW_PENDING: "comfort_motion:auto",
+        },
+        {},
+        from_version=5,
+        from_minor_version=13,
+    )
+
+    assert data[CONF_PROFILE_REVIEW_PENDING] == "jiecang:auto"
+
+
+@pytest.mark.parametrize(
+    ("stored", "profile_id", "variant", "cadence", "maker"),
+    [
+        pytest.param(
+            {CONF_BED_TYPE: "ergomotion"}, "keeson:ergomotion", "ergomotion", (10, 100),
+            "Ergomotion", id="ergomotion",
+        ),
+        pytest.param(
+            {CONF_BED_TYPE: "okin_ffe"}, "keeson:okin", "okin", (7, 150), "Okin", id="okin_ffe"
+        ),
+        pytest.param(
+            {CONF_BED_TYPE: "comfort_motion", CONF_PROTOCOL_VARIANT: "auto"}, "jiecang", "auto",
+            (10, 100), "Jiecang", id="comfort_motion",
+        ),
+    ],
+)
+async def test_a_5_12_folded_bed_loads_as_its_route_with_its_entity_ids(
+    hass: HomeAssistant,
+    mock_bleak_client,
+    mock_coordinator_connected,
+    enable_custom_integrations,
+    stored: dict,
+    profile_id: str,
+    variant: str,
+    cadence: tuple[int, int],
+    maker: str,
+) -> None:
+    """The bed builds the controller it built before, with its cadence and entity IDs."""
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.runtime_data import loaded_runtime
+
+    address = "AA:BB:CC:DD:EE:FF"
+    entry = _entry(
+        hass,
+        {CONF_ADDRESS: address, CONF_NAME: "Bed", CONF_MOTOR_COUNT: 2, **stored},
+        version=5,
+        minor_version=12,
+    )
+    hass.config_entries.async_update_entry(entry, unique_id=address)
+    registry = er.async_get(hass)
+    kept = {
+        key: registry.async_get_or_create(domain, DOMAIN, f"{address}_{key}", config_entry=entry)
+        for domain, key in (
+            ("button", "preset_flat"),
+            ("button", "preset_memory_1"),
+            ("light", "under_bed_lights_assumed"),
+        )
+    }
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
+    assert entry.data[CONF_PROFILE_ID] == profile_id
+    runtime = loaded_runtime(hass, entry.entry_id)
+    assert entry.data.get(CONF_PROTOCOL_VARIANT, "auto") == variant
+    assert (runtime.motor_pulse_count, runtime.motor_pulse_delay_ms) == cadence
+    controller = runtime.controller
+    if stored[CONF_BED_TYPE] == "comfort_motion":
+        from custom_components.adjustable_bed.beds.jiecang.controller import JiecangController
+
+        # The legacy route: three memories and 0-10 massage.
+        assert type(controller) is JiecangController
+        assert controller.memory_slot_count == 3
+    else:
+        from custom_components.adjustable_bed.beds.keeson.controller import KeesonController
+
+        assert type(controller) is KeesonController
+        assert controller.motor_pulse_settings() == cadence
+    [device] = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    assert device.manufacturer == maker
+    for key, row in kept.items():
+        assert registry.async_get(row.entity_id).unique_id == f"{address}_{key}"
+
+
+@pytest.mark.parametrize("variant", [KEESON_VARIANT_ERGOMOTION, KEESON_VARIANT_OKIN])
+async def test_the_folded_keeson_routes_create_their_entities_before_connecting(
+    hass: HomeAssistant, variant: str
+) -> None:
+    """Their bed types did; an explicit Ergomotion or OKIN variant needs no live link either."""
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+
+    entry = _entry(
+        hass,
+        {
+            CONF_ADDRESS: "AA:BB:CC:DD:EE:A5",
+            CONF_NAME: "Bed",
+            CONF_BED_TYPE: BED_TYPE_KEESON,
+            CONF_PROTOCOL_VARIANT: variant,
+        },
+        version=5,
+        minor_version=AdjustableBedConfigFlow.MINOR_VERSION,
+    )
+    coordinator = AdjustableBedCoordinator(hass, entry)
+    await coordinator.async_prime_offline_controller()
+    assert coordinator.capability_controller is not None
+
+
+@pytest.mark.parametrize(
+    ("stored", "route"),
+    [
+        ({CONF_BED_TYPE: "ergomotion"}, (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION)),
+        ({CONF_BED_TYPE: "okin_ffe"}, (BED_TYPE_KEESON, KEESON_VARIANT_OKIN)),
+        ({CONF_BED_TYPE: "comfort_motion"}, (BED_TYPE_JIECANG, None)),
+        ({CONF_BED_TYPE: "okin_dot", CONF_PROTOCOL_VARIANT: "97450"}, (BED_TYPE_FURNIMOVE, None)),
+    ],
+)
+async def test_a_5_12_entry_of_each_folded_bed_type_reaches_the_current_schema(
+    hass: HomeAssistant, stored: dict, route: tuple[str, str | None]
+) -> None:
+    """Schema 5.13 folds Okin DOT and 5.14 the Keeson and Jiecang duplicates, in order."""
+    entry = _entry(
+        hass, {CONF_ADDRESS: "AA:BB:CC:DD:EE:A8", CONF_NAME: "Bed", **stored}, version=5, minor_version=12
+    )
+
+    await async_migrate_entry(hass, entry)
+
+    assert (entry.version, entry.minor_version) == (
+        AdjustableBedConfigFlow.VERSION,
+        AdjustableBedConfigFlow.MINOR_VERSION,
+    )
+    bed_type, variant = route
+    assert entry.data[CONF_BED_TYPE] == bed_type
+    if variant is not None:
+        assert entry.data[CONF_PROTOCOL_VARIANT] == variant
+    assert entry.data[CONF_PROFILE_ID] == resolve_profile_id(entry.data)

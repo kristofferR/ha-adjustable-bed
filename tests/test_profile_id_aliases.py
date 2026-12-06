@@ -29,7 +29,6 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import bed_type_label, get_bed_type_options
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
-from custom_components.adjustable_bed.profile_review import related_app_choices
 
 _PICKER = {option["value"] for option in get_bed_type_options()}
 
@@ -52,8 +51,6 @@ def _coordinator(hass: HomeAssistant, route: str) -> AdjustableBedCoordinator:
 @pytest.mark.parametrize(
     "group",
     [
-        ("comfort_motion", "jiecang"),
-        ("ergomotion", "keeson:ergomotion"),
         ("leggett_gen2", "leggett_platt"),
         (
             "keeson:americanstar",
@@ -67,21 +64,6 @@ def _coordinator(hass: HomeAssistant, route: str) -> AdjustableBedCoordinator:
 )
 def test_byte_identical_groups_keep_one_id_per_route(group: tuple[str, ...]) -> None:
     assert len({resolve_profile_id(_data(route)) for route in group}) == len(group)
-
-
-@pytest.mark.parametrize(
-    ("alias", "canonical", "alias_maker", "canonical_maker"),
-    [
-        ("comfort_motion", "jiecang", "Comfort Motion", "Jiecang"),
-        ("ergomotion", "keeson:ergomotion", "Ergomotion", "Keeson"),
-    ],
-)
-async def test_device_manufacturer_differs(
-    hass: HomeAssistant, alias: str, canonical: str, alias_maker: str, canonical_maker: str
-) -> None:
-    """The device registry's fallback manufacturer is keyed by bed type."""
-    assert _coordinator(hass, alias).device_info.manufacturer == alias_maker
-    assert _coordinator(hass, canonical).device_info.manufacturer == canonical_maker
 
 
 @pytest.mark.parametrize(
@@ -100,28 +82,6 @@ def test_legacy_bed_types_are_not_offered_in_setup(legacy: str, offered: str) ->
 
     assert legacy not in _PICKER
     assert offered in OKIN_RECEIVER_ROUTES or offered in _PICKER
-
-
-@pytest.mark.parametrize(
-    ("route", "other"),
-    [("comfort_motion", "jiecang")],
-)
-def test_profile_review_repairs_differ(route: str, other: str) -> None:
-    """The one-time app profile review (a Repairs issue) lists apps for one route only."""
-    assert related_app_choices(route, None)
-    assert related_app_choices(other, None) == []
-
-
-@pytest.mark.parametrize(("alias", "canonical"), [("ergomotion", "keeson:ergomotion")])
-async def test_offline_entities_differ(hass: HomeAssistant, alias: str, canonical: str) -> None:
-    """Only the bed type mints its controller, and so its entities, before connecting."""
-    minted = _coordinator(hass, alias)
-    await minted.async_prime_offline_controller()
-    assert minted.capability_controller is not None
-
-    unminted = _coordinator(hass, canonical)
-    await unminted.async_prime_offline_controller()
-    assert unminted.capability_controller is None
 
 
 async def test_the_automatic_leggett_setup_picks_its_controller_at_connect(

@@ -73,6 +73,8 @@ from .const import (
     CONF_HAS_MASSAGE,
     CONF_IDLE_DISCONNECT_SECONDS,
     CONF_MOTOR_COUNT,
+    CONF_MOTOR_PULSE_COUNT,
+    CONF_MOTOR_PULSE_DELAY_MS,
     CONF_MOTOR_PULSE_USER_SET,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_PAIR_CHILDREN,
@@ -89,8 +91,10 @@ from .const import (
     CONNECTION_MODE_RELEASE,
     DEFAULT_MOTOR_COUNT,
     DOMAIN,
+    FOLDED_BED_TYPES,
     IDLE_DISCONNECT_KEEP_CONNECTED,
     KEESON_VARIANT_SINO,
+    OKIN_RECEIVER_PULSE_DEFAULTS,
     PAIR_CONNECTION_MODE_SEQUENTIAL,
     PAIR_MODE_SEPARATE_ADDRESS,
     PAIR_MODE_SINGLE_ADDRESS,
@@ -1590,6 +1594,157 @@ def migrate_v5_11_entry(
     return new_data, new_options
 
 
+# The cadence the okin_ffe bed type ran with when an entry saved none. The
+# Keeson route it folds into has another default.
+_OKIN_FFE_CADENCE: Final = dict(
+    zip((CONF_MOTOR_PULSE_COUNT, CONF_MOTOR_PULSE_DELAY_MS), OKIN_RECEIVER_PULSE_DEFAULTS, strict=True)
+)
+_FOLD_ROUTE_KEYS: Final = (CONF_BED_TYPE, CONF_PROTOCOL_VARIANT)
+
+
+def _as_folded_route(own: Mapping[str, Any], *, cadence: bool = True) -> dict[str, Any]:
+    """Return a bed's settings saved as the route its folded bed type ran.
+
+    An okin_ffe bed that left its cadence unset saves the one it ran with
+    (``cadence``).
+    """
+    folded = FOLDED_BED_TYPES.get(own.get(CONF_BED_TYPE))
+    if folded is None:
+        return dict(own)
+    bed_type, variant = folded
+    new = {**own, CONF_BED_TYPE: bed_type}
+    if variant is not None:
+        new[CONF_PROTOCOL_VARIANT] = variant
+    if cadence and own[CONF_BED_TYPE] == "okin_ffe":
+        new.update({key: value for key, value in _OKIN_FFE_CADENCE.items() if key not in own})
+    return new
+
+
+def migrate_v5_14_entry(
+    data: Mapping[str, Any],
+    options: Mapping[str, Any],
+    *,
+    from_version: int,
+    from_minor_version: int,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return entry data and options with each folded bed type saved as its route.
+
+    The ergomotion and okin_ffe bed types built the Keeson controller with the
+    ergomotion and okin variants, and comfort_motion built the Jiecang one, so
+    a bed takes that bed type and variant. An okin_ffe bed keeps the cadence it
+    ran with. A bed reads its route from its own data, so options that would
+    name a folded bed type over it lose their route. In a two-address pair that
+    names one anywhere, each side stores the route it ran and the settings its
+    bed type keeps to itself, and the pair's options no longer decide the
+    route. The original entries a pair restores on unpair are written too, and
+    an open or kept app review follows the renamed route. The migration record
+    lists each place under ``folded_bed_types``. Any other entry is returned
+    unchanged.
+    """
+    from .profile_review import carry_profile_review_to_renamed_route
+
+    moved: list[str] = []
+
+    def bed(own: Mapping[str, Any], location: str, *, cadence: bool = True) -> dict[str, Any]:
+        new = _as_folded_route(own, cadence=cadence)
+        if new != dict(own):
+            moved.append(location)
+        return new
+
+    def bed_options(
+        own: Mapping[str, Any], own_options: Mapping[str, Any], location: str
+    ) -> dict[str, Any]:
+        """Return a bed's options without a route that names a folded bed type over its data."""
+        new = dict(own_options)
+        if {**own, **own_options}.get(CONF_BED_TYPE) in FOLDED_BED_TYPES and new.keys() & set(
+            _FOLD_ROUTE_KEYS
+        ):
+            for key in _FOLD_ROUTE_KEYS:
+                new.pop(key, None)
+            moved.append(location)
+        return new
+
+    children = data.get(CONF_PAIR_CHILDREN)
+    two_address = (
+        isinstance(children, list) and data.get(CONF_PAIR_MODE) != PAIR_MODE_SINGLE_ADDRESS
+    )
+    # A two-address pair's own data is a layer its sides share: its cadence is
+    # each side's own.
+    new_data = bed(data, "data", cadence=not two_address)
+    new_options = dict(options) if two_address else bed_options(data, options, "options")
+    if isinstance(children, list):
+        sides = {
+            side: child
+            for child in children
+            if isinstance(child, Mapping) and (side := child.get(CONF_SIDE)) in PAIR_SIDES
+        }
+        # The sides of a one-address pair are one bed, which reads its own data.
+        views = (
+            {side: effective_child_data(data, side, options) for side in sides}
+            if two_address
+            else {}
+        )
+        stores = bool(views) and any(
+            layer.get(CONF_BED_TYPE) in FOLDED_BED_TYPES
+            for layer in (data, options, *sides.values(), *views.values())
+        )
+        if stores:
+            if options.get(CONF_BED_TYPE) in FOLDED_BED_TYPES:
+                moved.append("options")
+            for key in _FOLD_ROUTE_KEYS:
+                new_options.pop(key, None)
+        updated: list[Any] = []
+        for child in children:
+            side = child.get(CONF_SIDE) if isinstance(child, Mapping) else None
+            if side not in PAIR_SIDES:
+                updated.append(child)
+                continue
+            child = dict(child)
+            if stores:
+                view = views[side]
+                route = _as_folded_route(view)
+                if route != view or child.get(CONF_BED_TYPE) in FOLDED_BED_TYPES:
+                    moved.append(f"data.{side}")
+                # Each side stores its route, so the renamed shared layer decides
+                # none: a side that inherited no variant ran Auto.
+                if CONF_BED_TYPE in route:
+                    child[CONF_BED_TYPE] = route[CONF_BED_TYPE]
+                child[CONF_PROTOCOL_VARIANT] = route.get(CONF_PROTOCOL_VARIANT, VARIANT_AUTO)
+                child.update(
+                    {key: route[key] for key in _OKIN_FFE_CADENCE if key in route and key not in view}
+                )
+                # The pair's options no longer reach what this bed type keeps to itself.
+                child.update(
+                    {
+                        key: view[key]
+                        for key in side_owned_profile_fields(child)
+                        if key in view and key not in _FOLD_ROUTE_KEYS
+                    }
+                )
+            else:
+                child = bed(child, f"data.{side}")
+            if isinstance(origin := child.get(KEY_ORIGIN_DATA), Mapping):
+                restored = bed(origin, f"data.{side}.{KEY_ORIGIN_DATA}")
+                carry_profile_review_to_renamed_route(origin, restored)
+                child[KEY_ORIGIN_DATA] = restored
+                if isinstance(origin_options := child.get(KEY_ORIGIN_OPTIONS), Mapping):
+                    child[KEY_ORIGIN_OPTIONS] = bed_options(
+                        origin, origin_options, f"data.{side}.{KEY_ORIGIN_OPTIONS}"
+                    )
+            updated.append(child)
+        new_data[CONF_PAIR_CHILDREN] = updated
+    if not moved:
+        return dict(data), dict(options)
+    carry_profile_review_to_renamed_route(data, new_data)
+    _with_migration_record(
+        new_data,
+        from_version=from_version,
+        from_minor_version=from_minor_version,
+        folded_bed_types=moved,
+    )
+    return new_data, new_options
+
+
 def migrate_v5_12_entry(
     data: Mapping[str, Any], options: Mapping[str, Any]
 ) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -2144,6 +2299,23 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             _async_migrate_v5_13_entities(hass, entry)
         hass.config_entries.async_update_entry(
             entry, data=data, options=options, minor_version=13
+        )
+        if renamed:
+            _async_sync_profile_ids(hass, entry)
+
+    if entry.version == 5 and entry.minor_version < 14:
+        # v5.13 -> v5.14: the ergomotion, okin_ffe and comfort_motion bed types
+        # are saved as the Keeson or Jiecang route that ran them, which sends
+        # the same frames. Their entities keep their IDs.
+        data, options = migrate_v5_14_entry(
+            entry.data,
+            entry.options,
+            from_version=original_version[0],
+            from_minor_version=original_version[1],
+        )
+        renamed = data != dict(entry.data)
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=14
         )
         if renamed:
             _async_sync_profile_ids(hass, entry)

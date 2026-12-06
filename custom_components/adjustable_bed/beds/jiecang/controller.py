@@ -2,8 +2,8 @@
 
 ``JiecangProfileController`` is the glue every Jiecang profile shares: it
 drives held movement, stop, presets and memory from a ``JiecangProfile``.
-``JiecangController`` is the legacy route of the ``jiecang`` and
-``comfort_motion`` bed types, from smartbed-mqtt reverse engineering.
+``JiecangController`` is the legacy route of the ``jiecang`` bed type, from
+smartbed-mqtt reverse engineering.
 """
 
 from __future__ import annotations

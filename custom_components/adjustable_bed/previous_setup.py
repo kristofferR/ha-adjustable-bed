@@ -63,17 +63,18 @@ def _same_bed(previous: Mapping[str, Any], current: Mapping[str, Any]) -> bool:
 async def async_previous_setup(hass: HomeAssistant, entry: ConfigEntry) -> PreviousSetup | None:
     """Return the setup the entry can switch back to, if it still fits the entry.
 
-    A setup remembered before schema 5.13 may name the retired Okin DOT route;
-    it is returned as that migration saves it.
+    A setup remembered before schema 5.13 or 5.14 may name a bed type those
+    steps fold, such as Okin DOT or Ergomotion; it is returned as the
+    migration saves it.
     """
-    from . import migrate_v5_13_entry
+    from . import migrate_v5_13_entry, migrate_v5_14_entry
 
     previous = (await _async_state(hass))[1].get(entry.entry_id)
     if previous is None or not _same_bed(previous["data"], entry.data):
         return None
-    data, options = migrate_v5_13_entry(
-        previous["data"], previous["options"], from_version=5, from_minor_version=12
-    )
+    data, options = previous["data"], previous["options"]
+    for migrate in (migrate_v5_13_entry, migrate_v5_14_entry):
+        data, options = migrate(data, options, from_version=5, from_minor_version=12)
     return PreviousSetup(data=data, options=options)
 
 

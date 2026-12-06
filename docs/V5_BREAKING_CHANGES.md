@@ -164,6 +164,16 @@ it always ran: Okimat and Lucid remotes, DewertOkin and A H Beard beds, Nectar
 beds, and Mattress Firm 900 and iFlex beds. Entities, entity IDs, commands and
 settings stay the same. The device's manufacturer reads **Okin**.
 
+### Ergomotion remote, Okin 13 and 15 series and Comfort Motion remote beds
+
+Earlier versions saved these beds under a bed type of their own. Each is now
+saved as the route that always ran it: an Ergomotion remote bed as **Keeson**
+with the Ergomotion base, an Okin 13 or 15 series receiver as **Keeson** with
+the OKIN 13 or 15 series control box, and a Comfort Motion or Lierda remote bed
+as **Jiecang**. Entities, entity IDs, commands and settings stay the same, and
+an Okin 13 or 15 series bed keeps its movement timing. A Comfort Motion bed's
+device manufacturer reads **Jiecang**.
+
 ### Leggett & Platt beds saved with a model
 
 4.x could save a Leggett & Platt bed under one shared bed type with a model. A
@@ -833,7 +843,7 @@ runs the bed. Rows that left the top-level list keep their bed type and ID.
 | Customatic, Jordan's | Customatic: Clarity, Jerome's C, Remedy, or Z-Series with its Z-230 or Z-280 model. Jordan's: Serenity or Tranquil |
 | Jensen / Svane | The Jensen Adjustable Sleep app with a JMC400 or LinOn bed, or the Svane Remote app with a Svane Bed or a JMC400 bed |
 | Jiecang | ERGOBALANCE (Dreamask), Dream Motion, Dream Motion HD, Comfort Motion, or a remote without an app |
-| Keeson | The Keeson, Ergomotion, Okin FFE and Cool Base rows share one question. Restonic remote A and B are one Restonic BT row that asks the remote style. The ORE apps and INNOVA ask for the app's 2M, 3M or 4M screen |
+| Keeson | The Keeson and Cool Base rows, and an Okin 13 or 15 series receiver, share one question. Restonic remote A and B are one Restonic BT row that asks the remote style. The ORE apps and INNOVA ask for the app's 2M, 3M or 4M screen |
 | Leggett & Platt | Prodigy CE, Prodigy 2, Prodigy 2L or U Series; LP Control with an LP BED receiver or an LP Comfort Connect base; the L&P Adjustable Base app with an MlRM base or a QRRM remote; or the L&P legacy app |
 | Limoss | Limoss Remote, FSM Relax, Stawett and the older Limoss controls |
 | LOGICDATA | SILVERmotion / SimplicityFrame, the MOTIONrelax apps or the Sleep Smart Air Mattress app. The Sleep Smart pump is its own device |

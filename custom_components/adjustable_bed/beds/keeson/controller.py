@@ -2,9 +2,8 @@
 
 Reverse engineering by alanbixby and Richard Hopton (smartbed-mqtt).
 
-Every ``keeson`` protocol variant, and the ``ergomotion`` and ``okin_ffe`` bed
-types, is a profile in ``profiles/keeson.py``; the frames come
-from ``codec/keeson.py``. This module keeps what the data cannot express: motor
+Every ``keeson`` protocol variant is a profile in ``profiles/keeson.py``; the
+frames come from ``codec/keeson.py``. This module keeps what the data cannot express: motor
 key combination, the release and touch-up sequences, Sino's emulated light
 toggle and absolute massage levels, Ergomotion position notifications, the
 Adjustable Lite status poll and the Restonic BT held controls.

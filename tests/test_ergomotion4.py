@@ -584,7 +584,7 @@ async def test_native_paired_runtime_routes_left_right_and_both_on_one_connectio
         await inner._command_scheduler.async_shutdown()
 
 
-@pytest.mark.parametrize("bed_type,variant", (("ergomotion", "auto"), ("keeson", "ergomotion")))
+@pytest.mark.parametrize("bed_type,variant", (("keeson", "ergomotion"),))
 @pytest.mark.parametrize("stored_preference", (False, None))
 async def test_legacy_split_suppresses_unscoped_positions(hass, bed_type, variant, stored_preference):
     from pytest_homeassistant.common import MockConfigEntry

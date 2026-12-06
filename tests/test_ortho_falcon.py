@@ -869,7 +869,10 @@ def test_shared_name_is_only_an_explicit_candidate(mock_bluetooth_service_info, 
     assert {V1, V102} <= {match.bed_type, *(match.ambiguous_types or ())}
     assert _confident_auto_detect(match) is None
     if advertises_service:
-        assert match.bed_type == const.BED_TYPE_OKIN_FFE
+        assert (match.bed_type, match.variant) == (
+            const.BED_TYPE_KEESON,
+            const.KEESON_VARIANT_OKIN,
+        )
 
 
 def test_shared_name_cannot_question_extended_nordic_receiver(mock_bluetooth_service_info):

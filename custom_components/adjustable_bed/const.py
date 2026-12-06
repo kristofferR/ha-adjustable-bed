@@ -37,6 +37,14 @@ class DetectionResult:
     manufacturer_id: int | None = None
     requires_characteristic_check: bool = False
 
+    @property
+    def variant(self) -> str | None:
+        """Return the protocol variant of ``bed_type`` a matched signal names, if any."""
+        for signal in self.signals:
+            if (named := VARIANT_SIGNALS.get(signal)) is not None and named[0] == self.bed_type:
+                return named[1]
+        return None
+
 
 @dataclass(frozen=True)
 class ConnectionProfileSettings:
@@ -592,7 +600,6 @@ BED_TYPE_MATTRESS1ST: Final = "mattress1st"
 CONF_MATTRESS1ST_CONFIRMED_ADDRESS: Final = "mattress1st_confirmed_address"
 BED_TYPE_LEGGETT_PLATT: Final = "leggett_platt"  # Finds Gen2 or MlRM when it connects
 BED_TYPE_KEESON: Final = "keeson"
-BED_TYPE_ERGOMOTION: Final = "ergomotion"
 BED_TYPE_JIECANG: Final = "jiecang"
 BED_TYPE_JIECANG_APP: Final = "jiecang_app"
 BED_TYPE_BEYOSA: Final = "beyosa"
@@ -910,10 +917,8 @@ BED_TYPE_CUSTOMATIC_CLARITY: Final = "customatic_clarity"
 BED_TYPE_CUSTOMATIC_DEMO: Final = "customatic_demo"
 BED_TYPE_CUSTOMATIC_JEROMES: Final = "customatic_jeromes"
 BED_TYPE_CUSTOMATIC_REMEDY: Final = "customatic_remedy"
-BED_TYPE_OKIN_FFE: Final = "okin_ffe"  # OKIN 13/15 series via FFE5 service (0xE6 prefix)
 BED_TYPE_REVERIE_NIGHTSTAND: Final = "reverie_nightstand"  # Reverie Protocol 110
 BED_TYPE_REVERIE_PAIRLINK: Final = "reverie_pairlink"  # Reverie R510L/Harmoniq mesh
-BED_TYPE_COMFORT_MOTION: Final = "comfort_motion"  # Comfort Motion / Lierda protocol
 BED_TYPE_LATTOFLEX: Final = "lattoflex"
 CONF_LATTOFLEX_RECEIVER: Final = "lattoflex_receiver"
 BED_TYPE_LIMOSS: Final = "limoss"  # Limoss / Stawett TEA-encrypted protocol
@@ -1226,7 +1231,6 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_REVERIE_REMOTE,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_KEESON,
-    BED_TYPE_ERGOMOTION,
     BED_TYPE_JIECANG,
     BED_TYPE_JIECANG_APP,
     BED_TYPE_BEYOSA,
@@ -1321,13 +1325,9 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MALOUF_APP,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MALOUF_LEGACY_OKIN,
-    # OKIN FFE series
-    BED_TYPE_OKIN_FFE,
     # Reverie Nightstand (Protocol 110)
     BED_TYPE_REVERIE_NIGHTSTAND,
     BED_TYPE_REVERIE_PAIRLINK,
-    # Comfort Motion / Lierda protocol
-    BED_TYPE_COMFORT_MOTION,
     # Limoss / Stawett
     BED_TYPE_LATTOFLEX,
     *OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -1475,9 +1475,6 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_REVERIE_PAIRLINK,
         BED_TYPE_JIECANG,
         BED_TYPE_BEYOSA,
-        BED_TYPE_COMFORT_MOTION,
-        BED_TYPE_ERGOMOTION,
-        BED_TYPE_OKIN_FFE,
         BED_TYPE_BEDTECH,
         BED_TYPE_SLEEPYS_BOX15,
         BED_TYPE_SLEEPYS_BOX24,
@@ -2510,7 +2507,8 @@ ORE_COMFORT_BED_VARIANTS: Final = frozenset(
 # capabilities come only from stored config ("auto" detects its variant live).
 OFFLINE_CAPABILITY_SAFE_KEESON_VARIANTS: Final = (
     (ORE_COMFORT_BED_VARIANTS - ORE_GATT_ROUTED_VARIANTS)
-    | {KEESON_VARIANT_INNOVA} | frozenset(OKIN_APP_VARIANTS)
+    | {KEESON_VARIANT_INNOVA, KEESON_VARIANT_ERGOMOTION, KEESON_VARIANT_OKIN}
+    | frozenset(OKIN_APP_VARIANTS)
 )
 # Restonic BT Remote (com.keeson.restonicBT): the app's user-selected remote style.
 KEESON_VARIANT_RESTONIC_A: Final = "restonic_a"
@@ -2551,6 +2549,34 @@ KEESON_VARIANTS: Final = {
 LEGGETT_VARIANT_GEN2: Final = "gen2"
 LEGGETT_VARIANT_OKIN: Final = "okin"
 LEGGETT_VARIANT_MLRM: Final = "mlrm"
+
+
+# The cadence an Okin 13 or 15 series receiver ran with as the okin_ffe bed
+# type. Its setup answer and the 5.14 migration keep it on keeson:okin, whose
+# own default is Keeson's.
+OKIN_RECEIVER_PULSE_DEFAULTS: Final = (7, 150)
+
+# Detection signals that name the variant of the bed type they detected.
+VARIANT_SIGNALS: Final = {
+    "name:ergomotion": (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION),
+    "name:okin_ffe": (BED_TYPE_KEESON, KEESON_VARIANT_OKIN),
+}
+
+# Bed types schema 5.14 saves as the bed type and variant that built the same
+# controller. The migration steps before it still meet them.
+FOLDED_BED_TYPES: Final[dict[str, tuple[str, str | None]]] = {
+    "ergomotion": (BED_TYPE_KEESON, KEESON_VARIANT_ERGOMOTION),
+    "okin_ffe": (BED_TYPE_KEESON, KEESON_VARIANT_OKIN),
+    "comfort_motion": (BED_TYPE_JIECANG, None),
+}
+
+
+def resolve_folded_route(bed_type: str, protocol_variant: str | None) -> tuple[str, str | None]:
+    """Return the bed type and variant a saved route runs, after schema 5.14's fold."""
+    if (folded := FOLDED_BED_TYPES.get(bed_type)) is None:
+        return bed_type, protocol_variant
+    target, variant = folded
+    return target, protocol_variant if variant is None else variant
 
 
 @overload
@@ -3455,9 +3481,6 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Source: com.sfd.ergomotion ANALYSIS.md
     BED_TYPE_KEESON: (10, 100),
     BED_TYPE_SLEEP_ASSIST_PRO: (10, 200),
-    # Ergomotion: 100ms delay → 10 repeats = 1.0s total
-    # Source: com.sfd.ergomotion ANALYSIS.md
-    BED_TYPE_ERGOMOTION: (10, 100),
     # Malouf Legacy OKIN: 150ms delay → 7 repeats = 1.05s total
     # Source: com.malouf.bedbase / com.lucid.bedbase ANALYSIS.md
     BED_TYPE_MALOUF_LEGACY_OKIN: (7, 150),
@@ -3548,9 +3571,6 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Malouf New OKIN (Nordic): 100ms delay → 10 repeats = 1.0s total
     # Source: com.malouf.bedbase / com.lucid.bedbase ANALYSIS.md
     BED_TYPE_MALOUF_NEW_OKIN: (10, 100),
-    # OKIN FFE: 150ms delay → 7 repeats = 1.05s total
-    # Source: com.lucid.bedbase ANALYSIS.md
-    BED_TYPE_OKIN_FFE: (7, 150),
     # OKIN Nordic: 100ms delay → 10 repeats = 1.0s total
     # Source: com.lucid.bedbase ANALYSIS.md
     BED_TYPE_OKIN_NORDIC: (10, 100),
@@ -3591,9 +3611,6 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # Jiecang: 100ms delay → 10 repeats = 1.0s total
     # Source: com.jiecang.app.android.jiecangbed ANALYSIS.md
     BED_TYPE_JIECANG: (10, 100),
-    # Comfort Motion: 100ms delay → 10 repeats = 1.0s total
-    # Source: com.jiecang.app.android.jiecangbed ANALYSIS.md
-    BED_TYPE_COMFORT_MOTION: (10, 100),
     # Limoss: 80ms delay → 12 repeats = 0.96s total
     # Source: com.limoss.limossremote ANALYSIS.md (LIMOSS_SENDING_INTERVAL = 80ms)
     BED_TYPE_LATTOFLEX: (1, 100),

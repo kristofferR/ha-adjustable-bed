@@ -19,6 +19,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import _async_sync_profile_ids, async_migrate_entry
 from custom_components.adjustable_bed.beds.zinus import ZinusController
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_JIECANG_APP,
@@ -217,7 +218,7 @@ async def test_migration_stores_an_id_for_every_former_route(hass: HomeAssistant
         record = migrated.pop(CONF_PROFILE_MIGRATION)
         # Only a route that gained an app in v5 is asked about it once more.
         assert migrated.pop(CONF_PROFILE_REVIEW_PENDING, None) == v5_profile_review_mark(stored)
-        assert (entry.version, entry.minor_version) == (5, 13)
+        assert (entry.version, entry.minor_version) == (AdjustableBedConfigFlow.VERSION, AdjustableBedConfigFlow.MINOR_VERSION)
         # Schema 5.5 stores an Octo setup's motor layout as its override.
         octo = data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
         assert migrated.pop(CONF_OCTO_MOTOR_COUNT_OVERRIDE, None) == ("auto" if octo else None)

@@ -20155,8 +20155,7 @@
         "dreamhd": "Dream Motion HD app",
         "comfort_motion": "Comfort Motion app",
         "duroflex_wave": "Duroflex Wave app",
-        "legacy_jiecang": "No app: Glide or Comfort Motion remote",
-        "legacy_lierda": "No app: Comfort Motion remote with a Lierda receiver",
+        "legacy_jiecang": "No app: Glide, Comfort Motion or Lierda remote",
         "logicdata_app": "LOGICDATA app: MOTIONrelax, or the Sleep Smart Air Mattress bed base",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"
@@ -21782,7 +21781,7 @@
         "okin_64bit": "Receiver named NORA_CON or NORACON",
         "okin_7byte": "Nectar bed",
         "okin_cb35": "Sealy Posturematic or DewertOkin Star bed",
-        "okin_ffe": "Okin 13 or 15 series receiver",
+        "keeson_okin": "Okin 13 or 15 series receiver",
         "okin_handle": "DewertOkin or A H Beard bed",
         "okin_nordic": "Mattress Firm 900 or iFlex bed",
         "okin_ore": "Older ORE remote",

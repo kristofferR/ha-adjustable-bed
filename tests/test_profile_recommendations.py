@@ -1822,3 +1822,68 @@ def test_dorsal_app_hint_preserves_confirmed_profile(current):
     assert detected.bed_type == BED_TYPE_MALOUF_NEW_OKIN
     assert "dorsal" in (detected.ambiguous_types or ())
     assert recommend_profile({CONF_BED_TYPE: current}, observed, {}) is None
+
+
+def test_a_decision_on_the_okin_ffe_bed_type_answers_its_folded_route():
+    """Keep, saved for the okin_ffe bed type's Simmons review, still answers it on keeson:okin."""
+    from custom_components.adjustable_bed.const import KEESON_BASE_SERVICE_UUID
+    from custom_components.adjustable_bed.profile_recommendations import _route_rule
+
+    result = recommend_profile(
+        {CONF_BED_TYPE: BED_TYPE_KEESON, CONF_PROTOCOL_VARIANT: "okin"},
+        advertisement("CB-1234", [KEESON_BASE_SERVICE_UUID]),
+        {},
+    )
+    assert result is not None and result.choices == ("simmons",)
+    assert _route_rule("profile_ambiguous", "okin_ffe", "auto", ("simmons",)) in result.earlier_rules
+
+
+@pytest.mark.parametrize(
+    ("name", "services", "old_choices"),
+    [
+        ("Ergomotion Bed", [], ("ergomotion",)),
+        ("CB-1234", ["0000ffe5-0000-1000-8000-00805f9b34fb"], ("okin_ffe", "simmons")),
+    ],
+)
+def test_a_decision_naming_a_folded_bed_type_answers_its_route(name, services, old_choices):
+    """A Linak bed that answered a suggestion of a folded bed type is not asked again."""
+    from custom_components.adjustable_bed.const import BED_TYPE_LINAK
+    from custom_components.adjustable_bed.profile_recommendations import _route_rule
+
+    result = recommend_profile({CONF_BED_TYPE: BED_TYPE_LINAK}, advertisement(name, services), {})
+    assert result is not None
+    old = _route_rule(result.translation_key, BED_TYPE_LINAK, None, old_choices)
+    assert old in result.earlier_rules
+
+
+def test_a_suggested_keeson_route_carries_the_variant_the_name_shows():
+    from custom_components.adjustable_bed.const import BED_TYPE_LINAK
+
+    result = recommend_profile(
+        {CONF_BED_TYPE: BED_TYPE_LINAK}, advertisement("Ergomotion Bed", []), {}
+    )
+    assert result is not None
+    assert (result.suggested, result.suggested_variant) == (BED_TYPE_KEESON, "ergomotion")
+
+
+@pytest.mark.parametrize(
+    ("name", "services", "old"),
+    [
+        ("Ergomotion Bed", [], ("profile_mismatch", ("ergomotion",))),
+        (
+            "CB-1234",
+            ["0000ffe5-0000-1000-8000-00805f9b34fb"],
+            ("profile_ambiguous", ("okin_ffe", "simmons")),
+        ),
+    ],
+)
+def test_a_keeson_auto_decision_on_a_folded_bed_type_answers_its_variant_review(
+    name, services, old
+):
+    """Keeson Auto was suggested the folded bed type; that answer covers the variant review."""
+    from custom_components.adjustable_bed.profile_recommendations import _route_rule
+
+    result = recommend_profile({CONF_BED_TYPE: BED_TYPE_KEESON}, advertisement(name, services), {})
+    assert result is not None and result.rule.startswith("profile_variant_")
+    kind, choices = old
+    assert _route_rule(kind, BED_TYPE_KEESON, None, choices) in result.earlier_rules

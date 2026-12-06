@@ -175,8 +175,6 @@ non-wire difference per group:
 
 | Group | Kept separate because |
 |-------|-----------------------|
-| `comfort_motion`, `jiecang` | Repairs: the app profile review lists the LOGICDATA app for `comfort_motion` only. Device manufacturer: "Comfort Motion" against "Jiecang". |
-| `ergomotion`, `keeson:ergomotion` | Capabilities: only the bed type mints its controller and entities before the first connection. Device manufacturer: "Ergomotion" against "Keeson". |
 | `leggett_gen2`, `leggett_platt` | Setup offers only `leggett_gen2`. `leggett_platt` finds Gen2 or MlRM from the connected bed's services, so it builds no controller before connecting. |
 | `keeson:americanstar`, `avanti_bases`, `bedsense_bases`, `dynasty_bases`, `maxcoil_una` | Setup fields: Avanti Bases hides more generic fields. Each app has its own setup label. |
 | `richmat_best_mattress:model_bfrm`, `richmat_blvd_home:model_bfrm` | Two bed types built for different apps, with their own setup labels. |
@@ -189,6 +187,14 @@ review that listed apps for `dewertokin` follows the entry to `okin_handle`.
 Schema 5.10 saves `serta` and `keeson:serta` as `serta_mp_remote`, the app
 whose keys that route sent. Schema 5.11 saves `leggett_platt` with the `gen2`,
 `okin` or `mlrm` model as `leggett_gen2`, `leggett_okin` or `leggett_wilinke`.
+Schema 5.14 saves `ergomotion`, `okin_ffe` and `comfort_motion` as
+`keeson:ergomotion`, `keeson:okin` and `jiecang`, the routes that built the
+same controller; an `okin_ffe` bed without a saved cadence stores the 7 × 150 ms
+one it ran with. Their differences went first: the Keeson `ergomotion` and
+`okin` variants create their entities before the first connection, the device
+manufacturer follows the Keeson variant, and the LOGICDATA and Simmons app
+reviews follow the advertised service or name. Only a `comfort_motion` bed's
+device manufacturer changes, from "Comfort Motion" to "Jiecang".
 
 Merging a group later means: remove each difference or prove it immaterial with a
 test, map the alias to the canonical id in `resolve_profile_id`, bump
