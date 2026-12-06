@@ -557,9 +557,7 @@ class SmartBaseController(AtlasLiftController):
             binding = bindings.get(f"hold:{action}", binding)
         if binding is None:
             raise invalid("option_unavailable")
-        if self._product == "GVRM" and self._head_or_foot == "foot" and (
-            self._app is not p.SMART_BASE or action in _GVRM_ZONED
-        ):
+        if self._product == "GVRM" and self._head_or_foot == "foot" and action in _GVRM_ZONED:
             note_frame_skipped()  # This branch reads the unpopulated long-old operand.
             return
         link = self._current_link()
@@ -700,7 +698,7 @@ class SmartBaseController(AtlasLiftController):
             }
             for action, binding in self._layout.bindings.items():
                 if (
-                    action in (*_PRESETS, "light_toggle", "light_off", "child_lock", "sync_on", "sync_off")
+                    action in (*_PRESETS, "light_toggle", "child_lock", "sync_on", "sync_off")
                     or action.startswith(("memory_", "save_memory_", "massage_timer_", "style_", "hold:"))
                     or action in motor_directions
                 ):
@@ -935,7 +933,7 @@ class SmartBaseController(AtlasLiftController):
     def controller_button_available(self, key: str) -> bool:
         if key == "smart_base_cancel_alarm":
             return self._alarm_admitted
-        if self._layout and self._link and (self._link.single or self._app is p.SMART_BASE):
+        if self._layout and self._link:
             if binding := self._layout.bindings.get(key.removeprefix("smart_base_")):
                 return (binding.raw if self._link.single else binding.framed) is not None
         return True
