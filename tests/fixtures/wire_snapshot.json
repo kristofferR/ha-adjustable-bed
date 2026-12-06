@@ -121275,6 +121275,7 @@
 "button:preset_flat": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1621000002e3",1,0]]},
 "button:preset_zero_g": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1621000001e4",1,0]]},
 "button:preset_tv": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1621000003e2",1,0]]},
+"button:smartrest_smart_sleep": {"status":"ok","writes":[[0,"0000ffe9",true,"eafe160704032c0300000002c2",1,0],[307,"0000ffe9",true,"e5fe1621000001e4",1,0]]},
 "button:smartrest_program_zero_g": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1621000011d4",1,0]]},
 "button:program_memory_1": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1621000013d2",1,0]]},
 "button:program_memory_2": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1621000016cf",1,0]]}

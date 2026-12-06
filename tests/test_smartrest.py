@@ -4,6 +4,7 @@ import asyncio
 import json
 import shutil
 import subprocess
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -16,6 +17,7 @@ from homeassistant.config_entries import SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const
@@ -599,3 +601,42 @@ async def test_bluez_checks_admission_after_native_busy(runtime, monkeypatch, en
 
     assert writes == [start] + ([RELEASE] if end == "stop" or (end == "deadline" and action == "motion") else [])
     client.write_gatt_char.assert_not_awaited()
+
+
+async def test_smart_sleep_schedules_the_return_then_recalls_zero_gravity(runtime, freezer):
+    coordinator, client = runtime
+    _configure_client(client)
+    assert await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, SmartrestController)
+    spec = next(s for s in controller.controller_button_specs if s.key == "smartrest_smart_sleep")
+    assert spec.hold is None and not spec.requires_confirmation
+    freezer.move_to(datetime(2026, 12, 6, 12, 34, 56, tzinfo=dt_util.get_default_time_zone()))
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await ControllerActionButton(coordinator, spec).async_press()
+    # The app's frozen SmartSleep vector S-1 (12:34:56, return at 13:14), then
+    # its zero gravity recall.
+    assert written(client) == [
+        bytes.fromhex("EA FE 16 38 22 0C 0E 0D 00 00 00 02 7E"),
+        bytes.fromhex("E5 FE 16 21 00 00 01 E4"),
+    ]
+
+
+async def test_smart_sleep_stop_cancels_the_recall(runtime, monkeypatch):
+    from custom_components.adjustable_bed.profiles import smartrest as app
+
+    coordinator, client = runtime
+    _configure_client(client)
+    assert await coordinator.async_connect()
+    monkeypatch.setattr(app, "SMART_SLEEP_RECALL_DELAY_S", 30)
+    client.write_gatt_char.reset_mock()
+    task = asyncio.create_task(
+        coordinator.async_execute_controller_command(lambda c: c.smart_sleep())
+    )
+    while not client.write_gatt_char.await_count:
+        await asyncio.sleep(0)
+    await coordinator.async_stop_command()
+    await task
+    assert written(client)[0][:3] == bytes.fromhex("EA FE 16")
+    assert bytes.fromhex("E5 FE 16 21 00 00 01 E4") not in written(client)

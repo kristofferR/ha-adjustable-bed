@@ -1,11 +1,18 @@
 """Bounded controls for an owner-confirmed Smartrest Motion Bed receiver."""
 
+import asyncio
+from datetime import timedelta
 from typing import cast
 
+from homeassistant.util import dt as dt_util
+
+from ...codec import keeson as codec
+from ...command_scheduler import note_frame_skipped
 from ...const import BED_TYPE_SMARTREST
 from ...profiles import smartrest as app
 from ...profiles.keeson_qualified import RECEIVERS, TAP_MS
-from ..catalog_buttons import save_button
+from ..cancellation import cancellable
+from ..catalog_buttons import Kind, catalog_button, save_button
 from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
 from .qualified import QualifiedKeesonController
 
@@ -82,10 +89,32 @@ class SmartrestController(QualifiedKeesonController):
             f"program_memory_{slot}" for slot in app.SAVE_MEMORY
         }
 
+    async def smart_sleep(self) -> None:
+        """Schedule the app's 40-minute SmartSleep return, then recall zero gravity."""
+        now = dt_util.now()
+        target = (now + timedelta(minutes=app.SMART_SLEEP_MINUTES)).time()
+        await self.write_command(codec.ea_clock(now, target, app.SMART_SLEEP_OPTIONS))
+        cancel = self._coordinator.cancel_command
+        try:
+            await cancellable(asyncio.sleep(app.SMART_SLEEP_RECALL_DELAY_S), cancel)
+        except asyncio.CancelledError:
+            if not cancel.is_set():
+                raise
+        if cancel.is_set():
+            note_frame_skipped()
+            return
+        await self._send_word(app.PRESETS["zero_g"][0])
+
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        smart_sleep = catalog_button(
+            "smartrest_smart_sleep", "Smart sleep",
+            lambda c: cast(SmartrestController, c).smart_sleep(),
+            kind=Kind.PRESET, invalidates_position=True,
+        )
         return (
             *super().controller_button_specs,
+            *((smart_sleep,) if smart_sleep is not None else ()),
             save_button(
                 "smartrest_program_zero_g", "Save Zero Gravity",
                 lambda c: cast(SmartrestController, c)._send_word(app.SAVE_ZERO_G),
