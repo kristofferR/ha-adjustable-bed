@@ -2600,8 +2600,7 @@ def _langjue_setup_profile(profile: langjue_app.Profile, title: str) -> SetupPro
             CONF_MOTOR_COUNT: SET_BY_PROFILE,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_DELAY_MS: langjue_app.MOTOR_REFRESH_MS,
-            CONF_HAS_LIGHT: SET_BY_PROFILE,
-            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+            **({CONF_HAS_MASSAGE: SET_BY_PROFILE} if rest_assist else {}),
         },
         questions=(
             Question(CONF_PRODUCT_TYPE, layouts, default_layout, searchable=True),
