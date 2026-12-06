@@ -53,7 +53,7 @@ def test_useries_sleep_uses_the_existing_key_revision_builder(
     assert frame(key).hex() == r1
 
 
-@pytest.mark.parametrize("profile", list(LEGGETT_PROFILES))
+@pytest.mark.parametrize("profile", [key for key in LEGGETT_PROFILES if key != "lp_control"])
 def test_alarm_duration_and_profile_specific_stop(profile):
     key = build_alarm(profile, 90)
     assert key == 0xFD00005A
@@ -67,6 +67,12 @@ def test_alarm_duration_and_profile_specific_stop(profile):
         assert build_alarm(profile, None) == 0xFD200000
         assert gateway_frame(build_alarm(profile, None)).hex() == "e5fe16fd200000e9"
     assert gateway_frame(LEGGETT_PROFILES[profile].keys["sleep_cancel"]).hex() == "e5fe16ff200000e7"
+
+
+def test_lp_control_sets_its_alarm_with_the_cancel_prefix():
+    """LP Control 2.9.0's frozen vector: a 90-minute alarm is 04 02 FD 20 00 5A."""
+    assert frame(build_alarm("lp_control", 90)).hex() == "0402fd20005a"
+    assert frame(build_alarm("lp_control", None)).hex() == "0402fd200000"
 
 
 @pytest.mark.parametrize("profile", ["prodigy2l", "prodigy2", "prodigy4"])

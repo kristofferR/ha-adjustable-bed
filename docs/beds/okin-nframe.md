@@ -309,6 +309,7 @@ are unchanged.
 | Prodigy 2 | `prodigy2` | `leggett_okin` | 32-bit | plain (R1) or envelope (R0), by selector characteristic | without response | head, feet, pillow | 4 |
 | Prodigy CE | `prodigy4` | `leggett_okin` | 32-bit | plain (R1) or envelope (R0), by selector characteristic | without response | head, feet, pillow, lumbar | 4 |
 | U Series | `useries` | `leggett_okin` | 32-bit | plain (R1) or envelope (R0), by selector characteristic | without response | head, feet, pillow | 2 |
+| LP Control | `lp_control` | `leggett_okin` | 32-bit | plain (R1) or envelope (R0), by selector characteristic | without response | head, feet, pillow, lumbar | 4 |
 | SIMMONS SmartBed names | `simmons_smartbed` | `simmons` | 40-bit | plain frame | without response | back, legs | 1 |
 | SIMMONS OKIN names | `simmons_okin` | `simmons` | 40-bit | Keeson E6 frame; inclined keys plain | with response | back, legs | 1 |
 | OKIN SleepEase | `doublesleep` | `doublesleep` | 40-bit | plain frame | without response | head, feet, lumbar, pillow, hip | 2 |
@@ -382,6 +383,7 @@ are unchanged.
 | Prodigy 2 | 100 ms | entry pulse count; until release with a renewable hold | 4 STOP at 100 ms |
 | Prodigy CE | 100 ms | entry pulse count; until release with a renewable hold | 4 STOP at 100 ms |
 | U Series | 100 ms | entry pulse count; until release with a renewable hold | 4 STOP at 100 ms |
+| LP Control | 100 ms | entry pulse count; until release with a renewable hold | 4 STOP at 100 ms |
 | SIMMONS SmartBed names | 300 ms | entry pulse count; until release with a renewable hold | 2 STOP at 300 ms, 100 ms after the last write |
 | SIMMONS OKIN names | 300 ms | entry pulse count; until release with a renewable hold | 2 STOP at 300 ms, 100 ms after the last write |
 | OKIN SleepEase | 300 ms | entry pulse count | 1 STOP |
@@ -457,6 +459,7 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Prodigy 2 | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | 55 × 100 ms, 1 STOP |
 | Prodigy CE | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | 55 × 100 ms, 1 STOP |
 | U Series | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | n/a |
+| LP Control | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | n/a |
 | SIMMONS SmartBed names | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | SIMMONS OKIN names | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | OKIN SleepEase | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -666,30 +669,31 @@ The stair profile has no STOP: release ends the refresh.
 | Head down | `0x00000002` | all | `04 02 00 00 00 02` | `E5 FE 16 00 00 00 02 04` |
 | Feet up | `0x00000004` | all | `04 02 00 00 00 04` | `E5 FE 16 00 00 00 04 02` |
 | Feet down | `0x00000008` | all | `04 02 00 00 00 08` | `E5 FE 16 00 00 00 08 FE` |
-| Pillow up | `0x00000010` | Prodigy 2, Prodigy CE, U Series | `04 02 00 00 00 10` | `E5 FE 16 00 00 00 10 F6` |
-| Pillow down | `0x00000020` | Prodigy 2, Prodigy CE, U Series | `04 02 00 00 00 20` | `E5 FE 16 00 00 00 20 E6` |
-| Lumbar up | `0x00000040` | Prodigy 2L, Prodigy CE | `04 02 00 00 00 40` | `E5 FE 16 00 00 00 40 C6` |
-| Lumbar down | `0x00000080` | Prodigy 2L, Prodigy CE | `04 02 00 00 00 80` | `E5 FE 16 00 00 00 80 86` |
+| Pillow up | `0x00000010` | Prodigy 2, Prodigy CE, U Series, LP Control | `04 02 00 00 00 10` | `E5 FE 16 00 00 00 10 F6` |
+| Pillow down | `0x00000020` | Prodigy 2, Prodigy CE, U Series, LP Control | `04 02 00 00 00 20` | `E5 FE 16 00 00 00 20 E6` |
+| Lumbar up | `0x00000040` | Prodigy 2L, Prodigy CE, LP Control | `04 02 00 00 00 40` | `E5 FE 16 00 00 00 40 C6` |
+| Lumbar down | `0x00000080` | Prodigy 2L, Prodigy CE, LP Control | `04 02 00 00 00 80` | `E5 FE 16 00 00 00 80 86` |
 | Flat | `0x08000000` | all | `04 02 08 00 00 00` | `E5 FE 16 08 00 00 00 FE` |
 | Memory 1 | `0x00001000` | all | `04 02 00 00 10 00` | `E5 FE 16 00 00 10 00 F6` |
 | Memory 2 | `0x00002000` | all | `04 02 00 00 20 00` | `E5 FE 16 00 00 20 00 E6` |
-| Memory 3 | `0x00004000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 00 00 40 00` | `E5 FE 16 00 00 40 00 C6` |
-| Memory 4 | `0x00008000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 00 00 80 00` | `E5 FE 16 00 00 80 00 86` |
+| Memory 3 | `0x00004000` | Prodigy 2L, Prodigy 2, Prodigy CE, LP Control | `04 02 00 00 40 00` | `E5 FE 16 00 00 40 00 C6` |
+| Memory 4 | `0x00008000` | Prodigy 2L, Prodigy 2, Prodigy CE, LP Control | `04 02 00 00 80 00` | `E5 FE 16 00 00 80 00 86` |
 | Anti-snore / Snore | `0x00004000` | all | `04 02 00 00 40 00` | `E5 FE 16 00 00 40 00 C6` |
 | Memory store (arm) | `0x00010000` | all | `04 02 00 01 00 00` | `E5 FE 16 00 01 00 00 05` |
 | Head massage up | `0x00000800` | all | `04 02 00 00 08 00` | `E5 FE 16 00 00 08 00 FE` |
 | Head massage down | `0x00800000` | all | `04 02 00 80 00 00` | `E5 FE 16 00 80 00 00 86` |
 | Foot massage up | `0x00000400` | all | `04 02 00 00 04 00` | `E5 FE 16 00 00 04 00 02` |
 | Foot massage down | `0x01000000` | all | `04 02 01 00 00 00` | `E5 FE 16 01 00 00 00 05` |
-| Massage on/off | `0x00000100` | all | `04 02 00 00 01 00` | `E5 FE 16 00 00 01 00 05` |
+| Massage on/off | `0x00000100` | Prodigy 2L, Prodigy 2, Prodigy CE, U Series | `04 02 00 00 01 00` | `E5 FE 16 00 00 01 00 05` |
 | Massage wave mode step | `0x10000000` | all | `04 02 10 00 00 00` | `E5 FE 16 10 00 00 00 F6` |
 | Under-bed light toggle | `0x00020000` | all | `04 02 00 02 00 00` | `E5 FE 16 00 02 00 00 04` |
 | Control mode: press-and-hold | `0x08010000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 08 01 00 00` | `E5 FE 16 08 01 00 00 FD` |
 | Control mode: press-and-release | `0x01800000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 01 80 00 00` | `E5 FE 16 01 80 00 00 85` |
 | Sleep timer cancel | `0xFF200000` | all | `04 02 FF 20 00 00` | `E5 FE 16 FF 20 00 00 E7` |
 | Alarm cancel / stop | `0xFD000000` | U Series | `04 02 FD 00 00 00` | `E5 FE 16 FD 00 00 00 09` |
-| Alarm cancel / stop | `0xFD200000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 FD 20 00 00` | `E5 FE 16 FD 20 00 00 E9` |
-| CU170 stop (DUMMY) | `0x00040000` | Prodigy CE | `04 02 00 04 00 00` | `E5 FE 16 00 04 00 00 02` |
+| Alarm cancel / stop | `0xFD200000` | Prodigy 2L, Prodigy 2, Prodigy CE, LP Control | `04 02 FD 20 00 00` | `E5 FE 16 FD 20 00 00 E9` |
+| CU170 stop (DUMMY) | `0x00040000` | Prodigy CE, LP Control | `04 02 00 04 00 00` | `E5 FE 16 00 04 00 00 02` |
+| Zero-G | `0x00001000` | LP Control | `04 02 00 00 10 00` | `E5 FE 16 00 00 10 00 F6` |
 | STOP / release | `0x00000000` | all | `04 02 00 00 00 00` | `E5 FE 16 00 00 00 00 06` |
 
 #### SIMMONS keys
@@ -1795,9 +1799,11 @@ ranges before writing; see their action descriptions for fields.
 |---|---|---|---|
 | Sleep timer | Prodigy | Plain frame `04 02 FF <favorite - 1> <minutes, 16-bit big-endian>` under either revision | Favorite 1-4, 1-1439 minutes |
 | Sleep timer | U Series | `0xFF000000` with the action bits and minutes OR'd in; follows the selected revision | Flat `0x00100000`, memory 1 `0x00000000`, memory 2 `0x00010000`, memory 3 `0x00020000`; 15-90 minutes in 15-minute steps |
+| Sleep timer | LP Control | Plain frame `04 02 FF <position> <minutes, 16-bit big-endian>` | Flat `10` (preset 0), memory 1 `00` (preset 1), memory 2 `01` (preset 2); 1-1439 minutes |
 | Sleep cancel | All | `0xFF200000` | |
-| Alarm | All | `0xFD000000` + minutes | 1-1440 minutes |
-| Alarm cancel / stop | Prodigy | `0xFD200000` | |
+| Alarm | Prodigy, U Series | `0xFD000000` + minutes | 1-1440 minutes |
+| Alarm | LP Control | `0xFD200000` + minutes | 1-1440 minutes |
+| Alarm cancel / stop | Prodigy, LP Control | `0xFD200000` | |
 | Alarm cancel / stop | U Series | `0xFD000000` | |
 
 - All three Prodigy apps disable 00:00 in their sleep picker; their zero-to-1440
@@ -1810,6 +1816,43 @@ ranges before writing; see their action descriptions for fields.
 
 Based on the Prodigy 2L, Prodigy 2, Prodigy CE and U Series apps, plus the CU170
 stop on Prodigy CE.
+
+### LP Control
+
+**App:** [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.9.0 (46164), `com.leggett.android.universal`
+
+**Status:** Not yet tested
+
+Behaves as the [Leggett Okin family](#leggett-okin-family) with Prodigy CE's
+receiver timing, except as below. LP Control's other receivers are in
+[Leggett & Platt](leggett-platt.md).
+
+#### Setup
+
+Answer **LP Control app with an LP BED receiver** in the
+[L&P question](leggett-platt.md#home-assistant-setup). It saves the `lp_control`
+app profile with every motor the app's setup can choose: head, feet, pillow and
+lumbar.
+
+#### Controls
+
+- **Zero-G** recalls memory 1 (`0x00001000`), and Anti-Snore memory 3, as the
+  app's tiles do. Memories 1 to 4 can all be saved.
+- Massage head and foot up and down, and the wave key. The app hides the
+  massage stop key on this receiver and has no press-and-hold setting.
+- The sleep timer runs Flat, memory 1 or memory 2, and the alarm uses the
+  `FD20` prefix; see [Services](#services).
+
+#### Timing
+
+LP Control refreshes a held key every 200 ms and saves a memory by sending the
+store key 30 times, then the slot once. The integration keeps Prodigy CE's
+100 ms cadence, release frames and store sequence, which were measured on this
+receiver's CU170 box.
+
+#### Evidence
+
+Based on LP Control 2.9.0, with Prodigy CE's CU170 measurements for timing.
 
 ### Prodigy 2L
 

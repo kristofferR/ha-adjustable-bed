@@ -398,6 +398,7 @@ def test_composed_chords_partial_release_and_zero_are_frozen():
         } <= FROZEN_FRAMES[key]
     assert {key for key, profile in PROFILES.items() if profile.execution.concurrent} == {
         "prodigy4",
+        "lp_control",
         "useries",
         *profiles.CUSTOMATIC_PROFILES,
     }

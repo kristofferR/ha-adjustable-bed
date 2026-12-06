@@ -146,7 +146,8 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
     @property
     def supports_light_state_feedback(self) -> bool:
         """Only the Prodigy CE hardware has a verified light-state mapping."""
-        return self._app_profile == "prodigy4"
+        # LP Control drives the same LP BED (CU170) receiver.
+        return self._app_profile in ("prodigy4", "lp_control")
 
     @property
     def supports_discrete_light_control(self) -> bool:
@@ -173,11 +174,26 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         """Return the three editable favorites and fixed Snore entry."""
         if self._app_profile == "useries":
             return ("Memory 1", "Memory 2")
+        if self._app_profile == "lp_control":
+            return ("Memory 1", "Memory 2", "Memory 3", "Memory 4")
         return ("Favorite 1", "Favorite 2", "Snore", "Favorite 3")
 
     def is_memory_slot_programmable(self, memory_num: int) -> bool:
-        """Return False for the APK's fixed Snore entry in slot 3."""
+        """Return False for the APK's fixed Snore entry in slot 3.
+
+        LP Control's save page saves all four memories.
+        """
+        if self._app_profile == "lp_control":
+            return 1 <= memory_num <= self.profile.memory_slots
         return self.supports_memory_programming and memory_num in (1, 2, 4)
+
+    @property
+    def supports_preset_zero_g(self) -> bool:
+        """LP Control's Zero Gravity tile recalls memory 1."""
+        return "zero_g" in self.profile.keys
+
+    async def preset_zero_g(self) -> None:
+        await self._recall(self.profile.keys["zero_g"])
 
     @property
     def app_profile(self) -> str:
@@ -207,7 +223,10 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
 
     @property
     def sleep_timer_memory_options(self) -> tuple[int, ...]:
-        # U-Series has a timer-only third memory and a separate Flat action.
+        # U-Series has a timer-only third memory and a separate Flat action;
+        # LP Control offers Flat, memory 1 and memory 2.
+        if self._app_profile == "lp_control":
+            return (0, 1, 2)
         return (0, 1, 2, 3) if self._app_profile == "useries" else (1, 2, 3, 4)
 
     @property
