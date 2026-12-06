@@ -625,6 +625,19 @@ async def test_motor_arrows_are_held_buttons_named_from_the_app(wire, frames):
         assert packets(coord) == [frames[node], "6e" if wire == "RAW" else "6e01006edd"]
 
 
+def test_one_shot_motor_binding_is_an_action_tile_not_a_motor_row():
+    from custom_components.adjustable_bed.card import CardSection
+
+    # BERM's node 15 is the light on FRAMED but a one-shot 36 on Nordic UART.
+    ctrl, _ = controller("BERM", "RAW")
+    spec = next(s for s in ctrl.controller_button_specs if s.key == "tss_15_raw")
+    assert spec.name == "Head and foot up" and spec.hold is None
+    assert spec.card.section is CardSection.UTILITY
+    held, _ = controller("MMRM", "RAW")
+    row = next(s for s in held.controller_button_specs if s.key == "tss_6")
+    assert row.hold is not None and row.card.section is CardSection.MOTORS
+
+
 @pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
 async def test_u3rm_selected_motor_follows_the_motor_select(wire):
     ctrl, coord = controller("U3RM", wire)
