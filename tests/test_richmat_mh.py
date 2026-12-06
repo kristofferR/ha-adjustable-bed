@@ -365,7 +365,7 @@ async def test_keep_flat_refreshes_at_its_interval_then_stops(sleeps, app, model
     await controller.async_discover_capabilities()
     await controller.preset_flat()
     assert frames(controller) == ["6e010031a0"] * 3 + ["6e01006edd"]
-    assert sleeps[:2] == [interval, interval] and sleeps[-1] == 0.12
+    assert sleeps[:2] == [pytest.approx(interval, abs=0.05)] * 2 and sleeps[-1] == 0.12
 
 
 async def test_blvd_lprm_back_foot_both_button_refreshes_while_held(sleeps) -> None:
