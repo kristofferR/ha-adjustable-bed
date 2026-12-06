@@ -78,6 +78,10 @@ def render() -> str:
                 ),
             ),
             ("E3RM armed save", "First refresh tick, then END using held-release timing"),
+            (
+                "Long press of a key with no tap action",
+                f"END after {p.HELD_RELEASE_MS} ms on framed links, no END on Nordic",
+            ),
         ),
     )
     grouped: dict[tuple[str, str, str], list[str]] = {}
@@ -122,7 +126,7 @@ def render() -> str:
             legacy = dict(layout.raw_overrides)
             if (code := layout.combined_raise) is not None:
                 rows.append(("Raise head and foot", "Held", legacy.get(code, code), code))
-            if layout.sync == "long":
+            if layout.sync == "long_only":
                 press = f"Long press ({p.SAVE_MS} ms)"
                 rows += [("Synchronization on", press, 0xBC, 0xBC), ("Synchronization off", press, 0xBD, 0xBD)]
         for extra in layout.extras:

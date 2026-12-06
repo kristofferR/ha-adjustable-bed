@@ -1088,20 +1088,22 @@ def _button(key):
         ("FIRM", "svenson_save_reading", 0, [(0, "6e0100f362"), (150, "6e01006edd")]),
         ("FIRM", "svenson_reading", 0, [(3000, "6e0100f261"), (3150, "6e01006edd")]),
         ("FGRM", "svenson_control_lock", 2, [(4950, "84"), (5100, "6e")]),
+        # AORM's lock key has no tap action: END after 50 ms framed, none on Nordic.
+        ("AORM", "svenson_control_lock", 0, [(4950, "6e010084f3"), (5000, "6e01006edd")]),
+        ("AORM", "svenson_control_lock", 2, [(4950, "84")]),
         ("FMRM", "svenson_light_off", 0, [(4950, "6e010075e4"), (5100, "6e01006edd")]),
         ("R2RM", "svenson_massage_intensity_1", 0, [(0, "6e010067d6"), (150, "6e01006edd")]),
         ("R2RM", "svenson_massage_intensity_1", 2, [(0, "4c"), (150, "6e")]),
         ("OWRM", "svenson_one_click_head_down", 0, [(0, "6e01002291"), (150, "6e01006edd")]),
         ("DJRM", "svenson_yoga", 2, [(0, "6b"), (150, "6e")]),
         ("DJRM", "svenson_save_yoga", 0, [(3000, "6e01006ad9"), (3150, "6e01006edd")]),
-        ("BRRM", "svenson_release", 0, [(0, "6e01002190"), (150, "6e01006edd")]),
+        ("C2RM", "svenson_release", 0, [(0, "6e01002190"), (150, "6e01006edd")]),
         ("CARM", "svenson_motor_5_up", 0, [(150, "6e010071e0"), (300, "6e010071e0"), (350, "6e01006edd")]),
         ("ZVRM", "svenson_massage_all_off", 2, [(150, "5e"), (300, "5e"), (350, "6e")]),
     ],
 )
 async def test_catalog_extras_send_their_node_gesture(layout, key, index, expected):
-    sent = await _timed_writes(layout, index, _button(key))
-    assert sent[-len(expected):] == expected
+    assert await _timed_writes(layout, index, _button(key)) == expected
 
 
 async def test_registered_catalog_extras(hass, load_svenson):
@@ -1207,6 +1209,35 @@ async def test_catalog_layout_fields_send_the_app_operand(layout, index, action,
     assert frame in [data for _, data in sent]
 
 
-async def test_dxrm_synchronization_is_a_long_press():
-    sent = await _timed_writes("DXRM", 2, lambda c: c.set_synchro(False))
-    assert sent[-2:] == [(3000, "bd"), (3150, "6e")]
+@pytest.mark.parametrize(
+    ("index", "expected"), ((0, [(3000, "6e0100bd2c"), (3050, "6e01006edd")]), (2, [(3000, "bd")]))
+)
+async def test_dxrm_synchronization_is_a_long_only_press(index, expected):
+    assert await _timed_writes("DXRM", index, lambda c: c.set_synchro(False)) == expected
+
+
+@pytest.mark.parametrize("layout", ("BRRM", "YFRM", "YGRM"))
+async def test_hold_mode_makes_the_apps_toggled_recalls_held(layout):
+    client = client_for(route(0))
+    controller, session = controller_for(client, layout=layout, name=layout)
+    (gesture,) = controller.controller_select_specs
+    assert gesture.options == ("release", "hold")
+    assert not {"svenson_release", "svenson_hold"} & {b.key for b in controller.controller_button_specs}
+
+    def frames():
+        frames = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+        client.write_gatt_char.reset_mock()
+        return frames
+
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        frames()
+        await gesture.select_fn(controller, "hold")
+        assert frames() == ["6e01002291", "6e01006edd"]
+        assert controller.persisted_app_state == {"gesture": "hold"}
+        await controller.preset_flat()
+        assert frames() == ["6e010031a0", "6e010031a0", "6e01006edd"]
+        await gesture.select_fn(controller, "release")
+        assert frames() == ["6e01002190", "6e01006edd"]
+        await controller.preset_flat()
+        assert frames() == ["6e010031a0", "6e01006edd"]

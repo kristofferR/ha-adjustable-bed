@@ -18,8 +18,9 @@ type Panel = tuple[
 ]
 
 # A tap sends once, a long press waits for the app's hold threshold first, and a
-# held control repeats until release.
-type Gesture = Literal["tap", "long", "hold"]
+# held control repeats until release. A long press of a key with no tap action
+# ends with END after 50 ms on framed links and sends no END on Nordic.
+type Gesture = Literal["tap", "long", "long_only", "hold"]
 # A visible control outside the panel fields: key, label, kind, gesture, framed
 # operand, Nordic operand and, when it is not three seconds, the long-press threshold.
 type Extra = (
@@ -772,6 +773,13 @@ COMBINED_RAISE: Final = frozenset(
 )
 # Synchronized movement switched by long presses of separate on and off keys.
 LONG_PRESS_SYNC: Final = frozenset({"DXRM"})
+# Recalls the app holds instead of tapping after its Press and hold key; the
+# Press and release key restores the tap.
+HOLD_MODE_RECALLS: Final[dict[str, frozenset[int]]] = {
+    "BRRM": frozenset({0x31, 0x45, 0x46, 0x58, 0x2E, 0x2F}),
+    "YFRM": frozenset({0x31, 0x2E, 0x2F}),
+    "YGRM": frozenset({0x31, 0x45, 0x46, 0x58, 0x2E, 0x2F}),
+}
 NUMBERED_MODES: Final = {'BTRM': 3, 'BURM': 3, 'BVRM': 3, 'BWRM': 3, 'DHRM': 2, 'DIRM': 2, 'DQRM': 2, 'DRRM': 3, 'DWRM': 2, 'ECRM': 2, 'EKRM': 3, 'EPRM': 2, 'F5RM': 2, 'FNRM': 2, 'G4RM': 2, 'GHRM': 2, 'GSRM': 2}
 RESET_LAYOUTS: Final = frozenset(["ABRM", "ACRM", "ADRM", "B9TT", "C0RM", "D7RM", "DHRM", "DIRM", "I0RM", "I4RM", "I5RM", "M9RM", "MLRM", "O0RM", "OTRM", "S9RM", "U0RM", "U7RM", "U8RM", "U9RM", "UARM", "UBRM", "UJRM", "UNRM", "UZRM", "V0RM", "V6RM", "V7RM", "VARM", "VKRM", "XARM", "YHRM", "YZRM", "ZHRM", "ZIRM", "ZJRM", "ZKRM", "ZLRM", "ZR21", "ZRI0"])
 
@@ -863,7 +871,7 @@ _EXTRA_LAYOUTS: Final[tuple[tuple[tuple[Extra, ...], str], ...]] = (
         ("svenson_one_click_head_foot_up", "One-click head and foot up", "preset", "tap", 0x23, 0x23),
     ), "AFRM AGRM AMRM ANRM Y1RM YQRM"),
     ((
-        ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
+        ("svenson_control_lock", "Toggle control lock", "extra", "long_only", 0x84, 0x84, 5000),
     ), "AORM"),
     ((
         ("svenson_motion_massage_15", "Motion massage 15 minutes", "massage", "tap", 0x76, 0x76),
@@ -893,7 +901,10 @@ _EXTRA_LAYOUTS: Final[tuple[tuple[tuple[Extra, ...], str], ...]] = (
         ("svenson_hold", "Select hold mode", "extra", "tap", 0x22, 0x22),
         ("svenson_release", "Select release mode", "extra", "tap", 0x21, 0x21),
         ("svenson_sync", "Synchronize bed movement", "extra", "tap", 0x23, 0x23),
-    ), "BRRM C2RM C9RM YFRM YGRM"),
+    ), "C2RM C9RM"),
+    ((
+        ("svenson_sync", "Synchronize bed movement", "extra", "tap", 0x23, 0x23),
+    ), "BRRM YFRM YGRM"),
     ((
         ("svenson_relax", "Relax", "preset", "tap", 0x70, 0x70),
     ), "BZRM"),
@@ -936,7 +947,7 @@ _EXTRA_LAYOUTS: Final[tuple[tuple[tuple[Extra, ...], str], ...]] = (
         ("svenson_motion_massage_15", "Motion massage 15 minutes", "massage", "tap", 0x76, 0x76),
     ), "E5RM"),
     ((
-        ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
+        ("svenson_control_lock", "Toggle control lock", "extra", "long_only", 0x84, 0x84, 5000),
         ("svenson_massage_off", "Turn off massage", "massage", "tap", 0x47, 0x47),
     ), "E9RM"),
     ((

@@ -105,7 +105,9 @@ class Layout:
     raw_overrides: tuple[tuple[int, int], ...] = ()
     modes: int = 1
     # How the app sends its synchronized-movement on/off keys, if it has them.
-    sync: Literal["tap", "long"] | None = None
+    sync: Literal["tap", "long_only"] | None = None
+    # Recalls the app holds while its Press and hold mode is selected.
+    hold_mode_recalls: frozenset[int] = frozenset()
     extras: tuple[Extra, ...] = ()
 
     @property
@@ -526,7 +528,8 @@ def _catalog_layout(code: str) -> Layout:
         raw_overrides=raw,
         modes=catalog.NUMBERED_MODES.get(code, 1),
         combined_raise=0x29 if code in catalog.COMBINED_RAISE else None,
-        sync="long" if code in catalog.LONG_PRESS_SYNC else None,
+        sync="long_only" if code in catalog.LONG_PRESS_SYNC else None,
+        hold_mode_recalls=catalog.HOLD_MODE_RECALLS.get(code, frozenset()),
     )
 
 

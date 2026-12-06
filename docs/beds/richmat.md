@@ -24426,10 +24426,14 @@ massage timers follow the handset's 15- and 30-minute labels.
 D7RM and the other layouts with a lone head-and-foot raise key have a held
 head-and-foot raise. The reset action on equipped layouts requires
 confirmation. E3RM and DXRM have a synchronization switch; DXRM sends it as
-the app's long press. APRM, AQRM, BRRM, C2RM, C9RM, YFRM and YGRM include the
-app's three separate movement mode buttons. Layouts with numbered mode tabs
-send the selected mode with each command on framed connections. Home Assistant
-remembers the selection across reconnects.
+the app's long press. APRM, AQRM, C2RM and C9RM include the app's three
+separate movement mode buttons. BRRM, YFRM and YGRM have a Preset gesture
+select instead: Press and hold sends the app's hold key and, as in the app,
+makes Flat and the handset's preset and memory recalls held; Press and release
+restores taps. Their synchronized movement key stays a button. Layouts with
+numbered mode tabs send the selected mode with each command on framed
+connections. Home Assistant remembers the mode and the preset gesture across
+reconnects.
 
 Every other button a handset shows gets its own entity, listed in the "Other
 handset control" table below. Named positions such as Yoga, Reading, Unwind or
@@ -24513,6 +24517,7 @@ mode used by Home Assistant.
 | Combined preset save | 3000 ms, in whole refresh intervals |
 | Five-second preset save | 5000 ms on CMRM, DDRM, F8RM, WLRM |
 | E3RM armed save | First refresh tick, then END using held-release timing |
+| Long press of a key with no tap action | END after 50 ms on framed links, no END on Nordic |
 
 | Control | Raw | Framed | Layouts |
 |---|---|---|---|
@@ -24635,8 +24640,8 @@ mode used by Home Assistant.
 | Save yoga | Long press (3000 ms) | ``6A`` | ``6E 01 00 6A D9`` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM |
 | Save yoga | Long press (3000 ms) | ``F1`` | ``6E 01 00 F1 60`` | DNRM, Y4RM |
 | Save zero gravity 2 | Long press (3000 ms) | ``6A`` | ``6E 01 00 6A D9`` | C7RM, ZNRM, ZRRM |
-| Select hold mode | Tap | ``22`` | ``6E 01 00 22 91`` | BRRM, C2RM, C9RM, YFRM, YGRM |
-| Select release mode | Tap | ``21`` | ``6E 01 00 21 90`` | BRRM, C2RM, C9RM, YFRM, YGRM |
+| Select hold mode | Tap | ``22`` | ``6E 01 00 22 91`` | C2RM, C9RM |
+| Select release mode | Tap | ``21`` | ``6E 01 00 21 90`` | C2RM, C9RM |
 | Side sleeper | Tap | ``BA`` | ``6E 01 00 BA 29`` | DMRM, DPRM |
 | Sleep | Tap | ``8E`` | ``6E 01 00 8E FD`` | ZHRM, ZIRM |
 | Synchronization off | Long press (3000 ms) | ``BD`` | ``6E 01 00 BD 2C`` | DXRM |
