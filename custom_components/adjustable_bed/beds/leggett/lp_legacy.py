@@ -26,6 +26,7 @@ from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.richmat import LP_LEGACY, RichmatProfile
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
+from ..cancellation import settled
 from ..catalog_buttons import catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
@@ -44,6 +45,8 @@ TICK_S = 0.1
 TICK_MS = 100
 # The longest bounded hold_control, as for the other app catalogs.
 MAX_HOLD_MS = 60_000
+# A card press shorter than this stays a tap, with the configured presses.
+HOLD_START_MS = 3 * TICK_MS
 LONG_PRESS_TICKS = 31
 NOTIFICATION_EFFECTS = {
     codec.frame(codec.BED, 0x09, 0x01, 0x00): "app_status_5",
@@ -126,6 +129,7 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         labels = Counter(control.label for control in self._layout.controls)
+        held = self._held_controls()
         specs: list[ControllerButtonSpec | None] = []
         for control in self._layout.controls:
             label = control.label
@@ -140,7 +144,13 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
                         f"{label}{suffix}",
                         _button_callback(control.key, gesture),
                         # The app refreshes a state-1 press every tick while held.
-                        hold=ControllerHoldSpec(key) if control.press.state == 1 else None,
+                        hold=(
+                            ControllerHoldSpec(
+                                key, start_delay_ms=HOLD_START_MS, tap_before_hold=True
+                            )
+                            if key in held
+                            else None
+                        ),
                     )
                 )
         return tuple(spec for spec in specs if spec is not None)
@@ -149,10 +159,19 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
         return f"lp_legacy_{self._layout.code.lower()}_{self._mode}_{control.key}_{gesture}"
 
     def _held_controls(self) -> dict[str, LpLegacyControl]:
+        """State-1 controls that send a press and end with an explicit release or none.
+
+        A state-4 completion depends on how the press ended (the app sends it only
+        after a touch-up within 30 ticks), which a hold cannot tell from STOP, so
+        those controls stay taps.
+        """
         return {
             self._button_key(control, "press"): control
             for control in self._layout.controls
-            if control.press.state == 1 and "press" in self._gestures(control)
+            if control.press.state == 1
+            and self._packet(control.press)
+            and (control.release is None or control.release.state == 2)
+            and "press" in self._gestures(control)
         }
 
     @property
@@ -283,8 +302,9 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
         finally:
             if release is not None and release_packet is not None:
                 if release.state == 2:
-                    # Releases must survive the event/task cancellation that ended a hold.
-                    await self.write_command(release_packet, cancel_event=asyncio.Event())
+                    # Releases must survive the event/task cancellation that ended a hold,
+                    # and finish before STOP takes the lane.
+                    await settled(self.write_command(release_packet, cancel_event=asyncio.Event()))
                 elif release.state == 4 and completed and ticks <= 30 and not cancel.is_set():
                     await self.write_command(release_packet)
 

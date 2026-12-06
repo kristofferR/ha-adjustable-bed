@@ -301,6 +301,8 @@ async def test_a_state_one_control_is_held_until_released(coordinator):
     key = next(k for k, c in controller._held_controls().items() if c.key == control.key)
     spec = next(s for s in controller.controller_button_specs if s.key == key)
     assert spec.hold is not None and spec.hold.control == key
+    # A short card press stays a tap with the configured presses.
+    assert spec.hold.tap_before_hold and spec.hold.start_delay_ms > 0
     assert controller.execution.hold == "stream" and key in (controller.execution.hold_controls or ())
     with patch.object(controller, "_wait_ticks", new=AsyncMock(return_value=True)):
         await controller.hold_control(key, 450)
@@ -309,10 +311,18 @@ async def test_a_state_one_control_is_held_until_released(coordinator):
         controller.validate_hold_control(key, 60_001)
 
 
-async def test_long_press_controls_are_not_held(coordinator):
-    code, control = find_control(3, 4)
+@pytest.mark.parametrize(("press", "release"), [(3, 4), (1, 4)])
+async def test_controls_whose_release_depends_on_the_touch_up_are_not_held(
+    coordinator, press, release
+):
+    """A long press, or a state-4 completion after a short touch-up, stays a tap."""
+    code, control = find_control(press, release)
     controller = make_controller(coordinator, code)
-    held = controller._held_controls().values()
-    assert control.key not in {c.key for c in held}
-    keys = {s.key for s in controller.controller_button_specs if s.hold is not None}
-    assert not any(control.key in key for key in keys)
+    assert control.key not in {c.key for c in controller._held_controls().values()}
+
+
+async def test_an_empty_press_is_not_held(coordinator):
+    for code in LP_LEGACY_PROFILE_CODES:
+        controller = make_controller(coordinator, code)
+        for held in controller._held_controls().values():
+            assert controller._packet(held.press), (code, held.key)
