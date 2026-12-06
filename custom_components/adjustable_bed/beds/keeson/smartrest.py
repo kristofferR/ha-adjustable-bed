@@ -6,13 +6,14 @@ from typing import cast
 
 from homeassistant.util import dt as dt_util
 
+from ...card import CARD_PRESETS
 from ...codec import keeson as codec
 from ...command_scheduler import note_frame_skipped
 from ...const import BED_TYPE_SMARTREST
 from ...profiles import smartrest as app
 from ...profiles.keeson_qualified import RECEIVERS, TAP_MS
 from ..cancellation import cancellable
-from ..catalog_buttons import Kind, catalog_button, save_button
+from ..catalog_buttons import PRESET_KEY, save_button
 from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
 from .qualified import QualifiedKeesonController
 
@@ -93,13 +94,15 @@ class SmartrestController(QualifiedKeesonController):
         """Schedule the app's 40-minute SmartSleep return, then recall zero gravity."""
         now = dt_util.now()
         target = (now + timedelta(minutes=app.SMART_SLEEP_MINUTES)).time()
-        await self.write_command(codec.ea_clock(now, target, app.SMART_SLEEP_OPTIONS))
         cancel = self._coordinator.cancel_command
         try:
+            await self.write_command(codec.ea_clock(now, target, app.SMART_SLEEP_OPTIONS))
             await cancellable(asyncio.sleep(app.SMART_SLEEP_RECALL_DELAY_S), cancel)
         except asyncio.CancelledError:
+            note_frame_skipped()  # The zero gravity recall.
             if not cancel.is_set():
                 raise
+            return
         if cancel.is_set():
             note_frame_skipped()
             return
@@ -107,14 +110,16 @@ class SmartrestController(QualifiedKeesonController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        smart_sleep = catalog_button(
-            "smartrest_smart_sleep", "Smart sleep",
-            lambda c: cast(SmartrestController, c).smart_sleep(),
-            kind=Kind.PRESET, invalidates_position=True,
-        )
         return (
             *super().controller_button_specs,
-            *((smart_sleep,) if smart_sleep is not None else ()),
+            ControllerButtonSpec(
+                "smartrest_smart_sleep", "Smart sleep",
+                lambda c: cast(SmartrestController, c).smart_sleep(),
+                translation_key=PRESET_KEY,
+                translation_placeholders={"action": "Smart sleep"},
+                card=CARD_PRESETS,
+                invalidates_position=True,
+            ),
             save_button(
                 "smartrest_program_zero_g", "Save Zero Gravity",
                 lambda c: cast(SmartrestController, c)._send_word(app.SAVE_ZERO_G),

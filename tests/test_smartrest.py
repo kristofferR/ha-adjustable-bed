@@ -611,6 +611,8 @@ async def test_smart_sleep_schedules_the_return_then_recalls_zero_gravity(runtim
     assert isinstance(controller, SmartrestController)
     spec = next(s for s in controller.controller_button_specs if s.key == "smartrest_smart_sleep")
     assert spec.hold is None and not spec.requires_confirmation
+    assert spec.entity_registry_enabled_default and spec.translation_key == "catalog_preset"
+    assert spec.card.section == "presets"
     freezer.move_to(datetime(2026, 12, 6, 12, 34, 56, tzinfo=dt_util.get_default_time_zone()))
     client.write_gatt_char.reset_mock()
     with virtual_clock():
