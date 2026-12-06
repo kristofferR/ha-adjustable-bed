@@ -103,33 +103,43 @@ and reconciliation worker.
 
 ## Acquire runtime catalogs without asking
 
-Some apps download the product, model or capability catalog that selects their
-BLE profile from a vendor backend at runtime. When a report is PARTIAL or
-BLOCKED only because such a catalog is absent, the coordinator fetches it
-without asking the maintainer. This standing authorization covers:
+Some apps download the product, model, layout, capability or remote-code
+catalog that selects their BLE profile from a vendor backend at runtime. Vendor
+servers disappear, so the coordinator downloads the whole catalog without
+asking the maintainer, whether or not a report is waiting on it. This standing
+authorization covers:
 
-- Replaying exactly the request the artifact builds, as identified in the
-  report and its cited source: the same endpoint, method, headers, parameters,
-  and signing or token derived from keys embedded in the app.
-- Read-only catalog, model, configuration or remote-code lookups only, one
-  request per response the report needs. No retries in loops and no endpoint
-  enumeration.
+- Replaying the requests the artifact builds, as identified in the report and
+  its cited source: the same endpoints, methods and headers, and signing or
+  tokens derived from keys embedded in the app.
+- Full read-only enumeration: on those endpoints, drop the per-bed filter, page
+  through every result and vary only the parameters the app itself varies, to
+  fetch every model, layout, remote-code or capability record they can return.
+- Politeness: one request at a time, at most about one per second, and no
+  retry loops.
 
 It never covers user accounts or personal credentials, login, registration,
 pairing or device-bound requests, or anything that writes or changes state on
-the backend. If the app's request needs any of those, record the blocker and
-ask instead.
+the backend. If the catalog is only reachable that way, record the blocker and
+ask instead. Only BLE bed-control data is wanted: skip firmware, Wi-Fi and
+cloud features, sleep data and marketing assets.
 
 Then:
 
-1. Store the response body untouched, plus the URL, method, header names,
-   timestamp, HTTP status, body SHA-256 and the app source that builds the
-   request. Never write a token or key value to disk or logs. Keep the response
-   machine-local under the unit's state directory, never committed.
-2. Add the response under `input/runtime-catalog/` and give the analyst a scoped
-   repair: check its provenance against the artifact and reconcile every catalog
-   row without network access.
-3. Record the acquisition in the unit's handoff and evidence row.
+1. Archive every response body untouched under the maintainer checkout's
+   ignored `disassembly/runtime-catalogs/<package>/<date>/`, with a README and,
+   per request, the URL, method, header names, body, timestamp, HTTP status,
+   body SHA-256 and the app source that builds it. Never write a token or key
+   value to disk or logs: redact one that appears in a URL, body or response
+   and say so in the README. Never commit a raw response.
+2. When a report is waiting on the catalog, add the response under
+   `input/runtime-catalog/` and give the analyst a scoped repair: check its
+   provenance against the artifact and reconcile every catalog row without
+   network access.
+3. In the post-freeze implementation, ship the BLE-relevant rows as profile
+   data, selected from the same signal the app uses or offered as a setup
+   choice. Record the acquisition in the run handoff, and in the unit's
+   evidence row at its next milestone.
 
 ## Analyze
 
