@@ -154,22 +154,31 @@ async def build_controller(ctx: BuildContext) -> BedController:
     from .lp_control import LpControlRichmatController
 
     product = ctx.data.get(CONF_PRODUCT_TYPE)
-    # A live link shows whether the receiver is enhanced and its model reports
-    # what it has; offline the last link's snapshot says the same.
+    # A live link shows whether the receiver is enhanced; its model, when read,
+    # reports what it has. Offline, or when the model read failed, the last
+    # link's snapshot says the same.
     stored = ctx.stored_capabilities(BED_TYPE_LEGGETT_WILINKE) or {}
+    saved = stored.get("capabilities")
+    saved_mask = saved if isinstance(saved, int) and not isinstance(saved, bool) else 0
     if ctx.client is not None:
         enhanced = ctx.has_characteristic(lp_control.DEVICE_INFO_SERVICE, lp_control.MODEL_NUMBER)
-        capabilities = lp_control.capabilities(ctx.ble_model)
+        mask = saved_mask if ctx.ble_model is None else lp_control.capabilities(ctx.ble_model)
     else:
         enhanced = stored.get("enhanced") is True
-        capabilities = 0
-    if not capabilities and isinstance(stored.get("capabilities"), int):
-        capabilities = stored["capabilities"]
+        mask = saved_mask
+    # An enhanced receiver's model decides its massage and light, as the app's
+    # tabs do; the setup answers decide them on a plain receiver.
+    if enhanced:
+        massage = bool(mask & (lp_control.HEAD_MASSAGE | lp_control.FOOT_MASSAGE))
+        light = bool(mask & (lp_control.UNDER_BED_LIGHT | lp_control.RGB_LIGHT))
+    else:
+        massage = bool(ctx.data.get(CONF_HAS_MASSAGE, True))
+        light = bool(ctx.data.get(CONF_HAS_LIGHT, True))
     return LpControlRichmatController(
         ctx.coordinator,
         motors=product if isinstance(product, str) else None,
-        massage=bool(ctx.data.get(CONF_HAS_MASSAGE, True)),
-        light=bool(ctx.data.get(CONF_HAS_LIGHT, True)),
+        massage=massage,
+        light=light,
         enhanced=enhanced,
-        capabilities=capabilities,
+        capabilities=mask,
     )

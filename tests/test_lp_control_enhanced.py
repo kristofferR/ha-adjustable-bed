@@ -144,7 +144,7 @@ async def test_a_plain_receiver_has_none_of_them(
     entry = _entry(hass, capabilities={})
     controller = await _setup(hass, entry)
     assert controller.capability_snapshot() == {"enhanced": False, "capabilities": 0}
-    assert not {key for key in _keys(hass, entry, "switch") if key.startswith("lp_control")}
+    assert not {key for key in _keys(hass, entry, "switch") if "lp_control" in key}
     assert not _keys(hass, entry, "select")
     assert controller.alarm_capability is None
 
@@ -200,6 +200,7 @@ async def test_an_alarm_sets_the_clock_then_its_slot(
         enabled=True, hour=7, minute=30, weekdays=(0, 4, 6), slot=3, wake_action="memory_2",
         reference_time=now,
     )
+    assert capability.requires_slot
     enhanced_ble.write_gatt_char.reset_mock()
     with patch(
         "custom_components.adjustable_bed.beds.leggett.lp_control.dt_util.now", return_value=now
@@ -209,3 +210,39 @@ async def test_an_alarm_sets_the_clock_then_its_slot(
         lp_control.set_time(now),
         lp_control.alarm(3, 7, 30, "memory_2", (0, 4, 6), enabled=True),
     ]
+    # Turning a slot off deletes it, as the app's delete does: 05 02 01 slot.
+    enhanced_ble.write_gatt_char.reset_mock()
+    off = AlarmRequest(enabled=False, slot=3, reference_time=now)
+    await coordinator.async_execute_controller_command(lambda c: c.configure_alarm(off))
+    assert _writes(enhanced_ble) == [bytes.fromhex("6E200805020103A1")]
+
+
+async def test_a_colour_turn_on_powers_the_light_first(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    light_id = er.async_get(hass).async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
+    enhanced_ble.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": light_id, "rgb_color": (10, 20, 30)}, blocking=True
+    )
+    assert _writes(enhanced_ble) == [command(0x3C), lp_control.light_color(10, 20, 30)]
+
+
+async def test_an_enhanced_model_without_light_or_massage_has_neither(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    """The model's bits decide, even though the setup answers say yes."""
+    enhanced_ble.read_gatt_char = AsyncMock(return_value=bytearray(b"MYBED-00000"))
+    entry = _entry(
+        hass,
+        **{const.CONF_HAS_MASSAGE: True, const.CONF_HAS_LIGHT: True},
+    )
+    controller = await _setup(hass, entry)
+    # A live zero is zero: the saved mask does not come back.
+    assert controller.capability_snapshot() == {"enhanced": True, "capabilities": 0}
+    buttons = _keys(hass, entry, "button")
+    assert not {key for key in buttons if "massage" in key or "light" in key}
+    assert not _keys(hass, entry, "light")
+

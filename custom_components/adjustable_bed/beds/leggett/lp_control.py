@@ -11,15 +11,18 @@ colour light, settings, alarms and the clock as ``6E 20`` records. See
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Final
 
+from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHTING, CARD_MASSAGE
 from ...codec import richmat as codec
-from ...const import LEGGETT_RICHMAT_CHAR_UUID
+from ...const import DEVICE_INFO_READ_TIMEOUT, LEGGETT_RICHMAT_CHAR_UUID
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles import lp_control
@@ -147,12 +150,19 @@ class LpControlRichmatController(RichmatProfileController):
     # --- The enhanced receiver's capabilities --------------------------------
 
     async def async_after_connect(self, session: ControllerSession) -> None:
-        """Store what this receiver reported, so offline entities match it."""
+        """Read a model the connection's device-information read missed, then store it."""
+        client = self.client
+        if self._enhanced and self._coordinator.ble_model is None and client is not None:
+            with contextlib.suppress(BleakError, TimeoutError):
+                async with asyncio.timeout(DEVICE_INFO_READ_TIMEOUT):
+                    model = bytes(await client.read_gatt_char(lp_control.MODEL_NUMBER))
+                self._caps = lp_control.capabilities(model.decode("utf-8", "replace").strip("\x00 "))
         session.persist_capability_snapshot()
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
-        return CapabilitySnapshotPolicy(deferred_reload=True)
+        # A model learned on a link that stays up reconciles in place.
+        return CapabilitySnapshotPolicy(deferred_reload=True, reconcile_on_persistent_link=True)
 
     def capability_snapshot(self) -> dict[str, object]:
         return {"enhanced": self._enhanced, "capabilities": self._caps}
@@ -178,6 +188,11 @@ class LpControlRichmatController(RichmatProfileController):
         return self._has(lp_control.RGB_LIGHT)
 
     @property
+    def supports_explicit_light_on_control(self) -> bool:
+        """A colour turn-on also powers the light, with the toggle key."""
+        return self.supports_light_color_control
+
+    @property
     def default_light_rgb_color(self) -> tuple[int, int, int] | None:
         return (255, 255, 255) if self.supports_light_color_control else None
 
@@ -185,6 +200,7 @@ class LpControlRichmatController(RichmatProfileController):
         await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
         if self._light_on is not None:
             self._light_on = not self._light_on
+            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._light_on))
 
     async def lights_on(self) -> None:
         """The power key only toggles, so on and off follow the last command."""
@@ -338,26 +354,33 @@ class LpControlRichmatController(RichmatProfileController):
             wake_actions=tuple(lp_control.ALARM_ACTIONS),
             weekdays=True,
             slots=lp_control.ALARM_SLOTS,
-            time_to_turn_off=True,
+            # Each slot is a record on the box: name the one to set or delete.
+            requires_slot=True,
             requires_wake_action=True,
         )
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
-        """Set the clock, then the slot, as the app's alarm page does."""
+        """Set the clock, then the slot, as the app's alarm page does.
+
+        Turning an alarm off deletes its slot, as the app's delete does; the
+        box keeps no other record of it that Home Assistant could restore.
+        """
         if not self._enhanced:
             raise self.not_supported("alarms")
-        action = alarm.wake_action
-        if action not in lp_control.ALARM_ACTIONS:
-            action = next(iter(lp_control.ALARM_ACTIONS))
+        if not alarm.enabled:
+            await self.write_command(lp_control.delete_alarm(alarm.slot))
+            return
+        if alarm.wake_action not in lp_control.ALARM_ACTIONS:
+            raise self.not_supported(f"wake action {alarm.wake_action}")
         await self.write_command(lp_control.set_time(dt_util.now()))
         await self.write_command(
             lp_control.alarm(
                 alarm.slot,
                 alarm.hour,
                 alarm.minute,
-                action,
+                alarm.wake_action,
                 alarm.weekdays,
-                enabled=alarm.enabled,
+                enabled=True,
             )
         )
 

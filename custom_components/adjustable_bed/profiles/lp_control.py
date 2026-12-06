@@ -156,8 +156,6 @@ MASSAGE_MODES: Final = MappingProxyType(
 SONIC_LEVELS: Final = MappingProxyType({"off": 0, "low": 1, "medium": 2, "high": 3})
 SONIC_FREQUENCIES: Final = MappingProxyType({"28_hz": 0x1C, "40_hz": 0x28})
 MASSAGE_ZONES: Final = MappingProxyType({"head": 0x01, "foot": 0x02})
-# Head then foot when both change, as the app writes them.
-BOTH_ZONES_DELAY_S: Final = 1.25
 _WRITE: Final = 0x01
 
 

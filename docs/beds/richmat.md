@@ -2095,10 +2095,16 @@ controls follow it after the first connection:
 | `00001` Frame7 | **Sleep 1**, **Sleep 2** and **Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`) |
 | any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), seven alarms through `set_alarm`, and the clock through `sync_clock` |
 
+On an enhanced receiver the model, not the setup answers, decides whether the
+massage and light controls exist, as it decides the app's tabs.
+
 An alarm (`05 01 slot 00 hour minute key repeats`) wakes to Zero-G, Flat,
 Anti-Snore, TV, Memory 1 to 4, massage or the light; its repeat byte turns it on
-at bit 0 and names Monday at bit 7 down to Sunday at bit 1. Setting one first
-sets the box's clock (`08 03`), as the app does.
+at bit 0 and names Monday at bit 7 down to Sunday at bit 1. `set_alarm` names
+the slot, 1 to 7. Setting one first sets the box's clock (`08 03`), as the app
+does; turning one off deletes the slot (`05 02 slot`), as the app's delete does.
+On a Frame7 base, Sleep 1, 2 and 3 wake with the Zero-G, Memory 1 and Anti-Snore
+keys.
 
 #### Timing
 
