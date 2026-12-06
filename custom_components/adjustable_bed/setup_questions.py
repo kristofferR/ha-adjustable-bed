@@ -3225,6 +3225,13 @@ def _sleep_assist_pro_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     }
 
 
+# A listed series sets the remote's keys; Other asks for them.
+_SLEEP_ASSISTANT_OTHER: Final[FieldCondition] = {
+    "field": sleep_assistant_app.CONF_SLEEP_ASSISTANT_SERIES,
+    "value": sleep_assistant_app.OTHER_SERIES,
+}
+
+
 def _smart_life_base_validate(data: Mapping[str, Any]) -> dict[str, str]:
     name = data.get(CONF_BLE_DEVICE_NAME, "")
     if not smart_life_base.valid_identity(name):
@@ -4210,9 +4217,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         },
         questions=(
             Question(CONF_BLE_DEVICE_NAME, default="", text=True),
-            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PRESETS, smart_life_base.PRESETS, [], multiple=True),
-            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_CONTROLS, smart_life_base.CONTROLS, [], multiple=True),
-            Question(CONF_HAS_LIGHT, default=False),
+            Question(
+                sleep_assistant_app.CONF_SLEEP_ASSISTANT_SERIES,
+                smart_life_base.SERIES.choices(),
+                sleep_assistant_app.OTHER_SERIES,
+            ),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PRESETS, smart_life_base.PRESETS, [], multiple=True, when=_SLEEP_ASSISTANT_OTHER),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_CONTROLS, smart_life_base.CONTROLS, [], multiple=True, when=_SLEEP_ASSISTANT_OTHER),
+            Question(CONF_HAS_LIGHT, default=False, when=_SLEEP_ASSISTANT_OTHER),
             Question(smart_life_base.CONF_SLEEP_LAYOUT, smart_life_base.SLEEP_LAYOUTS, "off"),
             Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PARAMETERS, default="", text=True, advanced=True),
         ),
@@ -4224,10 +4236,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True, CONF_PROTOCOL_VARIANT: "auto"},
         questions=(
-            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PRESETS, sleep_assistant_app.MODEL_KEYS, [], multiple=True),
-            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_CONTROLS, sleep_assistant_app.MASSAGE_KEYS, [], multiple=True),
-            Question(CONF_HAS_LIGHT, default=False),
-            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_LIGHTING, {"none": "Standard", "sleep8": "Sleep8 RGB", "4193": "4193 RGB"}, "none"),
+            Question(
+                sleep_assistant_app.CONF_SLEEP_ASSISTANT_SERIES,
+                sleep_assistant_app.SERIES.choices(),
+                sleep_assistant_app.OTHER_SERIES,
+            ),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PRESETS, sleep_assistant_app.MODEL_KEYS, [], multiple=True, when=_SLEEP_ASSISTANT_OTHER),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_CONTROLS, sleep_assistant_app.MASSAGE_KEYS, [], multiple=True, when=_SLEEP_ASSISTANT_OTHER),
+            Question(CONF_HAS_LIGHT, default=False, when=_SLEEP_ASSISTANT_OTHER),
+            Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_LIGHTING, {"none": "Standard", "sleep8": "Sleep8 RGB", "4193": "4193 RGB"}, "none", when=_SLEEP_ASSISTANT_OTHER),
             Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_IDENTITY, default="", text=True, advanced=True),
             Question(sleep_assistant_app.CONF_SLEEP_ASSISTANT_PARAMETERS, default="", text=True, advanced=True),
         ),

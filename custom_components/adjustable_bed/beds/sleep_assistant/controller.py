@@ -148,7 +148,7 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
             **self._diagnostics,
             "versions": dict(self._versions),
             "hardware_verified": False,
-            "model_assignments": "user supplied",
+            "model_assignments": self.profile.series or "user supplied",
             "memory_programming": "unproven",
         }
 
@@ -184,6 +184,7 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
                     app.CONF_SLEEP_ASSISTANT_LIGHTING,
                     app.CONF_SLEEP_ASSISTANT_IDENTITY,
                     app.CONF_SLEEP_ASSISTANT_PARAMETERS,
+                    app.CONF_SLEEP_ASSISTANT_SERIES,
                     "has_light",
                     CONF_BED_TYPE,
                     CONF_PROTOCOL_VARIANT,
