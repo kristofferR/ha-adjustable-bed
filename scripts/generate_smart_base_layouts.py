@@ -158,6 +158,13 @@ def main() -> None:
     conflicts: defaultdict[tuple[str, str], set[Binding]] = defaultdict(set)
     for row in rows:
         framed, raw = row["P1 mode 0"], row["P2"]
+        if row["case"] == "release/hold selector":
+            # traverseView gives the selectors the ordinary touch listener too, so a tap
+            # sends their press-short operand once before the click switches the style
+            # (RemoteFragment.java:1324-1327, onTouch :1497-1606, Utils.combineData).
+            raw = row["short resource"].split("=")[1].lower()
+            code = int(raw, 16)
+            framed = bytes((0x6E, 1, 0, code, (0x6F + code) % 256)).hex()
         if not (framed or raw):
             continue
         prototype = bytes.fromhex(framed)

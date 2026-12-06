@@ -485,6 +485,34 @@ async def test_gvrm_old_only_memory_is_raw_and_foot_zone_sends_nothing():
     assert [packet.hex() for packet in frames(client)] == ["42", "42", "42", "6e"]
 
 
+@pytest.mark.parametrize("panel", ["APRM", "AQRM", "BRRM", "YFRM", "YGRM"])
+@pytest.mark.parametrize(
+    ("route", "hold", "release", "end"),
+    [("w1", "6e01002291", "6e01002190", "6e01006edd"), ("n1", "22", "21", "6e")],
+)
+async def test_release_hold_selector_sends_its_own_key(panel, route, hold, release, end):
+    c, client = controller(client_on(route_service(route)), product=panel)
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        (spec,) = c.controller_select_specs
+        assert spec.options == ("release", "hold")
+        await spec.select_fn(c, "hold")
+        await spec.select_fn(c, "release")
+    startup = ["6e02010071"] if route == "w1" else []
+    assert [packet.hex() for packet in frames(client)] == [*startup, hold, end, release, end]
+
+
+async def test_hold_style_still_turns_flat_into_a_held_preset():
+    c, client = controller(product="YFRM")
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        (spec,) = c.controller_select_specs
+        await spec.select_fn(c, "hold")
+        client.write_gatt_char.reset_mock()
+        await c.preset_flat()
+    assert [packet.hex() for packet in frames(client)] == [*["6e010031a0"] * 3, "6e01006edd"]
+
+
 @pytest.mark.parametrize(("panel", "off"), [("D1RM", "6e01005ecd"), ("D9RM", "6e01008bfa")])
 async def test_fan_timer_uses_direct_framed_values_on_both_transports(panel, off):
     c, client = controller(client_on(route_service("n1")), product=panel)

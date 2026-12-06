@@ -1657,9 +1657,11 @@ the aroma accessory.
 
 #### Timing
 
-The controller tries W1, W2, Nordic UART, and WLT in that order. Framed
-links initialize after subscribing. Nordic UART uses raw keys and skips the
-framed startup. Held commands repeat until release and send neutral on the
+The controller tries W1, W2, Nordic UART, and WLT in that order. When none
+of them is present, it uses the app's last route: the last writable and the
+last readable or notifiable characteristic of the third service, with raw
+keys. Framed links initialize after subscribing. Nordic UART uses raw keys
+and skips the framed startup. Held commands repeat until release and send neutral on the
 same link. Confirmed preset saves use the selected layout's delay.
 
 <!-- generated:bedtech-bed-control -->
@@ -1696,6 +1698,7 @@ same link. Confirmed preset saves use the selected layout's delay.
 | W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | Framed key |
 | N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | Raw key |
 | W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | Framed key |
+| Third service | Last write and last readable characteristic | Raw key |
 
 | Layout | Action | Framed | Raw |
 |---|---|---|---|
@@ -1726,9 +1729,9 @@ mode remain unverified.
 
 **App:** Easy Rest 1.1.1 (3), `com.richmat.easyrest`
 
-**Status:** Hardware unverified. This app covers A8RM, A0RM, A1RM and 136
-layouts with an alarm or timer slider. The Okin Easy Rest ER-800 A30 uses
-a different protocol.
+**Status:** Hardware unverified. This app covers A8RM, A0RM, A1RM and 545
+other remote layouts. The Okin Easy Rest ER-800 A30 uses a different
+protocol.
 
 #### Setup
 
@@ -1746,7 +1749,15 @@ that picker.
 All three panels have Flat and Zero gravity. A0RM adds TV, anti-snore,
 three memories and massage. A1RM adds two memories, massage and a light
 toggle. The A8RM panel retains its light toggle. Preset saves use the
-panel's separate save command. Use **Refresh bed settings** to check for a
+panel's separate save command.
+
+Every other layout shows the keys its app panel draws: numbered motors and
+grouped moves, presets and their saves, massage keys and timers, the light,
+child lock and reset. A key's long press, such as turning massage off on
+D7RM's wave key, is its own button and waits for the app's hold time. On
+YFRM, YGRM, BRRM, APRM and AQRM, **Preset button mode** sends the panel's
+Release or Hold key. Hold makes the presets held, and reveals their separate
+save buttons, as in the app. Use **Refresh bed settings** to check for a
 light report or [Set aroma timers](../SERVICES.md#set_aroma_timers) when the
 receiver reports the aroma accessory.
 
@@ -1764,7 +1775,8 @@ destination and elapsed durations are unverified.
 
 #### Timing
 
-Home Assistant uses the app's W1, W2, Nordic UART and W4 priority.
+Home Assistant uses the app's W1, W2, Nordic UART and W4 priority, then the
+third service's last writable and last readable or notifiable characteristic.
 Subscription precedes framed startup. Nordic UART sends raw keys and skips
 framed startup. Held movement refreshes until release and sends neutral on
 the original connection. Preset presses send neutral after the tap delay.
@@ -1805,6 +1817,7 @@ write on every supported route, including Nordic UART.
 | W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | Framed key |
 | N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | Raw key |
 | W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | Framed key |
+| Third service | Last write and last readable characteristic | Raw key |
 
 | Layout | Action | Framed | Raw |
 |---|---|---|---|
@@ -24299,6 +24312,10 @@ layouts, the app's held and tap gestures set the timing. E3RM exposes the
 memory recall and save gestures as separate actions. U3RM exposes the three
 motor choices directly. P1 panels with a remote mode use the labels shown by
 the app, while the P2 key has no mode field.
+
+YFRM, YGRM, BRRM, APRM and AQRM have Release and Hold keys. **Preset button
+mode** sends the chosen key (`21` or `22`) as a tap. On YFRM, YGRM and BRRM,
+Hold also makes the presets held and adds their separate save buttons.
 
 Use **Set alarm** on layouts with alarm actions. The receiver must report its
 alarm capability first. A8RM supports cancellation when it receives an
