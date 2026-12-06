@@ -3258,8 +3258,9 @@ OKIN_DOT_VARIANTS: Final = {
     "97544": "97544 - RF34/09/BK/BK/ (Back/Legs, 2 Mem)",
     "98035": "98035 - RF6707 (Head/Back)",
 }
-# DOT handsets in the pinned FurniMove catalog. New setups use the FurniMove app
-# profile for them; existing Okin DOT entries keep these variants.
+# RF1058 DOT handsets in the pinned FurniMove catalog. New setups use the FurniMove
+# app profile for them; existing Okin DOT entries keep these variants. The RF34 and
+# RF6707 DOT handsets are in that catalog too, but stay on the no-app DOT route.
 OKIN_DOT_FURNIMOVE_VARIANTS: Final = frozenset({"90167", "91983", "93558"})
 
 # OKIN 64-bit protocol variants (10-byte commands with 64-bit bitmasks)
