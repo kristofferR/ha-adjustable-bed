@@ -244,8 +244,11 @@ class JensenController(BedController):
     def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
         if not state:
             return
-        head, foot, wave = (int(level) for level in state["massage"])
-        light, last_light, fan = int(state["light"]), int(state["last_light"]), int(state["fan"])
+        try:
+            head, foot, wave = (int(level) for level in state["massage"])
+            light, last_light, fan = int(state["light"]), int(state["last_light"]), int(state["fan"])
+        except KeyError as err:
+            raise ValueError(f"Stored Jensen levels lack {err}") from err
         if not all(0 <= level <= _LEVEL_MAX for level in (head, foot, wave, light, last_light, fan)):
             raise ValueError("Jensen levels are 0-10")
         self._massage_levels = {"head": head, "foot": foot, "wave": wave}
@@ -974,6 +977,8 @@ class JensenController(BedController):
                 self._publish_program_frame(frame)
             await self._monitor_movement()
         except BaseException:
+            # Commands that arrive during the STOP keep their normal queueing.
+            self._program_running = False
             try:
                 await settled(self._send_stop())
             except (BleakError, ConnectionError):

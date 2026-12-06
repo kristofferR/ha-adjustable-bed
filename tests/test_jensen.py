@@ -1650,3 +1650,22 @@ async def test_sent_levels_survive_a_new_connection(hass: HomeAssistant):
     assert shown == {"light_level": 4, "under_bed_lights_on": True, "fan_level": 3}
     with pytest.raises(ValueError):
         second.restore_persisted_app_state({**state, "light": 11})
+
+
+async def test_comfort_stop_runs_with_normal_queueing_and_bad_levels_are_rejected():
+    controller = make_controller()
+    controller._box_type = 2
+    record_pauses(controller, cancel_after=1)
+    during_stop: list[bool] = []
+    send_stop = controller._send_stop
+
+    async def stop() -> None:
+        during_stop.append(controller.commands_share_timer)
+        await send_stop()
+
+    controller._send_stop = stop
+    with pytest.raises(asyncio.CancelledError):
+        await controller.run_comfort_program()
+    assert during_stop == [False]
+    with pytest.raises(ValueError):
+        controller.restore_persisted_app_state({"massage": [0, 0, 0]})

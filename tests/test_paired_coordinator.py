@@ -1063,6 +1063,19 @@ class TestPreemption:
         assert ("left", "cancel") not in log
         assert ("right", "command") in log
 
+    async def test_a_side_whose_commands_share_a_timer_is_preempted(self):
+        log: list = []
+        coord, left, _right = _pair(log)
+        coord._admission.active_children = {left}
+        # A program every command replaces (Jensen's Comfort) must not make a
+        # queued command wait behind it for the pair's link.
+        left.capability_controller = SimpleNamespace(commands_share_timer=True)
+
+        await coord.async_execute_controller_command(_noop, side=SIDE_LEFT, cancel_running=False)
+
+        assert ("left", "cancel") in log
+        assert ("left", "command") in log
+
     async def test_cancel_running_both_preempts_both_sides(self):
         log: list = []
         coord, left, right = _pair(log)
