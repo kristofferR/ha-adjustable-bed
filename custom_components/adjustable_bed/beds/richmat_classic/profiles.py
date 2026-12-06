@@ -181,7 +181,7 @@ def load_catalog(app: str) -> Catalog:
         return replace(catalog, models={
             layout: replace(model, controls=tuple(
                 replace(c, excluded_short=True, excluded_long=True)
-                if layout in profile.excluded_layouts or c.short == "3B" and not profile.accessory_button
+                if layout in profile.excluded_layouts
                 else c for c in model.controls
             )) for layout, model in catalog.models.items()
         })

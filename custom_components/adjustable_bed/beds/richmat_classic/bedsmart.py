@@ -604,9 +604,13 @@ class BedSmartController(Lp2Controller):
             for s in super().controller_button_specs
             if s.key.removesuffix("_raw").removesuffix("_framed") not in lights
         ]
+        # Reset (62) has no proven physical meaning, so the press is confirmed.
+        resets = {f"richmat_classic_{c.node}" for c in self._controls if c.short == "62"}
         specs = [
             replace(s, requires_confirmation=False)
             if s.card.role is CardRole.SAVE and s.card.section is CardSection.MEMORY
+            else replace(s, requires_confirmation=True, enforce_confirmation=True)
+            if s.key.removesuffix("_raw") in resets
             else s
             for s in specs
         ]

@@ -164,6 +164,19 @@ async def test_u3rm_selects_each_tagged_motor_on_the_current_link():
     ]
 
 
+@pytest.mark.parametrize("layout", ["ONRM", "THRM"])
+@pytest.mark.parametrize(("route", "frames"), [(0, ["6e02010071", "6e01003cab", "6e01006edd"]), (2, ["43", "6e"])])
+async def test_legacy_light_toggle_reaches_the_light_on_both_wires(layout, route, frames):
+    # The app's Nordic route sends the light node's legacy operand (com_msg_ubl_on_off_old).
+    client = _client(_route(route))
+    controller, _ = _controller(client, layout=layout)
+    with virtual_clock():
+        await controller.start_notify()
+        assert controller.supports_lights and controller.supports_light_toggle_control
+        await controller.lights_toggle()
+    assert _writes(client) == frames
+
+
 @pytest.mark.parametrize(("route", "frames"), [(0, ["6e02010071", "6e010037a6", "6e01006edd"]), (2, ["37", "6e"])])
 async def test_gvrm_head_sends_legacy_operand_and_foot_leaves_it_unassigned(route, frames):
     client = _client(_route(route))

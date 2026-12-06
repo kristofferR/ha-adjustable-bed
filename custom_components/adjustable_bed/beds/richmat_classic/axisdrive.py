@@ -325,7 +325,13 @@ class AxisDriveController(SessionController):
                 button
                 for button in self._controls
                 if button.resource_keys.get("press_short") == _LIGHT_RESOURCE
-                and (button.short_old is None or self._resolved_wire == "FRAMED")
+                # On Nordic UART the legacy operand is still the light unless the
+                # layout gives it another function (A3RM, BERM, MMRM, R2RM).
+                and (
+                    button.short_old is None
+                    or self._resolved_wire == "FRAMED"
+                    or not self._nordic_label(button)
+                )
             ),
             None,
         )

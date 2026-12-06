@@ -12,7 +12,6 @@ from typing import Final
 class AppProfile:
     name: str
     excluded_layouts: frozenset[str] = frozenset({"WFRM"})
-    accessory_button: bool = False
     poll_ms: int = 150
     raw_6brm_poll_ms: int = 170
     held_release_ms: int = 50
@@ -22,9 +21,9 @@ class AppProfile:
 
 APPS: Final = {
     "lady_americana": AppProfile("Lady Americana"),
-    "acaa": AppProfile("ACAA", accessory_button=True),
+    "acaa": AppProfile("ACAA"),
     "sta2": AppProfile("STA Homecare"),
-    "zerogravity": AppProfile("Zero Gravity", frozenset({"WFRM", "BBRM", "OVRM", "W8RM"}), True),
+    "zerogravity": AppProfile("Zero Gravity", frozenset({"WFRM", "BBRM", "OVRM", "W8RM"})),
 }
 
 # All resource layouts, including selectors and the explicitly excluded desk.
