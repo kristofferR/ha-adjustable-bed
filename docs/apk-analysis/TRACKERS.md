@@ -16,8 +16,11 @@ The most important step of every work unit is its last one. When the unit's
 implementation PR opens, and again when it merges, record the PR in the same
 task:
 
-1. Set the #436 queue row's Status to `IN REVIEW` when the PR opens and to
-   `MERGED` when it merges, with `[PR #N](link)` in Details. A PR that leaves
+1. Put `[PR #N](link)` in the #436 queue row's Details and set its Status to
+   `IN REVIEW` when the PR opens. When it merges, the row becomes `MERGED` only
+   if the unit's ledger accounts for the whole accepted report and every
+   in-scope item has shipped. A PR that fixes one aspect, such as pairing or one
+   receiver kind, leaves the rest of the row open. A PR that leaves
    useful APK-backed controls, layouts or routes unimplemented lands as
    `FOLLOW-UP`, and Details names what is missing. A PR that merges all
    practical BLE controls while static audit residue or server-only catalogs
