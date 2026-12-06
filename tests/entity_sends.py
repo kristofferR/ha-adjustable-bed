@@ -210,9 +210,17 @@ def operations(domain: str, entity: Any) -> Iterator[Operation]:
                     lambda b=brightness: entity.async_turn_on(brightness=b),
                 )
             modes = {str(mode) for mode in getattr(entity, "supported_color_modes", None) or ()}
-            if modes & {"rgb", "rgbw", "rgbww", "hs", "xy"}:
-                for rgb in ((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)):
-                    yield f"{label}:rgb={rgb}", lambda c=rgb: entity.async_turn_on(rgb_color=c)
+            colors = ((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255))
+            for mode, attribute, white in (
+                ("rgb", "rgb_color", ()), ("rgbw", "rgbw_color", (255,)), ("rgbww", "rgbww_color", (255, 255)),
+            ):
+                if mode in modes or (mode == "rgb" and modes & {"hs", "xy"}):
+                    for color in colors:
+                        value = (*color, *white)
+                        yield (
+                            f"{label}:{attribute}={value}",
+                            lambda a=attribute, v=value: entity.async_turn_on(**{a: v}),
+                        )
     elif domain == "select":
         for option in entity.options or ():
             yield f"{label}={option}", lambda o=option: entity.async_select_option(o)

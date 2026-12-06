@@ -232,11 +232,18 @@ def axisdrive_cases() -> Iterator[Case]:
 
 
 def _richmat_product_rows(
-    actions: tuple[tuple[str, int, int | None], ...], indices: Iterable[int]
+    actions: tuple[tuple[str, int, int | None], ...],
+    indices: Iterable[int],
+    raw: bool | None = None,
 ) -> dict[str, tuple[bytes, ...]]:
-    """A Richmat app product's actions: each tap and long-press save, framed or raw."""
+    """A Richmat app product's actions: each tap and long-press save.
+
+    ``raw`` picks the route's encoding: the single-byte Nordic one or the framed
+    one. ``None`` accepts either, for a product whose stored route is not named.
+    """
     from custom_components.adjustable_bed.codec import richmat as codec
 
+    encodings = (False, True) if raw is None else (raw,)
     rows: dict[str, tuple[bytes, ...]] = {}
     for index in indices:
         name, short, long = actions[index]
@@ -244,7 +251,7 @@ def _richmat_product_rows(
         for label, code in ((name, short), (f"{name}:save", long)):
             if code is not None:
                 rows[label] = tuple(
-                    codec.function(code, action=action, single=raw) for raw in (False, True)
+                    codec.function(code, action=action, single=single) for single in encodings
                 )
     return rows
 
@@ -340,7 +347,7 @@ def mlily_remote_cases() -> Iterator[Case]:
             "mlily_remote",
             f"{product}:{transport}",
             scenario(scenario_id),
-            _richmat_product_rows(ACTIONS, (*row[1], *row[2], *row[3])),
+            _richmat_product_rows(ACTIONS, (*row[1], *row[2], *row[3]), raw=transport == "n1"),
         )
 
 
