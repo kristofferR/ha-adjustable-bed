@@ -337,7 +337,9 @@ class LeggettGen2Controller(BedController):
             raise ValueError(f"Invalid colour {rgb_color} or level {level}")
         with (
             self.sent_state(
-                LIGHT_LEVEL(level), UNDER_BED_LIGHTS_RGB(rgb_color), UNDER_BED_LIGHTS_ON(True)
+                LIGHT_LEVEL(level),
+                UNDER_BED_LIGHTS_RGB(rgb_color),
+                UNDER_BED_LIGHTS_ON(any(rgb_color)),
             ),
             self._showing(rgb_color, level),
         ):
@@ -354,7 +356,6 @@ class LeggettGen2Controller(BedController):
                 self._shown_alpha = None
 
         return delivered(show)
-        self._light_on = True
 
     async def save_light_default(self) -> None:
         """Save the shown colour and brightness as the light's default (``RGD``)."""
