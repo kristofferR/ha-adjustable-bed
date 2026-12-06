@@ -201,6 +201,8 @@ class JensenController(BedController):
         self._light_level: int = 0
         self._last_light_level: int = _LEVEL_MAX
         self._fan_level: int = 0
+        # A running Comfort program makes every command replace it.
+        self._program_running = False
         self._write_with_response: bool = False
         self._pin: str = pin if pin else self.DEFAULT_PIN
         # The config report as the bed sent it; None until one has been received.
@@ -219,6 +221,39 @@ class JensenController(BedController):
     def execution(self) -> ExecutionCapabilities:
         """The app refreshes held motion every 300 ms, then sends STOP once (#483)."""
         return ExecutionCapabilities(hold="stream")
+
+    @property
+    def commands_share_timer(self) -> bool:
+        """While the Comfort program runs, any command ends it, as in the app."""
+        return self._program_running
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, Any] | None:
+        """The levels last sent, which the app keeps with the bed across connections.
+
+        The box reports none of them, and app-stored favourites save and compare them.
+        """
+        levels = self._massage_levels
+        return {
+            "massage": [levels["head"], levels["foot"], levels["wave"]],
+            "light": self._light_level,
+            "last_light": self._last_light_level,
+            "fan": self._fan_level,
+        }
+
+    def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
+        if not state:
+            return
+        head, foot, wave = (int(level) for level in state["massage"])
+        light, last_light, fan = int(state["light"]), int(state["last_light"]), int(state["fan"])
+        if not all(0 <= level <= _LEVEL_MAX for level in (head, foot, wave, light, last_light, fan)):
+            raise ValueError("Jensen levels are 0-10")
+        self._massage_levels = {"head": head, "foot": foot, "wave": wave}
+        self._light_level, self._last_light_level, self._fan_level = light, last_light, fan
+        self._publish_massage()
+        self.forward_controller_state_updates(
+            LIGHT_LEVEL(light), UNDER_BED_LIGHTS_ON(light > 0), FAN_LEVEL(fan)
+        )
 
     async def async_after_connect(self, session: ControllerSession) -> None:
         """Read the config report and persist it when it changed."""
@@ -926,6 +961,9 @@ class JensenController(BedController):
         command starts. Its moves are autonomous, so an interrupted program sends
         STOP as every other interrupted move does.
         """
+        if self._box_type != _COMFORT_BOX_TYPE or not self.profile.comfort:
+            raise self.not_supported("the Comfort program")
+        self._program_running = True
         try:
             for delay_ms, frame in self.profile.comfort:
                 if delay_ms:
@@ -941,6 +979,8 @@ class JensenController(BedController):
             except (BleakError, ConnectionError):
                 _LOGGER.debug("Failed to send Jensen STOP after an interrupted program")
             raise
+        finally:
+            self._program_running = False
 
     def _publish_program_frame(self, frame: bytes) -> None:
         """Show the massage and light levels a program frame sent."""

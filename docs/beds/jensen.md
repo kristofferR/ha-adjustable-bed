@@ -73,7 +73,9 @@ The bed answers the PIN frame; a rejection is logged as a warning.
 | Hold until release | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move`: 300 ms refresh, then STOP once) |
 
 Massage, light and fan appear only when the bed's config report lists them. The
-bed does not report their state, so Home Assistant shows what it last sent.
+bed does not report their state, so Home Assistant shows what it last sent and,
+like the app, keeps those levels across connections and restarts. A change made
+with the remote is not seen.
 
 ### Memory
 
@@ -91,10 +93,9 @@ config report:
 Like the app, saving a favourite also keeps the massage, light and fan levels
 Home Assistant last sent. Recall first sends each saved level that differs from
 the current one (massage, then fan, then light, 800 ms apart) and then goes to
-the position. The bed does not report these levels and Home Assistant forgets
-them on a new connection, so a recall can resend a level the bed already has,
-or skip one it needs. Favourites saved before this change recall the position
-only.
+the position. Since the bed does not report these levels, a change made with
+the remote can make a recall resend a level the bed already has, or skip one it
+needs. Favourites saved before this change recall the position only.
 
 ### Comfort program
 

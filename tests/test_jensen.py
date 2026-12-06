@@ -15,6 +15,7 @@ import pytest
 from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.jensen.controller import (
@@ -1609,3 +1610,43 @@ class TestJensenFavouriteLevels:
         controller._massage_levels = {"head": 5, "foot": 5, "wave": 5}
         await controller.preset_memory(1)
         assert written(controller) == [bytes.fromhex("100433783075")]
+
+
+async def test_comfort_lets_any_command_end_it_and_needs_box_type_2():
+    controller = make_controller()
+    controller._box_type = 2
+    seen: list[bool] = []
+
+    async def pause(_delay_ms: int) -> None:
+        seen.append(controller.commands_share_timer)
+        raise asyncio.CancelledError
+
+    controller._sequence_pause = pause
+    assert not controller.commands_share_timer
+    with pytest.raises(asyncio.CancelledError):
+        await controller.run_comfort_program()
+    assert seen == [True] and not controller.commands_share_timer
+    controller._box_type = 1
+    with pytest.raises(ServiceValidationError):
+        await controller.run_comfort_program()
+
+
+async def test_sent_levels_survive_a_new_connection(hass: HomeAssistant):
+    """The app keeps its last sent levels with the bed; favourites compare and save them."""
+    first = make_controller(hass)
+    first._features = JensenFeatureFlags(0x57)
+    await first.set_light_level(4)
+    await first.set_fan_level(3)
+    await first.set_massage_intensity("head", 6)
+    state = dict(first.persisted_app_state or {})
+    assert state == {"massage": [6, 0, 0], "light": 4, "last_light": 4, "fan": 3}
+
+    second = make_controller(hass)
+    second._features = JensenFeatureFlags(0x57)
+    second.restore_persisted_app_state(state)
+    assert (second._light_level, second._fan_level) == (4, 3)
+    assert second._massage_levels == {"head": 6, "foot": 0, "wave": 0}
+    shown = published(*second._coordinator.handle_controller_state_updates.call_args.args)
+    assert shown == {"light_level": 4, "under_bed_lights_on": True, "fan_level": 3}
+    with pytest.raises(ValueError):
+        second.restore_persisted_app_state({**state, "light": 11})
