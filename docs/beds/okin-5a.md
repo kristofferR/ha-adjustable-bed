@@ -862,7 +862,14 @@ packet with a complete local name containing case-sensitive `iFlex`. The
 receiver must expose one writable Nordic UART control characteristic. An
 ESPHome proxy must support clearing its device's cached GATT services.
 
-This is a manual route for one receiver. The separate [MFirm 900 - O app](okin-nframe.md#okin-cst)
+For a tandem bed with two receivers, which the app drives through its second
+address slot, confirm and verify each receiver separately, then use
+**Combine two beds**. Group controls need two ready Bluetooth connections and
+send the same frame to each receiver. The massage switch and the presets you
+save stay per receiver. Combining the beds sends no Flat or Massage off command,
+unlike the app, which sends both when it adds the second receiver.
+
+The separate [MFirm 900 - O app](okin-nframe.md#okin-cst)
 uses Okin CST. The [Okin receiver](#mattress-firm-900--iflex) remains available
 for existing Mattress Firm 900 / iFlex setups using the legacy commands.
 

@@ -6,15 +6,17 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from aioesphomeapi.model import BluetoothProxyFeature
+from bleak.backends.device import BLEDevice
 from bleak_esphome.backend.client import ESPHomeClient
 from homeassistant.components import bluetooth
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import config_flow, const
+from custom_components.adjustable_bed import _build_paired_children, config_flow, const
 from custom_components.adjustable_bed.beds.rize_contempo_iii import require_receiver
 from custom_components.adjustable_bed.codec.okin_5a import command, request
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.pairing import (
     build_pair_entry_data,
     supports_single_address_pairing,
@@ -32,6 +34,7 @@ from tests.test_rize_contempo_iii import (
     packet,
     receiver,
     scanner_device,
+    scanner_view,
     selection,
     written,
 )
@@ -57,8 +60,47 @@ def test_profile_scope():
         "massage_up_held", "massage_down_held",
     }
     assert not supports_single_address_pairing(MFIRM)
-    with pytest.raises(ValueError, match="standalone entries only"):
-        build_pair_entry_data(selection(bed_type=MFIRM), selection(RIGHT, bed_type=BED), name="Pair")
+
+
+async def test_two_receivers_combine_like_the_app_tandem_mode(
+    hass, monkeypatch, mock_coordinator_connected, mock_establish_connection,
+):
+    # The app's second address slot fans every frame out to both receivers (P1-T2).
+    infos = {address: packet(address) for address in (ADDRESS, RIGHT)}
+    scanner = scanner_view(*infos.values())
+    devices = {
+        address: SimpleNamespace(
+            scanner=scanner, advertisement=info, ble_device=BLEDevice(address, info.name, {}),
+        )
+        for address, info in infos.items()
+    }
+    clients = {address: receiver(address) for address in infos}
+    for client in clients.values():
+        client._connected_scanner = scanner
+    mock_establish_connection.side_effect = lambda _cls, device, *_a, **_kw: clients[device.address]
+    monkeypatch.setattr(bluetooth, "async_last_service_info", lambda _ha, address, **_kw: infos[address])
+    monkeypatch.setattr(
+        bluetooth, "async_scanner_devices_by_address", lambda _ha, address, **_kw: [devices[address]],
+    )
+    monkeypatch.setattr(bluetooth, "async_scanner_by_source", lambda _ha, _source: scanner)
+    data = build_pair_entry_data(
+        selection(bed_type=MFIRM), selection(RIGHT, bed_type=MFIRM), name="Tandem",
+    )
+    entry = MockConfigEntry(domain=const.DOMAIN, data=data)
+    entry.add_to_hass(hass)
+    children = _build_paired_children(hass, entry)
+    pair = PairedBedCoordinator(hass, entry, children)
+    for child in children.values():
+        child._max_retries = 1
+    try:
+        await pair.async_execute_controller_command(lambda c: c.preset_flat(), side=const.SIDE_BOTH)
+        expected = [MFIRM_FRAMES["activate"], MFIRM_FRAMES["flat"]]
+        assert written(clients[ADDRESS]) == written(clients[RIGHT]) == expected
+        await pair.async_execute_controller_command(lambda c: c.massage_on(), side=const.SIDE_RIGHT)
+        assert written(clients[ADDRESS]) == expected
+        assert written(clients[RIGHT]) == [*expected, MFIRM_FRAMES["massage_on"]]
+    finally:
+        await pair.async_shutdown()
 
 
 @pytest.mark.parametrize("confirmation", (None, RIGHT, "aa:bb:cc:dd:ee:ff"))
