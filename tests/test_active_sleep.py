@@ -554,19 +554,35 @@ async def test_local_template_save_preserves_unused_axes_and_reset_stays_local(
     (5, 10, "b4 05 16 0a 00 ff 00 52"),
 ])
 async def test_bed_templates_are_the_server_defaults_for_the_reported_model(
-    bed, model, count, first,
+    bed, monkeypatch, model, count, first,
 ):
+    from scripts.wire_snapshot import FakeClock, virtual_time
+
     bed.model = model
     ctrl = await bed.connect()
     templates = [n for n in ctrl.held_control_options if n.startswith("template_")]
     assert templates == [f"template_{i}" for i in range(1, count + 1)]
-    await ctrl.hold_control("template_1", 1)
+    # Virtual time: a real 2 ms hold can end before its first frame on a busy runner.
+    ctrl.profile = replace(ctrl.profile, interval_ms=1)
+    clock = FakeClock()
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.active_sleep.controller.monotonic", clock.time
+    )
+    with virtual_time(clock):
+        await ctrl.hold_control("template_1", 2)
     assert bed.writes[0].hex(" ") == first
     assert bed.writes[-1] == codec.arrow(0)
 
 
-async def test_current_height_template_sends_the_latest_reported_height(bed):
+async def test_current_height_template_sends_the_latest_reported_height(bed, monkeypatch):
+    from scripts.wire_snapshot import FakeClock, virtual_time
+
     ctrl = await bed.connect()  # INTIME_COMFORT, standing at 40 cm
+    ctrl.profile = replace(ctrl.profile, interval_ms=1)
+    clock = FakeClock()
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.active_sleep.controller.monotonic", clock.time
+    )
 
     async def write(char, raw, **kwargs):
         if raw[:3] == bytes.fromhex("b4 05 16"):
@@ -574,7 +590,8 @@ async def test_current_height_template_sends_the_latest_reported_height(bed):
         await bed.write(char, raw, **kwargs)
 
     bed.client.write_gatt_char.side_effect = write
-    await ctrl.hold_control("template_1", 30)
+    with virtual_time(clock):
+        await ctrl.hold_control("template_1", 5)
     targets = [w for w in bed.writes if w[:3] == bytes.fromhex("b4 05 16")]
     assert targets[0] == codec.preset(10, 0, 40, 0)
     assert codec.preset(10, 0, 41, 0) in targets
