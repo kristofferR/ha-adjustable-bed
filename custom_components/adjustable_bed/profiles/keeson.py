@@ -359,6 +359,8 @@ PURPLE_PLUS: Final = replace(
 )
 # The app hides the motion light below this firmware version (``A5 0C`` offset 11).
 MOTION_LIGHT_MIN_VERSION: Final = 121
+# Its duration row needs a hardware version above 111 (SettingFragment).
+MOTION_LIGHT_TIMER_MIN_VERSION: Final = 112
 # The duration picker offers 0.5 to 10 minutes in half-minute steps.
 MOTION_LIGHT_HALF_MINUTES: Final = range(1, 21)
 # Adjustable Lite 1.0.2 (com.keeson.adjustablelite): MI/MII/MIII labels; release only

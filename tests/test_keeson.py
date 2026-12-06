@@ -37,6 +37,7 @@ from custom_components.adjustable_bed.const import (
     VARIANT_AUTO,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.errors import BedCommandTimedOutError
 from tests.error_helpers import raises_key
 
 
@@ -1415,9 +1416,14 @@ class TestPurpleSmartBaseProtocol:
         with patch.object(coordinator, "save_app_state"):
             assert not switch.available
             assert not timer.available
+            version[11] = 111
+            controller._on_notification(MagicMock(), version)
+            assert not timer.available
+            # The duration row needs a version above 111, the switch 121.
             version[11] = 120
             controller._on_notification(MagicMock(), version)
             assert not switch.available
+            assert timer.available
             version[11] = 121
             controller._on_notification(MagicMock(), version)
             assert switch.available
@@ -1495,6 +1501,37 @@ class TestPurpleSmartBaseProtocol:
             bytes.fromhex("00b0"),
             *((bytes.fromhex("02060003"), bytes.fromhex("00b0")) if motion_on else ()),
         ]
+
+    async def test_plus_missed_status_reply_is_not_queried_again_until_reconnect(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """A late reply must not meet a second query's, so only a new connection asks again."""
+        from tests.hold_lease_wire import virtual_clock
+
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        controller = KeesonController(
+            coordinator, variant=KEESON_VARIANT_PURPLE, device_name="KSBT04C123456789"
+        )
+        with patch.object(coordinator, "save_app_state"):
+            controller._on_notification(MagicMock(), bytearray(b"\xa5\x0c" + bytes(9) + b"\x79"))
+            mock_bleak_client.write_gatt_char.reset_mock()
+            with virtual_clock():
+                for _ in range(2):
+                    with pytest.raises(BedCommandTimedOutError):
+                        await controller.set_light_timer("10 min")
+                controller.write_command = AsyncMock()
+                await controller.async_on_connect(
+                    SimpleNamespace(async_start_notify=AsyncMock())
+                )
+                assert not controller._status_pending
+
+        written = [bytes(call.args[1]) for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert written == [bytes.fromhex("00b0")]
 
     async def test_plus_status_query_skipped_by_stop_is_not_awaited(
         self,

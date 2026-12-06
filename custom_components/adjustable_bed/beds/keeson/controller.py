@@ -710,6 +710,10 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
     async def async_on_connect(self, session: ControllerSession) -> None:
         await super().async_on_connect(session)
         if self.profile.motion_light:
+            # A status query of an earlier connection can no longer be answered.
+            self._status_pending = False
+            self._motion_light_half_minutes = None
+            self._motion_light_reported.clear()
             # The app asks for the firmware version once notifications are on.
             # The motion light state arrives when the bed reports it.
             await self.write_command(codec.PURPLE_VERSION_QUERY, cancel_event=asyncio.Event())
@@ -744,14 +748,10 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
                 AUTOMATIC_LIGHT(status.on), LIGHT_TIMER_OPTION(option)
             )
 
-    def _motion_light_offered(self) -> bool:
+    def _motion_light_offered(self, minimum: int = profiles.MOTION_LIGHT_MIN_VERSION) -> bool:
         """The app shows the motion light only on firmware it reports as new enough."""
         version = self._coordinator.controller_state.get(PURPLE_FIRMWARE_VERSION)
-        return (
-            self.profile.motion_light
-            and version is not None
-            and version >= profiles.MOTION_LIGHT_MIN_VERSION
-        )
+        return self.profile.motion_light and version is not None and version >= minimum
 
     def _motion_light_timer_offered(self, *, reported_on: bool = False) -> bool:
         """The app shows the duration picker while the motion light is on.
@@ -759,7 +759,9 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         Until the bed reports it, the picker stays offered and a change asks first.
         """
         on = self._coordinator.controller_state.get(AUTOMATIC_LIGHT)
-        return self._motion_light_offered() and (on is True if reported_on else on is not False)
+        return self._motion_light_offered(profiles.MOTION_LIGHT_TIMER_MIN_VERSION) and (
+            on is True if reported_on else on is not False
+        )
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -825,7 +827,8 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             raise self.not_supported("this motion light duration")
         current = self._motion_light_half_minutes
         if current is None or self._status_pending:
-            self._status_pending = False  # The next change asks again.
+            # The query stays outstanding: a late reply must not meet a second
+            # query's. A new connection asks again.
             raise BedCommandTimedOutError
         if target == current:
             return

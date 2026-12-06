@@ -1013,7 +1013,7 @@ light is the **Automatic under-bed light** switch and its duration the
 | Control | Frame | Offered when |
 |---|---|---|
 | Automatic under-bed light on / off | `01 05 01` / `01 05 00` | the firmware reply reports version 121 or later |
-| Light timer, 30 s to 10 min in 30 s steps | `02 06 dir steps` | as above, unless the motion light is reported off |
+| Light timer, 30 s to 10 min in 30 s steps | `02 06 dir steps` | the firmware reply reports version 112 or later, unless the motion light is reported off |
 
 The duration frame carries the change from the duration the bed last reported,
 in half minutes: direction `01` lengthens and `00` shortens. Choosing the
@@ -1021,7 +1021,8 @@ reported duration sends nothing. A change counts from the duration the bed
 reported on the current connection since the last change. Without that report,
 Home Assistant waits up to 2 seconds for the reply to the status query `00 B0`
 already sent, or sends one; with no reply, or with the motion light reported
-off, it refuses the change. After a change it sends `00 B0` again, and a new
+off, it refuses the change. An unanswered query stays outstanding until the next
+connection, so a late reply cannot be mistaken for a newer one's. After a change it sends `00 B0` again, and a new
 query replaces the duration it last read. All these frames go to the KSBT
 write role.
 
