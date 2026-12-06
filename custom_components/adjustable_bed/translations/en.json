@@ -5385,14 +5385,8 @@
       "sophie_program_zero_g": {
         "name": "Save or clear zero gravity position"
       },
-      "stareep_106_query_version": {
-        "name": "Request receiver version"
-      },
       "stareep_lullaby_standard": {
         "name": "Use standard lullaby settings"
-      },
-      "stareep_106_query_child_lock": {
-        "name": "Request child lock status"
       },
       "sophie_program_anti_snore": {
         "name": "Save or clear anti-snore position"
@@ -16949,9 +16943,6 @@
     },
     "stareep_thermal_status": {
       "message": "The Stareep receiver did not report both temperature zones. Check that the selected address belongs to your MI 70."
-    },
-    "stareep_massage_intensity_unavailable": {
-      "message": "Start massage in this zone before changing its intensity."
     },
     "stareep_lullaby_minimum_above_maximum": {
       "message": "Lullaby minimum brightness must be {maximum}% or lower."

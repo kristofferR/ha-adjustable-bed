@@ -4387,6 +4387,16 @@ def build_scenarios() -> list[Scenario]:
         reply = stareep_fi.summed(1, 0x1C, bytes((4, back, legs, 0, 0)) + bytes(5))
         return {f"write:{stareep.FI_MASSAGE_QUERY}": reply.hex()}
 
+    # 1.0.6 ships the 1.1.0 FI module: the same firmware, rate and snore replies.
+    def fi_settings(firmware: str, *, snore: bool = False) -> dict[str, str]:
+        replies = {
+            f"write:{stareep.FI_FIRMWARE_QUERY}": f"ffffffff0101000000000000000{firmware}",
+            f"write:{stareep.FI_RATE_QUERY}": "ffffffff01001d140a0001000000000000003904",
+        }
+        if snore:
+            replies[f"write:{stareep.FI_OTHER['FI_SNORE_QUERY']}"] = "ffffffff01002c11ff0200110000004c05"
+        return replies
+
     scenarios.extend(
         Scenario(
             id=f"stareep:v106:{variant}", bed_type="stareep", protocol_variant=variant,
@@ -4399,7 +4409,9 @@ def build_scenarios() -> list[Scenario]:
             replies=replies,
         )
         for variant, replies in (
-            ("fi10", {}), ("fi12", active_massage(0, 1)), ("fi21", active_massage(1, 1)),
+            ("fi10", fi_settings("4000c")),
+            ("fi12", {**active_massage(0, 1), **fi_settings("4000c", snore=True)}),
+            ("fi21", {**active_massage(1, 1), **fi_settings("1060e", snore=True)}),
             ("mi30", {f"write:{stareep.MI_QUERY}": stareep.MI_BASE_PRESENT}),
         )
     )

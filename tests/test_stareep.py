@@ -62,37 +62,64 @@ WRITE = "00000000-0000-0000-0000-000000000126"
 NOTIFY = "00000000-0000-0000-0000-000000000127"
 
 
+def _surface(controller):
+    return (
+        [spec.key for spec in controller.controller_button_specs],
+        [spec.key for spec in controller.controller_switch_specs],
+        [spec.key for spec in controller.controller_select_specs],
+        [spec.key for spec in controller.controller_number_specs],
+        [spec.key for spec in controller.controller_state_sensor_specs],
+        controller.alarm_capability,
+        controller.supports_clock_sync,
+        controller.supports_lights,
+        controller.light_timer_options,
+        controller.supports_massage_off_control,
+        controller.supports_preset_tv,
+        controller.supports_preset_anti_snore,
+    )
+
+
+@pytest.mark.parametrize("variant", [variant for variant in app.CHOICES if variant != app.THERMAL_MODEL])
+async def test_106_offers_the_110_controls(hass, variant):
+    # 1.0.6 and 1.1.0 ship the same FI and MI (motor base) modules.
+    _, current = await _controller(hass, variant, _client())
+    _, old = await _controller(hass, variant, _client(), version_106=True)
+    assert _surface(old) == _surface(current)
+    assert (f"stareep_{'mi' if variant.startswith('mi') else 'fi'}_reading" in _surface(old)[0])
+
+
 @pytest.mark.parametrize(("variant", "parts"), (
     ("fi10", (2, 3)), ("fi12", (2, 3, 4, 1)), ("fi22", (2, 3, 4, 1)),
 ))
-async def test_fi_106_profile_scene_routes(hass, monkeypatch, variant, parts):
+async def test_fi_106_sends_its_frozen_startup_and_scene_frames(hass, monkeypatch, variant, parts):
     monkeypatch.setattr(runtime.app, "NOTIFY_SETTLE_MS", 0)
-    monkeypatch.setattr(app106, "FI_QUERY_GAP_MS", 0)
-    monkeypatch.setattr(app106, "FI_SCENE_INTERVAL_MS", 0)
+    monkeypatch.setattr(runtime.app, "FI_SCENE_STEP_MS", 0)
     client = _client()
     _, controller = await _controller(hass, variant, client, version_106=True)
     await controller.start_notify()
-    assert _writes(client) == list(vectors.FI_106_STARTUP)
-    assert not controller.controller_switch_specs
-    assert controller.supports_preset_tv and controller.supports_preset_anti_snore
+    startup = set(_writes(client))
+    massage_query, light_query = vectors.FI_106_STARTUP
+    assert {light_query, *vectors.FI_106_QUERIES} <= startup
+    assert (massage_query in startup) is (variant in app.FI_SENSOR_MASSAGE_MODELS)
     client.write_gatt_char.reset_mock()
     scene = next(
-        spec for spec in controller.controller_button_specs if spec.key == "stareep_106_fi_leg_elevation"
+        spec for spec in controller.controller_button_specs if spec.key == "stareep_fi_leg_lift_relax"
     )
-    await scene.press_fn(controller)
+    with virtual_clock():
+        await scene.press_fn(controller)
     assert _writes(client)[:2] == list(vectors.FI_106_LEG_ELEVATION)
     frames = [bytes.fromhex(frame) for frame in _writes(client)]
     assert [frame[9] for frame in frames] == list(parts)
     assert [frame[10] for frame in frames] == [8, 40, 0, 0][:len(parts)]
     keys = {spec.key for spec in controller.controller_button_specs}
-    assert ("stareep_106_fi_waist_care" in keys) is (variant == "fi22")
+    assert ("stareep_fi_waist_care" in keys) is (variant == "fi22")
+    assert {"stareep_fi_flexible_help_stand", "stareep_fi_edema_relief", "stareep_fi_blind_box"} <= keys
     await controller.stop_notify()
 
 
 @pytest.fixture
 async def fi_106_link(hass, monkeypatch):
     monkeypatch.setattr(app, "NOTIFY_SETTLE_MS", 0)
-    monkeypatch.setattr(app106, "FI_QUERY_GAP_MS", 0)
     client = _client()
     coordinator, controller = await _controller(hass, "fi22", client, version_106=True)
     await controller.start_notify()
@@ -131,45 +158,42 @@ async def test_fi_106_button_writes(fi_106_link, key, frame):
     assert _writes(client) == [frame]
 
 
-async def test_fi_106_light_writes(fi_106_link):
+async def test_fi_106_light_level_writes(fi_106_link):
     _, controller, client = fi_106_link
-    await controller.lights_on()
     for level in range(11):
         await controller.set_light_level(level)
-    await controller.lights_off()
-    assert _writes(client) == [
-        vectors.FI_OTHER["FI_LIGHT_ON"], *vectors.FI_LIGHT, vectors.FI_OTHER["FI_LIGHT_OFF"],
-    ]
+    assert [frame for frame in _writes(client) if frame in vectors.FI_LIGHT] == list(vectors.FI_LIGHT)
 
 
 @pytest.mark.parametrize(("zone", "frames"), vectors.FI_106_MASSAGE_FORCE.items())
-async def test_fi_106_massage_writes(fi_106_link, zone, frames):
+async def test_fi_106_massage_writes(fi_106_link, monkeypatch, zone, frames):
+    monkeypatch.setattr(app, "FI_MASSAGE_REFRESH_MS", 0)
     coordinator, controller, client = fi_106_link
     coordinator.handle_controller_state_update(massage_active(zone), True)
     for level in (1, 2, 3):
         await controller.set_massage_intensity(zone, level)
-    assert _writes(client) == list(frames)
+    assert [frame for frame in _writes(client) if frame in frames] == list(frames)
 
 
-async def test_mi_106_profile_uses_frozen_mode_frames(hass, monkeypatch):
+async def test_mi_106_sends_the_shared_mi_presets(hass, monkeypatch):
     monkeypatch.setattr(runtime.app, "NOTIFY_SETTLE_MS", 0)
     monkeypatch.setattr(app106, "MI_QUERY_DELAY_MS", 0)
-    client = _client()
-    _, controller = await _controller(hass, "mi30", client, version_106=True)
-    await controller.start_notify()
-    assert _writes(client) == [vectors.MI_QUERY]
-    assert not controller.supports_lights and not controller.supports_preset_anti_snore
-    await controller.preset_tv()
-    scene = next(
-        spec for spec in controller.controller_button_specs
-        if spec.key == "stareep_106_mi_flexible_wake_up"
-    )
-    await scene.press_fn(controller)
-    assert _writes(client)[1:] == [
-        "aa1015a61bca0d1b705cf6f5f63628d33269189729",
-        "aa1015eba9c8e80de661fe1c3fce9f1688963256ad",
-    ]
-    await controller.stop_notify()
+    for version_106 in (True, False):
+        client = _client()
+        _, controller = await _controller(hass, "mi30", client, version_106=version_106)
+        await controller.start_notify()
+        assert _writes(client) == [vectors.MI_QUERY]
+        await controller.preset_tv()
+        scene = next(
+            spec for spec in controller.controller_button_specs
+            if spec.key == "stareep_mi_flexible_wake_up"
+        )
+        await scene.press_fn(controller)
+        assert _writes(client)[1:] == [
+            "aa1015a61bca0d1b705cf6f5f63628d33269189729",
+            "aa1015eba9c8e80de661fe1c3fce9f1688963256ad",
+        ]
+        await controller.stop_notify()
 
 
 def test_fi_frozen_frames():
@@ -379,13 +403,9 @@ async def test_stareep_106_keeps_existing_app_state(hass):
     assert (await stored_app_state(current_coordinator))["light_timer"] == "8 hours"
 
 
-async def test_mi_106_hides_unverified_stretch(hass):
-    client = _client()
-    _, old = await _controller(hass, "mi20", client, version_106=True)
-    assert "stareep_stretch" not in {spec.key for spec in old.controller_button_specs}
-    with pytest.raises(ServiceValidationError):
-        await old.start_stretch()
-    client.write_gatt_char.assert_not_awaited()
+async def test_mi_106_offers_stretch(hass):
+    _, old = await _controller(hass, "mi20", _client(), version_106=True)
+    assert "stareep_stretch" in {spec.key for spec in old.controller_button_specs}
 
 
 @pytest.fixture
@@ -1709,8 +1729,9 @@ async def test_stareep_model_selection_runs_the_probe_before_saving(
         review = result["description_placeholders"]
         assert review["current"] == f"Stareep 1.1.0, {app.CHOICES[variant]}"
         assert review["selection"] == f"Stareep 1.0.6, {app.CHOICES[variant]}"
-        assert "Reading" in review["summary"]
-        assert "Stretch" in review["summary"]
+        # Both app versions ship the same MI and FI modules: nothing changes.
+        assert "**Added:**\nNone" in review["summary"]
+        assert "**Removed:**\nNone" in review["summary"]
         result = await manager.async_configure(result["flow_id"], {"action": "apply"})
         assert result["reason"] == "migration_applied"
         assert result["description_placeholders"]["current"] == review["current"]
