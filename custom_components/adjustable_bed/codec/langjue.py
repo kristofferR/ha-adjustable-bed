@@ -1,5 +1,6 @@
 """P1 framing for Langjue bed apps."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum, IntEnum
@@ -29,21 +30,26 @@ class Op(IntEnum):
 class WireFormat(Enum):
     COMFORT = "comfort"
     ALYA = "alya"
+    REST_ASSIST = "rest_assist"
 
 
 NEUTRAL: Final = 0x83
 
 
-def frame(op: Op, argument: int = 0, payload: bytes = b"", *, vector_size: int = 0) -> bytes:
+def frame(
+    op: Op, argument: int = 0, payload: bytes = b"", *, vector_size: int = 0,
+    wire: WireFormat = WireFormat.COMFORT,
+) -> bytes:
     """Encode the P1 payload sum and the caller's two explicit header fields."""
-    return bytes((0x55, sum(payload) & 0xFF, vector_size, 0, op, argument)) + payload
+    header = 0xAA if wire is WireFormat.REST_ASSIST else 0x55
+    return bytes((header, sum(payload) & 0xFF, vector_size, 0, op, argument)) + payload
 
 
 def bed_frame(op: Op, argument: int = 0, payload: bytes = b"", *, wire: WireFormat) -> bytes:
     """Encode a with-response command, including Alya's extra reserved byte."""
     if wire is WireFormat.ALYA:
         return bytes((0x55, sum(payload) & 0xFF, 0, 0, 0, op, argument)) + payload
-    return frame(op, argument, payload)
+    return frame(op, argument, payload, wire=wire)
 
 
 def handshake(*, wire: WireFormat = WireFormat.COMFORT) -> bytes:
@@ -53,18 +59,22 @@ def handshake(*, wire: WireFormat = WireFormat.COMFORT) -> bytes:
 def motion(
     count: int, axis: int | None = None, *, up: bool = False, wire: WireFormat = WireFormat.COMFORT
 ) -> bytes:
-    if not 1 <= count <= 99 or axis is not None and not 0 <= axis < count:
+    return motion_vector(count, {} if axis is None else {axis: up}, wire=wire)
+
+
+def motion_vector(count: int, axes: Mapping[int, bool], *, wire: WireFormat) -> bytes:
+    if not 1 <= count <= 99 or any(not 0 <= axis < count for axis in axes):
         raise ValueError("Invalid Langjue motion vector")
     payload = bytearray([NEUTRAL] * count)
-    if axis is not None:
+    for axis, up in axes.items():
         payload[axis] = 0x85 if up else 0x68
-    if wire is WireFormat.ALYA:
-        return frame(Op.MOTION, count, bytes(payload), vector_size=1)
+    if wire in (WireFormat.ALYA, WireFormat.REST_ASSIST):
+        return frame(Op.MOTION, count, bytes(payload), vector_size=1, wire=wire)
     return frame(Op.MOTION, 1, bytes(payload), vector_size=count)
 
 
-def preset(mode: int, *, save: bool = False) -> bytes:
-    return frame(Op.SAVE if save else Op.PRESET, 1, bytes((mode,)))
+def preset(mode: int, *, save: bool = False, wire: WireFormat = WireFormat.COMFORT) -> bytes:
+    return frame(Op.SAVE if save else Op.PRESET, 1, bytes((mode,)), wire=wire)
 
 
 def payload_frame(op: Op, payload: bytes = b"") -> bytes:
@@ -77,8 +87,8 @@ def payload_motion(count: int, directions: bytes = b"") -> bytes:
     return payload_frame(Op.MOTION, bytes((count,)) + directions.ljust(count, bytes((NEUTRAL,))))
 
 
-def light(enabled: bool) -> bytes:
-    return frame(Op.LIGHT, 1, bytes((1 if enabled else 2,)))
+def light(enabled: bool, *, wire: WireFormat = WireFormat.COMFORT) -> bytes:
+    return frame(Op.LIGHT, 1, bytes((1 if enabled else 2,)), wire=wire)
 
 
 def massage_level(zone: int, level: int, *, wire: WireFormat = WireFormat.COMFORT) -> bytes:
@@ -115,11 +125,18 @@ def alarm(
     )
 
 
+def has_alarm(payload: bytes, *, wire: WireFormat) -> bool:
+    if wire is WireFormat.REST_ASSIST:
+        # The app reads through minute and keeps the entire tail for toggles.
+        return len(payload) >= 7 and payload[2] != 0 and payload[3] != 0
+    return len(payload) == 8 and payload[1] in (0, 1)
+
+
 def alarm_enabled(
     payload: bytes, enabled: bool, *, wire: WireFormat = WireFormat.COMFORT
 ) -> bytes:
     """Edit the live reply without reconstructing its other fields."""
-    if len(payload) != 8 or payload[1] not in (0, 1):
+    if not has_alarm(payload, wire=wire):
         raise ValueError("The bed did not report a recognized alarm record")
     return bed_frame(
         Op.WRITE_ALARM, 8, payload[:1] + bytes((int(enabled),)) + payload[2:], wire=wire
@@ -144,9 +161,9 @@ class Notification:
         return ("head" if self.payload[0] == 1 else "foot", self.payload[1])
 
 
-def notification(data: bytes) -> Notification | None:
+def notification(data: bytes, *, wire: WireFormat = WireFormat.COMFORT) -> Notification | None:
     """Dispatch by opcode without applying the outbound checksum to replies."""
-    if len(data) < 6 or data[0] != 0x55:
+    if len(data) < 6 or (wire is not WireFormat.REST_ASSIST and data[0] != 0x55):
         return None
     try:
         op = Op(data[4])

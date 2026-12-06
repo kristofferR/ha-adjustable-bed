@@ -4285,7 +4285,7 @@ def build_scenarios() -> list[Scenario]:
     from custom_components.adjustable_bed.profiles.comfortbase_ore import (
         MODELS as COMFORTBASE_ORE_MODELS,
     )
-    from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT
+    from custom_components.adjustable_bed.profiles.langjue import ALYA_VARIANT, REST_ASSIST_VARIANT
     from custom_components.adjustable_bed.profiles.lp_comfort import CATALOG as LP_COMFORT_CATALOG
     from custom_components.adjustable_bed.profiles.okin_gateway_apps import PROFILES as GATEWAY_APPS
     from custom_components.adjustable_bed.profiles.qms_trimix import (
@@ -4785,6 +4785,18 @@ def build_scenarios() -> list[Scenario]:
             "write:550000000083": "550000008300",
             "write:550000000018": "55000000180102",
             "write:550000000032": "5500000032080001010300080000",
+        },
+    ))
+    scenarios.append(Scenario(
+        id=f"langjue:{REST_ASSIST_VARIANT}", bed_type="langjue", layout_id="langjue",
+        protocol_variant=REST_ASSIST_VARIANT,
+        entry_data={"product_type": "5515", "motor_count": 5},
+        replies={
+            "write:aa8d000081": "aa000000810105",
+            "write:aa00000082": "aa0000008200",
+            "write:aa00000083": "aa0000008300",
+            "write:aa00000018": "aa000000180102",
+            "write:aa00000032": "aa00000032080001010300080000",
         },
     ))
     scenarios.extend(
@@ -5911,6 +5923,10 @@ async def _capture(
     scenario: Scenario, layout: dict[str, Any], frozen: Any, baseline: set[asyncio.Task[Any]]
 ) -> dict[str, Any]:
     from custom_components.adjustable_bed.const import IFLEX_RECEIVER_KEYS
+    from custom_components.adjustable_bed.profiles.langjue import (
+        QUICK_TAP_COOLDOWN_MS,
+        REST_ASSIST_VARIANT,
+    )
 
     clock = FakeClock(frozen)
     recorder = Recorder(clock)
@@ -5936,6 +5952,9 @@ async def _capture(
             # virtual clock reaches their movement deadlines at the same times.
             plan.sort(key=lambda command: command.name in {"lights_on", "lights_off"})
         for command in plan:
+            if scenario.bed_type == "langjue" and scenario.protocol_variant == REST_ASSIST_VARIANT:
+                # These are independent actions, separated by the quick-control cooldown.
+                await asyncio.sleep(QUICK_TAP_COOLDOWN_MS / 1000)
             if scenario.id == "casper_base:caspermax":
                 # The frames below are independent actions, after any recall settled.
                 controller._end_preset_hold()

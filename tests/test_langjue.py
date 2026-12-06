@@ -101,7 +101,7 @@ def test_frozen_writes():
 def test_alya_frozen_p1_writes():
     wire = codec.WireFormat.ALYA
     quick = [
-        *(codec.motion(2, axis, up=up, wire=wire) for axis, up in app.DIRECTIONS.values()),
+        *(codec.motion(2, axis, up=up, wire=wire) for axis in range(2) for up in (True, False)),
         codec.motion(2, wire=wire),
         *(codec.preset(mode) for mode in app.PRESETS.values()),
         *(codec.preset(mode, save=save) for mode in app.ALYA.memory_modes for save in (False, True)),
@@ -224,6 +224,7 @@ async def test_manual_setup_confirms_direction_and_features(hass, route):
     assert set(options_of(form_fields(form["data_schema"])[CONF_PRODUCT_TYPE])) == {
         app.PRESETS_ONLY,
         app.HEAD_FOOT,
+        *app.CATALOG,
     }
     form = await flow.async_step_profile_questions(
         {
@@ -681,7 +682,7 @@ async def test_alya_is_explicit_and_saves_its_own_profile(hass):
     assert form["step_id"] == "profile_questions"
     assert suggested(form, CONF_PRODUCT_TYPE) is None
     assert options_of(form_fields(form["data_schema"])[CONF_PRODUCT_TYPE]) == [
-        app.PRESETS_ONLY, app.HEAD_FOOT,
+        app.PRESETS_ONLY, app.HEAD_FOOT, *app.CATALOG,
     ]
     await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: app.HEAD_FOOT})
     assert flow._manual_data[CONF_PROTOCOL_VARIANT] == app.ALYA_VARIANT

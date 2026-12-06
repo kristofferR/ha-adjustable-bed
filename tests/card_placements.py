@@ -296,6 +296,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         relax_motion,
         truemotion,
     )
+    from custom_components.adjustable_bed.profiles import langjue as langjue_profiles
     from custom_components.adjustable_bed.profiles import vmatbasic as vmat_profiles
     from custom_components.adjustable_bed.profiles.awmotion import PROFILES as AWMOTION_PROFILES
     from custom_components.adjustable_bed.profiles.dreamsense import PROFILES as DREAMSENSE_PROFILES
@@ -370,7 +371,17 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             for layout in ("lombar", "infinity"):
                 yield RestonicController(controller._coordinator, branch="box24", layout=layout)
         if isinstance(controller, LangjueController):
-            yield variant(controller, _head_foot=True, _has_light=True, _has_massage=True)
+            yield variant(
+                controller, _head_foot=True, _axes={"back": 0, "legs": 1},
+                _has_light=True, _has_massage=True,
+            )
+            for code in ("5515", "5517"):
+                layout = langjue_profiles.CATALOG[code]
+                yield variant(
+                    controller, _profile=langjue_profiles.REST_ASSIST, _layout=layout,
+                    _axes={motor: axis for axis, motor in enumerate(layout.slots) if motor is not None},
+                    _has_light=layout.light, _has_massage=layout.massage,
+                )
         if isinstance(controller, SimmonsBlueController):
             yield from (variant(controller, _layout=layout) for layout in SIMMONS_BLUE_LAYOUTS.values())
         if isinstance(controller, SmartBaseController):

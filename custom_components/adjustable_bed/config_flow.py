@@ -572,11 +572,11 @@ from .profile_migration import (
     reconfigure_family,
 )
 from .profiles import aeroflex as aeroflex_profile
+from .profiles import langjue as langjue_app
 from .profiles import sealy_smart_life, svenson
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
-from .profiles.langjue import ALYA_VARIANT as LANGJUE_ALYA_VARIANT
 from .profiles.luna import Route as LunaRoute
 from .profiles.okin_nframe import hilding_anders_confirms_address
 from .profiles.richmat import GARVEE_VARIANT
@@ -1850,7 +1850,7 @@ def _motor_count_options(
         if protocol_variant in ("standard", "cb", "dacheng"):
             return [2, 3, 4]
         return [2, 3, 4, 5]
-    if bed_type in ("symphony", BED_TYPE_DAUPHIN):
+    if bed_type in ("symphony", BED_TYPE_DAUPHIN, BED_TYPE_LANGJUE):
         # Hidden and derived from the selected model, including five-motor layouts.
         return [2, 3, 4, 5]
     if bed_type in {
@@ -4024,7 +4024,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return dict(self._switch_back_right)
         saved_left, saved_right = self._pair_saved[SIDE_LEFT], self._pair_saved[SIDE_RIGHT]
         if resolve_profile_id(left) != resolve_profile_id(saved_left):
-            return {
+            right = {
                 **{
                     key: copy.deepcopy(value)
                     for key, value in left.items()
@@ -4032,13 +4032,40 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 },
                 **{key: value for key, value in saved_right.items() if key in _RECEIVER_OWN_KEYS},
             }
-        right = dict(saved_right)
-        for key in (saved_left.keys() | left.keys()) - _RECEIVER_OWN_KEYS:
-            if key not in left:
-                right.pop(key, None)
-            elif key not in saved_left or saved_left[key] != left[key]:
-                right[key] = copy.deepcopy(left[key])
+        else:
+            right = dict(saved_right)
+            for key in (saved_left.keys() | left.keys()) - _RECEIVER_OWN_KEYS:
+                if key not in left:
+                    right.pop(key, None)
+                elif key not in saved_left or saved_left[key] != left[key]:
+                    right[key] = copy.deepcopy(left[key])
+        if left.get(CONF_BED_TYPE) == BED_TYPE_LANGJUE:
+            self._stage_langjue_right_layout(right, saved_right)
         return right
+
+    def _stage_langjue_right_layout(
+        self, right: dict[str, Any], saved: Mapping[str, Any],
+    ) -> None:
+        """Resolve the right receiver's model and features from its own evidence."""
+        code = saved.get(CONF_PRODUCT_TYPE) if saved.get(CONF_BED_TYPE) == BED_TYPE_LANGJUE else None
+        if code in (langjue_app.HEAD_FOOT, langjue_app.PRESETS_ONLY) and (
+            resolve_profile_id(right) == resolve_profile_id(saved)
+        ):
+            # A fallback is the answer for this receiver in this app's setup.
+            for key in (CONF_PRODUCT_TYPE, CONF_MOTOR_COUNT, CONF_HAS_LIGHT, CONF_HAS_MASSAGE):
+                right.pop(key, None)
+                if key in saved:
+                    right[key] = saved[key]
+            return
+        if code not in langjue_app.CATALOG:
+            info = bluetooth.async_last_service_info(self.hass, saved[CONF_ADDRESS], connectable=False)
+            profile = langjue_app.selected_profile(right.get(CONF_PROTOCOL_VARIANT))
+            name = info.name if info is not None else saved.get(CONF_BLE_DEVICE_NAME)
+            code = langjue_app.model_from_name(name, profile)
+        if (layout := langjue_app.CATALOG.get(code)) is None:
+            right.pop(CONF_PRODUCT_TYPE, None)
+        else:
+            right.update({CONF_PRODUCT_TYPE: code, **layout.settings})
 
     def _resolves_to_saved_setup(self, staged: Mapping[str, Any]) -> bool:
         """Return True when a staged setup changes no receiver of the entry.
@@ -4091,6 +4118,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return "standalone_only", {"app": app}
         left = self._pair_staged.get(SIDE_LEFT, staged)
         right = staged if self._migration.side == SIDE_RIGHT else self._staged_right_side(left)
+        if (
+            bed_type == BED_TYPE_LANGJUE
+            and self._switch_back_right is None
+            and right.get(CONF_PRODUCT_TYPE) is None
+        ):
+            return "each_receiver", names
         setups = {SIDE_LEFT: left, SIDE_RIGHT: right}
         addresses = {str(setup.get(CONF_ADDRESS, "")).upper() for setup in setups.values()}
         if self._switch_back_right is None and any(
@@ -4330,10 +4363,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         langjue_settings = (CONF_PRODUCT_TYPE, CONF_HAS_LIGHT, CONF_HAS_MASSAGE)
         if bed_type == BED_TYPE_LANGJUE and variant is None:
             variant = VARIANT_AUTO
-        from_alya = data.get(CONF_PROTOCOL_VARIANT) == LANGJUE_ALYA_VARIANT
         entering_langjue = bed_type == BED_TYPE_LANGJUE and (
             data[CONF_BED_TYPE] != bed_type
-            or (variant == LANGJUE_ALYA_VARIANT) != from_alya
+            or langjue_app.selected_profile(variant) is not langjue_app.selected_profile(
+                data.get(CONF_PROTOCOL_VARIANT)
+            )
         )
         if entering_langjue:
             for key in langjue_settings:
@@ -10720,7 +10754,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         from .beds.langjue import resolve_gatt
 
                         try:
-                            resolve_gatt(client)
+                            resolve_gatt(client, langjue_app.selected_profile(protocol_variant))
                         except ConnectionError:
                             report.langjue_receiver_valid = False
                             return report

@@ -43,10 +43,15 @@ export const MOTOR_ORDER = [
   "feet",
   "lumbar",
   "pillow",
+  "lumbar_upper",
+  "lumbar_lower",
   "neck",
   "tilt",
   "hip",
   "bed_height",
+  "stand",
+  "lift",
+  "rotate",
   "stair",
 ];
 

@@ -471,7 +471,19 @@ from .profiles.easy_rest import advertised_receiver as advertised_easy_rest_rece
 from .profiles.easyctrl import advertised_model as easyctrl_model
 from .profiles.ergobq import product as ergobq_product
 from .profiles.flexirest import accepts_name as accepts_flexirest_name
-from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT
+from .profiles.langjue import (
+    ALYA_LABEL,
+    ALYA_VARIANT,
+    REST_ASSIST,
+    REST_ASSIST_LABEL,
+    REST_ASSIST_VARIANT,
+)
+from .profiles.langjue import (
+    NORDIC_MANUFACTURER_ID as LANGJUE_NORDIC_MANUFACTURER_ID,
+)
+from .profiles.langjue import (
+    model_from_name as langjue_model_from_name,
+)
 from .profiles.luna import AIDI_NAME as LUNA_AIDI_NAME
 from .profiles.luna import CHOICES as LUNA_CHOICES
 from .profiles.luna import Route as LunaRoute
@@ -1163,6 +1175,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     (BED_TYPE_CHEERS_SMART_BED, cheers_smart_bed_app.STORAGE_101): cheers_smart_bed_app.APP_NAME_101,
     **{(BED_TYPE_LUNA, variant): f"智眠Luna ({label})" for variant, label in LUNA_CHOICES.items()},
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
+    (BED_TYPE_LANGJUE, REST_ASSIST_VARIANT): REST_ASSIST_LABEL,
     (BED_TYPE_MINAMOTO, "p1"): "Minamoto Bed (P1 / OKIN)",
     (BED_TYPE_MINAMOTO, "p2"): "Minamoto Bed (P2 / SmartBed)",
     ("ar_connect", "headboard"): "AR Connect headboard",
@@ -2887,6 +2900,23 @@ def _detect_bed_type_with_app_candidates(
         if any(role.service.lower() in advertised_services for role in STARCODE_ABM5_4_TRANSPORTS.values()):
             result.confidence = min(result.confidence, 0.65)
         result.signals.append("name:starcode_abm5_4_app_candidate")
+    if (
+        first.name(BED_TYPE_LANGJUE)
+        and LANGJUE_NORDIC_MANUFACTURER_ID in (service_info.manufacturer_data or {})
+        and not service_info.service_uuids
+        and result.confidence <= 0.7
+        and langjue_model_from_name(service_info.name, REST_ASSIST) is not None
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_LANGJUE, 0.3
+        elif result.bed_type != BED_TYPE_LANGJUE:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_LANGJUE,
+            ]))
+            # The Nordic-only SmartBed fallback shares this name and receiver marker.
+            result.confidence = min(result.confidence, 0.65)
+        result.signals.append("name:rest_assist_app_candidate")
     if "Smartbed" in (service_info.name or ""):
         # App candidate only. Shared names cannot identify the product selector.
         if result.bed_type is None:

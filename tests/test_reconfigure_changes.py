@@ -4,6 +4,7 @@ from contextlib import ExitStack, asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import patch
 
+import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
 from homeassistant.config_entries import SOURCE_RECONFIGURE
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
@@ -15,6 +16,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.button import _paired_entity_unique_id
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
+from custom_components.adjustable_bed.detection import bed_type_choice
 from custom_components.adjustable_bed.fitting_apps import (
     connected_service_uuids,
     fitting_app_choices,
@@ -31,6 +33,7 @@ from custom_components.adjustable_bed.pairing import (
 )
 from custom_components.adjustable_bed.previous_setup import async_previous_setup
 from custom_components.adjustable_bed.profile_migration import MigrationSnapshot
+from custom_components.adjustable_bed.profiles.langjue import HEAD_FOOT, REST_ASSIST_VARIANT
 from tests.test_app_family_flow import CUSTOMATIC
 from tests.test_limoss_family_flow import limoss_client
 from tests.test_sleepys_family_flow import gatt_client
@@ -297,6 +300,52 @@ async def test_a_combined_bed_changes_both_sides_and_checks_each_receiver(
         setup = side_setup(entry.data, side, entry.options)
         assert setup[const.CONF_BED_TYPE] == CLARITY
         assert setup[const.CONF_MOTOR_PULSE_COUNT] == 7
+
+
+@pytest.mark.parametrize(("right_name", "reason"), [
+    ("Smartbed5517000031", "different motors"),
+    (None, "confirm each Bluetooth receiver"),
+])
+@pytest.mark.parametrize("left_layout", ["5515", HEAD_FOOT])
+async def test_rest_assist_pair_never_copies_the_left_catalog_layout(
+    hass, enable_custom_integrations, left_layout, right_name, reason,
+):
+    right = {const.CONF_BLE_DEVICE_NAME: right_name} if right_name else {}
+    entry = combined_bed(hass, "bedgear", right=right)
+    before = dict(entry.data)
+    result = await reconfigure(
+        hass, entry,
+        {const.CONF_BED_TYPE: bed_type_choice(const.BED_TYPE_LANGJUE, REST_ASSIST_VARIANT)},
+        {const.CONF_PRODUCT_TYPE: left_layout},
+    )
+    assert result["step_id"] == "migration_split"
+    assert reason in result["description_placeholders"]["reason"]
+    assert entry.data == before
+
+
+def test_langjue_pair_reconfigure_preserves_the_right_catalog_features():
+    saved = {const.CONF_BED_TYPE: const.BED_TYPE_LANGJUE, const.CONF_PRODUCT_TYPE: "0104"}
+    saved_right = {**saved, const.CONF_PRODUCT_TYPE: "0112", CONF_ADDRESS: RIGHT}
+    flow = AdjustableBedConfigFlow()
+    flow._pair_saved = {"left": saved, "right": saved_right}
+    staged = flow._staged_right_side({**saved, const.CONF_PROTOCOL_VARIANT: REST_ASSIST_VARIANT})
+    assert staged[const.CONF_PROTOCOL_VARIANT] == REST_ASSIST_VARIANT
+    assert staged[const.CONF_PRODUCT_TYPE] == "0112"
+    assert staged[const.CONF_HAS_LIGHT] is True
+    assert staged[const.CONF_HAS_MASSAGE] is True
+
+
+def test_langjue_pair_reconfigure_keeps_the_right_fallback_for_the_same_app():
+    left = {
+        const.CONF_BED_TYPE: const.BED_TYPE_LANGJUE,
+        const.CONF_PRODUCT_TYPE: HEAD_FOOT,
+        const.CONF_HAS_LIGHT: True,
+    }
+    right = {**left, CONF_ADDRESS: RIGHT, const.CONF_HAS_LIGHT: False}
+    flow = AdjustableBedConfigFlow()
+    flow._pair_saved = {"left": left, "right": right}
+    staged = flow._staged_right_side({**left, const.CONF_HAS_MASSAGE: True})
+    assert staged == right
 
 
 async def test_the_review_names_automations_that_use_a_control_for_both_sides(

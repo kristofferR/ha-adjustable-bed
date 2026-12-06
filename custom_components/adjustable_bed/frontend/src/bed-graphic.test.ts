@@ -26,6 +26,13 @@ test("bed graphic maps one upper and one lower feedback axis", () => {
   expect(selectBedGraphicMotors([feet, back])).toEqual({ upper: back, lower: feet });
 });
 
+test("Rotobed stand, lift and rotation never become graphic panels", () => {
+  const stand = motor("stand"), lift = motor("lift"), rotate = motor("rotate");
+  expect(selectBedGraphicMotors([stand, lift, rotate])).toBeUndefined();
+  const back = motor("back"), legs = motor("legs");
+  expect(selectBedGraphicMotors([stand, back, lift, legs, rotate])).toEqual({ upper: back, lower: legs });
+});
+
 test("lumbar is selected as a distinct middle section, not the pillow or head tilt", () => {
   const head = motor("head"), lumbar = motor("lumbar"), feet = motor("feet");
   expect(selectBedGraphicMotors([head, motor("tilt"), lumbar, feet])).toEqual({upper: head, middle: lumbar, lower: feet});

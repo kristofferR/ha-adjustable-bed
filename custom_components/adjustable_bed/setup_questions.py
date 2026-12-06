@@ -2549,6 +2549,73 @@ def _discovered_name_seed(
     return {CONF_BLE_DEVICE_NAME: discovered.name, **data}
 
 
+def _langjue_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    if discovered is None and isinstance(address := data.get(CONF_ADDRESS), str):
+        discovered = bluetooth.async_last_service_info(hass, address, connectable=False)
+    return _discovered_name_seed(hass, data, discovered)
+
+
+def _langjue_setup_profile(profile: langjue_app.Profile, title: str) -> SetupProfile:
+    rest_assist = profile is langjue_app.REST_ASSIST
+    alya = profile is langjue_app.ALYA
+    layouts = {
+        langjue_app.PRESETS_ONLY: "Presets and STOP",
+        langjue_app.HEAD_FOOT: (
+            "Head and foot" if rest_assist else "Two motors, confirmed Head then Foot in the app"
+        ),
+        **{
+            code: f"{code} · " + (f"{row.name} · " if row.name else "") + ", ".join(
+                langjue_app.MOTOR_LABELS[motor] for motor in row.slots if motor is not None
+            )
+            for code, row in langjue_app.CATALOG.items()
+        },
+    }
+    if alya:
+        for key in (langjue_app.PRESETS_ONLY, langjue_app.HEAD_FOOT):
+            layouts[key] = f"Bed confirmed in Alya Smart Bed · {layouts[key]}"
+
+    def derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
+        if (row := langjue_app.CATALOG.get(data.get(CONF_PRODUCT_TYPE))) is not None:
+            return row.settings
+        if rest_assist:
+            return {CONF_MOTOR_COUNT: 2, CONF_HAS_LIGHT: False, CONF_HAS_MASSAGE: False}
+        return {CONF_MOTOR_COUNT: 2} if alya else {}
+
+    def default_layout(data: Mapping[str, Any]) -> Any:
+        return langjue_app.model_from_name(data.get(CONF_BLE_DEVICE_NAME), profile) or (
+            REQUIRED if alya else langjue_app.HEAD_FOOT if rest_assist else langjue_app.PRESETS_ONLY
+        )
+
+    legacy: FieldCondition = {
+        "field": CONF_PRODUCT_TYPE,
+        "operator": ConditionOperator.IN,
+        "value": [langjue_app.PRESETS_ONLY, langjue_app.HEAD_FOOT],
+    }
+    return SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: langjue_app.MOTOR_REFRESH_MS,
+            CONF_HAS_LIGHT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: SET_BY_PROFILE,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, layouts, default_layout, searchable=True),
+            *(() if rest_assist else (
+                Question(CONF_HAS_LIGHT, default=False, when=legacy),
+                Question(CONF_HAS_MASSAGE, default=False, when=legacy),
+            )),
+        ),
+        derive=derive,
+        seed=_langjue_seed,
+        title=lambda _data: title,
+    )
+
+
 def _wellness_retreat_validate(data: Mapping[str, Any]) -> dict[str, str]:
     from .codec.sleep_assistant import wellness_identity
 
@@ -4312,45 +4379,12 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, {"p1": "P1: E6 / ED", "p2": "P2: 05 / A5"}),),
         title=lambda _data: "アシステック / Yamada",
     ),
-    BED_TYPE_LANGJUE: SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: SET_BY_PROFILE,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_DELAY_MS: langjue_app.MOTOR_REFRESH_MS,
-        },
-        questions=(
-            Question(
-                CONF_PRODUCT_TYPE,
-                {
-                    langjue_app.PRESETS_ONLY: "Presets and STOP",
-                    langjue_app.HEAD_FOOT: "Two motors, confirmed Head then Foot in the app",
-                },
-                langjue_app.PRESETS_ONLY,
-            ),
-            Question(CONF_HAS_LIGHT, default=False),
-            Question(CONF_HAS_MASSAGE, default=False),
-        ),
-        title=lambda _data: "Comfort Smart Bed (Langjue)",
+    BED_TYPE_LANGJUE: _langjue_setup_profile(langjue_app.COMFORT, "Comfort Smart Bed (Langjue)"),
+    f"{BED_TYPE_LANGJUE}:{langjue_app.ALYA_VARIANT}": _langjue_setup_profile(
+        langjue_app.ALYA, langjue_app.ALYA_LABEL,
     ),
-    f"{BED_TYPE_LANGJUE}:{langjue_app.ALYA_VARIANT}": SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_DELAY_MS: langjue_app.MOTOR_REFRESH_MS,
-        },
-        questions=(
-            Question(
-                CONF_PRODUCT_TYPE,
-                {
-                    langjue_app.PRESETS_ONLY: "Bed confirmed in Alya Smart Bed, presets and STOP",
-                    langjue_app.HEAD_FOOT: "Bed confirmed in Alya Smart Bed, two motors in Head then Foot order",
-                },
-                REQUIRED,
-            ),
-            Question(CONF_HAS_LIGHT, default=False),
-            Question(CONF_HAS_MASSAGE, default=False),
-        ),
-        title=lambda _data: langjue_app.ALYA_LABEL,
+    f"{BED_TYPE_LANGJUE}:{langjue_app.REST_ASSIST_VARIANT}": _langjue_setup_profile(
+        langjue_app.REST_ASSIST, langjue_app.REST_ASSIST_LABEL,
     ),
     BED_TYPE_JALON_BED: SetupProfile(
         owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_HAS_MASSAGE: True,
