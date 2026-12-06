@@ -21,7 +21,7 @@ from custom_components.adjustable_bed.const import (
     CONF_MOTOR_COUNT,
     CONF_PRODUCT_TYPE,
 )
-from custom_components.adjustable_bed.detection import bed_type_choice, detect_new_bed
+from custom_components.adjustable_bed.detection import bed_type_choice
 from custom_components.adjustable_bed.profiles import langjue as app
 from custom_components.adjustable_bed.state_keys import (
     MASSAGE_ACTIVE,
@@ -133,7 +133,7 @@ def rest_assist_client(count=5, *, alarm="aa00000032080001020441072d00"):
     return client
 
 
-async def test_rest_assist_is_offered_in_discovered_bed_flow(hass):
+async def test_catalog_discovery_suggests_comfort_with_rest_assist_available(hass):
     info = _make_service_info(name="Smartbed5515000031", manufacturer_data={89: b"\x00"})
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
@@ -141,31 +141,30 @@ async def test_rest_assist_is_offered_in_discovered_bed_flow(hass):
     form = await flow.async_step_bluetooth_confirm()
     assert form["step_id"] == "bluetooth_disambiguate"
     choices = options_of(form_fields(form["data_schema"])["bed_type_choice"])
-    assert BED_TYPE_LANGJUE in choices and "smartbed" in choices
+    assert choices[0] == BED_TYPE_LANGJUE and "smartbed" in choices
     form = await flow.async_step_bluetooth_disambiguate({"bed_type_choice": BED_TYPE_LANGJUE})
     assert form["step_id"] == "bluetooth_confirm"
+    assert suggested(form, "bed_type") == BED_TYPE_LANGJUE
     assert bed_type_choice(BED_TYPE_LANGJUE, app.REST_ASSIST_VARIANT) in options_of(
         form_fields(form["data_schema"])["bed_type"],
     )
 
 
-@pytest.mark.parametrize(("profile", "suggestion"), [
-    (app.REST_ASSIST_VARIANT, "5515 · Rondure Rt02 Rotobed · Head, Foot, Stand, Lift, Rotate"),
-    ("auto", app.PRESETS_ONLY), (app.ALYA_VARIANT, None),
-])
-async def test_catalog_setup_defaults_follow_each_apps_name_slice(hass, profile, suggestion):
+@pytest.mark.parametrize("profile", ["auto", app.ALYA_VARIANT, app.REST_ASSIST_VARIANT])
+async def test_catalog_setup_suggests_rotobed_in_every_app(hass, profile):
     info = _make_service_info(name="Smartbed5515000031", manufacturer_data={89: b"\x00"})
-    detection = detect_new_bed(info)
-    assert detection.confidence < 0.7 and BED_TYPE_LANGJUE in (detection.ambiguous_types or ())
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
     flow._discovery_info = info
     flow._async_transport_note = AsyncMock(return_value="")
     form = await start_new_bed(flow, "discovered", bed_type_choice(BED_TYPE_LANGJUE, profile))
     assert form["step_id"] == "profile_questions"
-    assert suggested(form, CONF_PRODUCT_TYPE) == suggestion
-    form = await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: "5515"})
+    picker = form_fields(form["data_schema"])[CONF_PRODUCT_TYPE]
+    selection = suggested(form, CONF_PRODUCT_TYPE)
+    assert picker(selection) == "5515"
+    form = await flow.async_step_profile_questions({CONF_PRODUCT_TYPE: selection})
     assert form["step_id"] == "finish_settings"
+    assert flow._manual_data[CONF_PRODUCT_TYPE] == "5515"
     assert flow._manual_data[CONF_MOTOR_COUNT] == 5
     assert flow._manual_data[CONF_HAS_LIGHT] and flow._manual_data[CONF_HAS_MASSAGE]
 

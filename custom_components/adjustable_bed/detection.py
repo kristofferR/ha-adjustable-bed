@@ -474,7 +474,6 @@ from .profiles.flexirest import accepts_name as accepts_flexirest_name
 from .profiles.langjue import (
     ALYA_LABEL,
     ALYA_VARIANT,
-    REST_ASSIST,
     REST_ASSIST_LABEL,
     REST_ASSIST_VARIANT,
 )
@@ -591,6 +590,7 @@ NORA_CONTROLLER_NORMALIZED_NAMES: frozenset[str] = frozenset({"noracon"})
 # device also advertises a recognizable OKIN/SmartBed name, so a random Nordic
 # gadget (e.g. "ABXM2", #366) is not misidentified as a bed.
 SMARTBED_MANUFACTURER_NAME_HINTS: frozenset[str] = frozenset({"okin", "smartbed"})
+_LANGJUE_CATALOG_CANDIDATE: Final = "name:langjue_catalog_candidate"
 
 # Malouf S755 / DewertOkin CB.24.42.28 bases have been observed advertising only
 # Nordic UART plus OKIN's company ID, without the usual Malouf 01000001 family
@@ -1881,6 +1881,14 @@ def detect_new_bed(service_info: BluetoothServiceInfoBleak) -> DetectionResult:
     if result.bed_type == "smartbed" and "name:shuda_app_candidate" in result.signals:
         # Nordic's shared company ID and service cannot tell these apps apart.
         result.confidence = min(result.confidence, 0.6)
+    if result.bed_type == "smartbed" and _LANGJUE_CATALOG_CANDIDATE in result.signals:
+        # The catalog code can rank the choices for a new setup on this shared name.
+        result.bed_type = BED_TYPE_LANGJUE
+        alternatives = [
+            candidate for candidate in result.ambiguous_types or ()
+            if candidate not in (BED_TYPE_LANGJUE, "smartbed")
+        ]
+        result.ambiguous_types = ["smartbed", *alternatives]
     local_name = getattr(getattr(service_info, "advertisement", None), "local_name", None)
     if relax_motion_matches(local_name, service_info.service_uuids or ()):
         # Apps with different model gates share this service, so a new setup
@@ -2905,7 +2913,7 @@ def _detect_bed_type_with_app_candidates(
         and LANGJUE_NORDIC_MANUFACTURER_ID in (service_info.manufacturer_data or {})
         and not service_info.service_uuids
         and result.confidence <= 0.7
-        and langjue_model_from_name(service_info.name, REST_ASSIST) is not None
+        and langjue_model_from_name(service_info.name) is not None
         and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         if result.bed_type is None:
@@ -2916,7 +2924,7 @@ def _detect_bed_type_with_app_candidates(
             ]))
             # The Nordic-only SmartBed fallback shares this name and receiver marker.
             result.confidence = min(result.confidence, 0.65)
-        result.signals.append("name:rest_assist_app_candidate")
+        result.signals.append(_LANGJUE_CATALOG_CANDIDATE)
     if "Smartbed" in (service_info.name or ""):
         # App candidate only. Shared names cannot identify the product selector.
         if result.bed_type is None:

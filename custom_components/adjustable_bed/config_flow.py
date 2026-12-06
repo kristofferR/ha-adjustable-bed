@@ -4059,9 +4059,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             return
         if code not in langjue_app.CATALOG:
             info = bluetooth.async_last_service_info(self.hass, saved[CONF_ADDRESS], connectable=False)
-            profile = langjue_app.selected_profile(right.get(CONF_PROTOCOL_VARIANT))
             name = info.name if info is not None else saved.get(CONF_BLE_DEVICE_NAME)
-            code = langjue_app.model_from_name(name, profile)
+            code = langjue_app.model_from_name(name)
         if (layout := langjue_app.CATALOG.get(code)) is None:
             right.pop(CONF_PRODUCT_TYPE, None)
         else:

@@ -12,7 +12,7 @@ ALYA_VARIANT: Final = "alya_smart_bed"
 ALYA_LABEL: Final = "Alya Smart Bed app (Affairs)"
 REST_ASSIST_VARIANT: Final = "rest_assist"
 REST_ASSIST_LABEL: Final = "Rest Assist app (Rondure Rotobed)"
-REST_ASSIST_NAME_PREFIX: Final = "Smartbed"
+SMARTBED_NAME_PREFIX: Final = "Smartbed"
 NORDIC_MANUFACTURER_ID: Final = 89
 PRESETS_ONLY: Final = "presets_only"
 HEAD_FOOT: Final = "head_foot"
@@ -55,7 +55,6 @@ class Profile:
     memory_modes: tuple[int, ...]
     massage_start: tuple[tuple[int, MassageSetting, int], ...]
     massage_queries: tuple[tuple[int, Op, bytes], ...]
-    name_code_start: int = 4
     execution: ExecutionCapabilities = STREAM_HOLD
 
 
@@ -141,7 +140,6 @@ REST_ASSIST: Final = Profile(
         (200, Op.READ_MASSAGE_STATE, b""),
         (300, Op.READ_MASSAGE_TIME, b""),
     ),
-    name_code_start=8,
     execution=ExecutionCapabilities(
         hold="stream", concurrent=frozenset(f"motor:{motor}" for motor in MOTOR_LABELS)
     ),
@@ -154,14 +152,15 @@ def selected_profile(variant: str | None) -> Profile:
     return ALYA if variant == ALYA_VARIANT else COMFORT
 
 
-def model_from_name(name: str | None, profile: Profile) -> str | None:
-    """The original Dart substring is indexed by UTF-16 code units."""
+def model_from_name(name: str | None) -> str | None:
+    """Read the shared catalog code at Dart's UTF-16 code units [8, 12)."""
     if not name:
         return None
     name_bytes = name.encode("utf-16-le", errors="surrogatepass")
-    if len(name_bytes) < 24:
+    start, end = 8 * 2, 12 * 2
+    if len(name_bytes) < end:
         return None
-    code = name_bytes[profile.name_code_start * 2:24].decode("utf-16-le", errors="surrogatepass")
+    code = name_bytes[start:end].decode("utf-16-le", errors="surrogatepass")
     return code if code in CATALOG else None
 
 
