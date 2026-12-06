@@ -104,6 +104,12 @@ ACTIONS: Final = {
     "position_2": "Position 2 / TV",
     "lamp": "Toggle bedside lamp",
 }
+# The app shows these on the remote page for its China, Singapore and Korea regions.
+SEQUENCES: Final = {
+    "one_key_sleep": "One-key sleep",
+    "one_key_recovery": "One-key recovery",
+    "little_swallow": "Little swallow pose",
+}
 CONTROLS: Final = {
     "head": "Head movement",
     "feet": "Foot movement",
@@ -112,7 +118,26 @@ CONTROLS: Final = {
     "zero_g": "Zero gravity",
     **ACTIONS,
     "brightness": "Bedside lamp brightness",
+    **SEQUENCES,
 }
+# Each step is (milliseconds after the press, frame name); the Hardware221 steps
+# only on that firmware.
+ONE_KEY_STEPS: Final = ((300, "one_key"), (1300, "zero"), (1500, "zero"))
+ONE_KEY_221: Final = (7, 15)
+LITTLE_SWALLOW: Final = 0x10000
+LITTLE_SWALLOW_STEPS: Final = ((0, "key"), (800, "zero"), (1200, "zero"))
+YOGA_221: Final = (1, 50)
+YOGA_221_MS: Final = 400
+# The massage timer a long press on head or foot massage opens. The all-zone
+# picker also needs a live control-box report, so it is not offered yet.
+MASSAGE_TIMER_ZONES: Final = {"head": "massage_head_up", "feet": "massage_feet_up"}
+MASSAGE_TIMER_MINUTES: Final = range(1, 31)
+# When the timer restarts massage: the timer twice, then the Hardware221 zero.
+MASSAGE_TIMER_RESTART_MS: Final = (900, 1100)
+MASSAGE_TIMER_RESTART_221_MS: Final = 1400
+MASSAGE_TIMER_DIRECT_221_MS: Final = 300
+# How recent a massage report means massage is running: MCU above 2.09, otherwise.
+MASSAGE_REPORT_WINDOW_S: Final = (2.5, 5.5)
 DEFAULT_CONTROLS: Final = ("head", "feet", "flat", "zero_g")
 
 

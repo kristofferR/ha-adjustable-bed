@@ -59,6 +59,12 @@ def commands() -> str:
         ("Read sleep data storage", _ascii(codec.storage_query())),
         ("Read anti-snore head angle", _hex(settings.ANTI_SNORE_ANGLE_QUERY)),
         ("Run bed self-check", _hex(settings.DIAGNOSIS)),
+        ("One-key sleep", _ascii(codec.ergosportive_one_key(sleep=True))),
+        ("One-key recovery", _ascii(codec.ergosportive_one_key(sleep=False))),
+        ("Little swallow pose", _hex(codec.instruction(app.LITTLE_SWALLOW))),
+        ("Hardware221 one-key yoga frame", _hex(codec.ergosportive_yoga(*app.ONE_KEY_221))),
+        ("Hardware221 yoga page frame", _hex(codec.ergosportive_yoga(*app.YOGA_221))),
+        ("Massage timer, 10 minutes", _ascii(codec.ergosportive_massage_timer(10))),
     ]
     return _block(_table(("Action", "Frame"), rows))
 

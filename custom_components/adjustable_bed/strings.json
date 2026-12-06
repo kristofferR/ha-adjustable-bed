@@ -11997,6 +11997,8 @@
         "enabled": {"name": "Store sleep data", "description": "The requested sleep data storage state."},
         "confirmed": {"name": "Confirm calibration", "description": "Confirm before replacing the bed's calibration."},
         "minutes": {"name": "Flat timer", "description": "Choose 20, 40, 60, 80, 100, 120 or 240 minutes. Zero cancels."},
+        "massage_zone": {"name": "Massage zone", "description": "The zone whose massage timer to set, as a long press on its massage button does."},
+        "massage_minutes": {"name": "Massage minutes", "description": "The massage timer, from 1 to 30 minutes."},
         "storage_side": {"name": "Storage side", "description": "Which side of the receiver stores data. Leave unset for both or a single bed."},
         "bed_layout": {"name": "Bed layout", "description": "The receiver's single or double bed setting for head angle calibration."},
         "level": {"name": "Sensitivity", "description": "Choose the anti-snore sensitivity or turn it off."},
@@ -21451,7 +21453,8 @@
         "calibrate_magnitude": "Set sensor magnitude",
         "calibrate_leave_bed": "Set leave-bed calibration",
         "storage": "Set sleep data storage",
-        "timed_flat": "Set Flat timer"
+        "timed_flat": "Set Flat timer",
+        "massage_timer": "Set a massage zone's timer"
       }
     },
     "ergosportive_bed_layout": {
@@ -21459,6 +21462,12 @@
     },
     "ergosportive_anti_snore_level": {
       "options": {"off": "Off", "low": "Low", "medium": "Medium", "high": "High"}
+    },
+    "ergosportive_massage_zone": {
+      "options": {
+        "head": "Head",
+        "feet": "Foot"
+      }
     },
     "ergosportive_flat_delay": {
       "options": {

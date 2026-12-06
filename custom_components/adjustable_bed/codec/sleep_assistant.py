@@ -423,13 +423,30 @@ def scalar_fields(data: str) -> dict[str, object]:
     return {}
 
 
-def ergosportive_secondary_release() -> bytes:
-    """A100 Hardware221: signed sums, terminator assigned after both checksums."""
+def ergosportive_yoga(mode: int, value: int) -> bytes:
+    """A100 Hardware221 yoga frame: signed sums, terminator assigned after both checksums."""
     frame = bytearray.fromhex("aa07000c000405010000000000000000")
-    frame[13] = (448 - sum(signed(value) for value in frame)) & 255
-    frame[14] = (425 - sum(signed(value) for value in frame)) & 255
+    frame[8], frame[9] = value, mode
+    frame[13] = (448 - sum(signed(byte) for byte in frame)) & 255
+    frame[14] = (425 - sum(signed(byte) for byte in frame)) & 255
     frame[15] = 0x55
     return bytes(frame)
+
+
+def ergosportive_secondary_release() -> bytes:
+    """A100 Hardware221: the zero yoga frame after a release."""
+    return ergosportive_yoga(0, 0)
+
+
+def ergosportive_one_key(*, sleep: bool) -> bytes:
+    """A100 one-key Sleep or Recovery, as ASCII hex."""
+    return ascii_frame("64050000400001" if sleep else "64050000004001")
+
+
+def ergosportive_massage_timer(minutes: int) -> bytes:
+    """A100 massage timer, as ASCII hex between ``AA`` and ``55``: seconds, low byte first."""
+    seconds = (minutes * 60).to_bytes(2, "little").hex()
+    return b"AA" + ascii_frame(f"07000F000A00000000000010{seconds}0000") + b"55"
 
 
 @dataclass(slots=True)
