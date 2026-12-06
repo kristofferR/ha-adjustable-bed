@@ -22,11 +22,17 @@ from ...const import (
     CONF_LP_LEGACY_WRITE_UUID,
 )
 from ...controller_state import StateKey
+from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.richmat import LP_LEGACY, RichmatProfile
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..catalog_buttons import catalog_button
-from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec, MotorCommandCallable
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerHoldSpec,
+    ControllerStateSensorSpec,
+    MotorCommandCallable,
+)
 from .lp_legacy_profiles import LpLegacyAction, LpLegacyControl, get_lp_legacy_profile
 
 if TYPE_CHECKING:
@@ -35,6 +41,9 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 TICK_S = 0.1
+TICK_MS = 100
+# The longest bounded hold_control, as for the other app catalogs.
+MAX_HOLD_MS = 60_000
 LONG_PRESS_TICKS = 31
 NOTIFICATION_EFFECTS = {
     codec.frame(codec.BED, 0x09, 0x01, 0x00): "app_status_5",
@@ -124,14 +133,49 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
                 label = f"{label} ({control.key})"
             for gesture in self._gestures(control):
                 suffix = " (long press)" if gesture == "long_press" else ""
+                key = self._button_key(control, gesture)
                 specs.append(
                     catalog_button(
-                        f"lp_legacy_{self._layout.code.lower()}_{self._mode}_{control.key}_{gesture}",
+                        key,
                         f"{label}{suffix}",
                         _button_callback(control.key, gesture),
+                        # The app refreshes a state-1 press every tick while held.
+                        hold=ControllerHoldSpec(key) if control.press.state == 1 else None,
                     )
                 )
         return tuple(spec for spec in specs if spec is not None)
+
+    def _button_key(self, control: LpLegacyControl, gesture: str) -> str:
+        return f"lp_legacy_{self._layout.code.lower()}_{self._mode}_{control.key}_{gesture}"
+
+    def _held_controls(self) -> dict[str, LpLegacyControl]:
+        return {
+            self._button_key(control, "press"): control
+            for control in self._layout.controls
+            if control.press.state == 1 and "press" in self._gestures(control)
+        }
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return tuple(self._held_controls())
+
+    @property
+    def execution(self) -> ExecutionCapabilities:
+        controls = frozenset(self._held_controls())
+        return (
+            ExecutionCapabilities(hold="stream", hold_controls=controls)
+            if controls
+            else NO_EXECUTION_CAPABILITIES
+        )
+
+    def validate_hold_control(self, control: str, duration_ms: int) -> None:
+        if control not in self._held_controls() or not 1 <= duration_ms <= MAX_HOLD_MS:
+            raise ValueError("Choose a control this bed offers and a duration of up to 60 seconds")
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        """Hold a state-1 control: refresh it every tick, then send its release."""
+        self.validate_hold_control(control, duration_ms)
+        await self.execute_control(self._held_controls()[control].key, hold_ms=duration_ms)
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -190,8 +234,14 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
             return True
         return False
 
-    async def execute_control(self, control_id: str, gesture: str = "press") -> None:
-        """Run one exact app gesture; callers must hold the coordinator command lock."""
+    async def execute_control(
+        self, control_id: str, gesture: str = "press", *, hold_ms: int | None = None
+    ) -> None:
+        """Run one exact app gesture; callers must hold the coordinator command lock.
+
+        ``hold_ms`` holds a state-1 press for that long; a renewable hold lease
+        keeps it until the lease ends. Either way its release follows.
+        """
         control = next((item for item in self._layout.controls if item.key == control_id), None)
         if control is None or gesture not in self._gestures(control):
             raise ValueError("This bed model does not offer that control")
@@ -206,7 +256,10 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
         completed = False
         try:
             if control.press.state == 1:
-                for _ in range(self._coordinator.motor_pulse_count):
+                refreshes = self.leased_hold_refreshes(TICK_MS) or (
+                    -(-hold_ms // TICK_MS) if hold_ms else self._coordinator.motor_pulse_count
+                )
+                for _ in range(refreshes):
                     if cancel.is_set():
                         return
                     started_at = monotonic()

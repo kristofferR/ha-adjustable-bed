@@ -292,3 +292,27 @@ async def test_empty_token_keeps_mode_specific_write_behavior(coordinator, mode)
     expected = [bytes.fromhex("6e0100006f")] if mode == "framed" else []
     expected.append(control.release.framed if mode == "framed" else control.release.legacy)
     assert written(coordinator) == expected
+
+
+async def test_a_state_one_control_is_held_until_released(coordinator):
+    """The app refreshes a state-1 press every 100 ms while held, then releases it."""
+    code, control = find_control(1, 2)
+    controller = make_controller(coordinator, code)
+    key = next(k for k, c in controller._held_controls().items() if c.key == control.key)
+    spec = next(s for s in controller.controller_button_specs if s.key == key)
+    assert spec.hold is not None and spec.hold.control == key
+    assert controller.execution.hold == "stream" and key in (controller.execution.hold_controls or ())
+    with patch.object(controller, "_wait_ticks", new=AsyncMock(return_value=True)):
+        await controller.hold_control(key, 450)
+    assert written(coordinator) == [control.press.legacy] * 5 + [control.release.legacy]
+    with pytest.raises(ValueError):
+        controller.validate_hold_control(key, 60_001)
+
+
+async def test_long_press_controls_are_not_held(coordinator):
+    code, control = find_control(3, 4)
+    controller = make_controller(coordinator, code)
+    held = controller._held_controls().values()
+    assert control.key not in {c.key for c in held}
+    keys = {s.key for s in controller.controller_button_specs if s.hold is not None}
+    assert not any(control.key in key for key in keys)

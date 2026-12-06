@@ -49728,6 +49728,12 @@
 "commands": {
 "connect": {"status":"no_writes"},
 "stop_all": {"status":"no_writes"},
+"hold_lp_legacy_6brm_legacy_btn1_press": {"status":"ok","writes":[[0,"11111111",true,"34",10,100],[1000,"11111111",true,"6e",1,0]]},
+"hold_lp_legacy_6brm_legacy_btn2_press": {"status":"ok","writes":[[0,"11111111",true,"37",10,100],[1000,"11111111",true,"6e",1,0]]},
+"hold_lp_legacy_6brm_legacy_btn3_press": {"status":"ok","writes":[[0,"11111111",true,"36",10,100],[1000,"11111111",true,"6e",1,0]]},
+"hold_lp_legacy_6brm_legacy_btn4_press": {"status":"ok","writes":[[0,"11111111",true,"41",10,100],[1000,"11111111",true,"6e",1,0]]},
+"hold_lp_legacy_6brm_legacy_btn5_press": {"status":"ok","writes":[[0,"11111111",true,"38",10,100],[1000,"11111111",true,"6e",1,0]]},
+"hold_lp_legacy_6brm_legacy_btn6_press": {"status":"ok","writes":[[0,"11111111",true,"39",10,100],[1000,"11111111",true,"6e",1,0]]},
 "button:lp_legacy_6brm_legacy_btn1_press": {"status":"ok","writes":[[0,"11111111",true,"34",10,100],[1000,"11111111",true,"6e",1,0]]},
 "button:lp_legacy_6brm_legacy_btn2_press": {"status":"ok","writes":[[0,"11111111",true,"37",10,100],[1000,"11111111",true,"6e",1,0]]},
 "button:lp_legacy_6brm_legacy_btn3_press": {"status":"ok","writes":[[0,"11111111",true,"36",10,100],[1000,"11111111",true,"6e",1,0]]},
