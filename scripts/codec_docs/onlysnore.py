@@ -84,9 +84,12 @@ def parameters() -> str:
             (
                 ("Models", ", ".join(app.MODELS)),
                 (
-                    "Alarm UI index → wire action",
+                    "Alarm wake action → wire action",
                     ", ".join(
-                        f"{index} → {value:02X}" for index, value in enumerate(codec.ACTION_CODES)
+                        f"`{action}` → {value:02X}"
+                        for action, value in zip(
+                            app.ALARM_WAKE_ACTIONS, codec.ACTION_CODES, strict=True
+                        )
                     ),
                 ),
                 ("Alarm slots", "1 by default; configuration byte 8 equal to 3 selects 3"),
