@@ -9,7 +9,7 @@ payload, with no length or checksum:
   STOP, ``81`` flat, ``40`` and ``80`` save and recall the box's memory, and
   ``FF`` asks for a position report;
 - ``10 04`` + four position bytes goes to a position, as a report carries it;
-- ``12 head foot wave 00 00`` sets the massage levels, with no timer;
+- ``12 head foot wave`` + two timer bytes sets the massage levels; ``00 00`` is no timer;
 - ``13 02 level`` + three bytes sets light output 2;
 - ``14 level`` + four bytes sets the fan;
 - ``1E`` + four PIN digits, one per byte, unlocks the box.
@@ -95,9 +95,11 @@ def head_foot(position: bytes) -> tuple[int, int]:
     return int.from_bytes(position[:2], "little"), int.from_bytes(position[2:4], "little")
 
 
-def massage(head: int, foot: int, wave: int) -> bytes:
-    """Massage levels; 0 turns that part off."""
-    return bytes((MASSAGE, head, foot, wave, 0, 0))
+def massage(head: int, foot: int, wave: int, timer: bytes = bytes(2)) -> bytes:
+    """Massage levels, 0 turning that part off, then two timer bytes (none by default)."""
+    if len(timer) != 2:
+        raise ValueError("A JMC400 massage timer is two bytes")
+    return bytes((MASSAGE, head, foot, wave)) + timer
 
 
 def light(level: int, tail: bytes) -> bytes:

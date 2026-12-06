@@ -1464,3 +1464,148 @@ async def test_support_bundle_never_contains_the_pin(
     dumped = json.dumps(report)
     assert pin_frame.hex() not in dumped
     assert re.search(r"(?<!\d)8264(?!\d)", dumped) is None
+
+
+# Jensen 2.0.37 getComfortMode, TV020-TV067: the frames and the delay before each.
+COMFORT_FRAMES = [
+    "108100000000", "12000000000a", "100475eeea60", "100475ee740e", "130204000a02", "12010000000a",
+    "130200000a02", "12010100000a", "1201010a000a", "12010105000a", "12010105000a", "12020205000a",
+    "12030305000a", "12040405000a", "12050505000a", "100476f7740e", "100476f70100", "12050505000a",
+    "12060505000a", "12070505000a", "12080505000a", "12090505000a", "120a0505000a", "12090505000a",
+    "12080505000a", "12070505000a", "12060505000a", "12050505000a", "12050505000a", "12050605000a",
+    "12050705000a", "12050805000a", "12050905000a", "12050a05000a", "12050905000a", "12050805000a",
+    "12050705000a", "12050505000a", "12050501000a", "12050505000a", "100401000100", "12050500000a",
+    "12020200000a", "10040100ea60", "130206000a02", "12000000000a", "130200000a02", "108100000000",
+]
+COMFORT_DELAYS = [
+    0, 100, 3000, 10000, 10000, 1000, 10000, 10000, 12000, 400, 400, 400, 400, 5000, 100,
+    14900, 400, 400, 400, 400, 400, 5000, 400, 400, 400, 400, 500, 400, 400, 400, 400, 500,
+    5000, 400, 400, 400, 5000, 5000, 60000, 35000, 10000, 10000, 14000, 6000, 5000, 100,
+    100, 100,
+]
+
+
+def record_pauses(controller: JensenController, *, cancel_after: int | None = None) -> list[int]:
+    """Replace the sequence pause; optionally request a new command after N pauses."""
+    pauses: list[int] = []
+
+    async def pause(delay_ms: int) -> None:
+        pauses.append(delay_ms)
+        if cancel_after is not None and len(pauses) >= cancel_after:
+            raise asyncio.CancelledError
+
+    controller._sequence_pause = pause
+    return pauses
+
+
+class TestJensenComfortProgram:
+    """Box type 2 lists the app's Comfort favourite."""
+
+    @pytest.mark.parametrize("box_type", [None, 0, 1, 2, 3, 4, 5])
+    def test_comfort_button_only_on_box_type_2(self, box_type):
+        controller = make_controller()
+        controller._box_type = box_type
+        keys = [spec.key for spec in controller.controller_button_specs]
+        assert keys == (["jensen_comfort_program"] if box_type == 2 else [])
+
+    async def test_box_type_2_runs_the_app_sequence(self):
+        controller = make_controller()
+        controller._coordinator.disable_angle_sensing = True
+        controller._box_type = 2
+        pauses = record_pauses(controller)
+        spec = controller.controller_button_specs[0]
+        assert spec.name == "Comfort program"
+        await spec.press_fn(controller)
+        assert [frame.hex() for frame in written(controller)] == COMFORT_FRAMES
+        assert pauses == [delay for delay in COMFORT_DELAYS if delay]
+        assert sum(COMFORT_DELAYS) == 245400
+        # The last frames switch the light and massage off before going flat.
+        state = published(*controller._coordinator.handle_controller_state_updates.call_args_list[-1].args)
+        assert state == {"light_level": 0, "under_bed_lights_on": False}
+        assert controller._massage_levels == {"head": 0, "foot": 0, "wave": 0}
+
+    async def test_comfort_shows_the_massage_it_sends(self):
+        controller = make_controller()
+        controller._box_type = 2
+        record_pauses(controller, cancel_after=9)
+        with pytest.raises(asyncio.CancelledError):
+            await controller.run_comfort_program()
+        # Nine frames went out; the ninth is massage head 1, foot 1, wave 10.
+        assert written(controller)[8].hex() == "1201010a000a"
+        assert controller._massage_levels == {"head": 1, "foot": 1, "wave": 10}
+
+    async def test_interrupted_comfort_sends_stop(self):
+        controller = make_controller()
+        controller._box_type = 2
+        record_pauses(controller, cancel_after=3)
+        with pytest.raises(asyncio.CancelledError):
+            await controller.run_comfort_program()
+        assert [frame.hex() for frame in written(controller)] == [
+            *COMFORT_FRAMES[:3], jmc.command(jmc.STOP).hex(),
+        ]
+
+
+class TestJensenFavouriteLevels:
+    """App-stored favourites replay the massage, fan and light levels saved with them."""
+
+    async def _save(self, hass, *, massage=(5, 5, 0), fan=3, light=4, features=0x57):
+        controller = make_controller(hass)
+        controller._coordinator.disable_angle_sensing = True
+        controller._coordinator.client.is_connected = True
+        controller._box_type = 1
+        controller._features = JensenFeatureFlags(features)
+        controller._massage_levels = dict(zip(("head", "foot", "wave"), massage, strict=True))
+        controller._fan_level, controller._light_level = fan, light
+        task = asyncio.create_task(controller.program_memory(2))
+        await asyncio.sleep(0)
+        controller._handle_notification(MagicMock(), report(0xFF, 30771, 30000))
+        await task
+        reloaded = make_controller(hass)
+        reloaded._coordinator.disable_angle_sensing = True
+        reloaded._box_type = 1
+        reloaded._features = JensenFeatureFlags(features)
+        await reloaded.async_discover_capabilities()
+        return reloaded
+
+    async def test_favourite_replays_changed_levels_before_the_position(self, hass: HomeAssistant):
+        controller = await self._save(hass)
+        pauses = record_pauses(controller)
+        await controller.preset_memory(2)
+        assert [frame.hex() for frame in written(controller)] == [
+            "120505000000", "140300000050", "130204000000", "100433783075",
+        ]
+        assert pauses == [800, 800, 800]
+        assert controller._fan_level == 3 and controller._light_level == 4
+
+    async def test_unchanged_levels_send_only_the_position(self, hass: HomeAssistant):
+        controller = await self._save(hass, massage=(0, 0, 0), fan=0, light=0)
+        pauses = record_pauses(controller)
+        await controller.preset_memory(2)
+        assert written(controller) == [bytes.fromhex("100433783075")]
+        assert pauses == []
+
+    async def test_replayed_light_off_uses_the_fixed_frame(self, hass: HomeAssistant):
+        controller = await self._save(hass, massage=(0, 0, 0), fan=0, light=0)
+        controller._light_level = 4
+        record_pauses(controller)
+        await controller.preset_memory(2)
+        assert [frame.hex() for frame in written(controller)] == ["130200000032", "100433783075"]
+
+    async def test_levels_of_absent_features_are_not_saved(self, hass: HomeAssistant):
+        controller = await self._save(hass, features=0x01)
+        assert controller._memory_accessories[2].fan is None
+        assert controller._memory_accessories[2].light is None
+        controller._fan_level, controller._light_level = 7, 7
+        record_pauses(controller)
+        await controller.preset_memory(2)
+        assert [frame.hex() for frame in written(controller)] == ["120505000000", "100433783075"]
+
+    async def test_position_only_slots_still_recall(self, hass: HomeAssistant):
+        controller = make_controller(hass)
+        controller._coordinator.disable_angle_sensing = True
+        controller._box_type = 1
+        await controller._memory_store().async_save({"1": [30771, 30000]})
+        await controller.async_discover_capabilities()
+        controller._massage_levels = {"head": 5, "foot": 5, "wave": 5}
+        await controller.preset_memory(1)
+        assert written(controller) == [bytes.fromhex("100433783075")]

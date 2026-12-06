@@ -1953,6 +1953,9 @@
  "button:jalon_query_massage": {
   "card_section": "utility"
  },
+ "button:jensen_comfort_program": {
+  "card_section": "presets"
+ },
  "button:jobs_massage_on": {
   "card_section": "massage"
  },

@@ -5,7 +5,7 @@ the 2.0.29 audit's PIN, config, motion and preset frames, the 2.0.37 light-off
 vector TV078, and the go-to and massage frames of the #631 JMC400 capture. It
 adds the frames the wire snapshot records for the ``jensen`` bed type: every
 light and fan level, the massage sweeps, and the position query the integration
-sends.
+sends, and the 2.0.37 Comfort favourite's frames.
 
 ``svane_remote`` holds the JMC400 and lamp frames of the accepted Svane Remote
 1.8 vectors (``tests/test_svane_artifact_vectors.py``), and the lamp
@@ -45,6 +45,13 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
         # Fan levels 0-10.
         " 140000000050 140100000050 140200000050 140300000050 140400000050 140500000050"
         " 140600000050 140700000050 140800000050 140900000050 140a00000050"
+        # The 2.0.37 Comfort favourite on box type 2 (TV020-TV067).
+        " 100401000100 10040100ea60 100475ee740e 100475eeea60 100476f70100 100476f7740e"
+        " 12000000000a 12010000000a 12010100000a 12010105000a 1201010a000a 12020200000a"
+        " 12020205000a 12030305000a 12040405000a 12050500000a 12050501000a 12050505000a"
+        " 12050605000a 12050705000a 12050805000a 12050905000a 12050a05000a 12060505000a"
+        " 12070505000a 12080505000a 12090505000a 120a0505000a 130200000a02 130204000a02"
+        " 130206000a02"
     ),
     "svane_remote": _frames(
         # STOP, then head and feet up and down, alone and together.

@@ -15,7 +15,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
 from enum import IntFlag
 from typing import TYPE_CHECKING, Any
 
@@ -24,6 +25,7 @@ from bleak.exc import BleakError
 from homeassistant.helpers.storage import Store
 
 from ...app_state_store import jensen_memory_store_key
+from ...card import CARD_PRESETS
 from ...codec import jmc
 from ...const import CONF_JENSEN_PIN
 from ...execution import ExecutionCapabilities
@@ -35,10 +37,15 @@ from ...state_keys import (
     massage_active,
     massage_intensity,
 )
-from ..base import BedController
+from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
-from ..entity_specs import POSITION_UNIT_PERCENT, PositionNumberSpec, build_position_number_spec
+from ..entity_specs import (
+    POSITION_UNIT_PERCENT,
+    ControllerButtonSpec,
+    PositionNumberSpec,
+    build_position_number_spec,
+)
 from ..lifecycle import CapabilitySnapshotPolicy
 
 if TYPE_CHECKING:
@@ -73,6 +80,10 @@ _IDLE_MOTION_STATES = frozenset({0x00, 0xFF})
 _DEVICE_MEMORY_BOX_TYPE = 4
 _APP_MEMORY_SLOT_COUNT = 4
 _MEMORY_STORE_VERSION = 1
+# Only this box type lists the app's Comfort favourite.
+_COMFORT_BOX_TYPE = 2
+# The app waits this long between the writes of a sequence with no own delay.
+_APP_SEQUENCE_STEP_MS = 800
 
 _LEVEL_MAX = 10
 
@@ -99,6 +110,42 @@ class JensenFeatureFlags(IntFlag):
 
 _LIGHT_FLAGS = JensenFeatureFlags.LIGHT | JensenFeatureFlags.LIGHT_UNDERBED
 _MASSAGE_FLAGS = JensenFeatureFlags.MASSAGE_HEAD | JensenFeatureFlags.MASSAGE_FOOT
+
+
+@dataclass(frozen=True, slots=True)
+class _Accessories:
+    """What the integration had sent when an app-stored favourite was saved.
+
+    The app keeps the same snapshot with each favourite and replays the levels
+    that differ before going to its position. ``None`` is a feature the bed
+    lacked when the favourite was saved.
+    """
+
+    massage: tuple[int, int, int] | None
+    light: int | None
+    fan: int | None
+
+    def stored(self) -> dict[str, Any]:
+        return {
+            "massage": list(self.massage) if self.massage is not None else None,
+            "light": self.light,
+            "fan": self.fan,
+        }
+
+    @classmethod
+    def load(cls, value: object) -> _Accessories:
+        if not isinstance(value, dict):
+            raise TypeError("Jensen favourite accessories are a mapping")
+        massage, light, fan = value.get("massage"), value.get("light"), value.get("fan")
+        levels: tuple[int, int, int] | None = None
+        if massage is not None:
+            head, foot, wave = (int(level) for level in massage)
+            levels = (head, foot, wave)
+        return cls(
+            levels,
+            int(light) if light is not None else None,
+            int(fan) if fan is not None else None,
+        )
 
 
 def _raw_to_percentage(raw: int, flat: int, full: int) -> float:
@@ -145,6 +192,8 @@ class JensenController(BedController):
         self._raw_positions: tuple[int, int] | None = None
         self._motion_state: int | None = None
         self._memory_slots: dict[int, tuple[int, int]] = {}
+        # Levels saved with each app-stored favourite; legacy slots have none.
+        self._memory_accessories: dict[int, _Accessories] = {}
         # The bed does not report massage, light or fan state, so these track
         # what this integration last sent.
         self._massage_levels: dict[str, int] = {"head": 0, "foot": 0, "wave": 0}
@@ -364,13 +413,21 @@ class JensenController(BedController):
         """Load the app-stored memory positions saved for this bed."""
         stored = await self._memory_store().async_load()
         self._memory_slots = {}
+        self._memory_accessories = {}
         for slot, values in (stored if isinstance(stored, dict) else {}).items():
             try:
                 self._memory_slots[int(slot)] = (int(values[0]), int(values[1]))
             except (IndexError, TypeError, ValueError):
                 _LOGGER.warning("Ignoring unreadable Jensen memory slot %r: %r", slot, values)
+                continue
+            # A third entry holds the saved accessory levels; older slots have none.
+            if len(values) > 2:
+                try:
+                    self._memory_accessories[int(slot)] = _Accessories.load(values[2])
+                except (IndexError, TypeError, ValueError):
+                    _LOGGER.warning("Ignoring unreadable Jensen favourite levels %r", values[2])
 
-    def _memory_store(self) -> Store[dict[str, list[int]]]:
+    def _memory_store(self) -> Store[dict[str, list[Any]]]:
         # One file per bed, so the two sides of a pair never overwrite each other.
         return Store(
             self._coordinator.hass,
@@ -379,9 +436,13 @@ class JensenController(BedController):
         )
 
     async def _save_memory_slots(self) -> None:
-        await self._memory_store().async_save(
-            {str(slot): list(values) for slot, values in self._memory_slots.items()}
-        )
+        await self._memory_store().async_save({
+            str(slot): [
+                *values,
+                *((accessories.stored(),) if (accessories := self._memory_accessories.get(slot)) else ()),
+            ]
+            for slot, values in self._memory_slots.items()
+        })
 
     def _use_stored_config(self, fallback: JensenFeatureFlags) -> None:
         """Keep the last reported config when this connection's report is missing."""
@@ -805,7 +866,93 @@ class JensenController(BedController):
         positions = self._memory_slots.get(memory_num)
         if positions is None:
             raise ValueError(f"Jensen memory slot {memory_num} has not been saved yet")
+        # As the app does, first replay each saved level that differs from what
+        # was last sent, one write every 800 ms, then go to the position.
+        for step in self._accessory_replay(self._memory_accessories.get(memory_num)):
+            await step()
+            await self._sequence_pause(_APP_SEQUENCE_STEP_MS)
         await self._run_monitored(jmc.goto(jmc.position(*positions)))
+
+    def _accessory_replay(
+        self, saved: _Accessories | None
+    ) -> list[Callable[[], Awaitable[None]]]:
+        steps: list[Callable[[], Awaitable[None]]] = []
+        if saved is None:
+            return steps
+        current = self._massage_levels
+        if (
+            saved.massage is not None
+            and self.has_massage
+            and saved.massage != (current["head"], current["foot"], current["wave"])
+        ):
+            head, foot, wave = saved.massage
+            steps.append(lambda: self._send_massage(head=head, foot=foot, wave=wave))
+        if saved.fan is not None and self.has_fan and saved.fan != self._fan_level:
+            fan = saved.fan
+            steps.append(lambda: self.set_fan_level(fan))
+        if saved.light is not None and self.supports_lights and saved.light != self._light_level:
+            light = saved.light
+            steps.append(lambda: self.set_light_level(light))
+        return steps
+
+    async def _sequence_pause(self, delay_ms: int) -> None:
+        """Wait between a sequence's writes; a new command ends the sequence."""
+        try:
+            await asyncio.wait_for(self._coordinator.cancel_command.wait(), delay_ms / 1000)
+        except TimeoutError:
+            return
+        raise asyncio.CancelledError
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if self._box_type != _COMFORT_BOX_TYPE or not self.profile.comfort:
+            return ()
+        return (
+            ControllerButtonSpec(
+                "jensen_comfort_program",
+                "Comfort program",
+                lambda c: require_controller(c, JensenController).run_comfort_program(),
+                icon="mdi:sofa-single-outline",
+                translation_key="jensen_comfort_program",
+                card=CARD_PRESETS,
+                invalidates_position=True,
+            ),
+        )
+
+    async def run_comfort_program(self) -> None:
+        """Run the app's box type 2 Comfort favourite and follow its final flat.
+
+        The app writes its frames on a fixed schedule and ends them when another
+        command starts. Its moves are autonomous, so an interrupted program sends
+        STOP as every other interrupted move does.
+        """
+        try:
+            for delay_ms, frame in self.profile.comfort:
+                if delay_ms:
+                    await self._sequence_pause(delay_ms)
+                if self._coordinator.cancel_command.is_set():
+                    raise asyncio.CancelledError
+                await self.write_command(frame)
+                self._publish_program_frame(frame)
+            await self._monitor_movement()
+        except BaseException:
+            try:
+                await settled(self._send_stop())
+            except (BleakError, ConnectionError):
+                _LOGGER.debug("Failed to send Jensen STOP after an interrupted program")
+            raise
+
+    def _publish_program_frame(self, frame: bytes) -> None:
+        """Show the massage and light levels a program frame sent."""
+        if frame[0] == jmc.MASSAGE:
+            self._massage_levels = dict(zip(("head", "foot", "wave"), frame[1:4], strict=True))
+            self._publish_massage()
+        elif frame[0] == jmc.LIGHT:
+            level = frame[2]
+            self._light_level = level
+            if level:
+                self._last_light_level = level
+            self.forward_controller_state_updates(LIGHT_LEVEL(level), UNDER_BED_LIGHTS_ON(level > 0))
 
     async def program_memory(self, memory_num: int) -> None:
         """Save the current position to a device slot or an app-stored slot."""
@@ -819,6 +966,12 @@ class JensenController(BedController):
         await self.read_positions()
         assert self._raw_positions is not None  # set by the report read_positions waited for
         self._memory_slots[memory_num] = self._raw_positions
+        levels = self._massage_levels
+        self._memory_accessories[memory_num] = _Accessories(
+            (levels["head"], levels["foot"], levels["wave"]) if self.has_massage else None,
+            self._light_level if self.supports_lights else None,
+            self._fan_level if self.has_fan else None,
+        )
         await self._save_memory_slots()
         _LOGGER.info(
             "Saved Jensen memory slot %d: head_raw=%d foot_raw=%d",

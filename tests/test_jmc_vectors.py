@@ -16,6 +16,7 @@ from tests.jmc_vectors import FROZEN_FRAMES, FROZEN_REPORTS
 from tests.test_controller_contract import _create_controller_for_bed_type
 
 ROOT = Path(__file__).parents[1]
+COMFORT_LIGHT = bytes((0x00, 0x0A, 0x02))
 assert JENSEN.fan is not None
 JENSEN_FAN: bytes = JENSEN.fan
 
@@ -32,10 +33,12 @@ def _rebuild(frame: bytes, profile: JmcProfile) -> bytes:
     if opcode == jmc.MOTION:
         return jmc.command(rest[0])
     if opcode == jmc.MASSAGE:
-        return jmc.massage(*rest[:3])
+        return jmc.massage(*rest[:3], timer=rest[3:5])
     if opcode == jmc.LIGHT:
+        # A level frame, the fixed off frame, or the Comfort favourite's own light frame.
         off = rest[1] == 0 and rest[2:] == profile.light_off
-        return jmc.light(rest[1], profile.light_off if off else profile.light_on)
+        tail = profile.light_off if off else rest[2:] if rest[2:] == COMFORT_LIGHT else profile.light_on
+        return jmc.light(rest[1], tail)
     if opcode == jmc.FAN and profile.fan is not None:
         return jmc.fan(rest[0], profile.fan)
     raise AssertionError(f"{profile.key} froze an unknown frame {frame.hex()}")
@@ -71,6 +74,7 @@ def _fixed_frames(key: str) -> set[bytes]:
             # Levels clamp to 0-10, so every light and fan frame is fixed.
             *(jmc.light(level, profile.light_on) for level in range(1, 11)),
             *(jmc.fan(level, JENSEN_FAN) for level in range(11)),
+            *(frame for _delay, frame in profile.comfort),
         }
     else:
         # The Read and TV slots before a save.
@@ -135,6 +139,9 @@ def test_the_snapshot_routes_send_only_frozen_frames(bed_type: str, key: str, la
         (jmc.light(0, JENSEN.light_off), "130200000032"),
         (jmc.fan(4, JENSEN_FAN), "140400000050"),
         (jmc.fan(0, JENSEN_FAN), "140000000050"),
+        # 2.0.37 Comfort favourite frames TV028 and TV024: a massage timer and its light bytes.
+        (jmc.massage(1, 1, 10, timer=bytes((0x00, 0x0A))), "1201010a000a"),
+        (jmc.light(4, COMFORT_LIGHT), "130204000a02"),
         (jmc.goto(bytes.fromhex("81388113")), "100481388113"),
         (jmc.light(90, SVANE_REMOTE.light_on), "13025a010064"),
         (jmc.light(0, SVANE_REMOTE.light_off), "130200000000"),
