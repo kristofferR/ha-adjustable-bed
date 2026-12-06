@@ -61,6 +61,7 @@ import {
   type SavedPosition,
   allTracking,
   bedEstimates,
+  canMatch,
   canRecall,
   estimateAlert,
   estimateChip,
@@ -103,6 +104,7 @@ interface EstimateContext {
   paired: boolean;
   sides: EstimateSide[];
   savedPositions?: string; // sensor.* saved_positions of the whole bed
+  matchSides?: string[]; // button.* matching one side of a pair to the other
 }
 
 type EstimateDialog =
@@ -460,6 +462,7 @@ export class AdjustableBedCard extends LitElement {
           paired: true,
           sides: estimateSides,
           savedPositions: parentBed.savedPositions,
+          matchSides: parentBed.matchSides,
         },
       },
       ...sides.map((side, index) => ({
@@ -1937,6 +1940,7 @@ export class AdjustableBedCard extends LitElement {
     const byKey = this._estimatesByKey(ctx);
     const editing = this._savedEditFor === ctx.deviceId;
     const canSave = allTracking(estimates);
+    const sides = ctx.sides.map((side) => byKey[side.key] ?? []);
     return html`
       <div class="section-heading heading-row">
         <span>${this._t("section.saved_positions")}</span>
@@ -1962,6 +1966,7 @@ export class AdjustableBedCard extends LitElement {
             ${scope !== "bed" ? html`<span class="tile-sublabel">${this._t(`estimate.scope_${scope}`)}</span>` : nothing}
           </button>`;
         })}
+        ${editing ? nothing : (ctx.matchSides ?? []).map((id) => this._matchTile(id, sides))}
         <button class="tile ${canSave ? "" : "is-disabled"}" ?disabled=${!canSave}
           @click=${() => { this._estimateDialog = { kind: "save", ctx, name: "", button: true }; }}>
           <ha-icon class="icon" icon="mdi:bookmark-plus-outline"></ha-icon>
@@ -1970,6 +1975,17 @@ export class AdjustableBedCard extends LitElement {
       </div>
       <div class="hint estimate-footer">${this._t("estimate.footer")}</div>
     `;
+  }
+
+  // Moves one side of a pair to the other's estimate, like a saved position does.
+  private _matchTile(entityId: string, sides: MotorEstimate[][]): TemplateResult {
+    // An unavailable button publishes no motors, so it stays disabled too.
+    const enabled = canMatch(this._state(entityId)?.attributes.motors, sides);
+    return html`<button class="tile ${enabled ? "" : "is-disabled"}" ?disabled=${!enabled}
+      @click=${() => { this._hold.abandon(); this._call("button", "press", entityId); }}>
+      ${this._icon(entityId)}
+      <span class="tile-label">${entityLabel(this.hass, entityId)}</span>
+    </button>`;
   }
 
   private _recall(ctx: EstimateContext, position: SavedPosition): void {
@@ -2291,7 +2307,7 @@ export class AdjustableBedCard extends LitElement {
         (x) => x && ids.add(x),
       );
     }
-    [bed.estimateRemote, bed.savedPositions].forEach((x) => x && ids.add(x));
+    [bed.estimateRemote, bed.savedPositions, ...(bed.matchSides ?? [])].forEach((x) => x && ids.add(x));
     [...bed.presets, ...bed.presetSaves].forEach((x) => ids.add(x));
     for (const s of bed.memory) {
       [s.goto, s.save].forEach((x) => x && ids.add(x));

@@ -20,7 +20,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .card import CARD_HIDDEN, CARD_SAVED_POSITIONS, CardRole, motor_card
+from .card import CARD_HIDDEN, CARD_MATCH_SIDE, CARD_SAVED_POSITIONS, CardRole, motor_card
 from .const import CONF_BACK_MAX_ANGLE, CONF_LEGS_MAX_ANGLE, DOMAIN
 from .coordinator import AdjustableBedCoordinator
 from .entity import AdjustableBedEntity, PlacedInCard, RenamesInPlace
@@ -33,8 +33,10 @@ from .position_estimate import (
     EstimateState,
     PositionEstimates,
     SavedPosition,
+    async_match_side,
     async_move_bed,
     async_recall_position,
+    match_motors,
     position_estimates,
 )
 from .runtime_data import entry_runtime
@@ -277,6 +279,42 @@ class SavedPositionButton(_ListensToEstimates, ButtonEntity):
         await async_recall_position(self.hass, self._manager, self._position)
 
 
+class MatchSideButton(_ListensToEstimates, ButtonEntity):
+    """Move one side of a pair to the other side's estimate, as estimate_match_side does."""
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:content-copy"
+    _card = CARD_MATCH_SIDE
+
+    def __init__(
+        self,
+        coordinator: PairedBedCoordinator,
+        manager: PositionEstimates,
+        bed: BedEstimate,
+        other: BedEstimate,
+    ) -> None:
+        self._manager = manager
+        self._bed = bed
+        self._other = other
+        device_info, prefix = _bed_identity(coordinator)
+        key = f"move_{bed.side}_to_match_{other.side}"
+        self._attr_device_info = device_info
+        self._attr_unique_id = f"{prefix}{key}"
+        self._attr_translation_key = key
+
+    @property
+    def available(self) -> bool:
+        return bool(match_motors(self._bed, self._other))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        # The card waits until both sides track these, as for a saved position.
+        return {"motors": match_motors(self._bed, self._other)}
+
+    async def async_press(self) -> None:
+        await async_match_side(self.hass, self._manager, self._bed, self._other)
+
+
 def async_setup_estimate_numbers(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
@@ -313,9 +351,19 @@ def async_setup_estimate_buttons(
             continue
         entities.extend(SetReferenceButton(runtime, manager, bed, motor) for motor in bed.motors)
         entities.append(RemoteUsedButton(runtime, bed))
+    coordinator = entry_runtime(hass, entry.entry_id)
+    sides = [bed for _runtime, bed in beds if bed.side is not None]
+    # Each side of a pair whose sides estimate a motor in common can match the other.
+    if (
+        isinstance(coordinator, PairedBedCoordinator)
+        and len(sides) == 2
+        and set(sides[0].motors) & set(sides[1].motors)
+    ):
+        first, second = sides
+        entities.append(MatchSideButton(coordinator, manager, first, second))
+        entities.append(MatchSideButton(coordinator, manager, second, first))
     async_add_entities(entities)
 
-    coordinator = entry_runtime(hass, entry.entry_id)
     buttons: dict[str, SavedPositionButton] = {}
 
     @callback

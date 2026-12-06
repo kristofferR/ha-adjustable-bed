@@ -157,6 +157,14 @@ export function canRecall(
   });
 }
 
+// Matching one side of a pair to the other moves the motors its button lists,
+// so, as for a saved position, both sides must be tracking every one of them.
+export function canMatch(motors: unknown, sides: MotorEstimate[][]): boolean {
+  return Array.isArray(motors) && motors.length > 0 && sides.length === 2 &&
+    sides.every((side) =>
+      motors.every((motor) => side.find((e) => e.motor === motor)?.state === "tracking"));
+}
+
 export function allTracking(estimates: MotorEstimate[]): boolean {
   return estimates.length > 0 && estimates.every((e) => e.state === "tracking");
 }

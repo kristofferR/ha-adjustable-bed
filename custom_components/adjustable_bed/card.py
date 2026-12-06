@@ -50,6 +50,8 @@ class CardRole(StrEnum):
     # Memory.
     RECALL = "recall"
     SAVE = "save"
+    # Saved positions: moves one side of a pair to the other side's estimate.
+    MATCH = "match"
     # Connection.
     CONNECT = "connect"
     DISCONNECT = "disconnect"
@@ -119,3 +121,4 @@ CARD_LIGHT_MOOD: Final = CardPlacement(CardSection.LIGHTING, CardRole.MOOD)
 CARD_CLIMATE: Final = CardPlacement(CardSection.CLIMATE)
 CARD_FIRMNESS: Final = CardPlacement(CardSection.FIRMNESS)
 CARD_SAVED_POSITIONS: Final = CardPlacement(CardSection.SAVED_POSITIONS)
+CARD_MATCH_SIDE: Final = CardPlacement(CardSection.SAVED_POSITIONS, CardRole.MATCH)

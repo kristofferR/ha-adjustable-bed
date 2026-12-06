@@ -84,6 +84,7 @@ from custom_components.adjustable_bed.number import (
 )
 from custom_components.adjustable_bed.position_estimate_entities import (
     EstimatedPositionNumber,
+    MatchSideButton,
     RemoteUsedButton,
     SavedPositionButton,
     SavedPositionsSensor,
@@ -586,6 +587,10 @@ def description_entities() -> list[Entity]:
         RemoteUsedButton(runtime, MagicMock()),
         SavedPositionsSensor(runtime, MagicMock()),
         SavedPositionButton(runtime, MagicMock(), MagicMock()),
+        *(
+            MatchSideButton(runtime, MagicMock(), MagicMock(side=side), MagicMock(side=other))
+            for side, other in (sides, sides[::-1])
+        ),
         *(AdjustableBedCover(runtime, description) for description in COVER_DESCRIPTIONS),
         *(AdjustableBedPositionNumber(runtime, d) for d in NUMBER_DESCRIPTIONS),
         *(PairedBedCombinedPositionNumber(runtime, d) for d in NUMBER_DESCRIPTIONS),

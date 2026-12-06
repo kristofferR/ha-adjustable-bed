@@ -4257,6 +4257,12 @@
       "estimate_remote_used": {
         "name": "I used the remote"
       },
+      "move_left_to_match_right": {
+        "name": "Move left to match right"
+      },
+      "move_right_to_match_left": {
+        "name": "Move right to match left"
+      },
       "goodvibe_release": {
         "name": "Release held control"
       },

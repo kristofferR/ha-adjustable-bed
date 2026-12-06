@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { bedEntitiesForDevice } from "./discovery";
 import {
+  canMatch,
   canRecall,
   estimateAlert,
   estimateChip,
@@ -111,6 +112,20 @@ test("a both-sides position waits while either side is not tracking", () => {
   // A saved motor that is no longer estimated blocks the whole position.
   expect(canRecall(snore, { left: [] })).toBe(false);
   expect(canRecall(reading, { left: [est("back", "tracking")], right: tracking })).toBe(false);
+});
+
+test("matching sides needs both tracking every motor the match moves", () => {
+  const tracking = [est("back", "tracking"), est("legs", "tracking")];
+  expect(canMatch(["back", "legs"], [tracking, tracking])).toBe(true);
+  // A motor the match leaves alone never blocks it.
+  expect(canMatch(["back"], [tracking, [est("back", "tracking"), est("legs", "unknown")]])).toBe(true);
+  expect(canMatch(["back", "legs"], [tracking, [est("back", "unknown"), est("legs", "tracking")]]))
+    .toBe(false);
+  // A motor whose estimate the card cannot see is not known to be tracking.
+  expect(canMatch(["back", "legs"], [tracking, [est("back", "tracking")]])).toBe(false);
+  // An unavailable button publishes no motors.
+  expect(canMatch(undefined, [tracking, tracking])).toBe(false);
+  expect(canMatch([], [tracking, tracking])).toBe(false);
 });
 
 test("saved positions are read from the sensor and invalid rows dropped", () => {

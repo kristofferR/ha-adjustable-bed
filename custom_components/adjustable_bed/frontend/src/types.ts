@@ -225,6 +225,7 @@ export interface BedEntities {
   utilityStates?: string[]; // read-only app/device state
   estimateRemote?: string; // button.* estimate_remote_used
   savedPositions?: string; // sensor.* saved_positions (whole bed)
+  matchSides?: string[]; // button.* moving one side of a pair to the other's estimate
 }
 
 // Replaced at build time with the integration version (see build.mjs).

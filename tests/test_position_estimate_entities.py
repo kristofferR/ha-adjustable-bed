@@ -33,6 +33,11 @@ from custom_components.adjustable_bed.const import (
     OCTO_VARIANT_STANDARD,
     OCTO_VARIANT_STAR2,
 )
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.position_estimate_entities import (
+    MatchSideButton,
+    async_setup_estimate_buttons,
+)
 
 ADDRESS = "AA:BB:CC:DD:EE:61"
 ENTRY_ID = "octo_estimate_entry"
@@ -404,8 +409,13 @@ async def test_saved_position_gets_an_optional_button(
     )
 
 
-async def test_paired_sides_save_and_block_independently(hass: HomeAssistant) -> None:
-    """A Both save covers both sides, a side save only that side (#601)."""
+LEFT, RIGHT = "AA:BB:CC:DD:EE:71", "AA:BB:CC:DD:EE:72"
+
+
+async def paired_estimates(
+    hass: HomeAssistant,
+) -> tuple[MockConfigEntry, PairedBedCoordinator, pe.PositionEstimates, dr.DeviceEntry]:
+    """A two-address OCTO pair whose sides both estimate the back."""
     from homeassistant.config_entries import ConfigEntryState
 
     from custom_components.adjustable_bed import (
@@ -421,12 +431,10 @@ async def test_paired_sides_save_and_block_independently(hass: HomeAssistant) ->
         CONF_SIDE,
         PAIR_MODE_SEPARATE_ADDRESS,
     )
-    from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
     from custom_components.adjustable_bed.paired_registry import (
         _device_for_entry_and_identifier,
     )
 
-    left, right = "AA:BB:CC:DD:EE:71", "AA:BB:CC:DD:EE:72"
     snapshot = {"octo": {"memory_count": 0, "discovered_motor_count": 2, "has_pin": False}}
 
     def child(side: str, address: str) -> dict[str, Any]:
@@ -449,8 +457,8 @@ async def test_paired_sides_save_and_block_independently(hass: HomeAssistant) ->
             CONF_BED_TYPE: BED_TYPE_OCTO,
             "name": "Master Bed",
             CONF_PREFERRED_ADAPTER: "auto",
-            CONF_PAIR_MEMBER_ADDRESSES: [left, right],
-            CONF_PAIR_CHILDREN: [child("left", left), child("right", right)],
+            CONF_PAIR_MEMBER_ADDRESSES: [LEFT, RIGHT],
+            CONF_PAIR_CHILDREN: [child("left", LEFT), child("right", RIGHT)],
         },
         unique_id="pair_estimates",
         entry_id="pair_estimates",
@@ -472,6 +480,13 @@ async def test_paired_sides_save_and_block_independently(hass: HomeAssistant) ->
         dr.async_get(hass), entry.entry_id, (DOMAIN, "pair_estimates")
     )
     assert parent is not None
+    return entry, coordinator, manager, parent
+
+
+async def test_paired_sides_save_and_block_independently(hass: HomeAssistant) -> None:
+    """A Both save covers both sides, a side save only that side (#601)."""
+    entry, coordinator, manager, parent = await paired_estimates(hass)
+    left, right = LEFT, RIGHT
 
     async def call_pair(service: str, **data: Any) -> Any:
         return await hass.services.async_call(
@@ -537,6 +552,49 @@ async def test_paired_sides_save_and_block_independently(hass: HomeAssistant) ->
     assert manager.beds[left].tracking(["back"])
     with pytest.raises(ServiceValidationError):
         await call_pair("estimate_recall_position", position="Read")
+    await pe.async_unload_position_estimates(hass, entry.entry_id)
+
+
+async def test_pair_match_buttons_need_a_motor_both_sides_estimate(hass: HomeAssistant) -> None:
+    """Each side of a pair can match the other from the pair's device (#1182)."""
+    entry, _coordinator, manager, parent = await paired_estimates(hass)
+    left, right = manager.beds[LEFT], manager.beds[RIGHT]
+
+    def match_buttons() -> dict[str | None, MatchSideButton]:
+        added: list[Any] = []
+        async_setup_estimate_buttons(hass, entry, added.extend)
+        return {b.translation_key: b for b in added if isinstance(b, MatchSideButton)}
+
+    buttons = match_buttons()
+    assert set(buttons) == {"move_left_to_match_right", "move_right_to_match_left"}
+    move_left = buttons["move_left_to_match_right"]
+    assert move_left.unique_id == "pair_estimates_move_left_to_match_right"
+    assert move_left.device_info is not None
+    assert move_left.device_info.identifiers == parent.identifiers
+    assert move_left.capability_attributes == {
+        "card_section": "saved_positions",
+        "card_role": "match",
+    }
+    assert move_left.available
+    assert move_left.extra_state_attributes == {"motors": ["back"]}
+
+    # A press takes the same path as the estimate_match_side action.
+    move_left.hass = hass
+    with patch(
+        "custom_components.adjustable_bed.position_estimate_entities.async_match_side"
+    ) as match:
+        await move_left.async_press()
+    match.assert_awaited_once_with(hass, manager, left, right)
+
+    # A motor enabled but not measured on one side leaves nothing to match yet.
+    right.configure({"back": (None, None)})
+    assert not move_left.available
+
+    # Without a motor both sides estimate, the pair gets no match buttons.
+    right.configure({"legs": (10.0, 8.0)})
+    assert match_buttons() == {}
+    right.configure({})
+    assert match_buttons() == {}
     await pe.async_unload_position_estimates(hass, entry.entry_id)
 
 
