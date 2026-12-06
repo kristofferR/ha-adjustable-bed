@@ -7016,6 +7016,9 @@
  "sensor:bobpowerbase_status": {
   "card_section": "hidden"
  },
+ "sensor:body_movement_count": {
+  "card_section": "utility"
+ },
  "sensor:breathing_rate": {
   "card_section": "utility"
  },
@@ -7954,6 +7957,9 @@
  "sensor:sealy_smart_life_massage_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "sensor:self_check_status": {
+  "card_section": "hidden"
  },
  "sensor:shuda_alarm_1": {
   "card_section": "utility"

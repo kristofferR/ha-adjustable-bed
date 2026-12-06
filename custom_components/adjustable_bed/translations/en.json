@@ -8400,6 +8400,18 @@
       "heart_rate_left": {
         "name": "Left heart rate"
       },
+      "body_movement_count": {
+        "name": "Body movement count"
+      },
+      "body_movement_count_left": {
+        "name": "Left body movement count"
+      },
+      "body_movement_count_right": {
+        "name": "Right body movement count"
+      },
+      "self_check_status": {
+        "name": "Self check status"
+      },
       "heart_rate_right": {
         "name": "Right heart rate"
       },
