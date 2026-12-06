@@ -3585,6 +3585,12 @@
       "calma_reset_memory": {
         "name": "Reset saved positions"
       },
+      "sleepstar_reset_memory": {
+        "name": "Reset saved positions"
+      },
+      "sleepstar_massage_mode": {
+        "name": "Switch to massage"
+      },
       "sleeptime_release": {
         "name": "Release held control"
       },
@@ -11145,6 +11151,14 @@
           "20_minutes": "20 minutes",
           "30_minutes": "30 minutes",
           "off": "Off"
+        }
+      },
+      "sleepstar_massage_frequency": {
+        "name": "Massage frequency",
+        "state": {
+          "30": "30 Hz",
+          "40": "40 Hz",
+          "50": "50 Hz"
         }
       },
       "sleeptracker_wave_frequency": {

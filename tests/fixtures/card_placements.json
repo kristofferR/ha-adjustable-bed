@@ -3635,6 +3635,13 @@
  "button:sleepfunction_scoped_preset_zero_g": {
   "card_section": "presets"
  },
+ "button:sleepstar_massage_mode": {
+  "card_section": "massage"
+ },
+ "button:sleepstar_reset_memory": {
+  "card_section": "presets",
+  "card_role": "save"
+ },
  "button:sleeptime_massage_foot_down": {
   "card_section": "massage"
  },
@@ -6707,6 +6714,9 @@
  },
  "select:sleepiq_auto_light_level": {
   "card_section": "lighting"
+ },
+ "select:sleepstar_massage_frequency": {
+  "card_section": "massage"
  },
  "select:sleeptracker_left_curve": {
   "card_section": "climate"
