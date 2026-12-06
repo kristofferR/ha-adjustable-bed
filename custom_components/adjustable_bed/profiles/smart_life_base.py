@@ -7,7 +7,9 @@ from typing import Final
 from ..codec import sleep_assistant as codec
 from ..const import CONF_BLE_DEVICE_NAME
 from . import sleep_assistant as app
+from . import sleep_assistant_series as catalog
 
+SERIES: Final = app.SeriesCatalog(catalog.SMART_LIFE_BASE, catalog.SMART_LIFE_BASE_ANTI_SNORE)
 PRESETS: Final = {key: app.MODEL_KEYS[key] for key in ("o1", "o2", "o3", "o4")}
 CONTROLS: Final = {key: app.MASSAGE_KEYS[key] for key in ("m1", "m2", "m3", "m4", "m5", "m6")}
 CONF_SLEEP_LAYOUT: Final = "smart_life_sleep_layout"
@@ -40,7 +42,8 @@ def selected(data: Mapping[str, object]) -> app.SleepAssistantProfile:
             **data,
             app.CONF_SLEEP_ASSISTANT_IDENTITY: name[-8:],
             app.CONF_SLEEP_ASSISTANT_LIGHTING: "none",
-        }
+        },
+        SERIES,
     )
     if not PRESETS.keys() >= set(profile.presets) or not CONTROLS.keys() >= profile.controls:
         raise ValueError("Unknown Smart Life Base preset or massage key")

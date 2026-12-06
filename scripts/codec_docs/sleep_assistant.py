@@ -133,3 +133,39 @@ def smart_life_commands() -> str:
 
 
 BLOCKS.append((GUIDE, "smart-life-base-commands", smart_life_commands))
+
+
+def _series(catalog: app.SeriesCatalog) -> str:
+    series = _table(
+        ("Series", "Preset keys", "Other keys", "Light", "Lift and lowering frame"),
+        (
+            (
+                f"`{name}`",
+                ", ".join(app.MODEL_KEYS[key] for key in presets) or "None",
+                ", ".join(app.MASSAGE_KEYS[key] for key in massage) or "None",
+                "Yes" if light else "No",
+                _hex(codec.bed_calibration(*timing)),
+            )
+            for name, presets, massage, light, timing in catalog.rows
+        ),
+    )
+    levels = _table(
+        ("Anti-snore level", "Frame"),
+        (
+            (("off", "high", "mid", "low")[level[0]].capitalize(), _hex(codec.anti_snore(*level)))
+            for level in catalog.anti_snore
+        ),
+    )
+    return _block(series, levels)
+
+
+def sleep_assist_series() -> str:
+    return _series(app.SERIES)
+
+
+def smart_life_base_series() -> str:
+    return _series(smart_life_base.SERIES)
+
+
+BLOCKS.append((GUIDE, "sleep-assist-series", sleep_assist_series))
+BLOCKS.append((GUIDE, "smart-life-base-series", smart_life_base_series))
