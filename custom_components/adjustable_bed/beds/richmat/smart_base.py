@@ -432,7 +432,7 @@ class SmartBaseController(AtlasLiftController):
         binding = self._layout.bindings.get(action) if self._layout else None
         if binding is None:
             return False
-        if self._app is p.SMART_BASE and self._link is not None:
+        if self._link is not None:
             return (binding.raw if self._link.single else binding.framed) is not None
         return True
 
@@ -705,8 +705,12 @@ class SmartBaseController(AtlasLiftController):
                     continue
                 label = _BUTTON_LABELS.get(action, action.replace("_", " ").capitalize())
                 key = f"smart_base_{action}"
+                # The light-off key also updates a reported light's state.
+                press = (lambda c: c.lights_off()) if action == "light_off" else partial(
+                    self._layout_button, action=action,
+                )
                 if spec := catalog_button(
-                    key, label, partial(self._layout_button, action=action),
+                    key, label, press,
                     requires_confirmation=action == "reset",
                     enforce_confirmation=action == "reset",
                     hold=ControllerHoldSpec(key) if binding.held else None,

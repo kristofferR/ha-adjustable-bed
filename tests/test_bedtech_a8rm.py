@@ -257,6 +257,10 @@ def test_easy_rest_offers_every_layout_with_bed_controls():
 async def press_layout_control(hass, verified_app, product, route, key, *, select=None, timed=False):
     client = make_client(receiver_service(route))
     controller, session = make_controller(hass, client, verified_app, product)
+    written_at = []
+    client.write_gatt_char.side_effect = lambda *_args, **_kwargs: written_at.append(
+        asyncio.get_running_loop().time()
+    )
     with (
         patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(local_name=product, verified_app=verified_app)),
         virtual_clock(),
@@ -266,6 +270,7 @@ async def press_layout_control(hass, verified_app, product, route, key, *, selec
             (choice,) = controller.controller_select_specs
             await choice.select_fn(controller, select)
         started = asyncio.get_running_loop().time()
+        first_write = len(written_at)
         if re.fullmatch(r"motor_\d_(up|down)", key):
             index, direction = key.removeprefix("motor_").rsplit("_", 1)
             (spec,) = (spec for spec in controller.motor_control_specs if spec.key == f"motor_{index}")
@@ -279,9 +284,9 @@ async def press_layout_control(hass, verified_app, product, route, key, *, selec
         else:
             (spec,) = (spec for spec in controller.controller_button_specs if spec.key == f"smart_base_{key}")
             await spec.press_fn(controller)
-        elapsed = asyncio.get_running_loop().time() - started
     written = [packet.hex() for packet in frames(client)]
-    return (written, elapsed) if timed else written
+    # Virtual seconds from the press to the first frame it wrote.
+    return (written, written_at[first_write] - started) if timed else written
 
 
 # Bedtech 2.2.11 report/control-matrix.tsv rows the first catalog left out.
@@ -355,6 +360,20 @@ async def test_gvrm_foot_choice_silences_only_its_zoned_keys(hass, verified_app)
         "42", "42", "42", "6e",
     ]
     assert await press_layout_control(hass, verified_app, "GVRM", "n1", "flat", select="foot") == []
+
+
+@pytest.mark.parametrize("verified_app", [app.BEDTECH, app.EASY_REST], ids=lambda profile: profile.key)
+@pytest.mark.parametrize(("route", "slots"), [("w1", 0), ("n1", 2)])
+async def test_gvrm_memories_exist_only_on_the_raw_transport(hass, verified_app, route, slots):
+    client = make_client(receiver_service(route))
+    controller, session = make_controller(hass, client, verified_app, "GVRM")
+    with (
+        patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertisement(local_name="GVRM", verified_app=verified_app)),
+        virtual_clock(),
+    ):
+        await controller.async_on_connect(session)
+    assert controller.memory_slot_count == slots
+    assert controller.supports_memory_programming is bool(slots)
 
 
 @pytest.mark.parametrize("verified_app", [app.BEDTECH, app.EASY_REST], ids=lambda profile: profile.key)
