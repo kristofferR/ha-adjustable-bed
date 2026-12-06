@@ -50,6 +50,7 @@ from custom_components.adjustable_bed.profiles import (
     aeroflex,
     aeroflex_bed,
     dreamsense,
+    lp_control,
     mlily_classic,
     muuegm,
     saatva,
@@ -124,6 +125,7 @@ _RICHMAT_NAMES = {
         for model, profile in richmat_profiles.BEDTECH_APP_PROFILES.items()
     },
     "leggett_wilinke": "L&P MlRM",
+    lp_control.VARIANT: "LP Control (every motor, massage and light)",
     "hjbed": "HJBed",
     "richmat_app": "Richmat 4.2.0",
     richmat_profiles.GARVEE.key: richmat_profiles.GARVEE_LABEL,
@@ -159,6 +161,7 @@ _FIXED_ROUTES = (
     *saatva.PROFILES.values(),
     *richmat_profiles.BEDTECH_APP_PROFILES.values(),
     richmat_profiles.LEGGETT_WILINKE,
+    lp_control.profile("pillow_head_lumbar_feet", massage=True, light=True),
 )
 _BUTTON_LABELS: dict[richmat_profiles.Button, str] = {
     "head_up": "Head up",
@@ -242,6 +245,7 @@ def bed_types() -> dict[str, tuple[str, ...]]:
             for profile in richmat_profiles.BEDTECH_APP_PROFILES.values()
         },
         "leggett_wilinke": (_const.BED_TYPE_LEGGETT_WILINKE,),
+        lp_control.VARIANT: (_const.BED_TYPE_LEGGETT_WILINKE,),
         "hjbed": (_const.BED_TYPE_HJBED,),
         "richmat_app": (_const.BED_TYPE_RICHMAT_APP,),
         richmat_profiles.GARVEE.key: (_const.BED_TYPE_RICHMAT_APP,),
@@ -293,6 +297,12 @@ def _code_hex(code: int) -> str:
     return f"`{code:02X}`"
 
 
+def _pulses(profile: richmat_profiles.RichmatProfile, bed_type: str) -> str:
+    count, delay = _const.get_motor_pulse_defaults(bed_type)
+    # A fixed app cadence replaces the entry's delay.
+    return f"{count} × {profile.motor_repeat_ms or delay} ms"
+
+
 def _recall(profile: richmat_profiles.RichmatProfile) -> str:
     recall = profile.recall
     sends = f"{recall.repeats} × {recall.repeat_ms} ms" if recall.repeats > 1 else "once"
@@ -330,7 +340,7 @@ def render_richmat_profiles() -> str:
                 _hex(profile.frame(profile.stop))
                 if profile.stop is not None
                 else "End refresh (no frame)",
-                "{} × {} ms".format(*_const.get_motor_pulse_defaults(types[profile.key][0])),
+                _pulses(profile, types[profile.key][0]),
                 _recall(profile),
                 f"{len(profile.memory)} slots",
                 _lease(profile),

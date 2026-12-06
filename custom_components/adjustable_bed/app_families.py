@@ -188,6 +188,7 @@ from .const import (
     grants_one_connection_per_pairing_window,
     requires_pairing,
 )
+from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 from .setup_questions import Question, SetupProfile
 
 if TYPE_CHECKING:
@@ -1085,7 +1086,8 @@ _NO_LEGGETT_APP: Final[Mapping[str, Any]] = MappingProxyType({CONF_LEGGETT_APP_P
 # Each app has its own layout. The Okin receiver needs a bond, which the
 # pairing step proves. LP Comfort Connect grants one connection per pairing
 # window, so its first connection after the change bonds, as at setup. The MlRM
-# receiver and the apps on other bed types switch unchecked, as Configure did.
+# receiver, LP Control on it and the apps on other bed types switch unchecked,
+# as Configure did.
 LEGGETT_FAMILY: Final = AppFamily(
     step="leggett_family",
     row=BED_TYPE_LEGGETT_OKIN,
@@ -1100,6 +1102,10 @@ LEGGETT_FAMILY: Final = AppFamily(
         # keeps its default layout, which no LP Control product is proven to change.
         "lp_control_okin": _leggett_app(LEGGETT_APP_DEFAULT_PROFILE),
         "lp_control_gen2": Answer(BED_TYPE_LEGGETT_GEN2, data=_NO_LEGGETT_APP),
+        # LP Control's third receiver, the Richmat one; it shares the MlRM's.
+        "lp_control_richmat": Answer(
+            BED_TYPE_LEGGETT_WILINKE, LP_CONTROL_VARIANT, data=_NO_LEGGETT_APP
+        ),
         "lp_comfort": Answer(BED_TYPE_LP_COMFORT, data=_NO_LEGGETT_APP),
         "lp_app_mlrm": Answer(BED_TYPE_LEGGETT_WILINKE, data=_NO_LEGGETT_APP),
         "lp_app_qrrm": Answer(

@@ -6245,6 +6245,9 @@
       "feet": {
         "name": "Feet"
       },
+      "lp_control_second_head": {
+        "name": "Second head"
+      },
       "lumbar": {
         "name": "Lumbar"
       },
@@ -20214,6 +20217,7 @@
         "useries": "U Series app: back, feet and pillow",
         "lp_control_okin": "LP Control app with an LP BED receiver",
         "lp_control_gen2": "LP Control app with an LP Comfort Connect base",
+        "lp_control_richmat": "LP Control app with another base (Richmat receiver)",
         "lp_comfort": "LP Comfort (Prodigy, Flight and Gen2 beds)",
         "lp_app_mlrm": "L&P Adjustable Base app, MlRM remote",
         "lp_app_qrrm": "L&P Adjustable Base app with a QRRM remote (Flat, Zero G, Custom 1, Custom 2)",

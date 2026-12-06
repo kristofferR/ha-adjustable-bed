@@ -110,7 +110,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [SleepFunction Bed Control](https://play.google.com/store/apps/details?id=com.richmat.sleepfunction) | `com.richmat.sleepfunction` | [SleepFunction Bed Control](#sleepfunction-bed-control) |
 | ✅ | [L&P Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.lp2) 2.3.25 | `com.richmat.lp2` | [L&P MlRM](#lp-mlrm), [Richmat remotes](#richmat-remotes) (QRRM) |
 | ✅ | [L&P Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.lp) 2.2.1 (13), legacy | `com.richmat.lp` | [L&P legacy app](#lp-legacy-app) |
-| ✅ | [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.9.0 | `com.leggett.android.universal` | [Leggett & Platt](leggett-platt.md) |
+| ✅ | [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.9.0 | `com.leggett.android.universal` | [LP Control](#lp-control) on its Richmat receiver; [Leggett & Platt](leggett-platt.md) for Gen2 and Okin |
 | ✅ | [SVEN & SON](https://play.google.com/store/apps/details?id=com.richmat.svenson) 2.0.1 | `com.richmat.svenson` | [SVEN & SON 2.0.1](#sven--son-201) |
 | ✅ | [Revive Control](https://play.google.com/store/apps/details?id=com.richmat.revive3) 1.0.26 | `com.richmat.revive3` | [Richmat MH](#richmat-mh-apps), bed type `richmat_revive` |
 | ✅ | Nisco 1.1.1 (3) | `com.richmat.nisco` | [Nisco](#nisco), bed type `richmat_nisco` |
@@ -246,6 +246,7 @@ sends STOP.
 | BedTech app BTX5 | `bedtech` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
 | BedTech app BTX5FH | `bedtech` | wilinke | End refresh (no frame) | 10 × 100 ms | once | 2 slots | renewable lease |
 | L&P MlRM | `leggett_wilinke` | wilinke | `6E 01 00 6E DD` | 10 × 110 ms | 100 × 300 ms, then STOP | 2 slots | renewable lease |
+| LP Control (every motor, massage and light) | `leggett_wilinke` | wilinke | End refresh (no frame) | 10 × 200 ms | once | 2 slots | renewable lease |
 
 ### Catalog apps
 
@@ -382,7 +383,7 @@ and timing.
 |---|---|---|---|---|---|
 | N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` | bare code | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W0 | `8ebd4f76-da9d-4b5a-a96e-8ebfbeb622e7` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, Classic L&P Adjustable Base |
-| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
+| W1 | `0000fee9-0000-1000-8000-00805f9b34fb` | `d44bc439-abfd-45a2-b575-925416129600` | `d44bc439-abfd-45a2-b575-925416129601` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, BedTech legacy, Saatva Adjustable Base: standard, Saatva Adjustable Base: split (two receivers), Saatva Adjustable Base Plus: standard, Saatva Adjustable Base Plus: split (two receivers), Saatva Adjustable Base Plus: split top (one receiver), BedTech app BT2000, BedTech app BT2500, BedTech app BT3000, BedTech app BT3000FH, BedTech app BT6500, BedTech app BTX4, BedTech app BTX4FH, BedTech app BTX5, BedTech app BTX5FH, L&P MlRM, LP Control (every motor, massage and light), HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | `d44bc439-abfd-45a2-b575-925416129622` | `d44bc439-abfd-45a2-b575-925416129611` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W3 | `0000ffe0-0000-1000-8000-00805f9b34fb` | `0000ffe2-0000-1000-8000-00805f9b34fb` | `0000ffe1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, SonicSleep, Lunio Smart+ (framed controls on every route) |
 | W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | `0000fff2-0000-1000-8000-00805f9b34fb` | `0000fff1-0000-1000-8000-00805f9b34fb` | framed | Richmat WiLinke, Richmat Nordic, Richmat Prefix55, Richmat PrefixAA, HJBed, Richmat 4.2.0, Garvee (CNRN), Eshine, Richmat MH Revive Control, Richmat MH Best Mattress, Richmat MH Blvd Home, Richmat MH HARMONY, Richmat MH Posh+ Lavish, Richmat MH Idealbed, Richmat MH Thomas Cole Sleep, Richmat MH RUF Betten, Richmat MH W.Silver, Richmat MH AMERICANSTAR, Richmat MH Bailey, Richmat MH TX, Richmat MH Nisco, Richmat MH MLILY Supreme, Richmat MH Bed Tech, Classic Avocado Eco Base, Classic CoasterSleep, Classic Forty Winks, Classic Milemont, Classic Superior, Classic Dynasty DM9000, Classic Luuna Rise, Classic Power Cool Sleep System, Classic SleepFunction Bed Control, Classic L&P Adjustable Base, Classic BedSmart / X-Series, Classic Jerome's power base, Classic Base Remote, Classic Maxprime, Classic Home Zone Adjustable, Classic Innova Control, Classic AxisDrive Bed Control, Classic Dreamlab Control, Classic TSS Remote, Classic Lady Americana, Classic ACAA, Classic STA Homecare, Classic Zero Gravity, Galaxy Bed Control, Good Vibe Sleep, MLILY Control, Majestic Home, Okimiki, Power Bob Base, Casper Base, Hush Base, Luuna +, MLILY Remote, MLILY 3.1.1, MLILY 1.0.3, SonicSleep, Lunio Smart+ (framed controls on every route) |
@@ -2015,6 +2016,49 @@ interval are in [Fixed-table routes](#fixed-table-routes).
 #### Evidence
 
 L&P MlRM sends the pre-v5 controller's frames.
+
+### LP Control
+
+**App:** [LP Control](https://play.google.com/store/apps/details?id=com.leggett.android.universal) 2.9.0, `com.leggett.android.universal`
+
+**Status:** Not yet tested
+
+LP Control drives three receivers. Its Gen2 and Okin receivers are in
+[Leggett & Platt](leggett-platt.md); this is the third, which it finds by the
+`FEE9` service. It uses the MlRM transport with its own controls.
+
+#### Setup
+
+The `leggett_wilinke` bed type with the `lp_control` variant: answer **LP
+Control app with another base (Richmat receiver)** to the
+[L&P question](leggett-platt.md#home-assistant-setup). Setup then asks what
+the app asks: the motors (head; head and foot; pillow, head and foot; head,
+lumbar and foot; pillow, head, lumbar and foot; or two heads and a foot), and
+whether the base has massage and an under-bed light. The app's products are
+bundled motor layouts: Prodigy PT and Symmetry SP have a pillow, head and foot,
+S-Cape HF a head and foot, and Bas-X HC and MFRM 51 a head. Writes use the W1
+write characteristic `d44bc439-abfd-45a2-b575-925416129600` with response.
+
+#### Controls
+
+- Covers for the chosen motors. Pillow and lumbar are the receiver's motors 1
+  and 2 (`3F`/`40`, `41`/`42`); the second head is its split head (`D0`/`D1`).
+- Flat, Zero-G, Anti-Snore and Memory 1 and 2 recall, and saving Memory 1 or 2.
+- With massage: head and foot massage up and down, **Wave massage** and Stop
+  Massage.
+- With a light: the light toggle; on and off are toggles.
+- The app has no TV, Lounge, massage toggle or massage timer control on this
+  receiver, and no control sends its combined or diagonal motor keys.
+
+#### Timing
+
+A held motor repeats every 200 ms; releasing ends the refresh without a release
+frame. Presets and memories are one write. Saving a memory repeats its save key
+(`2B` or `2C`) 30 times at 200 ms, about six seconds.
+
+#### Evidence
+
+The [vectors](#vectors) hold every key LP Control 2.9.0 lists for this receiver.
 
 ### RMControl
 

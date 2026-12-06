@@ -131,6 +131,7 @@ from .const import (
     BED_TYPE_LANGJUE,
     BED_TYPE_LATTOFLEX,
     BED_TYPE_LEGGETT_LP_LEGACY,
+    BED_TYPE_LEGGETT_WILINKE,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS_REMOTE,
@@ -421,6 +422,7 @@ from .profiles import (
     dauphin,
     dewert_smart_remote,
     emons,
+    lp_control,
     luna,
     moteck_tba3,
     moteck_tba5,
@@ -4630,6 +4632,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         normalize=_lp_legacy_normalize,
         validate=_lp_legacy_errors,
+    ),
+    # LP Control on its Richmat receiver asks the motors, massage and light, as
+    # the app's own setup does.
+    f"{BED_TYPE_LEGGETT_WILINKE}:{lp_control.VARIANT}": SetupProfile(
+        owns={CONF_MOTOR_COUNT: SET_BY_PROFILE, CONF_DISABLE_ANGLE_SENSING: True},
+        questions=(
+            Question(CONF_PRODUCT_TYPE, dict(lp_control.MOTOR_CHOICES), lp_control.DEFAULT_MOTORS),
+            Question(CONF_HAS_MASSAGE, default=True),
+            Question(CONF_HAS_LIGHT, default=True),
+        ),
+        derive=lambda data: {
+            CONF_MOTOR_COUNT: len(lp_control.motors(str(data.get(CONF_PRODUCT_TYPE, ""))))
+        },
+        title=lambda _data: lp_control.LABEL,
     ),
     # The Vibradorm question's legacy setup asks the settings its old row showed:
     # a form drawn for a detected V-MAT Basic or app setup sets them itself.
