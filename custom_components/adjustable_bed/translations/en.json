@@ -10846,6 +10846,14 @@
           "purple": "Purple"
         }
       },
+      "sleepys_app_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "steady": "Steady",
+          "pulse": "Pulse",
+          "wave": "Wave"
+        }
+      },
       "symphony_light_color": {
         "name": "Light color",
         "state": {

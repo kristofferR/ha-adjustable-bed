@@ -6735,6 +6735,9 @@
  "select:sleepys_app_light_color": {
   "card_section": "lighting"
  },
+ "select:sleepys_app_massage_mode": {
+  "card_section": "massage"
+ },
  "select:smart_comfort_seat": {
   "card_section": "utility"
  },
