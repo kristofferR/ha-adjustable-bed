@@ -5493,8 +5493,9 @@ or factory reset. HA does not label these gestures Save or Reset.
 
 Massage buttons send the app's head, feet, all, timer-cycle and type actions.
 They do not promise numeric intensity, a particular timer transition or pattern.
-The light has a native toggle; on/off uses known reported state and refuses an
-unknown state. Commands do not manufacture feedback.
+The light has a native toggle, the **Toggle light** button, which works before
+the bed reports its state. The light entity's on/off uses known reported state
+and refuses an unknown state. Commands do not manufacture feedback.
 
 #### Timing
 

@@ -60,7 +60,7 @@ Other Sleepy's profiles keep their existing generic `2A29`/`2A24` behavior.
 | `none`, `BOX24`, `BOX1221`, `BOX2422`, `BOX2442` | Nordic UART `6E400002` | Nordic UART `6E400003` | Position target sliders and raw app state where the app uses them |
 | `BOX15` | `FFE9` in `FFE5` | `FFE4` in `FFE0` | Position target sliders and raw app state where the app uses them |
 | `BOX1220` | `1001` in `1000` | `1002` in `1000` | Position target sliders and raw app state where the app uses them |
-| `BOX3633` | `62741525` in `62741523` | `62741625` in `62741523` | Only the common app controls; the position slider the app shows only after a screen race is left out |
+| `BOX3633` | `62741525` in `62741523` | `62741625` in `62741523` | [Massage and lights](#box3633-massage-and-lights) from the app's BOX3633 screens; the position slider the app shows only after a screen race is left out |
 | `BOX25`, `BOX25_STAR` | Nordic UART `6E400002` | Nordic UART `6E400003` | Position sliders that show the reported position, and the app's light, massage, timer-code, and voice actions |
 
 Each selector's frames come from the [Okin N-frame](okin-nframe.md#wire-codec),
@@ -168,6 +168,32 @@ callbacks without a current BLE notification session, leave the prior state
 unchanged. Unknown fields are surfaced with neutral raw
 field names instead of guessed physical labels. The protocol follows the app;
 physical behavior has not been verified on a bed.
+
+#### BOX3633 massage and lights
+
+On `BOX3633` the app shows its own massage and light screens. The control box
+reports neither, so the app keeps massage and light state itself, and so does
+Home Assistant: every control shows what it last sent. Each frame is written
+once, with the app's pauses between frames.
+
+| Control | Home Assistant | Frames and timing |
+|---|---|---|
+| Massage on | **Massage** switch on | `massageMode1` once; massage runs Steady at level 3 |
+| Massage off | **Massage** switch off, **Massage off** | `massageOff` once |
+| Mode (Steady, Pulse, Wave) | **Massage mode** select | `massageOff`; 300 ms later `massageMode1`, `2` or `3`; 600 ms after `massageOff`, the level steps below. A running massage keeps its level, one that is off starts at level 3, and the running mode does nothing |
+| Level 0-7 | **Massage intensity** | The mode change above with the running mode, or Steady when massage is off. Each level above 3 is one `meanwhileStrengthAdd` and each below 3 one `meanwhileStrengthReduce`, each followed by STOP, 200 ms apart. Level 0 ends with `massageOff` instead |
+| Light on | **Under-bed lights** on | `underbedLighting` once, STOP 200 ms later. The button toggles, so nothing is sent while the light was last sent on |
+| Light off | **Under-bed lights** off | `underbedLighting` every 100 ms for 3 seconds, then STOP |
+| Brightness 0-5 | **Light level** | Five `lightReduce` steps to the lowest brightness, then one `lightAdd` per level, each followed by STOP, 200 ms apart |
+
+The frames are the selector's own rows: `massageOff` `05 02 02 00 00 00 00`,
+`massageMode1`-`3` `08 02 00 00 00 00 00 08|10|20 00 00`,
+`meanwhileStrengthAdd` `05 02 00 00 0C 00 00`, `meanwhileStrengthReduce`
+`05 02 01 80 00 00 00`, `underbedLighting` `05 02 00 02 00 00 00`, `lightAdd`
+`08 02 20 00 00 00 00 00 00 00`, `lightReduce` `08 02 00 40 00 00 00 00 00 00`
+and STOP `05 02 00 00 00 00 00`. Stop ends a sequence early and still sends
+STOP after a step it cut off. The app's light colour swatches on this screen
+send nothing, and it has no massage timer for `BOX3633`.
 
 ## Home Assistant setup
 

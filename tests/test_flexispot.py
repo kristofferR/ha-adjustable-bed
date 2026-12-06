@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
@@ -21,6 +21,7 @@ from custom_components.adjustable_bed.codec import flexispot as codec
 from custom_components.adjustable_bed.const import CONF_BED_TYPE, CONF_PRODUCT_TYPE, DOMAIN
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.profiles import flexispot as app
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.form_helpers import complete, form_fields
@@ -146,10 +147,20 @@ async def test_entity_actions_are_exact_model_commands(hass, model):
             assert spec.requires_confirmation and spec.hold is None
         if "right_" in spec.key:
             assert sent[0][3] & 128
+    lights = _light_entities_for(hass, coord)
+    assert len(lights) == profile.light
     if profile.light:
-        await coord.async_execute_controller_command(lambda c: c.lights_on())
+        (light,) = lights
+        light.hass = hass
+        light.async_write_ha_state = Mock()
+        unsub = coord.register_controller_state_callback(light._handle_controller_state_update)
+        await light.async_turn_on()
         assert frames(client)[-1] == codec.frame(4, 1)
-        assert coord.controller_state[UNDER_BED_LIGHTS_ON] is True
+        assert light.is_on is True
+        await light.async_turn_off()
+        assert frames(client)[-1] == codec.frame(4, 2)
+        assert light.is_on is False
+        unsub()
     from custom_components.adjustable_bed.select import (
         MASSAGE_TIMER_DESCRIPTION,
         AdjustableBedMassageTimerSelect,

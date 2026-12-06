@@ -205,10 +205,11 @@ These names describe device commands and make no clinical efficacy claim.
 `adjustable_bed.onlysnore_set_alarm` (**Snore Monitor: set bed alarm**) takes the
 one-based slot, enabled state, minute-precision time, `weekdays` (`monday` to
 `sunday`, sent as the app's week mask: 1 Sunday, 2 Monday up to 64 Saturday;
-leave it empty for a one-time alarm) and triple-only soft wake. Alarms send the
-app's default alarm action (code `01`); what the app's other four action codes do
-is unknown, so they are not offered. This bed is not on the shared `set_alarm`
-action for the same reason. The action also prepares
+leave it empty for a one-time alarm), triple-only soft wake and `wake_action`.
+The wake actions are the app's alarm choices in its order, ZG, FLAT, M1, M2 and
+VIBRATION, offered as `zero_g` (the app's default), `flat`, `memory_1`,
+`memory_2` and `massage`; each sends the app's action code for that choice (see
+the table below). The action also prepares
 both beds of a combined pair before either writes and rechecks each bed's
 connection before the first write. All selected beds are validated before execution. For one-time masks, single
 alarms retain current seconds, clear subseconds, advance by an elapsed day when
@@ -225,7 +226,7 @@ preserved rather than normalized into a different schedule.
 | Field | Values / encoding |
 |---|---|
 | Models | unKnow, single, double, meise, dormimundo, singleOnlySound, noBreathheart |
-| Alarm UI index → wire action | 0 → 01, 1 → 09, 2 → 05, 3 → 06, 4 → 08 |
+| Alarm wake action → wire action | `zero_g` → 01, `flat` → 09, `memory_1` → 05, `memory_2` → 06, `massage` → 08 |
 | Alarm slots | 1 by default; configuration byte 8 equal to 3 selects 3 |
 | Alarm repeat selection | Exact mask 0..255; 0 and 128 take the distinct one-time paths |
 | Clock | year minus 1900, month minus 1, day, ISO weekday minus 1, hour, minute, second; octet masked |

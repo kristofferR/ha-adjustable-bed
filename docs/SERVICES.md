@@ -3070,11 +3070,11 @@ climate timers show what was sent; the bed does not report the time left.
 | `time` | Time | Alarm time, to the minute. |
 | `weekdays` | Repeat on | Leave empty for a one-time alarm. Any of `monday`, `tuesday`, `wednesday`, `thursday`, `friday`, `saturday` or `sunday`. |
 | `soft_wake` | Soft wake | Only when the bed reports three alarms. |
+| `wake_action` | Wake action | What the bed does when the alarm goes off: `zero_g` (the default), `flat`, `memory_1`, `memory_2` or `massage`. |
 
 Snore Monitor beds keep their own alarm action instead of
-[`set_alarm`](#set_alarm): what the app's five alarm actions do is not known,
-so they cannot be offered as wake actions. On a combined pair, both beds are
-prepared and checked before either changes. See the
+[`set_alarm`](#set_alarm). On a combined pair, both beds are prepared and
+checked before either changes. See the
 [Snore Monitor guide](beds/onlysnore.md#settings-and-alarms) for how one-time
 alarms use the weekday.
 

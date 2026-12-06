@@ -24,7 +24,7 @@ from custom_components.adjustable_bed.beds.richmat_mh import protocol as mh
 from custom_components.adjustable_bed.beds.richmat_mh import thomas as thomas_bed
 from custom_components.adjustable_bed.beds.ruf_richmat import controller as ruf_richmat
 from custom_components.adjustable_bed.codec import richmat as codec
-from custom_components.adjustable_bed.profiles import majestichome
+from custom_components.adjustable_bed.profiles import lp_control, majestichome
 from custom_components.adjustable_bed.profiles import richmat as profiles
 from custom_components.adjustable_bed.profiles.bobpowerbase import WIRE as BOB_WIRE
 from custom_components.adjustable_bed.profiles.okimiki import CATALOG as OKIMIKI_CATALOG
@@ -69,6 +69,8 @@ PROFILES = {
     "galaxy": profiles.GALAXY,
     "okimiki": OKIMIKI_WIRE,
     "leggett_lp_legacy": profiles.LP_LEGACY,
+    # Every motor, the massage page and the light: the broadest choice.
+    "lp_control": lp_control.profile("pillow_head_lumbar_feet", massage=True, light=True),
     **{profile.key: profile for profile in profiles.RICHMAT_MH.values()},
     **{profile.key: profile for profile in profiles.RICHMAT_CLASSIC.values()},
 }

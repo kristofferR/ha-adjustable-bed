@@ -358,7 +358,10 @@ def test_ha_surfaces_follow_proven_selector_and_feature_domains() -> None:
         # Massage on and Massage off are one switch.
         switch_keys = {spec.key for spec in controller.controller_switch_specs}
         assert not {"sleepys_app_massage_on", "sleepys_app_massage_off"} & button_keys
-        assert ("sleepys_app_massage" in switch_keys) is (selector in _VOICE_SELECTORS)
+        # BOX3633's massage screen has its own on/off button.
+        assert ("sleepys_app_massage" in switch_keys) is (
+            selector in (*_VOICE_SELECTORS, "BOX3633")
+        )
 
         # A control box without position reports shows its last target; BOX25
         # reports head, foot and lumbar, so its targets are position sliders.
@@ -498,10 +501,13 @@ async def test_dynamic_domains_reject_noncaller_and_feature_values() -> None:
     with pytest.raises(ValueError):
         await unsupported.set_position_target(0, 100)
     with pytest.raises(ValueError):
-        await unsupported.set_light_level(0)
-    with pytest.raises(ValueError):
         await unsupported.set_massage_timer_code(1)
     unsupported._write_route.assert_not_awaited()
+    no_lights = _controller("BOX24", connected=True)
+    no_lights._write_route = AsyncMock()
+    with pytest.raises(ValueError):
+        await no_lights.set_light_level(0)
+    no_lights._write_route.assert_not_awaited()
 
     star = _controller("BOX25_STAR", connected=True)
     star._write_route = AsyncMock()

@@ -5394,6 +5394,9 @@
       "sleep_sophie_refresh": {
         "name": "Refresh bed status"
       },
+      "sophie_refresh": {
+        "name": "Refresh bed status"
+      },
       "flexirest_program_tv": {
         "name": "Save or clear TV position"
       },
@@ -5792,6 +5795,12 @@
       },
       "kingkoil_head_b_up": {
         "name": "Head B up"
+      },
+      "lp_control_second_head_up": {
+        "name": "Second head up"
+      },
+      "lp_control_second_head_down": {
+        "name": "Second head down"
       },
       "kingkoil_head_b_down": {
         "name": "Head B down"
@@ -6244,6 +6253,9 @@
       },
       "feet": {
         "name": "Feet"
+      },
+      "lp_control_second_head": {
+        "name": "Second head"
       },
       "lumbar": {
         "name": "Lumbar"
@@ -10832,6 +10844,14 @@
           "green": "Green",
           "blue": "Blue",
           "purple": "Purple"
+        }
+      },
+      "sleepys_app_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "steady": "Steady",
+          "pulse": "Pulse",
+          "wave": "Wave"
         }
       },
       "symphony_light_color": {
@@ -15867,6 +15887,10 @@
         "soft_wake": {
           "name": "Soft wake",
           "description": "Only when the bed reports three alarms."
+        },
+        "wake_action": {
+          "name": "Wake action",
+          "description": "What the bed does when the alarm goes off: Zero gravity, Flat, Memory 1, Memory 2 or Massage. Defaults to Zero gravity."
         }
       }
     },
@@ -20214,6 +20238,7 @@
         "useries": "U Series app: back, feet and pillow",
         "lp_control_okin": "LP Control app with an LP BED receiver",
         "lp_control_gen2": "LP Control app with an LP Comfort Connect base",
+        "lp_control_richmat": "LP Control app with another base (Richmat receiver)",
         "lp_comfort": "LP Comfort (Prodigy, Flight and Gen2 beds)",
         "lp_app_mlrm": "L&P Adjustable Base app, MlRM remote",
         "lp_app_qrrm": "L&P Adjustable Base app with a QRRM remote (Flat, Zero G, Custom 1, Custom 2)",

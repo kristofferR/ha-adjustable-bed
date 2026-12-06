@@ -56,6 +56,7 @@ from .const import (
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
+    BED_TYPE_LEGGETT_WILINKE,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LINAK,
     BED_TYPE_LUNA,
@@ -162,6 +163,8 @@ from .profiles.langjue import ALYA_LABEL, ALYA_VARIANT, REST_ASSIST_LABEL, REST_
 from .profiles.leva import RECEIVERS as LEVA_RECEIVERS
 from .profiles.likimio import CHOICES as LIKIMIO_CHOICES
 from .profiles.linx import TRANSPORT_CHOICES as LINX_TRANSPORTS
+from .profiles.lp_control import LABEL as LP_CONTROL_LABEL
+from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 from .profiles.luna import CHOICES as LUNA_CHOICES
 from .profiles.luuna import VARIANTS as LUUNA_VARIANTS
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
@@ -336,6 +339,8 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_SLEEP_NUMBER: SLEEP_NUMBER_VARIANTS,
     BED_TYPE_SLEEPYS_BOX25: SLEEPYS_BOX25_VARIANTS,
     BED_TYPE_MINAMOTO: MINAMOTO_VARIANTS,
+    # The MlRM remote, or LP Control on the same Richmat receiver.
+    BED_TYPE_LEGGETT_WILINKE: {"auto": "MlRM remote", LP_CONTROL_VARIANT: LP_CONTROL_LABEL},
     BED_TYPE_LANGJUE: {
         "auto": "Comfort Smart Bed", ALYA_VARIANT: ALYA_LABEL, REST_ASSIST_VARIANT: REST_ASSIST_LABEL,
     },

@@ -1,5 +1,6 @@
 """Sophie additions to the shared FFFF guide, generated from shipped profile data."""
 
+from custom_components.adjustable_bed.codec.ff_frame import BACKGROUND_TAP
 from custom_components.adjustable_bed.profiles import sophie as app
 from scripts.codec_docs._common import _block, _hex, _table
 
@@ -9,6 +10,7 @@ def render() -> str:
         ("Synchronization off", app.SYNC_OFF),
         ("Synchronization on", app.SYNC_ON),
         ("Synchronization query", app.SYNC_QUERY),
+        ("Refresh bed status", BACKGROUND_TAP),
     ]
     for key, code in zip(app.PRESET_KEYS, app.PRESET_CODES, strict=True):
         from custom_components.adjustable_bed.codec.ff_frame import control

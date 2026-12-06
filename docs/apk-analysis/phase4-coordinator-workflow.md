@@ -186,6 +186,16 @@ opens a real PR. The PR body lists the ledger totals, every exclusion and every
 deferral. Run the repository's configured review loop. The convergence rules are
 in [AGENTS.md](../../AGENTS.md#mandatory-post-freeze-implementation-convergence).
 
+An item is `IMPLEMENTED` or `ALREADY_IMPLEMENTED` only when a user reaches it on
+every model, product, selector or layout the app offers it for: a control
+through an entity or an action, a parsed value through a user-visible entity or
+the behavior it drives, discovery and pairing through setup. A codec route or a
+vector-tested frame that no entity or action sends is not implemented. The proof
+is a test for each of those models, products, selectors and layouts that sets
+the controller up as setup would, goes through that path and asserts the
+outcome: the frame an entity or action sends, the entity value or behavior a
+response drives, or the setup result.
+
 The ledger also records, for every `IMPLEMENTED` or `ALREADY_IMPLEMENTED`
 item, which wire codec carries it: an existing codec only when its vector
 harness reproduces the item's frozen literals byte for byte, otherwise a new

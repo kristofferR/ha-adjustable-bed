@@ -90,10 +90,9 @@ def test_frozen_literals_and_dynamic_builders(row):
             sound=int(a["ring"]),
         )
     elif row["id"] == "V-C006":
-        # The header action has no proven effect. Preserve its bytes, never expose it.
-        assert expected.hex() == "ffffffff0500000000d814"
+        # The header tap keeps STOP's body with its own trailer.
         assert expected[:-2] == codec.STOP[:-2]
-        return
+        actual = codec.BACKGROUND_TAP
     elif row["id"] == "V-C049":
         # The hidden switch is excluded. Preserve its distinct bytes, never expose it.
         assert expected.hex() == "ffffffff050000001cd9dd"
@@ -106,6 +105,13 @@ def test_frozen_literals_and_dynamic_builders(row):
     else:
         actual = codec.summed(expected[4], expected[6], expected[8:-2])
     assert actual == expected
+
+
+async def test_refresh_button_sends_the_header_tap(controller):
+    spec = next(s for s in controller.controller_button_specs if s.key == "sophie_refresh")
+    assert spec.diagnostic
+    await spec.press_fn(controller)
+    assert written(controller) == ["FFFFFFFF0500000000D814"]
 
 
 @pytest.mark.parametrize(

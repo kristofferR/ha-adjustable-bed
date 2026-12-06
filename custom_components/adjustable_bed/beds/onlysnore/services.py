@@ -21,10 +21,7 @@ from ...const import (
 from ...errors import invalid
 from ...import_executor import async_import_modules
 from ...profile_id import profile_route_from_data
-
-# The app's alarm action list sends one of five codes, whose physical effects
-# are not established. Only the first, the app's default, is offered.
-DEFAULT_ALARM_ACTION = 0
+from ...profiles.onlysnore import ALARM_WAKE_ACTIONS
 
 
 def week_mask(weekdays: list[str]) -> int:
@@ -248,7 +245,7 @@ def register_services(hass: HomeAssistant) -> None:
             "hour": time.hour,
             "minute": time.minute,
             "week": week_mask(call.data["weekdays"]),
-            "type_index": DEFAULT_ALARM_ACTION,
+            "type_index": ALARM_WAKE_ACTIONS.index(call.data["wake_action"]),
             "soft": call.data["soft_wake"],
         }
         validated: dict[AdjustableBedCoordinator, OnlySnoreController] = {}
@@ -352,6 +349,10 @@ def register_services(hass: HomeAssistant) -> None:
                     cv.ensure_list, [vol.In(WEEKDAYS)]
                 ),
                 vol.Optional("soft_wake", default=False): cv.boolean,
+                # The app's first choice, Zero G, is its default.
+                vol.Optional("wake_action", default=ALARM_WAKE_ACTIONS[0]): vol.In(
+                    ALARM_WAKE_ACTIONS
+                ),
                 **SIDE_FIELD,
             }
         ),

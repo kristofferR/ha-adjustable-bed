@@ -297,6 +297,35 @@ async def test_button_light_off_and_minutes_use_the_selected_page():
         assert ctrl._coordinator.controller_state[LIGHT_TIMER_MINUTES_KEY] == 15
 
 
+@pytest.mark.parametrize("model", ["ufrm", "vcrm", "vfrm", "u5rm", "aerm", "garm", "j7rm"])
+async def test_motor_page_light_toggle_on_surfaces_outside_the_special_set(model):
+    # Outside the app's special set only rtUbl1 is hidden; rtUbl2 still sends 3C.
+    with virtual_clock():
+        ctrl = make(model)
+        assert ctrl.supports_lights and ctrl.supports_light_toggle_control
+        await ctrl.lights_toggle()
+        assert frames(ctrl)[0] == "6e01003cab"
+
+
+def test_light_page_surface_gets_the_colour_light_with_its_toggle():
+    ctrl = make("garm")
+    ctrl._dev = {"led": True}
+    assert ctrl.supports_light_color_control
+
+
+@pytest.mark.parametrize("model", ["j2rm", "j7rm", "p2rm", "zra0"])
+@pytest.mark.parametrize("dev", [{}, {"led": True}])
+async def test_motor_page_light_off_where_the_surface_lists_it(model, dev):
+    # The motor page shows 75 whether or not the bed reports a light page.
+    with virtual_clock():
+        ctrl = make(model)
+        ctrl._dev = dev
+        specs = [b for b in ctrl.controller_button_specs if b.key == "richmat_mh_75"]
+        assert [spec.name for spec in specs] == ["Light off"]
+        await specs[0].press_fn(ctrl)
+        assert frames(ctrl)[0] == "6e010075e4"
+
+
 def calendar_model():
     from custom_components.adjustable_bed.profiles.bedtech_classic import CALENDAR_MODELS
 

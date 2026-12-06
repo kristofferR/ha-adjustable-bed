@@ -341,9 +341,10 @@ shows the last setting it sent.
 | Massage timer 30 | `AA 05 1A 03 B6` |
 <!-- /generated -->
 
-HJ001, HJ010 and HJ011 have the same movement and preset controls as the
-[AI Bed HJ001 profile](richmat.md#ai-bed-hj001-and-qrrm). QRRM offers those movement
-controls and Sleep recall.
+HJ001, HJ010, HJ011 and QRRM have the same movement and preset controls as the
+[AI Bed HJ001 profile](richmat.md#ai-bed-hj001-and-qrrm): MPE Smart Bedding opens
+the HJ001 screen for all four. The AI Bed app's own QRRM option offers only the
+movement controls and Sleep recall.
 
 Limos offers movements, Sleep, Deep and Leisure recall, and a confirmed Deep
 save. Deep save sends the program frame once and refreshes Deep recall for up to

@@ -96,6 +96,7 @@ from .const import (
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
+    BED_TYPE_LEGGETT_WILINKE,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS_REMOTE,
@@ -249,6 +250,7 @@ from .const import (
     STAR_ELEVATE_VARIANT_M1X12,
 )
 from .profiles import moteck_tba3
+from .profiles.lp_control import VARIANT as LP_CONTROL_VARIANT
 
 
 def hidden_generic_fields(bed_type: str | None, variant: str | None) -> frozenset[str]:
@@ -648,6 +650,8 @@ _BY_VARIANT: Final[dict[tuple[str, str], SideProfile]] = {
     (BED_TYPE_LEGGETT_PLATT, LEGGETT_VARIANT_OKIN): SideProfile(
         "Leggett & Platt app", frozenset({CONF_LEGGETT_APP_PROFILE})
     ),
+    # LP Control on the MlRM receiver: each side answers its own setup questions.
+    (BED_TYPE_LEGGETT_WILINKE, LP_CONTROL_VARIANT): SideProfile("LP Control app"),
     (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): SideProfile("Simon Li"),
     # The motor count picks the Healing 6/7/8 product of one receiver.
     (BED_TYPE_KEESON, KEESON_VARIANT_HEAL_EVERY_NIGHT): SideProfile(

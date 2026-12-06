@@ -54,6 +54,9 @@ MODELS: Final = (
     "noBreathheart",
 )
 INTERVENTION_LEVELS: Final = (1, 3, 6)
+# The alarm page's wake choices ZG, FLAT, M1, M2 and VIBRATION, in the app's
+# order. The position is the type index the codec maps to its action code.
+ALARM_WAKE_ACTIONS: Final = ("zero_g", "flat", "memory_1", "memory_2", "massage")
 
 
 def advertisement(name: str, manufacturer_data: dict[int, bytes], address: str) -> str | None:

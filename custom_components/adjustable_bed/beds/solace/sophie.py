@@ -142,6 +142,20 @@ class SophieControls(SolaceController):
             for key, label in _PRESET_LABELS.items()
         )
 
+    @staticmethod
+    def refresh_button(key: str) -> ControllerButtonSpec:
+        """The app's movement and massage header tap, which both Sophie apps send."""
+        return ControllerButtonSpec(
+            key,
+            "Refresh bed status",
+            lambda c: require_controller(c, SophieControls).refresh(),
+            translation_key=key,
+            diagnostic=True,
+        )
+
+    async def refresh(self) -> None:
+        await self.write_command(codec.BACKGROUND_TAP)
+
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         return tuple(
@@ -436,6 +450,14 @@ class SophieController(SophieControls):
     @property
     def _query_family(self) -> str:
         return "q2" if app.named_queries(self._coordinator.ble_device_name) else "q1"
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        specs = super().controller_button_specs
+        # FlexiRest reuses these controls, but only the Sophie app sends the header tap.
+        if self.profile.key == "sophie":
+            specs += (self.refresh_button("sophie_refresh"),)
+        return specs
 
     @property
     def supports_discrete_light_control(self) -> bool:
