@@ -13725,7 +13725,8 @@ in order. Stop cancels the sequence.
 T2 and T3 show three picture-only keys whose bed effect the app does not
 name. **Head section** and **Foot section** are the bed pictures between each
 row's arrows, and **Flashlight** is the flashlight key. Each sends one function
-event; their physical effect is unverified.
+event; their physical effect is unverified, so they start disabled. Enable them
+on the device page to use them.
 
 #### Timing
 
