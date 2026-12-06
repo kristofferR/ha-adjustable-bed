@@ -43,10 +43,7 @@ def test_all_211_frozen_vectors_use_the_existing_codec(row):
 def test_every_719_generic_binding_and_model_gate(row):
     profile = PROFILES[row["label"]]
     action = FULL["controls"][row["template"]]["action"].removeprefix("deviceFunctionItem")
-    if action in ("TileUp", "TileDown"):
-        assert action in profile.omitted
-        assert action not in [a.action for a in profile.controls]
-    elif row["role"] not in ("release", "light_utility"):
+    if row["role"] not in ("release", "light_utility"):
         item = next(a for a in profile.controls if a.action == action)
         assert (item.save if row["press"] == "long" else item.code) == row["opcode"]
         control = FULL["controls"][row["template"]]
@@ -191,8 +188,18 @@ async def test_all_native_model_controls_saves_memory_and_timer_paths(hass, mode
                 lambda c, n=minutes: c.set_massage_timer(n)
             )
             assert coord.controller_state[MASSAGE_TIMER_MINUTES] == minutes
-    assert all("Tile" not in str(s) for s in ctrl.controller_button_specs)
     ctrl.on_disconnect()
+
+
+async def test_e3rm_tilt_is_a_held_motion(hass):
+    """The app builds its tilt keys as held motion with STOP on release."""
+    _coord, ctrl = await runtime(hass, "E3RM")
+    specs = {s.key: s for s in ctrl.controller_button_specs}
+    assert specs["TileUp"].hold is not None and specs["TileDown"].hold is not None
+    assert [(a.code, a.held, a.release) for a in ctrl.profile.controls if "Tile" in a.action] == [
+        (0x5B, True, True),
+        (0x5C, True, True),
+    ]
 
 
 @pytest.mark.parametrize("model", PROFILES)

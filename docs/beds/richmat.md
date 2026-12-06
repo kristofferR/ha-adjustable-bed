@@ -23804,8 +23804,8 @@ setup is required. Home Assistant owns reconnection and connection release.
 The selected model supplies its movement buttons, flat/reset, named presets,
 memory recall and save, massage controls and massage timer. Controls absent
 from that model remain unavailable. Save buttons require confirmation.
-E3RM has an additional app movement without an established physical name;
-that movement has no user control here. The foot storage lift remains distinct
+E3RM also has **Tilt up** and **Tilt down** (`5B` and `5C`), held like the
+other movements and stopped on release. The foot storage lift remains distinct
 from a bed-side or standard/split setting.
 
 Color-light controls appear after the bed reports support, where the model
@@ -23912,6 +23912,8 @@ setting (split is 0, standard is 2); changing it neither switches connection nor
 | Memory 3 | `30` | `6E 01 00 30 9F` | `6E 01 00 2D 9C` after 3 s | 100 ms held refresh; no release frame | BJRN |
 | Storage lift up | `24` | `6E 01 00 24 93` | none | 100 ms held refresh; STOP | BYRN |
 | Storage lift down | `25` | `6E 01 00 25 94` | none | 100 ms held refresh; STOP | BYRN |
+| Tilt up | `5B` | `6E 01 00 5B CA` | none | 100 ms held refresh; STOP | E3RM |
+| Tilt down | `5C` | `6E 01 00 5C CB` | none | 100 ms held refresh; STOP | E3RM |
 | Stop synchronization | `BD` | `6E 01 00 BD 2C` | none | one press; no release frame | E3RM |
 | Memory 1 | `2E` | `6E 01 00 2E 9D` | `6E 01 00 2B 9A` | 100 ms held refresh; no release frame | E3RM, HZRM, JGRM, KZRM |
 | Memory 2 | `2F` | `6E 01 00 2F 9E` | `6E 01 00 2C 9B` | 100 ms held refresh; no release frame | E3RM, HZRM, JGRM, KZRM |
