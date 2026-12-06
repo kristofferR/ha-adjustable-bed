@@ -30,6 +30,7 @@ from .adapter import (
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
 from .codec import mline as mline_codec
+from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
@@ -1137,6 +1138,8 @@ class BLEDiagnosticRunner:
         sensitive = (
             uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
+            # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
+            or uuid == shus_codec.NOTIFY_UUID.lower()
             # Both capture modes: a raw-address capture bypasses the controller.
             or CREDENTIAL_PAYLOAD.search(payload) is not None
             # The JSON channel can carry private identifiers and provisioning fragments.

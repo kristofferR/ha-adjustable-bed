@@ -940,3 +940,42 @@ async def test_global_stop_refuses_shus_without_connecting(hass):
     with pytest.raises(ServiceValidationError, match="selected SHUS lift layout"):
         await bed.async_stop_command()
     bed.async_ensure_connected.assert_not_awaited()
+
+
+def _published(coordinator) -> dict:
+    state = {}
+    for call in coordinator.handle_controller_state_updates.call_args_list:
+        for update in call.args[0] if call.args and isinstance(call.args[0], tuple) else call.args:
+            state[update.key] = update.value
+    return state
+
+
+async def test_current_firmness_and_rates_follow_the_bed_reports(rig):
+    bed, coordinator, client = rig(app.Layout.TWO)
+    assert {spec.key for spec in bed.controller_state_sensor_specs} == {
+        *map(str, runtime.HEART), *map(str, runtime.BREATH),
+        *map(str, runtime.CURRENT_BODY), *map(str, runtime.CURRENT_WAIST),
+    }
+    await bed.start_notify()
+    # The app's 31/01 vector with left rates 62 and 14, and a right 31/03 report.
+    client.report(bytes.fromhex("bb 12 31 01 03 14 1e 19 23 13 1d 00 3e 0e 00 00 00 ff"))
+    client.report(bytes.fromhex("bb 13 31 03 00 00 00 00 00 48 10 00 00 00 00 00 00 00 ff"))
+    client.report(_waist())
+    state = _published(coordinator)
+    assert [state[str(key)] for key in runtime.CURRENT_BODY] == [19, 29]
+    # The app shows a waist report times 0.625.
+    assert [state[str(key)] for key in runtime.CURRENT_WAIST] == [13, 13]
+    assert [state[str(key)] for key in runtime.HEART] == [62, 72]
+    assert [state[str(key)] for key in runtime.BREATH] == [14, 16]
+    client.report(bytes.fromhex("bb 12 31 01 03 14 1e 19 23 13 1d 00 00 00 00 00 00 ff"))
+    assert _published(coordinator)[str(runtime.HEART[0])] is None
+    bed.on_disconnect()
+    state = _published(coordinator)
+    assert state[str(runtime.CURRENT_BODY[0])] is None and state[str(runtime.BREATH[1])] is None
+
+
+async def test_heat_only_layout_shows_only_the_rates(rig):
+    bed, _, _ = rig(app.Layout.HEAT)
+    assert {spec.key for spec in bed.controller_state_sensor_specs} == {
+        *map(str, runtime.HEART), *map(str, runtime.BREATH),
+    }
