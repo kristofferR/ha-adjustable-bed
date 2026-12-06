@@ -5859,14 +5859,19 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             return
         if getattr(getattr(controller, "profile", None), "motion_light", False):
             # Purple Premium Plus answering the firmware query with version 121,
-            # which offers the motion light.
+            # which offers the motion light, and each status query with the
+            # motion light on for 2.5 minutes.
             client = controller.client
             original_write = client.write_gatt_char
+            replies = {
+                b"\x01\xc0\x00": "a50c" + "00" * 9 + "79",
+                b"\x00\xb0": "a50b" + "00" * 12 + "0105",
+            }
 
             async def reply(char: Any, frame: bytes, *args: Any, **kwargs: Any) -> None:
                 await original_write(char, frame, *args, **kwargs)
-                if bytes(frame) == b"\x01\xc0\x00":
-                    controller._on_notification(None, bytearray.fromhex("a50c" + "00" * 9 + "79"))
+                if (answer := replies.get(bytes(frame))) is not None:
+                    controller._on_notification(None, bytearray.fromhex(answer))
 
             client.write_gatt_char = reply
             await controller.async_on_connect(SimpleNamespace(

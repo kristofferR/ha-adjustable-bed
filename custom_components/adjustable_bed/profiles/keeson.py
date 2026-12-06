@@ -165,8 +165,8 @@ class KeesonProfile:
     held_controls: Mapping[str, tuple[int, bool]] = MappingProxyType({})
     """App controls by name: (word, refreshed while held)."""
     motion_light: bool = False
-    """Purple Premium Plus motion-detection light, offered once the firmware
-    reply reports at least ``MOTION_LIGHT_MIN_VERSION``."""
+    """Purple Premium Plus motion-detection light and its duration, offered once
+    the firmware reply reports at least ``MOTION_LIGHT_MIN_VERSION``."""
 
 
 K = KeesonCommands
@@ -359,6 +359,8 @@ PURPLE_PLUS: Final = replace(
 )
 # The app hides the motion light below this firmware version (``A5 0C`` offset 11).
 MOTION_LIGHT_MIN_VERSION: Final = 121
+# The duration picker offers 0.5 to 10 minutes in half-minute steps.
+MOTION_LIGHT_HALF_MINUTES: Final = range(1, 21)
 # Adjustable Lite 1.0.2 (com.keeson.adjustablelite): MI/MII/MIII labels; release only
 # cancels the 300 ms refresh; both remotes poll 00 B0 every 500 ms.
 ADJUSTABLE_LITE: Final = KeesonProfile(

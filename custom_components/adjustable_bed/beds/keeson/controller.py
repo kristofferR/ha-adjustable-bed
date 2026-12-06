@@ -21,6 +21,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 
 from ...codec import keeson as codec
+from ...command_scheduler import Delivery, delivered
 from ...const import (
     BED_MOTOR_PULSE_DEFAULTS,
     BED_TYPE_KEESON,
@@ -53,6 +54,7 @@ from ...const import (
     VARIANT_AUTO,
 )
 from ...controller_state import StateKey, StateUpdate
+from ...errors import BedCommandTimedOutError
 from ...profiles import keeson as profiles
 from ...profiles.keeson import (
     RESTONIC_A_CONTROLS as RESTONIC_A_CONTROLS,
@@ -74,6 +76,7 @@ from ...profiles.keeson import (
 )
 from ...state_keys import (
     AUTOMATIC_LIGHT,
+    LIGHT_TIMER_OPTION,
     MASSAGE_TIMER_MINUTES,
     UNDER_BED_LIGHTS_ON,
     massage_intensity,
@@ -114,6 +117,20 @@ RESTONIC_ZZZ_BUTTON_KEY = "restonic_zzz"
 # Purple Premium Plus firmware version from its ``A5 0C`` reply. It outlives the
 # connection, so the motion light stays offered between commands.
 PURPLE_FIRMWARE_VERSION: Final = StateKey[int | None]("purple_firmware_version")
+# Home Assistant's bound on waiting for the status reply before a duration change.
+PURPLE_STATUS_REPLY_TIMEOUT_S: Final = 2.0
+
+
+def _motion_light_option(half_minutes: int) -> str:
+    minutes, half = divmod(half_minutes, 2)
+    if not minutes:
+        return "30 s"
+    return f"{minutes} min 30 s" if half else f"{minutes} min"
+
+
+_MOTION_LIGHT_TIMERS: Final = {
+    _motion_light_option(half): half for half in profiles.MOTION_LIGHT_HALF_MINUTES
+}
 
 
 async def _wait_unless_cancelled(event: asyncio.Event, seconds: float) -> None:
@@ -196,6 +213,12 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         self._wave_massage: int = 0
         self._led_on: bool = False
         self._massage_report: tuple[int, int, int | None] | None = None
+        # Purple Plus: the motion-light duration this connection's bed reported,
+        # in half minutes. A duration change is relative to it.
+        self._motion_light_half_minutes: int | None = None
+        self._motion_light_reported = asyncio.Event()
+        # A status query awaits its reply; only one is outstanding at a time.
+        self._status_pending = False
 
         transport = codec.TRANSPORTS[self.profile.transport]
         if char_uuid:
@@ -683,7 +706,7 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         except BleakError:
             _LOGGER.debug("Failed to stop notifications")
 
-    # Purple Premium Plus motion light: the app's settings switch.
+    # Purple Premium Plus motion light: the app's settings switch and duration picker.
     async def async_on_connect(self, session: ControllerSession) -> None:
         await super().async_on_connect(session)
         if self.profile.motion_light:
@@ -691,11 +714,35 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             # The motion light state arrives when the bed reports it.
             await self.write_command(codec.PURPLE_VERSION_QUERY, cancel_event=asyncio.Event())
 
+    async def _query_status(self, cancel_event: asyncio.Event | None = None) -> None:
+        """Ask for the status that reports the duration; it replaces the last report."""
+        if (cancel_event or self._coordinator.cancel_command).is_set():
+            return  # STOP: nothing is sent, so nothing is awaited.
+        self._status_pending = True
+        self._motion_light_half_minutes = None
+        self._motion_light_reported.clear()
+
+        def settle(delivery: Delivery) -> None:
+            if delivery is Delivery.NONE:
+                self._status_pending = False  # Nothing is on its way.
+
+        with delivered(settle):
+            await self.write_command(codec.STATUS_QUERY, cancel_event=cancel_event)
+
     def _parse_purple_status(self, data: bytes) -> None:
         if (version := codec.parse_purple_version(data)) is not None:
             self.forward_controller_state_updates(PURPLE_FIRMWARE_VERSION(version))
-        elif (on := codec.parse_purple_motion_light(data)) is not None:
-            self.forward_controller_state_updates(AUTOMATIC_LIGHT(on))
+        elif (status := codec.parse_purple_motion_light(data)) is not None:
+            option = next(
+                (key for key, half in _MOTION_LIGHT_TIMERS.items() if half == status.half_minutes),
+                None,
+            )
+            self._motion_light_half_minutes = status.half_minutes
+            self._status_pending = False
+            self._motion_light_reported.set()
+            self.forward_controller_state_updates(
+                AUTOMATIC_LIGHT(status.on), LIGHT_TIMER_OPTION(option)
+            )
 
     def _motion_light_offered(self) -> bool:
         """The app shows the motion light only on firmware it reports as new enough."""
@@ -705,6 +752,14 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             and version is not None
             and version >= profiles.MOTION_LIGHT_MIN_VERSION
         )
+
+    def _motion_light_timer_offered(self, *, reported_on: bool = False) -> bool:
+        """The app shows the duration picker while the motion light is on.
+
+        Until the bed reports it, the picker stays offered and a change asks first.
+        """
+        on = self._coordinator.controller_state.get(AUTOMATIC_LIGHT)
+        return self._motion_light_offered() and (on is True if reported_on else on is not False)
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -728,6 +783,56 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             raise self.not_supported("the motion light")
         with self.sent_state(AUTOMATIC_LIGHT(enabled)):
             await self.write_command(codec.purple_motion_light(enabled))
+
+    @property
+    def supports_light_timer(self) -> bool:
+        return self.profile.motion_light
+
+    @property
+    def light_timer_available_fn(self) -> Callable[[BedController], bool] | None:
+        if not self.profile.motion_light:
+            return None
+        return lambda c: isinstance(c, KeesonController) and c._motion_light_timer_offered()
+
+    @property
+    def light_timer_options(self) -> list[str]:
+        return list(_MOTION_LIGHT_TIMERS) if self.profile.motion_light else []
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        """Send the change from the reported duration, as the app's picker does.
+
+        The change is relative to what the bed reported on this connection
+        since the last change, with no status query outstanding. Otherwise it
+        waits for that report, asking for one if none is on its way, and
+        refuses rather than guess when none arrives.
+        """
+        target = _MOTION_LIGHT_TIMERS.get(timer_option)
+        if target is None or not self._motion_light_timer_offered():
+            raise self.not_supported("this motion light duration")
+        if self._motion_light_half_minutes is None or self._status_pending:
+            if not self._status_pending:
+                await self._query_status()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(
+                    self._motion_light_reported.wait(), PURPLE_STATUS_REPLY_TIMEOUT_S
+                )
+        # The report can say the motion light is off.
+        if (
+            self._motion_light_half_minutes is not None
+            and not self._status_pending
+            and not self._motion_light_timer_offered(reported_on=True)
+        ):
+            raise self.not_supported("this motion light duration")
+        current = self._motion_light_half_minutes
+        if current is None or self._status_pending:
+            self._status_pending = False  # The next change asks again.
+            raise BedCommandTimedOutError
+        if target == current:
+            return
+        self._motion_light_half_minutes = None
+        with self.sent_state(LIGHT_TIMER_OPTION(timer_option)):
+            await self.write_command(codec.purple_motion_light_duration(target - current))
+        await self._query_status()
 
     async def read_positions(self, motor_count: int = 2) -> None:
         """Ergomotion reports positions through notifications, not reads."""

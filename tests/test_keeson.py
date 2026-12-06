@@ -1366,6 +1366,7 @@ class TestPurpleSmartBaseProtocol:
             (bytes.fromhex("01c000"),),
         ]
         assert premium.controller_switch_specs == ()
+        assert not premium.supports_light_timer
 
         # The coordinator subscribes even with position reads off, as this entry has.
         mock_bleak_client.start_notify.reset_mock()
@@ -1375,14 +1376,15 @@ class TestPurpleSmartBaseProtocol:
             "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
         )
 
-    async def test_plus_motion_light_follows_the_app(
+    async def test_plus_motion_light_and_duration_follow_the_app(
         self,
         hass: HomeAssistant,
         mock_keeson_config_entry,
         mock_coordinator_connected,
         mock_bleak_client: MagicMock,
     ):
-        """The app offers the motion light from firmware 121 and reads it back."""
+        """The app offers them from firmware 121; the duration changes by a difference."""
+        from custom_components.adjustable_bed.select import _select_entities_for
         from custom_components.adjustable_bed.switch import _switch_entities_for
 
         coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
@@ -1396,37 +1398,179 @@ class TestPurpleSmartBaseProtocol:
             for entity in _switch_entities_for(hass, coordinator)
             if entity.translation_key == "automatic_light"
         )
-        switch.hass = hass
-        switch.async_write_ha_state = MagicMock()
+        timer = next(
+            entity
+            for entity in _select_entities_for(hass, coordinator)
+            if entity.translation_key == "light_timer"
+        )
+        for entity in (switch, timer):
+            entity.hass = hass
+            entity.async_write_ha_state = MagicMock()
         version = bytearray(12)
         version[:2] = b"\xa5\x0c"
         status = bytearray(16)
         status[:2] = b"\xa5\x0b"
-        status[14] = 1
+        status[14], status[15] = 1, 5
 
         with patch.object(coordinator, "save_app_state"):
             assert not switch.available
+            assert not timer.available
             version[11] = 120
             controller._on_notification(MagicMock(), version)
             assert not switch.available
             version[11] = 121
             controller._on_notification(MagicMock(), version)
             assert switch.available
-            assert switch.is_on is None
+            # Until the bed reports the motion light, a change asks first.
+            assert timer.available
             controller._on_notification(MagicMock(), status)
             assert switch.is_on
+            assert timer.available
+            assert timer.options[0] == "30 s"
+            assert timer.options[-1] == "10 min"
+            assert timer.current_option == "2 min 30 s"
 
             mock_bleak_client.write_gatt_char.reset_mock()
+            await timer.async_select_option("10 min")
+            # The next change counts from the bed's next report; this bed clamped to 7.5 min.
+            assert timer.current_option == "10 min"
+            status[15] = 15
+            controller._on_notification(MagicMock(), status)
+            assert timer.current_option == "7 min 30 s"
+            await timer.async_select_option("30 s")
             await switch.async_turn_off()
-            await switch.async_turn_on()
 
         calls = mock_bleak_client.write_gatt_char.await_args_list
         assert [bytes(call.args[1]) for call in calls] == [
+            bytes.fromhex("0206010f"),
+            bytes.fromhex("00b0"),
+            bytes.fromhex("0206000e"),
+            bytes.fromhex("00b0"),
             bytes.fromhex("010500"),
-            bytes.fromhex("010501"),
         ]
         assert {call.args[0] for call in calls} == {KEESON_KSBT_CHAR_UUID}
-        assert switch.is_on
+        assert switch.is_on is False
+        assert not timer.available
+
+    @pytest.mark.parametrize("motion_on", [True, False])
+    async def test_plus_duration_waits_for_the_outstanding_status_reply(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        motion_on: bool,
+    ):
+        """A change reuses the query still awaiting its reply, which can withdraw it."""
+        from tests.hold_lease_wire import virtual_clock
+
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        controller = KeesonController(
+            coordinator, variant=KEESON_VARIANT_PURPLE, device_name="KSBT04C123456789"
+        )
+        status = bytearray(16)
+        status[:2] = b"\xa5\x0b"
+        status[14], status[15] = 1, 5
+        with patch.object(coordinator, "save_app_state"):
+            controller._on_notification(MagicMock(), bytearray(b"\xa5\x0c" + bytes(9) + b"\x79"))
+            controller._on_notification(MagicMock(), status)
+            mock_bleak_client.write_gatt_char.reset_mock()
+            with virtual_clock():
+                # Its status query is still awaiting a reply.
+                await controller.set_light_timer("10 min")
+                status[14], status[15] = int(motion_on), 8
+                asyncio.get_running_loop().call_later(
+                    0.5, controller._on_notification, MagicMock(), status
+                )
+                if motion_on:
+                    await controller.set_light_timer("2 min 30 s")
+                else:
+                    with pytest.raises(ServiceValidationError):
+                        await controller.set_light_timer("2 min 30 s")
+
+        written = [bytes(call.args[1]) for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert written == [
+            bytes.fromhex("0206010f"),
+            bytes.fromhex("00b0"),
+            *((bytes.fromhex("02060003"), bytes.fromhex("00b0")) if motion_on else ()),
+        ]
+
+    async def test_plus_status_query_skipped_by_stop_is_not_awaited(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """A query STOP held back sends nothing, so the next change asks again."""
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        controller = KeesonController(
+            coordinator, variant=KEESON_VARIANT_PURPLE, device_name="KSBT04C123456789"
+        )
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        await controller._query_status(asyncio.Event())
+        assert controller._status_pending
+        controller._status_pending = False
+        stop = asyncio.Event()
+        stop.set()
+        await controller._query_status(stop)
+
+        assert not controller._status_pending
+        assert [bytes(c.args[1]) for c in mock_bleak_client.write_gatt_char.await_args_list] == [
+            bytes.fromhex("00b0")
+        ]
+
+    @pytest.mark.parametrize("reply", [True, False])
+    async def test_plus_duration_counts_from_this_connections_report(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        reply: bool,
+    ):
+        """After a reconnect, the duration change first asks the bed for its duration."""
+        from tests.hold_lease_wire import virtual_clock
+
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        earlier = KeesonController(
+            coordinator, variant=KEESON_VARIANT_PURPLE, device_name="KSBT04C123456789"
+        )
+        status = bytearray(16)
+        status[:2] = b"\xa5\x0b"
+        status[14], status[15] = 1, 5
+        with patch.object(coordinator, "save_app_state"):
+            earlier._on_notification(MagicMock(), bytearray(b"\xa5\x0c" + bytes(9) + b"\x79"))
+            earlier._on_notification(MagicMock(), status)
+            # The app changed it to 4 min while the link was released.
+            controller = KeesonController(
+                coordinator, variant=KEESON_VARIANT_PURPLE, device_name="KSBT04C123456789"
+            )
+            status[15] = 8
+
+            async def bed(_char, data, **_kwargs):
+                if reply and bytes(data) == b"\x00\xb0":
+                    controller._on_notification(MagicMock(), status)
+
+            mock_bleak_client.write_gatt_char.reset_mock()
+            mock_bleak_client.write_gatt_char.side_effect = bed
+            with virtual_clock():
+                if reply:
+                    await controller.set_light_timer("10 min")
+                else:
+                    with pytest.raises(TimeoutError):
+                        await controller.set_light_timer("10 min")
+
+        written = [bytes(call.args[1]) for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert written == (
+            [bytes.fromhex("00b0"), bytes.fromhex("0206010c"), bytes.fromhex("00b0")]
+            if reply
+            else [bytes.fromhex("00b0")]
+        )
 
     async def test_plus_program_memory_matches_send_memory_sequence(
         self,
