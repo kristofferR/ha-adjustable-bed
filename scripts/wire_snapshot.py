@@ -5978,6 +5978,7 @@ async def _capture(
             # Capture the new light bursts after the existing commands so the
             # virtual clock reaches their movement deadlines at the same times.
             plan.sort(key=lambda command: command.name in {"lights_on", "lights_off"})
+        press_mode = getattr(getattr(controller, "_selection", None), "hold", None)
         for command in plan:
             if scenario.bed_type == "langjue" and scenario.protocol_variant == REST_ASSIST_VARIANT:
                 # These are independent actions, separated by the quick-control cooldown.
@@ -5985,6 +5986,10 @@ async def _capture(
             if scenario.id == "casper_base:caspermax":
                 # The frames below are independent actions, after any recall settled.
                 controller._end_preset_hold()
+            if scenario.protocol_variant == "innova2":
+                # Innova's Release and Hold buttons also switch the press mode.
+                # Every action below starts from the connection's press mode.
+                controller._selection = replace(controller._selection, hold=press_mode)
             if replies := scenario.replies.get(f"before:{command.name}"):
                 for frame in replies.split(","):
                     for target, callback in controller.client._subscribers:

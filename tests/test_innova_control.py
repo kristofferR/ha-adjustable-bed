@@ -5,6 +5,8 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as p
 from custom_components.adjustable_bed.beds.richmat_classic.innova_control import (
     InnovaControlController,
@@ -183,6 +185,20 @@ async def test_selected_modes_and_programming_use_only_own_catalog(instant):
     await ctrl.execute_action(node)
     assert set(packets(coord)[:-1]) == {"6e010071e0"}
     assert packets(coord)[-1] == "6e01006edd"
+
+
+@pytest.mark.parametrize("layout", ["APRM", "AQRM", "BRRM", "C2RM", "C9RM", "YFRM", "YGRM"])
+async def test_release_and_hold_widgets_send_their_operands(instant, layout):
+    ctrl, coord = controller(layout)
+    specs = {spec.name: spec for spec in ctrl.controller_button_specs}
+    has_press_mode = any(spec.key == "richmat_classic_hold" for spec in ctrl.controller_select_specs)
+    assert has_press_mode == (layout in ("BRRM", "YFRM", "YGRM"))
+    for name, operand, hold in (("Hold mode", "22", True), ("Release mode", "21", False)):
+        coord.client.write_gatt_char.reset_mock()
+        await specs[name].press_fn(ctrl)
+        assert packets(coord) == [codec.command(int(operand, 16)).hex(), "6e01006edd"]
+        # The app's click also switches the press mode where the layout has one.
+        assert ctrl._selection.hold is (hold if has_press_mode else None)
 
 
 async def test_direct_settings_on_raw_link_and_exact_slider(instant):

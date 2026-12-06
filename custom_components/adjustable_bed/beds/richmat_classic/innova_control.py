@@ -30,6 +30,7 @@ from .transport import ROUTES, Transport, select
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+    from .profiles import Control
 
 TIMER_PROGRESS: Final = StateKey[str | None]("innova_control_timer_progress")
 AROMA_START_2: Final = StateKey[int | None]("innova_control_aroma_start_2")
@@ -173,12 +174,30 @@ class InnovaControlController(HomeZoneController):
         session = self._session
         return session is not None and self.client is session.client and session.client.is_connected
 
+    @staticmethod
+    def _hidden(button: Control) -> bool:
+        # Unlike Home Zone, Innova's Release and Hold widgets send 21 / 22 on touch.
+        return RichmatClassicController._hidden(button)
+
+    def _control_label(self, button: Control) -> str:
+        if button.view_id in ("btnRelease", "btnHold"):
+            return "Release mode" if button.view_id == "btnRelease" else "Hold mode"
+        return super()._control_label(button)
+
     async def execute_action(
         self, node: int, *, long: bool = False, hold_ms: int | None = None
     ) -> None:
         if self._group_only:
             raise invalid("richmat_classic_control")
         await super().execute_action(node, long=long, hold_ms=hold_ms)
+        button = self._button(node)
+        if (
+            button.view_id in ("btnRelease", "btnHold")
+            and any(control.hold_affected for control in self._controls)
+            and not self._coordinator.cancel_command.is_set()
+        ):
+            # The widget's click also switches the layout's local press mode.
+            self._select("hold", "hold" if button.view_id == "btnHold" else "release")
 
     async def stop_all(self) -> None:
         if not self._group_only:
