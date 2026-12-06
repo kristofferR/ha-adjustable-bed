@@ -1076,6 +1076,24 @@ class TestPreemption:
         assert ("left", "cancel") in log
         assert ("left", "command") in log
 
+    async def test_shared_timer_preemption_leaves_the_other_side_queueing(self):
+        log: list = []
+        coord, left, right = _pair(log)
+        # The left side runs Comfort; the right side runs its own command.
+        coord._admission.active_children = {left, right}
+        flags = {
+            "requires_disconnected_transport": False,
+            "requires_connection_reset": False,
+            "requires_linked_live_readiness": False,
+        }
+        left.capability_controller = SimpleNamespace(commands_share_timer=True, **flags)
+        right.capability_controller = SimpleNamespace(commands_share_timer=False, **flags)
+
+        await coord.async_execute_controller_command(_noop, side=SIDE_BOTH, cancel_running=False)
+
+        assert ("left", "cancel") in log
+        assert ("right", "cancel") not in log
+
     async def test_cancel_running_both_preempts_both_sides(self):
         log: list = []
         coord, left, right = _pair(log)

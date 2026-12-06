@@ -351,17 +351,17 @@ class PairedBedCoordinator:
         """
         if resource is not None and resources is not None:
             raise ValueError("Pass resource or resources, not both")
-        cancel_running = (
-            cancel_running
-            or self._topology.shared_command_timer
-            # A side running a program every command replaces must not leave a
-            # new command waiting behind it for the pair's link.
-            or any(
-                (controller := child.capability_controller) is not None
-                and controller.commands_share_timer is True
-                for _target_side, child in self.targets_for(side)
-            )
-        )
+        cancel_running = cancel_running or self._topology.shared_command_timer
+        if not cancel_running:
+            # A targeted side running a program every command replaces (Jensen's
+            # Comfort) ends it now rather than leaving this command waiting behind
+            # it for the pair's link. Other commands keep the caller's queueing.
+            for _target_side, child in self.targets_for(side):
+                if (
+                    child in self._admission.active_children
+                    and getattr(child.capability_controller, "commands_share_timer", False) is True
+                ):
+                    child.request_command_cancel()
         targets_by_child = {
             id(child): target_side for target_side, child in self.targets_for(side)
         }
