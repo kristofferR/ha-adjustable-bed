@@ -4008,8 +4008,13 @@ separately advertising receivers, use the ordinary two-address combined bed.
 
 ##### Ergomotion 4.0 commands
 
-Every control below is exposed as a named HA button and appears in the card's
-Actions section. Held controls include hold metadata and work with
+Every control below is exposed as a named HA button. Motion, preset, massage
+and light buttons start enabled in their card section; reset, music,
+demonstration and meditation start disabled. The Label column is the app's own,
+often an icon name; HA names a control by what it moves: simple and double
+heads and feet, a waist layout's head and a dual-head bed's first head are
+**Head** and **Foot**, its second head is **Head 2**, Level is **Massage level**
+and Timer is **Massage timer**. Held controls include hold metadata and work with
 `adjustable_bed.hold_control`. The control key is shown for automation use.
 The table contains exactly the frames and sequences shipped in the controller.
 P1 examples show Both; a side-bound action replaces every P1 frame, including
