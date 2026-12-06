@@ -117,7 +117,9 @@ def _matches(rule, pair):
 
 
 def _key(action):
-    for prefix, key in (("Head and foot together ", "combined_"), ("Recall memory ", "memory_")):
+    for prefix, key in (
+        ("Head and foot together ", "combined_"), ("Recall memory ", "memory_"), ("Lift pictogram ", "lift_"),
+    ):
         if action.startswith(prefix):
             return key + action.removeprefix(prefix)
     if action in ("Flat", "TV", "Anti-snore", "Zero gravity"):
@@ -148,7 +150,7 @@ def test_ordinary_selector_matrix_and_controls():
         assert profile.panel_label == "Panel" + row["panel"]
         expected = {
             _key(action): value for action, value in row["commands"].items()
-            if not action.startswith(("Save memory ", "Lift pictogram ", "Query "))
+            if not action.startswith(("Save memory ", "Query "))
         }
         assert {control.key: "$" + control.letter for control in profile.controls} == expected
         slots = [value for action, value in row["commands"].items() if action.startswith("Save memory ")]

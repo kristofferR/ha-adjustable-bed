@@ -38,8 +38,8 @@ class AdjustableLiftBedProfile(ErgoBedProfile):
     def axes(self) -> tuple[tuple[str, str, str], ...]:
         axes = super().axes
         if self.panel == "PanelZero":
-            # The pictogram does not identify the physical actuator.
-            return tuple(axis for axis in axes if axis[0] != "tilt")
+            # The app draws this axis with a lift pictogram.
+            return tuple(("lift", up, down) if key == "tilt" else (key, up, down) for key, up, down in axes)
         if self.char(8) + self.char(9) == "95":
             return (*axes[:-1], ("tilt", "p", "q"))
         return axes
