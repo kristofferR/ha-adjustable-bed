@@ -2023,11 +2023,11 @@ RICHMAT_NAME_PATTERNS: Final = ("qrrm", "sleep function", "x1rm", "dhn-")
 ERGOMOTION_NAME_PATTERNS: Final = ("ergomotion", "ergo", "serta-i")
 
 # Octo name patterns
-# Source: the official OCTO device table, verified 2026-07-25 against both the
-# bundled assets/www/data/blenames.json in de.octoactuators.octosmartcontrolapp
-# 1.03.01 (versionCode 10301) and the live endpoint the app refreshes it from,
-# https://octo-customer.com/getble/act= . Both returned byte-identical JSON, so
-# this list is complete and current: 14 entries, 13 of them visible.
+# Source: the official OCTO device table at https://octo-customer.com/getble/act= ,
+# which de.octoactuators.octosmartcontrolapp 1.03.02 (versionCode 10302) fetches
+# at start and falls back to its bundled assets/www/data/blenames.json without a
+# connection. Fetched 2026-12-06: 16 entries, 15 of them visible. The bundled file
+# lacks the newest two, MM3 and MM4.
 #
 # Two deliberate differences from that table:
 # - OCTOHDev ("OCTO hidden device", visible=0) is omitted. It is OCTO's own
@@ -2053,6 +2053,8 @@ ERGOMOTION_NAME_PATTERNS: Final = ("ergomotion", "ergo", "serta-i")
 # - BMB: BrickMini Basic
 # - BMS: BrickMini Memo
 # - BM3: BrickMini Basic 3M
+# - MM3: BrickMini Memo 3M
+# - MM4: BrickMini Memo 4M
 # - da1458x: Dialog Semiconductor BLE SoC used in some receivers
 OCTO_NAME_PATTERNS: Final = (
     "rtv",
@@ -2067,6 +2069,8 @@ OCTO_NAME_PATTERNS: Final = (
     "bmb",
     "bms",
     "bm3",
+    "mm3",
+    "mm4",
     "da1458x",
 )
 
