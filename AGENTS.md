@@ -191,6 +191,9 @@ A new app is normally a profile plus its vectors, not a new controller.
    - Write controller code only for behavior the evidence proves and data cannot
      express, such as a session, an authentication handshake or a state machine.
      Extend the family's shared controller instead of copying it.
+   - A command table keyed by model, product, selector or layout gets a family
+     in `tests/test_route_reachability.py`, which fails for every row no entity
+     or action sends on that model.
 
 3. **Name the bed type in `const.py`**:
    ```python
