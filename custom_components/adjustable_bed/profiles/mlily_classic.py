@@ -3,12 +3,14 @@
 from dataclasses import dataclass, replace
 from typing import Final
 
+from ..beds.catalog_buttons import Kind
 from ..execution import STREAM_HOLD
 from .mlily_classic_data import (
     ALARMS,
     ALIASES,
     BINDINGS,
     LAYOUT_CODES,
+    LONG_PRESS_ONLY,
     SHORTCUT_LAYOUTS,
     ActionData,
 )
@@ -56,17 +58,68 @@ class Faceplate:
     alarm_codes: tuple[int, ...] = ()
     alarm_shortcut: bool = False
     raw_only: bool = False
+    # Additional controls the handset sends only after a long press.
+    long_only: frozenset[str] = frozenset()
     execution = STREAM_HOLD
 
     @property
     def has_massage(self) -> bool:
         return any((self.massage_up, self.massage_down, self.massage_mode, self.massage_off, self.popup, self.timer)) or any(
-            key == "massage_on" for key, _ in self.additional
+            key in MASSAGE_KEYS for key, _ in self.additional
         )
+
+
+# Additional controls that belong to the massage.
+MASSAGE_KEYS: Final = frozenset({
+    "massage_on", "massage_toggle", "intensity_up", "intensity_down", "head_toggle", "foot_toggle",
+    "speed_up", "speed_down", "pulse", "wave", "wave_3", "constant", "intensity_1", "intensity_2",
+    "intensity_3", "vibration", "motion_massage_15", "motion_massage_30",
+})
+
+
+# Additional motors, named as their covers show them. A numbered motor keeps its
+# number where the faceplate does not name its role.
+AXIS_LABELS: Final = {
+    "lumbar": "Lumbar", "tilt": "Tilt", "motor_3": "Motor 3", "motor_4": "Motor 4", "motor_5": "Motor 5",
+    "motor_6": "Motor 6", "motor_7": "Motor 7", "motors_2_3": "Motors 2 and 3",
+    "motors_3_4": "Motors 3 and 4", "motors_3_4_tilt": "Motors 3 and 4 tilt",
+}
+EXTRA_AXES: Final = tuple(AXIS_LABELS)
+# Additional buttons by binding key; ``kind`` None lets the label decide the shape.
+EXTRA_LABELS: Final[dict[str, tuple[str, Kind | None]]] = {
+    "light_off": ("Turn under-bed light off", None), "massage_on": ("Start massage", None),
+    "zero_g_2": ("Second zero gravity position", None), "flat_2": ("Second flat position", Kind.PRESET),
+    "reading": ("Reading position", None), "flat_sleep": ("Sleep position", None),
+    "recline": ("Recline position", None), "yoga": ("Yoga position", None),
+    "relax": ("Relax position", None), "lumbar_position": ("Lumbar position", None),
+    "sleep_position": ("Sleep position", None), "unwind": ("Unwind position", None),
+    "wake_up": ("Wake position", None), "side_sleeper": ("Side sleeping position", None),
+    "position_1": ("Position 1", Kind.PRESET), "position_2": ("Position 2", Kind.PRESET),
+    "position_3": ("Position 3", Kind.PRESET), "get_up_assist": ("Get-up assist", Kind.PRESET),
+    "wake_up_once": ("Wake up", Kind.PRESET), "head_up_once": ("One-click head up", Kind.PRESET),
+    "head_down_once": ("One-click head down", Kind.PRESET), "foot_up_once": ("One-click foot up", Kind.PRESET),
+    "foot_down_once": ("One-click foot down", Kind.PRESET),
+    "head_foot_up_once": ("One-click head and foot up", Kind.PRESET),
+    "head_up_legs_down": ("Raise head and lower legs", Kind.PRESET),
+    "legs_up_head_down": ("Raise legs and lower head", Kind.PRESET),
+    "synced_operation": ("Synchronize bed movement", Kind.EXTRA),
+    "speed_up": ("Increase massage speed", Kind.MASSAGE), "speed_down": ("Decrease massage speed", Kind.MASSAGE),
+    "wave": ("Massage wave", Kind.MASSAGE), "wave_3": ("Massage wave 3", Kind.MASSAGE),
+    "pulse": ("Pulse massage", Kind.MASSAGE), "constant": ("Constant massage", Kind.MASSAGE),
+    "intensity_1": ("Massage intensity 1", Kind.MASSAGE), "intensity_2": ("Massage intensity 2", Kind.MASSAGE),
+    "intensity_3": ("Massage intensity 3", Kind.MASSAGE), "vibration": ("Massage vibration", Kind.MASSAGE),
+    "motion_massage_15": ("Motion massage 15 minutes", Kind.MASSAGE),
+    "motion_massage_30": ("Motion massage 30 minutes", Kind.MASSAGE),
+    "aroma": ("Aroma", Kind.EXTRA),
+}
 
 
 # Durations follow the Y6RM popup artwork. Its internal view IDs say 15/30/45.
 Y6RM_TIMERS: Final = {10: 0x5F, 20: 0x63, 30: 0x61}
+# The D1RM and D9RM timer slider stops, as their 2H, 3H and 5H labels show them,
+# and each layout's zero stop.
+SLIDER_TIMERS: Final = {120: 0x5F, 180: 0x63, 300: 0x61}
+SLIDER_OFF: Final = {"D1RM": 0x5E, "D9RM": 0x8B}
 
 
 _BACK = (Action(0x24, repeat=True), Action(0x25, repeat=True))
@@ -640,7 +693,7 @@ MUTABLE_GESTURES: Final = {
         "memory_1", "memory_2", "flat", "tv", "zero_g", "anti_snore",
     })),
 }
-RELEASE_HOLD_LAYOUTS: Final = (*MUTABLE_GESTURES, "APRM", "AQRM")
+RELEASE_HOLD_LAYOUTS: Final = (*MUTABLE_GESTURES, "APRM", "AQRM", "C2RM", "C9RM")
 P1_SIDE_LAYOUTS: Final = frozenset(["DHRM", "DIRM", "DQRM", "DWRM", "ECRM", "EPRM", "F5RM", "FNRM", "G4RM"])
 P1_MODE_LAYOUTS: Final = frozenset(["BTRM", "BURM", "BVRM", "BWRM", "DRRM", "EKRM"])
 E3RM_MEMORIES: Final = frozenset(f"memory_{slot}" for slot in range(1, 5))
@@ -650,6 +703,13 @@ U3RM_ARROWS: Final = ((Action(0x3F, repeat=True), Action(0x40, repeat=True)),
                      (Action(0x71, repeat=True), Action(0x72, repeat=True)))
 
 _ALARM_CODES = {code: alarms for codes, alarms in ALARMS for code in codes.split()}
+# Row keys the Faceplate fields hold; every other key is an additional control.
+_FIELD_KEYS: Final = frozenset({
+    *(f"{axis}_{direction}" for axis in ("back", "legs", "both", "head", "foot") for direction in ("up", "down")),
+    "flat", "light", "massage_mode", "massage_off", "reset",
+    *(f"{preset}{save}" for preset in ("zero_g", "anti_snore", "tv", "lounge") for save in ("", "_save")),
+    *(f"memory_{slot}{save}" for slot in range(1, 6) for save in ("", "_save")),
+})
 
 
 def _faceplate(code: str, row: dict[str, ActionData]) -> Faceplate:
@@ -686,19 +746,15 @@ def _faceplate(code: str, row: dict[str, ActionData]) -> Faceplate:
             massage_off=legacy.massage_off or built.massage_off, massage_up=legacy.massage_up or built.massage_up,
             massage_down=legacy.massage_down or built.massage_down,
         )
-    extra_keys = {
-        "lumbar_up", "lumbar_down", "tilt_up", "tilt_down", "light_off", "massage_on", "motor_timer",
-        "zero_g_2", "reading", "flat_sleep", "yoga", "relax", "lumbar_position", "sleep_position",
-        "unwind", "wake_up", "side_sleeper",
-    }
-    if code == "U3RM":
-        extra_keys.remove("zero_g_2")
+    # U3RM's second zero gravity key is its head lumbar preset.
+    fields = _FIELD_KEYS | {"zero_g_2", "zero_g_2_save"} if code == "U3RM" else _FIELD_KEYS
     return replace(
         built, alarm=bool(_ALARM_CODES.get(code)), alarm_codes=_ALARM_CODES.get(code, ()),
         alarm_shortcut=code in SHORTCUT_LAYOUTS,
         timer=tuple(sorted((int(key[6:]), action) for key, action in actions.items() if key.startswith("timer_"))),
         additional=tuple((key, action) for key, action in actions.items()
-                         if key.removesuffix("_save") in extra_keys),
+                         if key not in fields and not key.startswith("timer_")),
+        long_only=LONG_PRESS_ONLY.get(code, frozenset()),
     )
 
 

@@ -21,7 +21,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import mlily_classic as app
 from ...profiles.mlily_classic import Action, Faceplate, Preset
-from ...state_keys import MASSAGE_TIMER_MINUTES
+from ...state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
@@ -51,15 +51,6 @@ _PRESET_GESTURE: Final = StateKey[str | None]("mlily_classic_preset_gesture")
 _GESTURE_COMMANDS: Final = {"release": Action(0x21), "hold": Action(0x22)}
 _AUX_SECTION: Final = "auxiliary"
 _AUX_PRESETS: Final = {"head_lumbar": 0, "zero_g": 1, "tv": 1, "anti_snore": 1, "lounge": 2}
-_EXTRA_AXES: Final = ("lumbar", "tilt")
-_EXTRA_LABELS: Final = {
-    "light_off": "Turn under-bed light off", "massage_on": "Start massage",
-    "motor_timer": "Start motor timer", "zero_g_2": "Second zero gravity position",
-    "reading": "Reading position", "flat_sleep": "Sleep position", "yoga": "Yoga position",
-    "relax": "Relax position", "lumbar_position": "Lumbar position",
-    "sleep_position": "Sleep position", "unwind": "Unwind position", "wake_up": "Wake position",
-    "side_sleeper": "Side sleeping position",
-}
 _LED_REPLIES: Final = ("led_on", "led_off")
 
 
@@ -324,12 +315,16 @@ class MlilyClassicController(BedController):
 
     async def _press(
         self, action: Action | None, *, held: bool | None = None,
-        duration_ms: int | None = None, release_ms: int | None = None,
+        duration_ms: int | None = None, release_ms: int | None = None, long_only: bool = False,
     ) -> None:
+        """Send one control; ``long_only`` is a key the handset sends only on a long press."""
         if action is None:
             raise self.not_supported("this remote control")
         held = action.repeat if held is None else held
         link = self._current()
+        if long_only:
+            # Releasing a long-press-only key ends it after 50 ms on framed links; bare links send nothing.
+            release_ms = protocol.HELD_RELEASE_MS
         mode = self._p1_mode
         packet = protocol.control(action.payload(raw=link.wire == "RAW"), link.wire, mode)
         cancel = self._coordinator.cancel_command
@@ -347,7 +342,7 @@ class MlilyClassicController(BedController):
             submitted_at = loop.time()
 
         async def release() -> None:
-            if submitted_at is not None:
+            if submitted_at is not None and not (long_only and link.wire == "RAW"):
                 delay = release_ms or (protocol.HELD_RELEASE_MS if held else protocol.TAP_RELEASE_MS)
                 await self._release(link, delay, cleanup=True, mode=mode)
 
@@ -417,7 +412,7 @@ class MlilyClassicController(BedController):
                 stop_fn=lambda controller: controller.stop_all(), scheduler_resource="motor:*", stop_scope="side",
             ))
         extras = dict(self.profile.additional)
-        for key in _EXTRA_AXES:
+        for key in app.EXTRA_AXES:
             if f"{key}_up" in extras and f"{key}_down" in extras:
                 axes.append(MotorControlSpec(
                     key, key,
@@ -441,12 +436,15 @@ class MlilyClassicController(BedController):
     @staticmethod
     async def _extra_press(controller: BedController, *, key: str) -> None:
         target = require_controller(controller, MlilyClassicController)
-        await target._press(dict(target.profile.additional).get(key))
+        await target._press(target._extra(key), long_only=key in target.profile.long_only)
+
+    def _extra(self, key: str) -> Action | None:
+        return dict(self.profile.additional).get(key)
 
     def _single_axis_actions(self) -> dict[str, Action]:
         extras = dict(self.profile.additional)
         single = {}
-        for axis in _EXTRA_AXES:
+        for axis in app.EXTRA_AXES:
             up, down = f"{axis}_up", f"{axis}_down"
             if up in extras and down not in extras:
                 single[up] = extras[up]
@@ -638,7 +636,7 @@ class MlilyClassicController(BedController):
 
     @property
     def supports_massage_toggle_control(self) -> bool:
-        return self.profile.popup
+        return self.profile.popup or self._extra("massage_toggle") is not None
 
     @property
     def supports_massage_mode_step_control(self) -> bool:
@@ -662,24 +660,34 @@ class MlilyClassicController(BedController):
 
     @property
     def supports_massage_timer(self) -> bool:
-        return self.profile.popup or bool(self.profile.timer)
+        return self.profile.popup or bool(self.profile.timer) or self._slider
+
+    @property
+    def _slider(self) -> bool:
+        return self.faceplate in app.SLIDER_OFF
 
     @property
     def massage_timer_options(self) -> list[int]:
+        if self._slider:
+            return list(app.SLIDER_TIMERS)
         return list(app.Y6RM_TIMERS) if self.profile.popup else [minutes for minutes, _ in self.profile.timer]
 
     @property
     def massage_timer_can_turn_off(self) -> bool:
-        return False
+        return self._slider
 
     @property
     def massage_timer_is_assumed(self) -> bool:
         return self.supports_massage_timer
 
     async def set_massage_timer(self, minutes: int) -> None:
-        if minutes not in self.massage_timer_options:
+        if minutes not in self.massage_timer_options and not (minutes == 0 and self._slider):
             raise invalid("option_unavailable")
-        if self.profile.popup:
+        if self._slider:
+            # The slider writes the framed command on either link, with no end.
+            code = app.SLIDER_TIMERS.get(minutes, app.SLIDER_OFF[self.faceplate])
+            await self._write_popup(richmat.command(code), minutes)
+        elif self.profile.popup:
             await self._write_popup(richmat.command(app.Y6RM_TIMERS[minutes]), minutes)
         else:
             link = self._current()
@@ -696,8 +704,53 @@ class MlilyClassicController(BedController):
 
     async def massage_toggle(self) -> None:
         if not self.profile.popup:
-            raise self.not_supported("massage toggle")
+            await self._press(self._extra("massage_toggle"))
+            return
         await self._write_popup(protocol.massage_popup("toggle"), None)
+
+    @property
+    def supports_massage_intensity_step_control(self) -> bool:
+        return self.supports_massage_intensity_up_control and self._extra("intensity_down") is not None
+
+    @property
+    def supports_massage_intensity_up_control(self) -> bool:
+        return self._extra("intensity_up") is not None
+
+    async def massage_intensity_up(self) -> None:
+        await self._press(self._extra("intensity_up"))
+
+    async def massage_intensity_down(self) -> None:
+        await self._press(self._extra("intensity_down"))
+
+    @property
+    def supports_head_massage_toggle_control(self) -> bool:
+        return self._extra("head_toggle") is not None
+
+    @property
+    def supports_foot_massage_toggle_control(self) -> bool:
+        return self._extra("foot_toggle") is not None
+
+    async def massage_head_toggle(self) -> None:
+        await self._press(self._extra("head_toggle"))
+
+    async def massage_foot_toggle(self) -> None:
+        await self._press(self._extra("foot_toggle"))
+
+    @property
+    def supports_child_lock(self) -> bool:
+        return self._extra("child_lock") is not None
+
+    async def child_lock_toggle(self) -> None:
+        await self._extra_press(self, key="child_lock")
+
+    @property
+    def supports_synchro(self) -> bool:
+        return self._extra("sync_on") is not None and self._extra("sync_off") is not None
+
+    async def set_synchro(self, enabled: bool) -> None:
+        link = self._current()
+        with self.sent_state(SYNCHRO_MODE(enabled), is_current=partial(self._is_current, link)):
+            await self._extra_press(self, key="sync_on" if enabled else "sync_off")
 
     async def massage_mode_step(self) -> None:
         await self._press(self.profile.massage_mode)
@@ -756,12 +809,11 @@ class MlilyClassicController(BedController):
                 partial(save, preset=app.U3RM_HEAD_LUMBAR, key="head_lumbar"),
             ))
         extras = dict(self.profile.additional)
-        for key, label in _EXTRA_LABELS.items():
+        for key, (label, kind) in app.EXTRA_LABELS.items():
             if key not in extras or key == "massage_on" and self._has_massage_switch:
                 continue
             control = catalog_button(
-                f"mlily_classic_{key}", label, partial(self._extra_press, key=key),
-                kind=Kind.EXTRA if key == "motor_timer" else None,
+                f"mlily_classic_{key}", label, partial(self._extra_press, key=key), kind=kind,
             )
             assert control is not None
             specs.append(control)
@@ -771,8 +823,9 @@ class MlilyClassicController(BedController):
                     partial(self._extra_press, key=save_key),
                 ))
         for key, action in self._single_axis_actions().items():
+            axis, way = key.rsplit("_", 1)
             direction = catalog_button(
-                f"mlily_classic_{key}", key.replace("_", " ").capitalize(),
+                f"mlily_classic_{key}", f"{app.AXIS_LABELS[axis]} {way}",
                 partial(self._extra_press, key=key), kind=Kind.MOTOR, invalidates_position=True,
                 hold=ControllerHoldSpec(key) if action.repeat else None,
             )

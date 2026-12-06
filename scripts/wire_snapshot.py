@@ -3686,7 +3686,8 @@ def route_scenarios() -> list[Scenario]:
 
         base = default_scenario(const.BED_TYPE_MLILY_CLASSIC)
         for faceplate in dict.fromkeys((*LEGACY_FACEPLATES, "A3RM", "APRM", "AQRM", "BGRM", "BRRM", "BTRM",
-                                       "E3RM", "FCRM", "GVRM", "O0RM", "U3RM", "UNRM", "YFRM", "YGRM", "YIRM")):
+                                       "E3RM", "FCRM", "GVRM", "O0RM", "U3RM", "UNRM", "YFRM", "YGRM", "YIRM",
+                                       "AARM", "AORM", "D6RM", "DXRM", "DYRM", "OORM")):
             for route in ("w1", "n1"):
                 if route == "w1" and (faceplate == base.protocol_variant or FACEPLATES[faceplate].raw_only):
                     continue

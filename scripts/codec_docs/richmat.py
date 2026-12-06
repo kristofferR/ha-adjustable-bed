@@ -2432,6 +2432,15 @@ def render_mlily0() -> str:
 BLOCKS.append((GUIDE, "mlily0-commands", render_mlily0))
 
 
+# Additional MLILY 1.0.3 controls that use a shared entity, by its name.
+_MLILY_CLASSIC_SHARED = {
+    "intensity_up": "Massage intensity up", "intensity_down": "Massage intensity down",
+    "head_toggle": "Massage head toggle", "foot_toggle": "Massage foot toggle",
+    "massage_toggle": "Massage toggle", "child_lock": "Child lock",
+    "sync_on": "Synchronized movement on", "sync_off": "Synchronized movement off",
+}
+
+
 def render_mlily_classic() -> str:
     rows: dict[tuple[str, str, str], list[str]] = {}
     for code, faceplate in mlily_classic.FACEPLATES.items():
@@ -2459,11 +2468,24 @@ def render_mlily_classic() -> str:
         for direction, levels in (("up", faceplate.massage_up), ("down", faceplate.massage_down)):
             if levels:
                 actions[f"Head massage {direction}"], actions[f"Foot massage {direction}"] = levels
+        extras = dict(faceplate.additional)
+        names = {
+            **{f"{axis}_{way}": f"{label} {way}" for axis, label in mlily_classic.AXIS_LABELS.items()
+               for way in ("up", "down")},
+            **{key: label for key, (label, _kind) in mlily_classic.EXTRA_LABELS.items()},
+            **{f"{key}_save": f"Save {label.lower()}" for key, (label, _kind) in mlily_classic.EXTRA_LABELS.items()},
+            **_MLILY_CLASSIC_SHARED,
+        }
+        for key, action in extras.items():
+            actions[names[key]] = action
         for label, action in actions.items():
             if action is None:
                 continue
+            note = " (long press only)" if any(
+                extras.get(key) is action for key in faceplate.long_only
+            ) else ""
             row = (
-                label,
+                label + note,
                 "—" if faceplate.raw_only else _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
                 _hex(classic_frames.control(action.payload(raw=True), "RAW")),
             )
@@ -2476,6 +2498,10 @@ def render_mlily_classic() -> str:
             ("Y6RM massage popup toggle", _hex(classic_frames.massage_popup("toggle"))),
             *((f"Y6RM massage timer, {minutes} minutes", _hex(codec.command(opcode)))
               for minutes, opcode in mlily_classic.Y6RM_TIMERS.items()),
+            *((f"{code} timer slider, off", _hex(codec.command(opcode)))
+              for code, opcode in mlily_classic.SLIDER_OFF.items()),
+            *((f"D1RM and D9RM timer slider, {minutes // 60} hours", _hex(codec.command(opcode)))
+              for minutes, opcode in mlily_classic.SLIDER_TIMERS.items()),
             ("Alarm capability probe", _hex(classic_frames.ALARM_QUERY)),
             ("Alarm in 90 minutes, memory 1", " / ".join(_hex(p) for p in codec.countdown(90, 0x2E))),
             ("Cancel alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
@@ -2503,6 +2529,8 @@ def render_mlily_classic_timing() -> str:
          _hex(classic_frames.release("FRAMED")), _hex(classic_frames.release("RAW"))),
         ("End one-shot preset or control", f"{classic_frames.TAP_RELEASE_MS} ms",
          _hex(classic_frames.release("FRAMED")), _hex(classic_frames.release("RAW"))),
+        ("End a long-press-only control", f"{classic_frames.HELD_RELEASE_MS} ms",
+         _hex(classic_frames.release("FRAMED")), "No end"),
         ("Settings capability probes", f"{classic_frames.QUERY_SPACING_MS} ms apart", "Direct", "Direct"),
         ("Alarm countdown writes", f"{classic_frames.ALARM_SPACING_MS} ms apart", "Direct", "Direct"),
         ("Aroma timer writes", f"{classic_frames.SETTINGS_SPACING_MS} ms apart", "Direct", "Direct"),
