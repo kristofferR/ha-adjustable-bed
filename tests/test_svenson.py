@@ -1153,7 +1153,8 @@ async def test_registered_catalog_extras(hass, load_svenson):
         ("CMRM", 1, [(4950, "6e01002b9a"), (5100, "6e01006edd")]),
         ("DDRM", 1, [(3000, "6e01002b9a"), (3150, "6e01006edd")]),
         ("DDRM", 2, [(4950, "6e01002c9b"), (5100, "6e01006edd")]),
-        ("OMRM", 1, [(3000, "6e01002b9a"), (3150, "6e01006edd")]),
+        # OMRM's Set key saves M1 on a tap.
+        ("OMRM", 1, [(0, "6e01002b9a"), (150, "6e01006edd")]),
     ],
 )
 async def test_memory_saves_use_the_layouts_press_time(layout, slot, expected):
@@ -1229,15 +1230,23 @@ async def test_hold_mode_makes_the_apps_toggled_recalls_held(layout):
         client.write_gatt_char.reset_mock()
         return frames
 
-    with virtual_clock():
+    with virtual_clock() as clock:
         await controller.async_on_connect(session)
         frames()
+        assert controller.standard_button_hold_spec("preset_flat") is None
         await gesture.select_fn(controller, "hold")
         assert frames() == ["6e01002291", "6e01006edd"]
         assert controller.persisted_app_state == {"gesture": "hold"}
-        await controller.preset_flat()
-        assert frames() == ["6e010031a0", "6e010031a0", "6e01006edd"]
+        assert controller.standard_button_hold_spec("preset_memory_1").control == "memory_1"
+        await controller.hold_control("flat", 460)
+        assert frames() == ["6e010031a0"] * 4 + ["6e01006edd"]
+        # Hold mode shows separate save keys that save on a tap.
+        start = clock.now
+        await controller.program_memory_confirmed(1)
+        assert frames() == ["6e01002b9a", "6e01006edd"]
+        assert clock.now - start == pytest.approx(0.15)
         await gesture.select_fn(controller, "release")
         assert frames() == ["6e01002190", "6e01006edd"]
+        assert "flat" not in controller.held_control_options
         await controller.preset_flat()
         assert frames() == ["6e010031a0", "6e01006edd"]

@@ -100,6 +100,12 @@ class SvenSonController(FixedRichmatAppController):
         self._raw_overrides = dict(self.panel.raw_overrides)
         self._extras = {_EXTRA_BASE + index: extra for index, extra in enumerate(self.panel.extras)}
         self._extra_codes = {extra.key: code for code, extra in self._extras.items()}
+        # In the app's Press and hold mode, separate keys save these presets on a tap.
+        self._hold_mode_saves = frozenset(
+            pair[1]
+            for pair in (self.panel.zero_g, self.panel.anti_snore, self.panel.tv, self.panel.lounge, *self.panel.memory)
+            if pair is not None and pair[1] is not None and pair[0] in self.panel.hold_mode_recalls
+        )
         self._mode = 0
         self._preset_gesture = "release"
         self._receive = ReceiveState()
@@ -452,7 +458,10 @@ class SvenSonController(FixedRichmatAppController):
         cancel = self._coordinator.cancel_command
         context = current_command_context()
         long_press = long_press or long_only
-        if long_press or (save and not self.panel.separate_save and code not in self.panel.immediate_saves):
+        immediate = code in self.panel.immediate_saves or (
+            self._preset_gesture == "hold" and code in self._hold_mode_saves
+        )
+        if long_press or (save and not self.panel.separate_save and not immediate):
             tick = self.motor_pulse_settings()[1]
             if save and code in self.panel.slow_saves:
                 press_ms = p.SLOW_SAVE_MS
@@ -483,10 +492,34 @@ class SvenSonController(FixedRichmatAppController):
         async with self.releasing(release):
             await self._write_on(link, self._encode(link, code), cancel, before_write=mark_attempt)
 
-    async def _recall(self, code: int) -> None:
-        if code in self.panel.held_recall or (
+    def _held_recall(self, code: int) -> bool:
+        return code in self.panel.held_recall or (
             self._preset_gesture == "hold" and code in self.panel.hold_mode_recalls
-        ):
+        )
+
+    @property
+    def _held_presets(self) -> dict[str, int]:
+        """Held recalls by their hold control, named like the standard preset buttons."""
+        presets = {
+            "flat": (self.panel.flat, None),
+            "zero_g": self.panel.zero_g,
+            "anti_snore": self.panel.anti_snore,
+            "tv": self.panel.tv,
+            "lounge": self.panel.lounge,
+            **{f"memory_{slot}": pair for slot, pair in enumerate(self.panel.memory, 1)},
+        }
+        return {
+            control: pair[0]
+            for control, pair in presets.items()
+            if pair is not None and pair[0] is not None and self._held_recall(pair[0])
+        }
+
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        control = key.removeprefix("preset_")
+        return ControllerHoldSpec(control) if control in self._held_presets else None
+
+    async def _recall(self, code: int) -> None:
+        if self._held_recall(code):
             await self._move_with_stop(code)
         else:
             await self._tap(code)
@@ -544,13 +577,15 @@ class SvenSonController(FixedRichmatAppController):
     @property
     def held_control_options(self) -> tuple[str, ...]:
         combined = (_COMBINED_RAISE,) if self.panel.combined_raise is not None else ()
-        return (*combined, *(
+        return (*combined, *self._held_presets, *(
             extra.key for extra in self.panel.extras if extra.gesture == "hold" and self._on_route(extra)
         ))
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control == _COMBINED_RAISE:
             code = self.panel.combined_raise
+        elif control in self._held_presets:
+            code = self._held_presets[control]
         else:
             code = self._extra_codes.get(control)
             if code is not None and self._extras[code].gesture != "hold":
