@@ -69,6 +69,19 @@ def _recording(
     return writes
 
 
+def _command(cancel: asyncio.Event) -> CommandContext:
+    """A running command whose delivery decides what a step publishes."""
+    return CommandContext(
+        scheduler_token=object(),
+        cancel_event=cancel,
+        admitted_stop_epoch=0,
+        intent_id="box3633",
+        kind=CommandKind.COMMAND,
+        group_id=None,
+        resources=frozenset(),
+    )
+
+
 async def _run(controller: SleepysEliteAppController, clock: _VirtualClock, operation) -> None:
     with (
         patch.object(controller, "_monotonic", clock.monotonic),
@@ -211,16 +224,7 @@ async def test_stop_ends_a_sequence_releases_its_step_and_leaves_the_level_unkno
             cancel.set()  # Stop pressed right after the third step
 
     controller._write_route = write
-    context = CommandContext(
-        scheduler_token=object(),
-        cancel_event=cancel,
-        admitted_stop_epoch=0,
-        intent_id="light-level",
-        kind=CommandKind.COMMAND,
-        group_id=None,
-        resources=frozenset(),
-    )
-    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    token = _CURRENT_COMMAND_CONTEXT.set(_command(cancel))
     try:
         await _run(controller, clock, lambda: controller.set_light_level(5))
     finally:
@@ -229,6 +233,31 @@ async def test_stop_ends_a_sequence_releases_its_step_and_leaves_the_level_unkno
     assert [w[1:] for w in writes] == [DIMMER, STOP, DIMMER, STOP]
     assert release_events[-1] is not cancel
     assert state == {LIGHT_LEVEL: None}
+
+
+async def test_a_cancelled_hold_releases_the_button_and_leaves_the_light_unknown() -> None:
+    """A replacing command cancels the task mid-pause, not through the cancel event."""
+    controller, state = _box3633()
+    writes = _recording(controller, _VirtualClock())
+    pauses = 0
+
+    async def pause(*_args) -> bool:
+        nonlocal pauses
+        pauses += 1
+        if pauses == 5:
+            raise asyncio.CancelledError
+        return True
+
+    controller._wait_until_or_cancel = pause
+    token = _CURRENT_COMMAND_CONTEXT.set(_command(controller._coordinator.cancel_command))
+    try:
+        with pytest.raises(asyncio.CancelledError):
+            await controller.lights_off()
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+
+    assert [w[1:] for w in writes] == [LIGHT] * 5 + [STOP]
+    assert state == {UNDER_BED_LIGHTS_ON: None}
 
 
 async def test_stop_during_the_light_off_hold_releases_the_button() -> None:

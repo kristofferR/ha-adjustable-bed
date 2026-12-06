@@ -1468,12 +1468,11 @@ class SleepysEliteAppController(BedController):
         """
         cancel = self._coordinator.cancel_command
         context = current_command_context()
-        unreleased = failed = False
+        unreleased = failed = finished = False
         try:
             for index, (builder, pause_ms) in enumerate(steps):
                 started = self._monotonic()
                 if cancel.is_set():
-                    note_frame_skipped()  # Stop held back the rest of the sequence.
                     return
                 following = steps[index + 1][0] if index + 1 < len(steps) else None
                 if builder != "stop":
@@ -1485,17 +1484,20 @@ class SleepysEliteAppController(BedController):
                     # A STOP the writer held back for Stop still needs the fresh one.
                     unreleased = cancel.is_set()
                 if following is None:
+                    finished = True
                     return
                 # Pauses run from each write's start, like the app's timers.
                 if not await self._wait_until_or_cancel(
                     started + pause_ms / 1000, started + pause_ms / 1000 + 1, cancel
                 ):
-                    note_frame_skipped()
                     return
         except BaseException:
             failed = True
             raise
         finally:
+            if not finished:
+                # Stop, a replacing command or a failure held back the rest.
+                note_frame_skipped()
             if unreleased:
                 try:
                     await self._send_with_cleanup("stop", acknowledge_context=context)
