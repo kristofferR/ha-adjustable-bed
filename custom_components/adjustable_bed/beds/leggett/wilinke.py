@@ -10,13 +10,21 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING
 
-from ...const import LEGGETT_RICHMAT_CHAR_UUID
+from ...const import (
+    CONF_HAS_LIGHT,
+    CONF_HAS_MASSAGE,
+    CONF_PRODUCT_TYPE,
+    LEGGETT_RICHMAT_CHAR_UUID,
+)
+from ...profiles import lp_control
 from ...profiles.richmat import LEGGETT_WILINKE, Button
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..richmat.controller import RichmatProfileController
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+    from ..base import BedController
+    from ..builder import BuildContext
 
 _LOGGER = logging.getLogger(__name__)
 _TIMERS: dict[int, Button] = {
@@ -90,3 +98,19 @@ class LeggettWilinkeController(RichmatProfileController):
         else:
             _LOGGER.warning("Invalid timer duration: %d (valid: 0, 10, 20, 30)", minutes)
 
+
+
+async def build_controller(ctx: BuildContext) -> BedController:
+    """The MlRM remote's controls, or LP Control's on the same receiver."""
+    if ctx.variant != lp_control.VARIANT:
+        return LeggettWilinkeController(ctx.coordinator)
+    await ctx.preload("leggett.lp_control")
+    from .lp_control import LpControlRichmatController
+
+    product = ctx.data.get(CONF_PRODUCT_TYPE)
+    return LpControlRichmatController(
+        ctx.coordinator,
+        motors=product if isinstance(product, str) else None,
+        massage=bool(ctx.data.get(CONF_HAS_MASSAGE, True)),
+        light=bool(ctx.data.get(CONF_HAS_LIGHT, True)),
+    )

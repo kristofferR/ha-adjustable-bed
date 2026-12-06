@@ -473,7 +473,6 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_OKIN_ORE: _ControllerSpec("okin_ore", "OkinOreController"),
     BED_TYPE_MALOUF_NEW_OKIN: _ControllerSpec("malouf.controller", "MaloufNewOkinController"),
     BED_TYPE_MALOUF_LEGACY_OKIN: _ControllerSpec("malouf.controller", "MaloufLegacyOkinController"),
-    BED_TYPE_LEGGETT_WILINKE: _ControllerSpec("leggett.wilinke", "LeggettWilinkeController"),
     BED_TYPE_TIMOTION_AHF: _ControllerSpec("timotion_ahf", "TiMOTIONAhfController"),
     BED_TYPE_BEDJET_POWERLAYER: _ControllerSpec(
         "bedjet_powerlayer", "BedJetPowerLayerController"
@@ -673,6 +672,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_LP_COMFORT: _BuilderSpec("leggett.lp_comfort"),
     BED_TYPE_LEGGETT_LP_LEGACY: _BuilderSpec("leggett.lp_legacy"),
     BED_TYPE_LEGGETT_OKIN: _BuilderSpec("leggett.okin"),
+    BED_TYPE_LEGGETT_WILINKE: _BuilderSpec("leggett.wilinke"),
     BED_TYPE_LEGGETT_PLATT: _BuilderSpec("leggett.gen2", "build_leggett_platt"),
     BED_TYPE_LIMOSS_REMOTE: _BuilderSpec("limoss.remote"),
     BED_TYPE_LINAK: _BuilderSpec("linak.controller"),

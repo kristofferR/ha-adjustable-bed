@@ -2332,6 +2332,22 @@ def _okimiki() -> frozenset[str]:
 
 # Okimiki 1.0.1's P1 command table: Nordic saves. The 42+29 fixtures are unchanged.
 FROZEN_FRAMES["okimiki"] = _okimiki() | frozenset({"2b", "2c", "65", "66"})
+# LP Control 2.9.0 (com.leggett.android.universal) on its Richmat receiver: every
+# legacy key the accepted report lists, as the app frames it (key plus sum8).
+FROZEN_FRAMES["lp_control"] = frozenset(
+    {
+        "6e01000574", "6e01002190", "6e01002291", "6e01002392", "6e01002493", "6e01002594",
+        "6e01002695", "6e01002796", "6e01002998", "6e01002a99", "6e01002b9a", "6e01002c9b",
+        "6e01002d9c", "6e01002e9d", "6e01002f9e", "6e0100309f", "6e010031a0", "6e010032a1",
+        "6e010033a2", "6e010034a3", "6e010035a4", "6e010036a5", "6e010037a6", "6e010038a7",
+        "6e010039a8", "6e01003aa9", "6e01003cab", "6e01003fae", "6e010040af", "6e010041b0",
+        "6e010042b1", "6e010045b4", "6e010046b5", "6e010047b6", "6e01004cbb", "6e01004dbc",
+        "6e01004ebd", "6e01004fbe", "6e01005fce", "6e010061d0", "6e010062d1", "6e010063d2",
+        "6e010071e0", "6e010072e1", "6e010073e2", "6e010074e3", "6e0100d03f", "6e0100d140",
+        "6e0100d847", "6e0100dd4c", "6e0100de4d", "6e0100df4e", "6e012e009d", "6e014500b4",
+        "6e014600b5",
+    }
+)
 
 
 def _nisco_supreme_frames() -> dict[str, frozenset[str]]:
