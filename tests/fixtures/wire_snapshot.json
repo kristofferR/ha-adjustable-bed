@@ -49094,6 +49094,7 @@
 "button:langjue_relax_to_sleep": {"status":"ok","writes":[[0,"00000001",false,"55200000020120",1,0]]},
 "button:langjue_stretch": {"status":"ok","writes":[[0,"00000001",false,"55080000020108",1,0]]},
 "button:langjue_backrest": {"status":"ok","writes":[[0,"00000001",false,"55090000020109",1,0]]},
+"button:langjue_alarm_refresh": {"status":"ok","writes":[[0,"00000001",true,"55000000320100",1,0]]},
 "switch:langjue_alarm_enabled=on": {"status":"ok","writes":[[0,"00000001",true,"55000000320100",1,0],[7,"00000001",true,"550d000031080001010300080000",1,0],[14,"00000001",true,"55000000320100",1,0]]},
 "switch:langjue_alarm_enabled=off": {"status":"ok","writes":[[0,"00000001",true,"55000000320100",1,0],[7,"00000001",true,"550c000031080000010300080000",1,0],[14,"00000001",true,"55000000320100",1,0]]}
 }},
@@ -49156,6 +49157,7 @@
 "button:langjue_relax_to_sleep": {"status":"ok","writes":[[0,"00000001",false,"55200000020120",1,0]]},
 "button:langjue_stretch": {"status":"ok","writes":[[0,"00000001",false,"55080000020108",1,0]]},
 "button:langjue_backrest": {"status":"ok","writes":[[0,"00000001",false,"55090000020109",1,0]]},
+"button:langjue_alarm_refresh": {"status":"ok","writes":[[0,"00000001",true,"5500000000320100",1,0]]},
 "button:langjue_massage_start": {"status":"ok","writes":[[0,"00000001",true,"550200000020020101",1,0],[50,"00000001",true,"550300000020020201",1,0],[100,"00000001",true,"550100000022020001",1,0],[150,"00000001",true,"550100000021020001",1,0]]},
 "button:langjue_massage_pattern_1": {"status":"ok","writes":[[0,"00000001",true,"550100000021020001",1,0]]},
 "button:langjue_massage_pattern_2": {"status":"ok","writes":[[0,"00000001",true,"550200000021020002",1,0]]},
@@ -49224,6 +49226,7 @@
 "button:langjue_relax_to_sleep": {"status":"ok","writes":[[0,"00000001",false,"55200000020120",1,0]]},
 "button:langjue_stretch": {"status":"ok","writes":[[0,"00000001",false,"55080000020108",1,0]]},
 "button:langjue_backrest": {"status":"ok","writes":[[0,"00000001",false,"55090000020109",1,0]]},
+"button:langjue_alarm_refresh": {"status":"ok","writes":[[0,"00000001",true,"55000000320100",1,0]]},
 "button:langjue_massage_start": {"status":"ok","writes":[[0,"00000001",true,"5502000020020101",1,0],[50,"00000001",true,"5501000022020001",1,0],[100,"00000001",true,"5501000021020001",1,0],[150,"00000001",true,"5503000020020201",1,0]]},
 "button:langjue_massage_pattern_1": {"status":"ok","writes":[[0,"00000001",true,"5501000021020001",1,0]]},
 "button:langjue_massage_pattern_2": {"status":"ok","writes":[[0,"00000001",true,"5502000021020002",1,0]]},

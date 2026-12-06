@@ -279,7 +279,7 @@ async def test_session_sequence_and_corrected_notifications(hass):
     assert coord.controller_state[massage_intensity("foot")] == 3
     assert coord.controller_state[MASSAGE_TIMER_MINUTES] == 10
     assert ctrl.protocol_diagnostics["massage_status_code"] == 3
-    assert not ctrl.controller_state_sensor_specs
+    assert [spec.key for spec in ctrl.controller_state_sensor_specs] == ["langjue_alarm_time"]
     refresh = next(
         spec for spec in ctrl.controller_button_specs if spec.key == "langjue_massage_refresh"
     )
@@ -1418,3 +1418,40 @@ async def test_overlapping_alarm_action_cannot_consume_a_batchs_checked_record(h
     finally:
         for coord, _ in beds:
             await coord.async_shutdown()
+
+
+@pytest.mark.parametrize("alya", [False, True])
+async def test_alarm_refresh_shows_the_stored_record(hass, alya):
+    from custom_components.adjustable_bed.beds.langjue import ALARM_ENABLED, ALARM_TIME
+    from custom_components.adjustable_bed.state_keys import ALARM_WAKE_ACTION, ALARM_WEEKDAYS
+
+    # The app's clock page reads the record and shows its time, days and action.
+    client = make_client(alya=alya)
+    config = {"protocol_variant": app.ALYA_VARIANT, "product_type": app.PRESETS_ONLY} if alya else {}
+    coord, ctrl = await make_controller(hass, client, **config)
+    with virtual_clock():
+        await ctrl.start_notify()
+    refresh = next(s for s in ctrl.controller_button_specs if s.key == "langjue_alarm_refresh")
+    sensor, = ctrl.controller_state_sensor_specs
+    assert sensor.state_key == ALARM_TIME
+    with virtual_clock():
+        await refresh.press_fn(ctrl)
+    assert coord.controller_state[ALARM_ENABLED] is True
+    assert coord.controller_state[ALARM_TIME] == "08:00"
+    assert coord.controller_state[ALARM_WEEKDAYS] == ()
+    assert coord.controller_state[ALARM_WAKE_ACTION] == "flat"
+    await coord.async_shutdown()
+
+
+@pytest.mark.parametrize("alya", [False, True])
+async def test_an_empty_alarm_record_shows_no_alarm_time(hass, alya):
+    from custom_components.adjustable_bed.beds.langjue import ALARM_TIME
+
+    client = make_client(alarm=bytes.fromhex("5500000032080000000000000000"), alya=alya)
+    config = {"protocol_variant": app.ALYA_VARIANT, "product_type": app.PRESETS_ONLY} if alya else {}
+    coord, ctrl = await make_controller(hass, client, **config)
+    with virtual_clock():
+        await ctrl.start_notify()
+        await ctrl._refresh_alarm()
+    assert coord.controller_state.get(ALARM_TIME) is None
+    await coord.async_shutdown()
