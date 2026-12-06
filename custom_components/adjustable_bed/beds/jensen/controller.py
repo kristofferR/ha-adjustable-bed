@@ -27,6 +27,7 @@ from homeassistant.helpers.storage import Store
 from ...app_state_store import jensen_memory_store_key
 from ...card import CARD_PRESETS
 from ...codec import jmc
+from ...command_scheduler import Delivery, delivered
 from ...const import CONF_JENSEN_PIN
 from ...execution import ExecutionCapabilities
 from ...profiles.jmc import JENSEN, JmcProfile
@@ -973,8 +974,14 @@ class JensenController(BedController):
                     await self._sequence_pause(delay_ms)
                 if self._coordinator.cancel_command.is_set():
                     raise asyncio.CancelledError
-                await self.write_command(frame)
-                self._publish_program_frame(frame)
+
+                def show(delivery: Delivery, frame: bytes = frame) -> None:
+                    # Only a delivered frame changes the levels favourites save.
+                    if delivery is Delivery.SENT:
+                        self._publish_program_frame(frame)
+
+                with delivered(show):
+                    await self.write_command(frame)
             await self._monitor_movement()
         except BaseException:
             # Commands that arrive during the STOP keep their normal queueing.

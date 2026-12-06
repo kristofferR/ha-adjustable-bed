@@ -1669,3 +1669,19 @@ async def test_comfort_stop_runs_with_normal_queueing_and_bad_levels_are_rejecte
     assert during_stop == [False]
     with pytest.raises(ValueError):
         controller.restore_persisted_app_state({"massage": [0, 0, 0]})
+
+
+async def test_comfort_keeps_the_levels_of_a_frame_that_did_not_go_out():
+    controller = make_controller()
+    controller._box_type = 2
+    record_pauses(controller)
+
+    async def write(_uuid, frame, *_args, **_kwargs) -> None:
+        if frame.hex() == "1201010a000a":
+            raise BleakError("write failed")
+
+    controller._write_gatt_with_retry.side_effect = write
+    with pytest.raises(BleakError):
+        await controller.run_comfort_program()
+    # The last delivered massage frame was head 1, foot 1, wave 0.
+    assert controller._massage_levels == {"head": 1, "foot": 1, "wave": 0}
