@@ -2448,7 +2448,11 @@ Three-slot alarms recall M1/M2/M3 with `2e`/`2f`/`30`.
 #### Timing
 
 See [Catalog app timing](#catalog-app-timing). KEEP intervals are per control, in
-the catalog.
+the catalog. A KEEP button outside the motor pairs, such as the VER1 Flat of
+CERM and ELRM (3000 ms in Revive, Best Mattress and HARMONY, 120 ms in Blvd
+Home and Idealbed) or Blvd Home LPRM's Back Foot Both up (100 ms), repeats at
+its interval for the configured pulse count, then sends STOP 120 ms later, as a
+held motor does.
 
 After a VER1 angle target, or a preset, memory recall or Flat sent as one frame,
 the command stays open while the bed moves, so the link is kept in every

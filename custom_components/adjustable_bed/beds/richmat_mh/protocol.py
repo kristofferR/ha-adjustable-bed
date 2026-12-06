@@ -560,5 +560,8 @@ ALARM_OPTIONS: Final = {
     0x4D: "head_massage_intensity_down",
     0x9D: "heat",
     0x86: "sleep_aid",
+    # The RUF apps and Bed Tech label these UBL and Reading (k_ubl_on, k_read_back).
+    0xBF: "light",
+    0xF2: "reading",
 }
 ALARM_OPTION_CODES: Final = {name: code for code, name in ALARM_OPTIONS.items()}
