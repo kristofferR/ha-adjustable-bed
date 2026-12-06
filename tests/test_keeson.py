@@ -38,6 +38,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.errors import BedCommandTimedOutError
+from custom_components.adjustable_bed.state_keys import AUTOMATIC_LIGHT, LIGHT_TIMER_OPTION
 from tests.error_helpers import raises_key
 
 
@@ -1532,6 +1533,38 @@ class TestPurpleSmartBaseProtocol:
 
         written = [bytes(call.args[1]) for call in mock_bleak_client.write_gatt_char.await_args_list]
         assert written == [bytes.fromhex("00b0")]
+
+    async def test_plus_query_is_outstanding_once_submitted_and_late_replies_keep_the_switch(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """A query cut off after submission still awaits its reply, which then
+        reports the duration but not a switch state older than the last switch write."""
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        controller = KeesonController(
+            coordinator, variant=KEESON_VARIANT_PURPLE, device_name="KSBT04C123456789"
+        )
+        status = bytearray(16)
+        status[:2] = b"\xa5\x0b"
+        status[14], status[15] = 1, 6
+        with patch.object(coordinator, "save_app_state"):
+            controller._on_notification(MagicMock(), bytearray(b"\xa5\x0c" + bytes(9) + b"\x79"))
+            mock_bleak_client.write_gatt_char.side_effect = asyncio.CancelledError
+            with pytest.raises(asyncio.CancelledError):
+                await controller._query_status(asyncio.Event())
+            assert controller._status_pending
+            mock_bleak_client.write_gatt_char.side_effect = None
+            await controller.set_motion_light(False)
+            controller._on_notification(MagicMock(), status)
+
+        state = coordinator.controller_state
+        assert state.get(AUTOMATIC_LIGHT) is False
+        assert state.get(LIGHT_TIMER_OPTION) == "3 min"
+        assert not controller._status_pending
 
     async def test_plus_status_query_skipped_by_stop_is_not_awaited(
         self,

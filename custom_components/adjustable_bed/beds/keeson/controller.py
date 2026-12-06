@@ -219,6 +219,9 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         self._motion_light_reported = asyncio.Event()
         # A status query awaits its reply; only one is outstanding at a time.
         self._status_pending = False
+        # Switch writes that reached the bed, and their count when the query went out.
+        self._motion_light_writes = 0
+        self._status_switch_mark = 0
 
         transport = codec.TRANSPORTS[self.profile.transport]
         if char_uuid:
@@ -719,19 +722,29 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             await self.write_command(codec.PURPLE_VERSION_QUERY, cancel_event=asyncio.Event())
 
     async def _query_status(self, cancel_event: asyncio.Event | None = None) -> None:
-        """Ask for the status that reports the duration; it replaces the last report."""
-        if (cancel_event or self._coordinator.cancel_command).is_set():
+        """Ask for the status that reports the duration; it replaces the last report.
+
+        The query counts as outstanding from its submission until a reply or the
+        next connection, so a late reply can never meet a second query's.
+        """
+        selected = cancel_event if cancel_event is not None else self._coordinator.cancel_command
+        if selected.is_set():
             return  # STOP: nothing is sent, so nothing is awaited.
-        self._status_pending = True
-        self._motion_light_half_minutes = None
-        self._motion_light_reported.clear()
 
-        def settle(delivery: Delivery) -> None:
-            if delivery is Delivery.NONE:
-                self._status_pending = False  # Nothing is on its way.
+        def submitted() -> None:
+            self._status_pending = True
+            self._status_switch_mark = self._motion_light_writes
+            self._motion_light_half_minutes = None
+            self._motion_light_reported.clear()
 
-        with delivered(settle):
-            await self.write_command(codec.STATUS_QUERY, cancel_event=cancel_event)
+        self._refresh_write_mode()
+        await self._write_gatt_with_retry(
+            self._char_uuid,
+            codec.STATUS_QUERY,
+            cancel_event=selected,
+            response=self._write_with_response,
+            on_submit=submitted,
+        )
 
     def _parse_purple_status(self, data: bytes) -> None:
         if (version := codec.parse_purple_version(data)) is not None:
@@ -741,11 +754,17 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
                 (key for key, half in _MOTION_LIGHT_TIMERS.items() if half == status.half_minutes),
                 None,
             )
+            # A reply to a query sent before a newer switch write reports the
+            # duration, not the switch.
+            stale_switch = (
+                self._status_pending and self._status_switch_mark != self._motion_light_writes
+            )
             self._motion_light_half_minutes = status.half_minutes
             self._status_pending = False
             self._motion_light_reported.set()
             self.forward_controller_state_updates(
-                AUTOMATIC_LIGHT(status.on), LIGHT_TIMER_OPTION(option)
+                *(() if stale_switch else (AUTOMATIC_LIGHT(status.on),)),
+                LIGHT_TIMER_OPTION(option),
             )
 
     def _motion_light_offered(self, minimum: int = profiles.MOTION_LIGHT_MIN_VERSION) -> bool:
@@ -783,7 +802,11 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
     async def set_motion_light(self, enabled: bool) -> None:
         if not self._motion_light_offered():
             raise self.not_supported("the motion light")
-        with self.sent_state(AUTOMATIC_LIGHT(enabled)):
+        def count(delivery: Delivery) -> None:
+            if delivery is not Delivery.NONE:
+                self._motion_light_writes += 1
+
+        with self.sent_state(AUTOMATIC_LIGHT(enabled)), delivered(count):
             await self.write_command(codec.purple_motion_light(enabled))
 
     @property
