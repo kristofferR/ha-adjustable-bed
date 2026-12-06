@@ -19,14 +19,8 @@ hold timing for that handset. UBL/light commands are always single keycodes:
 FurniMove repeats them only for as long as the user keeps touching the button
 and does not consult the backend UBL duration/frequency metadata.
 
-Entries with ``"dot": True`` are "DOT PROTOCOL" handsets (RF1058/RF34/RF6707).
-Their boxes expose Nordic UART instead of the Okin 62741523 service and take
-CB24-style 7-byte frames ``[0x05, 0x02, <4-byte big-endian>, 0x00]`` — they are
-driven by ``OkinDotController`` and listed in ``const.OKIN_DOT_VARIANTS``, not
-in the Okimat dropdown. Their motor keycodes are renumbered per handset
-(whichever channels exist start at 0x1/0x2) but keep their section meaning —
-the table maps them to the standard section fields (RF1058 = head+feet,
-RF6707 = head+back).
+"DOT PROTOCOL" handsets (RF1058/RF34/RF6707) are left out: their receivers run
+on the FurniMove app profile.
 
 ``source`` comment legend:
   backend         -> authoritative keycodes from the live handset backend
@@ -41,10 +35,6 @@ from __future__ import annotations
 
 # Default remote when variant is auto/unknown (most common basic RF-TOPLINE).
 DEFAULT_OKIN_UUID_REMOTE = "82417"
-
-# Default DOT remote (plain RF34 layout; flat/light keycodes are identical
-# across all DOT codes, only motor sections and memory/massage extras differ).
-DEFAULT_OKIN_DOT_REMOTE = "97450"
 
 # code -> OkinUuidRemoteConfig kwargs (FurniMove catalog codes excluded)
 OKIN_UUID_REMOTE_DATA: dict[str, dict] = {

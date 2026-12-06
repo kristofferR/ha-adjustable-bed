@@ -7,7 +7,7 @@
 This guide covers every bed that sends Okin N-frame command words. The 32-bit
 profiles are Okimat handset tables, DewertOkin, the OKIN Smart Remote stair lift,
 the Customatic apps and the Leggett & Platt Okin apps. The 40-bit profiles are
-Okin DOT, Easy Rest, SIMMONS, Minamoto Bed P2, OKIN SleepEase, the Sleepy's Elite legacy
+Easy Rest, SIMMONS, Minamoto Bed P2, OKIN SleepEase, the Sleepy's Elite legacy
 CB25 dialect, the AdjustableM5X4 key selectors and the eShine app's products. The 96-bit profiles are the
 Okin CST (CSTProtocol) products and the OKIN Bedding apps: Jordan's Serenity,
 Jordan's Tranquil, Jordan's Restful, Customatic Z-Series and Independence (Customatic Demo). The 64-bit profiles are Okin 64-Bit
@@ -37,7 +37,7 @@ their setup choices, controls and alarms.
 | [Customatic](#customatic-family) | Customatic Clarity, Jerome's C and Remedy bases |
 | [Leggett Okin](#leggett-okin-family) | Leggett & Platt Prodigy Comfort Elite and similar control boxes, marked `LP BED CONTROL`; tested on a DewertOkin CU170 control box |
 | [DANDY HOME](#dandy-home) | Single-address receivers already controlled by the DANDY HOME Android app |
-| [Okin DOT](#okin-dot) | DewertOkin "DOT PROTOCOL" receivers for the RF1058, RF34 and RF6707 handsets |
+| [DOT receivers](furnimove.md#dot-receivers) | DewertOkin "DOT PROTOCOL" receivers for the RF1058, RF34 and RF6707 handsets, set up with the FurniMove profile |
 | [Froli remote](#froli-remote) | Receivers controlled with DewertOkin Froli remote 1.0 |
 | [Legacy RÖWA remote](#legacy-röwa-remote) | Receivers controlled with RÖWA remote 1.0, layouts HS2, HS3 and HS4 |
 | [Easy Rest](#easy-rest) | ER-800 app receivers that classify as CB24 Dot |
@@ -104,7 +104,7 @@ Customatic app profiles.
 | ✅ | JobsAI智能助眠床 1.0.6 (7) | `com.okin.bedding.jobs` | [JobsAI](#jobsai) |
 | ✅ | [Jordan's Tranquil](https://play.google.com/store/apps/details?id=com.okin.bedding.tranquil) 1.0.2 (3) | `com.okin.bedding.tranquil` | [Jordan's Tranquil](#jordans-tranquil) |
 | ⚠️ | Jobs 賈伯斯 | `com.okin.bedding.jobs` | [Okimat](#okimat), not fully checked |
-| ✅ | [OKIN Smart Remote / FurniMove](https://play.google.com/store/apps/details?id=com.okin.okinsmartcomfort) 2.2.0 (19) | `com.okin.okinsmartcomfort` | [Okimat](#okimat), [DewertOkin](#dewertokin), [RF ECO BT stair lift](#rf-eco-bt-stair-lift), [Okin DOT](#okin-dot) |
+| ✅ | [OKIN Smart Remote / FurniMove](https://play.google.com/store/apps/details?id=com.okin.okinsmartcomfort) 2.2.0 (19) | `com.okin.okinsmartcomfort` | [Okimat](#okimat), [DewertOkin](#dewertokin), [RF ECO BT stair lift](#rf-eco-bt-stair-lift), [FurniMove: DOT receivers](furnimove.md#dot-receivers) |
 | ✅ | [Customatic Clarity](https://play.google.com/store/apps/details?id=com.okin.bedding.customaticclarity) 1.0.1 | `com.okin.bedding.customaticclarity` | [Customatic Clarity](#customatic-clarity) |
 | ✅ | [Customatic Jerome's](https://play.google.com/store/apps/details?id=com.okin.bedding.customaticjeromes) 1.0.1 | `com.okin.bedding.customaticjeromes` | [Customatic Jerome's](#customatic-jeromes) |
 | ✅ | [Customatic Remedy](https://play.google.com/store/apps/details?id=com.okin.bedding.customaticremedy) 1.0.1 | `com.okin.bedding.customaticremedy` | [Customatic Remedy](#customatic-remedy) |
@@ -179,18 +179,18 @@ combined lowering control.
 
 The 40-bit profiles:
 
-| Feature | DOT | SIMMONS | SleepEase | Sleepy's legacy CB25 | AdjustableM5X4 | eShine |
-|---|---|---|---|---|---|---|
-| Motor control | ✅ Two motors per handset | ✅ Back, legs | ✅ Head, foot, lumbar, headrest, hips (P1, P2) | ✅ Head, foot, lumbar, neck | ✅ Head, foot, both together | ✅ Head, foot; E5000 adds Head Tilt |
-| Position feedback | ❌ | ❌ | ❌ | ✅ 0-100 % | ❌ | ❌ |
-| Presets | ✅ Flat; Zero-G, Quiet Sleep, Anti-snore on RF1058 | ✅ Flat; Zero-G, TV/PC, Anti-snore on a regular bed | ✅ Held (P1) or one-shot (P2) recalls | ✅ Flat, TV, Zero-G, Anti-snore, Lounge | ✅ Flat, TV, Lounge, Zero-G, Anti-snore | ✅ Held Flat, Zero-G, Anti-snore, Reading, TV, Flat + Zero-G |
-| Memory presets | ✅ RF1058 and RF34 codes, tap to recall | ✅ Custom Mode, saved by a 5.5 s hold | ✅ Two recalls | ✅ 2 slots with save | ✅ Memory A, named saves and reset | ❌ |
-| Massage | ✅ RF1058 codes | ❌ | ✅ | ✅ | ✅ Intensity, wave and timer once massage is on | ✅ E3000/E3100, E5000 |
-| Under-bed lights | ✅ Toggle | ✅ | ✅ Toggle | ✅ | ✅ By selector | ✅ E3000/E3100, E5000: hold-to-use toggle that shows its state |
-| Alarms and clock | ❌ | ✅ Two slots, clock sync | ✅ | ❌ | ❌ | ✅ Next-occurrence alarm, clock sync |
-| Left and right on one address | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
-| Hold until release | ❌ | ✅ | ❌ | ✅ | ✅ | ✅ |
-| BLE pairing | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Feature | SIMMONS | SleepEase | Sleepy's legacy CB25 | AdjustableM5X4 | eShine |
+|---|---|---|---|---|---|
+| Motor control | ✅ Back, legs | ✅ Head, foot, lumbar, headrest, hips (P1, P2) | ✅ Head, foot, lumbar, neck | ✅ Head, foot, both together | ✅ Head, foot; E5000 adds Head Tilt |
+| Position feedback | ❌ | ❌ | ✅ 0-100 % | ❌ | ❌ |
+| Presets | ✅ Flat; Zero-G, TV/PC, Anti-snore on a regular bed | ✅ Held (P1) or one-shot (P2) recalls | ✅ Flat, TV, Zero-G, Anti-snore, Lounge | ✅ Flat, TV, Lounge, Zero-G, Anti-snore | ✅ Held Flat, Zero-G, Anti-snore, Reading, TV, Flat + Zero-G |
+| Memory presets | ✅ Custom Mode, saved by a 5.5 s hold | ✅ Two recalls | ✅ 2 slots with save | ✅ Memory A, named saves and reset | ❌ |
+| Massage | ❌ | ✅ | ✅ | ✅ Intensity, wave and timer once massage is on | ✅ E3000/E3100, E5000 |
+| Under-bed lights | ✅ | ✅ Toggle | ✅ | ✅ By selector | ✅ E3000/E3100, E5000: hold-to-use toggle that shows its state |
+| Alarms and clock | ✅ Two slots, clock sync | ✅ | ❌ | ❌ | ✅ Next-occurrence alarm, clock sync |
+| Left and right on one address | ❌ | ❌ | ❌ | ❌ | ❌ |
+| Hold until release | ✅ | ❌ | ✅ | ✅ | ✅ |
+| BLE pairing | ❌ | ❌ | ❌ | ❌ | ❌ |
 
 Shuda provides head and foot movement, flat, zero gravity, TV, one custom
 memory, an under-bed light toggle and two configurable wake alarms. See the
@@ -233,32 +233,31 @@ The 64-bit profiles:
 Detection suggests Okimat for the Okin service, DewertOkin by device name and
 Leggett Okin by Leggett names; each profile's Setup lists its rules. The stair
 lift and the Customatic apps are explicit choices, and Leggett Okin entries
-choose their app. DOT is detected from the Nordic UART write characteristic on
-an Okin handset entry; SIMMONS, SleepEase,
+choose their app. A DOT receiver found by an Okin handset entry, from its Nordic
+UART write characteristic, moves the entry to [FurniMove](furnimove.md#dot-receivers); SIMMONS, SleepEase,
 Sleepy's Elite, AdjustableM5X4 and eShine are explicit app choices.
 
 ### Home Assistant setup
 
 The bed-type list has one **FurniMove / OKIN Smart Remote app, Okimat, Lucid,
 DOT and RF ECO BT remotes · Okin** row for the [Okimat](#okimat),
-[Okin DOT](#okin-dot), [RF ECO BT stair lift](#rf-eco-bt-stair-lift) and
-[FurniMove](furnimove.md) routes. Setup then asks which app or remote you use;
+[RF ECO BT stair lift](#rf-eco-bt-stair-lift) and [FurniMove](furnimove.md)
+routes. Setup then asks which app or remote you use;
 the receiver's name, label and services never decide it, and you don't need an
 RF remote to answer.
 
 1. **FurniMove / OKIN Smart Remote app:** choose the handset ID the app uses.
+   A DOT remote (RF1058, RF34 or RF6707) is here too, under the code printed on
+   it, with or without the app.
 2. **No app: Okimat or OKIN handset code (requires pairing):** choose the code
    printed on the handset, the motor count, whether massage motors are fitted
    and whether to read positions.
-3. **No app: DOT remote (RF34 or RF6707):** choose the remote code, the motor
-   count and whether massage motors are fitted. The RF1058 handsets belong to
-   the FurniMove answer.
-4. **No app: single-actuator staircase, RF ECO BT (requires pairing):** confirms
+3. **No app: single-actuator staircase, RF ECO BT (requires pairing):** confirms
    the staircase.
-5. The apps the [app review](../CONFIGURATION.md#profile-recommendations) lists
+4. The apps the [app review](../CONFIGURATION.md#profile-recommendations) lists
    for a detected Okimat route, such as Jordan's Serenity or Adjustable bed
    (Lumbar), switch to that app's profile.
-6. When detection found a route, **Keep the detected or saved controls**
+5. When detection found a route, **Keep the detected or saved controls**
    saves it.
 
 A bed set up as [Okin CST](#okin-cst), from its row or the discovery question,
@@ -310,7 +309,6 @@ are unchanged.
 | Prodigy 2 | `prodigy2` | `leggett_okin` | 32-bit | plain (R1) or envelope (R0), by selector characteristic | without response | head, feet, pillow | 4 |
 | Prodigy CE | `prodigy4` | `leggett_okin` | 32-bit | plain (R1) or envelope (R0), by selector characteristic | without response | head, feet, pillow, lumbar | 4 |
 | U Series | `useries` | `leggett_okin` | 32-bit | plain (R1) or envelope (R0), by selector characteristic | without response | head, feet, pillow | 2 |
-| DewertOkin DOT handset table | `okin_dot` | `okin_dot` | 40-bit | plain frame | without response | handset table | handset table |
 | SIMMONS SmartBed names | `simmons_smartbed` | `simmons` | 40-bit | plain frame | without response | back, legs | 1 |
 | SIMMONS OKIN names | `simmons_okin` | `simmons` | 40-bit | Keeson E6 frame; inclined keys plain | with response | back, legs | 1 |
 | OKIN SleepEase | `doublesleep` | `doublesleep` | 40-bit | plain frame | without response | head, feet, lumbar, pillow, hip | 2 |
@@ -384,7 +382,6 @@ are unchanged.
 | Prodigy 2 | 100 ms | entry pulse count; until release with a renewable hold | 4 STOP at 100 ms |
 | Prodigy CE | 100 ms | entry pulse count; until release with a renewable hold | 4 STOP at 100 ms |
 | U Series | 100 ms | entry pulse count; until release with a renewable hold | 4 STOP at 100 ms |
-| DewertOkin DOT handset table | entry pulse delay | entry pulse count | 1 STOP |
 | SIMMONS SmartBed names | 300 ms | entry pulse count; until release with a renewable hold | 2 STOP at 300 ms, 100 ms after the last write |
 | SIMMONS OKIN names | 300 ms | entry pulse count; until release with a renewable hold | 2 STOP at 300 ms, 100 ms after the last write |
 | OKIN SleepEase | 300 ms | entry pulse count | 1 STOP |
@@ -460,7 +457,6 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Prodigy 2 | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | 55 × 100 ms, 1 STOP |
 | Prodigy CE | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | 55 × 100 ms, 1 STOP |
 | U Series | 10 × 100 ms, no STOP | 10 × 100 ms, no STOP | n/a | n/a | once, then 100 ms, 4 STOP | n/a |
-| DewertOkin DOT handset table | 100 × 300 ms, 1 STOP | once, 1 STOP | 10 × 200 ms, no STOP (or the handset's hold) | 60 × 100 ms, 1 STOP | once, no STOP | n/a |
 | SIMMONS SmartBed names | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | SIMMONS OKIN names | once, 2 STOP | once, 2 STOP | n/a | n/a | once, 2 STOP | n/a |
 | OKIN SleepEase | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -604,8 +600,8 @@ boxes without the revision selector take this envelope; the words are the same.
 ### Command encoders
 
 The words below are profile data, framed by `codec.frame()` or `codec.frame40()`
-and, where a profile can use it, `codec.gateway_frame()`. Okimat and DOT words
-come from the selected handset table; see
+and, where a profile can use it, `codec.gateway_frame()`. Okimat words come
+from the selected handset table; see
 [Okimat handset keys](#okimat-handset-keys).
 
 <!-- generated:okin-nframe-keys -->
@@ -1072,8 +1068,8 @@ Okimat angles are `raw / max_raw × max_angle`, clamped:
 - The RF ECO BT stair lift has no STOP: release ends the refresh.
 - CST products and the OKIN Bedding apps release with two STOPs, 100 and 200 ms
   after the release.
-- DOT and Sleepy's legacy CB25 release with one STOP; a Sleepy's preset STOP
-  commits the recall. SIMMONS sends two STOPs 100 and 400 ms after
+- Sleepy's legacy CB25 releases with one STOP; a preset STOP commits the
+  recall. SIMMONS sends two STOPs 100 and 400 ms after
   every release. SleepEase P1 sends its index 1 STOP after every hold. eShine
   sends one STOP 200 ms after the last held write.
 - Shuda releases its held keys with one zero-word STOP on the same connection.
@@ -1088,7 +1084,7 @@ and intervals.
 `tests/okin_nframe_vectors.py` lists each profile's frozen frames: app profiles
 take every N-frame literal from their app (SIMMONS also its Keeson
 E6 frames, SleepEase its pinned P1 vectors), and the Okimat, DewertOkin, RF ECO
-BT, DOT, Sleepy's legacy CB25 and AdjustableM5X4 routes take the frames
+BT, Sleepy's legacy CB25 and AdjustableM5X4 routes take the frames
 the pre-v5 controllers sent, including the RF-Gateway envelopes. `tests/test_okin_nframe_vectors.py` checks that every
 literal round-trips through the codec and that every fixed frame a profile can
 send is frozen. eShine's requests, clock and alarm frames are frozen in
@@ -1113,7 +1109,7 @@ builders.
 - **Requires BLE pairing before use.**
 - When the connected device is a DewertOkin RF-Gateway, the same handset table
   is sent in the [RF-Gateway envelope](#framing-and-checksum). When it is a DOT
-  box, the entry uses the [Okin DOT](#okin-dot) controller.
+  box, the entry moves to [FurniMove](furnimove.md#dot-receivers).
 
 **Detection.** Okimat is the fallback for the Okin service UUID. Some receiver
 modules only advertise a local name such as `OKIN-Receiver` or `OKIN - Receiver`
@@ -1162,8 +1158,7 @@ provably complete catalog.
   FurniMove's two-axis movement is its explicit
   [`furnimove_move_simultaneously`](furnimove.md) action.
 - Flat, memory recall, zero-gravity and anti-snore stream their key, then STOP.
-  Anti-snore falls back to the quiet-sleep key: RF1058 handsets carry the same
-  `0x4000` preset as either "Snore" or "QuietSleep".
+  Anti-snore sends the handset's quiet-sleep key.
 - Memory save sends the handset's single save key; the handset decides the slot.
 - The light toggle appears only for handsets with a light key and sends one
   press per button press: repeating it flashes the light and can end in "off".
@@ -1246,10 +1241,9 @@ FurniMove app profile lacks.
 > [!NOTE]
 > Six codes that share the handset backend use a different transport and frame
 > ("DOT PROTOCOL" / RF1058 / RF34 / RF6707: 90167, 91983, 93558, 97450, 97544,
-> 98035). They are the separate [Okin DOT](#okin-dot) bed type. If 97450, 97544
-> or 98035 is printed on your remote, answer **No app: DOT remote (RF34 or
-> RF6707)** in the [Okin question](#home-assistant-setup) instead of the Okimat
-> handset code; the RF1058 codes belong to the FurniMove answer.
+> 98035). If one is printed on your remote, answer **FurniMove / OKIN Smart
+> Remote app** in the [Okin question](#home-assistant-setup) and pick that code;
+> see [DOT receivers](furnimove.md#dot-receivers).
 
 #### Timing
 
@@ -1943,194 +1937,6 @@ Behaves as the [Leggett Okin family](#leggett-okin-family), except as below.
 - No control-mode settings and no settings-channel initialization.
 - Its alarm-stop key differs from the Prodigy profiles; see
   [Services](#services-1).
-
-### Okin DOT
-
-**App:** [FurniMove](https://play.google.com/store/apps/details?id=com.okin.okinsmartcomfort) (earlier analysis; accepted 2.2.0 audit), `com.okin.okinsmartcomfort`
-
-**Status:** Not yet tested
-
-All keycodes come live from the DewertOkin handset backend
-(`GET /mobile-data/button/{code}`); the snapshot lives in
-`tools/okin_remotes/master.json` with `protocol: "dot"`.
-
-#### Setup
-
-##### Known models
-
-"DOT PROTOCOL" is DewertOkin's name (it appears verbatim in RF34 handset
-descriptions) for receiver boxes that pair with the RF1058, RF34, and RF6707
-RF handsets.
-
-- The handset remote codes resolve through the same FurniMove backend as the
-  [Okimat](okin-nframe.md#okimat) codes.
-- The box itself is a CB24-family receiver: it exposes the Nordic UART service
-  instead of the Okin `62741523` service and takes CB24-style 7-byte frames.
-
-###### Remote codes
-
-| Code | Handset | Motors | Extras |
-|------|---------|--------|--------|
-| 90167 | RF1058 | Head + Feet | 4 memories, zero-g, quiet sleep, head/foot massage |
-| 91983 | RF1058 | Head + Feet | 3 memories, zero-g, anti-snore, head/foot massage |
-| 93558 | RF1058 | Head + Feet | 3 memories, zero-g, anti-snore, head/foot massage |
-| 97450 | RF34/09/WH/GY | Back + Legs | 2 memories |
-| 97544 | RF34/09/BK/BK | Back + Legs | 2 memories |
-| 98035 | RF6707 | Head + Back | Motors + light only |
-
-The motor keycodes are **renumbered per handset**: whichever two motor channels
-the handset drives, the first pair is `0x1`/`0x2` and the second is `0x4`/`0x8`
-(unlike the fixed Okimat bit assignment). The channels keep their section
-meaning (M1=Head, M2=Back, M3=Legs, M4=Feet in FurniMove), and the integration
-exposes correspondingly named controls: an RF1058 bed gets Head and Feet
-covers, an RF6707 bed gets Head and Back.
-
-##### Protocol Details
-
-**Service UUID:** `6e400001-b5a3-f393-e0a9-e50e24dcca9e` (Nordic UART)
-**Write Characteristic:** `6e400002-b5a3-f393-e0a9-e50e24dcca9e` (write without response)
-**Format:** 7 bytes, `[0x05, 0x02, kc3, kc2, kc1, kc0, 0x00]`
-
-FurniMove calls this characteristic `CB24_WRITE_CHARACTERISTIC` and flags the
-connection as DOT when it is present (`BluetoothLeService.setCharacteristics`).
-
-###### Packet Format
-
-7 bytes (`HexValueConverter.toByteArray` with `isDOTProtocol=true`):
-
-```text
-[0x05, 0x02, kc3, kc2, kc1, kc0, 0x00]
-```
-
-- Bytes 2–5: 32-bit keycode, big-endian
-- No checksum
-- Identical to the [SmartBed app](smartbed.md)'s CB24 frame with bed
-  selection byte `0x00`
-
-###### Handshake
-
-- The earlier FurniMove analysis this bed type came from recorded an ASCII
-  `affirm` write to the write characteristic on discovery. The integration
-  mirrors it once per connection before the first command.
-- The accepted FurniMove 2.2.0 audit has no such write, and it also sends
-  memory save, massage and some utility controls in the six-byte `04 02` format
-  even on a DOT receiver.
-- Okin DOT keeps its released behavior for existing entries; the FurniMove
-  profile follows 2.2.0 exactly.
-
-##### Detection / Setup
-
-- If the code printed on your remote is **97450, 97544 or 98035**, choose the
-  **FurniMove / OKIN Smart Remote app, Okimat, Lucid, DOT and RF ECO BT remotes · Okin** row and answer **No app: DOT remote (RF34 or RF6707)** in the
-  [Okin question](#home-assistant-setup), then pick that code. Okin DOT is not
-  a row of its own. An existing entry changes its code through
-  **Reconfigure**; Configure refuses a route or code change in the Okin family.
-  With the FurniMove app, choose its answer instead: its catalog lists these
-  three handsets too.
-- For **90167, 91983 or 93558**, new setups use the [FurniMove](furnimove.md)
-  app profile instead: its pinned catalog covers those handsets and follows the
-  app's per-control frame format. Existing Okin DOT entries with those codes
-  keep working and receive a repair offering the switch. Their keycodes come
-  from the FurniMove catalog either way.
-- Entries configured as Okimat/Okin UUID are also rescued automatically: if the
-  connected box has no Okin `62741525` characteristic but does expose Nordic
-  UART, the integration promotes the entry to the Okin DOT bed type (persisted,
-  which also drops the Okimat pairing requirement) and falls back to the default
-  DOT remote (`97450`) until a printed DOT code is selected through
-  **Reconfigure**, under **No app: DOT remote (RF34 or RF6707)**. Standard Okimat
-  keycodes are never wrapped in DOT frames.
-
-#### Controls
-
-##### Features
-
-| Feature | Supported |
-|---------|-----------|
-| Motor Control | ✅ Two motors per handset (Head + Feet, Back + Legs, or Head + Back) |
-| Position Feedback | ❌ (none known) |
-| Memory Presets | ✅ RF1058 and RF34 codes (recall is a short press, save is a hold) |
-| Massage | ✅ RF1058 codes (head/feet +/−, wave, stop) |
-| Under-bed Lights | ✅ Toggle |
-| Flat | ✅ |
-| Zero-G / Quiet Sleep / Anti-Snore | ✅ RF1058 codes |
-| BLE Pairing | ❌ Not required |
-
-##### Commands
-
-Values are 32-bit keycodes placed in the DOT frame.
-
-###### Shared (all six codes)
-
-| Command | Value |
-|---------|-------|
-| Stop | `0x00000000` |
-| First motor Up / Down | `0x00000001` / `0x00000002`: Head on RF1058/RF6707, Back on RF34 |
-| Second motor Up / Down | `0x00000004` / `0x00000008`: Feet on RF1058, Legs on RF34, Back on RF6707 |
-| Flat | `0x08000000` |
-| Toggle Lights (UBL) | `0x00020000` |
-
-The DOT Flat value `0x08000000` equals the standard Okimat child-lock keycode,
-one of the reasons these codes must not be driven with the Okimat profile.
-
-###### RF1058 extras
-
-| Command | Value |
-|---------|-------|
-| Zero gravity | `0x00001000` |
-| Quiet sleep (90167) / Anti-snore (91983, 93558) | `0x00004000` |
-| Memory 1–4 (90167) | `0x3000`, `0x5000`, `0x6000`, `0x7000` |
-| Memory 1–3 (91983, 93558) | `0x2000`, `0x8000`, `0x3000` |
-| Memory save (hold 5s) | `0x00010000` |
-| Massage head +/− | `0x00000800` / `0x00800000` |
-| Massage feet +/− | `0x00000400` / `0x01000000` |
-| Massage wave | `0x10000000` |
-| Massage stop | `0x00000100` |
-
-###### RF34 extras (97450, 97544)
-
-| Command | Value |
-|---------|-------|
-| Memory 1 / Memory 2 | `0x00010000` / `0x00040000` |
-| Memory save (hold 2s) | `0x0001f000` (97450), `0x00010000` (97544) |
-
-#### Timing
-
-##### DOT command timing
-
-- Held buttons are re-sent ~every 100ms (the app rewrites the characteristic
-  on each write completion after a 100ms sleep).
-- Release sends keycode `0x00000000` (`DisobeyStandbyTime`) as the stop.
-- Memory recall is a **short press** (one frame + STOP); save is the hold:
-  5s @ 200ms on RF1058, 2s @ 200ms on RF34. On 97544 recall and save share
-  keycode `0x10000`; only the press duration distinguishes them.
-- The light key is a hold too (5s @ 100ms per the backend).
-
-#### Evidence
-
-##### Notes
-
-- After releasing a button, FurniMove also writes a raw 2-byte `00 B0` packet
-  ~400ms after the stop keycode. Its function is unknown (possibly re-arming
-  the box's standby timer); the integration does not send it. If a tester
-  reports motors that keep creeping after stop, this is the first thing to try.
-- The RF34 97544 handset uses the same keycode (`0x00010000`) for Memory 1
-  recall and memory save. On the physical remote, saving is holding the
-  memory button. A short press recalls, the 2s hold stream saves.
-
-###### Differences from Okimat
-
-| | Okimat (okin_uuid) | Okin DOT |
-|---|---|---|
-| Service | `62741523-...` | Nordic UART `6e400001-...` |
-| Frame | 6-byte `04 02 <kc BE>` | 7-byte `05 02 <kc BE> 00` |
-| Write | With response | Without response |
-| Pairing | Required | Not required |
-| Position feedback | Yes (FFE4 notify) | None known |
-| Handshake | None | `affirm` on connect |
-
-###### Source Code References
-
-- `custom_components/adjustable_bed/beds/okin_dot.py`: controller (DOT framing, detection and `affirm` handshake derived from `com.okin.okinsmartcomfort`)
 
 ### Minamoto Bed
 

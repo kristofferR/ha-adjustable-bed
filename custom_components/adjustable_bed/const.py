@@ -466,7 +466,6 @@ BED_TYPE_OKIN_HANDLE: Final = "okin_handle"  # Okin 6-byte via BLE handle
 BED_TYPE_OKIN_UUID: Final = "okin_uuid"  # Okin 6-byte via UUID (requires pairing)
 BED_TYPE_OKIN_7BYTE: Final = "okin_7byte"  # 7-byte via Okin service UUID
 BED_TYPE_OKIN_NORDIC: Final = "okin_nordic"  # 7-byte via Nordic UART
-BED_TYPE_OKIN_DOT: Final = "okin_dot"  # DOT PROTOCOL: CB24-style frames, FurniMove remote keycodes
 BED_TYPE_DORSAL: Final = "dorsal"
 DORSAL_ROOMI_S655_PLUS: Final = "roomi_s655_plus"
 DORSAL_ROUTES: Final = {
@@ -1204,7 +1203,6 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_OKIN_UUID,
     BED_TYPE_OKIN_7BYTE,
     BED_TYPE_OKIN_NORDIC,
-    BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_ORE,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_RF_ECO_BT,
@@ -3250,27 +3248,6 @@ OKIMAT_VARIANTS: Final = {
     "97135": "97135 - RF-TOPLINE/15/AL/BK/L (Head/Back/Legs/Feet, 2 Mem)",
 }
 
-# DewertOkin "DOT PROTOCOL" remote codes (generated together with
-# OKIMAT_VARIANTS; regenerate via tools/okin_remotes/). These handsets
-# (RF1058/RF34/RF6707) resolve through the same FurniMove backend but their
-# boxes expose Nordic UART and take CB24-style 7-byte frames — see
-# beds/okin_dot.py. Motor keycodes are renumbered per handset (whichever
-# channels exist start at 0x1/0x2) but keep their section meaning; the table
-# maps them to the standard section fields, so labels match the exposed axes.
-OKIN_DOT_VARIANTS: Final = {
-    VARIANT_AUTO: AUTOMATIC_LABEL,
-    "90167": "90167 - RF1058 (Head/Feet, 4 Mem, Massage)",
-    "91983": "91983 - RF1058 (Head/Feet, 3 Mem, Massage)",
-    "93558": "93558 - RF1058 (Head/Feet, 3 Mem, Massage)",
-    "97450": "97450 - RF34/09/WH/GY/ (Back/Legs, 2 Mem)",
-    "97544": "97544 - RF34/09/BK/BK/ (Back/Legs, 2 Mem)",
-    "98035": "98035 - RF6707 (Head/Back)",
-}
-# RF1058 DOT handsets in the pinned FurniMove catalog. New setups use the FurniMove
-# app profile for them; existing Okin DOT entries keep these variants. The RF34 and
-# RF6707 DOT handsets are in that catalog too, but stay on the no-app DOT route.
-OKIN_DOT_FURNIMOVE_VARIANTS: Final = frozenset({"90167", "91983", "93558"})
-
 # OKIN 64-bit protocol variants (10-byte commands with 64-bit bitmasks)
 OKIN_64BIT_VARIANT_NORDIC: Final = "nordic"
 OKIN_64BIT_VARIANT_CUSTOM: Final = "custom"
@@ -3577,9 +3554,6 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     # OKIN Nordic: 100ms delay → 10 repeats = 1.0s total
     # Source: com.lucid.bedbase ANALYSIS.md
     BED_TYPE_OKIN_NORDIC: (10, 100),
-    # OKIN DOT: FurniMove resends the held keycode ~every 100ms
-    # (BluetoothLeService.onCharacteristicWrite Thread.sleep(100) loop)
-    BED_TYPE_OKIN_DOT: (10, 100),
     BED_TYPE_AMINACH: (10, 170),
     BED_TYPE_AMINACH_BASIC: (10, 170),
     BED_TYPE_AEROFLEX_BED: (10, 100),

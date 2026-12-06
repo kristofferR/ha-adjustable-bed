@@ -5,13 +5,11 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.furnimove.profiles import FURNIMOVE_PROFILES
 from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
 from custom_components.adjustable_bed.config_flow import (
     AdjustableBedConfigFlow,
-    AdjustableBedOptionsFlow,
 )
 from custom_components.adjustable_bed.const import (
     ADAPTER_AUTO,
@@ -25,7 +23,6 @@ from custom_components.adjustable_bed.const import (
     CONF_MOTOR_COUNT,
     CONF_MOTOR_PULSE_DELAY_MS,
     CONF_PROTOCOL_VARIANT,
-    DOMAIN,
     requires_pairing,
 )
 from custom_components.adjustable_bed.detection import (
@@ -105,17 +102,14 @@ async def test_shipped_offline_layout_creates_both_axes_without_a_bond_gate(hass
 
 async def test_explicit_furnimove_offers_all_captured_handsets_without_a_bond_gate(hass):
     """A shared handset ID must not force the app onto a different bond policy."""
-    from custom_components.adjustable_bed.beds.furnimove.profiles import FURNIMOVE_PROFILES
+    from custom_components.adjustable_bed.beds.furnimove.profiles import (
+        DOT_HANDSETS,
+        FURNIMOVE_PROFILES,
+    )
     from custom_components.adjustable_bed.beds.okin_uuid.controller import (
-        FURNIMOVE_DOT_HANDSETS,
         FURNIMOVE_STANDARD_HANDSETS,
     )
-    from custom_components.adjustable_bed.config_flow import _labelled_routes
-    from custom_components.adjustable_bed.const import (
-        BED_TYPE_OKIN_DOT,
-        OKIMAT_VARIANTS,
-        OKIN_DOT_FURNIMOVE_VARIANTS,
-    )
+    from custom_components.adjustable_bed.const import OKIMAT_VARIANTS
 
     flow = AdjustableBedConfigFlow()
     flow.hass = hass
@@ -136,12 +130,9 @@ async def test_explicit_furnimove_offers_all_captured_handsets_without_a_bond_ga
     assert len(FURNIMOVE_STANDARD_HANDSETS) == 123
     assert FURNIMOVE_STANDARD_HANDSETS.issubset(offered)
     assert FURNIMOVE_STANDARD_HANDSETS.issubset(OKIMAT_VARIANTS)
-    assert OKIN_DOT_FURNIMOVE_VARIANTS < FURNIMOVE_DOT_HANDSETS
-    # A fresh DOT setup never offers the handsets that belong to FurniMove.
-    dot_routes = set(_labelled_routes(BED_TYPE_OKIN_DOT))
-    assert OKIN_DOT_FURNIMOVE_VARIANTS.isdisjoint(dot_routes)
-    # RF34 and RF6707 remotes without the app keep the no-app DOT route.
-    assert dot_routes >= FURNIMOVE_DOT_HANDSETS - OKIN_DOT_FURNIMOVE_VARIANTS
+    # The DOT receivers' handsets are FurniMove's alone.
+    assert DOT_HANDSETS.issubset(offered)
+    assert DOT_HANDSETS.isdisjoint(OKIMAT_VARIANTS)
 
 
 async def test_furnimove_setup_probe_waits_for_live_services(hass, mock_bleak_client):
@@ -161,36 +152,6 @@ async def test_furnimove_setup_probe_waits_for_live_services(hass, mock_bleak_cl
     assert establish.await_args.kwargs["use_services_cache"] is False
     assert "pair" not in establish.await_args.kwargs
     mock_bleak_client.disconnect.assert_awaited_once()
-
-
-async def test_dot_options_keep_a_stored_furnimove_handset_only_for_that_entry(hass):
-    from custom_components.adjustable_bed.const import BED_TYPE_OKIN_DOT
-
-    def options_flow(stored: str) -> AdjustableBedOptionsFlow:
-        entry = MockConfigEntry(domain=DOMAIN, data={
-            CONF_ADDRESS: "AA:BB:CC:DD:EE:FF", CONF_BED_TYPE: BED_TYPE_OKIN_DOT,
-            CONF_PROTOCOL_VARIANT: stored, CONF_MOTOR_COUNT: 2,
-        })
-        entry.add_to_hass(hass)
-        flow = AdjustableBedOptionsFlow(entry)
-        flow.hass = hass
-        flow.handler = entry.entry_id
-        return flow
-
-    from custom_components.adjustable_bed.setup_questions import setup_profile_for
-
-    for stored, expected in (("93558", True), ("97450", False)):
-        flow = options_flow(stored)
-        form = await flow._async_options_form(None, step_id="settings")
-        # The code is the Okin route, which only the guided change changes.
-        assert CONF_PROTOCOL_VARIANT not in {m.schema for m in form["data_schema"].schema}
-        data = {CONF_BED_TYPE: BED_TYPE_OKIN_DOT, CONF_PROTOCOL_VARIANT: stored}
-        profile = setup_profile_for(data)
-        assert profile is not None
-        container = profile.questions[0].options(data) or {}
-        assert ("93558" in container) is expected
-        assert {"90167", "91983"}.isdisjoint(container)
-        assert stored in container
 
 
 @pytest.mark.parametrize("chosen", [BED_TYPE_FURNIMOVE, BED_TYPE_SERENITY])

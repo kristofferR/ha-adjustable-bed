@@ -155,7 +155,6 @@ _OKIN_GROUPS = {
     "RF ECO BT": (okin_profiles.RF_ECO_BT,),
     "Customatic": tuple(okin_profiles.CUSTOMATIC_PROFILES.values()),
     "Leggett Okin": tuple(okin_profiles.LEGGETT_PROFILES.values()),
-    "DOT": (okin_profiles.OKIN_DOT,),
     "SIMMONS": tuple(okin_profiles.SIMMONS_PROFILES.values()),
     "SleepEase": (okin_profiles.DOUBLESLEEP,),
     "Sleepy's legacy CB25": (okin_profiles.SLEEPYS_BOX25_LEGACY,),
@@ -290,7 +289,7 @@ def render_okin_nframe_profiles() -> str:
             else (
                 profile.name,
                 _okin_tap(profile.recall),
-                "n/a" if profile is customatic_demo.PROFILE else _okin_tap(profile.memory_recall or profile.recall),
+                "n/a" if profile is customatic_demo.PROFILE else _okin_tap(profile.recall),
                 _okin_tap(profile.memory_save)
                 + (" (or the handset's hold)" if not profile.keys else ""),
                 _okin_tap(profile.long_press),

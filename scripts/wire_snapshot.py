@@ -3066,7 +3066,6 @@ VARIANT_ROUTES: dict[str, str] = {
     "smartbed": "SMARTBED_VARIANTS",
     "okin_cst": "OKIN_CST_VARIANTS",
     "okin_64bit": "OKIN_64BIT_VARIANTS",
-    "okin_dot": "OKIN_DOT_VARIANTS",
     "simmons": "SIMMONS_VARIANTS",
     "qplus_app": "QPLUS_VARIANTS",
     "rondure": "RONDURE_VARIANTS",
@@ -4327,6 +4326,15 @@ def build_scenarios() -> list[Scenario]:
     scenarios.extend(cosyworld_scenario(motors, subscription)
                      for motors, subscription in ((1, "notify"), (4, "indicate"), (3, "notify")))
     scenarios.extend(route_scenarios())
+    # FurniMove's DOT receivers (RF1058, RF34 and RF6707 handsets) on their own
+    # Nordic UART layout, one scenario per handset the catalog lists.
+    scenarios.extend(
+        Scenario(
+            id=f"furnimove:dot:{handset}", bed_type=const.BED_TYPE_FURNIMOVE,
+            entry_data={const.CONF_FURNIMOVE_REMOTE: handset}, layout_id="furnimove:dot",
+        )
+        for handset in ("90167", "91983", "93558", "97450", "97544", "98035")
+    )
     scenarios.extend(
         Scenario(
             id=f"calma:{route}", bed_type=const.BED_TYPE_CALMA,

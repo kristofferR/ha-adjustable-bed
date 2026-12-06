@@ -195,7 +195,6 @@ from .const import (
     # Protocol-based bed types (new)
     BED_TYPE_OKIN_CB35,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_MOTIONBED,
@@ -1001,7 +1000,6 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_OKIN_7BYTE: "Okin receiver (Nectar beds)",
     BED_TYPE_OKIN_NORDIC: "Okin receiver (Mattress Firm 900 and iFlex beds)",
     "smartbed": "SmartBed app (Okin receivers, Amada beds)",
-    BED_TYPE_OKIN_DOT: "Okin DOT remotes (RF1058, RF34 and RF6707)",
     BED_TYPE_OKIN_FFE: "Okin receiver (13 and 15 series)",
     "mattresspoint": "MattressPoint app (BOX2422 / BOX2442)",
     "powersbedding": "PowersBedding app",
@@ -1676,15 +1674,15 @@ def refine_okin_shared_uuid_protocol_from_gatt(
     return bed_type
 
 
-def refine_okin_dot_protocol_from_gatt(bed_type: str, gatt_services: Any) -> str:
-    """Promote Okimat entries connected to DOT PROTOCOL boxes to okin_dot.
+def refine_dot_receiver_from_gatt(bed_type: str, gatt_services: Any) -> str:
+    """Move an Okin UUID entry connected to a DOT receiver to FurniMove.
 
-    DOT boxes (RF1058/RF34/RF6707 handsets) are CB24-family receivers: they
-    expose the Nordic UART write characteristic and no Okin 62741523 service.
-    An Okimat/Okin UUID entry pointed at such a box can never work over the
-    Okimat transport, so persist the corrected bed type — this also drops the
-    pairing requirement, which DOT boxes don't have (FurniMove flags DOT the
-    same way, by the presence of its CB24_WRITE_CHARACTERISTIC).
+    DOT receivers (RF1058, RF34 and RF6707 handsets) expose the Nordic UART
+    write characteristic and no Okin 62741523 service. An Okin UUID entry on
+    one can never work over the Okimat transport, so the corrected bed type is
+    saved, which also drops the pairing requirement DOT receivers do not have.
+    FurniMove flags DOT the same way, by its CB24_WRITE_CHARACTERISTIC, and its
+    catalog holds those handsets.
     """
     if bed_type not in (BED_TYPE_OKIN_UUID,) or not gatt_services:
         return bed_type
@@ -1711,9 +1709,9 @@ def refine_okin_dot_protocol_from_gatt(bed_type: str, gatt_services: Any) -> str
             "Promoted %s to %s: connected box exposes Nordic UART and no Okin "
             "62741523 service (DOT PROTOCOL receiver)",
             bed_type,
-            BED_TYPE_OKIN_DOT,
+            BED_TYPE_FURNIMOVE,
         )
-        return BED_TYPE_OKIN_DOT
+        return BED_TYPE_FURNIMOVE
 
     return bed_type
 

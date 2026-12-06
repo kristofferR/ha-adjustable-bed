@@ -37,7 +37,7 @@ OKIN Smart Remote app (`com.okin.okinsmartcomfort`) described here.
 | Memory Presets | ✅ (up to 4 slots, as your handset has them; recall and save) |
 | Named presets and utility buttons | ✅ (your handset's other buttons, e.g. Flat, QuietSleep, Snore) |
 | Massage | ✅ (handsets with massage rows: intensity, zones, programs 1-3 and Wave) |
-| Under-bed light (UBL) | ✅ (a light that shows its on/off state) |
+| Under-bed light (UBL) | ✅ (a light that shows its on/off state; DOT handsets also keep a **Toggle light** button) |
 | Sync / Child Lock | ✅ (buttons and their on/off state) |
 | Simultaneous movement | ✅ (`adjustable_bed.furnimove_move_simultaneously`) |
 | Rename | ✅ (`adjustable_bed.rename`) |
@@ -127,23 +127,20 @@ five-row offline table `00000`.
 
 ### Select the app as well as the handset
 
-This catalog is also the keycode source for the 129 handsets that the
-[Okin UUID](okin-nframe.md#okimat) and [Okin DOT](okin-nframe.md#okin-dot) bed types list. Their
-earlier backend capture matched it byte for byte, including memory-save
-timing, so those bed types now derive the keycodes from here. Shared keycodes
-do not mean the same bonding or feedback requirements. Explicit FurniMove
-setup offers every captured handset, including `82417`:
+This catalog is also the keycode source for the 123 handsets that the
+[Okin UUID](okin-nframe.md#okimat) bed type lists. Their earlier backend
+capture matched it byte for byte, including memory-save timing, so that bed
+type now derives the keycodes from here. Shared keycodes do not mean the same
+bonding or feedback requirements. Explicit FurniMove setup offers every
+captured handset, including `82417`:
 
 | Handsets | New setups use | Why |
 |---|---|---|
 | 123 standard handsets also listed under Okin UUID | FurniMove when using that app; Okin UUID for its documented setup | FurniMove follows the app's advisory bond policy and has no motor positions. Okin UUID requires a BLE bond and adds FFE4 position feedback. |
-| DOT handsets 90167, 91983, 93558 | FurniMove | Neither route bonds or reports positions. FurniMove adds the app's per-control frame format and reported light state. |
+| DOT handsets 90167, 91983, 93558, 97450, 97544, 98035 | FurniMove, with or without the app | Their receivers run only here; see [DOT receivers](#dot-receivers). |
 | 12234, `00000`, `280702`, `280703` | FurniMove | No other bed type lists them. |
-| DOT handsets 97450, 97544, 98035 | FurniMove when using that app; Okin DOT for its documented setup | Okin DOT is the route for these remotes without the app, so its existing entries get no repair. |
 
-Existing entries keep working unchanged. An Okin DOT entry using 90167, 91983
-or 93558 receives the [repair](#repairing-existing-configurations) described
-below.
+Existing Okin UUID entries keep working unchanged.
 
 > [!NOTE]
 > For the FurniMove app showing handset **82417**, choose **FurniMove / OKIN
@@ -154,6 +151,36 @@ below.
 > [Changing the app or layout](../CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed));
 > selecting `82417` does not require replacing the entry or removing an
 > operating-system bond.
+
+### DOT receivers
+
+DewertOkin "DOT PROTOCOL" receivers, used with the RF1058 (`90167`, `91983`,
+`93558`), RF34 (`97450`, `97544`) and RF6707 (`98035`) handsets, have the
+Nordic UART write characteristic and no Okin `62741523` service. FurniMove
+flags such a link as DOT and sends it P3 frames (see
+[Packet Format](#packet-format)). Answer **FurniMove / OKIN Smart Remote app**
+and pick the code printed on the remote; the app itself is not needed. The
+receivers need no bond and report no position.
+
+- An [Okin UUID](okin-nframe.md#okimat) entry that connects to a DOT receiver
+  is saved as FurniMove on the handset of its remote code, or `97450` when its
+  code is none of these six.
+- Schema 5.13 moved every entry of the former **Okin DOT** bed type
+  (`okin_dot`) here on its saved handset: `97450` for Automatic or another
+  code, also when its repair had kept Okin DOT. Entity IDs stay. The estimated
+  under-bed light becomes the light that shows the receiver's report,
+  **Toggle light** stays beside it, and handset `90167`'s **Anti-snore** button
+  becomes its **QuietSleep** button, which sends the same key.
+- The keys are the ones Okin DOT sent. What differs follows the app: no ASCII
+  `affirm` write; Device Information reads and the `00 B0` status query on
+  connect; a press refreshes its key every 100 ms for the movement per tap,
+  then sends the release (Flat and the presets no longer stream for 30 s, and a
+  memory recall or the light is no longer a single frame); memory save,
+  massage and the press-and-hold mode switches use P1 frames; and the light
+  shows the receiver's report.
+- Writes use a write with response when the receiver offers one, as on every
+  FurniMove receiver (see [Write Mode](#write-mode)); Okin DOT always wrote
+  without response.
 
 ### Discovery
 
@@ -207,11 +234,6 @@ not identify the product. The repair offers these choices:
   Okimat or OKIN handset code (requires pairing)**.
 
 A FurniMove entry without a captured handset gets the first two choices.
-
-An **Okin DOT** entry using handset 90167, 91983 or 93558 receives a separate
-fixable warning offering **Switch to the FurniMove profile** or **Keep the current
-setup**. Switching keeps the handset and derives the axes and massage
-availability from its table.
 
 An **Okin CST** entry whose drive reports an `OKIMAT` Device Information model
 (for example `OKIMAT 4 IPS`, #555) receives a fixable warning after it connects.
@@ -279,8 +301,9 @@ repair on the next setup.
 
 ### UBL, Sync and Child Lock
 
-- UBL is a toggle button plus reported binary state, rather than a fabricated
-  discrete on/off switch.
+- UBL is a light that shows the reported state, rather than a fabricated
+  discrete on/off switch. The [DOT handsets](#dot-receivers) also keep the
+  **Toggle light** button their Okin DOT entries had.
 - Sync and Child Lock have exact command buttons and reported booleans; Sync
   does not infer physical paired-side addressing.
 - Hardware booleans are retained across the same coordinator's reconnects, but

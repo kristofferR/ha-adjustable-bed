@@ -11,9 +11,17 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 from ...choice_labels import clean_choice_label
+from ...const import (
+    BED_TYPE_FURNIMOVE,
+    CONF_BED_TYPE,
+    CONF_DISABLE_ANGLE_SENSING,
+    CONF_FURNIMOVE_REMOTE,
+    CONF_HAS_MASSAGE,
+    CONF_MOTOR_COUNT,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1491,3 +1499,29 @@ def furnimove_handset_choices(current: object = None) -> dict[str, str]:
         key: f"{key}: {clean_choice_label(profile.description or '') or 'Shipped offline table'}"
         for key, profile in FURNIMOVE_PROFILES.items()
     }
+
+
+def furnimove_entry_settings(handset_id: str) -> dict[str, Any]:
+    """The settings a FurniMove entry saves: the handset's table sets the motors and massage."""
+    profile = get_furnimove_profile(handset_id)
+    return {
+        CONF_BED_TYPE: BED_TYPE_FURNIMOVE,
+        CONF_FURNIMOVE_REMOTE: profile.handset_id,
+        CONF_MOTOR_COUNT: profile.motor_count,
+        CONF_HAS_MASSAGE: bool(profile.by_type("massage-function")),
+        CONF_DISABLE_ANGLE_SENSING: True,
+    }
+
+
+# The handsets of DOT receivers (Nordic UART): RF1058, RF34 and RF6707. The
+# Okin DOT bed type that ran them before schema 5.13 used 97450 for any other
+# saved code, and so does a DOT receiver found on another Okin route.
+DOT_HANDSETS: Final = frozenset({"90167", "91983", "93558", "97450", "97544", "98035"})
+DEFAULT_DOT_HANDSET: Final = "97450"
+
+
+def dot_handset(remote_code: object) -> str:
+    """The FurniMove handset of a DOT receiver saved with this remote code."""
+    if isinstance(remote_code, str) and remote_code in DOT_HANDSETS:
+        return remote_code
+    return DEFAULT_DOT_HANDSET

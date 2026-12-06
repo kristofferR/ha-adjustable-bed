@@ -66,7 +66,6 @@ from .const import (
     BED_TYPE_MOTION_BED,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
@@ -894,7 +893,6 @@ OKIN_FAMILY: Final = AppFamily(
         "okin_uuid": Answer(
             BED_TYPE_OKIN_UUID, label="No app: Okimat or OKIN handset code (requires pairing)"
         ),
-        "okin_dot": Answer(BED_TYPE_OKIN_DOT, label="No app: DOT remote (RF34 or RF6707)"),
         # Choosing the staircase is the explicit confirmation its repair asks for.
         "okin_rf_eco_bt": Answer(
             BED_TYPE_OKIN_RF_ECO_BT,
@@ -905,7 +903,7 @@ OKIN_FAMILY: Final = AppFamily(
             BED_TYPE_OKIN_REMOTE_BTS, label="OKIN smart remote 2.1 app (DewertOkin)", member=False,
         ),
     },
-    routes=frozenset({BED_TYPE_OKIN_UUID, BED_TYPE_OKIN_DOT, BED_TYPE_OKIN_RF_ECO_BT}),
+    routes=frozenset({BED_TYPE_OKIN_UUID, BED_TYPE_OKIN_RF_ECO_BT}),
     # A new Okin CST bed answers with its apps first; CST is not a guided
     # route, so an existing entry keeps Configure.
     also=frozenset({BED_TYPE_OKIN_CST}),

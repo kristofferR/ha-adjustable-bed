@@ -143,6 +143,7 @@ from .const import (
     CONF_PASSIVE_POSITION_RECONCILIATION,
     CONF_PREFERRED_ADAPTER,
     CONF_PROFILE_ID,
+    CONF_PROTOCOL_VARIANT,
     CONF_REMACRO_LED_LEVEL,
     CONF_RICHMAT_REMOTE,
     CONF_SIDE,
@@ -983,6 +984,18 @@ class AdjustableBedCoordinator(
 
         entry_data = dict(self.entry.data)
         entry_data[CONF_BED_TYPE] = corrected_bed_type
+        if bed_type_changed and corrected_bed_type == BED_TYPE_FURNIMOVE:
+            # A DOT receiver on an Okin UUID entry runs the FurniMove handset of
+            # its saved remote code, as the Okin DOT route did. A paired side
+            # saves only changed keys, so the remote code becomes automatic.
+            from .beds.furnimove.profiles import dot_handset, furnimove_entry_settings
+
+            settings = furnimove_entry_settings(dot_handset(entry_data.get(CONF_PROTOCOL_VARIANT)))
+            entry_data.update(settings)
+            entry_data[CONF_PROTOCOL_VARIANT] = self._protocol_variant = DEFAULT_PROTOCOL_VARIANT
+            # The first setup builds its entities before any reload.
+            self._motor_count = settings[CONF_MOTOR_COUNT]
+            self._has_massage = settings[CONF_HAS_MASSAGE]
         if bed_type_changed:
             self._profile_id = entry_data[CONF_PROFILE_ID] = resolve_profile_id(entry_data)
         if migrate_leggett_okin_defaults and corrected_defaults is not None:

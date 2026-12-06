@@ -21,7 +21,6 @@ from custom_components.adjustable_bed.const import (
     NORDIC_UART_WRITE_CHAR_UUID,
     OKIMAT_SERVICE_UUID,
     OKIMAT_WRITE_CHAR_UUID,
-    OKIN_DOT_FURNIMOVE_VARIANTS,
 )
 from custom_components.adjustable_bed.controller_factory import require_okin_route_endpoint
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
@@ -110,7 +109,7 @@ async def test_detected_receiver_offers_routes_review_apps_and_keep(hass):
     flow = setup_flow(hass, const.BED_TYPE_OKIN_UUID)
     result = await flow.async_step_okin_family()
     offered = choices(result)
-    assert offered[:4] == ["furnimove", "okin_uuid", "okin_dot", "okin_rf_eco_bt"]
+    assert offered[:3] == ["furnimove", "okin_uuid", "okin_rf_eco_bt"]
     # The apps the app review suggests for this route are one answer away.
     assert {"serenity", "tranquil", "adjustable_lumbar"} <= set(offered)
     assert offered[-1] == "keep"
@@ -126,7 +125,6 @@ async def test_detected_receiver_offers_routes_review_apps_and_keep(hass):
     [
         (const.BED_TYPE_OKIN_UUID, "auto"),
         (const.BED_TYPE_OKIN_UUID, "62612"),
-        (const.BED_TYPE_OKIN_DOT, "97450"),
     ],
 )
 @pytest.mark.parametrize("motor_count", [3, 4])
@@ -167,25 +165,24 @@ async def test_family_row_has_no_route_to_keep(hass):
     assert result["step_id"] == "profile_questions"
 
 
-async def test_dot_remote_asks_its_code_and_motors_with_its_own_cadence(hass):
+async def test_dot_remotes_are_handsets_of_the_furnimove_answer(hass):
     flow = setup_flow(hass, const.BED_TYPE_FURNIMOVE)
-    result = await flow.async_step_okin_family({"choice": "okin_dot"})
+    result = await flow.async_step_okin_family()
+    # No answer of its own: the RF1058, RF34 and RF6707 handsets are FurniMove's.
+    assert "okin_dot" not in choices(result)
+    result = await flow.async_step_okin_family({"choice": "furnimove"})
     assert result["step_id"] == "profile_questions"
-    codes = result["data_schema"].schema[const.CONF_PROTOCOL_VARIANT].container
-    # FurniMove's DOT handsets belong to the app answer, not this one.
-    assert OKIN_DOT_FURNIMOVE_VARIANTS.isdisjoint(codes)
+    handsets = result["data_schema"].schema[const.CONF_FURNIMOVE_REMOTE].config["options"]
+    # The searchable picker lists labels, each starting with its handset ID.
+    assert {"90167", "91983", "93558", "97450", "97544", "98035"} <= {
+        option["value"].partition(":")[0] for option in handsets
+    }
     with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
-        await flow.async_step_profile_questions(
-            {const.CONF_PROTOCOL_VARIANT: "97450", const.CONF_MOTOR_COUNT: "2"}
-        )
+        await flow.async_step_profile_questions({const.CONF_FURNIMOVE_REMOTE: "98035"})
     saved = finish.call_args.args[0]
-    assert saved[const.CONF_BED_TYPE] == const.BED_TYPE_OKIN_DOT
-    assert saved[const.CONF_PROTOCOL_VARIANT] == "97450"
-    assert saved[const.CONF_MOTOR_COUNT] == 2
-    assert (saved[const.CONF_MOTOR_PULSE_COUNT], saved[const.CONF_MOTOR_PULSE_DELAY_MS]) == (
-        const.get_motor_pulse_defaults(const.BED_TYPE_OKIN_DOT, "97450")
-    )
-    assert saved[const.CONF_MOTOR_PULSE_USER_SET] is False
+    assert saved[const.CONF_BED_TYPE] == const.BED_TYPE_FURNIMOVE
+    assert saved[const.CONF_FURNIMOVE_REMOTE] == "98035"
+    assert (saved[const.CONF_MOTOR_COUNT], saved[const.CONF_HAS_MASSAGE]) == (2, False)
 
 
 async def test_choosing_the_staircase_confirms_it(hass):
@@ -271,11 +268,11 @@ async def test_change_is_refused_when_the_link_lacks_the_routes_endpoint(
     before = dict(entry.data)
     manager = hass.config_entries.flow
     with ExitStack() as stack:
-        bluetooth_patches(stack, okin_client(OKIN))
+        bluetooth_patches(stack, okin_client())
         result = await reconfigure(hass, entry)
-        result = await manager.async_configure(result["flow_id"], {"choice": "okin_dot"})
+        result = await manager.async_configure(result["flow_id"], {"choice": "furnimove"})
         result = await manager.async_configure(
-            result["flow_id"], {const.CONF_PROTOCOL_VARIANT: "auto", const.CONF_MOTOR_COUNT: 2}
+            result["flow_id"], {const.CONF_FURNIMOVE_REMOTE: "97450"}
         )
         result = await finish_check(hass, result)
         assert result["step_id"] == "migration_check_failed"
@@ -325,7 +322,7 @@ async def test_okin_entry_changes_to_a_review_app_like_configure_did(
 
 async def test_keep_in_a_guided_change_leaves_the_entry_unchanged(hass, enable_custom_integrations):
     entry = entry_for(
-        hass, {const.CONF_BED_TYPE: const.BED_TYPE_OKIN_DOT, const.CONF_MOTOR_COUNT: 2}
+        hass, {const.CONF_BED_TYPE: const.BED_TYPE_OKIN_UUID, const.CONF_MOTOR_COUNT: 2}
     )
     before = dict(entry.data)
     result = await reconfigure(hass, entry)
@@ -355,7 +352,6 @@ async def test_configure_saves_settings_but_never_the_handset_code(hass):
         # An Okin UUID entry also drives a DOT box.
         (const.BED_TYPE_OKIN_UUID, (DOT,), True),
         (const.BED_TYPE_FURNIMOVE, (DOT,), True),
-        (const.BED_TYPE_OKIN_DOT, (OKIN,), False),
         (const.BED_TYPE_OKIN_RF_ECO_BT, (DOT,), False),
         (const.BED_TYPE_FURNIMOVE, (), False),
     ],
@@ -389,7 +385,7 @@ async def test_discovered_cst_bed_is_asked_with_its_apps_first(
     offered = choices(result)
     cst_apps = [f"okin_cst:{v}" for v in const.OKIN_CST_VARIANTS if v != const.VARIANT_AUTO]
     apps = ["serenity", "tranquil", "restful", "customatic_zseries:z230", "customatic_zseries:z280"]
-    routes = ["furnimove", "okin_uuid", "okin_dot", "okin_rf_eco_bt", const.BED_TYPE_OKIN_REMOTE_BTS]
+    routes = ["furnimove", "okin_uuid", "okin_rf_eco_bt", const.BED_TYPE_OKIN_REMOTE_BTS]
     # A discovered bed's question also searches every other app.
     assert offered == [*cst_apps, *apps, *routes, "another", "keep"]
     manager.async_abort(result["flow_id"])
@@ -451,14 +447,17 @@ async def test_a_cst_entry_changes_to_an_okin_route_after_checking_its_endpoint(
         offered = choices(result)
         # Its own products come first, and Keep leaves it as it is.
         assert offered[0].startswith("okin_cst:") and offered[-1] == "keep"
-        assert {"okin_uuid", "okin_dot", "okin_rf_eco_bt"} <= set(offered)
-        result = await manager.async_configure(result["flow_id"], {"choice": "okin_dot"})
+        assert {"furnimove", "okin_uuid", "okin_rf_eco_bt"} <= set(offered)
+        result = await manager.async_configure(result["flow_id"], {"choice": "furnimove"})
         assert result["step_id"] == "profile_questions"
-        result = await manager.async_configure(result["flow_id"], result["data_schema"]({}))
+        result = await manager.async_configure(
+            result["flow_id"], {const.CONF_FURNIMOVE_REMOTE: "97450"}
+        )
         result = await finish_check(hass, result)
         assert result["step_id"] == "migration_confirm"
         result = await manager.async_configure(result["flow_id"], {"action": "apply"})
     assert result["reason"] == "migration_applied"
-    assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_OKIN_DOT
+    assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_FURNIMOVE
+    assert entry.data[const.CONF_FURNIMOVE_REMOTE] == "97450"
     assert entry.data[const.CONF_PROFILE_ID] == resolve_profile_id(entry.data)
 

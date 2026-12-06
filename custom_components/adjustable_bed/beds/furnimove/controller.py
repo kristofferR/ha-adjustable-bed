@@ -35,7 +35,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
-from .profiles import FurniMoveAction, FurniMoveProfile, get_furnimove_profile
+from .profiles import DOT_HANDSETS, FurniMoveAction, FurniMoveProfile, get_furnimove_profile
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -1040,6 +1040,11 @@ class FurniMoveController(BedController):
     @property
     def supports_light_state_feedback(self) -> bool:
         return self.supports_lights
+
+    @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        # Okin DOT entries had the handset's UBL toggle button; it stays for them.
+        return self.supports_lights and self.profile.handset_id in DOT_HANDSETS
 
     async def lights_toggle(self) -> None:
         await self._hold([self._require("UBL")])

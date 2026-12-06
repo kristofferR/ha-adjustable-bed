@@ -48,7 +48,6 @@ PROFILES: dict[str, profiles.OkinNFrameProfile] = {
         profiles.RF_ECO_BT,
         *profiles.CUSTOMATIC_PROFILES.values(),
         *profiles.LEGGETT_PROFILES.values(),
-        profiles.OKIN_DOT,
         *profiles.SIMMONS_PROFILES.values(),
         profiles.DOUBLESLEEP,
         profiles.SLEEPYS_BOX25_LEGACY,
@@ -66,7 +65,6 @@ LEGACY = {
     "okimat",
     "dewertokin",
     "okin_rf_eco_bt",
-    "okin_dot",
     "sleepys_box25",
     "okin_64bit_nordic",
     "okin_64bit_custom",
@@ -74,16 +72,12 @@ LEGACY = {
 }
 
 
-def _remote_words(*, dot: bool = False) -> set[int]:
-    """Every key word an Okimat (or only the DOT) handset table can send."""
+def _remote_words() -> set[int]:
+    """Every key word an Okimat handset table can send."""
     words: set[int] = set()
     for remote in OKIN_UUID_REMOTES.values():
-        if dot and not remote.dot:
-            continue
         for item in fields(remote):
             value = getattr(remote, item.name)
-            if item.name == "quiet_sleep" and remote.anti_snore is not None:
-                continue  # only the anti-snore fallback sends it
             if isinstance(value, OkinUuidComplexCommand):
                 value = value.data
             if isinstance(value, dict):
@@ -99,7 +93,7 @@ def _census(profile: profiles.OkinNFrameProfile) -> set[str]:
     Held motors and Customatic memory chords send the sum of their keys; those
     composite words are the same frame of a different word and are not listed.
     """
-    words = set(profile.keys.values()) or _remote_words(dot=profile.key == "okin_dot")
+    words = set(profile.keys.values()) or _remote_words()
     if profile.hold.releases or profile.recall and profile.recall.releases:
         words.add(0)
     if profile.width == 5:

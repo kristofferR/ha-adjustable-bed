@@ -168,7 +168,6 @@ from .const import (
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CB35,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_MOTIONBED,
@@ -299,7 +298,6 @@ _OKIN_ROUTE_ENDPOINTS: Final[dict[str, frozenset[str]]] = {
         frozenset({OKIMAT_WRITE_CHAR_UUID.lower(), NORDIC_UART_WRITE_CHAR_UUID.lower()}),
     ),
     BED_TYPE_OKIN_RF_ECO_BT: frozenset({OKIMAT_WRITE_CHAR_UUID.lower()}),
-    BED_TYPE_OKIN_DOT: frozenset({NORDIC_UART_WRITE_CHAR_UUID.lower()}),
 }
 
 
@@ -710,7 +708,6 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_OKIN_64BIT: _BuilderSpec("okin_64bit"),
     "smartbed": _BuilderSpec("smartbed.controller"),
     BED_TYPE_OKIN_CST: _BuilderSpec("okin_cst"),
-    BED_TYPE_OKIN_DOT: _BuilderSpec("okin_dot"),
     BED_TYPE_OKIN_HANDLE: _BuilderSpec("okin_handle"),
     BED_TYPE_OKIN_UUID: _BuilderSpec("okin_uuid.controller"),
     BED_TYPE_REMACRO: _BuilderSpec("remacro.controller"),

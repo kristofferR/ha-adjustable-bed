@@ -595,7 +595,7 @@ and Reconfigure's bed-type list keeps them by name.
 | [Okin CST](beds/okin-nframe.md#okin-cst) | The Rize and Support products, asked by app name in the Okin question |
 | [Sleepy's BOX25](beds/sleepys.md#box25-protocol-nordic-uart) | Automatic, StarCode or Legacy CB25, under **Advanced** after the Sleepy's question |
 | [Rondure](beds/keeson.md#side-selection-split-king) | Both, Side A, Side B |
-| [Okin DOT](beds/okin-nframe.md#okin-dot) / [Okin 64-bit](beds/okin-nframe.md#okin-64-bit) | The handset or connection type |
+| [Okin 64-bit](beds/okin-nframe.md#okin-64-bit) | The connection type |
 
 ### Keeson Models
 

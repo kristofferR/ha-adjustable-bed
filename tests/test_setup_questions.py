@@ -108,11 +108,16 @@ def test_a_generic_field_the_profile_asks_is_hidden_from_generic_forms():
     )
 
 
-def test_a_saved_route_new_setups_do_not_offer_stays_selectable():
-    code = SETUP_PROFILES[const.BED_TYPE_OKIN_DOT].questions[0]
-    saved = {const.CONF_BED_TYPE: const.BED_TYPE_OKIN_DOT, const.CONF_PROTOCOL_VARIANT: "90167"}
-    assert "90167" in (code.options(saved) or {})
-    assert "90167" not in (code.options({const.CONF_BED_TYPE: const.BED_TYPE_OKIN_DOT}) or {})
+def test_a_saved_route_new_setups_do_not_offer_stays_selectable(monkeypatch):
+    from custom_components.adjustable_bed import config_flow
+
+    # A remote code an app now owns is no longer offered to new setups.
+    owned = {(const.BED_TYPE_OKIN_UUID, "82417"): "An app"}
+    monkeypatch.setattr(config_flow, "APP_VARIANT_CHOICES", {**config_flow.APP_VARIANT_CHOICES, **owned})
+    code = SETUP_PROFILES[const.BED_TYPE_OKIN_UUID].questions[0]
+    saved = {const.CONF_BED_TYPE: const.BED_TYPE_OKIN_UUID, const.CONF_PROTOCOL_VARIANT: "82417"}
+    assert "82417" in (code.options(saved) or {})
+    assert "82417" not in (code.options({const.CONF_BED_TYPE: const.BED_TYPE_OKIN_UUID}) or {})
 
 
 async def test_whole_number_answers_are_coerced_from_select_text(hass):

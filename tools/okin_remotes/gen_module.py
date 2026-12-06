@@ -2,8 +2,7 @@
 
 Outputs (single source for all so labels always agree):
 - remotes.py             -> copy to custom_components/adjustable_bed/beds/okin_uuid/
-- gen_okimat_variants.py  -> OKIMAT_VARIANTS + OKIN_DOT_VARIANTS bodies to
-                             sync into const.py
+- gen_okimat_variants.py  -> OKIMAT_VARIANTS body to sync into const.py
 
 Codes present in the pinned FurniMove production catalog
 (``custom_components/adjustable_bed/beds/furnimove/profiles.py``) keep their labels
@@ -47,22 +46,16 @@ def model_of(desc):
 
 
 def features_of(r):
-    if r.get("protocol") == "dot":
-        # DOT motor channels are section-mapped by build_master; "sections"
-        # records the handset layout for the label.
-        motors = [r.get("sections", "Back/Legs")]
-    else:
-        motors = []
-        if "tilt_up" in r:
-            motors.append("Head")
-        if "back_up" in r:
-            motors.append("Back")
-        if "legs_up" in r:
-            motors.append("Legs")
-        if "feet_up" in r:
-            motors.append("Feet")
-        motors = ["/".join(motors)]
-    parts = motors
+    motors = []
+    if "tilt_up" in r:
+        motors.append("Head")
+    if "back_up" in r:
+        motors.append("Back")
+    if "legs_up" in r:
+        motors.append("Legs")
+    if "feet_up" in r:
+        motors.append("Feet")
+    parts = ["/".join(motors)]
     nmem = len(r.get("memory", {}))
     if nmem:
         parts.append(f"{nmem} Mem")
@@ -104,8 +97,6 @@ FIELD_ORDER = [
 def kwargs_of(c):
     r = master[c]
     kv = [f'"name": "{model_of(r.get("desc", ""))}"']
-    if r.get("protocol") == "dot":
-        kv.append('"dot": True')
     for fld, src in FIELD_ORDER:
         if src in r and r[src]:
             kv.append(f'"{fld}": {hex(h(r[src]))}')
@@ -132,8 +123,8 @@ def kwargs_of(c):
 
 
 codes = sorted(master, key=int)
+# DOT handsets run on the FurniMove app profile, never on this table.
 std_codes = [c for c in codes if master[c].get("protocol") != "dot"]
-dot_codes = [c for c in codes if master[c].get("protocol") == "dot"]
 
 hdr = '''"""Generated Okin UUID remote-code table (DO NOT EDIT BY HAND).
 
@@ -156,14 +147,8 @@ hold timing for that handset. UBL/light commands are always single keycodes:
 FurniMove repeats them only for as long as the user keeps touching the button
 and does not consult the backend UBL duration/frequency metadata.
 
-Entries with ``"dot": True`` are "DOT PROTOCOL" handsets (RF1058/RF34/RF6707).
-Their boxes expose Nordic UART instead of the Okin 62741523 service and take
-CB24-style 7-byte frames ``[0x05, 0x02, <4-byte big-endian>, 0x00]`` — they are
-driven by ``OkinDotController`` and listed in ``const.OKIN_DOT_VARIANTS``, not
-in the Okimat dropdown. Their motor keycodes are renumbered per handset
-(whichever channels exist start at 0x1/0x2) but keep their section meaning —
-the table maps them to the standard section fields (RF1058 = head+feet,
-RF6707 = head+back).
+"DOT PROTOCOL" handsets (RF1058/RF34/RF6707) are left out: their receivers run
+on the FurniMove app profile.
 
 ``source`` comment legend:
   backend         -> authoritative keycodes from the live handset backend
@@ -179,30 +164,20 @@ from __future__ import annotations
 # Default remote when variant is auto/unknown (most common basic RF-TOPLINE).
 DEFAULT_OKIN_UUID_REMOTE = "82417"
 
-# Default DOT remote (plain RF34 layout; flat/light keycodes are identical
-# across all DOT codes, only motor sections and memory/massage extras differ).
-DEFAULT_OKIN_DOT_REMOTE = "97450"
-
 '''
 
 hdr = hdr.replace("@MASTER_SHA256@", hashlib.sha256(MASTER_BYTES).hexdigest())
 lines = [hdr.rstrip("\n") + "\n"]
 lines.append("# code -> OkinUuidRemoteConfig kwargs (FurniMove catalog codes excluded)")
 lines.append("OKIN_UUID_REMOTE_DATA: dict[str, dict] = {")
-for c in (c for c in codes if c not in FURNIMOVE_CODES):
+for c in (c for c in std_codes if c not in FURNIMOVE_CODES):
     lines.append(f'    "{c}": {{{kwargs_of(c)}}},  # {master[c].get("source", "")}')
 lines.append("}")
 open("remotes.py", "w").write("\n".join(lines) + "\n")
 
-# ---- const.py OKIMAT_VARIANTS + OKIN_DOT_VARIANTS bodies ----
+# ---- const.py OKIMAT_VARIANTS body ----
 out = ["OKIMAT_VARIANTS: Final = {", '    VARIANT_AUTO: AUTOMATIC_LABEL,']
 for c in std_codes:
-    out.append(f'    "{c}": "{label_of(c)}",')
-out.append("}")
-out.append("")
-out.append("OKIN_DOT_VARIANTS: Final = {")
-out.append('    VARIANT_AUTO: AUTOMATIC_LABEL,')
-for c in dot_codes:
     out.append(f'    "{c}": "{label_of(c)}",')
 out.append("}")
 open("gen_okimat_variants.py", "w").write("\n".join(out) + "\n")

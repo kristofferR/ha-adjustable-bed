@@ -153,9 +153,9 @@ from .const import (
 from .controller_factory import create_controller
 from .detection import (
     refine_dewertokin_star_protocol_from_name,
+    refine_dot_receiver_from_gatt,
     refine_malouf_protocol_from_gatt,
     refine_nordic_uart_protocol_from_device_info,
-    refine_okin_dot_protocol_from_gatt,
     refine_okin_shared_uuid_protocol_from_gatt,
     refine_qrrm_protocol_from_device_info,
 )
@@ -2336,7 +2336,7 @@ class CoordinatorConnectionMixin:
                     observed_device_name,
                     ble_model,
                 )
-                corrected_bed_type = refine_okin_dot_protocol_from_gatt(
+                corrected_bed_type = refine_dot_receiver_from_gatt(
                     corrected_bed_type,
                     self._client.services,
                 )

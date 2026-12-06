@@ -166,7 +166,6 @@ from .const import (
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
@@ -4575,19 +4574,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     ),
     # The remote code picks the buttons and presets; the motor count sizes them.
     # The Okin row's form is drawn for FurniMove, whose handset table sets
-    # massage and angle sensing, so a remote route asks them here.
-    **{
-        bed_type: _asking(
-            bed_type,
-            questions=(
-                Question(CONF_PROTOCOL_VARIANT, _routes(bed_type), "auto"),
-                Question(CONF_MOTOR_COUNT, _motor_counts(bed_type), 2),
-                Question(CONF_HAS_MASSAGE, default=False),
-                *_angle_sensing(bed_type),
-            ),
-        )
-        for bed_type in (BED_TYPE_OKIN_UUID, BED_TYPE_OKIN_DOT)
-    },
+    # massage and angle sensing, so the remote route asks them here.
+    BED_TYPE_OKIN_UUID: _asking(
+        BED_TYPE_OKIN_UUID,
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_OKIN_UUID), "auto"),
+            Question(CONF_MOTOR_COUNT, _motor_counts(BED_TYPE_OKIN_UUID), 2),
+            Question(CONF_HAS_MASSAGE, default=False),
+            *_angle_sensing(BED_TYPE_OKIN_UUID),
+        ),
+    ),
     f"{BED_TYPE_KEESON}:{KEESON_VARIANT_COMFORTFURNITURE}": _asking(
         f"{BED_TYPE_KEESON}:{KEESON_VARIANT_COMFORTFURNITURE}",
         owns={CONF_MOTOR_COUNT: 4, CONF_HAS_MASSAGE: True,
