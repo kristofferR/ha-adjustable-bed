@@ -78,11 +78,7 @@ class Softide335Controller(BedController):
         self._model = model
         self._yoga = model in app.YOGA_MODELS or model == app.UNLISTED_MODEL and yoga_unlisted
         self._layout = app.layout_for_model(model)
-        self._moves = (
-            {**app.MOVEMENT, **app.WAIST_MOVEMENT}
-            if self._layout in app.WAIST_LAYOUTS
-            else app.MOVEMENT
-        )
+        self._moves = app.movement_for_layout(self._layout)
         self._link: transport.Link | None = None
         self._frequency_restore_pending = False
         self._music_massage_active = False
@@ -113,48 +109,30 @@ class Softide335Controller(BedController):
         return True
 
     @property
-    def supports_motor_control(self) -> bool:
-        return self._model not in app.PRESET_ONLY_MODELS
-
-    @property
     def held_control_options(self) -> tuple[str, ...]:
-        return tuple(self._moves) if self.supports_motor_control else ()
+        return tuple(self._moves)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        if not self.supports_motor_control:
-            return ()
-        specs = tuple(
-            replace(
-                spec,
-                hold=ControllerMotorHoldSpec(
-                    f"{spec.key}_up",
-                    f"{spec.key}_down",
-                    stop_scope="side",
-                    press_hold_ms=None,
-                ),
+        standard = {spec.key: spec for spec in super().motor_control_specs}
+
+        def spec(motor: str) -> MotorControlSpec:
+            hold = ControllerMotorHoldSpec(
+                f"{motor}_up", f"{motor}_down", stop_scope="side", press_hold_ms=None
             )
-            for spec in super().motor_control_specs
-            if spec.key in ("back", "legs")
-        )
-        if self._layout not in app.WAIST_LAYOUTS:
-            return specs
-        return (
-            *specs,
-            MotorControlSpec(
-                "lumbar",
-                "lumbar",
-                partial(_tap, "lumbar_up"),
-                partial(_tap, "lumbar_down"),
+            if motor in ("back", "legs"):
+                return replace(standard[motor], hold=hold)
+            return MotorControlSpec(
+                motor,
+                app.MOTOR_TRANSLATION_KEYS.get(motor, motor),
+                partial(_tap, f"{motor}_up"),
+                partial(_tap, f"{motor}_down"),
                 lambda controller: controller.stop_all(),
-                hold=ControllerMotorHoldSpec(
-                    "lumbar_up",
-                    "lumbar_down",
-                    stop_scope="side",
-                    press_hold_ms=None,
-                ),
-            ),
-        )
+                hold=hold,
+            )
+
+        motors = dict.fromkeys(control.rpartition("_")[0] for control in self._moves)
+        return tuple(map(spec, motors))
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self._link = None
