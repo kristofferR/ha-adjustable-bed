@@ -347,7 +347,7 @@ async def test_settings_and_mattress_read_modify_readback_preserve_other_fields(
     assert bed.mattress.ventilation and not bed.mattress.fukatto
     bed.writes.clear()
     await ctrl.press("mattress_template_1")
-    assert bed.mattress.zones == (5, 5, 5, 1, 1, 1) and not bed.mattress.ventilation
+    assert bed.mattress.zones == (7, 7, 5, 7, 3, 3) and not bed.mattress.ventilation
     assert codec.arrow(0) not in bed.writes
 
 
@@ -447,7 +447,7 @@ async def test_model_zero_uses_generic_position_and_live_height_gate(bed, height
     assert all(spec.hold is None for spec in presets)
     ctrl._hold_movement = AsyncMock()
     await presets[0].press_fn(ctrl)
-    ctrl._hold_movement.assert_awaited_once_with("template_1", HOLD_CEILING_MS, (70, 5, 30, 255))
+    ctrl._hold_movement.assert_awaited_once_with("template_1", HOLD_CEILING_MS, (10, 0, 255, 255))
 
 
 async def test_model_zero_preset_runs_past_one_second_and_releases_at_target(bed, monkeypatch):
@@ -459,12 +459,13 @@ async def test_model_zero_preset_runs_past_one_second_and_releases_at_target(bed
     clock = FakeClock()
     ctrl._last_change = clock.now
     writes = []
-    target = codec.preset(70, 5, 30, 255)
+    target = codec.preset(10, 0, 255, 255)
 
     async def write(char, raw, **kwargs):
         writes.append((clock.now, raw))
         if raw == target and clock.now >= 1.2:
-            bed.position = replace(bed.position, posture=(70, 5, 40, 0))
+            # One unit short on both axes is within the app's reach margin.
+            bed.position = replace(bed.position, posture=(11, 1, 40, 0))
         await bed.write(char, raw, **kwargs)
 
     bed.client.write_gatt_char.side_effect = write
@@ -522,7 +523,8 @@ def test_excluded_device_named_active_is_not_detected_as_active_sleep():
 
 
 @pytest.mark.parametrize(("model", "slot", "expected_saved", "expected_reset"), [
-    (3, 1, (10, 5, 40, 255), (70, 5, 30, 255)),
+    (1, 1, (10, 5, 255, 255), (10, 0, 255, 255)),
+    (3, 1, (10, 5, 40, 4), (10, 0, 254, 0)),
     (5, 10, (10, 5, 255, 4), (0, 0, 255, 3)),
 ])
 async def test_local_template_save_preserves_unused_axes_and_reset_stays_local(
@@ -533,7 +535,7 @@ async def test_local_template_save_preserves_unused_axes_and_reset_stays_local(
     ctrl = await bed.connect()
     await ctrl.press(f"save_bed_{slot}")
     assert bed.writes == [bytes.fromhex("b2 00 b2")]
-    assert ctrl._bed_templates[slot - 1] == expected_saved
+    assert ctrl._bed_template(slot - 1) == expected_saved
     restored = ActiveSleepController(bed.coordinator)
     restored.restore_persisted_app_state(ctrl.persisted_app_state)
     assert restored.persisted_app_state == ctrl.persisted_app_state
@@ -541,14 +543,103 @@ async def test_local_template_save_preserves_unused_axes_and_reset_stays_local(
     bed.writes.clear()
     await ctrl.press(f"reset_bed_{slot}")
     assert not bed.writes
-    assert ctrl._bed_templates[slot - 1] == expected_reset
+    assert ctrl._bed_template(slot - 1) == expected_reset
     restored.restore_persisted_app_state(ctrl.persisted_app_state)
     assert restored.persisted_app_state == ctrl.persisted_app_state
 
 
+@pytest.mark.parametrize(("model", "count", "first"), [
+    (1, 9, "b4 05 16 0a 00 ff ff ad"),
+    (3, 9, "b4 05 16 0a 00 28 00 85"),
+    (5, 10, "b4 05 16 0a 00 ff 00 52"),
+])
+async def test_bed_templates_are_the_server_defaults_for_the_reported_model(
+    bed, monkeypatch, model, count, first,
+):
+    from scripts.wire_snapshot import FakeClock, virtual_time
+
+    bed.model = model
+    ctrl = await bed.connect()
+    templates = [n for n in ctrl.held_control_options if n.startswith("template_")]
+    assert templates == [f"template_{i}" for i in range(1, count + 1)]
+    # Virtual time: a real 2 ms hold can end before its first frame on a busy runner.
+    ctrl.profile = replace(ctrl.profile, interval_ms=1)
+    clock = FakeClock()
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.active_sleep.controller.monotonic", clock.time
+    )
+    with virtual_time(clock):
+        await ctrl.hold_control("template_1", 2)
+    assert bed.writes[0].hex(" ") == first
+    assert bed.writes[-1] == codec.arrow(0)
+
+
+async def test_current_height_template_sends_the_latest_reported_height(bed, monkeypatch):
+    from scripts.wire_snapshot import FakeClock, virtual_time
+
+    ctrl = await bed.connect()  # INTIME_COMFORT, standing at 40 cm
+    ctrl.profile = replace(ctrl.profile, interval_ms=1)
+    clock = FakeClock()
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.active_sleep.controller.monotonic", clock.time
+    )
+
+    async def write(char, raw, **kwargs):
+        if raw[:3] == bytes.fromhex("b4 05 16"):
+            bed.position = replace(bed.position, posture=(10, 5, 41, 0))
+        await bed.write(char, raw, **kwargs)
+
+    bed.client.write_gatt_char.side_effect = write
+    with virtual_time(clock):
+        await ctrl.hold_control("template_1", 5)
+    targets = [w for w in bed.writes if w[:3] == bytes.fromhex("b4 05 16")]
+    assert targets[0] == codec.preset(10, 0, 40, 0)
+    assert codec.preset(10, 0, 41, 0) in targets
+    assert {w[5] for w in targets} == {40, 41}
+    assert bed.writes[-1] == codec.arrow(0)
+
+
+async def test_one_unit_lowering_target_still_warns_before_moving(bed):
+    bed.position = replace(bed.position, posture=(10, 5, 28, 0))
+    ctrl = await bed.connect()  # INTIME_COMFORT, at its 28 cm threshold
+    ctrl.restore_persisted_app_state({"saved_bed_templates": [[10, 5, 27, 0], *[None] * 9]})
+    with raises_key("active_sleep_height_clearance", ServiceValidationError):
+        await ctrl.hold_control("template_1", 1)
+    assert not bed.writes
+
+
+async def test_stored_templates_from_earlier_releases_keep_only_saved_rows(bed):
+    bed.model = 1
+    ctrl = await bed.connect()
+    legacy_beds = [
+        [70, 5, 30, 255], [6, 6, 30, 255], [8, 8, 30, 255], [10, 10, 30, 255],
+        [12, 12, 30, 255], [14, 14, 30, 255], [21, 9, 30, 255], [22, 12, 30, 255],
+        [20, 5, 30, 255], [0, 0, 255, 3],
+    ]
+    legacy_beds[1] = [40, 8, 255, 255]
+    legacy_mattresses = [
+        [5, 5, 5, 1, 1, 1], [2, 4, 3, 2, 1, 6], [9, 9, 9, 9, 9, 9],
+        [4, 2, 1, 2, 1, 1], [5, 1, 5, 1, 1, 4],
+    ]
+    ctrl.restore_persisted_app_state(
+        {"bed_templates": legacy_beds, "mattress_templates": legacy_mattresses}
+    )
+    assert ctrl._bed_template(0) == (10, 0, 255, 255)
+    assert ctrl._bed_template(1) == (40, 8, 255, 255)
+    assert ctrl.persisted_app_state == {
+        "saved_bed_templates": [None, [40, 8, 255, 255], *[None] * 8],
+        "saved_mattress_templates": [None, None, [9, 9, 9, 9, 9, 9], None, None],
+    }
+    await ctrl.press("mattress_template_1")
+    assert bed.writes[1] == codec.mattress(7, 7, 5, 7, 3, 3, mode=3, sound=1)
+    bed.writes.clear()
+    await ctrl.press("mattress_template_3")
+    assert bed.writes[1] == codec.mattress(9, 9, 9, 9, 9, 9, mode=1, sound=1)
+
+
 @pytest.mark.parametrize(("slot", "mode", "expected", "fallback"), [
-    (4, 11, "c2 04 21 43 65 9b 5a", "c2 04 24 21 11 9b 49"),
-    (5, 12, "c2 04 21 43 65 9c 5d", "c2 04 15 15 41 9c 1b"),
+    (4, 11, "c2 04 21 43 65 9b 5a", "c2 04 11 11 11 9b 4c"),
+    (5, 12, "c2 04 21 43 65 9c 5d", "c2 04 aa aa aa 9c f0"),
 ])
 async def test_mattress_recall_uses_live_user_template_without_persisting_it(
     bed, slot, mode, expected, fallback,
@@ -570,8 +661,8 @@ async def test_mattress_recall_uses_live_user_template_without_persisting_it(
 
 
 @pytest.mark.parametrize(("slot", "mode", "recalled_default", "recalled_live"), [
-    (4, 11, "c2 04 24 21 11 8b 59", "c2 04 21 43 65 8b 4a"),
-    (5, 12, "c2 04 15 15 41 8c 0b", "c2 04 21 43 65 8c 4d"),
+    (4, 11, "c2 04 11 11 11 8b 5c", "c2 04 21 43 65 8b 4a"),
+    (5, 12, "c2 04 aa aa aa 8c e0", "c2 04 21 43 65 8c 4d"),
 ])
 async def test_reset_mattress_template_survives_old_reports_until_confirmed_recall(
     bed, slot, mode, recalled_default, recalled_live,

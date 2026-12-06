@@ -35,6 +35,8 @@ MODELS: Final = {
 }
 ZONES: Final = ("head", "shoulder", "hip", "thigh", "calf", "feet")
 MANUAL_MATTRESS_MODE: Final = 15
+# A preset height of 254 is sent as the bed's current height, as the app does.
+CURRENT_HEIGHT: Final = 254
 type Posture = tuple[int, int, int, int]
 
 
@@ -51,7 +53,8 @@ def preset(head: int, leg: int, height: int, tilt: int, current_height: int = 0)
     return frame(
         0xB4,
         bytes(
-            v & 255 for v in (0x16, head, leg, current_height if height == 254 else height, tilt)
+            v & 255
+            for v in (0x16, head, leg, current_height if height == CURRENT_HEIGHT else height, tilt)
         ),
     )
 

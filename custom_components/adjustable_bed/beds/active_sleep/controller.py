@@ -73,6 +73,16 @@ LOCK_KEYS: Final = {
 ZONE_KEYS: Final = {
     zone: StateKey[int | None](f"active_sleep_pressure_{zone}") for zone in codec.ZONES
 }
+BED_TEMPLATE_SLOTS: Final = max(map(len, BED_TEMPLATES.values()))
+# Earlier releases stored every template, starting from the app's offline fallback
+# (DeviceTemplate*Model.getOriginalValues). A stored row equal to it is a default.
+_OFFLINE_BED_TEMPLATES: Final[tuple[codec.Posture, ...]] = (
+    (70, 5, 30, 255), (6, 6, 30, 255), (8, 8, 30, 255), (10, 10, 30, 255), (12, 12, 30, 255),
+    (14, 14, 30, 255), (21, 9, 30, 255), (22, 12, 30, 255), (20, 5, 30, 255), (0, 0, 255, 3),
+)
+_OFFLINE_MATTRESS_ZONES: Final = (
+    (5, 5, 5, 1, 1, 1), (2, 4, 3, 2, 1, 6), (3, 3, 4, 1, 3, 1), (4, 2, 1, 2, 1, 1), (5, 1, 5, 1, 1, 4),
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,8 +109,9 @@ class ActiveSleepController(ProfileExecution, BedController):
         snapshot: Mapping[str, object] | None = None,
     ) -> None:
         super().__init__(coordinator)
-        self._bed_templates = list(BED_TEMPLATES)
-        self._mattress_templates: list[tuple[tuple[int, ...], int]] = list(MATTRESS_TEMPLATES)
+        # Templates the user saved; None follows the model's server default.
+        self._saved_bed: list[codec.Posture | None] = [None] * BED_TEMPLATE_SLOTS
+        self._saved_mattress: list[tuple[int, ...] | None] = [None] * len(MATTRESS_TEMPLATES)
         self._observed_mattress_templates: dict[int, tuple[int, ...]] = {}
         self._pending_mattress_resets: set[int] = set()
         self._token = token
@@ -138,31 +149,39 @@ class ActiveSleepController(ProfileExecution, BedController):
     @property
     def persisted_app_state(self) -> dict[str, object]:
         state: dict[str, object] = {
-            "bed_templates": [list(p) for p in self._bed_templates],
-            "mattress_templates": [list(zones) for zones, _ in self._mattress_templates],
+            "saved_bed_templates": [None if p is None else list(p) for p in self._saved_bed],
+            "saved_mattress_templates": [
+                None if zones is None else list(zones) for zones in self._saved_mattress
+            ],
         }
         if self._pending_mattress_resets:
             state["pending_mattress_resets"] = sorted(self._pending_mattress_resets)
         return state
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
-        beds, mattresses = state.get("bed_templates"), state.get("mattress_templates")
-        if isinstance(beds, list) and len(beds) == 10:
+        self._saved_bed = [None] * BED_TEMPLATE_SLOTS
+        self._saved_mattress = [None] * len(MATTRESS_TEMPLATES)
+        legacy = "saved_bed_templates" not in state
+        beds = state.get("bed_templates" if legacy else "saved_bed_templates")
+        mattresses = state.get("mattress_templates" if legacy else "saved_mattress_templates")
+        if isinstance(beds, list) and len(beds) == BED_TEMPLATE_SLOTS:
             for i, row in enumerate(beds):
                 if (
                     isinstance(row, list)
                     and len(row) == 4
                     and all(type(v) is int and -128 <= v <= 255 for v in row)
+                    and not (legacy and tuple(row) == _OFFLINE_BED_TEMPLATES[i])
                 ):
-                    self._bed_templates[i] = (row[0], row[1], row[2], row[3])
-        if isinstance(mattresses, list) and len(mattresses) == 5:
+                    self._saved_bed[i] = (row[0], row[1], row[2], row[3])
+        if isinstance(mattresses, list) and len(mattresses) == len(MATTRESS_TEMPLATES):
             for i, row in enumerate(mattresses):
                 if (
                     isinstance(row, list)
                     and len(row) == 6
                     and all(type(v) is int and 0 <= v <= 15 for v in row)
+                    and not (legacy and tuple(row) == _OFFLINE_MATTRESS_ZONES[i])
                 ):
-                    self._mattress_templates[i] = (tuple(row), MATTRESS_TEMPLATES[i][1])
+                    self._saved_mattress[i] = tuple(row)
         self._pending_mattress_resets.clear()
         pending = state.get("pending_mattress_resets")
         if isinstance(pending, list):
@@ -235,9 +254,7 @@ class ActiveSleepController(ProfileExecution, BedController):
         if self._axes():
             controls.append("multi_button")
             controls.extend(
-                f"template_{i}"
-                for i in range(1, 11)
-                if i != 10 or (self._spec and self._spec.model == 5)
+                f"template_{i}" for i in range(1, len(self._default_bed_templates()) + 1)
             )
         return tuple(controls)
 
@@ -339,14 +356,15 @@ class ActiveSleepController(ProfileExecution, BedController):
                 )
                 for i in range(1, 6)
             )
-        for kind, count in (("bed", 10), ("mattress", 5)):
+        for kind, count in (
+            ("bed", len(self._default_bed_templates())),
+            ("mattress", len(MATTRESS_TEMPLATES)),
+        ):
             present = (
                 bool(self._axes()) if kind == "bed" else bool(self._spec and self._spec.mattress)
             )
             if present:
                 for slot in range(1, count + 1):
-                    if kind == "bed" and slot == 10 and self._spec and self._spec.model != 5:
-                        continue
                     label = f"Bed position {slot}" if kind == "bed" else f"Mattress firmness {slot}"
                     for operation in ("save", "reset"):
                         name = f"{operation}_{kind}_{slot}"
@@ -841,7 +859,9 @@ class ActiveSleepController(ProfileExecution, BedController):
         if target is not None:
             head, legs, height, tilt = (
                 current if desired == 255 else desired
-                for desired, current in zip(target, self._position.posture, strict=True)
+                for desired, current in zip(
+                    self._resolved(target), self._position.posture, strict=True
+                )
             )
             target = head, legs, height, tilt
         model = self._spec.model
@@ -852,9 +872,8 @@ class ActiveSleepController(ProfileExecution, BedController):
         if first:
             warn = model != 1 and current <= upper
             if target is not None:
-                reached = all(
-                    t == 255 or t == c for t, c in zip(target, self._position.posture, strict=True)
-                )
+                # Exact, unlike completion: a one-unit lowering still warns first.
+                reached = target == self._position.posture
                 warn = warn and not reached and model != 4 and current > self._effective(target)
         else:
             warn = start_high and self._threshold() - 3 <= current <= upper
@@ -874,16 +893,49 @@ class ActiveSleepController(ProfileExecution, BedController):
             self.forward_controller_state_updates(WARNING(True))
             raise invalid("active_sleep_height_clearance")
 
+    def _default_bed_templates(self) -> tuple[codec.Posture, ...]:
+        return BED_TEMPLATES.get(self._spec.model if self._spec else 0, ())
+
+    def _bed_template(self, slot: int) -> codec.Posture:
+        defaults = self._default_bed_templates()
+        if not 0 <= slot < len(defaults):
+            raise invalid("active_sleep_template_unavailable")
+        saved = self._saved_bed[slot]
+        return defaults[slot] if saved is None else saved
+
+    def _mattress_template(self, slot: int) -> tuple[tuple[int, ...], int]:
+        zones, mode = MATTRESS_TEMPLATES[slot]
+        saved = self._saved_mattress[slot]
+        return (zones if saved is None else saved), mode
+
     def _target(self, control: str) -> codec.Posture:
-        target = self._bed_templates[int(control.split("_")[1]) - 1]
+        target = self._bed_template(int(control.split("_")[1]) - 1)
         self._validate_target(target)
         return target
+
+    def _resolved(self, target: codec.Posture) -> codec.Posture:
+        """The target as sent: a current-height template takes the bed's live height."""
+        if target[2] != codec.CURRENT_HEIGHT:
+            return target
+        if self._position is None:
+            raise invalid("active_sleep_position_required")
+        return target[0], target[1], self._position.posture[2], target[3]
+
+    def _reached(self, target: codec.Posture, axes: int = len(codec.AXES)) -> bool:
+        if self._position is None:
+            return False
+        margin = self.profile.reach_margin
+        return all(
+            t == 255 or abs(t - c) < margin
+            for t, c in zip(self._resolved(target)[:axes], self._position.posture[:axes], strict=True)
+        )
 
     def _validate_target(self, target: codec.Posture) -> None:
         if not self._bed_spec or not self._position:
             raise invalid("active_sleep_limits_required")
         for i, (axis, value) in enumerate(zip(codec.AXES, target, strict=True)):
-            if value == 255:
+            # The current height needs no range or lock check: that motor stays put.
+            if value == 255 or (axis == "height" and value == codec.CURRENT_HEIGHT):
                 continue
             low, high = self._bed_spec.bounds[i]
             if (
@@ -935,10 +987,14 @@ class ActiveSleepController(ProfileExecution, BedController):
                         control, first=not written, start_high=start_high, target=target
                     )
 
-        command = codec.preset(*target) if target else codec.arrow(codec.OPERATIONS[control])
+        def command() -> bytes:
+            if target is None:
+                return codec.arrow(codec.OPERATIONS[control])
+            # The app sends the latest height for a current-height template.
+            return codec.preset(*self._resolved(target))
+
         generic_preset = self._is_generic_preset(control)
         reached_axes = 2 if generic_preset else len(codec.AXES)
-        self._expected_button = command[2]
         deadline = monotonic() + duration_ms / 1000
         try:
             if not generic_preset:
@@ -950,20 +1006,11 @@ class ActiveSleepController(ProfileExecution, BedController):
                 await cancellable(asyncio.sleep(delay / 1000), self._coordinator.cancel_command)
             while monotonic() < deadline:
                 guard()
-                await self._exchange(link, command, guard=guard, sent=sent)
+                await self._exchange(link, command(), guard=guard, sent=sent)
                 if self._position and self._position.fail:
                     raise invalid("active_sleep_movement_failed")
                 if monotonic() - self._last_change >= self.profile.no_change_ms / 1000:
-                    if (
-                        target
-                        and self._position
-                        and all(
-                            t == 255 or t == c
-                            for t, c in zip(
-                                target[:reached_axes], self._position.posture[:reached_axes], strict=True
-                            )
-                        )
-                    ):
+                    if target and self._reached(target, reached_axes):
                         await cancellable(
                             asyncio.sleep(self.profile.reached_stop_ms / 1000),
                             self._coordinator.cancel_command,
@@ -1057,36 +1104,34 @@ class ActiveSleepController(ProfileExecution, BedController):
             slot = int(raw_slot) - 1
             link = self._live(auth=True)
             if kind == "bed":
-                if not self._spec or not self._spec.bed or not 0 <= slot < 10:
+                if not self._spec or not self._spec.bed:
                     raise invalid("active_sleep_template_unavailable")
+                _, _, target_height, target_tilt = self._bed_template(slot)
                 if operation == "save":
                     await self._exchange(link, codec.frame(0xB2))
                     if self._position is None or self._position.fail:
                         raise invalid("active_sleep_position_required")
                     head, legs, height, tilt = self._position.posture
-                    _, _, target_height, target_tilt = self._bed_templates[slot]
-                    self._bed_templates[slot] = (
+                    default_tilt = self._default_bed_templates()[slot][3]
+                    self._saved_bed[slot] = (
                         head,
                         legs,
                         height if target_height != 255 else 255,
-                        tilt if target_tilt != 255 or BED_TEMPLATES[slot][3] != 255 else 255,
+                        tilt if target_tilt != 255 or default_tilt != 255 else 255,
                     )
                 else:
-                    self._bed_templates[slot] = BED_TEMPLATES[slot]
+                    self._saved_bed[slot] = None
             else:
-                if not self._spec or not self._spec.mattress or not 0 <= slot < 5:
+                if not self._spec or not self._spec.mattress or not 0 <= slot < len(MATTRESS_TEMPLATES):
                     raise invalid("active_sleep_template_unavailable")
                 if operation == "save":
                     await self._exchange(link, codec.frame(0xC1))
                     if self._mattress is None or self._mattress.fail:
                         raise invalid("active_sleep_mattress_state_required")
-                    self._mattress_templates[slot] = (
-                        self._mattress.zones,
-                        MATTRESS_TEMPLATES[slot][1],
-                    )
+                    self._saved_mattress[slot] = self._mattress.zones
                     self._pending_mattress_resets.discard(slot)
                 else:
-                    self._mattress_templates[slot] = MATTRESS_TEMPLATES[slot]
+                    self._saved_mattress[slot] = None
                     if slot in MATTRESS_TEMPLATE_SLOTS_BY_MODE.values():
                         # The bed still reports its old firmness until the reset is recalled.
                         self._pending_mattress_resets.add(slot)
@@ -1149,7 +1194,7 @@ class ActiveSleepController(ProfileExecution, BedController):
             raise invalid("active_sleep_mattress_busy")
         zones, mode = current.zones, current.mode
         if template_slot is not None:
-            zones, mode = self._mattress_templates[template_slot]
+            zones, mode = self._mattress_template(template_slot)
             zones = self._observed_mattress_templates.get(template_slot, zones)
         if zone is not None:
             values = list(zones)
