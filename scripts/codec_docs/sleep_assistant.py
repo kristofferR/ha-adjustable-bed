@@ -91,6 +91,9 @@ def ergoguest_commands() -> str:
         for name in ergoguest.WORDS
     ]
     rows.append(("Read anti-snore sensitivity", _hex(codec.ANTI_SNORE_QUERY)))
+    identity = ergoguest.identity("KSBT012345678")
+    assert identity is not None
+    rows.append(("Identity, name `KSBT012345678`", _hex(identity)))
     return _block(
         _table(("Action", "Frame"), rows)
     )

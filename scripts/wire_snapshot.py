@@ -2424,7 +2424,8 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "ar_connect":
         return _ar_connect_scenario()
     if bed_type == "ergoguest":
-        return Scenario(id=bed_type, bed_type=bed_type, layout_id="leva:nordic")
+        return Scenario(id=bed_type, bed_type=bed_type, layout_id="leva:nordic",
+                        entry_data={const.CONF_BLE_DEVICE_NAME: "KSBT012345678"})
     if bed_type == "minamoto":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="p1",
                         layout_id="dynasty_base_a:p1")

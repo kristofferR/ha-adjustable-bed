@@ -8,11 +8,17 @@ This directory regenerates `custom_components/adjustable_bed/beds/okin_uuid/remo
 
 Codes in the pinned FurniMove production catalog
 (`custom_components/adjustable_bed/beds/furnimove/profiles.py`, captured
-2026-09-30 for the accepted `com.okin.okinsmartcomfort` 2.2.0 audit) are the
-exception: `beds/okin_uuid/controller.py` derives their keycodes and memory-save timing from
-that catalog, and `gen_module.py` emits labels but no data row for them. Every
-overlapping handset matched the earlier backend capture byte for byte when the
-tables were merged; `tests/test_okin_uuid.py` pins the resulting table.
+2026-09-30 for the accepted `com.okin.okinsmartcomfort` 2.2.0 audit and refreshed
+2026-12-06) are the exception: `beds/okin_uuid/controller.py` derives their keycodes
+and memory-save timing from that catalog, and `gen_module.py` emits labels but no
+data row for them. Every overlapping handset matched the earlier backend capture
+byte for byte when the tables were merged; `tests/test_okin_uuid.py` pins the
+resulting table.
+
+`gen_furnimove_profiles.py <capture-dir>` regenerates that catalog's production
+block from a raw capture kept outside the repository: `object/<id>.body` and
+`button/<id>.body` with a `.request.json` holding each `http_status`. Run
+`gen_module.py` afterwards, so codes that joined the catalog lose their data row.
 
 The remaining codes come from the backend capture below.
 

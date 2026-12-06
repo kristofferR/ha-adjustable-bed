@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from ..codec.sleep_assistant import aa_key
+from ..codec.sleep_assistant import aa_key, serial_identity
 
 WORDS: Final = {
     "head_up": 0x1,
@@ -30,7 +30,22 @@ REFRESH_MS: Final = 100
 MOTOR_RELEASE_MS: Final = 300
 TOUCH_RELEASE_MS: Final = 500
 INQUIRY_MS: Final = (300, 500, 700)
+# The identity follows a successful subscription after this pause.
+IDENTITY_DELAY_MS: Final = 100
 
 
 def frame(action: str) -> bytes:
     return aa_key(WORDS[action])
+
+
+def identity(name: str | None) -> bytes | None:
+    """Return the identity frame for a receiver whose Bluetooth name is its bed ID.
+
+    The app scans until a receiver's Bluetooth name equals its bed ID and sends
+    the ID's last eight characters, which must be decimal digits. It cannot
+    build the frame from any other name, so none gets one here either.
+    """
+    try:
+        return serial_identity((name or "")[-8:])
+    except ValueError:
+        return None

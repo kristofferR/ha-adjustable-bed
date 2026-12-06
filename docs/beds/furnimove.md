@@ -9,8 +9,9 @@
 - OKIN receivers used with the FurniMove app, selected by the handset ID
   shown in the app (see [Captured layouts](#captured-layouts))
 - Handset families in the catalog: RF-TOPLINE, RF-TOUCH, RF-TOUCHLINE, RF-STYLE,
-  RF-LITE / RF-LITELINE, RF-FLASHLINE, RF-ECO+, RFS-ELLIPSE, RF HS-Elegance,
-  "REMOTE CONTROL 2,4GHz ECO", and the RF1058 DOT handsets
+  RF-LITE / RF-LITELINE, RF-FLASHLINE, RF-ECO / RF-ECO+, RF-FREE-ELEC PLUS,
+  HS-IPROXX 2, RF28, RF34, RFS-ELLIPSE, RF HS-Elegance, "REMOTE CONTROL 2,4GHz
+  ECO", and the RF1058, RF34 and RF6707 DOT handsets
 - RF ECO BT receivers (Device Information model `RF eco BT`, part 88802); see
   [Connection](#connection)
 - The receiver type (RF ECO BT, P1103 or another OKIN receiver) does not tell how
@@ -111,19 +112,22 @@ sets no explicit Android write type.
 
 ### Handset catalog
 
-The integration includes **87 production IDs, 39 distinct tables and 1,092
+The integration includes **130 production IDs, 75 distinct tables and 1,636
 ordered rows**, plus the two shipped local aliases `280702`/`280703` and the
 five-row offline table `00000`.
 
-- All known IDs and metadata references were queried in production and the four
-  shipped alternate environments; filtered brand/active queries found no further
-  referenced production mappings.
+- The app has no list request; it asks for one handset ID at a time. On
+  2026-12-06 every known ID (the earlier catalog, the Okin UUID capture, the
+  app's seed CSV and IDs from issues) and the IDs next to each live one were
+  queried in production. Every handset captured on 2026-09-30 was unchanged.
+- `76688` answers the handset request but not the button request, so the app
+  cannot load it and it is not listed.
 - Alternate debug-environment tables do not replace missing production IDs.
 - The captured catalog is finite, not a claim to enumerate every future API ID.
 
 ### Select the app as well as the handset
 
-This catalog is also the keycode source for the 86 handsets that the
+This catalog is also the keycode source for the 129 handsets that the
 [Okin UUID](okin-nframe.md#okimat) and [Okin DOT](okin-nframe.md#okin-dot) bed types list. Their
 earlier backend capture matched it byte for byte, including memory-save
 timing, so those bed types now derive the keycodes from here. Shared keycodes
@@ -132,10 +136,10 @@ setup offers every captured handset, including `82417`:
 
 | Handsets | New setups use | Why |
 |---|---|---|
-| 83 standard handsets also listed under Okin UUID | FurniMove when using that app; Okin UUID for its documented setup | FurniMove follows the app's advisory bond policy and has no motor positions. Okin UUID requires a BLE bond and adds FFE4 position feedback. |
+| 123 standard handsets also listed under Okin UUID | FurniMove when using that app; Okin UUID for its documented setup | FurniMove follows the app's advisory bond policy and has no motor positions. Okin UUID requires a BLE bond and adds FFE4 position feedback. |
 | DOT handsets 90167, 91983, 93558 | FurniMove | Neither route bonds or reports positions. FurniMove adds the app's per-control frame format and reported light state. |
 | 12234, `00000`, `280702`, `280703` | FurniMove | No other bed type lists them. |
-| DOT handsets 97450, 97544, 98035 | Okin DOT | They are not in the FurniMove capture. |
+| DOT handsets 97450, 97544, 98035 | FurniMove when using that app; Okin DOT for its documented setup | Okin DOT is the route for these remotes without the app, so its existing entries get no repair. |
 
 Existing entries keep working unchanged. An Okin DOT entry using 90167, 91983
 or 93558 receives the [repair](#repairing-existing-configurations) described
@@ -175,7 +179,7 @@ disconnects before service discovery completes.
 
 Select the **FurniMove / OKIN Smart Remote app, Okimat, Lucid, DOT and RF ECO BT remotes · Okin** row, answer **FurniMove / OKIN Smart Remote app** (see the
 [Okin question](okin-nframe.md#home-assistant-setup)), then choose the exact
-handset ID used by the app. The catalog includes all 87 captured production IDs and three
+handset ID used by the app. The catalog includes all 130 captured production IDs and three
 shipped local/offline IDs. Motor count, massage capability and ordered commands
 come from the selected table; manual motor count and pulse delay are hidden.
 Shared RF ECO BT receiver labels and GATT UUIDs do not choose a handset.
@@ -514,42 +518,85 @@ the app uses; action and memory counts preserve captured ordering and aliases.
 | `84563` | RF-ECO+/07/AL/BK/L | Back, Legs | 9 | 0 | No | production |
 | `84564` | RF-ECO+/09/AL/BK/L | Head, Back, Legs | 11 | 0 | No | production |
 | `84582` | RF-ECO+/05/AL/BK/L | Head | 7 | 0 | No | production |
+| `84762` | HS-IPROXX 2/09/GY/GY/SMP/H | Back, Legs | 11 | 0 | No | production |
 | `84931` | RF-TOPLINE/07/AL/BK/L | Back, Legs | 9 | 0 | No | production |
 | `84963` | RF-TOPLINE/07/BK/BK/L | Back, Legs | 8 | 0 | No | production |
 | `85057` | RF-TOPLINE/11/AL/BK/L | Head, Back, Legs, Feet | 17 | 4 | No | production |
 | `85058` | RF-TOPLINE/11/AL/BK/L | Back, Legs | 12 | 2 | No | production |
 | `85124` | RF-LITE/06/BK/BK | Back, Legs | 9 | 0 | No | production |
 | `85126` | SET RF-LITE/06/BK/BK/M2/S/IP20 | Back, Legs | 9 | 0 | No | production |
+| `85281` | RF-FREE-ELEC PLUS/16/GY/GY/KL | Head, Back, Legs, Feet | 17 | 4 | No | production |
+| `86432` | RF-STYLE | Back, Legs | 15 | 2 | No | production |
 | `88875` | RF-LITELINE/07/ | Back, Legs | 9 | 0 | No | production |
 | `88877` | RF-LITELINE/07/ | Back, Legs | 9 | 0 | No | production |
 | `89137` | RF-LITELINE/07/ | Back, Legs | 9 | 0 | No | production |
 | `89138` | RF-LITELINE/07/ | Back, Legs | 9 | 0 | No | production |
 | `89139` | RF-LITELINE/07/ | Back, Legs | 9 | 0 | No | production |
+| `89424` | RF ECO | Back, Legs | 8 | 0 | No | production |
+| `89441` | RF-FREE-ELEC PLUS/12/GY/GY/KL | Back, Legs | 13 | 4 | No | production |
+| `89448` | RF-FREE-ELEC PLUS/14/GY/GY/KL | Back, Legs, Feet | 14 | 4 | No | production |
 | `89476` | RF-TOPLINE/11/AL/BK | Head, Back, Legs, Feet | 18 | 4 | No | production |
+| `89545` | RF-TOPLINE/11/AL/BK | Back, Legs | 11 | 2 | No | production |
+| `89746` | TOPLINE-11-SL-2M | Back, Legs | 10 | 2 | No | production |
+| `89803` | LITELINE-7-SL-2M | Back, Legs | 8 | 0 | No | production |
+| `89837` | RF-TOUCH/18/WH/BK/KL/L | Back, Legs | 26 | 3 | Yes | production |
 | `90167` | RF1058 | Head, Feet | 23 | 4 | Yes | production |
+| `90199` | TOPLINE-11-SL-3M/4M | Back, Legs | 9 | 2 | No | production |
 | `90269` | RF-STYLE/07/WH/WH | Back, Legs | 14 | 4 | No | production |
 | `90354` | RF-STYLE/07/WH/WH | Head, Back, Legs | 14 | 2 | No | production |
+| `90392` | HS-IPROXX 2/09/GY/GY/SMP/H | Back, Legs | 11 | 0 | No | production |
 | `90658` | RF-TOUCHLINE/15/BK/BK/KL | Head, Back | 16 | 4 | No | production |
 | `90675` | RF-TOUCHLINE/15/AL/BK/KL | Head, Back | 16 | 4 | No | production |
 | `90678` | RF-TOUCHLINE/19/AL/BK/KL | Head, Back, Legs, Feet | 20 | 4 | No | production |
 | `90679` | RF-TOUCHLINE/19/BK/BK/KL | Head, Back, Legs, Feet | 20 | 4 | No | production |
+| `90882` | TOPLINE-11-BK-2M | Back, Legs | 11 | 2 | No | production |
 | `90916` | RF-TOUCHLINE/21/AL/BK/KL | Head, Back, Legs, Feet | 29 | 2 | Yes | production |
 | `90918` | RF-TOUCHLINE/21/AL/BK/KL | Back, Legs | 27 | 3 | Yes | production |
+| `90926` | RF-ECO+/04/AL/BK | Back, Feet | 6 | 0 | No | production |
+| `90928` | TOPLINE-11-SL-3M/4M | Back, Legs | 12 | 2 | Yes | production |
+| `91050` | RF-TOUCHLINE/21/AL/BK/KL | Back, Legs | 24 | 3 | Yes | production |
 | `91244` | RF-FLASHLINE/07/WH/GY | Back, Legs | 8 | 0 | No | production |
 | `91246` | RF-FLASHLINE/09/WH/GY | Back, Legs | 11 | 2 | No | production |
+| `91334` | TOPLINE-11-BK-2M | Back, Legs | 10 | 2 | No | production |
+| `91616` | HS-IPROXX 2/09/GY/GY/SMP/H/L | Back, Legs | 11 | 0 | No | production |
+| `91751` | LITELINE-7-BK-2M | Back, Legs | 8 | 0 | No | production |
 | `91914` | RF-TOUCH/23/WH/BK/KL | Head, Back, Legs, Feet | 30 | 3 | Yes | production |
 | `91983` | RF1058 (91983) with CU458-2 (92264) and/or HE200 (90168 | Head, Feet | 21 | 3 | Yes | production |
+| `92063` | LITELINE-7-GR-2M | Back, Legs | 8 | 0 | No | production |
 | `92113` | RF-STYLE/BK/BK/14/2009 | Back, Legs | 14 | 4 | No | production |
+| `92129` | TOPLINE-11-SL-2M | Back, Legs | 24 | 2 | Yes | production |
+| `92428` | RF Topline | Back, Legs | 15 | 2 | No | production |
 | `92461` | \n  RF-TOPLINE\n  SI/BK/BK/07\n | Back, Legs | 9 | 0 | No | production |
+| `92471` | RF Topline | Back, Legs | 12 | 2 | No | production |
 | `92535` | RF-LITELINE/07/ | Back, Legs | 9 | 0 | No | production |
 | `92591` | RF-FLASHLINE/09/WH/GY | Back, Legs | 11 | 2 | No | production |
 | `93025` | RF-STYLE/07/WH/WH | Back, Legs | 9 | 0 | No | production |
+| `93055` | RF-TOPLINE/15/WH/BK M2/S/ST/IP20/BLI/FL/LED/M/EXCL | Back, Legs | 15 | 2 | No | production |
 | `93300` | RF-STYLE/07/WH/WH | Back, Legs | 14 | 4 | No | production |
 | `93305` | RF-TOPLINE SI/BK/BK/07 | Back, Legs | 9 | 0 | No | production |
 | `93306` | RF-TOPLINE SI/BK/BK/11 | Back, Legs | 12 | 2 | No | production |
 | `93329` | RF-TOPLINE/15/AL/BK/M3/S/ST/IP20/BLI/FL/LED/M | Head, Back, Legs | 17 | 4 | No | production |
 | `93332` | RF-TOPLINE/15/AL/BK/M4/S/ST/IP20/BLI/FL/LED/M | Head, Back, Legs, Feet | 17 | 2 | No | production |
+| `93339` | RF-TOPLINE/15/AL/BK | Back, Legs | 23 | 2 | Yes | production |
 | `93558` | RF1058 | Head, Feet | 21 | 3 | Yes | production |
+| `94186` | RF-TOPLINE BICO/BK/11 | Back, Legs | 13 | 2 | No | production |
+| `94238` | "RF Flashline memory-black " | Back, Legs | 11 | 2 | No | production |
+| `94239` | RF Flashline black | Back, Legs | 8 | 0 | No | production |
+| `94369` | RF-TOPLINE BICO/BK/15 | Head, Back, Legs, Feet | 20 | 4 | No | production |
+| `94428` | RF-TOPLINE LATTOFLEX/4M/15/BK | Head, Back, Legs, Feet | 20 | 4 | No | production |
+| `94429` | RF-TOPLINE LATTOFLEX/3M/BK/15 | Head, Back, Legs | 17 | 4 | No | production |
+| `94430` | RF-TOPLINE LATTOFLEX/2M/BK/11 | Back, Legs | 12 | 2 | No | production |
+| `94495` | RF-FLASHLINE/TEMPUR/07/BLACK | Back, Legs | 8 | 0 | No | production |
+| `94500` | RF-FLASHLINE/TEMPUR/09/BLACK | Back, Legs | 12 | 2 | No | production |
+| `96312` | RF34/07/BK/BK | Back, Legs | 9 | 0 | No | production |
+| `96313` | RF34/07/WH/GY | Back, Legs | 9 | 0 | No | production |
+| `96314` | RF28/07/BK/BK | Back, Legs | 9 | 0 | No | production |
+| `96315` | RF28/07/WH/GY | Back, Legs | 9 | 0 | No | production |
+| `97134` | RF-TOPLINE/11/AL/BK/L | Back, Legs | 12 | 2 | No | production |
+| `97135` | RF-TOPLINE/15/AL/BK/L | Head, Back, Legs, Feet | 16 | 2 | No | production |
+| `97450` | RF34/09/WH/GY/ M2/S/IP20/M/FL/DOT PROTOCOL | Back, Legs | 10 | 2 | No | production |
+| `97544` | RF34/09/BK/BK/ M2/S/IP20/M/FL/DOT PROTOCOL | Back, Legs | 10 | 2 | No | production |
+| `98035` | RF6707 | Head, Back | 7 | 0 | No | production |
 | `00000` | Offline two-motor controls | Back, Legs | 5 | 0 | No | shipped-offline |
 | `280702` | RF-TOPLINE SI/BK/BK/11 | Back, Legs | 9 | 0 | No | shipped-local |
 | `280703` | RF-TOPLINE SI/BK/BK/11 | Back, Legs | 9 | 0 | No | shipped-local |
@@ -559,5 +606,5 @@ the app uses; action and memory counts preserve captured ordering and aliases.
 ### Analysis provenance
 
 Based on FurniMove 2.2.0 (`com.okin.okinsmartcomfort`), with its product
-tables captured on 2026-09-30. Ref [#633](https://github.com/kristofferR/ha-adjustable-bed/issues/633)
+tables captured on 2026-09-30 and refreshed on 2026-12-06. Ref [#633](https://github.com/kristofferR/ha-adjustable-bed/issues/633)
 and [#556](https://github.com/kristofferR/ha-adjustable-bed/issues/556).

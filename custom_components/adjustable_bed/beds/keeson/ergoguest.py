@@ -15,6 +15,8 @@ from ...ble_auth import is_ble_authentication_error
 from ...card import CARD_MASSAGE_TIMER
 from ...codec import sleep_assistant as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
+from ...const import CONF_BLE_DEVICE_NAME
+from ...detection import is_mac_like_name
 from ...errors import BedGattAccessDeniedError, BedNotConnectedError, invalid
 from ...execution import STREAM_HOLD, ExecutionCapabilities
 from ...profiles import ergoguest as app
@@ -133,6 +135,30 @@ class ErgoGuestController(BedController):
             ):
                 raise BedGattAccessDeniedError from error
             _LOGGER.debug("ErgoGuest feedback channel unavailable", exc_info=True)
+            # The app sends its identity only after a successful subscription.
+            return
+        # The app's bed ID is the receiver's Bluetooth name. An address-like name is
+        # none, so the raw name saved at setup applies.
+        name = self._coordinator.observed_ble_device_name
+        if is_mac_like_name(name):
+            name = self._coordinator.entry.data.get(CONF_BLE_DEVICE_NAME)
+        frame = app.identity(name)
+        link, generation, token = self._session()
+        if frame is None or token is None:
+            return
+        # Connection setup, not a command: a STOP does not withhold it.
+        await asyncio.sleep(app.IDENTITY_DELAY_MS / 1000)
+        try:
+            await self._send(link, generation, frame, asyncio.Event(), token=token, cleanup=True)
+        except (BleakError, OSError):
+            # The app only logs a failed identity write and keeps the connection.
+            _LOGGER.debug("ErgoGuest identity write failed", exc_info=True)
+
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
+        # The identity frame carries the bed ID's digits.
+        if command.startswith(b"7D0E00"):
+            return {"hex": "**REDACTED**", "length": len(command)}
+        return super()._format_command_trace_payload(command)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link, generation, _ = self._session()

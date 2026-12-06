@@ -243,7 +243,7 @@ async def test_dot_entry_can_keep_its_working_configuration(hass):
     assert not ir.async_get(hass).issues
 
 
-async def test_dot_handsets_outside_the_catalog_and_okin_uuid_entries_get_no_prompt(hass):
+async def test_rf34_rf6707_dot_handsets_and_okin_uuid_entries_get_no_prompt(hass):
     """Okin UUID stays the route for its handsets: it adds the bond and FFE4 feedback."""
     dot = _dot(hass, "97450")
     async_refresh_furnimove_layout_issues(hass, dot)

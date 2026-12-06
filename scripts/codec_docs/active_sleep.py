@@ -11,6 +11,21 @@ from scripts.codec_docs._common import Block, _block, _hex, _table
 GUIDE = "docs/beds/active-sleep.md"
 
 
+def _template_rows():
+    """Bed templates grouped by the models sharing them, bytes from the codec."""
+    groups: dict[tuple[codec.Posture, ...], list[int]] = {}
+    for model, templates in BED_TEMPLATES.items():
+        groups.setdefault(templates, []).append(model)
+    for templates, models in groups.items():
+        for i, posture in enumerate(templates, 1):
+            values = [str(v) for v in posture]
+            frame = codec.preset(*posture).hex(" ").upper().split()
+            if posture[2] == codec.CURRENT_HEIGHT:
+                values[2] = "current"
+                frame[5], frame[-1] = "hh", "xx"
+            yield ", ".join(map(str, models)), str(i), " / ".join(values), f"`{' '.join(frame)}`"
+
+
 def profiles() -> str:
     p = ACTIVE_SLEEP
     return _block(
@@ -72,12 +87,12 @@ def commands() -> str:
                 )
             ),
         ),
+        "Bed templates by reported model ("
+        + ", ".join(f"{n} {name}" for n, name in codec.MODELS.items() if n in BED_TEMPLATES)
+        + "). A current height is sent as the bed's live height `hh`, with checksum `xx`.",
         _table(
-            ("App bed template", "Head / legs / height / tilt", "Bytes"),
-            (
-                (str(i), " / ".join(map(str, posture)), _hex(codec.preset(*posture)))
-                for i, posture in enumerate(BED_TEMPLATES, 1)
-            ),
+            ("Models", "Bed template", "Head / legs / height / tilt", "Bytes"),
+            _template_rows(),
         ),
         _table(
             (

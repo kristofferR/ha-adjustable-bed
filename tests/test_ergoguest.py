@@ -84,13 +84,36 @@ def test_frozen_remote_status(packet, expected):
     assert codec.ergoguest_remote_fields(bytes.fromhex(packet)) == expected
 
 
-@pytest.fixture
-async def bed(
-    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, request
-):
-    client = mock_bleak_client
+@pytest.mark.parametrize(
+    ("name", "literal"),
+    [
+        ("KSBT012345678", b"7D0E004E38220CAB54C1"),
+        ("12345678", b"7D0E004E38220CAB54C1"),
+        ("KSBT099999999", b"7D0E0063636363AB54E9"),
+        ("KSBT000000000", b"7D0E0000000000AB5475"),
+        ("1234567", None),
+        ("KSBT01234567A", None),
+        ("KSBT0123456\uff17\uff18", None),
+        ("AA:BB:CC:DD:01:42", None),
+        ("", None),
+        (None, None),
+    ],
+)
+def test_identity_from_bluetooth_name(name, literal):
+    assert app.identity(name) == literal
+
+
+def test_setup_keeps_the_raw_bluetooth_name():
+    from custom_components.adjustable_bed.config_flow import _name_rule_setup_name
+
+    assert _name_rule_setup_name(const.BED_TYPE_ERGOGUEST, "KSBT012345678") == {
+        const.CONF_BLE_DEVICE_NAME: "KSBT012345678"
+    }
+
+
+async def _setup(hass, client, *, notify_failure=False, **data):
     client.address = ADDRESS
-    if getattr(request, "param", False):
+    if notify_failure:
         client.start_notify.side_effect = RuntimeError("CCCD failed at setup")
     write = const.NORDIC_UART_WRITE_CHAR_UUID
     notify = const.NORDIC_UART_READ_CHAR_UUID
@@ -109,6 +132,7 @@ async def bed(
             const.CONF_BED_TYPE: const.BED_TYPE_ERGOGUEST,
             const.CONF_DISABLE_ANGLE_SENSING: True,
             const.CONF_CONNECTION_MODE: const.CONNECTION_MODE_IDLE,
+            **data,
         },
     )
     entry.add_to_hass(hass)
@@ -117,6 +141,99 @@ async def bed(
     coordinator = entry_runtime(hass, entry.entry_id)
     assert isinstance(coordinator.controller, ErgoGuestController)
     return coordinator, client
+
+
+@pytest.fixture
+async def bed(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, request
+):
+    return await _setup(hass, mock_bleak_client, notify_failure=getattr(request, "param", False))
+
+
+@pytest.mark.parametrize(
+    ("advertised", "stored", "identity"),
+    [
+        ("KSBT012345678", None, b"7D0E004E38220CAB54C1"),
+        (None, "KSBT012345678", b"7D0E004E38220CAB54C1"),
+        ("Test Bed", "KSBT012345678", None),
+        ("AA-BB-CC-DD-01-42", "KSBT012345678", b"7D0E004E38220CAB54C1"),
+        ("KSBT01234567X", None, None),
+    ],
+    ids=["advertised", "stored", "advertised-first", "address-like", "not-a-bed-id"],
+)
+async def test_identity_follows_subscription_on_every_connection(
+    hass,
+    monkeypatch,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    mock_async_ble_device_from_address,
+    enable_custom_integrations,
+    advertised,
+    stored,
+    identity,
+):
+    mock_async_ble_device_from_address.return_value.name = advertised
+    data = {} if stored is None else {const.CONF_BLE_DEVICE_NAME: stored}
+    events = []
+
+    def record(*event):
+        events.append((round(asyncio.get_running_loop().time(), 3), *event))
+
+    client = mock_bleak_client
+    client.start_notify.side_effect = lambda char, _callback, **_: record("notify", char.uuid)
+    client.write_gatt_char.side_effect = lambda char, payload, **kw: record(
+        char.uuid, bytes(payload), kw["response"]
+    )
+    # Setup's own connection skips the real pause; the reconnect keeps it.
+    delay = app.IDENTITY_DELAY_MS
+    monkeypatch.setattr(app, "IDENTITY_DELAY_MS", 0)
+    coordinator, _ = await _setup(hass, client, **data)
+    monkeypatch.setattr(app, "IDENTITY_DELAY_MS", delay)
+    await coordinator.async_disconnect()
+    events.clear()
+    with virtual_clock():
+        assert await coordinator.async_connect()
+    assert [event[1:] for event in events] == [
+        ("notify", codec.NOTIFY),
+        *([(codec.WRITE, identity, False)] if identity else []),
+    ]
+    if identity:
+        assert events[1][0] - events[0][0] == pytest.approx(app.IDENTITY_DELAY_MS / 1000)
+        trace = coordinator.controller._format_command_trace_payload(identity)
+        assert trace == {"hex": "**REDACTED**", "length": 20}
+
+
+async def test_identity_needs_a_subscription(
+    hass,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    mock_async_ble_device_from_address,
+    enable_custom_integrations,
+):
+    mock_async_ble_device_from_address.return_value.name = "KSBT012345678"
+    await _setup(hass, mock_bleak_client, notify_failure=True)
+    mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("error", [BleakError("write rejected"), OSError("backend failed")])
+async def test_failed_identity_write_keeps_the_connection(
+    hass,
+    error,
+    monkeypatch,
+    mock_coordinator_connected,
+    mock_bleak_client,
+    mock_async_ble_device_from_address,
+    enable_custom_integrations,
+):
+    monkeypatch.setattr(app, "IDENTITY_DELAY_MS", 0)
+    mock_async_ble_device_from_address.return_value.name = "KSBT012345678"
+    mock_bleak_client.write_gatt_char.side_effect = error
+    coordinator, client = await _setup(hass, mock_bleak_client)
+    assert coordinator.is_connected
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [
+        b"7D0E004E38220CAB54C1"
+    ] * client.write_gatt_char.await_count
+    assert client.write_gatt_char.await_count >= 1
 
 
 @pytest.mark.parametrize(

@@ -25,7 +25,7 @@ stops after the back and legs reach their targets, on cancellation or after
 |---|---|
 | Motor Control | Head, legs, height and tilt, subject to live capabilities |
 | Position Feedback | Head and legs in degrees, height in cm, tilt in degrees |
-| Presets | Ten app templates, with model and range checks |
+| Presets | The app's server templates for the reported model, with range checks |
 | Memory | Local app template save/reset; no on-bed memory programming |
 | Bed Settings | Supported motor locks and normal/fast movement |
 | Mattress | Five firmness templates, six manual firmness sliders, ventilation and Fukatto |
@@ -43,7 +43,7 @@ Bluetooth name prefix suggests the app, but cannot select a model.
 
 | Profile | Bed type | Repeat | Manual start | Held preset start | Movement reply |
 |---|---|---|---|---|---|
-| active_sleep | `active_sleep` | 200 ms | 50 ms | 250 ms | 50 ms |
+| active_sleep | `active_sleep` | 200 ms | 50 ms | 250 ms | 220 ms |
 <!-- /generated -->
 
 ## Codec
@@ -96,26 +96,48 @@ prefixed `8F`; it is not needed by the supported controls.
 | Mattress | `C1 00 C1` |
 | Realtime | `A2 00 A2` |
 
-| App bed template | Head / legs / height / tilt | Bytes |
-|---|---|---|
-| 1 | 70 / 5 / 30 / 255 | `B4 05 16 46 05 1E FF 05` |
-| 2 | 6 / 6 / 30 / 255 | `B4 05 16 06 06 1E FF 46` |
-| 3 | 8 / 8 / 30 / 255 | `B4 05 16 08 08 1E FF 46` |
-| 4 | 10 / 10 / 30 / 255 | `B4 05 16 0A 0A 1E FF 46` |
-| 5 | 12 / 12 / 30 / 255 | `B4 05 16 0C 0C 1E FF 46` |
-| 6 | 14 / 14 / 30 / 255 | `B4 05 16 0E 0E 1E FF 46` |
-| 7 | 21 / 9 / 30 / 255 | `B4 05 16 15 09 1E FF 5A` |
-| 8 | 22 / 12 / 30 / 255 | `B4 05 16 16 0C 1E FF 5C` |
-| 9 | 20 / 5 / 30 / 255 | `B4 05 16 14 05 1E FF 57` |
-| 10 | 0 / 0 / 255 / 3 | `B4 05 16 00 00 FF 03 5B` |
+Bed templates by reported model (0 Unknown, 1 INTIME, 2 ACTIVE_SLEEP, 3
+INTIME_COMFORT, 4 INTIME_1000, 5 ACTIVE_SLEEP_BED_FMC). A current height is sent
+as the bed's live height `hh`, with checksum `xx`.
+
+| Models | Bed template | Head / legs / height / tilt | Bytes |
+|---|---|---|---|
+| 0, 1, 2, 4 | 1 | 10 / 0 / 255 / 255 | `B4 05 16 0A 00 FF FF AD` |
+| 0, 1, 2, 4 | 2 | 20 / 30 / 255 / 255 | `B4 05 16 14 1E FF FF AD` |
+| 0, 1, 2, 4 | 3 | 70 / 10 / 255 / 255 | `B4 05 16 46 0A FF FF EB` |
+| 0, 1, 2, 4 | 4 | 30 / 0 / 255 / 255 | `B4 05 16 1E 00 FF FF B9` |
+| 0, 1, 2, 4 | 5 | 0 / 20 / 255 / 255 | `B4 05 16 00 14 FF FF B3` |
+| 0, 1, 2, 4 | 6 | 10 / 10 / 255 / 255 | `B4 05 16 0A 0A FF FF A7` |
+| 0, 1, 2, 4 | 7 | 75 / 0 / 255 / 255 | `B4 05 16 4B 00 FF FF EC` |
+| 0, 1, 2, 4 | 8 | 0 / 0 / 255 / 255 | `B4 05 16 00 00 FF FF A7` |
+| 0, 1, 2, 4 | 9 | 0 / 0 / 255 / 255 | `B4 05 16 00 00 FF FF A7` |
+| 3 | 1 | 10 / 0 / current / 0 | `B4 05 16 0A 00 hh 00 xx` |
+| 3 | 2 | 20 / 30 / current / 0 | `B4 05 16 14 1E hh 00 xx` |
+| 3 | 3 | 50 / 14 / current / 10 | `B4 05 16 32 0E hh 0A xx` |
+| 3 | 4 | 30 / 0 / current / 0 | `B4 05 16 1E 00 hh 00 xx` |
+| 3 | 5 | 0 / 20 / current / 0 | `B4 05 16 00 14 hh 00 xx` |
+| 3 | 6 | 10 / 10 / current / 0 | `B4 05 16 0A 0A hh 00 xx` |
+| 3 | 7 | 70 / 6 / current / 10 | `B4 05 16 46 06 hh 0A xx` |
+| 3 | 8 | 0 / 0 / current / 0 | `B4 05 16 00 00 hh 00 xx` |
+| 3 | 9 | 0 / 0 / current / 0 | `B4 05 16 00 00 hh 00 xx` |
+| 5 | 1 | 10 / 0 / 255 / 0 | `B4 05 16 0A 00 FF 00 52` |
+| 5 | 2 | 20 / 30 / 255 / 0 | `B4 05 16 14 1E FF 00 52` |
+| 5 | 3 | 40 / 24 / 255 / 10 | `B4 05 16 28 18 FF 0A 62` |
+| 5 | 4 | 30 / 0 / 255 / 0 | `B4 05 16 1E 00 FF 00 46` |
+| 5 | 5 | 0 / 20 / 255 / 0 | `B4 05 16 00 14 FF 00 4C` |
+| 5 | 6 | 10 / 10 / 255 / 0 | `B4 05 16 0A 0A FF 00 58` |
+| 5 | 7 | 60 / 16 / 255 / 10 | `B4 05 16 3C 10 FF 0A 7E` |
+| 5 | 8 | 0 / 0 / 255 / 0 | `B4 05 16 00 00 FF 00 58` |
+| 5 | 9 | 0 / 0 / 255 / 0 | `B4 05 16 00 00 FF 00 58` |
+| 5 | 10 | 0 / 0 / 255 / 3 | `B4 05 16 00 00 FF 03 5B` |
 
 | Mattress template | Head / shoulder / lower back / hip / knee / heel | Mode | Bytes, flags off |
 |---|---|---|---|
-| 1 | 5 / 5 / 5 / 1 / 1 / 1 | 3 | `C2 04 55 15 11 03 94` |
-| 2 | 2 / 4 / 3 / 2 / 1 / 6 | 5 | `C2 04 42 23 61 05 C3` |
-| 3 | 3 / 3 / 4 / 1 / 3 / 1 | 1 | `C2 04 33 14 13 01 F3` |
-| 4 | 4 / 2 / 1 / 2 / 1 / 1 | 11 | `C2 04 24 21 11 0B D9` |
-| 5 | 5 / 1 / 5 / 1 / 1 / 4 | 12 | `C2 04 15 15 41 0C 8B` |
+| 1 | 7 / 7 / 5 / 7 / 3 / 3 | 3 | `C2 04 77 75 33 03 F4` |
+| 2 | 10 / 10 / 8 / 10 / 4 / 4 | 5 | `C2 04 AA A8 44 05 85` |
+| 3 | 4 / 4 / 3 / 4 / 1 / 1 | 1 | `C2 04 44 43 11 01 D1` |
+| 4 | 1 / 1 / 1 / 1 / 1 / 1 | 11 | `C2 04 11 11 11 0B DC` |
+| 5 | 10 / 10 / 10 / 10 / 10 / 10 | 12 | `C2 04 AA AA AA 0C 60` |
 
 Settings: `B3 03 lock_mask 00 fast xor`. Mattress:
 `C2 04 shoulder/head thigh/hip feet/calf flags/mode xor`. Authentication:
@@ -140,20 +162,22 @@ These are bed-reported values, not clinical measurements.
 
 ### Execution
 
-Commands repeat at the shipped 200 ms fallback interval. Manual start waits
-50 ms; held presets for models 1, 3 and 4 wait 250 ms. A matching movement reply
-must arrive within 50 ms. Release sends the existing STOP after 200 ms with a
-fresh cancellation event, on the original connection only. A missing or
-cancelled reply blocks further commands until reconnect, preventing ambiguous
-late replies from authorizing another movement. Settings and mattress writes
-use read/modify/write/readback without automatic replay.
+Commands repeat at the profile's interval. Manual start and held presets for
+models 1, 3 and 4 wait the profile's start delays, and a matching movement reply
+must arrive within its reply time. Release sends the existing STOP after one
+interval with a fresh cancellation event, on the original connection only. A
+missing or cancelled reply blocks further commands until reconnect, preventing
+ambiguous late replies from authorizing another movement. Settings and mattress
+writes use read/modify/write/readback without automatic replay.
 
 Height lowering and targets retain the app's warning check. Check clearance
 and the area beneath the bed, then use **Acknowledge bed height warning** before
-retrying. Acknowledgement belongs to the current connection. The fallback
-threshold is 28 cm for INTIME_COMFORT, 36 cm for INTIME_1000 and 31 cm otherwise,
-with the app's tilt geometry and warning exemptions. The later warning band
-requires two seconds without a position change. Reached targets wait a separate
+retrying. Acknowledgement belongs to the current connection. The threshold is
+28 cm for INTIME_COMFORT, 36 cm for INTIME_1000 and 31 cm otherwise, with the
+app's tilt geometry and warning exemptions. The app's server turns the warning
+off for model 0; Home Assistant keeps 31 cm there. The later warning band
+requires two seconds without a position change. An axis within one unit of its
+target counts as reached, as in the app, and a reached target waits a separate
 one-second interval before release. Hardware still enforces its own limits.
 
 ## Active Sleep profile
@@ -175,11 +199,13 @@ target's capabilities, locks and height warning before either target moves.
 
 Head and legs provide movement and feedback sliders. Height is available only
 with height-lock support, and tilt only for reported models 3 and 5. Combination
-controls use the shared head/leg selector. App bed templates repeat target
-frames while held; unsupported axes, locks or out-of-range targets reject the
-whole template. Template 10 is offered only for FMC. Save records the head and
-legs and respects the template's height and tilt settings. Save and Reset edit
-Home Assistant's local templates.
+controls use the shared head/leg selector. Bed templates start from the app's
+server defaults for the reported model. INTIME_COMFORT templates keep the
+current height, which is sent as the bed reports it. App bed templates repeat
+target frames while held; unsupported axes, locks or out-of-range targets reject
+the whole template. Template 10 is offered only for FMC. Save records the head
+and legs and respects the template's height and tilt settings. Save and Reset
+edit Home Assistant's local templates.
 
 Mattress controls query current state first and preserve unrelated sound and
 Fukatto flags. Each manual slider sets one zone from 1 (soft) to 10 (firm),
@@ -187,7 +213,7 @@ preserving the other five zones. A manual change or template recall turns off
 ventilation, as in the app. The bed can report updated firmness for presets 4
 and 5. A recall uses those values on the current connection, and only an
 explicit edit updates the saved template. After Reset, the first confirmed
-recall applies the shipped firmness, even if the bed still reports the old
+recall applies the default firmness, even if the bed still reports the old
 values. Personalized recommendations require records from the app and remain
 unavailable. Enable **Realtime sensor monitor** to query at the app's 100 ms
 interval while the connection is idle. Other state refreshes once per second.
@@ -196,11 +222,15 @@ sensor history view.
 
 ### Notes
 
-The app can receive replacement templates and timing constants from its server.
-Home Assistant starts with the shipped defaults. Network provisioning,
-accounts, cloud schedules, firmware updates and audio analysis are outside this
-integration. No light, massage motor, lumbar/neck motor, side-addressing or bed
-calibration command is defined here.
+Bed and mattress templates and the movement reply time are the defaults the
+app's server sends for each model, downloaded on 2026-12-06. The app uses them
+whenever it is online; its built-in fallbacks apply only offline. Stored
+templates from an earlier release that differ from its built-in defaults are
+kept; the others move to these defaults.
+
+Network provisioning, accounts, cloud schedules, firmware updates and audio
+analysis are outside this integration. No light, massage motor, lumbar/neck
+motor, side-addressing or bed calibration command is defined here.
 
 ### Analysis provenance
 

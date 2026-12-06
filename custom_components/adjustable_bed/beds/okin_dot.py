@@ -5,9 +5,10 @@ Protocol reverse-engineered from the FurniMove app (com.okin.okinsmartcomfort):
 - The handset remote codes (RF1058/RF34/RF6707: 90167, 91983, 93558, 97450,
   97544, 98035) resolve through the same FurniMove backend as the Okimat
   remotes, so the per-remote keycode table ``OKIN_UUID_REMOTES`` is shared
-  (entries flagged ``dot=True``). 90167, 91983 and 93558 are derived from the
-  pinned FurniMove catalog; new setups of those three use the FurniMove app
-  profile, and this controller keeps existing entries working.
+  (entries flagged ``dot=True``). All six are derived from the pinned
+  FurniMove catalog. New setups of the RF1058 handsets 90167, 91983 and 93558
+  use the FurniMove app profile, and this controller keeps existing entries
+  working; RF34 and RF6707 stay on this route.
 - The receiver box exposes the Nordic UART service instead of the Okin
   62741523 service. FurniMove flags a connection as DOT when it finds the
   Nordic UART write characteristic 6E400002 (named ``CB24_WRITE_CHARACTERISTIC``

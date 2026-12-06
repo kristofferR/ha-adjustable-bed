@@ -972,7 +972,7 @@ class TestOkinUuidFurniMoveCatalog:
         )
 
         assert FURNIMOVE_PRODUCTION_IDS.isdisjoint(OKIN_UUID_REMOTE_DATA)
-        assert len(FURNIMOVE_PRODUCTION_IDS & set(OKIN_UUID_REMOTES)) == 86
+        assert len(FURNIMOVE_PRODUCTION_IDS & set(OKIN_UUID_REMOTES)) == 129
 
     def test_released_keycodes_and_timing_are_unchanged(self) -> None:
         import dataclasses
