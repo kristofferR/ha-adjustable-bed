@@ -4393,7 +4393,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # Options win over data, as for the running entry.
             saved = {**self._migration.data, **self._migration.options}
             saved_variant = saved.get(CONF_PROTOCOL_VARIANT)
-            if bed_type == BED_TYPE_LANGJUE and saved_variant is None:
+            # Routes whose answers name "auto" explicitly: no saved variant is auto.
+            if bed_type in (BED_TYPE_LANGJUE, BED_TYPE_LEGGETT_WILINKE) and saved_variant is None:
                 saved_variant = VARIANT_AUTO
             if bed_type == saved.get(CONF_BED_TYPE) and variant in (
                 None,

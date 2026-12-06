@@ -202,3 +202,20 @@ async def test_without_massage_or_light_their_controls_are_absent(
     buttons = _keys(hass, entry, "button")
     assert not {key for key in buttons if "massage" in key or "light" in key}
     assert not _keys(hass, entry, "light")
+
+
+async def test_reselecting_mlrm_keeps_the_entry_settings(hass, enable_custom_integrations):
+    """An MlRM entry saved without a variant is the MlRM answer's route."""
+    from tests.test_leggett_family_flow import entry_for, reconfigure
+
+    entry = entry_for(
+        hass,
+        **{const.CONF_BED_TYPE: const.BED_TYPE_LEGGETT_WILINKE, const.CONF_MOTOR_PULSE_COUNT: 3},
+    )
+    result = await reconfigure(hass, entry)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"choice": "lp_app_mlrm"}
+    )
+    # Nothing changes, so Movement per tap is not reset to the route default.
+    assert result["reason"] == "migration_unchanged"
+    assert entry.data[const.CONF_MOTOR_PULSE_COUNT] == 3
