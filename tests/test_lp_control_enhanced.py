@@ -217,9 +217,10 @@ async def test_an_alarm_sets_the_clock_then_its_slot(
     assert _writes(enhanced_ble) == [bytes.fromhex("6E200805020103A1")]
 
 
-async def test_a_colour_turn_on_powers_the_light_first(
+async def test_a_colour_turn_on_never_sends_the_toggle(
     hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
 ):
+    """After a restart the light's power is unknown; a colour must not toggle it off."""
     entry = _entry(hass)
     await _setup(hass, entry)
     light_id = er.async_get(hass).async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
@@ -227,7 +228,7 @@ async def test_a_colour_turn_on_powers_the_light_first(
     await hass.services.async_call(
         "light", "turn_on", {"entity_id": light_id, "rgb_color": (10, 20, 30)}, blocking=True
     )
-    assert _writes(enhanced_ble) == [command(0x3C), lp_control.light_color(10, 20, 30)]
+    assert _writes(enhanced_ble) == [lp_control.light_color(10, 20, 30)]
 
 
 async def test_an_enhanced_model_without_light_or_massage_has_neither(

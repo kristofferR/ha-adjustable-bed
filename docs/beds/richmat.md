@@ -2090,7 +2090,7 @@ controls follow it after the first connection:
 | `02000` head massage, `01000` foot massage | Head and foot massage intensity (0 to 3, `02 01 zone level`), **Massage** switch (`02 06`), **Massage mode**: continuous, wave, medium wave, fast wave (`02 02`), Stop Massage |
 | `00800` and `00400` sonic massage | **Sonic massage level**: off to high (`02 05`), **Sonic massage frequency**: 28 or 40 Hz (`02 04`) |
 | `00080` colour light | Light colour (`04 01 00 R G B`), **Motion-activated light** (`04 03`) |
-| `00100` light | The light's on and off, which toggle |
+| `00100` light | The light's on and off, which toggle; a colour light also lights when given a colour, and never toggles to turn on |
 | `00040` or `00020` sleep metrics | **Occupancy detection** (`06 02`) |
 | `00001` Frame7 | **Sleep 1**, **Sleep 2** and **Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`) |
 | any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), seven alarms through `set_alarm`, and the clock through `sync_clock` |

@@ -201,8 +201,13 @@ class LpControlRichmatController(RichmatProfileController):
 
     @property
     def supports_explicit_light_on_control(self) -> bool:
-        """A colour turn-on also powers the light, with the toggle key."""
-        return self.supports_light_color_control
+        """No: the receiver shows a colour light as on while its colour is not black.
+
+        The app's light report decodes a non-black colour as on, so a colour write
+        lights it, and the toggle key, which cannot know a restored state, is never
+        sent as an "on".
+        """
+        return False
 
     @property
     def default_light_rgb_color(self) -> tuple[int, int, int] | None:
