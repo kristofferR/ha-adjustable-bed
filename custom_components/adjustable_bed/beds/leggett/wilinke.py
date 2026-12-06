@@ -167,13 +167,10 @@ async def build_controller(ctx: BuildContext) -> BedController:
         enhanced = stored.get("enhanced") is True
         mask = saved_mask
     # An enhanced receiver's model decides its massage and light, as the app's
-    # tabs do; the setup answers decide them on a plain receiver.
-    if enhanced:
-        massage = bool(mask & (lp_control.HEAD_MASSAGE | lp_control.FOOT_MASSAGE))
-        light = bool(mask & (lp_control.UNDER_BED_LIGHT | lp_control.RGB_LIGHT))
-    else:
-        massage = bool(ctx.data.get(CONF_HAS_MASSAGE, True))
-        light = bool(ctx.data.get(CONF_HAS_LIGHT, True))
+    # tabs do, so its profile carries every key and the controller shows those
+    # the model has; the setup answers decide them on a plain receiver.
+    massage = enhanced or bool(ctx.data.get(CONF_HAS_MASSAGE, True))
+    light = enhanced or bool(ctx.data.get(CONF_HAS_LIGHT, True))
     return LpControlRichmatController(
         ctx.coordinator,
         motors=product if isinstance(product, str) else None,

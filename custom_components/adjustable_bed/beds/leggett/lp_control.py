@@ -88,10 +88,23 @@ class LpControlRichmatController(RichmatProfileController):
         self._motors = lp_control.motors(motors)
         self._enhanced = enhanced
         self._caps = capabilities if enhanced else 0
-        self._light_on: bool | None = None
 
     def _has(self, capability: int) -> bool:
         return bool(self._caps & capability)
+
+    def _offers(self, button: str, capability: int) -> bool:
+        """A legacy key the user's pages, or an enhanced receiver's model, offer.
+
+        An enhanced receiver's profile carries every key; its model, which can
+        change on a link that stays up, decides which of them are shown.
+        """
+        if self._enhanced:
+            return self._has(capability) and button in (self.profile.codes or {})
+        return button in (self.profile.codes or {})
+
+    def _light_power(self) -> bool | None:
+        """The last delivered power state, kept by the coordinator across links."""
+        return self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON)
 
     # --- Motors and memories ------------------------------------------------
 
@@ -153,7 +166,8 @@ class LpControlRichmatController(RichmatProfileController):
         """Read a model the connection's device-information read missed, then store it."""
         client = self.client
         if self._enhanced and self._coordinator.ble_model is None and client is not None:
-            with contextlib.suppress(BleakError, TimeoutError):
+            # A failed read keeps the saved mask.
+            with contextlib.suppress(BleakError, TimeoutError, OSError):
                 async with asyncio.timeout(DEVICE_INFO_READ_TIMEOUT):
                     model = bytes(await client.read_gatt_char(lp_control.MODEL_NUMBER))
                 self._caps = lp_control.capabilities(model.decode("utf-8", "replace").strip("\x00 "))
@@ -175,9 +189,7 @@ class LpControlRichmatController(RichmatProfileController):
 
     @property
     def supports_lights(self) -> bool:
-        return "light_toggle" in (self.profile.codes or {}) or self._has(
-            lp_control.UNDER_BED_LIGHT | lp_control.RGB_LIGHT
-        )
+        return self._offers("light_toggle", lp_control.UNDER_BED_LIGHT | lp_control.RGB_LIGHT)
 
     @property
     def supports_light_toggle_control(self) -> bool:
@@ -197,23 +209,21 @@ class LpControlRichmatController(RichmatProfileController):
         return (255, 255, 255) if self.supports_light_color_control else None
 
     async def lights_toggle(self) -> None:
-        await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
-        if self._light_on is not None:
-            self._light_on = not self._light_on
-            self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._light_on))
+        power = self._light_power()
+        updates = () if power is None else (UNDER_BED_LIGHTS_ON(not power),)
+        with self.sent_state(*updates):
+            await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
 
     async def lights_on(self) -> None:
-        """The power key only toggles, so on and off follow the last command."""
-        if self._light_on is not True:
+        """The power key only toggles, so on and off follow the last delivered command."""
+        if self._light_power() is not True:
             with self.sent_state(UNDER_BED_LIGHTS_ON(True)):
                 await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
-            self._light_on = True
 
     async def lights_off(self) -> None:
-        if self._light_on is not False:
+        if self._light_power() is not False:
             with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
                 await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
-            self._light_on = False
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         if not self.supports_light_color_control:
@@ -229,7 +239,7 @@ class LpControlRichmatController(RichmatProfileController):
 
     @property
     def supports_massage(self) -> bool:
-        return "massage_off" in (self.profile.codes or {}) or self._has(_ANY_MASSAGE)
+        return self._offers("massage_off", _ANY_MASSAGE)
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -241,11 +251,11 @@ class LpControlRichmatController(RichmatProfileController):
 
     @property
     def supports_head_massage_intensity_step_control(self) -> bool:
-        return "massage_head_up" in (self.profile.codes or {})
+        return self._offers("massage_head_up", lp_control.HEAD_MASSAGE)
 
     @property
     def supports_foot_massage_intensity_step_control(self) -> bool:
-        return "massage_foot_up" in (self.profile.codes or {})
+        return self._offers("massage_foot_up", lp_control.FOOT_MASSAGE)
 
     @property
     def supports_massage_toggle_control(self) -> bool:
@@ -389,7 +399,7 @@ class LpControlRichmatController(RichmatProfileController):
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs: list[ControllerButtonSpec] = []
-        if "massage_wave" in (self.profile.codes or {}):
+        if self._offers("massage_wave", lp_control.HEAD_MASSAGE | lp_control.FOOT_MASSAGE):
             specs.append(massage_button("lp_control_massage_wave", "Wave massage", _massage_wave))
         if self._has(lp_control.FRAME7):
             for number in (1, 2, 3):
