@@ -724,6 +724,15 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             # The motion light state arrives when the bed reports it.
             await self.write_command(codec.PURPLE_VERSION_QUERY, cancel_event=asyncio.Event())
 
+    def on_disconnect(self) -> None:
+        super().on_disconnect()
+        if self.profile.motion_light:
+            # The light may change in the app while the link is released.
+            self._motion_light_state_current = False
+            self._status_pending = False
+            self._motion_light_half_minutes = None
+            self._motion_light_reported.clear()
+
     async def _query_status(self, cancel_event: asyncio.Event | None = None) -> None:
         """Ask for the status that reports the duration; it replaces the last report.
 

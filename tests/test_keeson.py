@@ -1590,6 +1590,8 @@ class TestPurpleSmartBaseProtocol:
             controller._on_notification(MagicMock(), bytearray(b"\xa5\x0c" + bytes(9) + b"\x79"))
             controller._on_notification(MagicMock(), status)
             assert not controller._motion_light_timer_offered()
+            controller.on_disconnect()
+            assert controller._motion_light_timer_offered()
             controller.write_command = AsyncMock()
             await controller.async_on_connect(SimpleNamespace(async_start_notify=AsyncMock()))
             del controller.write_command
