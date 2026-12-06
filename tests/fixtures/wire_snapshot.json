@@ -125154,7 +125154,8 @@
 "stop:legs_close": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000000796c2",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "button:sophie_program_tv": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000050052b03",1,0]]},
 "button:sophie_program_zero_g": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000090097b06",1,0]]},
-"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]}
+"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]},
+"button:sophie_refresh": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0500000000d814",1,0]]}
 }},
 "solace:sophie:fallback": {
 "info": {"bed_type": "solace", "controller": "SophieController", "gaps": ["memory_recall_1", "lights_on", "lights_off", "memory_recall_2", "light_level_0", "light_level_1", "light_level_2", "light_level_3", "light_level_4", "light_level_5", "light_level_6", "light_level_7", "light_level_8", "light_level_9", "light_level_10"], "module": "solace.sophie", "pulse": [10, 100]},
@@ -125247,7 +125248,8 @@
 "stop:legs_close": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000000796c2",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "button:sophie_program_tv": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000050052b03",1,0]]},
 "button:sophie_program_zero_g": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000090097b06",1,0]]},
-"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]}
+"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]},
+"button:sophie_refresh": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0500000000d814",1,0]]}
 }},
 "solace:sophie:named": {
 "info": {"bed_type": "solace", "controller": "SophieController", "gaps": ["memory_recall_1", "lights_on", "lights_off", "memory_recall_2", "light_level_0", "light_level_1", "light_level_2", "light_level_3", "light_level_4", "light_level_5", "light_level_6", "light_level_7", "light_level_8", "light_level_9", "light_level_10"], "module": "solace.sophie", "pulse": [10, 100]},
@@ -125340,7 +125342,8 @@
 "stop:legs_close": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000000796c2",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "button:sophie_program_tv": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000050052b03",1,0]]},
 "button:sophie_program_zero_g": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000090097b06",1,0]]},
-"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]}
+"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]},
+"button:sophie_refresh": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0500000000d814",1,0]]}
 }},
 "solace:sophie:qms2": {
 "info": {"bed_type": "solace", "controller": "SophieController", "gaps": ["memory_recall_1", "lights_on", "lights_off", "memory_recall_2", "light_level_0", "light_level_1", "light_level_2", "light_level_3", "light_level_4", "light_level_5", "light_level_6", "light_level_7", "light_level_8", "light_level_9", "light_level_10"], "module": "solace.sophie", "pulse": [10, 100]},
@@ -125433,7 +125436,8 @@
 "stop:legs_close": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000000796c2",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "button:sophie_program_tv": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000050052b03",1,0]]},
 "button:sophie_program_zero_g": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000090097b06",1,0]]},
-"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]}
+"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]},
+"button:sophie_refresh": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0500000000d814",1,0]]}
 }},
 "solace:sophie:side_alarm": {
 "info": {"bed_type": "solace", "controller": "SophieController", "gaps": ["memory_recall_1", "lights_on", "lights_off", "memory_recall_2", "light_level_0", "light_level_1", "light_level_2", "light_level_3", "light_level_4", "light_level_5", "light_level_6", "light_level_7", "light_level_8", "light_level_9", "light_level_10"], "module": "solace.sophie", "pulse": [10, 100]},
@@ -125526,7 +125530,8 @@
 "stop:legs_close": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000000796c2",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "button:sophie_program_tv": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000050052b03",1,0]]},
 "button:sophie_program_zero_g": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000090097b06",1,0]]},
-"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]}
+"button:sophie_program_anti_snore": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000f00fd304",1,0]]},
+"button:sophie_refresh": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0500000000d814",1,0]]}
 }},
 "solace:woosa": {
 "info": {"bed_type": "solace", "controller": "WoosaController", "gaps": ["memory_recall_1"], "module": "woosa", "pulse": [10, 100]},

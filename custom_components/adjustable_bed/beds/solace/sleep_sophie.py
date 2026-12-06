@@ -16,7 +16,6 @@ from ...profiles import sleep_sophie as app
 from ...profiles.ff_frame import SOLACE_PROFILES, SolaceProfile
 from ...profiles.ff_frame import SolaceCommands as C
 from ...state_keys import LIGHT_TIMER_OPTION
-from ..base import require_controller
 from ..entity_specs import ControllerButtonSpec
 from .sleep_sophie_feedback import SavedPositionFeedback, massage_feedback, timer_expired
 from .sophie import SophieControls
@@ -51,19 +50,7 @@ class SleepSophieController(SophieControls):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return (
-            *super().controller_button_specs,
-            ControllerButtonSpec(
-                "sleep_sophie_refresh",
-                "Refresh bed status",
-                lambda c: require_controller(c, SleepSophieController).refresh(),
-                translation_key="sleep_sophie_refresh",
-                diagnostic=True,
-            ),
-        )
-
-    async def refresh(self) -> None:
-        await self.write_command(codec.BACKGROUND_TAP)
+        return (*super().controller_button_specs, self.refresh_button("sleep_sophie_refresh"))
 
     async def _step_massage(
         self, key: StateKey[int], change: int, maximum: int, frame: bytes

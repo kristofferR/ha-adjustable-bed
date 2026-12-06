@@ -5394,6 +5394,9 @@
       "sleep_sophie_refresh": {
         "name": "Refresh bed status"
       },
+      "sophie_refresh": {
+        "name": "Refresh bed status"
+      },
       "flexirest_program_tv": {
         "name": "Save or clear TV position"
       },
