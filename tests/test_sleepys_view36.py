@@ -24,7 +24,11 @@ from custom_components.adjustable_bed.command_scheduler import (
     CommandKind,
     note_frame_written,
 )
-from custom_components.adjustable_bed.state_keys import LIGHT_LEVEL, MASSAGE_ACTIVE
+from custom_components.adjustable_bed.state_keys import (
+    LIGHT_LEVEL,
+    MASSAGE_ACTIVE,
+    UNDER_BED_LIGHTS_ON,
+)
 from tests.state_helpers import state_writer
 from tests.test_sleepys_elite_app import _controller, _VirtualClock
 
@@ -158,17 +162,26 @@ async def test_light_on_off_and_level_follow_the_36_screen() -> None:
     clock = _VirtualClock()
     writes = _recording(controller, clock)
 
-    # On is the light button once, STOP 200 ms later.
+    # On is the light button once, STOP 200 ms later. The button toggles, so a
+    # light already sent on gets no second press.
     await _run(controller, clock, controller.lights_on)
     assert writes == [(0, *LIGHT), (200, *STOP)]
+    assert state == {UNDER_BED_LIGHTS_ON: True}
+    writes.clear()
+    await _run(controller, clock, controller.lights_on)
+    assert writes == []
 
     # Off holds the light button, refreshed every 100 ms, for 3 seconds.
-    writes.clear()
     clock.now = 0.0
     await _run(controller, clock, controller.lights_off)
     assert [w[1:] for w in writes[:-1]] == [LIGHT] * 30
     assert [w[0] for w in writes[:-1]] == list(range(0, 3000, 100))
     assert writes[-1] == (3000, *STOP)
+    assert state == {UNDER_BED_LIGHTS_ON: False}
+    writes.clear()
+    await _run(controller, clock, controller.lights_on)
+    assert [w[1:] for w in writes] == [LIGHT, STOP]
+    state.pop(UNDER_BED_LIGHTS_ON)
 
     # A level goes down five steps, then up to the level, 200 ms apart.
     writes.clear()

@@ -49,6 +49,7 @@ from ...state_keys import (
     LIGHT_LEVEL,
     MASSAGE_ACTIVE,
     MASSAGE_TIMER_MINUTES,
+    UNDER_BED_LIGHTS_ON,
     massage_intensity,
 )
 from ..base import BedController
@@ -1514,8 +1515,12 @@ class SleepysEliteAppController(BedController):
     async def lights_on(self) -> None:
         if self.selector in _VIEW36_SELECTORS:
             # toggle36Light, which the app's "light on" voice command also runs:
-            # the light button once, STOP 200 ms later.
-            await self._send36((("underbedLighting", _STEP36_MS), ("stop", 0)))
+            # the light button once, STOP 200 ms later. The button toggles, so a
+            # light already sent on gets no second press.
+            if self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True:
+                return
+            with self.sent_state(UNDER_BED_LIGHTS_ON(True)):
+                await self._send36((("underbedLighting", _STEP36_MS), ("stop", 0)))
             return
         await self.send("turnonUnderbedLighting")
 
@@ -1524,9 +1529,10 @@ class SleepysEliteAppController(BedController):
             # turnOff36LightWithVoice: the light button held for 3 seconds, its
             # 100 ms refresh timed from the first press, then STOP.
             presses = _LIGHT36_OFF_HOLD_MS // _APP_REFRESH_MS
-            await self._send36(
-                (*(("underbedLighting", _APP_REFRESH_MS),) * presses, ("stop", 0))
-            )
+            with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
+                await self._send36(
+                    (*(("underbedLighting", _APP_REFRESH_MS),) * presses, ("stop", 0))
+                )
             return
         await self.send("turnoffUnderbedLighting")
         self._light_level = 0

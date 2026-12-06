@@ -182,7 +182,7 @@ once, with the app's pauses between frames.
 | Massage off | **Massage** switch off, **Massage off** | `massageOff` once |
 | Mode (Steady, Pulse, Wave) | **Massage mode** select | `massageOff`; 300 ms later `massageMode1`, `2` or `3`; 600 ms after `massageOff`, the level steps below. A running massage keeps its level, one that is off starts at level 3, and the running mode does nothing |
 | Level 0-7 | **Massage intensity** | The mode change above with the running mode, or Steady when massage is off. Each level above 3 is one `meanwhileStrengthAdd` and each below 3 one `meanwhileStrengthReduce`, each followed by STOP, 200 ms apart. Level 0 ends with `massageOff` instead |
-| Light on | **Under-bed lights** on | `underbedLighting` once, STOP 200 ms later |
+| Light on | **Under-bed lights** on | `underbedLighting` once, STOP 200 ms later. The button toggles, so nothing is sent while the light was last sent on |
 | Light off | **Under-bed lights** off | `underbedLighting` every 100 ms for 3 seconds, then STOP |
 | Brightness 0-5 | **Light level** | Five `lightReduce` steps to the lowest brightness, then one `lightAdd` per level, each followed by STOP, 200 ms apart |
 
