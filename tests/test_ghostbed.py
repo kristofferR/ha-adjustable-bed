@@ -21,6 +21,7 @@ from custom_components.adjustable_bed.codec import flexispot as codec
 from custom_components.adjustable_bed.const import CONF_BED_TYPE, DOMAIN
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
 from custom_components.adjustable_bed.profiles import ghostbed as app
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
@@ -188,9 +189,15 @@ async def test_native_controls_and_no_inferred_capabilities(hass):
     switches = {s.key: AdjustableBedControllerSwitch(coord, s) for s in bed.controller_switch_specs}
     await switches["massage"].async_turn_on()
     assert frames(client)[-1] == codec.frame(14, 1)
-    await coord.async_execute_controller_command(lambda c: c.lights_on())
+    (light,) = _light_entities_for(hass, coord)
+    light.hass = hass
+    light.async_write_ha_state = Mock()
+    await light.async_turn_on()
     assert frames(client)[-1] == codec.frame(4, 1)
     assert coord.controller_state[UNDER_BED_LIGHTS_ON] is True
+    await light.async_turn_off()
+    assert frames(client)[-1] == codec.frame(4, 2)
+    assert coord.controller_state[UNDER_BED_LIGHTS_ON] is False
     for spec in bed.controller_select_specs:
         if spec.key == "massage_mode":
             entity = AdjustableBedControllerSelect(coord, spec)
