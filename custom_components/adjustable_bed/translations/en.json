@@ -6065,6 +6065,45 @@
       },
       "mpe_read_settings": {
         "name": "Refresh bed settings"
+      },
+      "langjue_alarm_refresh": {
+        "name": "Refresh alarm"
+      },
+      "langjue_foot_up": {
+        "name": "Raise foot"
+      },
+      "langjue_foot_down": {
+        "name": "Lower foot"
+      },
+      "langjue_head_tilt_up": {
+        "name": "Tilt head up"
+      },
+      "langjue_head_tilt_down": {
+        "name": "Tilt head down"
+      },
+      "stand_up": {
+        "name": "Stand up"
+      },
+      "stand_down": {
+        "name": "Lower seat"
+      },
+      "rotate_up": {
+        "name": "Rotate out"
+      },
+      "rotate_down": {
+        "name": "Rotate in"
+      },
+      "lumbar_upper_up": {
+        "name": "Raise upper lumbar"
+      },
+      "lumbar_upper_down": {
+        "name": "Lower upper lumbar"
+      },
+      "lumbar_lower_up": {
+        "name": "Raise lower lumbar"
+      },
+      "lumbar_lower_down": {
+        "name": "Lower lower lumbar"
       }
     },
     "cover": {
@@ -6712,6 +6751,24 @@
       },
       "easyctrl_seat_4": {
         "name": "Seat 4"
+      },
+      "langjue_foot": {
+        "name": "Foot"
+      },
+      "langjue_head_tilt": {
+        "name": "Head tilt"
+      },
+      "stand": {
+        "name": "Stand"
+      },
+      "rotate": {
+        "name": "Rotate"
+      },
+      "lumbar_upper": {
+        "name": "Upper lumbar"
+      },
+      "lumbar_lower": {
+        "name": "Lower lumbar"
       }
     },
     "sensor": {
@@ -8605,6 +8662,9 @@
       },
       "mpe_right_adaptive_countdown": {
         "name": "Right adaptive countdown"
+      },
+      "langjue_alarm_time": {
+        "name": "Alarm time"
       }
     },
     "light": {
@@ -9059,6 +9119,9 @@
       },
       "mpe_right_floating": {
         "name": "Right floating mode"
+      },
+      "langjue_massage_power": {
+        "name": "Massage"
       }
     },
     "binary_sensor": {
@@ -11761,6 +11824,15 @@
           "standard": "Standard",
           "light": "Light",
           "experience": "Experience"
+        }
+      },
+      "langjue_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "1": "Mode 1",
+          "2": "Mode 2",
+          "3": "Mode 3",
+          "4": "Mode 4"
         }
       }
     },
@@ -19497,6 +19569,18 @@
     },
     "mpe_adaptive_checksum": {
       "message": "The mattress protocol cannot encode these settings. Choose a different firmness level or time."
+    },
+    "langjue_startup_incomplete": {
+      "message": "The bed did not complete Bluetooth startup. Reconnect and try again."
+    },
+    "langjue_motor_count_unusable": {
+      "message": "The bed reported more motors than this Bluetooth connection can control."
+    },
+    "langjue_motor_slot_unavailable": {
+      "message": "The bed reported fewer motors than this control needs. Check the chosen bed layout in Reconfigure."
+    },
+    "langjue_control_cooldown": {
+      "message": "Wait half a second before using this control again."
     }
   },
   "issues": {
@@ -20445,7 +20529,11 @@
         "elevate_both": "Elevate both",
         "pillow": "Pillow",
         "lumbar_pillow": "Lumbar / pillow",
-        "head_feet": "Head and feet"
+        "head_feet": "Head and feet",
+        "stand": "Stand",
+        "rotate": "Rotate",
+        "lumbar_upper": "Upper lumbar",
+        "lumbar_lower": "Lower lumbar"
       }
     },
     "direction": {

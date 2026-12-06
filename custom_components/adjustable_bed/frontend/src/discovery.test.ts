@@ -38,6 +38,14 @@ function hassWith(entries: EntityRegistryDisplayEntry[]): HomeAssistant {
   });
 }
 
+test.each([
+  { name: "Rotobed", motors: ["head", "langjue_foot", "stand", "lift", "rotate"] },
+  { name: "5517", motors: ["head", "langjue_foot", "langjue_head_tilt", "lumbar_upper", "lumbar_lower"] },
+])("Langjue $name shows motors in layout order", ({ motors }) => {
+  const hass = hassWith([...motors].reverse().map((motor) => entry(`cover.${motor}`, motor)));
+  expect(bedEntitiesForDevice(hass, "dev1").motors.map((motor) => motor.key)).toEqual(motors);
+});
+
 test("ErgoBQ groups each target with its motor and keeps independent native timers", () => {
   const hass = hassWith([
     ...[1, 2, 3, 4].flatMap((motor) => [

@@ -45,6 +45,36 @@ def render_motion(wire: WireFormat = WireFormat.COMFORT) -> str:
     )
 
 
+def render_rest_assist_motion() -> str:
+    wire = WireFormat.REST_ASSIST
+    slots = app.CATALOG["5515"].slots
+    return _commands([
+        *(
+            (f"{app.MOTOR_LABELS[motor]} {direction}",
+             codec.motion(len(slots), axis, up=direction == "up", wire=wire), "Without response")
+            for axis, motor in enumerate(slots) if motor is not None
+            for direction in ("up", "down")
+        ),
+        ("Foot down and Rotate up", codec.motion_vector(
+            len(slots), {slots.index("legs"): False, slots.index("rotate"): True}, wire=wire,
+        ), "Without response"),
+        ("STOP", codec.motion(len(slots), wire=wire), "Without response"),
+    ])
+
+
+def render_layouts() -> str:
+    return _block(_table(
+        ("Code", "Model", "Motor ports in order", "Light", "Massage"),
+        [
+            (f"`{code}`", layout.name or "—", ", ".join(
+                f"{port}. {app.MOTOR_LABELS[motor] if motor is not None else 'Unused'}"
+                for port, motor in enumerate(layout.slots, 1)
+            ), "Yes" if layout.light else "No", "Yes" if layout.massage else "No")
+            for code, layout in app.CATALOG.items()
+        ],
+    ))
+
+
 def render_presets(profile: app.Profile = app.COMFORT) -> str:
     labels = {
         "flat": "Flat",
@@ -56,15 +86,15 @@ def render_presets(profile: app.Profile = app.COMFORT) -> str:
     return _commands(
         [
             *(
-                (labels[key], codec.preset(mode), "Without response")
+                (labels[key], codec.preset(mode, wire=profile.wire), "Without response")
                 for key, mode in app.PRESETS.items()
             ),
             *(
-                (f"Recall memory {slot}", codec.preset(mode), "Without response")
+                (f"Recall memory {slot}", codec.preset(mode, wire=profile.wire), "Without response")
                 for slot, mode in enumerate(profile.memory_modes, 1)
             ),
             *(
-                (f"Save memory {slot}", codec.preset(mode, save=True), "Without response")
+                (f"Save memory {slot}", codec.preset(mode, save=True, wire=profile.wire), "Without response")
                 for slot, mode in enumerate(profile.memory_modes, 1)
             ),
         ]
@@ -74,8 +104,8 @@ def render_presets(profile: app.Profile = app.COMFORT) -> str:
 def render_accessories(wire: WireFormat = WireFormat.COMFORT) -> str:
     return _commands(
         [
-            ("Light on", codec.light(True), "Without response"),
-            ("Light off", codec.light(False), "Without response"),
+            ("Light on", codec.light(True, wire=wire), "Without response"),
+            ("Light off", codec.light(False, wire=wire), "Without response"),
             ("Head massage (level 1)", codec.massage_level(1, 1, wire=wire), "With response"),
             ("Foot massage (level 1)", codec.massage_level(2, 1, wire=wire), "With response"),
             ("Head massage off", codec.massage_level(1, 0, wire=wire), "With response"),
@@ -136,7 +166,7 @@ def render_alarm(wire: WireFormat = WireFormat.COMFORT) -> str:
             ),
             (
                 "Disable the stored Flat alarm at 08:00",
-                codec.alarm_enabled(codec.alarm(3, (), 8, 0)[-8:], False, wire=wire),
+                codec.alarm_enabled(codec.alarm(3, (), 8, 0, wire=wire)[-8:], False, wire=wire),
                 "With response",
             ),
         ]
@@ -165,6 +195,16 @@ def render_timing(profile: app.Profile = app.COMFORT) -> str:
                         f"{setting} at {offset} ms" for offset, setting, _ in app.MASSAGE_STOP
                     ),
                 ),
+                *([
+                    ("Massage refresh", ", ".join(
+                        f"{name} at {offset} ms"
+                        for (offset, _, _), name in zip(
+                            profile.massage_queries, ("head", "foot", "mode", "timer"), strict=True,
+                        )
+                    )),
+                    ("Flat and light", f"Shared {app.QUICK_TAP_COOLDOWN_MS} ms cooldown"),
+                    ("Built-in presets", f"Separate {app.QUICK_TAP_COOLDOWN_MS} ms cooldown"),
+                ] if profile is app.REST_ASSIST else []),
             ],
         )
     )
@@ -199,4 +239,10 @@ BLOCKS.extend([
     (GUIDE, "langjue-alya-accessories", lambda: render_accessories(WireFormat.ALYA)),
     (GUIDE, "langjue-alya-alarm", lambda: render_alarm(WireFormat.ALYA)),
     (GUIDE, "langjue-alya-timing", lambda: render_timing(app.ALYA)),
+    (GUIDE, "langjue-layouts", render_layouts),
+    (GUIDE, "langjue-rest-assist-motion", render_rest_assist_motion),
+    (GUIDE, "langjue-rest-assist-presets", lambda: render_presets(app.REST_ASSIST)),
+    (GUIDE, "langjue-rest-assist-accessories", lambda: render_accessories(WireFormat.REST_ASSIST)),
+    (GUIDE, "langjue-rest-assist-alarm", lambda: render_alarm(WireFormat.REST_ASSIST)),
+    (GUIDE, "langjue-rest-assist-timing", lambda: render_timing(app.REST_ASSIST)),
 ])

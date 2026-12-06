@@ -52,8 +52,15 @@ docstring names its routes and their evidence.
 | Kaidi mesh: Rize Seat, Floyd Home and ISleep | `codec/kaidi.py` | `profiles/kaidi.py` | [Kaidi](../beds/kaidi.md) | `tests/kaidi_vectors.py` |
 | JMC400: Jensen Adjustable Sleep and Svane Remote | `codec/jmc.py` | `profiles/jmc.py` | [JMC400](../beds/jmc.md) | `tests/jmc_vectors.py` |
 | Vibradorm VMAT: generic route, Caresse, Werkmeister, VMAT, Froli Control and V-MAT Basic | `codec/vibradorm.py` | `profiles/vibradorm.py`, `profiles/vmatbasic.py` | [Vibradorm](../beds/vibradorm.md) | `tests/vibradorm_vectors.py` |
+| Langjue P1: Comfort Smart Bed, Alya Smart Bed and Rest Assist | `codec/langjue.py` | `profiles/langjue.py` | [Langjue](../beds/langjue.md) | `tests/test_langjue.py`, `tests/test_langjue_rest_assist.py` |
 
 Each family's guide lists the bed types it backs.
+
+Rest Assist uses Langjue P1's payload sum, opcode and argument fields with an
+`AA` marker. It places motion width in the argument field and uses the same
+codec's vector builder. The catalog preserves motor ports across all three
+apps, including the unused ports in two layouts. Rest Assist can combine held
+directions in one frame. Releasing either direction clears the whole vector.
 
 `codec/okin_ore.py` builds the Okin ORE `A5 5A` frame for the `okin_ore`
 controller and the BOX1220 routes of Sleepy's Elite and AdjustableM5X4. No app
@@ -364,10 +371,10 @@ Held motion and concurrent motors are declared in `execution.py`'s
 or an `execution` override on a standalone controller. The codec states what
 the wire can express; the profile states what its own app is proven to do.
 Nothing is declared by analogy with another app, family or shared codec. The
-Okin N-frame codec can OR any motor words, but only the profiles whose apps
-compose two axes and release one without stopping the other declare
-`concurrent`. Prodigy 2 composes keys but its release clears them all, so it
-stays serialized.
+Okin N-frame codec can OR motor words. A profile declares `concurrent` when its
+app proves overlapping holds. Its stream driver determines whether releasing
+one member leaves the other moving or ends the whole stream. Prodigy 2 stays
+serialized.
 
 - **Hold** is `stream` (the app refreshes a held frame until release) or
   `latched` (one start frame and an explicit stop). `hold_controls` scopes it to

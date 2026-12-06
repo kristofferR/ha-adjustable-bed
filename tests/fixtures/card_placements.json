@@ -2125,6 +2125,29 @@
  "button:konfurt_query_alarm": {
   "card_section": "utility"
  },
+ "button:langjue_alarm_refresh": {
+  "card_section": "hidden"
+ },
+ "button:langjue_foot_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "langjue_foot"
+ },
+ "button:langjue_foot_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "langjue_foot"
+ },
+ "button:langjue_head_tilt_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "langjue_head_tilt"
+ },
+ "button:langjue_head_tilt_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "langjue_head_tilt"
+ },
  "button:lattoflex_reset_position": {
   "card_section": "presets"
  },
@@ -2271,6 +2294,16 @@
   "card_role": "down",
   "card_motor": "lumbar"
  },
+ "button:lumbar_lower_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lumbar_lower"
+ },
+ "button:lumbar_lower_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lumbar_lower"
+ },
  "button:lumbar_pillow_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -2285,6 +2318,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "lumbar"
+ },
+ "button:lumbar_upper_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lumbar_upper"
+ },
+ "button:lumbar_upper_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lumbar_upper"
  },
  "button:main_motor_down": {
   "card_section": "motors",
@@ -3352,6 +3395,16 @@
   "card_section": "presets",
   "card_role": "save"
  },
+ "button:rotate_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "rotate"
+ },
+ "button:rotate_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "rotate"
+ },
  "button:ruf_richmat_lift_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3951,6 +4004,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "stair"
+ },
+ "button:stand_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "stand"
+ },
+ "button:stand_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "stand"
  },
  "button:starcode_abm5_4_light_minus": {
   "card_section": "lighting"
@@ -4895,6 +4958,14 @@
   "card_section": "motors",
   "card_motor": "kingkoil_head_b"
  },
+ "cover:langjue_foot": {
+  "card_section": "motors",
+  "card_motor": "langjue_foot"
+ },
+ "cover:langjue_head_tilt": {
+  "card_section": "motors",
+  "card_motor": "langjue_head_tilt"
+ },
  "cover:left_head": {
   "card_section": "motors",
   "card_motor": "left_head"
@@ -4927,9 +4998,17 @@
   "card_section": "motors",
   "card_motor": "lumbar"
  },
+ "cover:lumbar_lower": {
+  "card_section": "motors",
+  "card_motor": "lumbar_lower"
+ },
  "cover:lumbar_pillow": {
   "card_section": "motors",
   "card_motor": "lumbar_pillow"
+ },
+ "cover:lumbar_upper": {
+  "card_section": "motors",
+  "card_motor": "lumbar_upper"
  },
  "cover:malouf_full_tilt": {
   "card_section": "motors",
@@ -5151,6 +5230,10 @@
   "card_section": "motors",
   "card_motor": "rise"
  },
+ "cover:rotate": {
+  "card_section": "motors",
+  "card_motor": "rotate"
+ },
  "cover:ruf_richmat_lift": {
   "card_section": "motors",
   "card_motor": "ruf_richmat_lift"
@@ -5246,6 +5329,10 @@
  "cover:stair": {
   "card_section": "motors",
   "card_motor": "stair"
+ },
+ "cover:stand": {
+  "card_section": "motors",
+  "card_motor": "stand"
  },
  "cover:starcode_m1x12_part_1": {
   "card_section": "motors",
@@ -6381,6 +6468,9 @@
  "select:l2motion_sound_mode": {
   "card_section": "utility"
  },
+ "select:langjue_massage_mode": {
+  "card_section": "massage"
+ },
  "select:lattoflex_heating_timer": {
   "card_section": "climate"
  },
@@ -7366,6 +7456,9 @@
   "card_role": "timer"
  },
  "sensor:konfurt_wave": {
+  "card_section": "hidden"
+ },
+ "sensor:langjue_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:leggett_led_mask": {
@@ -8495,6 +8588,9 @@
  },
  "switch:langjue_alarm_enabled": {
   "card_section": "utility"
+ },
+ "switch:langjue_massage_power": {
+  "card_section": "massage"
  },
  "switch:lattoflex_heating": {
   "card_section": "climate"

@@ -363,7 +363,11 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_ROEWA_LEGACY: SideProfile("RÖWA remote 1.0", variant_owned=True),
     "avek": SideProfile("AVEK Ergo System"),
     "active_sleep": SideProfile("Active Sleep"),
-    BED_TYPE_LANGJUE: SideProfile("Langjue bed app", variant_owned=True),
+    BED_TYPE_LANGJUE: SideProfile(
+        "Langjue bed app",
+        frozenset({CONF_BLE_DEVICE_NAME}),
+        variant_owned=True,
+    ),
     BED_TYPE_CHEERS_SMART_BUTLER: SideProfile("CHEERS Smart Butler"),
     BED_TYPE_SECRET_MOTIONBED: SideProfile("Secret Motion Bed"),
     BED_TYPE_ZINUS: SideProfile("Zinus智能", variant_owned=True),
