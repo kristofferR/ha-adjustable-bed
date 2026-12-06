@@ -27,6 +27,7 @@ from ...const import (
     SLEEP_NUMBER_MCR_TX_CHAR_UUID,
 )
 from ...controller_state import StateKey, StateUpdate, sided
+from ...errors import invalid
 from ...profiles.sleepiq import MCR
 from ...state_keys import (
     FOOTWARMING_HVAC_MODE,
@@ -305,10 +306,12 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
                 spec = catalog_button(
                     f"sleepiq_reset_{side}_{preset.lower().replace(' ', '_')}",
                     f"Reset {side} {preset} position",
-                    action("preset_reset", {"side": side, "preset": preset}),
+                    _confirmation_required,
                     kind=Kind.EXTRA,
                     diagnostic=True,
                     requires_confirmation=True,
+                    enforce_confirmation=True,
+                    confirmed_press_fn=action("preset_reset", {"side": side, "preset": preset}),
                 )
                 if spec is not None:
                     specs.append(spec)
@@ -610,6 +613,11 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
 
     @property
     def has_dynamic_controller_entities(self) -> bool:
+        return True
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        """A foundation found after setup adds its preset reset buttons."""
         return True
 
     async def set_sleep_number_setting_for_side(self, side: str, value: int) -> None:
@@ -2162,3 +2170,7 @@ async def build_controller(ctx: BuildContext) -> SleepNumberMcrController:
     return SleepNumberMcrController(
         coordinator, client_identifier=identifier, manufacturer_data=ctx.manufacturer_data
     )
+
+
+async def _confirmation_required(_controller: BedController) -> None:
+    raise invalid("button_confirmation_required")

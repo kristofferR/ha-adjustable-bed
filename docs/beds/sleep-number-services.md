@@ -165,7 +165,7 @@ must be integers and booleans must be actual booleans.
 | position | `axis`, `position`, `side` | None | Action |
 | stop | `side` | None | Action |
 | preset_save | `preset`, `side` | None | Action |
-| preset_reset | `preset`, `side` | None | Not offered |
+| preset_reset | `preset`, `side` | None | Confirmed diagnostic button |
 | preset_timer | `preset`, `side`, `timer` | None | Action |
 | firmness_favorite | `firmness`, `side` | None | Action |
 | firmness_favorites | None | None | Action |
