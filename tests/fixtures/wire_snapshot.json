@@ -30952,7 +30952,7 @@
 "ergoguest": {
 "info": {"bed_type": "ergoguest", "controller": "ErgoGuestController", "module": "keeson.ergoguest", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[100,"6e400002",false,"3744304530303445333832323043414235344331",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"6e400002",false,"aa03000a00040101000000f9f355",10,100],[1300,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},
 "head_down": {"status":"ok","writes":[[0,"6e400002",false,"aa03000a00040102000000f8f355",10,100],[1300,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},
 "head_stop": {"status":"ok","writes":[[300,"6e400002",false,"aa03000a00040100000000faf355",1,0]]},

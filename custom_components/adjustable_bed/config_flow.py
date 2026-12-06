@@ -1771,7 +1771,7 @@ def _name_rule_setup_name(bed_type: str | None, name: str | None) -> dict[str, s
         and bed_type not in (
             BED_TYPE_GMMOTOR, BED_TYPE_MOTOMOTION, "bedgear", "l2motion", BED_TYPE_MOODBASE,
             BED_TYPE_VIVASLEEP, "suta", BED_TYPE_TRUEMOTION, "sleep_evolution", "wsilver_legacy",
-            "zero_g", BED_TYPE_RICHMAT_THOMAS,
+            "zero_g", BED_TYPE_RICHMAT_THOMAS, BED_TYPE_ERGOGUEST,
         )
     ) or name is None or is_mac_like_name(name):
         return {}

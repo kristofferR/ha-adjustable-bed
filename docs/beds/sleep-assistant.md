@@ -848,6 +848,17 @@ ATT delivery and any initialization requirements still need hardware validation.
 Home Assistant connects through its own Bluetooth stack and leaves the
 receiver's authorization requirements in place.
 
+ErgoGuest connects only to the receiver whose Bluetooth name equals the bed ID
+from the hotel account, so that name is the bed ID. Home Assistant uses the
+name the receiver advertises, or the name saved when it was picked from the
+discovered devices during setup.
+When the name ends in eight decimal digits, every connection sends the app's
+identity frame built from them (the identity row under Commands). The frame is
+uppercase ASCII: `7D0E00`, the four digit pairs in reverse order as two hex
+characters each, `AB54`, then the low byte of 117 minus the sum of the pairs. A
+name without that ending sends nothing, as in the app, which cannot build the
+frame from it.
+
 #### Controls
 
 Head and foot covers and the shared `hold_control` action drive manual
@@ -892,6 +903,7 @@ This setting is separate from the Anti-snore position preset.
 | Inquiry | `AA 03 00 0A 00 04 01 00 00 00 00 FA F3 55` |
 | Release | `AA 03 00 0A 00 04 01 00 00 00 00 FA F3 55` |
 | Read anti-snore sensitivity | `37 39 30 33 31 36 30 32 30 31 36 41` |
+| Identity, name `KSBT012345678` | `37 44 30 45 30 30 34 45 33 38 32 32 30 43 41 42 35 34 43 31` |
 <!-- /generated -->
 
 #### Timing
@@ -902,6 +914,10 @@ Flat sends once and follows up with neutral at 300, 500 and 700 ms. The
 diagnostic **Refresh remote status** button sends only the three follow-ups.
 The scheduler serializes the inquiry with movement and delayed writes stay
 bound to the connection where the command began.
+
+The identity frame follows a successful notification subscription after 100 ms.
+A failed subscription skips it. A failed identity write is logged and the
+connection stays up, as in the app.
 
 #### Notifications
 
@@ -927,8 +943,8 @@ sent them. **Set bed clock** sends the same local time on demand.
 
 Based on ErgoGuest 2.1.1 (43). The profile shares the Sleep Assistant AA key
 carrier and uses its own fixed key map and reply decoding. Receiver acceptance,
-the effect of release on physical movement and behavior on disconnect still
-need hardware testing.
+whether the receiver needs the identity frame, the effect of release on
+physical movement and behavior on disconnect still need hardware testing.
 
 ### Wellness Retreat
 
