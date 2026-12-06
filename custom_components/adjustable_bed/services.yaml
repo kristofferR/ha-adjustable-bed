@@ -3893,6 +3893,12 @@ onlysnore_set_alarm:
       default: false
       selector:
         boolean:
+    wake_action:
+      default: zero_g
+      selector:
+        select:
+          options: [zero_g, flat, memory_1, memory_2, massage]
+          translation_key: set_alarm_wake_action
 
 bobpowerbase:
   fields:

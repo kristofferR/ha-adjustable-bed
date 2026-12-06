@@ -115,6 +115,15 @@ class FlexispotController(ProfileExecution[app.FlexispotProfile], BedController)
         return self.profile.light
 
     @property
+    def supports_discrete_light_control(self) -> bool:
+        return self.profile.light
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        """Status records report the light; commands publish what they sent."""
+        return self.profile.light
+
+    @property
     def supports_massage(self) -> bool:
         return True
 

@@ -289,6 +289,39 @@ async def test_hj_screen_requires_distinct_notification_role(model, name):
         await controller.stop_keepalive()
 
 
+# A89 P2-07..P2-17: HJ001, HJ010, HJ011 and QRRM share the HJ001 screen.
+HJ_PRESETS = {
+    "recall_sleep": "6e010031a0",
+    "recall_leisure": "6e01002e9d",
+    "recall_relax": "6e010045b4",
+    "recall_deep": "6e010046b5",
+    "recall_sleep_aid": "6e01002f9e",
+    "recall_decomp": "6e0100309f",
+    "program_leisure": "6e01002b9a",
+    "program_relax": "6e010066d5",
+    "program_deep": "6e010069d8",
+    "program_sleep_aid": "6e01002c9b",
+    "program_decomp": "6e01002d9c",
+}
+
+
+async def test_qrrm_offers_every_hj001_preset_recall_and_save():
+    client, control = receiver(name="QRRM", model="qrrm", properties=("write", "notify"))
+    _, controller = await live_controller(client, "qrrm", "QRRM")
+    try:
+        await controller.start_notify()
+        specs = {spec.key: spec for spec in controller.controller_button_specs}
+        for key, frame in HJ_PRESETS.items():
+            assert specs[f"ai_bed_{key}"].requires_confirmation == key.startswith("program_")
+            await controller.action(key)
+            client.write_gatt_char.assert_awaited_once_with(
+                control, bytes.fromhex(frame), response=True,
+            )
+            client.write_gatt_char.reset_mock()
+    finally:
+        await controller.stop_keepalive()
+
+
 async def test_limos_stock_app_has_its_own_trailer_and_save_gesture(monkeypatch):
     expected = {
         "head_up": "dd86655c88f60bb7347a",

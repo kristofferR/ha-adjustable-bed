@@ -1,5 +1,10 @@
 """Softide tables over the shared AA codec and independent app profile."""
 
+import json
+from collections import Counter
+from functools import cache
+from pathlib import Path
+
 from custom_components.adjustable_bed.profiles import softide as app
 from custom_components.adjustable_bed.profiles import softide_335
 
@@ -122,16 +127,45 @@ def sfd1_transport() -> str:
     ))
 
 
+@cache
+def _cover_name(motor: str) -> str:
+    translations = Path(softide_335.__file__).parents[1] / "translations/en.json"
+    covers = json.loads(translations.read_text(encoding="utf-8"))["entity"]["cover"]
+    return covers[softide_335.MOTOR_TRANSLATION_KEYS.get(motor, motor)]["name"]
+
+
+def _sfd1_motors(layout: str) -> str:
+    controls = softide_335.movement_for_layout(layout)
+    motors = dict.fromkeys(control.rpartition("_")[0] for control in controls)
+    return ", ".join(map(_cover_name, motors))
+
+
+def _sfd1_movement() -> list[tuple[str, bytes]]:
+    """Each held key, qualified by its layouts where it departs from the usual row."""
+    layouts: dict[tuple[str, bytes], list[str]] = {}
+    for layout in (*softide_335.MODEL_LAYOUTS, softide_335.FALLBACK_LAYOUT):
+        for control, frame in softide_335.movement_for_layout(layout).items():
+            layouts.setdefault((control, frame), []).append(layout)
+    variants = Counter(control for control, _ in layouts)
+    rows = []
+    for (control, frame), names in layouts.items():
+        motor, _, direction = control.rpartition("_")
+        label = f"{_cover_name(motor)} {direction}"
+        if softide_335.MOVEMENT.get(control) != frame:
+            label += f" ({', '.join(names)})"
+        elif variants[control] > 1:
+            label += " (other layouts)"
+        rows.append((label, frame))
+    return rows
+
+
 def sfd1_commands() -> str:
     refresh = f"Immediate, then every {softide_335.REFRESH_MS} ms while held"
     release = " and ".join(f"{offset} ms" for offset in softide_335.RELEASE_OFFSETS_MS)
     return _block(_table(
         ("Control", "Frame", "Schedule"),
         (
-            *((name.replace("_", " ").capitalize(), _hex(frame), refresh)
-              for name, frame in softide_335.MOVEMENT.items()),
-            *((name.replace("_", " ").capitalize(), _hex(frame), refresh)
-              for name, frame in softide_335.WAIST_MOVEMENT.items()),
+            *((name, _hex(frame), refresh) for name, frame in _sfd1_movement()),
             *((name, _hex(frame), "Once per press") for name, frame in softide_335.PRESETS.items()),
             *((name, _hex(frame), "Once per press") for name, frame in (
                 ("Anti-snore", softide_335.ANTI_SNORE), ("Movie", softide_335.MOVIE),
@@ -152,17 +186,13 @@ def softide_335_models() -> str:
         if softide_335.layout_for_model(model) == softide_335.FALLBACK_LAYOUT
     )
     return _block(_table(
-        ("Remote layout", "Model IDs", "Controls"),
+        ("Remote layout", "Model IDs", "Movement"),
         (
             *(
-                (
-                    layout,
-                    ", ".join(map(str, models)),
-                    "Presets" if str(models[0]) in softide_335.PRESET_ONLY_MODELS else "Movement and presets",
-                )
+                (layout, ", ".join(map(str, models)), _sfd1_motors(layout))
                 for layout, models in softide_335.MODEL_LAYOUTS.items()
             ),
-            (softide_335.FALLBACK_LAYOUT, fallback, "Movement and presets"),
+            (softide_335.FALLBACK_LAYOUT, fallback, _sfd1_motors(softide_335.FALLBACK_LAYOUT)),
         ),
     ))
 

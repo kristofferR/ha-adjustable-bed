@@ -40,7 +40,7 @@ MODEL_CHOICES: Final = {
 } | {
     "limos": "Limos (MPE Smart Bedding only)",
     "hj001": "HJ001, HJ010 and HJ011",
-    "qrrm": "QRRM (Sleep only)",
+    "qrrm": "QRRM",
 } | ADAPTIVE_MODELS
 
 # These unsupported routes win over later matches in the stock factory.
@@ -74,7 +74,8 @@ MODEL_PROFILES: Final = {
     "309": _V3,
     "limos": replace(PROFILES["limos"], key="mpe_limos", codec="limoss-plaintext-sum"),
     "hj001": replace(PROFILES["hj001"], key="mpe_hj001"),
-    "qrrm": replace(PROFILES["qrrm"], key="mpe_qrrm"),
+    # MPE builds the HJ001 screen for QRRM (A89 P2), unlike AI Bed's Sleep-only route.
+    "qrrm": replace(PROFILES["hj001"], key="mpe_qrrm"),
 }
 
 # These models use the capability-aware shared bed controls.

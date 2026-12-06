@@ -9,7 +9,8 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
+from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final, cast
 
@@ -32,6 +33,7 @@ from ...command_scheduler import (
     Delivery,
     current_command_context,
     delivered,
+    note_frame_skipped,
 )
 from ...const import (
     CONF_SLEEPYS_ELITE_SELECTOR,
@@ -43,7 +45,13 @@ from ...const import (
 )
 from ...controller_state import StateKey, StateUpdate
 from ...execution import ExecutionCapabilities
-from ...state_keys import LIGHT_LEVEL, MASSAGE_TIMER_MINUTES, massage_intensity
+from ...state_keys import (
+    LIGHT_LEVEL,
+    MASSAGE_ACTIVE,
+    MASSAGE_TIMER_MINUTES,
+    UNDER_BED_LIGHTS_ON,
+    massage_intensity,
+)
 from ..base import BedController
 from ..builder import BuildContext
 from ..catalog_buttons import as_save, on_off_switch
@@ -85,6 +93,27 @@ _APP_HOLD_MIN_MS = 100
 _APP_HOLD_MAX_MS = 60_000
 _MOTION_SENSOR_REFRESH_MS = 5_000
 _DEADLINE_EPSILON_SECONDS = 1e-9
+
+# Control boxes whose massage and light controls follow the app's MassageView36
+# and LightView36 screens (HomeController in com.okin.bedding.sleepy 1.1.5). The
+# box reports neither, so the app keeps both itself and writes each of its own
+# routes once, with fixed pauses between frames.
+_VIEW36_SELECTORS: Final = frozenset({"BOX3633"})
+# massageMode1, massageMode2 and massageMode3, labelled Steady, Pulse and Wave.
+_MASSAGE36_MODES: Final = ("steady", "pulse", "wave")
+_MASSAGE36_MAX = 7
+# A mode starts at level 3; the app counts its level steps from there.
+_MASSAGE36_START_LEVEL = 3
+# After massageOff the mode follows at 300 ms and the level steps at 600 ms.
+_MASSAGE36_PAUSE_MS = 300
+_LIGHT36_MAX = 5
+# Five lightReduce steps take any brightness to the lowest before lightAdd counts up.
+_LIGHT36_FLOOR_STEPS = 5
+# Each massage or brightness step and its STOP are 200 ms apart, as is the light
+# button and its STOP.
+_STEP36_MS = 200
+# Light off holds the light button for the 3 seconds the app asks for.
+_LIGHT36_OFF_HOLD_MS = 3_000
 
 
 _SAVE_BUTTONS: Final = frozenset(
@@ -168,6 +197,7 @@ def _same_uuid(left: str, right: str) -> bool:
 LIGHT_COLORS: Final = ("white", "red", "orange", "yellow", "green", "blue", "purple")
 LIGHT_COLOR: Final = StateKey[str | None]("sleepys_app_light_color")
 MASSAGE_INTENSITY: Final = massage_intensity("all")
+MASSAGE_MODE: Final = StateKey[str | None]("sleepys_app_massage_mode")
 
 
 def _field_key(field: str) -> StateKey[int | float]:
@@ -196,7 +226,8 @@ class SleepysEliteAppController(BedController):
         self._initialized = False
         self._position_data: dict[str, float] = {}
         self._app_fields: dict[str, _AppFieldValue] = {}
-        self.forward_controller_state_updates(MASSAGE_INTENSITY(0))
+        if selector not in _VIEW36_SELECTORS:
+            self.forward_controller_state_updates(MASSAGE_INTENSITY(0))
         self._light_level = 0
         self._light_level_known = False
         self._light_color_code = 1
@@ -777,7 +808,7 @@ class SleepysEliteAppController(BedController):
 
     @property
     def supports_lights(self) -> bool:
-        return self.selector in _BOX25_SELECTORS
+        return self.selector in _BOX25_SELECTORS or self.selector in _VIEW36_SELECTORS
 
     @property
     def supports_under_bed_lights(self) -> bool:
@@ -793,7 +824,12 @@ class SleepysEliteAppController(BedController):
 
     @property
     def supports_massage(self) -> bool:
-        return self.selector in _BOX25_SELECTORS
+        return self.selector in _BOX25_SELECTORS or self.selector in _VIEW36_SELECTORS
+
+    @property
+    def supports_massage_toggle_control(self) -> bool:
+        # The 36 massage screen starts massage with a mode, never with this toggle.
+        return self.selector not in _VIEW36_SELECTORS and super().supports_massage_toggle_control
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -813,12 +849,12 @@ class SleepysEliteAppController(BedController):
 
     @property
     def supports_massage_timer(self) -> bool:
-        return self.supports_massage
+        return self.selector in _BOX25_SELECTORS
 
     @property
     def massage_timer_options(self) -> list[int]:
         # Timer codes 1/2/3 are the 10/20/30 minute choices.
-        return [10, 20, 30] if self.supports_massage else []
+        return [10, 20, 30] if self.supports_massage_timer else []
 
     @property
     def massage_timer_can_turn_off(self) -> bool:
@@ -835,7 +871,7 @@ class SleepysEliteAppController(BedController):
 
     @property
     def light_level_max(self) -> int:
-        return 6
+        return _LIGHT36_MAX if self.selector in _VIEW36_SELECTORS else 6
 
     @property
     def held_control_options(self) -> tuple[str, ...]:
@@ -872,22 +908,22 @@ class SleepysEliteAppController(BedController):
             payload = codec.position_target(int(axis_text), code)
             builder = "changePosition"
         elif control == "light_level":
-            if not self.supports_lights or not 0 <= code <= 6:
+            if self.selector not in _BOX25_SELECTORS or not 0 <= code <= 6:
                 raise ValueError("Sleepy's light level must be between 0 and 6")
             payload = codec.extended(0x00, code)
             builder = "changeLightBrightness"
         elif control == "light_color_code":
-            if not self.supports_lights or not 1 <= code <= 7:
+            if self.selector not in _BOX25_SELECTORS or not 1 <= code <= 7:
                 raise ValueError("Sleepy's current color control accepts codes 1 to 7")
             payload = codec.extended(0x01, code)
             builder = "changeLightColorLevel"
         elif control == "massage_timer_code":
-            if not self.supports_massage or code not in (1, 2, 3):
+            if self.selector not in _BOX25_SELECTORS or code not in (1, 2, 3):
                 raise ValueError("Sleepy's massage timer code must be 1, 2, or 3")
             payload = codec.extended(0x07, code)
             builder = "changeMassageTime"
         elif control == "massage_intensity_all":
-            if not self.supports_massage or not 0 <= code <= 7:
+            if self.selector not in _BOX25_SELECTORS or not 0 <= code <= 7:
                 raise ValueError("Sleepy's combined massage intensity must be 0 to 7")
             intensity = 0 if code == 0 else code + 1
             payload = codec.extended(0x06, intensity, intensity)
@@ -982,7 +1018,7 @@ class SleepysEliteAppController(BedController):
                         ).set_position_target(axis, int(value)),
                     )
                 )
-        if self.supports_lights:
+        if self.selector in _BOX25_SELECTORS:
             specs.append(
                 ControllerNumberSpec(
                     key="light_level",
@@ -1001,7 +1037,20 @@ class SleepysEliteAppController(BedController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if not self.supports_lights:
+        if self.selector in _VIEW36_SELECTORS:
+            return (
+                ControllerSelectSpec(
+                    key="sleepys_app_massage_mode",
+                    translation_key="sleepys_app_massage_mode",
+                    state_key=MASSAGE_MODE,
+                    options=_MASSAGE36_MODES,
+                    select_fn=lambda ctrl, mode: cast(
+                        SleepysEliteAppController, ctrl
+                    ).set_massage_mode(mode),
+                    card=CARD_MASSAGE,
+                ),
+            )
+        if self.selector not in _BOX25_SELECTORS:
             return ()
         return (
             ControllerSelectSpec(
@@ -1155,6 +1204,21 @@ class SleepysEliteAppController(BedController):
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         specs: list[ControllerSwitchSpec] = []
+        if self.selector in _VIEW36_SELECTORS:
+            # The massage screen's on/off button. The box reports nothing, so the
+            # switch shows what was last sent, as level and mode changes do.
+            specs.append(
+                on_off_switch(
+                    "sleepys_app_massage",
+                    "massage",
+                    lambda ctrl: cast(SleepysEliteAppController, ctrl).massage_on(),
+                    lambda ctrl: cast(SleepysEliteAppController, ctrl).massage_off(),
+                    state_key=MASSAGE_ACTIVE,
+                    assumed_state=True,
+                    icon="mdi:vibrate",
+                    card=CARD_MASSAGE,
+                )
+            )
         if self.selector in _BOX25_SELECTORS and all(
             (builder, self.selector) in ROUTES for builder in ("massageOn", "massageOff")
         ):
@@ -1272,6 +1336,17 @@ class SleepysEliteAppController(BedController):
 
     async def set_light_level(self, level: int) -> None:
         """Send the controller-level brightness value, including voice value zero."""
+        if self.selector in _VIEW36_SELECTORS:
+            if not 0 <= level <= _LIGHT36_MAX:
+                raise ValueError("Sleepy's light level must be between 0 and 5")
+            # adjust36LightBrightness: down to the lowest brightness, then up to the level.
+            steps = (
+                *(("lightReduce", _STEP36_MS), ("stop", _STEP36_MS)) * _LIGHT36_FLOOR_STEPS,
+                *(("lightAdd", _STEP36_MS), ("stop", _STEP36_MS)) * level,
+            )
+            with self.sent_state(LIGHT_LEVEL(level)):
+                await self._send36(steps)
+            return
         route = self._value_route("light_level", float(level))
         await self._send_dynamic(route.builder, route.logical_values)
         self._light_level = level
@@ -1318,6 +1393,16 @@ class SleepysEliteAppController(BedController):
     async def set_massage_intensity(self, zone: str, level: int) -> None:
         if zone != "all":
             raise ValueError("Sleepy's exposes one all-zone massage intensity")
+        if self.selector in _VIEW36_SELECTORS:
+            if not 0 <= level <= _MASSAGE36_MAX:
+                raise ValueError("Sleepy's combined massage intensity must be 0 to 7")
+            mode, _ = self._massage36()
+            if not mode and level == 0:
+                await self.massage_off()
+                return
+            # From off, a level starts the first mode, as turning massage on does.
+            await self._set_massage36(mode or 1, level)
+            return
         route = self._value_route("massage_intensity_all", float(level))
         if not self._massage_is_active():
             raise ValueError("Sleepy's massage intensity requires active massage")
@@ -1325,6 +1410,101 @@ class SleepysEliteAppController(BedController):
         # axis, transition state, or send a STOP frame.
         await self._send_dynamic(route.builder, route.logical_values)
         self.forward_controller_state_updates(MASSAGE_INTENSITY(level))
+
+    async def set_massage_mode(self, mode: str) -> None:
+        """A 36-screen mode button, which starts the mode at level 3 from off."""
+        if self.selector not in _VIEW36_SELECTORS or mode not in _MASSAGE36_MODES:
+            raise ValueError("Sleepy's massage mode is steady, pulse or wave")
+        number = _MASSAGE36_MODES.index(mode) + 1
+        running, level = self._massage36()
+        if number == running:
+            return  # The app ignores the running mode's button.
+        await self._set_massage36(number, level if running else _MASSAGE36_START_LEVEL)
+
+    def _massage36(self) -> tuple[int, int]:
+        """The running mode (1 to 3, or 0 when off or unknown) and level, as last sent.
+
+        The box reports neither, and the coordinator keeps them across the
+        controller it builds for each connection.
+        """
+        state = self._coordinator.controller_state
+        mode, level = state.get(MASSAGE_MODE), state.get(MASSAGE_INTENSITY)
+        if mode not in _MASSAGE36_MODES or type(level) is not int or level < 1:
+            return 0, 0
+        return _MASSAGE36_MODES.index(mode) + 1, level
+
+    async def _set_massage36(self, mode: int, level: int) -> None:
+        """adjust36Massage: massageOff, the mode at 300 ms, then the level from 3 at 600 ms."""
+        steps: tuple[tuple[str, int], ...] = (
+            ("massageOff", _MASSAGE36_PAUSE_MS),
+            (f"massageMode{mode}", _MASSAGE36_PAUSE_MS),
+        )
+        if level == 0:
+            steps = (*steps, ("massageOff", 0))
+        else:
+            step = (
+                "meanwhileStrengthAdd"
+                if level >= _MASSAGE36_START_LEVEL
+                else "meanwhileStrengthReduce"
+            )
+            count = abs(level - _MASSAGE36_START_LEVEL)
+            steps = (*steps, *((step, _STEP36_MS), ("stop", _STEP36_MS)) * count)
+        with self._sent_massage36(mode if level else 0, level):
+            await self._send36(steps)
+
+    def _sent_massage36(self, mode: int, level: int) -> AbstractContextManager[None]:
+        """Publish the massage a 36-screen change leaves running, as far as it was sent."""
+        return self.sent_state(
+            MASSAGE_ACTIVE(level > 0),
+            MASSAGE_MODE(_MASSAGE36_MODES[mode - 1] if mode else None),
+            MASSAGE_INTENSITY(level),
+        )
+
+    async def _send36(self, steps: Sequence[tuple[str, int]]) -> None:
+        """Write each route once, then pause, as the 36 massage and light screens do.
+
+        Stop ends the sequence. A press it cuts off before its STOP, a step or a
+        held button's refresh, still gets one, sent with a fresh event.
+        """
+        cancel = self._coordinator.cancel_command
+        context = current_command_context()
+        unreleased = failed = finished = False
+        try:
+            for index, (builder, pause_ms) in enumerate(steps):
+                started = self._monotonic()
+                if cancel.is_set():
+                    return
+                following = steps[index + 1][0] if index + 1 < len(steps) else None
+                if builder != "stop":
+                    # A press is released by its STOP, or a held one when its
+                    # refresh ends. Armed first: a failed write may still have gone out.
+                    unreleased = following in ("stop", builder)
+                await self._write_route(self._route(builder), cancel_event=cancel)
+                if builder == "stop":
+                    # A STOP the writer held back for Stop still needs the fresh one.
+                    unreleased = cancel.is_set()
+                if following is None:
+                    finished = True
+                    return
+                # Pauses run from each write's start, like the app's timers.
+                if not await self._wait_until_or_cancel(
+                    started + pause_ms / 1000, started + pause_ms / 1000 + 1, cancel
+                ):
+                    return
+        except BaseException:
+            failed = True
+            raise
+        finally:
+            if not finished:
+                # Stop, a replacing command or a failure held back the rest.
+                note_frame_skipped()
+            if unreleased:
+                try:
+                    await self._send_with_cleanup("stop", acknowledge_context=context)
+                except Exception:
+                    if not failed:
+                        raise
+                    _LOGGER.debug("Sleepy's STOP cleanup failed", exc_info=True)
 
     def _massage_is_active(self) -> bool:
         active = self._app_fields.get("field_0x4b")
@@ -1335,20 +1515,47 @@ class SleepysEliteAppController(BedController):
         return enabled is True or (type(enabled) is int and enabled > 0)
 
     async def lights_on(self) -> None:
+        if self.selector in _VIEW36_SELECTORS:
+            # toggle36Light, which the app's "light on" voice command also runs:
+            # the light button once, STOP 200 ms later. The button toggles, so a
+            # light already sent on gets no second press.
+            if self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is True:
+                return
+            with self.sent_state(UNDER_BED_LIGHTS_ON(True)):
+                await self._send36((("underbedLighting", _STEP36_MS), ("stop", 0)))
+            return
         await self.send("turnonUnderbedLighting")
 
     async def lights_off(self) -> None:
+        if self.selector in _VIEW36_SELECTORS:
+            # turnOff36LightWithVoice: the light button held for 3 seconds, its
+            # 100 ms refresh timed from the first press, then STOP.
+            presses = _LIGHT36_OFF_HOLD_MS // _APP_REFRESH_MS
+            with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
+                await self._send36(
+                    (*(("underbedLighting", _APP_REFRESH_MS),) * presses, ("stop", 0))
+                )
+            return
         await self.send("turnoffUnderbedLighting")
         self._light_level = 0
         self._light_level_known = True
         self.forward_controller_state_updates(LIGHT_LEVEL(0))
 
     async def massage_on(self) -> None:
+        if self.selector in _VIEW36_SELECTORS:
+            # turnOn36Massage: the first mode alone starts massage, at level 3.
+            with self._sent_massage36(1, _MASSAGE36_START_LEVEL):
+                await self.send("massageMode1")
+            return
         if not self.supports_massage:
             await super().massage_toggle()
         await self.send("massageOn")
 
     async def massage_off(self) -> None:
+        if self.selector in _VIEW36_SELECTORS:
+            with self._sent_massage36(0, 0):
+                await self.send("massageOff")
+            return
         if not self.supports_massage:
             await super().massage_off()
         await self.send("massageOff")

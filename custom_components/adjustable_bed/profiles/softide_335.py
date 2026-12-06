@@ -11,11 +11,34 @@ REFRESH_MS: Final = 300
 EXECUTION: Final = STREAM_HOLD
 RELEASE_OFFSETS_MS: Final = (200, 800)
 RELEASE: Final = aa_key(0)
-MOVEMENT: Final = {
-    "back_up": aa_key(1),
-    "back_down": aa_key(2),
-    "legs_up": aa_key(4),
-    "legs_down": aa_key(8),
+
+
+def _rows(**rows: tuple[int, int]) -> dict[str, bytes]:
+    """Name each held row's up and down keys after the motor it drives."""
+    return {
+        f"{motor}_{direction}": aa_key(key)
+        for motor, keys in rows.items()
+        for direction, key in zip(("up", "down"), keys, strict=True)
+    }
+
+
+MOVEMENT: Final = _rows(back=(1, 2), legs=(4, 8))
+# The app's Head and Foot rows are back and legs. S700's middle rows are the
+# upper-head icon and waist. Double Star labels its middle rows only A and B.
+# On the Y layouts A and B are separate head sections, Head sends both (5 = 1 | 4)
+# and Foot has its own keys.
+LAYOUT_MOVEMENT: Final = {
+    "R639": {**MOVEMENT, **_rows(lumbar=(64, 128))},
+    "S700": {**MOVEMENT, **_rows(head=(16, 32), lumbar=(64, 128))},
+    "Double Star": {**MOVEMENT, **_rows(section_a=(64, 128), section_b=(16, 32))},
+    **dict.fromkeys(
+        ("S300Y", "S500Y"),
+        _rows(back=(5, 10), legs=(16, 32), section_a=(1, 2), section_b=(4, 8)),
+    ),
+}
+MOTOR_TRANSLATION_KEYS: Final = {
+    "section_a": "softide_section_a",
+    "section_b": "softide_section_b",
 }
 PRESETS: Final = {"Flat": aa_key(134217728), "Zero gravity": aa_key(4096)}
 DEFAULT_MODEL: Final = "44"
@@ -68,10 +91,6 @@ MODEL_LAYOUTS: Final = {
     "SFD2": (41,),
     "S Teener": (210, 414),
 }
-# These layouts bind alternate actuator keys whose physical targets are unresolved.
-PRESET_ONLY_MODELS: Final = frozenset(
-    str(model) for layout in ("Double Star", "S300Y", "S500Y") for model in MODEL_LAYOUTS[layout]
-)
 _LAYOUT_BY_MODEL: Final = {
     str(model): layout for layout, models in MODEL_LAYOUTS.items() for model in models
 }
@@ -88,8 +107,9 @@ def layout_for_model(model: str) -> str:
     return _LAYOUT_BY_MODEL.get(model, FALLBACK_LAYOUT)
 
 
-WAIST_LAYOUTS: Final = frozenset({"R639", "S700"})
-WAIST_MOVEMENT: Final = {"lumbar_up": aa_key(64), "lumbar_down": aa_key(128)}
+def movement_for_layout(layout: str) -> dict[str, bytes]:
+    return LAYOUT_MOVEMENT.get(layout, MOVEMENT)
+
 
 ANTI_SNORE: Final = aa_key(0x8000)
 MOVIE: Final = aa_key(0x4000)

@@ -334,6 +334,14 @@ async def test_light_on_off_requires_feedback_and_never_assumes_state() -> None:
     assert ctrl._coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
 
 
+def test_light_toggle_button_is_exposed_with_feedback() -> None:
+    from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
+
+    # Until the bed reports its light, the toggle is the only way to switch it.
+    toggle = next(d for d in BUTTON_DESCRIPTIONS if d.key == "toggle_light")
+    assert _should_add_button(toggle, controller(), has_massage=True)
+
+
 def test_setup_owns_layout_capabilities_and_side_fields() -> None:
     from custom_components.adjustable_bed.const import (
         BED_TYPE_JALON_BED,

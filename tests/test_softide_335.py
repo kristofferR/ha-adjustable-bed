@@ -280,17 +280,76 @@ async def test_public_entities_timed_move_and_presets(
     await hass.config_entries.async_unload(entry.entry_id)
 
 
-@pytest.mark.parametrize("model", ["43", "60", "201"])
-async def test_alternate_layouts_expose_presets_without_unresolved_motor_keys(hass, model):
-    settings = {**data("sfd1_p1"), const.CONF_PRODUCT_TYPE: model}
-    entry = MockConfigEntry(domain=const.DOMAIN, data=settings)
-    coordinator = AdjustableBedCoordinator(hass, entry)
-    controller = await create_controller(coordinator, const.BED_TYPE_SOFTIDE_335, "sfd1_p1", None)
-    assert controller.supports_preset_flat and controller.supports_preset_zero_g
-    assert not controller.supports_motor_control
-    assert not controller.held_control_options and not controller.motor_control_specs
-    with pytest.raises(ServiceValidationError):
-        await controller.hold_control("back_up", 100)
+def _keys(up: str, down: str) -> tuple[bytes, bytes]:
+    return bytes.fromhex(up), bytes.fromhex(down)
+
+
+HEAD_FOOT = {
+    "back": (FROZEN["Head raise"], FROZEN["Head lower"]),
+    "legs": (FROZEN["Foot raise"], FROZEN["Foot lower"]),
+}
+KEYS_16_32 = _keys("AA03000A00040110000000EAF355", "AA03000A00040120000000DAF355")
+KEYS_64_128 = _keys("AA03000A00040140000000BAF355", "AA03000A000401800000007AF355")
+Y_LAYOUT = {
+    "back": _keys("AA03000A00040105000000F5F355", "AA03000A0004010A000000F0F355"),
+    "legs": KEYS_16_32,
+    "softide_section_a": HEAD_FOOT["back"],
+    "softide_section_b": HEAD_FOOT["legs"],
+}
+
+
+@pytest.mark.parametrize(
+    ("model", "rows"),
+    [
+        ("43", {**HEAD_FOOT, "softide_section_a": KEYS_64_128, "softide_section_b": KEYS_16_32}),
+        ("60", Y_LAYOUT),
+        ("201", Y_LAYOUT),
+        ("64", {**HEAD_FOOT, "head": KEYS_16_32, "lumbar": KEYS_64_128}),
+    ],
+    ids=["double_star", "s300y", "s500y", "s700"],
+)
+async def test_every_remote_row_is_a_held_cover(
+    hass,
+    mock_coordinator_connected,
+    mock_async_ble_device_from_address,
+    mock_bleak_client,
+    enable_custom_integrations,
+    advertise,
+    model,
+    rows,
+):
+    entry = MockConfigEntry(
+        domain=const.DOMAIN,
+        data={**data("sfd1_p1"), const.CONF_PRODUCT_TYPE: model},
+        unique_id=TEST_ADDRESS,
+    )
+    entry.add_to_hass(hass)
+    mock_bleak_client.services = gatt("sfd1_p1")
+    advertise(mock_bleak_client, NAMES["sfd1_p1"])
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    covers = {
+        entity.translation_key: entity.entity_id
+        for entity in er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+        if entity.domain == "cover"
+    }
+    assert covers.keys() == rows.keys()
+
+    with virtual_clock():
+        frames = []
+
+        async def record(_char, frame, *, response):
+            frames.append(frame)
+
+        mock_bleak_client.write_gatt_char.side_effect = record
+        for key, (up, down) in rows.items():
+            for service, frame in (("open_cover", up), ("close_cover", down)):
+                frames.clear()
+                await hass.services.async_call(
+                    "cover", service, {"entity_id": covers[key]}, blocking=True
+                )
+                assert frames == [frame] * 3 + [KEY_RELEASE] * 2, (key, service)
+    await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def connected(hass, client, *, model=app.DEFAULT_MODEL, variant="sfd1_p1", yoga=False):
