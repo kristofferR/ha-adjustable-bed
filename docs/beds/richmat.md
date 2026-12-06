@@ -2007,7 +2007,8 @@ characteristic `d44bc439-abfd-45a2-b575-925416129600` with response. See
 - Motor buttons instead of covers (`has_discrete_motor_control`).
 - **Save zero gravity** (`66`) and **Save anti-snore** (`69`), the screen's long
   presses, and **Reset bed settings** (`62`) are buttons that ask for
-  confirmation; Reset is off by default. The MlRM screen has no TV or Lounge save.
+  confirmation; Reset is off by default. Each sends its key once, then STOP
+  150 ms later, as the app does. The MlRM screen has no TV or Lounge save.
 
 #### Timing
 

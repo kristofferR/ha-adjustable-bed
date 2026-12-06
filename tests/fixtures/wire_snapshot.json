@@ -49738,9 +49738,9 @@
 "massage_timer_10": {"status":"ok","writes":[[0,"d44bc439",true,"6e01005fce",1,0]]},
 "massage_timer_20": {"status":"ok","writes":[[0,"d44bc439",true,"6e010063d2",1,0]]},
 "massage_timer_30": {"status":"ok","writes":[[0,"d44bc439",true,"6e010061d0",1,0]]},
-"button:leggett_wilinke_save_zero_g": {"status":"ok","writes":[[0,"d44bc439",true,"6e010066d5",1,0]]},
-"button:leggett_wilinke_save_anti_snore": {"status":"ok","writes":[[0,"d44bc439",true,"6e010069d8",1,0]]},
-"button:leggett_wilinke_reset": {"status":"ok","writes":[[0,"d44bc439",true,"6e010062d1",1,0]]},
+"button:leggett_wilinke_save_zero_g": {"status":"ok","writes":[[0,"d44bc439",true,"6e010066d5",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
+"button:leggett_wilinke_save_anti_snore": {"status":"ok","writes":[[0,"d44bc439",true,"6e010069d8",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
+"button:leggett_wilinke_reset": {"status":"ok","writes":[[0,"d44bc439",true,"6e010062d1",1,0],[157,"d44bc439",true,"6e01006edd",1,0]]},
 "preset_lounge": {"status":"ok","writes":[[0,"d44bc439",true,"6e010059c8",100,307],[30400,"d44bc439",true,"6e01006edd",1,0]]}
 }},
 "leva": {

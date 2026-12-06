@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
@@ -395,6 +395,9 @@ async def test_the_mlrm_screen_saves_and_resets_with_confirmation(
     def writes() -> list[str]:
         return [c.args[1].hex() for c in mock_bleak_client.write_gatt_char.await_args_list]
 
+    release = patch(
+        "custom_components.adjustable_bed.beds.leggett.wilinke.asyncio.sleep", new=AsyncMock()
+    )
     for key, frame in (
         ("leggett_wilinke_save_zero_g", "6e010066d5"),
         ("leggett_wilinke_save_anti_snore", "6e010069d8"),
@@ -403,10 +406,13 @@ async def test_the_mlrm_screen_saves_and_resets_with_confirmation(
         with pytest.raises(HomeAssistantError):
             await hass.services.async_call("button", "press", {"entity_id": entity(key)}, blocking=True)
         assert not writes()
-        await hass.services.async_call(
-            DOMAIN, "press_confirmed", {"entity_id": entity(key), "confirmed": True}, blocking=True
-        )
-        assert writes() == [frame]
+        with release as sleep:
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": entity(key), "confirmed": True}, blocking=True
+            )
+        # The key once, then STOP after the app's 150 ms release.
+        assert writes() == [frame, "6e01006edd"]
+        sleep.assert_any_await(0.15)
     # Reset is a confirmed button too, off by default like other resets.
     reset = registry.async_get(entity("leggett_wilinke_reset"))
     assert reset is not None and reset.disabled_by is er.RegistryEntryDisabler.INTEGRATION
@@ -416,5 +422,6 @@ async def test_the_mlrm_screen_saves_and_resets_with_confirmation(
     )
     assert spec.requires_confirmation and spec.enforce_confirmation
     mock_bleak_client.write_gatt_char.reset_mock()
-    await coordinator.async_execute_controller_command(spec.press_fn)
-    assert writes() == ["6e010062d1"]
+    with release:
+        await coordinator.async_execute_controller_command(spec.press_fn)
+    assert writes() == ["6e010062d1", "6e01006edd"]

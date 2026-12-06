@@ -64,6 +64,7 @@ Button = Literal[
     "massage_timer_30",
     "sync_on",
     "sync_off",
+    "reset",
 ]
 
 
@@ -312,9 +313,11 @@ LEGGETT_WILINKE: Final = RichmatProfile(
         "flat": 0x31,
         "zero_g": 0x45,
         "anti_snore": 0x46,
-        # The MlRM screen saves Zero Gravity and Anti-snore with a long press.
+        # The MlRM screen saves Zero Gravity and Anti-snore with a long press,
+        # and resets the bed's settings from its Reset button.
         "save_zero_g": 0x66,
         "save_anti_snore": 0x69,
+        "reset": 0x62,
         "tv": 0x58,
         "lounge": 0x59,
         "light_toggle": 0x3C,

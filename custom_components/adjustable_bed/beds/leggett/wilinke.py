@@ -7,6 +7,7 @@ massage timers, and presets held for 100 writes 300 ms apart before STOP.
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from functools import partial
 from typing import TYPE_CHECKING, Final
@@ -36,8 +37,8 @@ _TIMERS: dict[int, Button] = {
     20: "massage_timer_20",
     30: "massage_timer_30",
 }
-# The MlRM screen's Reset button (``com_reset``).
-_RESET: Final = 0x62
+# The MlRM screen sends a save or Reset once, then STOP when the key is let go.
+_RELEASE_S: Final = 0.15
 
 
 class LeggettWilinkeController(RichmatProfileController):
@@ -104,8 +105,11 @@ class LeggettWilinkeController(RichmatProfileController):
         else:
             _LOGGER.warning("Invalid timer duration: %d (valid: 0, 10, 20, 30)", minutes)
 
-    async def reset_bed_settings(self) -> None:
-        await self.write_command(self._build_command(_RESET))
+    async def tap(self, button: Button) -> None:
+        """The key once, then STOP after the app's release delay, even if cancelled."""
+        async with self.releasing(self._send_stop):
+            await self._send(button)
+            await asyncio.sleep(_RELEASE_S)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -133,11 +137,11 @@ def _wilinke(controller: BedController) -> LeggettWilinkeController:
 
 
 async def _save(controller: BedController, *, button: Button) -> None:
-    await _wilinke(controller)._send(button)
+    await _wilinke(controller).tap(button)
 
 
 async def _reset(controller: BedController) -> None:
-    await _wilinke(controller).reset_bed_settings()
+    await _wilinke(controller).tap("reset")
 
 
 
