@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING, Any, Final
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
+from ..card import CARD_LIGHT_MOOD, CARD_MASSAGE, CARD_PRESET_SAVE
 from ..codec import okin_5a as star
 from ..codec.ff_frame import with_crc
 from ..const import (
@@ -40,11 +41,14 @@ from ..state_keys import (
     UNDER_BED_LIGHTS_ON,
     massage_intensity,
 )
-from .base import BedController
+from .base import BedController, require_controller
 from .builder import BuildContext
+from .catalog_buttons import save_button
 from .entity_specs import (
     POSITION_AXIS_ICONS,
     POSITION_UNIT_PERCENT,
+    ControllerButtonSpec,
+    ControllerSelectSpec,
     MotorControlSpec,
     PositionNumberSpec,
 )
@@ -60,7 +64,14 @@ _SENDER_CADENCE_SECONDS = 0.1
 _CONFIG_RETRY_SECONDS = 12.0
 _DUPLICATE_NOTIFICATION_SECONDS = 0.2
 _PRESET_REPEAT_COUNT = 3
+# Saves and the memory reset repeat 55 times (the app's sendRepeatData count).
 _MEMORY_STORE_REPEAT_COUNT = 55
+# The light page's seven swatches send palette indices 1-7: white, red,
+# orange, yellow, green, blue and purple.
+LIGHT_COLORS: Final = tuple(str(index) for index in range(1, 8))
+# The sonic massage frequency slider's 30, 40 and 50 Hz stops and their values.
+# Its first stop sends the massage timer off, which the timer already offers.
+MASSAGE_FREQUENCIES: Final = {"30": 5, "40": 9, "50": 13}
 
 
 def _as_local_datetime(now: datetime) -> datetime:
@@ -197,6 +208,9 @@ SOFT_START_MASK: Final = StateKey[int]("sleepstar_soft_start_mask")
 PERIPHERAL_INFO: Final = StateKey[list[int]]("sleepstar_peripheral_info")
 PART6_POSITION: Final = StateKey[int]("sleepstar_part6_position")
 POSITIONS: Final = StateKey[dict[str, int]]("sleepstar_positions")
+# The commanded light color and massage frequency; the bed reports neither here.
+LIGHT_COLOR: Final = StateKey[str | None]("sleepstar_light_color")
+MASSAGE_FREQUENCY: Final = StateKey[str | None]("sleepstar_massage_frequency")
 
 
 def _response_key(family: str) -> StateKey[str]:
@@ -244,6 +258,19 @@ class SleepStarCommands:
     STORE_MEMORY_1 = wrap_control_box(star.normal(0x03103094))
     STORE_MEMORY_2 = wrap_control_box(star.normal(0x03103095))
     MEMORY_STORE = (STORE_MEMORY_1, STORE_MEMORY_2)
+    # Flat held with TV, ZG or Reading (the lounge recall) saves that preset;
+    # Reading held with ZG resets the saved positions.
+    STORE_TV = wrap_control_box(star.normal(0x03103092))
+    STORE_ZERO_G = wrap_control_box(star.normal(0x03103090))
+    STORE_LOUNGE = wrap_control_box(star.normal(0x03103091))
+    PRESET_STORE = {"tv": STORE_TV, "zero_g": STORE_ZERO_G, "lounge": STORE_LOUNGE}
+    RESET_MEMORY = wrap_control_box(star.normal(0x03103096))
+
+    # Sonic massage type: normal massage (0) or acoustic music playback (1).
+    SONIC_TYPES = (
+        wrap_control_box(star.normal(0x03104012)),
+        wrap_control_box(star.normal(0x03104013)),
+    )
 
     LIGHT_TOGGLE = wrap_control_box(star.normal(0x03103070))
     LIGHT_ON = wrap_control_box(star.normal(0x03103073))
@@ -479,6 +506,75 @@ class SleepStarController(BedController):
                 stop_fn=lambda ctrl: ctrl.move_pillow_stop(),
                 position_key="sleepstar_part5",
                 max_angle=100,
+            ),
+        )
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        """The position page's save and reset chords, and the massage mode switch."""
+        saves = (
+            save_button(
+                f"sleepstar_save_{preset}",
+                label,
+                lambda c, p=preset: require_controller(c, SleepStarController).save_preset(p),
+            )
+            for preset, label in (
+                ("tv", "Save TV position"),
+                ("zero_g", "Save zero gravity position"),
+                ("lounge", "Save lounge position"),
+            )
+        )
+        return (
+            *saves,
+            ControllerButtonSpec(
+                "sleepstar_reset_memory",
+                "Reset saved positions",
+                lambda c: require_controller(c, SleepStarController).reset_memory(),
+                "mdi:restore",
+                translation_key="sleepstar_reset_memory",
+                requires_confirmation=True,
+                enforce_confirmation=True,
+                # Clearing every saved position is maintenance: there to enable.
+                entity_registry_enabled_default=False,
+                card=CARD_PRESET_SAVE,
+            ),
+            ControllerButtonSpec(
+                "sleepstar_massage_mode",
+                "Switch to massage",
+                lambda c: require_controller(c, SleepStarController).switch_to_massage(),
+                "mdi:vibrate",
+                translation_key="sleepstar_massage_mode",
+                card=CARD_MASSAGE,
+            ),
+        )
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        """The light page's color swatches and the sonic massage frequency."""
+
+        async def color(c: BedController, option: str) -> None:
+            await require_controller(c, SleepStarController).set_light_swatch(option)
+
+        async def frequency(c: BedController, option: str) -> None:
+            await require_controller(c, SleepStarController).set_massage_frequency(option)
+
+        return (
+            ControllerSelectSpec(
+                "sleepstar_light_color",
+                # The same StarCode palette and swatch order as the StarCode boxes.
+                "starcode_color",
+                LIGHT_COLOR,
+                LIGHT_COLORS,
+                color,
+                card=CARD_LIGHT_MOOD,
+            ),
+            ControllerSelectSpec(
+                "sleepstar_massage_frequency",
+                "sleepstar_massage_frequency",
+                MASSAGE_FREQUENCY,
+                tuple(MASSAGE_FREQUENCIES),
+                frequency,
+                card=CARD_MASSAGE,
             ),
         )
 
@@ -977,6 +1073,24 @@ class SleepStarController(BedController):
             repeat_delay_ms=100,
         )
 
+    async def save_preset(self, preset: str) -> None:
+        """Store the current position as the TV, Zero-G or lounge preset."""
+        try:
+            command = SleepStarCommands.PRESET_STORE[preset]
+        except KeyError as err:
+            raise ValueError(f"Unknown SLEEPSTAR preset: {preset}") from err
+        await self.write_command(
+            command, repeat_count=_MEMORY_STORE_REPEAT_COUNT, repeat_delay_ms=100
+        )
+
+    async def reset_memory(self) -> None:
+        """Reset the saved positions with the app's Reading and ZG chord."""
+        await self.write_command(
+            SleepStarCommands.RESET_MEMORY,
+            repeat_count=_MEMORY_STORE_REPEAT_COUNT,
+            repeat_delay_ms=100,
+        )
+
     async def lights_on(self) -> None:
         """Turn the RGB light on with the dedicated command."""
         await self.write_command(SleepStarCommands.LIGHT_ON)
@@ -1017,9 +1131,29 @@ class SleepStarController(BedController):
             raise ValueError("Choose a color from 0 to 7")
         await self._send_twice_then_stop(wrap_control_box(star.extended(0x01, index)))
 
+    async def set_light_swatch(self, option: str) -> None:
+        """Select one of the light page's seven swatches."""
+        if option not in LIGHT_COLORS:
+            raise ValueError("Choose a light color from 1 to 7")
+        await self.set_light_color_index(int(option))
+        self.forward_controller_state_update(LIGHT_COLOR, option)
+
     async def massage_off(self) -> None:
         """Stop sonic massage by selecting the zero timer value."""
         await self.set_massage_timer(0)
+
+    async def set_massage_frequency(self, hertz: str) -> None:
+        """Set the sonic massage frequency to 30, 40 or 50 Hz."""
+        try:
+            value = MASSAGE_FREQUENCIES[hertz]
+        except KeyError as err:
+            raise ValueError("SLEEPSTAR massage frequency must be 30, 40 or 50 Hz") from err
+        await self._send_twice_then_stop(wrap_control_box(star.extended(0x09, value)))
+        self.forward_controller_state_update(MASSAGE_FREQUENCY, hertz)
+
+    async def switch_to_massage(self) -> None:
+        """Leave acoustic (music) playback so the sonic massage controls apply."""
+        await self.set_sonic_type(0)
 
     async def massage_mode_step(self) -> None:
         """Cycle through the five app-visible sonic modes."""
@@ -1138,10 +1272,10 @@ class SleepStarController(BedController):
         await self.write_command(wrap_control_box(star.extended(10, max(0, min(255, int(level))))))
 
     async def set_sonic_type(self, sonic_type: int) -> None:
-        """Select one of the two app-proven sonic types."""
+        """Select normal massage (0) or acoustic playback (1), twice then STOP."""
         if sonic_type not in (0, 1):
             raise ValueError("SLEEPSTAR sonic type must be 0 or 1")
-        await self.write_command(wrap_control_box(star.normal((51396626, 51396627)[sonic_type])))
+        await self._send_twice_then_stop(SleepStarCommands.SONIC_TYPES[sonic_type])
 
     async def reset_sound(self) -> None:
         """Reset sound settings with the app's dedicated key."""
