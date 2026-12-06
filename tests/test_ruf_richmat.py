@@ -1244,4 +1244,3 @@ async def test_ruf_remote_releases_at_once_through_the_shared_control_path(delay
     await c.move_head_up()
     assert frames(c)[-1] == "6e01006edd"
     assert 0.12 not in delays
-
