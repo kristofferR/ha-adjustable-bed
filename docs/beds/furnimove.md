@@ -171,8 +171,9 @@ receivers need no bond and report no position.
   under-bed light becomes the light that shows the receiver's report,
   **Toggle light** stays beside it, and handset `90167`'s **Anti-snore** button
   becomes its **QuietSleep** button, which sends the same key. A pair's own
-  **Anti-snore** button stays: each RF1058 side sends its `0x4000` preset,
-  QuietSleep on `90167` and Snore on `91983` and `93558`.
+  **Anti-snore** button stays when one side has Snore (`91983`, `93558`): each
+  side sends its `0x4000` preset, QuietSleep on `90167`. Two `90167` sides get
+  the pair's **QuietSleep** button under the same entity ID.
 - The keys are the ones Okin DOT sent. What differs follows the app: no ASCII
   `affirm` write; Device Information reads and the `00 B0` status query on
   connect; a press refreshes its key every 100 ms for the movement per tap,

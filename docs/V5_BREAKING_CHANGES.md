@@ -259,7 +259,8 @@ moves too. The keys are the same.
   entity ID and now shows the state the receiver reports.
 - On handset 90167, **Anti-snore** becomes the **QuietSleep** button with the
   same key and entity ID. A pair keeps its own **Anti-snore** button, which
-  sends each side's QuietSleep or Snore key.
+  sends each side's QuietSleep or Snore key; on two 90167 sides it becomes the
+  pair's **QuietSleep** button, with the same entity ID.
 - A press now holds its key for the movement per tap with the app's 100 ms
   refresh: Flat, the presets, a memory recall and the light no longer send a
   single press or a 30-second stream.
