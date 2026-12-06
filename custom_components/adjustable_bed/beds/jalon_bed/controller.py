@@ -346,6 +346,11 @@ class JalonBedController(ProfileExecution[KeesonProfile], BedController):
     def supports_light_state_feedback(self) -> bool:
         return True
 
+    @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        # The app's light control is a toggle; it works before any state report.
+        return True
+
     async def _set_light(self, enabled: bool) -> None:
         state = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON)
         if state is None:
