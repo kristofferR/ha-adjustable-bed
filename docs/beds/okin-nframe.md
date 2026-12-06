@@ -8741,10 +8741,10 @@ and release end with the original connection.
 The shared [`rename`](../SERVICES.md#rename) action writes the new name's UTF-8
 bytes to `92111422-72ab-4564-62ef-2a881286a6b0`, as the app's settings page
 does. Leading and trailing spaces are removed and the app allows 1 to 30 UTF-16
-units: most characters use one unit and emoji use two. Home Assistant connects
-separately for one receiver at a time, writes the name and disconnects; the
-command link returns afterwards. Unlike the shared settings page, the name is
-written even when the receiver already advertises it.
+units: most characters use one unit and some emoji, such as 😀, use two. Home
+Assistant connects separately for one receiver at a time, writes the name and
+disconnects. Unlike the shared settings page, the name is written even when the
+receiver already advertises it.
 
 #### Evidence
 
