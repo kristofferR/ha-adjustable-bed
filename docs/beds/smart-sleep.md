@@ -255,7 +255,8 @@ Wave cycling uses its own fallback; other catalogs wrap below/above the range.
 <!-- /generated -->
 
 P1 alarm fields are week/action/hour/minute, with a trailing flexible-wake
-boolean. That boolean is not a side selector. P2 has nine wire actions;
+boolean. That boolean is not a side selector. On model 67, the one model whose
+app shows the toggle, `set_alarm` sets it with `gentle_wake`. P2 has nine wire actions;
 the five `app_*` options preserve the original UI mismatch: its ordinal zero
 wraps to action 9, and ordinals 1 through 4 emit actions 1 through 4.
 The explicit action names address the nine catalog entries directly.
