@@ -733,6 +733,26 @@ async def test_legacy_command_mode_reaches_every_legacy_frame(sleeps, app, model
     assert controller.persisted_app_state == {"legacy_command_mode": option}
 
 
+async def test_a_mode_change_during_a_command_keeps_its_stop_in_the_started_mode(monkeypatch) -> None:
+    controller = make("revive", "DIRM0001", snapshot=vers0("dirm"))
+    await controller.async_discover_capabilities()
+    controller.restore_persisted_app_state({})
+    select = next(s for s in controller.controller_select_specs if s.key == LEGACY_COMMAND_MODE)
+    choose = select.local_select_fn
+    assert choose is not None
+    choose("right")
+    real_sleep = asyncio.sleep
+
+    async def switch_during_release(delay: float, result: object = None) -> object:
+        choose("left")
+        await real_sleep(0)
+        return result
+
+    monkeypatch.setattr(asyncio, "sleep", switch_during_release)
+    await controller.tap(0x31)
+    assert frames(controller) == [control_frame(0x31, 1).hex(), stop_frame(1).hex()]
+
+
 def test_alarm_options_are_stable_service_values() -> None:
     assert len(set(ALARM_OPTIONS.values())) == len(ALARM_OPTIONS)
     for app in catalog.MODELS:

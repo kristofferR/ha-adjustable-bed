@@ -1094,7 +1094,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                     LEGACY_COMMAND_MODE,
                     LEGACY_COMMAND_MODE,
                     tuple(modes),
-                    lambda ctrl, option: _invoke(ctrl, "_select_legacy_command_mode", option),
+                    _select_legacy_command_mode,
                     local_select_fn=self._select_legacy_command_mode,
                 )
             )
@@ -1970,9 +1970,12 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
 
     async def _release(self) -> None:
         """STOP 120 ms after the release, attempted even when cancelled."""
+        await self._release_with_mode(self._legacy_mode)
+
+    async def _release_with_mode(self, mode: int) -> None:
+        """STOP in the mode the command started with, even if the select changed since."""
         await self._release_after(
-            STOP_DELAY_S,
-            lambda: self.write_command(stop_frame(self._legacy_mode), cancel_event=asyncio.Event()),
+            STOP_DELAY_S, lambda: self.write_command(stop_frame(mode), cancel_event=asyncio.Event())
         )
 
     @staticmethod
@@ -2019,10 +2022,11 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             count, _ = self.motor_pulse_settings()
             await self._run_control(keep, repeat_count=count)
             return
+        mode = self._legacy_mode
         try:
-            await self.write_command(control_frame(code, self._legacy_mode))
+            await self.write_command(control_frame(code, mode))
         finally:
-            await self._release()
+            await self._release_with_mode(mode)
 
     async def move_axis(self, key: str, direction: Literal["up", "down"]) -> None:
         """Hold an axis: KEEP repeats at the control's interval, then releases."""
@@ -2036,14 +2040,15 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         await self._run_control(control, repeat_count=count)
 
     async def _run_control(self, control: Control, *, repeat_count: int) -> None:
+        mode = self._legacy_mode
         try:
             await self.write_command(
-                control_frame(control.code, self._legacy_mode),
+                control_frame(control.code, mode),
                 repeat_count=repeat_count,
                 repeat_delay_ms=control.keep_ms or 100,
             )
         finally:
-            await self._release()
+            await self._release_with_mode(mode)
 
     async def set_motor_mode(self, option: str) -> None:
         if option not in self.motor_mode_options:
@@ -2250,6 +2255,10 @@ def richmat_mh_target(controller: BedController) -> RichmatMhController:
 
 def _invoke(controller: BedController, method: str, *args: Any) -> Any:
     return getattr(richmat_mh_target(controller), method)(*args)
+
+
+async def _select_legacy_command_mode(controller: BedController, option: str) -> None:
+    richmat_mh_target(controller)._select_legacy_command_mode(option)
 
 
 def _tap_action(code: int) -> MotorCommandCallable:
