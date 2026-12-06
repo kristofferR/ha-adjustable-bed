@@ -4946,6 +4946,14 @@ def build_scenarios() -> list[Scenario]:
                 "sleep_assistant_controls": ["m1", "m2", "m3", "m4", "m7", "m8"],
                 "sleep_assistant_lighting": lighting, "has_light": True},
             replies={"*": "dd000000000000000000000000004002000000"}))
+    # Each app's own series row: its keys and the lift timing written on connect.
+    scenarios.extend((
+        Scenario(id="sleep_assistant:series", bed_type="sleep_assistant", layout_id="sleep_assistant",
+                 entry_data={"sleep_assistant_series": "Moments Eco Smart Bed"},
+                 replies={"*": "dd000000000000000000000000004002000000"}),
+        Scenario(id="smart_life_base:series", bed_type="smart_life_base", layout_id="sleep_assistant",
+                 entry_data={"ble_device_name": "KSBT001020304", "sleep_assistant_series": "Ergo Style"}),
+    ))
     scenarios.extend((
         Scenario(id="smartbed:five_motors", bed_type="smartbed", protocol_variant="cb24",
                  layout_id="smartbed:cb24", entry_data={"motor_count": 5}),

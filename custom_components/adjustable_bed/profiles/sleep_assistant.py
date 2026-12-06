@@ -1,14 +1,16 @@
 """Typed local selections for Sleep Assistant 2.5.5, hardware unverified.
 
-Server-assigned model fields are inputs, never a catalog inferred from names.
-Empty selections promise only the app's unconditional head/feet and flat/Zero G.
+A series from the app's own catalog sets the remote's keys and the bed's lift
+timing; Other takes the user's selections. Empty selections promise only the
+app's unconditional head/feet and flat/Zero G.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final
 
 from ..execution import STREAM_HOLD, ExecutionCapabilities
+from . import sleep_assistant_series as catalog
 
 MODEL_KEYS: Final = {
     "o1": "Anti-snore",
@@ -60,6 +62,45 @@ CONF_SLEEP_ASSISTANT_CONTROLS: Final = "sleep_assistant_controls"
 CONF_SLEEP_ASSISTANT_LIGHTING: Final = "sleep_assistant_lighting"
 CONF_SLEEP_ASSISTANT_PARAMETERS: Final = "sleep_assistant_parameters"
 CONF_SLEEP_ASSISTANT_IDENTITY: Final = "sleep_assistant_identity"
+CONF_SLEEP_ASSISTANT_SERIES: Final = "sleep_assistant_series"
+OTHER_SERIES: Final = "custom"
+
+# Name, preset keys in order, massage keys, light, lift/down time and speed.
+type Series = tuple[str, tuple[str, ...], tuple[str, ...], bool, tuple[int, int, int, int]]
+# Level, intensity, package, period, movement.
+type AntiSnoreLevel = tuple[int, int, int, int, int]
+
+
+@dataclass(frozen=True, slots=True)
+class SeriesCatalog:
+    """An app's own series and anti-snore levels, and the series names that pick a light."""
+
+    rows: tuple[Series, ...]
+    anti_snore: tuple[AntiSnoreLevel, ...]
+    lighting: Mapping[str, str] = field(default_factory=dict)
+
+    def choices(self) -> dict[str, str]:
+        return {
+            **{row[0]: row[0] for row in self.rows},
+            OTHER_SERIES: "Other (choose its controls)",
+        }
+
+    def chosen(self, data: Mapping[str, object]) -> Series | None:
+        name = data.get(CONF_SLEEP_ASSISTANT_SERIES, OTHER_SERIES)
+        if name == OTHER_SERIES:
+            return None
+        for row in self.rows:
+            if row[0] == name:
+                return row
+        raise ValueError("Choose a listed bed series")
+
+
+# The app compares the chosen series' name to pick the Sleep8 palette or 4193 RGB.
+SERIES: Final = SeriesCatalog(
+    catalog.SLEEP_ASSIST,
+    catalog.SLEEP_ASSIST_ANTI_SNORE,
+    {"Sleep8 RGB": "sleep8", "4193 RGB": "4193"},
+)
 
 
 def discovered(name: str) -> bool:
@@ -94,11 +135,22 @@ class SleepAssistantProfile:
     out_of_bed: tuple[str, str] | None = None
     anti_snore: tuple[int, int, int, int, int] | None = None
     anti_snore_levels: tuple[tuple[int, int, int, int, int], ...] = ()
+    series: str | None = None
 
 
-def selected(data: Mapping[str, object]) -> SleepAssistantProfile:
+def selected(data: Mapping[str, object], series: SeriesCatalog = SERIES) -> SleepAssistantProfile:
     import json
 
+    row = series.chosen(data)
+    if row is not None:
+        # The series replaces the selections Other would ask for.
+        data = {
+            **data,
+            CONF_SLEEP_ASSISTANT_PRESETS: list(row[1]),
+            CONF_SLEEP_ASSISTANT_CONTROLS: list(row[2]),
+            "has_light": row[3],
+            CONF_SLEEP_ASSISTANT_LIGHTING: series.lighting.get(row[0], "none"),
+        }
     presets, controls = (
         data.get(CONF_SLEEP_ASSISTANT_PRESETS, []),
         data.get(CONF_SLEEP_ASSISTANT_CONTROLS, []),
@@ -182,6 +234,8 @@ def selected(data: Mapping[str, object]) -> SleepAssistantProfile:
         )
     ):
         raise ValueError("Invalid out-of-bed settings")
+    # A bed's own supplied values win over its series and the app's levels.
+    levels = {level[0]: level for level in (*series.anti_snore, *known_levels)}
     return SleepAssistantProfile(
         presets=tuple(presets),
         controls=frozenset(controls),
@@ -190,9 +244,12 @@ def selected(data: Mapping[str, object]) -> SleepAssistantProfile:
         identity=identity or None,
         calibration=(calibration[0], calibration[1], calibration[2], calibration[3])
         if calibration
+        else row[4]
+        if row is not None
         else None,
         gain=gain,
         out_of_bed=(out[0], out[1]) if out else None,
         anti_snore=(anti[0], anti[1], anti[2], anti[3], anti[4]) if anti else None,
-        anti_snore_levels=tuple(known_levels),
+        anti_snore_levels=tuple(levels[level] for level in sorted(levels)),
+        series=row[0] if row is not None else None,
     )
