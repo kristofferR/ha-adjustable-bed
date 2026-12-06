@@ -76,6 +76,12 @@ class TitanEnsoController(EnsoController):
             ),
         )
 
+    async def rename_device(self, name: str) -> None:
+        try:
+            await super().rename_device(name)
+        except _CommandEnded:
+            return  # Cancelled before crossing the write boundary.
+
     async def _step(self, word: int) -> None:
         """Only the app's explicit massage buttons have Titan semantics."""
         raise self.not_supported("this massage control")
