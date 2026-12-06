@@ -155,6 +155,54 @@ async def test_aidi_memory_queues_its_preamble_and_uses_reported_angles(hass):
         await coordinator.async_shutdown()
 
 
+_AIDI_READING = ["ffffffff0100161455023c00000000000000ba04"] * 2 + ["ffffffff01001614550313000000000000009204"] * 2
+_AIDI_PREGNANCY = ["ffffffff01001614320217000000000000007204"] * 2 + ["ffffffff0100161432031b000000000000007704"] * 2
+_AIDI_ANGLE_FLAT = ["ffffffff01001614550200000000000000007e04"] * 2 + ["ffffffff01001614550300000000000000007f04"] * 2
+_AIDI_KEY_FLAT = ["ffffffff0500000000d700", "ffffffff0500000008d6c6"]
+
+
+async def test_aidi_angle_presets_send_targets_and_change_the_next_flat(hass):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.AIDI)
+    assert isinstance(controller, LunaAidiController)
+    pregnancy = next(spec for spec in controller.controller_button_specs if spec.key == "luna_pregnancy")
+
+    async def run(press):
+        client.write_gatt_char.reset_mock()
+        with virtual_clock() as clock:
+            times = []
+            client.write_gatt_char.side_effect = lambda *_args, **_kwargs: times.append(clock.now)
+            start = clock.now
+            await press()
+        return [frame.hex() for frame in _writes(client)], [round((at - start) * 1000) for at in times]
+
+    try:
+        assert controller.supports_preset_reading
+        # Each write waits for the previous one: queue wait plus 1000/1600/2200/2800 ms.
+        assert await run(controller.preset_reading) == (_AIDI_READING, [1120, 2840, 5160, 8080])
+        assert await run(controller.preset_flat) == (_AIDI_ANGLE_FLAT, [120, 840, 2160, 4080])
+        assert (await run(controller.preset_flat))[0] == _AIDI_KEY_FLAT
+        assert (await run(lambda: pregnancy.press_fn(controller)))[0] == _AIDI_PREGNANCY
+        assert controller.persisted_app_state == {"angle_mode": True}
+        await run(controller.preset_tv)
+        assert (await run(controller.preset_flat))[0] == _AIDI_KEY_FLAT
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_aidi_restored_angle_mode_returns_flat_by_angle(hass):
+    coordinator, controller, client, _, _ = await _attach(hass, app.Route.AIDI)
+    assert isinstance(controller, LunaAidiController)
+    try:
+        controller.restore_persisted_app_state({"angle_mode": True})
+        client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await controller.preset_flat()
+        assert [frame.hex() for frame in _writes(client)] == _AIDI_ANGLE_FLAT
+        assert controller.persisted_app_state == {"angle_mode": False}
+    finally:
+        await coordinator.async_shutdown()
+
+
 async def test_aidi_position_subscription_respects_disabled_angles(hass):
     coordinator, _, client, _, _ = await _attach(hass, app.Route.AIDI, disable_angles=True)
     try:

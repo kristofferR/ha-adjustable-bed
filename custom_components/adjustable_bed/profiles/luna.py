@@ -125,6 +125,26 @@ OKIN_MEMORY: Final = (5, 6)
 AIDI_RECALL: Final = ("flat", "movie", "zero_g", "anti_snore", "sleep_aid", "yoga")
 AIDI_AXIS_LIMITS: Final = MappingProxyType({"head": (1, 45), "back": (2, 60), "legs": (3, 40), "lumbar": (4, 10)})
 AIDI_PRESET_EXTRA_MS: Final = 300
+# Built-in angle presets: (motor, target angle, speed) steps, clamped to the
+# axis limits when sent. The app stores the angle as "interval" and the speed
+# as "count".
+AIDI_ANGLE_PRESETS: Final = MappingProxyType({
+    "reading": (("back", 61, 85), ("legs", 19, 85)),
+    "pregnancy": (("back", 23, 50), ("legs", 27, 50)),
+})
+# Flat while an angle preset is the active mode, instead of the flat key.
+AIDI_ANGLE_FLAT: Final = (("back", 0, 85), ("legs", 0, 85))
+# Each target is sent twice; delays are on top of the queue wait.
+AIDI_ANGLE_START_MS: Final = 1000
+AIDI_ANGLE_REPEAT_MS: Final = 600
+AIDI_ANGLE_STEP_MS: Final = 1200
+AIDI_ANGLE_SPEED: Final = 100
+
+
+def aidi_axis(motor: str, angle: int) -> tuple[int, int]:
+    """Return the motor's axis and the angle clamped to its range."""
+    axis, maximum = AIDI_AXIS_LIMITS[motor]
+    return axis, max(0, min(maximum, angle))
 
 JINYATU_KEYS: Final = MappingProxyType({
     "back_up": 3, "back_down": 10, "legs_up": 4, "legs_down": 11,

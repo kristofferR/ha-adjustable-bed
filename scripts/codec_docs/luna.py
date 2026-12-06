@@ -60,6 +60,17 @@ def presets() -> str:
     )))
 
 
+def aidi_angle_presets() -> str:
+    groups = (*((key.replace("_", " "), steps) for key, steps in luna.AIDI_ANGLE_PRESETS.items()),
+              ("flat after either", luna.AIDI_ANGLE_FLAT))
+    rows = []
+    for preset, steps in groups:
+        for motor, angle, speed in steps:
+            axis, angle = luna.aidi_axis(motor, angle)
+            rows.append((preset, motor, f"{angle}°", str(speed), _hex(aidi.target(axis, speed, angle))))
+    return _block(_table(("Preset", "Motor", "Angle", "Speed", "Write, sent twice"), rows))
+
+
 def memory() -> str:
     return _block(_table(("Route", "Slot", "Recall", "Save"), (
         (route, str(slot), _hex(recall), _hex(save))
@@ -76,5 +87,6 @@ BLOCKS: list[Block] = [
     (_GUIDE, "luna-transport", transports),
     (_GUIDE, "luna-motors", motors),
     (_GUIDE, "luna-presets", presets),
+    (_GUIDE, "luna-aidi-angle-presets", aidi_angle_presets),
     (_GUIDE, "luna-memory", memory),
 ]
