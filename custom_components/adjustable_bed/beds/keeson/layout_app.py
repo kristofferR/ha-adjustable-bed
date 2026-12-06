@@ -778,7 +778,13 @@ class AppController(ProfileExecution[AppProfile], BedController):
         )
         for index, frame in enumerate(frames, 1):
             await self.write_command(frame)
-            if await self._wait(spec.dispatch_delay_ms):
+            try:
+                stopped = await self._wait(spec.dispatch_delay_ms)
+            except asyncio.CancelledError:
+                if index < len(frames):
+                    note_frame_skipped()  # Cancelled between tables: the other stays unsent.
+                raise
+            if stopped:
                 if index < len(frames):
                     note_frame_skipped()  # The other table stays unsent.
                 return

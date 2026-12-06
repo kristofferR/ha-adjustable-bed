@@ -375,6 +375,24 @@ async def test_slots_are_kept_when_cancelled_after_the_last_table_went_out():
     assert ctrl.persisted_app_state == {"alarms": {"2": [8, 0, [1], False, None]}}
 
 
+async def test_slots_are_not_kept_when_cancelled_between_two_tables():
+    ctrl, coord = await ready()
+    await ctrl.configure_alarm(alarm(2, hour=7, weekdays=(1,)))
+    stored = ctrl.persisted_app_state
+    coord.client.write_gatt_char.reset_mock()
+    token = _CURRENT_COMMAND_CONTEXT.set(command_context(coord))
+    try:
+        # Moving the slot to the one-time table writes both; an unload cancels
+        # the task in the pause between them.
+        ctrl._wait = AsyncMock(side_effect=asyncio.CancelledError)
+        with pytest.raises(asyncio.CancelledError):
+            await ctrl.configure_alarm(alarm(2, hour=12))
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    assert len(packets(coord)) == 1
+    assert ctrl.persisted_app_state == stored
+
+
 @pytest.mark.parametrize("state", [
     {"alarms": {"7": [7, 0, [], False, "2026-10-27"]}},
     {"alarms": {"1": [7, 60, [], False, "2026-10-27"]}},
