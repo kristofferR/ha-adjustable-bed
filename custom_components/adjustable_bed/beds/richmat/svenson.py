@@ -502,8 +502,8 @@ class SvenSonController(FixedRichmatAppController):
     def _held_presets(self) -> dict[str, int]:
         """Recalls a hold can run, by hold control, named like the standard preset buttons.
 
-        A Press and hold recall stays listed in Press and release mode, so published hold
-        controls never change with the choice; holding it there sends the app's tap.
+        A Press and hold recall stays listed in Press and release mode, where holding it
+        sends the app's tap, so the options never change with the choice.
         """
         presets = {
             "flat": (self.panel.flat, None),
@@ -522,8 +522,11 @@ class SvenSonController(FixedRichmatAppController):
         }
 
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        # Only always-held recalls: a button's hold metadata cannot follow the gesture
+        # choice, and a Press and release recall must stay a plain dashboard tap.
         control = key.removeprefix("preset_")
-        return ControllerHoldSpec(control) if control in self._held_presets else None
+        code = self._held_presets.get(control)
+        return ControllerHoldSpec(control) if code in self.panel.held_recall else None
 
     async def _recall(self, code: int) -> None:
         if self._held_recall(code):

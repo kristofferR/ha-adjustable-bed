@@ -24430,7 +24430,9 @@ the app's long press. APRM, AQRM, C2RM and C9RM include the app's three
 separate movement mode buttons. BRRM, YFRM and YGRM have a Preset gesture
 select instead: Press and hold sends the app's hold key and, as in the app,
 makes Flat and the handset's preset and memory recalls held; Press and release
-restores taps. Their synchronized movement key stays a button. Layouts with
+restores taps. In hold mode, [Hold control](../SERVICES.md#hold_control) runs
+a recall (`flat`, `zero_g`, `memory_1` and so on) for the time you set, and
+its saves go out on a tap. Their synchronized movement key stays a button. Layouts with
 numbered mode tabs send the selected mode with each command on framed
 connections. Home Assistant remembers the mode and the preset gesture across
 reconnects.

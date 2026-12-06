@@ -1233,14 +1233,15 @@ async def test_hold_mode_makes_the_apps_toggled_recalls_held(layout):
     with virtual_clock() as clock:
         await controller.async_on_connect(session)
         frames()
-        # Hold controls stay published in both modes; Press and release holds send a tap.
-        assert controller.standard_button_hold_spec("preset_flat").control == "flat"
+        # The hold control works in both modes; Press and release holds send a tap.
+        assert "flat" in controller.held_control_options
         await controller.hold_control("flat", 460)
         assert frames() == ["6e010031a0", "6e01006edd"]
         await gesture.select_fn(controller, "hold")
         assert frames() == ["6e01002291", "6e01006edd"]
         assert controller.persisted_app_state == {"gesture": "hold"}
-        assert controller.standard_button_hold_spec("preset_memory_1").control == "memory_1"
+        # Dashboard presses stay plain taps or bursts; the buttons publish no hold.
+        assert controller.standard_button_hold_spec("preset_memory_1") is None
         await controller.hold_control("flat", 460)
         assert frames() == ["6e010031a0"] * 4 + ["6e01006edd"]
         # Hold mode shows separate save keys that save on a tap.
@@ -1254,6 +1255,11 @@ async def test_hold_mode_makes_the_apps_toggled_recalls_held(layout):
         assert frames() == ["6e010031a0", "6e01006edd"]
         controller.on_disconnect()
         assert controller._coordinator.controller_state.get("svenson_preset_gesture") == "release"
+
+
+def test_always_held_recalls_publish_their_hold():
+    controller, _ = controller_for(client_for(route(0)), layout="E3RM", name="E3RM")
+    assert controller.standard_button_hold_spec("preset_memory_4").control == "memory_4"
 
 
 async def test_restored_preset_gesture_is_published_before_connecting():
