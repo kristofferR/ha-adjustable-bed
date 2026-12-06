@@ -61,11 +61,20 @@ def _same_bed(previous: Mapping[str, Any], current: Mapping[str, Any]) -> bool:
 
 
 async def async_previous_setup(hass: HomeAssistant, entry: ConfigEntry) -> PreviousSetup | None:
-    """Return the setup the entry can switch back to, if it still fits the entry."""
+    """Return the setup the entry can switch back to, if it still fits the entry.
+
+    A setup remembered before schema 5.13 may name the retired Okin DOT route;
+    it is returned as that migration saves it.
+    """
+    from . import migrate_v5_13_entry
+
     previous = (await _async_state(hass))[1].get(entry.entry_id)
     if previous is None or not _same_bed(previous["data"], entry.data):
         return None
-    return previous
+    data, options = migrate_v5_13_entry(
+        previous["data"], previous["options"], from_version=5, from_minor_version=12
+    )
+    return PreviousSetup(data=data, options=options)
 
 
 async def async_remember_previous_setup(

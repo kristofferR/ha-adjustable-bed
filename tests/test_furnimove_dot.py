@@ -279,3 +279,24 @@ async def test_a_pair_keeps_its_anti_snore_button_across_rf1058_handsets(
         for ctrl in controllers.values():
             await buttons["pair_preset_anti_snore_both"].entity_description.press_fn(ctrl)
             assert written(ctrl)[0] == "05020000400000"
+
+
+async def test_a_remembered_okin_dot_setup_switches_back_as_furnimove(hass: HomeAssistant):
+    """Reconfigure's previous setup, saved before the fold, must not restore okin_dot."""
+    from custom_components.adjustable_bed.previous_setup import (
+        async_previous_setup,
+        async_remember_previous_setup,
+    )
+
+    entry = _okin_uuid_entry(hass, "82417")
+    remembered = {**entry.data, CONF_BED_TYPE: "okin_dot", CONF_PROTOCOL_VARIANT: "98035"}
+    await async_remember_previous_setup(hass, entry.entry_id, remembered, {})
+
+    previous = await async_previous_setup(hass, entry)
+
+    assert previous is not None
+    assert (previous["data"][CONF_BED_TYPE], previous["data"][CONF_FURNIMOVE_REMOTE]) == (
+        BED_TYPE_FURNIMOVE,
+        "98035",
+    )
+    assert CONF_PROTOCOL_VARIANT not in previous["data"]
