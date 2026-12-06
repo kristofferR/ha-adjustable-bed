@@ -1,8 +1,9 @@
 """ZERO G 1.1 (com.remfit.kk) control catalog from its corrected APK Protocol Audit report.
 
 Input analysis.json SHA-256: 987804d4a528d1d1f7cf7ec14b1682f4fcee60190a39ccd55ddb8b87b4c36cdb
-Each character is a separate Nordic UART write. Android-only controls and
-icons with unspecified bed functions have no user-facing action.
+Each character is a separate Nordic UART write. Android-only controls have no
+user-facing action. T2 and T3 name their head-section, foot-section and
+flashlight icons after the pictures, since their screens say nothing else.
 """
 
 from typing import Final, NamedTuple
@@ -240,6 +241,9 @@ _SCREENS: Final[dict[str, tuple[int, int, tuple[Gesture, ...]]]] = {
         Gesture('h26_mfinc', 'Foot up', 'm', 'L', 'n', True),
         Gesture('h26_mode', 'Bed light', 'm', 'H', 'n'),
         Gesture('h26_mfdec', 'Foot down', 'm', 'N', 'n', True),
+        Gesture('h26_tiltup', 'Head section', 'm', '?', 'n'),
+        Gesture('h26_mhinc', 'Foot section', 'm', '<', 'n'),
+        Gesture('h26_moff', 'Flashlight', 'm', '_', 'n'),
     )),
     'T3': (0, 300, (
         Gesture('h26_lounge', 'Memory 2', 'm', 'e', 'n', False, 'YYY', 20, 15),
@@ -250,6 +254,9 @@ _SCREENS: Final[dict[str, tuple[int, int, tuple[Gesture, ...]]]] = {
         Gesture('h26_mfinc', 'Foot up', 'm', 'L', 'n', True),
         Gesture('h26_mode', 'Bed light', 'm', 'H', 'n'),
         Gesture('h26_mfdec', 'Foot down', 'm', 'N', 'n', True),
+        Gesture('h26_tiltup', 'Head section', 'm', '?', 'n'),
+        Gesture('h26_mhinc', 'Foot section', 'm', '<', 'n'),
+        Gesture('h26_moff', 'Flashlight', 'm', '_', 'n'),
     )),
     'T4': (0, 300, (
         Gesture('h26_flattest', 'Flat', 'm', '1', 'n'),
