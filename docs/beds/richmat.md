@@ -17390,7 +17390,7 @@ the app's M4-save code. Pillow and lumbar names follow the app's typed mapping.
 
 Every surface whose motor page lists the under-bed light toggle (`3C`) has the
 light, including BT3000, BT4000, BT6500 and BT7000: the app hides only the small
-duplicate icon there. Surfaces with a light page get the colour light. J7RM,
+duplicate icon there. Surfaces with a light page get the colour light. J2RM, J7RM,
 P2RM and ZRA0 also list **Light off** (`75`).
 
 On CFRM, the light lock state the bed reports is a sensor, disabled by
