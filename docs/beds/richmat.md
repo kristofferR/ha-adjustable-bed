@@ -21470,7 +21470,8 @@ E3RM's Program selector arms one save. YFRM, YGRM and BRRM offer Hold/Release
 selection for the affected presets and Flat. On APRM, AQRM, BRRM, C2RM, C9RM, YFRM
 and YGRM the Release and Hold keys send **Motor 1 up 2 down** and **Motor 2 up 1
 down** once; on YFRM, YGRM and BRRM pressing them also switches that selection to
-Release or Hold, as the app does. Head/foot and selected-motor controls
+Release or Hold, as the app does. Like the layout's other combination buttons,
+they start disabled; enable them on the bed's device page. Head/foot and selected-motor controls
 use the selected binding. A missing alternate operand does not create another motor.
 Factory diagnostics, desks and phone/media controls are not offered.
 
