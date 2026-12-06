@@ -697,14 +697,17 @@ class AppController(ProfileExecution[AppProfile], BedController):
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         slots = self._alarm_slots(alarm)
-        outcome: list[Delivery] = []
-        with delivered(outcome.append):
+
+        def commit(delivery: Delivery) -> None:
+            # Keep the slots only once every table they changed reached the bed,
+            # also when the task is cancelled in the pause after the last write.
+            if delivery is Delivery.SENT:
+                self._alarms.clear()
+                self._alarms.update(slots)
+                self._coordinator.save_app_state(self)
+
+        with delivered(commit):
             await self.configure_alarm_table_schedule(self._alarm_schedule(alarm))
-        # Keep the slots only once every table they changed reached the bed.
-        if outcome == [Delivery.SENT]:
-            self._alarms.clear()
-            self._alarms.update(slots)
-            self._coordinator.save_app_state(self)
 
     @property
     def persisted_app_state(self) -> Mapping[str, Any] | None:
