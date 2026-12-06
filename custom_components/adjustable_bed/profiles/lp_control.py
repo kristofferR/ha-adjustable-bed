@@ -100,4 +100,6 @@ def profile(choice: str | None, *, massage: bool, light: bool) -> RichmatProfile
         memory=MEMORY,
         stop=None,
         motor_repeat_ms=REFRESH_MS,
+        # The app schedules each write without waiting for its acknowledgement.
+        pace_from_write_start=True,
     )

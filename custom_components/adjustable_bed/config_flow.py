@@ -251,6 +251,7 @@ from .const import (
     BED_TYPE_LEGGETT_LP_LEGACY,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
+    BED_TYPE_LEGGETT_WILINKE,
     BED_TYPE_LEVA,
     BED_TYPE_LIKIMIO,
     BED_TYPE_LIMOSS_REMOTE,
@@ -573,7 +574,7 @@ from .profile_migration import (
 )
 from .profiles import aeroflex as aeroflex_profile
 from .profiles import langjue as langjue_app
-from .profiles import sealy_smart_life, svenson
+from .profiles import lp_control, sealy_smart_life, svenson
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
@@ -1805,6 +1806,8 @@ def _motor_count_options(
         return [int(protocol_variant.rsplit("_", 1)[-1])] if protocol_variant in ALYA_LAYOUTS else [2]
     if bed_type == BED_TYPE_AMINACH_CONTROL:
         return [1]
+    if bed_type == BED_TYPE_LEGGETT_WILINKE and protocol_variant == lp_control.VARIANT:
+        return sorted({len(motors) for motors in lp_control.MOTORS.values()})
     if bed_type == BED_TYPE_BANVILLE:
         from .profiles.banville import PROFILES as BANVILLE_PROFILES
 

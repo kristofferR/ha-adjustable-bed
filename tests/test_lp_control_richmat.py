@@ -71,6 +71,33 @@ async def test_the_lp_family_offers_lp_control_on_a_richmat_receiver(hass):
     assert staged[const.CONF_PROTOCOL_VARIANT] == lp_control.VARIANT
 
 
+async def test_a_head_only_base_finishes_setup_with_one_motor(hass):
+    """Bas-X HC and MFRM 51 have one motor; the final settings accept it."""
+    flow = setup_flow(hass, const.BED_TYPE_LEGGETT_OKIN)
+    result = await flow.async_step_leggett_family({"choice": "lp_control_richmat"})
+    assert result["step_id"] == "profile_questions"
+    result = await flow.async_step_profile_questions(
+        {const.CONF_PRODUCT_TYPE: "head", const.CONF_HAS_MASSAGE: False, const.CONF_HAS_LIGHT: False}
+    )
+    with patch.object(flow, "_async_finish_family_route", new=AsyncMock()) as finish:
+        result = await flow.async_step_finish_settings({CONF_NAME: "Bed"})
+    assert result is finish.return_value, result.get("errors")
+    saved = flow._manual_data
+    assert saved[const.CONF_MOTOR_COUNT] == 1
+    assert saved[const.CONF_PROTOCOL_VARIANT] == lp_control.VARIANT
+
+
+async def test_the_mlrm_answer_leaves_lp_control(hass):
+    flow = setup_flow(
+        hass, const.BED_TYPE_LEGGETT_WILINKE, **{const.CONF_PROTOCOL_VARIANT: lp_control.VARIANT}
+    )
+    with patch.object(flow, "_finish_with_verify", new=AsyncMock()) as finish:
+        await flow.async_step_leggett_family({"choice": "lp_app_mlrm"})
+    saved = finish.call_args.args[0]
+    assert saved[const.CONF_BED_TYPE] == const.BED_TYPE_LEGGETT_WILINKE
+    assert saved.get(const.CONF_PROTOCOL_VARIANT, "auto") == "auto"
+
+
 @pytest.mark.parametrize(
     ("motors", "covers"),
     [

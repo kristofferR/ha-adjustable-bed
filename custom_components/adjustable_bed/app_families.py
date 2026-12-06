@@ -1107,7 +1107,7 @@ LEGGETT_FAMILY: Final = AppFamily(
             BED_TYPE_LEGGETT_WILINKE, LP_CONTROL_VARIANT, data=_NO_LEGGETT_APP
         ),
         "lp_comfort": Answer(BED_TYPE_LP_COMFORT, data=_NO_LEGGETT_APP),
-        "lp_app_mlrm": Answer(BED_TYPE_LEGGETT_WILINKE, data=_NO_LEGGETT_APP),
+        "lp_app_mlrm": Answer(BED_TYPE_LEGGETT_WILINKE, VARIANT_AUTO, data=_NO_LEGGETT_APP),
         "lp_app_qrrm": Answer(
             BED_TYPE_RICHMAT,
             data={**_NO_LEGGETT_APP, CONF_RICHMAT_REMOTE: RICHMAT_REMOTE_LP_QRRM},

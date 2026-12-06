@@ -124,13 +124,6 @@ class LpControlRichmatController(RichmatProfileController):
             ),
         )
 
-    async def lights_on(self) -> None:
-        """The app's light button only toggles."""
-        await self.lights_toggle()
-
-    async def lights_off(self) -> None:
-        await self.lights_toggle()
-
     async def massage_off(self) -> None:
         await self._send("massage_off")
 
