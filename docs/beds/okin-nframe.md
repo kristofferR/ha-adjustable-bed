@@ -1237,7 +1237,7 @@ lower assurance, and Flat may be approximate. `beds/okin_uuid/remotes.py` tags
 each entry `backend`, `csv-inherit:<code>` or `csv-reconstruct`;
 `tools/okin_remotes/` regenerates it.
 
-The 83 codes that also appear in the pinned [FurniMove](furnimove.md) production
+The 123 codes that also appear in the pinned [FurniMove](furnimove.md) production
 catalog take their keycodes and memory-save timing from that catalog; they
 matched the backend capture byte for byte. Okin UUID remains their bed type in
 new setups, because it adds the mandatory bond and position feedback that the
@@ -2025,6 +2025,8 @@ connection as DOT when it is present (`BluetoothLeService.setCharacteristics`).
   [Okin question](#home-assistant-setup), then pick that code. Okin DOT is not
   a row of its own. An existing entry changes its code through
   **Reconfigure**; Configure refuses a route or code change in the Okin family.
+  With the FurniMove app, choose its answer instead: its catalog lists these
+  three handsets too.
 - For **90167, 91983 or 93558**, new setups use the [FurniMove](furnimove.md)
   app profile instead: its pinned catalog covers those handsets and follows the
   app's per-control frame format. Existing Okin DOT entries with those codes

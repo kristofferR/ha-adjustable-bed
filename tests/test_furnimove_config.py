@@ -110,7 +110,7 @@ async def test_explicit_furnimove_offers_all_captured_handsets_without_a_bond_ga
         FURNIMOVE_DOT_HANDSETS,
         FURNIMOVE_STANDARD_HANDSETS,
     )
-    from custom_components.adjustable_bed.config_flow import _setup_routes
+    from custom_components.adjustable_bed.config_flow import _labelled_routes
     from custom_components.adjustable_bed.const import (
         BED_TYPE_OKIN_DOT,
         OKIMAT_VARIANTS,
@@ -133,12 +133,15 @@ async def test_explicit_furnimove_offers_all_captured_handsets_without_a_bond_ga
     assert saved["data"][CONF_HAS_MASSAGE] is False
     assert not requires_pairing(saved["data"][CONF_BED_TYPE])
     assert offered == set(FURNIMOVE_PROFILES)
-    assert len(FURNIMOVE_STANDARD_HANDSETS) == 83
+    assert len(FURNIMOVE_STANDARD_HANDSETS) == 123
     assert FURNIMOVE_STANDARD_HANDSETS.issubset(offered)
     assert FURNIMOVE_STANDARD_HANDSETS.issubset(OKIMAT_VARIANTS)
-    assert OKIN_DOT_FURNIMOVE_VARIANTS == FURNIMOVE_DOT_HANDSETS
+    assert OKIN_DOT_FURNIMOVE_VARIANTS < FURNIMOVE_DOT_HANDSETS
     # A fresh DOT setup never offers the handsets that belong to FurniMove.
-    assert OKIN_DOT_FURNIMOVE_VARIANTS.isdisjoint(_setup_routes(BED_TYPE_OKIN_DOT))
+    dot_routes = set(_labelled_routes(BED_TYPE_OKIN_DOT))
+    assert OKIN_DOT_FURNIMOVE_VARIANTS.isdisjoint(dot_routes)
+    # RF34 and RF6707 remotes without the app keep the no-app DOT route.
+    assert dot_routes >= FURNIMOVE_DOT_HANDSETS - OKIN_DOT_FURNIMOVE_VARIANTS
 
 
 async def test_furnimove_setup_probe_waits_for_live_services(hass, mock_bleak_client):
