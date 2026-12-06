@@ -1,6 +1,6 @@
 """Generated command tables for Keeson apps with qualified links."""
 
-from datetime import datetime
+from datetime import datetime, time
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.codec import keeson as codec
@@ -162,6 +162,17 @@ def render_smartrest() -> str:
             ("Control", "Word", "Frame"),
             [(label, f"`0x{word:08X}`", _hex(codec.frame(word, order="big")))
              for label, word in actions],
+        ),
+        _table(
+            ("Smart sleep", "Frame"),
+            [
+                ("Return at 13:14, sent at 12:34:56", _hex(codec.ea_clock(
+                    datetime(2026, 12, 6, 12, 34, 56), time(13, 14), smartrest.SMART_SLEEP_OPTIONS,
+                ))),
+                (f"Then, {smartrest.SMART_SLEEP_RECALL_S * 1000:.0f} ms later", _hex(
+                    codec.frame(smartrest.PRESETS["zero_g"][0], order="big"),
+                )),
+            ],
         ),
         _table(
             ("Timing", "Value"),
