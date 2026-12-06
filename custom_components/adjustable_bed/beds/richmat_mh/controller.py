@@ -466,6 +466,8 @@ _ALARM_POSITIONS: Final = {
     "massage": "head_foot_massage",
     "heat": "heat",
     "sleep_aid": "sleep_aid",
+    "light": "light",
+    "reading": "reading",
 }
 # Wake massage zones and the legacy alarm page's massage options.
 _ALARM_MASSAGE_ZONES: Final = {
@@ -1910,7 +1912,18 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         task.result()
 
     async def tap(self, code: int) -> None:
-        """An app tap: one frame, then STOP 120 ms later (ONCE and short KEEP)."""
+        """An app tap: one frame, then STOP 120 ms later.
+
+        A KEEP button (VER1 Flat, Blvd Home's Back Foot Both up) repeats at its
+        interval while the app holds it, so it refreshes like a held motor.
+        """
+        keep = next(
+            (c for c in self._controls() if c.code == code and c.area != "motor" and c.keep_ms), None
+        )
+        if keep is not None:
+            count, _ = self.motor_pulse_settings()
+            await self._run_control(keep, repeat_count=count)
+            return
         try:
             await self.write_command(control_frame(code))
         finally:
