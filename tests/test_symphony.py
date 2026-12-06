@@ -299,3 +299,20 @@ async def test_fixed_preset_builders_do_not_inherit_generic_selector(
 )
 def test_exact_voice_firmware_gate(protocol, firmware, expected):
     assert state.offline_voice(protocol, firmware) is expected
+
+
+@pytest.mark.parametrize("product", app.PRODUCTS)
+@pytest.mark.parametrize("selector", (8, 9))
+async def test_sonic_selectors_keep_the_products_own_massage_switch(product, selector):
+    ctrl = bed(product, selector)
+    switch = next((s for s in ctrl.controller_switch_specs if s.key == "symphony_bed_massage"), None)
+    assert (switch is not None) == (app.PRODUCTS[product].massage in ("normal", "premier", "ss400", "kgd"))
+    if switch is None:
+        return
+    ctrl.write_command = AsyncMock()
+    await switch.set_fn(ctrl, True)
+    await switch.set_fn(ctrl, False)
+    # The bed page's P2 massageAll and massageStopAll, not the sonic page's records.
+    assert [call.args[0].hex() for call in ctrl.write_command.await_args_list] == [
+        "aa000002010140", "aa000002010141",
+    ]

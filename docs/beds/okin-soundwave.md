@@ -48,7 +48,7 @@ For Symphony Sleep Sense, choose the product in the following table during setup
 | Position feedback | ❌ | ❌ |
 | Presets | Recall by product; save on ES700, SS800 and HILO | Flat, Zero gravity, Anti-snore and timed TV position |
 | Memory | Two recalls normally, one on HILO, none on ST800 | Home Assistant saved positions after calibration |
-| Massage | By product; sonic massage with control box selectors 8 and 9, whatever the product | ❌ |
+| Massage | By product; sonic massage with control box selectors 8 and 9, whatever the product, beside the product's own massage on/off where the product's **Legacy massage** is `normal`, `premier`, `ss400` or `kgd` | ❌ |
 | Lights | Toggle on most products; on/off, color and brightness on ES700/SS800; none on 400E/HILO | ❌ |
 | Bed alarm | Mode, clock and date by product, per side on split beds | Home Assistant automations can schedule movement |
 | Privacy | Settings actions with control box selectors 2 and 9 | ❌ |
@@ -174,6 +174,8 @@ encoder output are listed in the profile below.
 | massage on | P2 | `AA 00 00 06 0C 02 00 01` |
 | sonic off | P2 | `AA 00 00 06 05 02 00 00` |
 | sonic on | P2 | `AA 00 00 06 05 02 00 01` |
+| bed page massage on | P2 | `AA 00 00 02 01 01 40` |
+| bed page massage off | P2 | `AA 00 00 02 01 01 41` |
 | opaque bed diagnostic query | P3 | `01 B4 01` |
 <!-- /generated -->
 
@@ -305,6 +307,14 @@ Partial color/brightness changes query fresh light state first. Explicitly
 providing both parameters also works. The app's cold-cache clamps to color 1
 and brightness 20 are not published as hardware defaults. Sonic massage
 parameter cycles likewise hydrate their current session state.
+
+On selectors 8 and 9 the app adds the sonic massage page and keeps the
+product's own massage page. For a product whose **Legacy massage** is
+`normal`, `premier`, `ss400` or `kgd`, that page's on/off is the **Bed massage**
+switch, which
+sends the P2 bed page frames in the table above; the bed reports no state
+for it. The ES500 Split-Head and ES500KGD-SHQ/SHK pages use their own
+sided helpers instead and have no such switch.
 
 #### Services
 
