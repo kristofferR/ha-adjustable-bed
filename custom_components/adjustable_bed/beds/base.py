@@ -1413,6 +1413,15 @@ class BedController(GattWriter):
         """Standard buttons supplied as controller specs, with their own metadata."""
         return frozenset()
 
+    @property
+    def combined_standard_button_keys(self) -> frozenset[str]:
+        """Standard buttons this side presses only as part of a pair's combined button.
+
+        The pair offers the combined button when another side has the button
+        itself; the press reaches this side's own control for the same command.
+        """
+        return frozenset()
+
     def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
         """Optional held-control metadata for an existing standard button."""
         return None

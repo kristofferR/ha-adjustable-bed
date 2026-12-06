@@ -239,3 +239,43 @@ async def test_handset_90167_quiet_sleep_is_its_own_button():
     )
     await button.press_fn(controller)
     assert written(controller)[0] == "05020000400000"
+
+
+@pytest.mark.parametrize(
+    ("left", "right", "combined"),
+    [
+        # 90167 names the 0x4000 preset QuietSleep, the others Snore.
+        ("90167", "91983", True),
+        ("93558", "90167", True),
+        ("91983", "93558", True),
+        # Two QuietSleep sides combine their QuietSleep button instead.
+        ("90167", "90167", False),
+    ],
+)
+async def test_a_pair_keeps_its_anti_snore_button_across_rf1058_handsets(
+    hass: HomeAssistant, left: str, right: str, combined: bool
+):
+    """Okin DOT gave every RF1058 pair one Anti-snore button for the 0x4000 preset."""
+    from custom_components.adjustable_bed.button import _combined_button_entities_for
+    from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+    from tests.test_controller_custom_entities import runtime_for
+
+    controllers = {
+        side: await fast_controller(handset, characteristics=[char(DOT_WRITE)])
+        for side, handset in (("left", left), ("right", right))
+    }
+    children = {side: runtime_for(hass, ctrl, side) for side, ctrl in controllers.items()}
+    parent = MagicMock(spec=PairedBedCoordinator)
+    parent.children = children
+    parent.entity_unique_id.side_effect = lambda key: f"pair_{key}"
+    buttons = {
+        entity.unique_id: entity
+        for entity in _combined_button_entities_for(parent, list(children.values()))
+    }
+
+    assert ("pair_preset_anti_snore_both" in buttons) is combined
+    if combined:
+        # Each side presses its own control for the same key.
+        for ctrl in controllers.values():
+            await buttons["pair_preset_anti_snore_both"].entity_description.press_fn(ctrl)
+            assert written(ctrl)[0] == "05020000400000"

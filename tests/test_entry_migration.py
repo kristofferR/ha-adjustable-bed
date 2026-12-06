@@ -2384,8 +2384,13 @@ async def test_schema_5_13_keeps_the_controls_furnimove_has_under_another_key(
             ("button", f"{left}_preset_anti_snore", f"{left}_furnimove_action_17"),
         )
     }
-    # 91983's anti-snore key is FurniMove's Snore, the same button.
-    kept = [row("button", f"{right}_preset_anti_snore"), row("button", f"{left}_toggle_light")]
+    # 91983's anti-snore key is FurniMove's Snore, the same button; the pair keeps its
+    # own, which presses QuietSleep on the left and Snore on the right.
+    kept = [
+        row("button", f"{right}_preset_anti_snore"),
+        row("button", f"{left}_toggle_light"),
+        row("button", "pair_dot_preset_anti_snore_both"),
+    ]
 
     await async_migrate_entry(hass, entry)
 
