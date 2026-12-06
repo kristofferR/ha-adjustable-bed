@@ -312,6 +312,9 @@ LEGGETT_WILINKE: Final = RichmatProfile(
         "flat": 0x31,
         "zero_g": 0x45,
         "anti_snore": 0x46,
+        # The MlRM screen saves Zero Gravity and Anti-snore with a long press.
+        "save_zero_g": 0x66,
+        "save_anti_snore": 0x69,
         "tv": 0x58,
         "lounge": 0x59,
         "light_toggle": 0x3C,

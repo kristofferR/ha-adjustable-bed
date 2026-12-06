@@ -8,7 +8,8 @@ massage timers, and presets held for 100 writes 300 ms apart before STOP.
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
+from functools import partial
+from typing import TYPE_CHECKING, Final
 
 from ...const import (
     CONF_HAS_LIGHT,
@@ -19,12 +20,15 @@ from ...const import (
 from ...profiles import lp_control
 from ...profiles.richmat import LEGGETT_WILINKE, Button
 from ...state_keys import MASSAGE_TIMER_MINUTES
+from ..base import require_controller
+from ..catalog_buttons import catalog_button, save_button
 from ..richmat.controller import RichmatProfileController
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
     from ..base import BedController
     from ..builder import BuildContext
+    from ..entity_specs import ControllerButtonSpec
 
 _LOGGER = logging.getLogger(__name__)
 _TIMERS: dict[int, Button] = {
@@ -32,6 +36,8 @@ _TIMERS: dict[int, Button] = {
     20: "massage_timer_20",
     30: "massage_timer_30",
 }
+# The MlRM screen's Reset button (``com_reset``).
+_RESET: Final = 0x62
 
 
 class LeggettWilinkeController(RichmatProfileController):
@@ -97,6 +103,41 @@ class LeggettWilinkeController(RichmatProfileController):
             self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, minutes)
         else:
             _LOGGER.warning("Invalid timer duration: %d (valid: 0, 10, 20, 30)", minutes)
+
+    async def reset_bed_settings(self) -> None:
+        await self.write_command(self._build_command(_RESET))
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        reset = catalog_button(
+            "leggett_wilinke_reset", "Reset bed settings", _reset,
+            requires_confirmation=True, enforce_confirmation=True,
+        )
+        assert reset is not None
+        return (
+            *super().controller_button_specs,
+            save_button(
+                "leggett_wilinke_save_zero_g", "Save zero gravity",
+                partial(_save, button="save_zero_g"), enforce_confirmation=True,
+            ),
+            save_button(
+                "leggett_wilinke_save_anti_snore", "Save anti-snore",
+                partial(_save, button="save_anti_snore"), enforce_confirmation=True,
+            ),
+            reset,
+        )
+
+
+def _wilinke(controller: BedController) -> LeggettWilinkeController:
+    return require_controller(controller, LeggettWilinkeController)
+
+
+async def _save(controller: BedController, *, button: Button) -> None:
+    await _wilinke(controller)._send(button)
+
+
+async def _reset(controller: BedController) -> None:
+    await _wilinke(controller).reset_bed_settings()
 
 
 

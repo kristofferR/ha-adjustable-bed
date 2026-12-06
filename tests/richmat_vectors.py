@@ -1929,7 +1929,8 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "6e010075e4",
         }
     ),
-    # pre-v5 LeggettWilinkeController
+    # pre-v5 LeggettWilinkeController, plus the L&P Adjustable Base 2.3.25 MLRM
+    # screen's long-press saves (command_matrix.json MLRM nodes 3 and 2: 66, 69)
     "leggett_wilinke": frozenset(
         {
             "6e01002493",
@@ -1960,6 +1961,8 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "6e01005fce",
             "6e010061d0",
             "6e010063d2",
+            "6e010066d5",
+            "6e010069d8",
             "6e01006edd",
         }
     ),
