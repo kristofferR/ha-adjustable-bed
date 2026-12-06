@@ -21955,6 +21955,11 @@ when present; wrapped connections use short. The memory programming selector,
 Hold/Release selector and axis selector retain each layout's behavior. The GVRM
 foot branch has no payload and remains unavailable.
 
+APRM, AQRM, BRRM, C2RM, C9RM, YFRM and YGRM have **Release mode** and **Hold
+mode** buttons. They send `21` and `22` (`6E 01 mode 21` and `6E 01 mode 22`
+wrapped), as the app's widgets do on touch. On BRRM, YFRM and YGRM they also set
+the button press mode, as the selector does.
+
 Use `adjustable_bed.innova_control` for capability queries, RGB, light timeout,
 aroma settings, timer slider positions, popup choices and Bluetooth grouping.
 Use the shared Set alarm action for alarms, including supported preset/massage
