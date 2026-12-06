@@ -863,11 +863,13 @@ async def async_rename_settings(
     payload_for: NamePayload,
     *,
     receiver_error: str = _RECEIVER_ERROR,
+    skip_advertised: bool = True,
 ) -> None:
     """Write a name on a fresh settings connection while the command link is released.
 
     ``payload_for`` picks the writer and bytes from the fresh connection's GATT
-    table, or returns None when the receiver has no name role.
+    table, or returns None when the receiver has no name role. The shared
+    settings page skips a name the receiver already advertises.
     """
     address = coordinator.address
     data = coordinator.entry.data
@@ -879,7 +881,7 @@ async def async_rename_settings(
             )
             if device is None or device.address.casefold() != address.casefold():
                 raise BedNotConnectedError(receiver_error)
-            if device.name == name:
+            if skip_advertised and device.name == name:
                 return
             lock = async_get_connect_lock(coordinator.hass, address)
 

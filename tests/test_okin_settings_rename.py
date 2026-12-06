@@ -33,25 +33,27 @@ ENTRIES = {
 }
 
 
-async def _rename(hass, monkeypatch, bed_type, name, *, css, plain):
+async def _rename(hass, monkeypatch, bed_type, name, *, css, plain, advertised="Receiver"):
     entry = entry_for(hass, {
         const.CONF_BED_TYPE: bed_type, const.CONF_CONNECTION_MODE: "always", **ENTRIES[bed_type],
     })
     coordinator = AdjustableBedCoordinator(hass, entry)
     settings, recorder, clock = receiver(css=css, plain=plain, settings_only=True)
+    connections = []
 
     async def close():
         settings.is_connected = False
 
     async def connect(*_args, **kwargs):
         assert kwargs["use_services_cache"] is False
+        connections.append(settings)
         return settings
 
     settings.disconnect = AsyncMock(side_effect=close)
     monkeypatch.setattr(okin_remote_bts, "establish_connection", connect)
     monkeypatch.setattr(
         okin_remote_bts, "async_wait_for_advertisement",
-        AsyncMock(return_value=(None, SimpleNamespace(address=ADDRESS, name="Receiver"))),
+        AsyncMock(return_value=(None, SimpleNamespace(address=ADDRESS, name=advertised))),
     )
     hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
     await async_register_services(hass)
@@ -64,7 +66,7 @@ async def _rename(hass, monkeypatch, bed_type, name, *, css, plain):
             await hass.services.async_call(
                 const.DOMAIN, "rename", {"device_id": device.id, "name": name}, blocking=True,
             )
-        assert not settings.is_connected
+        assert not any(client.is_connected for client in connections)
         return [(char, response, data.hex()) for _, char, response, data in recorder.events]
     finally:
         await coordinator.async_shutdown()
@@ -100,9 +102,23 @@ async def test_hilding_anders_writes_the_trimmed_name_without_a_record(hass, mon
         hass, monkeypatch, const.BED_TYPE_HILDING_ANDERS, "  Soøabed\t", css=True, plain=True,
     )
     assert events == [(app.NAME_WRITE, True, "536fc3b861626564")]
-    # The limit counts 30 UTF-16 units, not bytes.
-    events = await _rename(hass, monkeypatch, const.BED_TYPE_HILDING_ANDERS, "ø" * 30, css=False, plain=True)
-    assert events == [(app.NAME_WRITE, True, "c3b8" * 30)]
+    # The limit counts 30 UTF-16 units, not bytes or characters: an emoji uses two.
+    events = await _rename(hass, monkeypatch, const.BED_TYPE_HILDING_ANDERS, "😀" * 15, css=False, plain=True)
+    assert events == [(app.NAME_WRITE, True, "f09f9880" * 15)]
     with pytest.raises(ServiceValidationError) as error:
-        await _rename(hass, monkeypatch, const.BED_TYPE_HILDING_ANDERS, "ø" * 31, css=False, plain=True)
+        await _rename(hass, monkeypatch, const.BED_TYPE_HILDING_ANDERS, "😀" * 16, css=False, plain=True)
     assert error.value.translation_key == "hilding_anders_name"
+
+
+async def test_hilding_anders_writes_a_name_the_receiver_already_advertises(hass, monkeypatch):
+    events = await _rename(
+        hass, monkeypatch, const.BED_TYPE_HILDING_ANDERS, "Bed", css=False, plain=True, advertised="Bed",
+    )
+    assert events == [(app.NAME_WRITE, True, "426564")]
+
+
+async def test_settings_page_skips_a_name_the_receiver_already_advertises(hass, monkeypatch):
+    events = await _rename(
+        hass, monkeypatch, const.BED_TYPE_HASTENS, "Bed", css=False, plain=True, advertised="Bed",
+    )
+    assert events == []

@@ -362,7 +362,7 @@ class HildingAndersController(ProfileExecution[OkinNFrameProfile], BedController
 
 
 async def async_rename_receiver(coordinator: AdjustableBedCoordinator, name: str) -> None:
-    """Write the settings page's new Bluetooth name, as the app does, then reconnect."""
+    """Connect, write the settings page's new Bluetooth name as the app does, and disconnect."""
     if not hilding_anders_confirms_address(coordinator.entry.data, coordinator.address):
         raise BedNotConnectedError("hilding_anders_receiver")
     # Java's trim() drops the control characters and spaces at either end.
@@ -386,6 +386,8 @@ async def async_rename_receiver(coordinator: AdjustableBedCoordinator, name: str
             return Writer(chars[0], False), value.encode()
         return None
 
+    # The app writes every valid name, even one the receiver already advertises.
     await async_rename_settings(
-        coordinator, value, payload, receiver_error="hilding_anders_receiver"
+        coordinator, value, payload, receiver_error="hilding_anders_receiver",
+        skip_advertised=False,
     )
