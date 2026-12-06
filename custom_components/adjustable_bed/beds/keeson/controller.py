@@ -221,6 +221,8 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         # Switch writes that reached the bed, and their count when the query went out.
         self._motion_light_writes = 0
         self._status_switch_mark = 0
+        # Whether this connection's bed or switch set the motion light state.
+        self._motion_light_state_current = False
 
         transport = codec.TRANSPORTS[self.profile.transport]
         if char_uuid:
@@ -712,8 +714,10 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
     async def async_on_connect(self, session: ControllerSession) -> None:
         await super().async_on_connect(session)
         if self.profile.motion_light:
-            # A status query of an earlier connection can no longer be answered.
+            # A status query of an earlier connection can no longer be answered,
+            # and the light may have changed in the app since.
             self._status_pending = False
+            self._motion_light_state_current = False
             self._motion_light_half_minutes = None
             self._motion_light_reported.clear()
             # The app asks for the firmware version once notifications are on.
@@ -760,6 +764,7 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             )
             self._motion_light_half_minutes = status.half_minutes
             self._status_pending = False
+            self._motion_light_state_current |= not stale_switch
             self._motion_light_reported.set()
             self.forward_controller_state_updates(
                 *(() if stale_switch else (AUTOMATIC_LIGHT(status.on),)),
@@ -774,12 +779,15 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
     def _motion_light_timer_offered(self, *, reported_on: bool = False) -> bool:
         """The app shows the duration picker while the motion light is on.
 
-        Until the bed reports it, the picker stays offered and a change asks first.
+        Until this connection's bed reports it, the picker stays offered and a
+        change asks first: an "off" from an earlier connection may be stale.
         """
         on = self._coordinator.controller_state.get(AUTOMATIC_LIGHT)
-        return self._motion_light_offered(profiles.MOTION_LIGHT_TIMER_MIN_VERSION) and (
-            on is True if reported_on else on is not False
-        )
+        if reported_on:
+            on_now = on is True
+        else:
+            on_now = on is not False or not self._motion_light_state_current
+        return self._motion_light_offered(profiles.MOTION_LIGHT_TIMER_MIN_VERSION) and on_now
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -809,6 +817,7 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             # Counted once submitted: the bed may apply it before an acknowledgement
             # that a replacing command cancels.
             self._motion_light_writes += 1
+            self._motion_light_state_current = True
 
         with self.sent_state(AUTOMATIC_LIGHT(enabled)):
             self._refresh_write_mode()

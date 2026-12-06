@@ -1013,7 +1013,7 @@ light is the **Automatic under-bed light** switch and its duration the
 | Control | Frame | Offered when |
 |---|---|---|
 | Automatic under-bed light on / off | `01 05 01` / `01 05 00` | the firmware reply reports version 121 or later |
-| Light timer, 30 s to 10 min in 30 s steps | `02 06 dir steps` | the firmware reply reports version 112 or later, unless the motion light is reported off |
+| Light timer, 30 s to 10 min in 30 s steps | `02 06 dir steps` | the firmware reply reports version 112 or later, unless the motion light is reported off on this connection |
 
 The duration frame carries the change from the duration the bed last reported,
 in half minutes: direction `01` lengthens and `00` shortens. Choosing the

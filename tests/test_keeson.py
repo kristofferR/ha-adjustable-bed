@@ -1568,6 +1568,43 @@ class TestPurpleSmartBaseProtocol:
         assert state.get(LIGHT_TIMER_OPTION) == "3 min"
         assert not controller._status_pending
 
+    async def test_plus_off_reported_on_an_earlier_connection_asks_again(
+        self,
+        hass: HomeAssistant,
+        mock_keeson_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """The light may have been turned on in the app while Home Assistant was away."""
+        from tests.hold_lease_wire import virtual_clock
+
+        coordinator = AdjustableBedCoordinator(hass, mock_keeson_config_entry)
+        await coordinator.async_connect()
+        controller = KeesonController(
+            coordinator, variant=KEESON_VARIANT_PURPLE, device_name="KSBT04C123456789"
+        )
+        status = bytearray(16)
+        status[:2] = b"\xa5\x0b"
+        status[14], status[15] = 0, 4
+        with patch.object(coordinator, "save_app_state"):
+            controller._on_notification(MagicMock(), bytearray(b"\xa5\x0c" + bytes(9) + b"\x79"))
+            controller._on_notification(MagicMock(), status)
+            assert not controller._motion_light_timer_offered()
+            controller.write_command = AsyncMock()
+            await controller.async_on_connect(SimpleNamespace(async_start_notify=AsyncMock()))
+            del controller.write_command
+            assert controller._motion_light_timer_offered()
+            mock_bleak_client.write_gatt_char.reset_mock()
+            status[14] = 1
+            with virtual_clock():
+                asyncio.get_running_loop().call_later(
+                    0.5, controller._on_notification, MagicMock(), status
+                )
+                await controller.set_light_timer("3 min")
+
+        written = [bytes(call.args[1]) for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert written == [bytes.fromhex("00b0"), bytes.fromhex("02060102"), bytes.fromhex("00b0")]
+
     async def test_plus_status_query_skipped_by_stop_is_not_awaited(
         self,
         hass: HomeAssistant,
