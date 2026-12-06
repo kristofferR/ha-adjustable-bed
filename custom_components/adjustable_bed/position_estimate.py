@@ -1277,6 +1277,11 @@ async def async_recall_position(
         raise failed("saved_position_not_reached", position=position.name)
 
 
+def match_motors(bed: BedEstimate, other: BedEstimate) -> list[str]:
+    """Motors a match moves: those calibrated on both sides."""
+    return [motor for motor in other.calibrated_motors if motor in bed.calibrated_motors]
+
+
 async def async_match_side(
     hass: HomeAssistant, manager: PositionEstimates, bed: BedEstimate, other: BedEstimate
 ) -> None:
@@ -1284,7 +1289,7 @@ async def async_match_side(
 
     Covers the motors calibrated on both sides, like a saved position would.
     """
-    motors = [motor for motor in other.calibrated_motors if motor in bed.calibrated_motors]
+    motors = match_motors(bed, other)
     if not motors:
         raise invalid("position_estimate_not_enabled")
     _require_tracking(other, motors)

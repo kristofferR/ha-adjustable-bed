@@ -170,7 +170,10 @@ the current position and offers the optional button entity. **Edit** lets you
 rename, update to the current position, show or hide the button, or delete.
 On a paired bed, the **Both** tab saves both sides and lists every position
 with "Both sides", "Left only" or "Right only"; the **Left** and **Right** tabs
-save, list and edit only the positions saved for their side. You can hide the section in the card editor.
+save, list and edit only the positions saved for their side. The **Both** tab
+also shows **Move left to match right** and **Move right to match left** when
+both sides estimate a motor in common. They are disabled while either side is
+not tracking. You can hide the section in the card editor.
 
 ## Entities
 
@@ -193,6 +196,7 @@ For the whole bed:
 |--------|---------|
 | `sensor.<bed>_saved_positions` | The number of saved positions, listed in its `positions` attribute |
 | `button.<bed>_<saved position>` | Recalls one saved position. Created only when you choose to |
+| `button.<bed>_move_left_to_match_right`, `button.<bed>_move_right_to_match_left` | On a paired bed whose sides estimate a motor in common: moves that side to the other side's estimate, like `estimate_match_side`. Its `motors` attribute lists the motors it moves, those calibrated on both sides. Unavailable until there is one |
 
 ## Saved Positions
 
@@ -217,10 +221,12 @@ a position and use **Move earlier** or **Move later**. On a side of a paired
 bed this moves the position among that side's positions; the other side's keep
 their places.
 
-To bring one side level with the other without saving anything, use
-`estimate_match_side`. It moves the side you select to the other side's
-estimate, and the other side stays still. Both sides need to be tracking, and
-the result is as approximate as the two estimates.
+To bring one side level with the other without saving anything, tap **Move
+left to match right** or **Move right to match left** on the card's **Both**
+tab, press the button entity of the same name, or use `estimate_match_side`.
+Each moves the named side to the other side's estimate, and the other side
+stays still. It covers the motors calibrated on both sides. Both sides need to
+be tracking, and the result is as approximate as the two estimates.
 
 Calibration, estimates and saved positions belong to each bed, so they stay
 when you combine two beds into a pair or separate a pair. Combining makes each

@@ -324,7 +324,8 @@ export function bedEntitiesForDevice(
         break;
 
       case "saved_positions":
-        if (domain === "button") bed.estimateRemote = id;
+        if (domain === "button" && role === "match") (bed.matchSides ??= []).push(id);
+        else if (domain === "button") bed.estimateRemote = id;
         else bed.savedPositions = id;
         break;
 
@@ -417,6 +418,7 @@ export function bedEntitiesForDevice(
       .map((p) => p.id);
   bed.presets = order(presets);
   bed.presetSaves = order(presetSaves);
+  bed.matchSides?.sort();
 
   // Order memory slots ascending; keep only slots with at least one action.
   bed.memory = [...memoryMap.values()]

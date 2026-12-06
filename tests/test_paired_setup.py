@@ -2480,9 +2480,25 @@ class TestPairBedsConversion:
             assert row.unique_id == f"{pair.data[CONF_PAIR_ID]}_saved_position_{position_id}"
             assert row.config_entry_id == pair.entry_id
             assert (row.name, row.disabled_by, row.hidden_by) == registry_settings[entity_id]
+        # Both sides estimate the back, so the pair's device can match one to the other.
+        pair_id = pair.data[CONF_PAIR_ID]
+        parent_device = _device_for_entry_and_identifier(
+            dr.async_get(hass), pair.entry_id, (DOMAIN, pair_id)
+        )
+        assert parent_device is not None
+        match_ids = [
+            ent_reg.async_get_entity_id("button", DOMAIN, f"{pair_id}_{key}")
+            for key in ("move_left_to_match_right", "move_right_to_match_left")
+        ]
+        for match_id in match_ids:
+            row = ent_reg.async_get(match_id) if match_id else None
+            assert row is not None and row.device_id == parent_device.id
+            assert hass.states.get(row.entity_id).state != "unavailable"
 
         await async_unpair_entry(hass, pair)
         await hass.async_block_till_done()
+        # Matching needs the pair; no bed keeps its buttons.
+        assert all(ent_reg.async_get(match_id) is None for match_id in match_ids)
         for entry, address in ((left, LEFT_ADDR), (right, RIGHT_ADDR)):
             manager = pe.position_estimates(hass, entry.entry_id)
             assert manager is not None

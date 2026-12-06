@@ -359,3 +359,79 @@ test("a card whose bed was removed asks to pick the bed again", () => {
   card.hass.devices = { bed: { id: "bed" } } as unknown as HomeAssistant["devices"];
   expect(render()).not.toContain("Pick the bed again");
 });
+
+test("the Both pane of a pair offers matching one side to the other", async () => {
+  const calls: Array<{ domain: string; service: string; data: Record<string, unknown> }> = [];
+  const entity = (id: string, key: string, device: string) => ({
+    entity_id: id, platform: "adjustable_bed", device_id: device, translation_key: key,
+  });
+  const left = "button.pair_move_left_to_match_right";
+  const right = "button.pair_move_right_to_match_left";
+  const hass = placed({
+    entities: {
+      "cover.left_back": entity("cover.left_back", "back", "left"),
+      "cover.right_back": entity("cover.right_back", "back", "right"),
+      "number.left_back_est": entity("number.left_back_est", "back_position_estimated", "left"),
+      "number.right_back_est": entity("number.right_back_est", "back_position_estimated", "right"),
+      "sensor.saved": entity("sensor.saved", "saved_positions", "pair"),
+      [right]: entity(right, "move_right_to_match_left", "pair"),
+      [left]: entity(left, "move_left_to_match_right", "pair"),
+    },
+    states: {
+      "cover.left_back": { entity_id: "cover.left_back", state: "open", attributes: {} },
+      "cover.right_back": { entity_id: "cover.right_back", state: "open", attributes: {} },
+      "number.left_back_est": {
+        entity_id: "number.left_back_est", state: "40", attributes: { estimate_state: "tracking" },
+      },
+      "number.right_back_est": {
+        entity_id: "number.right_back_est", state: "10", attributes: { estimate_state: "tracking" },
+      },
+      "sensor.saved": { entity_id: "sensor.saved", state: "0", attributes: { positions: [] } },
+      [left]: { entity_id: left, state: "unknown", attributes: { motors: ["back"] } },
+      [right]: { entity_id: right, state: "unknown", attributes: { motors: ["back"] } },
+    },
+    devices: {
+      pair: { id: "pair", name: "Pair" },
+      left: { id: "left", name: "Left", via_device_id: "pair" },
+      right: { id: "right", name: "Right", via_device_id: "pair" },
+    },
+    themes: {}, language: "en", locale: { language: "en" },
+    formatEntityName: (state: { entity_id: string }) => state.entity_id,
+    callService: async (domain: string, service: string, data: Record<string, unknown>) => {
+      calls.push({ domain, service, data });
+    },
+  } as unknown as HomeAssistant);
+  const card = new AdjustableBedCard() as unknown as {
+    hass: HomeAssistant; _config: unknown; _savedEditFor?: string; _activePairedPane?: string;
+    render(): TemplateResult;
+  };
+  card.hass = hass;
+  card._config = { type: "custom:adjustable-bed-card", device_id: "pair" };
+  const tile = (id: string) => templates(card.render()).find((t) => t.values.includes(id));
+  const disabled = (id: string) => tile(id)?.values.find((v) => typeof v === "boolean");
+
+  expect(disabled(left)).toBe(false);
+  expect(disabled(right)).toBe(false);
+  const press = tile(left)!.values[tile(left)!.strings.findIndex((s) => s.endsWith("@click="))];
+  (press as () => void)();
+  await Promise.resolve();
+  expect(calls).toEqual([{ domain: "button", service: "press", data: { entity_id: left } }]);
+
+  // A side's own tab never moves the other side.
+  card._activePairedPane = "left";
+  expect(tile(left)).toBeUndefined();
+  card._activePairedPane = undefined;
+
+  // A motor the match moves needs an estimate the card can see on both sides.
+  hass.states[left].attributes.motors = ["back", "legs"];
+  expect(disabled(left)).toBe(true);
+  expect(disabled(right)).toBe(false);
+
+  // Like a saved position, a match waits until both sides are tracking.
+  hass.states["number.right_back_est"].attributes.estimate_state = "unknown";
+  expect(disabled(right)).toBe(true);
+
+  // Editing is about saved positions only.
+  card._savedEditFor = "pair";
+  expect(tile(left)).toBeUndefined();
+});

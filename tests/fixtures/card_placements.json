@@ -2768,6 +2768,14 @@
   "card_role": "up",
   "card_motor": "motors_3_4"
  },
+ "button:move_left_to_match_right": {
+  "card_section": "saved_positions",
+  "card_role": "match"
+ },
+ "button:move_right_to_match_left": {
+  "card_section": "saved_positions",
+  "card_role": "match"
+ },
  "button:mpe_read_settings": {
   "card_section": "hidden"
  },
