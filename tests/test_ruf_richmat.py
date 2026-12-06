@@ -1237,3 +1237,11 @@ async def test_extended_angle_target_is_asked_as_its_setup_asks(delays, monkeypa
     assert make("bailey2", "7irm", "0002")._angle_queries() == (c._angle_queries()[0], 0.3)
     # RUF Betten's own page shows no angle, so nothing is followed.
     assert not make("ruf", "bqrm", "0001")._follows_moves()
+
+
+async def test_ruf_remote_releases_at_once_through_the_shared_control_path(delays):
+    c = make("ruf", "bqrm")
+    await c.move_head_up()
+    assert frames(c)[-1] == "6e01006edd"
+    assert 0.12 not in delays
+

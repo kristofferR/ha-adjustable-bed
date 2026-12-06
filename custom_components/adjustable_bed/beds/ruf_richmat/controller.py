@@ -524,11 +524,12 @@ class RufRichmatController(RichmatMhController):
             if submitted:
                 await self._release_after(release_delay, release)
 
-    async def _release(self) -> None:
+    async def _release_with_mode(self, mode: int) -> None:
         if self._app == "ruf":
-            await self.write_command(stop_frame(), cancel_event=asyncio.Event())
+            # RUF's remote releases at once.
+            await self.write_command(stop_frame(mode), cancel_event=asyncio.Event())
         else:
-            await super()._release()
+            await super()._release_with_mode(mode)
 
     async def _run_session_setup(self) -> None:
         pending = self._pending = SessionFlags()
