@@ -1463,3 +1463,19 @@ async def test_mcr_switch_status_is_loaded_on_supported_nodes(controller):
     assert values["sleepiq_auto_kids_light"] is True
     assert values["sleepiq_kids_outlet"] is True
     assert values["sleepiq_head_tilt"] is None
+
+
+async def test_each_side_resets_its_saved_presets_through_a_confirmed_button(controller):
+    """The app resets a named preset per side (MFRL / MFRR + its number)."""
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    assert len(specs) == len(controller.foundation_preset_sides) * len(
+        controller.foundation_preset_options
+    )
+    assert all(spec.requires_confirmation and spec.diagnostic for spec in specs.values())
+    controller._se_write = AsyncMock()
+    await specs["sleepiq_reset_left_zero_g"].press_fn(controller)
+    await specs["sleepiq_reset_right_favorite"].press_fn(controller)
+    assert [call.args for call in controller._se_write.await_args_list] == [
+        ("MFRL", b"5"),
+        ("MFRR", b"1"),
+    ]

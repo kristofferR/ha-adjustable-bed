@@ -40,8 +40,10 @@ from ...state_keys import (
 from ..base import BedController
 from ..builder import BuildContext
 from ..cancellation import cancellable, settled
+from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
+    ControllerButtonSpec,
     ControllerSwitchSpec,
     MotorCommandCallable,
     MotorControlSpec,
@@ -290,6 +292,27 @@ class SleepNumberMcrController(BedController, SleepNumberActions):
     def supports_lights(self) -> bool:
         """Only expose lighting reported by foundation system status."""
         return bool(self._foundation_features and self._foundation_features.light)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        """Reset one side's saved foundation preset to its default, after confirmation.
+
+        The app resets a named preset per side (``MFRL`` / ``MFRR``).
+        """
+        specs: list[ControllerButtonSpec] = []
+        for side in self.foundation_preset_sides:
+            for preset in self.foundation_preset_options:
+                spec = catalog_button(
+                    f"sleepiq_reset_{side}_{preset.lower().replace(' ', '_')}",
+                    f"Reset {side} {preset} position",
+                    action("preset_reset", {"side": side, "preset": preset}),
+                    kind=Kind.EXTRA,
+                    diagnostic=True,
+                    requires_confirmation=True,
+                )
+                if spec is not None:
+                    specs.append(spec)
+        return tuple(specs)
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
