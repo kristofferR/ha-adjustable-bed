@@ -3,6 +3,7 @@
 import asyncio
 import logging
 from collections.abc import Coroutine, Mapping
+from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -77,15 +78,16 @@ class TempurChinaController(QualifiedKeesonController):
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         # Absolute time, so a clock change or a slow connection cannot resend one.
-        now = dt_util.now().timestamp()
+        now = dt_util.now()
         alarms = [
-            None if slot is None or (slot[1] is not None and slot[1].timestamp() <= now) else slot
+            None if slot is None or (slot[1] is not None and slot[1].timestamp() <= now.timestamp()) else slot
             for slot in self._alarms
         ]
+        # The record has no date: the bed goes off at the next occurrence after it arrives.
         alarms[alarm.slot - 1] = (
             (
                 app.Alarm(alarm.hour, alarm.minute, alarm.weekdays, alarm.wake_action, alarm.massage),
-                None if alarm.weekdays else alarm.occurrence(),
+                None if alarm.weekdays else replace(alarm, reference_time=now).occurrence(),
             )
             if alarm.enabled else None
         )

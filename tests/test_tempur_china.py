@@ -21,6 +21,7 @@ from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import config_flow, const, coordinator_connection
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.keeson import qualified
 from custom_components.adjustable_bed.beds.keeson.tempur_china import TempurChinaController
 from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
@@ -665,6 +666,14 @@ async def test_alarm_table_keeps_only_alarms_the_bed_received(runtime, hass, fre
     )
     freezer.move_to(datetime(2026, 11, 1, 9, 15, tzinfo=dt_util.UTC))
     assert await set_alarm(enabled=False, slot=3) == codec.alarm_table(3, bytes.fromhex("00 00 00 00 07 1e a0 10"))
+    # A 06:00 request that reaches the bed at 06:01 goes off tomorrow, and is kept until then.
+    zone = dt_util.get_default_time_zone()
+    freezer.move_to(datetime(2026, 12, 8, 6, 1, tzinfo=zone))
+    await target.async_execute_controller_command(lambda controller: controller.configure_alarm(AlarmRequest(
+        enabled=True, hour=6, minute=0, wake_action="zero_g",
+        reference_time=datetime(2026, 12, 8, 5, 59, tzinfo=zone),
+    )))
+    assert target.controller.persisted_app_state["alarms"][0][5] == datetime(2026, 12, 9, 6, 0, tzinfo=zone).isoformat()
 
 
 async def test_alarm_table_survives_a_restart_through_app_state(runtime):
