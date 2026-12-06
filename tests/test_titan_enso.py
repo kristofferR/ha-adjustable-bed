@@ -139,9 +139,24 @@ async def test_frozen_command_vectors_at_gatt_boundary(monkeypatch, key):
 
 
 @pytest.mark.parametrize("number", (1, 2, 3))
-def test_excluded_rename_vectors_match_shared_codec(number):
+async def test_rename_writes_the_frozen_name_frames(monkeypatch, number):
+    controller, _, client, _ = await controller_fixture(monkeypatch)
     row = VECTORS[f"write-name-{number}"]
+    assert controller.supports_device_rename
+    controller.validate_device_rename(row["inputs"]["name"])
+    await controller.rename_device(row["inputs"]["name"])
+    assert [bytes(c.args[1]) for c in client.write_gatt_char.await_args_list] == [
+        bytes.fromhex(row["expected_bytes"])
+    ]
     assert enso.rename(row["inputs"]["name"]) == bytes.fromhex(row["expected_bytes"])
+
+
+async def test_rename_rejects_an_empty_or_long_name_before_writing(monkeypatch):
+    controller, _, client, _ = await controller_fixture(monkeypatch)
+    for name in (" \t ", "ABCDEFGHIJKLMNO"):
+        with raises_key("enso_name_invalid"):
+            controller.validate_device_rename(name)
+    client.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize("key", FEEDBACK)
@@ -531,12 +546,10 @@ async def test_profile_exposes_only_bedding3_and_keeps_address_side_specific(
     assert {spec.key for spec in controller.motor_control_specs} == {"head", "feet", "lumbar"}
     assert controller.memory_slot_count == 2
     assert not controller.supports_memory_programming
-    assert not controller.supports_device_rename
+    assert controller.supports_device_rename
     assert not controller.supports_single_address_pairing
     assert "massage_mode" not in controller.held_control_options
     assert next(s for s in controller.controller_button_specs if s.key == "titan_enso_timer_hold").hold
-    with raises_key("feature_not_supported"):
-        await controller.rename_device("New name")
     with raises_key("feature_not_supported"):
         await controller.massage_intensity_up()
     with raises_key("feature_not_supported"):

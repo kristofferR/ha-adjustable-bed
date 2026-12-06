@@ -288,7 +288,7 @@ async def test_ordinary_entities_replay_all_signed_controls(hass, runtime, respo
         ]
 
     assert not controller.supports_under_bed_lights
-    assert not controller.supports_device_rename
+    assert controller.supports_device_rename
     assert not controller.supports_massage_timer
     assert controller.memory_slot_count == 0
     assert target.controller_state.get(APP_TIMER_STATUS) is None
@@ -551,3 +551,36 @@ async def test_runtime_esphome_only_sends_unacknowledged_start_and_release(
     ]
     assert proxy.transport.requests == 4
     assert all(call.kwargs == {"response": False} for call in replacement.write_gatt_char.await_args_list)
+
+
+@pytest.mark.parametrize(
+    ("name", "frame"),
+    [
+        # The app's frozen rename vectors: UTF-8 bytes cut at the UTF-16 length.
+        ("A", "EF 02 41 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CD"),
+        (" Bed\t", "EF 02 42 65 64 00 00 00 00 00 00 00 00 00 00 00 00 03"),
+        ("éX", "EF 02 C3 A9 00 00 00 00 00 00 00 00 00 00 00 00 00 A2"),
+        ("A😀Z", "EF 02 41 F0 9F 98 00 00 00 00 00 00 00 00 00 00 00 A6"),
+        ("ABCDEFGHIJKLMN", "EF 02 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 00 25"),
+    ],
+)
+async def test_rename_action_writes_the_app_name_frame(runtime, name, frame):
+    target, client = runtime
+    _configure(client)
+    assert await target.async_connect()
+    controller = target.controller
+    assert isinstance(controller, SherwoodController)
+    assert controller.supports_device_rename
+    controller.validate_device_rename(name)
+    await target.async_execute_controller_command(lambda c: c.rename_device(name))
+    assert written(client)[-1] == bytes.fromhex(frame)
+
+
+@pytest.mark.parametrize("name", [" \t ", "ABCDEFGHIJKLMNO", "ABCDEFGHIJKLM😀"])
+async def test_rename_rejects_names_the_app_editor_refuses(runtime, name):
+    target, client = runtime
+    _configure(client)
+    assert await target.async_connect()
+    with pytest.raises(ServiceValidationError):
+        target.controller.validate_device_rename(name)
+    assert written(client) == []

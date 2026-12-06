@@ -11,7 +11,7 @@ from bleak.exc import BleakError
 
 from ...card import CARD_MASSAGE_TIMER
 from ...const import BED_TYPE_SHERWOOD
-from ...errors import BedNotConnectedError
+from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import sherwood as app
 from ...profiles.keeson_qualified import RECEIVERS, TAP_MS
@@ -23,7 +23,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     massage_timer_sensor_spec,
 )
-from .layout_app import APP_TIMER_STATUS
+from .layout_app import APP_TIMER_STATUS, name_frame
 from .qualified import QualifiedKeesonController
 
 if TYPE_CHECKING:
@@ -70,6 +70,25 @@ class SherwoodController(QualifiedKeesonController):
     @property
     def supports_preset_lounge(self) -> bool:
         return True
+
+    @property
+    def supports_device_rename(self) -> bool:
+        return True
+
+    def _device_name_frame(self, name: str) -> bytes:
+        # The app's editor takes 14 UTF-16 units; Done trims Java whitespace
+        # (code points up to U+0020) and refuses an empty name.
+        trimmed = name.strip("".join(chr(value) for value in range(33)))
+        try:
+            return name_frame(trimmed, max_units=app.RENAME_UNITS)
+        except ValueError as err:
+            raise invalid("enso_name_invalid") from err
+
+    def validate_device_rename(self, name: str) -> None:
+        self._device_name_frame(name)
+
+    async def rename_device(self, name: str) -> None:
+        await self.write_command(self._device_name_frame(name))
 
     async def move_tilt_up(self) -> None:
         await self.hold_control("tilt_up", TAP_MS)
