@@ -1809,8 +1809,8 @@ alarm choices show what was sent; the bed does not report them back. See the
 | Field | Name | Meaning |
 |-------|------|---------|
 | `action` | Action | Start the sleep timer, or cancel the one that is set. One of `start` or `cancel`. |
-| `minutes` | Delay | Required to start. Prodigy accepts 1 to 1439 minutes; U Series accepts 15, 30, 45, 60, 75, or 90 minutes. |
-| `preset` | Sleep action | Prodigy beds use memory 1 to 4. U Series beds use 0 for flat or memory 1 to 3; memory 3 is only reachable through this timer. |
+| `minutes` | Delay | Required to start. Prodigy and LP Control accept 1 to 1439 minutes; U Series accepts 15, 30, 45, 60, 75, or 90 minutes. |
+| `preset` | Sleep action | Prodigy beds use memory 1 to 4. U Series beds use 0 for flat or memory 1 to 3; memory 3 is only reachable through this timer. LP Control uses 0 for flat, or memory 1 or 2. |
 
 ## Limoss Remote
 

@@ -79,5 +79,7 @@ async def test_lp_control_reaches_its_positions_saves_and_timers(
     assert set(await run(lambda c: c.preset_zero_g())) == {frame(0x1000)}
     # A timer to Flat after 90 minutes: FF, the Flat position 10, then the minutes.
     assert set(await run(lambda c: c.set_sleep_timer(90, 0))) == {bytes.fromhex("0402ff10005a")}
+    assert set(await run(lambda c: c.set_sleep_timer(90, 1))) == {bytes.fromhex("0402ff00005a")}
+    assert set(await run(lambda c: c.set_sleep_timer(1439, 2))) == {bytes.fromhex("0402ff01059f")}
     assert set(await run(lambda c: c.set_alarm_timer(90))) == {bytes.fromhex("0402fd20005a")}
     assert set(await run(lambda c: c.cancel_alarm_timer())) == {bytes.fromhex("0402fd200000")}

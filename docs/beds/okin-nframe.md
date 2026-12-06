@@ -684,7 +684,7 @@ The stair profile has no STOP: release ends the refresh.
 | Head massage down | `0x00800000` | all | `04 02 00 80 00 00` | `E5 FE 16 00 80 00 00 86` |
 | Foot massage up | `0x00000400` | all | `04 02 00 00 04 00` | `E5 FE 16 00 00 04 00 02` |
 | Foot massage down | `0x01000000` | all | `04 02 01 00 00 00` | `E5 FE 16 01 00 00 00 05` |
-| Massage on/off | `0x00000100` | Prodigy 2L, Prodigy 2, Prodigy CE, U Series | `04 02 00 00 01 00` | `E5 FE 16 00 00 01 00 05` |
+| Massage on/off | `0x00000100` | all | `04 02 00 00 01 00` | `E5 FE 16 00 00 01 00 05` |
 | Massage wave mode step | `0x10000000` | all | `04 02 10 00 00 00` | `E5 FE 16 10 00 00 00 F6` |
 | Under-bed light toggle | `0x00020000` | all | `04 02 00 02 00 00` | `E5 FE 16 00 02 00 00 04` |
 | Control mode: press-and-hold | `0x08010000` | Prodigy 2L, Prodigy 2, Prodigy CE | `04 02 08 01 00 00` | `E5 FE 16 08 01 00 00 FD` |
@@ -1838,8 +1838,7 @@ lumbar.
 
 - **Zero-G** recalls memory 1 (`0x00001000`), and Anti-Snore memory 3, as the
   app's tiles do. Memories 1 to 4 can all be saved.
-- Massage head and foot up and down, and the wave key. The app hides the
-  massage stop key on this receiver and has no press-and-hold setting.
+- There is no press-and-hold setting.
 - The sleep timer runs Flat, memory 1 or memory 2, and the alarm uses the
   `FD20` prefix; see [Services](#services).
 

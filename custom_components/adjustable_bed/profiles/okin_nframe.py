@@ -475,13 +475,13 @@ def _lp_control() -> OkinNFrameProfile:
     """LP Control 2.9.0 on an LP BED receiver: the Prodigy CE receiver's controls.
 
     Its keys are Prodigy CE's, but Zero Gravity is a tile that recalls memory 1,
-    the massage stop key is hidden, there is no control-mode setting, its timer
+    there is no control-mode setting, its timer
     runs Flat or memory 1 or 2 after any time to 23:59, and its alarm uses the
     ``FD20`` prefix of its cancel. Timing stays Prodigy CE's, measured on this
     receiver's CU170 box (#368, #916).
     """
     prodigy = _leggett("prodigy4", "Prodigy CE", ("head", "feet", "pillow", "lumbar"), 4, settings=False)
-    keys = {name: word for name, word in prodigy.keys.items() if name != "massage_step"}
+    keys = dict(prodigy.keys)
     keys["zero_g"] = keys["memory_1"]
     return replace(prodigy, key="lp_control", name="LP Control", keys=MappingProxyType(keys))
 
