@@ -1,6 +1,6 @@
 """SVEN & SON ordinary layout data from the frozen catalog and routing addendum."""
 
-from typing import Final
+from typing import Final, Literal
 
 # Each panel lists held motor pairs, flat, preset recall/save pairs, the light
 # toggle, massage controls, timer choices, held recalls, immediate saves and
@@ -17,17 +17,27 @@ type Panel = tuple[
     tuple[tuple[int, int], ...],
 ]
 
+# A tap sends once, a long press waits for the app's hold threshold first, and a
+# held control repeats until release.
+type Gesture = Literal["tap", "long", "hold"]
+# A visible control outside the panel fields: key, label, kind, gesture, framed
+# operand, Nordic operand and, when it is not three seconds, the long-press threshold.
+type Extra = (
+    tuple[str, str, str, Gesture, int | None, int | None]
+    | tuple[str, str, str, Gesture, int | None, int | None, int]
+)
+
 # fmt: off
 PANELS: Final[tuple[Panel, ...]] = (
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), None, (None, None, None, None), False, (), (), (), (), ((36, 52), (37, 55), (38, 54), (39, 65), (41, 56), (42, 57))),
-    ((('back', 36, 37), ('legs', 38, 39)), 49, (None, None, None, None), False, (), (), (), (), ((36, 52), (37, 55), (38, 54), (39, 65))),
-    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None), False, (), (), (), (), ((36, 52), (37, 55), (38, 54), (39, 65))),
+    ((('back', 36, 37), ('legs', 38, 39)), 49, (None, None, None, None), False, (), (), (), (), ((36, 52), (37, 55), (38, 54), (39, 65), (41, 56))),
+    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None), False, (), (), (), (), ((36, 52), (37, 55), (38, 54), (39, 65), (41, 56))),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None), True, (), (), (), (), ((36, 52), (37, 55), (38, 54), (39, 65))),
     ((('back', 36, 37), ('legs', 38, 39)), 49, (None, None, None, None), True, (), (), (), (), ((36, 52), (37, 55), (38, 54), (39, 65))),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, ((69, 102), (70, 105), None, (88, 100), (46, 43), (47, 44), (48, 45)), False, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66)), 49, ((69, 102), None, None, None, (46, 43), (47, 44)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), None, (None, None, None, None, (46, 43), (47, 44), (48, 45)), False, ('massage_head_up', 'massage_foot_up', 'massage_wave', 'massage_up', 'massage_down', 'massage_speed_up', 'massage_speed_down', 'massage_pulse', 'massage_constant'), (), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, None), None, (89, None), (88, None), (46, 43), (47, 44)), True, ('massage_mode_step', 'massage_up', 'massage_down'), ((20, 99), (30, 97)), (), (), ((36, 53), (37, 56), (38, 55), (39, 65), (41, 54), (42, 57), (69, 52), (89, 50), (88, 51), (46, 66), (47, 68), (60, 70), (72, 74), (52, 72), (53, 75))),
+    ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, None), None, (89, None), (88, None), (46, 43), (47, 44)), True, ('massage_mode_step', 'massage_up', 'massage_down'), ((10, 95), (20, 99), (30, 97)), (), (), ((36, 53), (37, 56), (38, 55), (39, 65), (41, 54), (42, 57), (69, 52), (89, 50), (88, 51), (46, 66), (47, 68), (60, 70), (72, 74), (52, 72), (53, 75))),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), None, None, None), False, (), (), (), (), ((36, 52), (37, 55), (38, 54), (39, 65), (49, 56), (69, 52))),
     ((('back', 36, 37), ('legs', 38, 39)), 49, (None, None, None, None, (46, 43)), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), None, None, None), True, (), (), (), (), ()),
@@ -67,7 +77,7 @@ PANELS: Final[tuple[Panel, ...]] = (
     ((('back', 36, 37), ('legs', 38, 39)), None, (None, None, None, None), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, None), None, None, None), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66)), 49, ((69, 102), (70, 105), (89, 101), (88, 100)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, ((69, None), None, (89, None), (88, None)), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_mode_step'), ((20, 99), (30, 97)), (), (), ((36, 53), (37, 56), (38, 55), (39, 65), (63, 66), (64, 67), (69, 52), (89, 50), (88, 51), (60, 54), (76, 70), (77, 73), (78, 72), (79, 75), (72, 74))),
+    ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 68, 66)), 49, ((69, None), None, (89, None), (88, None)), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_mode_step'), ((15, 95), (20, 99), (30, 97)), (), (), ((36, 53), (37, 56), (38, 55), (39, 65), (63, 66), (64, 67), (69, 52), (89, 50), (88, 51), (60, 54), (76, 70), (77, 73), (78, 72), (79, 75), (72, 74), (66, 69))),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), (70, 105), (89, 101), (88, 100)), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42), ('motor_3', 63, 64)), 49, ((69, 102), (70, 105), (89, 101), (88, 100)), False, ('massage_mode_step', 'massage_all_off'), ((10, 161), (20, 162), (30, 163)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), (70, 105), (89, 101), (88, 100)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
@@ -76,7 +86,7 @@ PANELS: Final[tuple[Panel, ...]] = (
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, ((69, 102), None, (89, 101), (88, 100), (46, 43), (47, 44)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, (None, None, None, None, (46, 43), (47, 44), (48, 45)), True, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), None, ((69, 102), (70, 105), None, (88, 100), (46, 43), (47, None), (48, 45)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39), ('motors_3_4', 67, 68)), 49, ((69, 102), (70, 105), None, None), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
+    ((('back', 36, 37), ('legs', 38, 39), ('motors_3_4', 67, 68), ('tilt', 34, 33)), 49, ((69, 102), (70, 105), None, None), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, (None, None, None, None, (46, 43), (47, 44)), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, (88, 100), (46, 43), (47, 44)), True, (), (), (), (), ()),
     ((('back', 36, 37),), None, (None, None, None, None, (46, 43), (47, 44), (48, 45), (178, 179)), False, (), (), (), (), ()),
@@ -104,7 +114,7 @@ PANELS: Final[tuple[Panel, ...]] = (
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), (89, 101), (88, 100), (46, 43), None, (48, 45)), True, ('massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66), ('motors_3_4', 67, 68)), 49, (None, (70, 105), None, None), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42), ('motor_3', 63, 64), ('motor_4', 65, 66), ('motors_3_4', 67, 68)), 49, ((69, 102), None, (89, 101), (88, 100)), True, (), (), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, None), None, None, (88, None), (46, None), (47, None), (48, None)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
+    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), None, None, (88, 100), (46, 43), (47, 44), (48, 45)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motors_3_4', 67, 68)), 49, (None, None, None, None, (46, 43)), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), (70, 105), None, (88, 100), (46, 43), (47, 44), (48, 45)), False, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_on'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66)), 49, ((69, 102), None, None, None, (46, 43), (47, 44)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), (), (), (), ()),
@@ -122,7 +132,7 @@ PANELS: Final[tuple[Panel, ...]] = (
     ((('motor_3', 63, 64),), None, (None, None, None, None), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None, (46, 43)), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_wave', 'massage_off'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, ((69, 102), None, (89, 101), (88, 100), (46, 43), (47, 44)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, None), (70, None), (89, None), (88, None), (46, 43), (47, None), (48, None)), False, (), (), (), (), ()),
+    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), (89, 101), (88, 100), (46, 43), (47, 44), (48, 45)), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), (89, 101), (88, 100), None, (47, 44), (48, 45)), False, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), (70, 105), None, (88, 100), (46, 43), None, (48, 45)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None, None, None, (48, 45)), False, (), (), (), (), ()),
@@ -161,7 +171,7 @@ PANELS: Final[tuple[Panel, ...]] = (
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), (70, 105), (89, 101), (88, 100), (46, 43)), False, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, (None, None, None, None, (46, 43)), False, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), (70, 105), None, None, (46, 43), (47, 44)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, None), (70, None), (89, None), (88, None), None, (47, None), (48, None)), False, (), (), (), (), ()),
+    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), (89, 101), (88, 100), None, (47, 44), (48, 45)), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, ((69, 102), (70, 105), (89, 101), (88, 100), (46, 43)), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), (70, 105), None, None, (46, 43), (47, 44)), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, (88, 100), (46, 43)), True, ('massage_on',), ((30, 97),), (), (), ()),
@@ -221,15 +231,15 @@ PANELS: Final[tuple[Panel, ...]] = (
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None, (46, 43), (47, 44)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off', 'massage_up', 'massage_down'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), None, (None, None, None, None), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None, (46, 43)), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_wave', 'massage_off'), ((10, 95), (20, 99)), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, None), None, (89, None), (88, None), (46, 43), (47, 44)), True, ('massage_mode_step', 'massage_up', 'massage_down'), ((20, 99), (30, 97)), (), (43, 44), ((36, 53), (37, 56), (38, 55), (39, 65), (41, 54), (42, 57), (69, 52), (89, 50), (88, 51), (46, 66), (43, 67), (47, 68), (44, 69), (60, 54), (72, 74), (52, 72), (53, 75))),
+    ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, None), None, (89, None), (88, None), (46, 43), (47, 44)), True, ('massage_mode_step', 'massage_up', 'massage_down'), ((10, 95), (20, 99), (30, 97)), (), (43, 44), ((36, 53), (37, 56), (38, 55), (39, 65), (41, 54), (42, 57), (69, 52), (89, 50), (88, 51), (46, 66), (43, 67), (47, 68), (44, 69), (60, 54), (72, 74), (52, 72), (53, 75))),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None, (46, 43)), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_wave', 'massage_off'), ((10, 95), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, None), None, (89, None), (88, None), (46, 43), (47, 44)), True, ('massage_mode_step', 'massage_up', 'massage_down'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), None, (89, 101), (88, 100), (46, 43), (47, 44), (48, 45)), False, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, (88, 100), (46, 43), (47, 44)), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_mode_step', 'massage_speed_up', 'massage_speed_down'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66)), 49, ((69, None), None, (89, None), (88, None), (46, 43)), True, ('massage_mode_step', 'massage_on'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), None, (89, 101), (88, 100), (46, 43)), False, ('massage_wave', 'massage_up', 'massage_down', 'massage_speed_up', 'massage_speed_down', 'massage_pulse', 'massage_constant'), (), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), None, (89, 101), (88, 100), (46, None)), True, ('massage_wave', 'massage_up', 'massage_down', 'massage_speed_up', 'massage_speed_down', 'massage_pulse', 'massage_constant'), (), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39)), None, ((69, None), None, (89, None), (88, None)), True, ('massage_head_up', 'massage_foot_up', 'massage_wave', 'massage_up', 'massage_down', 'massage_speed_up', 'massage_speed_down', 'massage_pulse', 'massage_constant'), ((10, 95),), (), (), ((36, 52), (37, 55), (38, 54), (39, 65), (69, 53), (89, 50), (88, 51), (60, 67), (76, 66), (78, 68), (57, 69), (52, 74), (53, 75), (54, 72), (55, 73), (56, 70), (58, 71), (95, 57))),
+    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), None, (89, 101), (88, 100), (46, 43)), True, ('massage_wave', 'massage_up', 'massage_down', 'massage_speed_up', 'massage_speed_down', 'massage_pulse', 'massage_constant'), (), (), (), ()),
+    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, None), None, (89, None), (88, None)), True, ('massage_head_up', 'massage_foot_up', 'massage_wave', 'massage_up', 'massage_down', 'massage_speed_up', 'massage_speed_down', 'massage_pulse', 'massage_constant'), ((10, 95),), (), (), ((36, 52), (37, 55), (38, 54), (39, 65), (69, 53), (89, 50), (88, 51), (60, 67), (76, 66), (78, 68), (57, 69), (52, 74), (53, 75), (54, 72), (55, 73), (56, 70), (58, 71), (95, 57), (49, 56))),
     ((('back', 36, 37), ('legs', 38, 39)), 49, (None, None, None, None, (46, 43)), True, ('massage_wave', 'massage_up', 'massage_down', 'massage_speed_up', 'massage_speed_down', 'massage_pulse', 'massage_constant'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), (70, 105), None, (88, 100), (46, 43), (47, 44), (48, 45)), False, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66), ('motors_3_4', 67, 68)), 49, (None, None, None, (88, 100)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
@@ -259,7 +269,7 @@ PANELS: Final[tuple[Panel, ...]] = (
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, None), None, (89, 101), None, (46, 43), (47, 44), (48, 45)), False, (), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('head_feet', 41, 42)), 49, ((69, 102), None, (89, 101), (88, 100), (46, 43), (47, 44)), True, ('massage_mode_step', 'massage_up', 'massage_down'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, ((69, 102), None, (89, 101), (88, 100), (46, 43), (47, 44)), True, ('massage_mode_step', 'massage_up', 'massage_down'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
-    ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), (89, 101), (88, 100), (46, 43)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
+    ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66), ('motor_5', 113, 114)), 49, ((69, 102), (70, 105), (89, 101), (88, 100), (46, 43)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66)), 49, ((69, 102), (70, 105), None, (88, 100), (46, 43), (47, 44)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), ((10, 95), (20, 99), (30, 97)), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66)), 49, ((69, 102), None, None, None), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_wave', 'massage_off'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64)), 49, ((69, 102), (70, 105), None, None), True, ('massage_head_up', 'massage_head_down', 'massage_foot_up', 'massage_foot_down', 'massage_wave', 'massage_off'), ((10, 95), (20, 99)), (), (), ()),
@@ -370,6 +380,7 @@ PANELS: Final[tuple[Panel, ...]] = (
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66)), 49, ((69, 102), (70, 105), None, (88, 100)), True, ('massage_head_up', 'massage_foot_up', 'massage_mode_step', 'massage_all_off'), (), (), (), ()),
     ((('back', 36, 37), ('legs', 38, 39), ('motor_3', 63, 64), ('motor_4', 65, 66)), 49, (None, None, None, None), False, (), (), (49,), (), ()),
     ((('back', 36, 37), ('legs', 38, 39)), 49, ((69, 102), (70, 105), None, None, (46, 43), (47, 44)), True, (), (), (), (), ()),
+    ((('back', 36, 37), ('legs', 38, 39)), 49, ((107, 106), None, None, None, (46, 43)), False, (), (), (), (), ()),
 )
 # fmt: on
 
@@ -384,7 +395,7 @@ _PANEL_LAYOUTS: Final = (
     "A2RM",
     "A3RM",
     "A6RM",
-    "A7RM AZRM BTRM BWRM INRM M9RM VJRM W1RM W4RM Y0RM ZPRM",
+    "A7RM AZRM BTRM BWRM INRM VJRM W1RM W4RM Y0RM ZPRM",
     "A8RM Y2RM",
     "A9RM DARM",
     "AARM",
@@ -725,6 +736,7 @@ _PANEL_LAYOUTS: Final = (
     "ZTRM",
     "ZVRM",
     "ZYRM",
+    "M9RM",
 )
 LAYOUT_PANEL: Final = {
     layout: index for index, names in enumerate(_PANEL_LAYOUTS) for layout in names.split()
@@ -747,6 +759,19 @@ MASSAGE_CONTROLS: Final = {
     'massage_up': ('massage_up', 'Increase massage', 52),
     'massage_wave': ('massage_wave', 'Massage wave', 57),
 }
+# Saves the app sends only after a five-second press.
+SLOW_SAVES: Final[dict[str, frozenset[int]]] = {
+    "CMRM": frozenset({0x64, 0x66, 0x2B, 0x2C, 0x2D}),
+    "DDRM": frozenset({0x66, 0x65, 0x69, 0x2C, 0x64, 0x2D}),
+    "F8RM": frozenset({0x64, 0x69, 0x2C, 0x2D, 0x65, 0x66}),
+    "WLRM": frozenset({0x64, 0x69, 0x2C, 0x2D, 0x65, 0x66}),
+}
+# Layouts with a lone held head-and-foot raise (29) and no matching lower key.
+COMBINED_RAISE: Final = frozenset(
+    ["6CRM", "6DRM", "B0RM", "BKRM", "CMRM", "CSRM", "GRRM", "M6RM", "U8RM", "V5RM", "V6RM", "VARM", "Z0RM", "ZCRM", "ZJRM"]
+)
+# Synchronized movement switched by long presses of separate on and off keys.
+LONG_PRESS_SYNC: Final = frozenset({"DXRM"})
 NUMBERED_MODES: Final = {'BTRM': 3, 'BURM': 3, 'BVRM': 3, 'BWRM': 3, 'DHRM': 2, 'DIRM': 2, 'DQRM': 2, 'DRRM': 3, 'DWRM': 2, 'ECRM': 2, 'EKRM': 3, 'EPRM': 2, 'F5RM': 2, 'FNRM': 2, 'G4RM': 2, 'GHRM': 2, 'GSRM': 2}
 RESET_LAYOUTS: Final = frozenset(["ABRM", "ACRM", "ADRM", "B9TT", "C0RM", "D7RM", "DHRM", "DIRM", "I0RM", "I4RM", "I5RM", "M9RM", "MLRM", "O0RM", "OTRM", "S9RM", "U0RM", "U7RM", "U8RM", "U9RM", "UARM", "UBRM", "UJRM", "UNRM", "UZRM", "V0RM", "V6RM", "V7RM", "VARM", "VKRM", "XARM", "YHRM", "YZRM", "ZHRM", "ZIRM", "ZJRM", "ZKRM", "ZLRM", "ZR21", "ZRI0"])
 
@@ -821,3 +846,247 @@ ALARM_OPERANDS: Final = {
     layout: operands for operands, names in _ALARM_GROUPS for layout in names.split()
 }
 ALARM_LAYOUTS: Final = frozenset(ALARM_OPERANDS)
+
+# Visible controls the panel fields cannot hold, from the frozen catalog nodes.
+# A save keeps the app's own gesture: FIRM and FRRM save on a tap and recall on a long press.
+# fmt: off
+_EXTRA_LAYOUTS: Final[tuple[tuple[tuple[Extra, ...], str], ...]] = (
+    ((
+        ("svenson_massage_timer_all_on", "Massage timer / all on", "massage", "tap", 0x5F, 0x4C),
+    ), "A3RM"),
+    ((
+        ("svenson_lumbar_position", "Lumbar position", "preset", "tap", 0x91, 0x91),
+        ("svenson_save_lumbar_position", "Save lumbar position", "save", "long", 0x92, 0x92),
+        ("svenson_one_click_head_foot_up", "One-click head and foot up", "preset", "tap", 0x23, 0x23),
+    ), "AERM ALRM"),
+    ((
+        ("svenson_one_click_head_foot_up", "One-click head and foot up", "preset", "tap", 0x23, 0x23),
+    ), "AFRM AGRM AMRM ANRM Y1RM YQRM"),
+    ((
+        ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
+    ), "AORM"),
+    ((
+        ("svenson_motion_massage_15", "Motion massage 15 minutes", "massage", "tap", 0x76, 0x76),
+        ("svenson_motion_massage_30", "Motion massage 30 minutes", "massage", "tap", 0x90, 0x90),
+    ), "AURM"),
+    ((
+        ("svenson_massage_foot_toggle", "Toggle foot massage", "massage", "tap", 0x33, 0x33),
+        ("svenson_massage_head_toggle", "Toggle head massage", "massage", "tap", 0x32, 0x32),
+        ("svenson_massage_intensity_1", "Massage intensity 1", "massage", "tap", 0x67, 0x67),
+        ("svenson_massage_intensity_3", "Massage intensity 3", "massage", "tap", 0x68, 0x68),
+        ("svenson_massage_off", "Turn off massage", "massage", "tap", 0x5A, 0x5A),
+    ), "B1RM"),
+    ((
+        ("svenson_massage_wave_3", "Massage wave 3", "massage", "tap", 0x4B, 0x4B),
+    ), "B8RM"),
+    ((
+        ("svenson_massage_off", "Turn off massage", "massage", "tap", 0x5F, 0x47),
+    ), "BERM"),
+    ((
+        ("svenson_massage_foot_up", "Increase foot massage", "massage", "tap", 0xA5, 0xA5),
+        ("svenson_massage_head_up", "Increase head massage", "massage", "tap", 0xA4, 0xA4),
+    ), "BGRM"),
+    ((
+        ("svenson_massage_off", "Turn off massage", "massage", "tap", 0x47, 0x47),
+    ), "BHRM BIRM CPRM O4RM OURM P5RM V6RM YERM"),
+    ((
+        ("svenson_hold", "Select hold mode", "extra", "tap", 0x22, 0x22),
+        ("svenson_release", "Select release mode", "extra", "tap", 0x21, 0x21),
+        ("svenson_sync", "Synchronize bed movement", "extra", "tap", 0x23, 0x23),
+    ), "BRRM C2RM C9RM YFRM YGRM"),
+    ((
+        ("svenson_relax", "Relax", "preset", "tap", 0x70, 0x70),
+    ), "BZRM"),
+    ((
+        ("svenson_flat_2", "Flat 2", "preset", "tap", 0x6C, 0x6C),
+    ), "C6RM VRRM"),
+    ((
+        ("svenson_flat_2", "Flat 2", "preset", "tap", 0x6C, 0x6C),
+        ("svenson_massage_all_off", "Turn off all massage", "massage", "long", 0x5E, 0x5E),
+        ("svenson_zero_gravity_2", "Zero gravity 2", "preset", "tap", 0x6B, 0x6B),
+        ("svenson_save_zero_gravity_2", "Save zero gravity 2", "save", "long", 0x6A, 0x6A),
+    ), "C7RM"),
+    ((
+        ("svenson_motor_5_up", "Motor 5 up", "motor", "hold", 0x71, 0x71),
+    ), "CARM"),
+    ((
+        ("svenson_massage_all_off", "Turn off all massage", "massage", "long", 0x5E, 0x5E),
+    ), "CVRM"),
+    ((
+        ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75),
+    ), "CZRM W3RM W9RM WARM"),
+    ((
+        ("svenson_get_up_assist", "Get-up assist", "preset", "tap", 0x3D, 0x3D),
+        ("svenson_yoga", "Yoga", "preset", "tap", 0x6B, 0x6B),
+        ("svenson_save_yoga", "Save yoga", "save", "long", 0x6A, 0x6A),
+    ), "DJRM DKRM DLRM EVRM EWRM FDRM"),
+    ((
+        ("svenson_side_sleeper", "Side sleeper", "preset", "tap", 0xBA, 0xBA),
+        ("svenson_save_side_sleeper", "Save side sleeper", "save", "long", 0xBB, 0xBB),
+    ), "DMRM DPRM"),
+    ((
+        ("svenson_yoga", "Yoga", "preset", "tap", 0xF0, 0xF0),
+        ("svenson_save_yoga", "Save yoga", "save", "long", 0xF1, 0xF1),
+    ), "DNRM"),
+    ((
+        ("svenson_control_lock", "Toggle control lock", "extra", "tap", 0x84, 0x84),
+        ("svenson_massage_all_off", "Turn off all massage", "massage", "long", 0x5E, 0x5E),
+    ), "DSRM"),
+    ((
+        ("svenson_motion_massage_15", "Motion massage 15 minutes", "massage", "tap", 0x76, 0x76),
+    ), "E5RM"),
+    ((
+        ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
+        ("svenson_massage_off", "Turn off massage", "massage", "tap", 0x47, 0x47),
+    ), "E9RM"),
+    ((
+        ("svenson_reading", "Reading", "preset", "tap", 0xF2, 0xF2),
+        ("svenson_save_reading", "Save reading", "save", "long", 0xF3, 0xF3),
+    ), "EZRM"),
+    ((
+        ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+    ), "F4RM GKRM"),
+    ((
+        ("svenson_flat_sleep", "Flat sleep", "preset", "tap", 0xF6, 0xF6),
+        ("svenson_save_flat_sleep", "Save flat sleep", "save", "long", 0xF7, 0xF7),
+    ), "FERM"),
+    ((
+        ("svenson_flat_sleep", "Flat sleep", "preset", "tap", 0xF6, 0xF6),
+        ("svenson_save_flat_sleep", "Save flat sleep", "save", "long", 0xF7, 0xF7),
+        ("svenson_get_up_assist", "Get-up assist", "preset", "tap", 0x3D, 0x3D),
+        ("svenson_yoga", "Yoga", "preset", "tap", 0x6B, 0x6B),
+        ("svenson_save_yoga", "Save yoga", "save", "long", 0x6A, 0x6A),
+    ), "FFRM"),
+    ((
+        ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
+        ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75),
+        ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+    ), "FGRM"),
+    ((
+        ("svenson_reading", "Reading", "preset", "long", 0xF2, 0xF2),
+        ("svenson_save_reading", "Save reading", "save", "tap", 0xF3, 0xF3),
+        ("svenson_recline", "Recline", "preset", "long", 0xF6, 0xF6),
+        ("svenson_save_recline", "Save recline", "save", "tap", 0xF7, 0xF7),
+    ), "FIRM"),
+    ((
+        ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
+        ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75, 5000),
+        ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+    ), "FMRM"),
+    ((
+        ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
+        ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75, 5000),
+    ), "FNRM"),
+    ((
+        ("svenson_reading", "Reading", "preset", "long", 0xF2, 0xF2),
+        ("svenson_save_reading", "Save reading", "save", "tap", 0xF3, 0xF3),
+        ("svenson_relax", "Relax", "preset", "long", 0xF6, 0xF6),
+        ("svenson_save_relax", "Save relax", "save", "tap", 0xF7, 0xF7),
+    ), "FRRM"),
+    ((
+        ("svenson_yoga", "Yoga", "preset", "tap", 0xF0, 0xF0),
+    ), "G5RM G6RM"),
+    ((
+        ("svenson_yoga", "Yoga", "preset", "tap", 0x6B, 0x6B),
+        ("svenson_save_yoga", "Save yoga", "save", "long", 0x6A, 0x6A),
+    ), "G7RM"),
+    ((
+        ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75, 5000),
+        ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+    ), "GARM"),
+    ((
+        ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
+        ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+    ), "GDRM"),
+    ((
+        ("svenson_massage_head_toggle", "Toggle head massage", "massage", "tap", 0x32, 0x32),
+    ), "I9RM INRM VGRM"),
+    ((
+        ("svenson_motion_massage_30", "Motion massage 30 minutes", "massage", "tap", 0x90, 0x90),
+    ), "ILRM"),
+    ((
+        ("svenson_massage_timer_all_off", "Massage timer / all off", "massage", "tap", 0x5F, 0x49),
+    ), "MMRM"),
+    ((
+        ("svenson_massage_foot_toggle", "Toggle foot massage", "massage", "tap", 0x33, 0x33),
+        ("svenson_massage_head_toggle", "Toggle head massage", "massage", "tap", 0x32, 0x32),
+    ), "O6RM OMRM R6RM"),
+    ((
+        ("svenson_position_1", "Position 1", "preset", "tap", 0x31, 0x31),
+    ), "ONRM"),
+    ((
+        ("svenson_massage_foot_toggle", "Toggle foot massage", "massage", "tap", 0x33, 0x33),
+        ("svenson_massage_head_toggle", "Toggle head massage", "massage", "tap", 0x32, 0x32),
+        ("svenson_position_1", "Position 1", "preset", "tap", 0x21, 0x21),
+        ("svenson_position_2", "Position 2", "preset", "tap", 0x22, 0x22),
+        ("svenson_position_3", "Position 3", "preset", "tap", 0x23, 0x23),
+    ), "OORM"),
+    ((
+        ("svenson_massage_off", "Turn off massage", "massage", "tap", 0x47, 0x47),
+        ("svenson_one_click_foot_down", "One-click foot down", "preset", "tap", 0x21, 0x21),
+        ("svenson_one_click_foot_up", "One-click foot up", "preset", "tap", 0x3E, 0x3E),
+        ("svenson_one_click_head_down", "One-click head down", "preset", "tap", 0x22, 0x22),
+        ("svenson_one_click_head_up", "One-click head up", "preset", "tap", 0x3D, 0x3D),
+    ), "OWRM"),
+    ((
+        ("svenson_light_off", "Under-bed light off", "light", "tap", 0x75, 0x75),
+    ), "P2RM ZRA0"),
+    ((
+        ("svenson_massage_intensity_1", "Massage intensity 1", "massage", "tap", 0x67, 0x4C),
+        ("svenson_massage_intensity_2", "Massage intensity 2", "massage", "tap", 0x4D, 0x4D),
+        ("svenson_massage_intensity_3", "Massage intensity 3", "massage", "tap", 0x68, 0x4E),
+    ), "R2RM"),
+    ((
+        ("svenson_head_lumbar", "Head lumbar position", "preset", "tap", 0x6B, 0x6B),
+        ("svenson_save_head_lumbar", "Save head lumbar position", "save", "long", 0x6A, 0x6A),
+    ), "U3RM"),
+    ((
+        ("svenson_aroma", "Aroma", "extra", "tap", 0x3B, 0x3B),
+    ), "UYRM VYRM"),
+    ((
+        ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75),
+        ("svenson_massage_head_toggle", "Toggle head massage", "massage", "tap", 0x32, 0x32),
+    ), "WDRM WERM"),
+    ((
+        ("svenson_head_up_foot_down", "Head up foot down", "preset", "tap", 0x21, 0x21),
+    ), "WYRM"),
+    ((
+        ("svenson_wake_up", "Wake up", "preset", "tap", 0x3D, 0x3D),
+    ), "XFRM XGRM XLRM"),
+    ((
+        ("svenson_massage_toggle", "Toggle massage", "massage", "tap", 0x6F, 0x6F),
+    ), "Y2RM"),
+    ((
+        ("svenson_reading", "Reading", "preset", "tap", 0xF2, 0xF2),
+        ("svenson_save_reading", "Save reading", "save", "long", 0xF3, 0xF3),
+        ("svenson_yoga", "Yoga", "preset", "tap", 0xF0, 0xF0),
+        ("svenson_save_yoga", "Save yoga", "save", "long", 0xF1, 0xF1),
+    ), "Y4RM"),
+    ((
+        ("svenson_one_click_head_up", "One-click head up", "preset", "tap", 0x3D, 0x3D),
+    ), "YIRM YNRM YORM"),
+    ((
+        ("svenson_massage_all_off", "Turn off all massage", "massage", "long", 0x5E, 0x5E),
+        ("svenson_one_click_head_up", "One-click head up", "preset", "tap", 0x3D, 0x3D),
+    ), "YMRM YPRM"),
+    ((
+        ("svenson_relax", "Relax", "preset", "tap", 0x70, 0x70),
+        ("svenson_save_relax", "Save relax", "save", "long", 0x95, 0x95),
+        ("svenson_sleep", "Sleep", "preset", "tap", 0x8E, 0x8E),
+        ("svenson_save_sleep", "Save sleep", "save", "long", 0x8F, 0x8F),
+        ("svenson_unwind", "Unwind", "preset", "tap", 0x8C, 0x8C),
+        ("svenson_save_unwind", "Save unwind", "save", "long", 0x8D, 0x8D),
+        ("svenson_wake_up", "Wake up", "preset", "tap", 0x93, 0x93),
+        ("svenson_save_wake_up", "Save wake up", "save", "long", 0x94, 0x94),
+    ), "ZHRM ZIRM"),
+    ((
+        ("svenson_flat_2", "Flat 2", "preset", "tap", 0x6C, 0x6C),
+        ("svenson_zero_gravity_2", "Zero gravity 2", "preset", "tap", 0x6B, 0x6B),
+        ("svenson_save_zero_gravity_2", "Save zero gravity 2", "save", "long", 0x6A, 0x6A),
+    ), "ZNRM ZRRM"),
+    ((
+        ("svenson_massage_all_off", "Turn off all massage", "massage", "hold", 0x5E, 0x5E),
+    ), "ZVRM"),
+)
+# fmt: on
+EXTRAS: Final = {layout: extras for extras, names in _EXTRA_LAYOUTS for layout in names.split()}

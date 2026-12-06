@@ -24423,11 +24423,24 @@ positions 1 and 3. BLRM has an alternate Flat recall and save, and the BLRM
 and GGRM massage Off buttons use the app's layout-specific command. APRM's
 massage timers follow the handset's 15- and 30-minute labels.
 
-D7RM has a held head-and-foot raise. The reset action on equipped layouts
-requires confirmation. E3RM has a synchronization switch, while APRM and
-AQRM include the app's three separate movement mode buttons. Layouts with
-numbered mode tabs send the selected mode with each command on framed
-connections. Home Assistant remembers the selection across reconnects.
+D7RM and the other layouts with a lone head-and-foot raise key have a held
+head-and-foot raise. The reset action on equipped layouts requires
+confirmation. E3RM and DXRM have a synchronization switch; DXRM sends it as
+the app's long press. APRM, AQRM, BRRM, C2RM, C9RM, YFRM and YGRM include the
+app's three separate movement mode buttons. Layouts with numbered mode tabs
+send the selected mode with each command on framed connections. Home Assistant
+remembers the selection across reconnects.
+
+Every other button a handset shows gets its own entity, listed in the "Other
+handset control" table below. Named positions such as Yoga, Reading, Unwind or
+Zero gravity 2 have a recall button and, where the app can save them, a
+confirmed save. One-click moves, extra massage keys, the under-bed light off
+key and the control lock follow the app's tap, long press or hold. Each button
+sends the operand the app binds to it on the connected wire, so a layout whose
+key sends a different legacy operand on Nordic keeps that operand. U3RM's
+selected-motor arrows become Motor 3, Motor 4 and Motor 5 covers, BERM gets a
+Motor 4 cover and BORM a Tilt cover. CMRM, DDRM, F8RM and WLRM save their
+presets and memories after the app's five-second press.
 
 GVRM uses the app's Head mode for position and massage controls. TV, Lounge,
 Zero gravity, Flat, the bed-light toggle and Massage off require the Nordic
@@ -24498,6 +24511,7 @@ mode used by Home Assistant.
 | One shot | END after 150 ms |
 | Held release | END after 50 ms |
 | Combined preset save | 3000 ms, in whole refresh intervals |
+| Five-second preset save | 5000 ms on CMRM, DDRM, F8RM, WLRM |
 | E3RM armed save | First refresh tick, then END using held-release timing |
 
 | Control | Raw | Framed | Layouts |
@@ -24566,6 +24580,87 @@ mode used by Home Assistant.
 | Toggle bed light | ``46`` | Unavailable |
 | Massage off | ``47`` | Unavailable |
 | Release | ``6E`` | ``6E 01 00 6E DD`` |
+
+| Other handset control | Press | Raw | Framed | Layouts |
+|---|---|---|---|---|
+| Aroma | Tap | ``3B`` | ``6E 01 00 3B AA`` | UYRM, VYRM |
+| Flat 2 | Tap | ``6C`` | ``6E 01 00 6C DB`` | C6RM, C7RM, VRRM, ZNRM, ZRRM |
+| Flat sleep | Tap | ``F6`` | ``6E 01 00 F6 65`` | FERM, FFRM |
+| Get-up assist | Tap | ``3D`` | ``6E 01 00 3D AC`` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM |
+| Head lumbar position | Tap | ``6B`` | ``6E 01 00 6B DA`` | U3RM |
+| Head up foot down | Tap | ``21`` | ``6E 01 00 21 90`` | WYRM |
+| Increase foot massage | Tap | ``A5`` | ``6E 01 00 A5 14`` | BGRM |
+| Increase head massage | Tap | ``A4`` | ``6E 01 00 A4 13`` | BGRM |
+| Lumbar position | Tap | ``91`` | ``6E 01 00 91 00`` | AERM, ALRM |
+| Massage intensity 1 | Tap | ``4C`` | ``6E 01 00 67 D6`` | R2RM |
+| Massage intensity 1 | Tap | ``67`` | ``6E 01 00 67 D6`` | B1RM |
+| Massage intensity 2 | Tap | ``4D`` | ``6E 01 00 4D BC`` | R2RM |
+| Massage intensity 3 | Tap | ``4E`` | ``6E 01 00 68 D7`` | R2RM |
+| Massage intensity 3 | Tap | ``68`` | ``6E 01 00 68 D7`` | B1RM |
+| Massage timer / all off | Tap | ``49`` | ``6E 01 00 5F CE`` | MMRM |
+| Massage timer / all on | Tap | ``4C`` | ``6E 01 00 5F CE`` | A3RM |
+| Massage vibration | Tap | ``D6`` | ``6E 01 00 D6 45`` | F4RM, FGRM, FMRM, GARM, GDRM, GKRM |
+| Massage wave 3 | Tap | ``4B`` | ``6E 01 00 4B BA`` | B8RM |
+| Motion massage 15 minutes | Tap | ``76`` | ``6E 01 00 76 E5`` | AURM, E5RM |
+| Motion massage 30 minutes | Tap | ``90`` | ``6E 01 00 90 FF`` | AURM, ILRM |
+| Motor 5 up | Held | ``71`` | ``6E 01 00 71 E0`` | CARM |
+| One-click foot down | Tap | ``21`` | ``6E 01 00 21 90`` | OWRM |
+| One-click foot up | Tap | ``3E`` | ``6E 01 00 3E AD`` | OWRM |
+| One-click head and foot up | Tap | ``23`` | ``6E 01 00 23 92`` | AERM, AFRM, AGRM, ALRM, AMRM, ANRM, Y1RM, YQRM |
+| One-click head down | Tap | ``22`` | ``6E 01 00 22 91`` | OWRM |
+| One-click head up | Tap | ``3D`` | ``6E 01 00 3D AC`` | OWRM, YIRM, YMRM, YNRM, YORM, YPRM |
+| Position 1 | Tap | ``21`` | ``6E 01 00 21 90`` | OORM |
+| Position 1 | Tap | ``31`` | ``6E 01 00 31 A0`` | ONRM |
+| Position 2 | Tap | ``22`` | ``6E 01 00 22 91`` | OORM |
+| Position 3 | Tap | ``23`` | ``6E 01 00 23 92`` | OORM |
+| Raise head and foot | Held | ``29`` | ``6E 01 00 29 98`` | B0RM, BKRM, CMRM, CSRM, GRRM, M6RM, U8RM, V5RM, V6RM, VARM, Z0RM, ZCRM, ZJRM |
+| Raise head and foot | Held | ``38`` | ``6E 01 00 29 98`` | 6CRM, 6DRM |
+| Reading | Long press (3000 ms) | ``F2`` | ``6E 01 00 F2 61`` | FIRM, FRRM |
+| Reading | Tap | ``F2`` | ``6E 01 00 F2 61`` | EZRM, Y4RM |
+| Recline | Long press (3000 ms) | ``F6`` | ``6E 01 00 F6 65`` | FIRM |
+| Relax | Long press (3000 ms) | ``F6`` | ``6E 01 00 F6 65`` | FRRM |
+| Relax | Tap | ``70`` | ``6E 01 00 70 DF`` | BZRM, ZHRM, ZIRM |
+| Save flat sleep | Long press (3000 ms) | ``F7`` | ``6E 01 00 F7 66`` | FERM, FFRM |
+| Save head lumbar position | Long press (3000 ms) | ``6A`` | ``6E 01 00 6A D9`` | U3RM |
+| Save lumbar position | Long press (3000 ms) | ``92`` | ``6E 01 00 92 01`` | AERM, ALRM |
+| Save reading | Long press (3000 ms) | ``F3`` | ``6E 01 00 F3 62`` | EZRM, Y4RM |
+| Save reading | Tap | ``F3`` | ``6E 01 00 F3 62`` | FIRM, FRRM |
+| Save recline | Tap | ``F7`` | ``6E 01 00 F7 66`` | FIRM |
+| Save relax | Long press (3000 ms) | ``95`` | ``6E 01 00 95 04`` | ZHRM, ZIRM |
+| Save relax | Tap | ``F7`` | ``6E 01 00 F7 66`` | FRRM |
+| Save side sleeper | Long press (3000 ms) | ``BB`` | ``6E 01 00 BB 2A`` | DMRM, DPRM |
+| Save sleep | Long press (3000 ms) | ``8F`` | ``6E 01 00 8F FE`` | ZHRM, ZIRM |
+| Save unwind | Long press (3000 ms) | ``8D`` | ``6E 01 00 8D FC`` | ZHRM, ZIRM |
+| Save wake up | Long press (3000 ms) | ``94`` | ``6E 01 00 94 03`` | ZHRM, ZIRM |
+| Save yoga | Long press (3000 ms) | ``6A`` | ``6E 01 00 6A D9`` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM |
+| Save yoga | Long press (3000 ms) | ``F1`` | ``6E 01 00 F1 60`` | DNRM, Y4RM |
+| Save zero gravity 2 | Long press (3000 ms) | ``6A`` | ``6E 01 00 6A D9`` | C7RM, ZNRM, ZRRM |
+| Select hold mode | Tap | ``22`` | ``6E 01 00 22 91`` | BRRM, C2RM, C9RM, YFRM, YGRM |
+| Select release mode | Tap | ``21`` | ``6E 01 00 21 90`` | BRRM, C2RM, C9RM, YFRM, YGRM |
+| Side sleeper | Tap | ``BA`` | ``6E 01 00 BA 29`` | DMRM, DPRM |
+| Sleep | Tap | ``8E`` | ``6E 01 00 8E FD`` | ZHRM, ZIRM |
+| Synchronization off | Long press (3000 ms) | ``BD`` | ``6E 01 00 BD 2C`` | DXRM |
+| Synchronization on | Long press (3000 ms) | ``BC`` | ``6E 01 00 BC 2B`` | DXRM |
+| Synchronize bed movement | Tap | ``23`` | ``6E 01 00 23 92`` | BRRM, C2RM, C9RM, YFRM, YGRM |
+| Toggle control lock | Long press (5000 ms) | ``84`` | ``6E 01 00 84 F3`` | AORM, E9RM, FGRM, FMRM, FNRM, GDRM |
+| Toggle control lock | Tap | ``84`` | ``6E 01 00 84 F3`` | DSRM |
+| Toggle foot massage | Tap | ``33`` | ``6E 01 00 33 A2`` | B1RM, O6RM, OMRM, OORM, R6RM |
+| Toggle head massage | Tap | ``32`` | ``6E 01 00 32 A1`` | B1RM, I9RM, INRM, O6RM, OMRM, OORM, R6RM, VGRM, WDRM, WERM |
+| Toggle massage | Tap | ``6F`` | ``6E 01 00 6F DE`` | Y2RM |
+| Turn off all massage | Held | ``5E`` | ``6E 01 00 5E CD`` | ZVRM |
+| Turn off all massage | Long press (3000 ms) | ``5E`` | ``6E 01 00 5E CD`` | C7RM, CVRM, DSRM, YMRM, YPRM |
+| Turn off massage | Tap | ``47`` | ``6E 01 00 47 B6`` | BHRM, BIRM, CPRM, E9RM, O4RM, OURM, OWRM, P5RM, V6RM, YERM |
+| Turn off massage | Tap | ``47`` | ``6E 01 00 5F CE`` | BERM |
+| Turn off massage | Tap | ``5A`` | ``6E 01 00 5A C9`` | B1RM |
+| Under-bed light off | Long press (3000 ms) | ``75`` | ``6E 01 00 75 E4`` | CZRM, FGRM, W3RM, W9RM, WARM, WDRM, WERM |
+| Under-bed light off | Long press (5000 ms) | ``75`` | ``6E 01 00 75 E4`` | FMRM, FNRM, GARM |
+| Under-bed light off | Tap | ``75`` | ``6E 01 00 75 E4`` | P2RM, ZRA0 |
+| Unwind | Tap | ``8C`` | ``6E 01 00 8C FB`` | ZHRM, ZIRM |
+| Wake up | Tap | ``3D`` | ``6E 01 00 3D AC`` | XFRM, XGRM, XLRM |
+| Wake up | Tap | ``93`` | ``6E 01 00 93 02`` | ZHRM, ZIRM |
+| Yoga | Tap | ``6B`` | ``6E 01 00 6B DA`` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM |
+| Yoga | Tap | ``F0`` | ``6E 01 00 F0 5F`` | DNRM, G5RM, G6RM, Y4RM |
+| Zero gravity 2 | Tap | ``6B`` | ``6E 01 00 6B DA`` | C7RM, ZNRM, ZRRM |
 
 | Setting | Query | Accepted capability reply |
 |---|---|---|
