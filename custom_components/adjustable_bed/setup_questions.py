@@ -2586,7 +2586,7 @@ def _langjue_setup_profile(profile: langjue_app.Profile, title: str) -> SetupPro
         return {CONF_MOTOR_COUNT: 2} if alya else {}
 
     def default_layout(data: Mapping[str, Any]) -> Any:
-        return langjue_app.model_from_name(data.get(CONF_BLE_DEVICE_NAME), profile) or (
+        return langjue_app.model_from_name(data.get(CONF_BLE_DEVICE_NAME)) or (
             REQUIRED if alya else langjue_app.HEAD_FOOT if rest_assist else langjue_app.PRESETS_ONLY
         )
 

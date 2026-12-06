@@ -30,6 +30,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_LANGJUE,
     BED_TYPE_LIMOSS_REMOTE,
     CONF_BED_TYPE,
+    CONF_BLE_DEVICE_NAME,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_MOTOR_COUNT,
@@ -68,6 +69,11 @@ ALYA_VECTORS = json.loads((Path(__file__).parent / "fixtures/langjue_alya_vector
 ALYA_WIRE = {row["id"]: bytes.fromhex(row["expected_bytes"]) for row in ALYA_VECTORS}
 ADDRESS = "AA:BB:CC:DD:EE:76"
 ALARM = bytes.fromhex("5500000032080001010300080000")
+
+
+@pytest.mark.parametrize("code", ["5515", "0104", "A206"])
+def test_catalog_code_from_bluetooth_name(code):
+    assert app.model_from_name(f"Smartbed{code}000031") == code
 
 
 def test_frozen_writes():
@@ -777,13 +783,17 @@ def register_bed_device(hass, coordinator, identifier):
     )
 
 
-async def test_reconfigure_same_langjue_profile_keeps_confirmed_controls(hass):
+@pytest.mark.parametrize("variant", ["auto", app.ALYA_VARIANT])
+@pytest.mark.parametrize("layout", [app.HEAD_FOOT, app.PRESETS_ONLY])
+async def test_reconfigure_same_langjue_profile_keeps_confirmed_controls(hass, variant, layout):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
             CONF_ADDRESS: ADDRESS,
             CONF_BED_TYPE: BED_TYPE_LANGJUE,
-            CONF_PRODUCT_TYPE: app.HEAD_FOOT,
+            CONF_BLE_DEVICE_NAME: "Smartbed5515000031",
+            CONF_PROTOCOL_VARIANT: variant,
+            CONF_PRODUCT_TYPE: layout,
             CONF_HAS_LIGHT: True,
             CONF_HAS_MASSAGE: True,
         },
@@ -793,8 +803,9 @@ async def test_reconfigure_same_langjue_profile_keeps_confirmed_controls(hass):
     flow.hass = hass
     flow.context = {"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id}
     await flow.async_step_reconfigure()
-    form = await flow.async_step_reconfigure_bed_type({CONF_BED_TYPE: BED_TYPE_LANGJUE})
-    assert suggested(form, CONF_PRODUCT_TYPE) == app.HEAD_FOOT
+    choice = bed_type_choice(BED_TYPE_LANGJUE, variant)
+    form = await flow.async_step_reconfigure_bed_type({CONF_BED_TYPE: choice})
+    assert suggested(form, CONF_PRODUCT_TYPE) == layout
     assert suggested(form, CONF_HAS_LIGHT) is True
     assert suggested(form, CONF_HAS_MASSAGE) is True
 

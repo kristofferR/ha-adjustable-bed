@@ -58,16 +58,17 @@ Smart Bed and Alya Smart Bed require exactly one characteristic for each role.
 
 ## Detection / Setup
 
-Choose **Comfort Smart Bed app (Langjue)** manually for the Bluetooth device
-that the app uses as its bed. The app's `Smart` name filter also matches
-unrelated devices, so Home Assistant uses the saved device selection and
-verifies the connected GATT service. No protocol-specific PIN is required.
+Choose **Comfort Smart Bed app (Langjue)** for the Bluetooth device that the
+app uses as its bed. Home Assistant suggests it first when a `Smartbed` name
+has a known catalog code and advertises Nordic manufacturer data without a
+service UUID. Setup asks which app you use and verifies the connected GATT
+service. No protocol-specific PIN is required.
 
-Choose the [catalog layout](#catalog-layouts) that matches your bed. The layout
-also selects the light and massage controls. Comfort Smart Bed sends Bluetooth
-name code units `[4:12]` to its catalog, which yields `tbed5515` for
-`Smartbed5515000031`. The local catalog has four-character codes, so choose its
-layout manually. Reconfigure asks the same question and checks the live GATT roles.
+All three apps read the [catalog layout](#catalog-layouts) code from Bluetooth
+name code units `[8:12]`. The name `Smartbed5515000031` suggests layout `5515`.
+Confirm the suggested layout or choose the one that matches your bed. The
+layout also selects the light and massage controls. Reconfigure asks the same
+question and checks the live GATT roles.
 
 For an unlisted model, choose **Presets and STOP** if the motor order is unknown.
 Choose **Two motors, confirmed Head then Foot in the app** if the app shows
@@ -283,9 +284,9 @@ Based on Comfort Smart Bed 1.0.6 (`com.sleepthing.langjue_bed`).
 #### Setup
 
 Choose **Alya Smart Bed app (Affairs)** and the Bluetooth device you use to
-move the bed. Choose the [layout](#catalog-layouts) for your model. Code `A206`
-is Alya with head and foot controls. This app requests the catalog with name
-code units `[4:12]`, so select the four-character layout code in setup.
+move the bed. Setup suggests the [layout](#catalog-layouts) when the Bluetooth
+name contains a known code in positions `[8:12]`. Code `A206` is Alya with
+head and foot controls.
 For unlisted models, use the two-motor option if the app shows Head then Foot
 or **Presets and STOP** if the motor order is unknown. Enable light or massage
 if the unlisted bed has those features.
@@ -435,10 +436,8 @@ this bed profile.
 
 #### Setup
 
-Choose **Rest Assist app (Rondure Rotobed)**. When a `Smartbed` Bluetooth name
-includes a catalog code and Nordic manufacturer data, Home Assistant includes
-Langjue among the suggested bed types. Choose Rest Assist in its app list. For
-an existing entry, use **Reconfigure** to select the app and its layout.
+Choose **Rest Assist app (Rondure Rotobed)** in the Langjue app list. For an
+existing entry, use **Reconfigure** to select the app and its layout.
 
 Rest Assist reads Bluetooth name code units `[8:12]`. The name
 `Smartbed5515000031` suggests the [5515 layout](#catalog-layouts).

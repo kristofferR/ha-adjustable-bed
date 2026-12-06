@@ -135,7 +135,7 @@ class LangjueController(BedController):
         self._alarm_query = codec.bed_frame(Op.READ_ALARM, 1, b"\x00", wire=profile.wire)
         self._product = data.get(CONF_PRODUCT_TYPE)
         if profile is app.REST_ASSIST and self._product is None:
-            self._product = app.model_from_name(data.get(CONF_BLE_DEVICE_NAME), profile) or app.HEAD_FOOT
+            self._product = app.model_from_name(data.get(CONF_BLE_DEVICE_NAME)) or app.HEAD_FOOT
         self._layout = app.CATALOG.get(self._product)
         self._head_foot = self._product == app.HEAD_FOOT
         self._has_light = self._layout.light if self._layout else (

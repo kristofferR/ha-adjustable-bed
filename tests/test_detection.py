@@ -16,6 +16,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_JENSEN,
     BED_TYPE_KAIDI,
     BED_TYPE_KEESON,
+    BED_TYPE_LANGJUE,
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_LEGGETT_PLATT,
@@ -983,6 +984,17 @@ class TestDetectBedTypeByManufacturerData:
         assert result.bed_type == BED_TYPE_SMARTBED
         assert result.confidence == 0.7  # Lower confidence as fallback
         assert result.manufacturer_id == MANUFACTURER_ID_OKIN
+        assert detect_new_bed(service_info).bed_type == BED_TYPE_SMARTBED
+
+    def test_catalogued_langjue_leads_new_setup_without_claiming_the_receiver(self):
+        service_info = _make_service_info(
+            name="Smartbed5515000031", manufacturer_data={MANUFACTURER_ID_OKIN: b"\x00"},
+        )
+        result = detect_new_bed(service_info)
+        assert result.bed_type == BED_TYPE_LANGJUE
+        assert result.confidence < 0.7
+        assert BED_TYPE_SMARTBED in (result.ambiguous_types or ())
+        assert detect_bed_type_detailed(service_info).bed_type == BED_TYPE_SMARTBED
 
     def test_bare_manufacturer_id_89_without_okin_name_is_not_a_bed(self):
         """Manufacturer ID 89 alone (no OKIN/SmartBed name) must not match CB24.
