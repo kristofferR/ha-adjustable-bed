@@ -224,6 +224,8 @@ Recognized Octo device-name prefixes are:
 | `BMB` | BrickMini Basic |
 | `BMS` | BrickMini Memo |
 | `BM3` | BrickMini Basic 3M |
+| `MM3` | BrickMini Memo 3M |
+| `MM4` | BrickMini Memo 4M |
 | `DA1458x` | Legacy receiver/SoC name |
 
 These names identify the Octo protocol family. The connected GATT table selects

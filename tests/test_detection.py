@@ -2146,6 +2146,8 @@ class TestOctoNamePatterns:
             "bmb100",
             "bms200",
             "bm3300",
+            "MM3",
+            "mm4-0001",
             "da1458x",
             "DA1458X001",
         ],
