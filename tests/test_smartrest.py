@@ -599,3 +599,22 @@ async def test_bluez_checks_admission_after_native_busy(runtime, monkeypatch, en
 
     assert writes == [start] + ([RELEASE] if end == "stop" or (end == "deadline" and action == "motion") else [])
     client.write_gatt_char.assert_not_awaited()
+
+
+async def test_smart_sleep_schedules_the_return_then_recalls_zero_gravity(runtime, monkeypatch):
+    from datetime import datetime
+
+    from custom_components.adjustable_bed.beds.keeson import smartrest
+
+    coordinator, client = runtime
+    _configure_client(client)
+    assert await coordinator.async_connect()
+    # The app's vector S-1: 12:34:56 schedules the return for 13:14.
+    monkeypatch.setattr(smartrest.dt_util, "now", lambda: datetime(2026, 12, 6, 12, 34, 56))
+    spec = next(s for s in coordinator.controller.controller_button_specs if s.key == "smartrest_smart_sleep")
+    assert spec.entity_registry_enabled_default and spec.card.section.value == "presets"
+    with virtual_clock():
+        await coordinator.async_execute_controller_command(spec.press_fn)
+    assert written(client) == [
+        bytes.fromhex("EAFE1638220C0E0D000000027E"), bytes.fromhex("E5FE1621000001E4"),
+    ]
