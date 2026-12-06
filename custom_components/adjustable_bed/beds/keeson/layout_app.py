@@ -8,8 +8,9 @@ an app profile.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
-from typing import TYPE_CHECKING, Final, Literal, cast
+from collections.abc import Callable, Mapping
+from datetime import date
+from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
 from homeassistant.util import dt as dt_util
 
@@ -19,10 +20,12 @@ from ...alarm_table import (
     AlarmTableScheduleSpec,
     OneTimeAlarmRecord,
     WeeklyAlarmRecord,
+    one_time_pending,
 )
+from ...app_session import app_session
 from ...card import CARD_MASSAGE_TIMER
 from ...codec import keeson as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written
+from ...command_scheduler import Delivery, delivered, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...profiles.keeson import AppAction, AppProfile
 from ..base import BedController, ProfileExecution
@@ -69,6 +72,7 @@ def name_frame(name: str, *, max_units: int = 15) -> bytes:
 
 
 APP_TIMER_STATUS: Final = StateKey[int | None]("app_timer_status")
+type _AlarmSlots = dict[int, tuple[WeeklyAlarmRecord | OneTimeAlarmRecord, date | None]]
 
 
 def app_timer_minutes(index: int) -> int | None:
@@ -153,6 +157,7 @@ class AppController(ProfileExecution[AppProfile], BedController):
         self._session_cancel = asyncio.Event()
         self._timer_status: int | None = None
         self._next_query: float | None = None
+        self._alarm_session: _AlarmSlots | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -614,24 +619,74 @@ class AppController(ProfileExecution[AppProfile], BedController):
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:
-        if self.alarm_table_schedule_spec is None:
+        spec = self.alarm_table_schedule_spec
+        if spec is None:
             return None
-        # One weekly and one one-time alarm; the wake vibration is the massage flag.
-        return AlarmCapability(weekdays=True, massage=True)
+        # The apps keep up to three repeating and three one-time alarms. A slot
+        # with weekdays joins the repeating table, one without them the one-time
+        # table. The wake vibration is the massage flag.
+        return AlarmCapability(weekdays=True, massage=True, slots=2 * spec.capacity)
 
-    @staticmethod
-    def _alarm_schedule(alarm: AlarmRequest) -> AlarmTableSchedule:
-        """Turning the alarm off clears both tables; otherwise write the alarm's table."""
-        weekly: tuple[WeeklyAlarmRecord, ...] = ()
-        one_time: tuple[OneTimeAlarmRecord, ...] = ()
-        dispatch: Literal["both", "weekly", "one_time"] = "both"
-        fields = {"enabled": True, "wake": alarm.massage, "hour": alarm.hour, "minute": alarm.minute}
-        if alarm.enabled and alarm.weekdays:
-            weekly, dispatch = (WeeklyAlarmRecord(**fields, weekdays=alarm.weekdays),), "weekly"
-        elif alarm.enabled:
-            one_time, dispatch = (OneTimeAlarmRecord(**fields),), "one_time"
+    @property
+    def _alarms(self) -> _AlarmSlots:
+        """The app's alarm lists by slot, shared by the bed's offline and live controllers.
+
+        The bed has no read-back, so these are the whole tables Home Assistant
+        last wrote; a one-time alarm keeps the date it goes off.
+        """
+        if self._alarm_session is None:
+            self._alarm_session = app_session(
+                self._coordinator.hass,
+                self._coordinator.address,
+                ("keeson_alarm_slots", self.profile.key),
+                dict,
+                exclusive=False,
+            )
+        return self._alarm_session
+
+    def _alarm_slots(self, alarm: AlarmRequest) -> _AlarmSlots:
+        """The stored alarms after this request. A past one-time alarm has gone off."""
+        now = alarm.reference_time
+        slots = {
+            slot: (row, day)
+            for slot, (row, day) in self._alarms.items()
+            if slot != alarm.slot
+            and (
+                isinstance(row, WeeklyAlarmRecord)
+                or day == now.date() and isinstance(row, OneTimeAlarmRecord) and one_time_pending(row, now)
+            )
+        }
+        if alarm.enabled:
+            fields = {"enabled": True, "wake": alarm.massage, "hour": alarm.hour, "minute": alarm.minute}
+            slots[alarm.slot] = (
+                (WeeklyAlarmRecord(**fields, weekdays=alarm.weekdays), None)
+                if alarm.weekdays
+                else (OneTimeAlarmRecord(**fields), now.date())
+            )
+        return slots
+
+    def _alarm_schedule(self, alarm: AlarmRequest) -> AlarmTableSchedule:
+        """Both tables from every stored slot; only the slot's own tables are sent.
+
+        Turning off a slot Home Assistant holds nothing for clears both tables.
+        """
+        slots = self._alarm_slots(alarm)
+        kinds = {
+            type(entry[0]) for entry in (self._alarms.get(alarm.slot), slots.get(alarm.slot)) if entry
+        }
+        dispatch: Literal["both", "weekly", "one_time"] = (
+            "both"
+            if len(kinds) != 1
+            else "weekly"
+            if WeeklyAlarmRecord in kinds
+            else "one_time"
+        )
+        rows = [slots[slot][0] for slot in sorted(slots)]
         return AlarmTableSchedule(
-            weekly=weekly, one_time=one_time, dispatch=dispatch, reference_time=alarm.reference_time
+            weekly=tuple(row for row in rows if isinstance(row, WeeklyAlarmRecord)),
+            one_time=tuple(row for row in rows if isinstance(row, OneTimeAlarmRecord)),
+            dispatch=dispatch,
+            reference_time=alarm.reference_time,
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
@@ -641,7 +696,70 @@ class AppController(ProfileExecution[AppProfile], BedController):
         spec.validate(self._alarm_schedule(alarm))
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
-        await self.configure_alarm_table_schedule(self._alarm_schedule(alarm))
+        slots = self._alarm_slots(alarm)
+        outcome: list[Delivery] = []
+        with delivered(outcome.append):
+            await self.configure_alarm_table_schedule(self._alarm_schedule(alarm))
+        # Keep the slots only once every table they changed reached the bed.
+        if outcome == [Delivery.SENT]:
+            self._alarms.clear()
+            self._alarms.update(slots)
+            self._coordinator.save_app_state(self)
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, Any] | None:
+        if self.alarm_table_schedule_spec is None:
+            return None
+        return {
+            "alarms": {
+                str(slot): [
+                    row.hour,
+                    row.minute,
+                    list(getattr(row, "weekdays", ())),
+                    row.wake,
+                    None if day is None else day.isoformat(),
+                ]
+                for slot, (row, day) in self._alarms.items()
+            }
+        }
+
+    @property
+    def persisted_app_state_key(self) -> str | None:
+        return self.profile.key
+
+    def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
+        stored = state.get("alarms", {})
+        capability = self.alarm_capability
+        if not isinstance(stored, dict) or capability is None and stored:
+            raise ValueError("Invalid stored alarms")
+        alarms: _AlarmSlots = {}
+        for slot, fields in stored.items():
+            if (
+                capability is None
+                or not isinstance(fields, list)
+                or len(fields) != 5
+                or not str(slot).isdigit()
+                or not 1 <= int(slot) <= capability.slots
+            ):
+                raise ValueError("Invalid stored alarm")
+            hour, minute, weekdays, wake, day = fields
+            if (
+                type(hour) is not int or not 0 <= hour <= 23
+                or type(minute) is not int or not 0 <= minute <= 59
+                or not isinstance(weekdays, list)
+                or any(type(weekday) is not int or not 0 <= weekday <= 6 for weekday in weekdays)
+                or type(wake) is not bool
+                or (day is None) != bool(weekdays)
+            ):
+                raise ValueError("Invalid stored alarm")
+            row = {"enabled": True, "wake": wake, "hour": hour, "minute": minute}
+            alarms[int(slot)] = (
+                (WeeklyAlarmRecord(**row, weekdays=tuple(sorted(set(weekdays)))), None)
+                if weekdays
+                else (OneTimeAlarmRecord(**row), date.fromisoformat(day))
+            )
+        self._alarms.clear()
+        self._alarms.update(alarms)
 
     async def configure_alarm_table_schedule(self, schedule: AlarmTableSchedule) -> None:
         spec = self.alarm_table_schedule_spec
@@ -655,9 +773,11 @@ class AppController(ProfileExecution[AppProfile], BedController):
             if schedule.dispatch == "weekly"
             else (one_time,)
         )
-        for frame in frames:
+        for index, frame in enumerate(frames, 1):
             await self.write_command(frame)
             if await self._wait(spec.dispatch_delay_ms):
+                if index < len(frames):
+                    note_frame_skipped()  # The other table stays unsent.
                 return
 
     async def stop_wake_routine(self) -> None:

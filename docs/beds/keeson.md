@@ -2006,9 +2006,19 @@ capacity are in the table above.
 | Weekday byte | The marker plus weekday bits: Monday through Saturday are bits 1-6, Sunday bit 0 |
 | Dispatch | `both` sends weekly, waits 500 ms, then one-time; a single table also waits 500 ms after the send |
 
-- `weekly`, `one_time` and `dispatch` are required. Disabled rows take no slot.
-- Both full tables and every target are validated before any write, including
-  an unselected table. A transport failure can leave only one table sent.
+- `set_alarm` keeps the apps' three repeating and three one-time alarms in
+  slots 1 to 6. A slot with weekdays joins the weekly table and one without
+  joins the one-time table; a fourth alarm of one kind is rejected before any
+  write. The bed has no read-back, so Home Assistant stores the slots and
+  rebuilds a table from them, in slot order, each time a slot in it changes.
+  Changing a slot writes the table it leaves and the table it joins. Turning off
+  a slot Home Assistant holds nothing for writes both tables, which clears them
+  when no slot is set.
+- A one-time alarm whose time has passed, or that was set on an earlier day, has
+  gone off, and drops out of the stored slots when the next table is built.
+- Both tables and every target are validated before any write. A transport
+  failure or STOP can leave only one table sent; the stored slots then stay as
+  they were.
 - An enabled one-time row is a future HH:MM on the same local date, measured from
   one captured `now` shared by every target. Past, nonexistent and ambiguous DST
   times are rejected; there is no next-day rollover. Delays use Java millisecond
