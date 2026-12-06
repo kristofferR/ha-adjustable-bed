@@ -776,18 +776,19 @@ class AppController(ProfileExecution[AppProfile], BedController):
             if schedule.dispatch == "weekly"
             else (one_time,)
         )
-        for index, frame in enumerate(frames, 1):
-            await self.write_command(frame)
-            try:
-                stopped = await self._wait(spec.dispatch_delay_ms)
-            except asyncio.CancelledError:
-                if index < len(frames):
-                    note_frame_skipped()  # Cancelled between tables: the other stays unsent.
-                raise
-            if stopped:
-                if index < len(frames):
-                    note_frame_skipped()  # The other table stays unsent.
-                return
+        sent = 0
+        try:
+            for frame in frames:
+                await self.write_command(frame)
+                sent += 1
+                if await self._wait(spec.dispatch_delay_ms):
+                    break
+        except asyncio.CancelledError:
+            if sent < len(frames):
+                note_frame_skipped()  # Cancelled before a table went out.
+            raise
+        if sent < len(frames):
+            note_frame_skipped()  # STOP: the other table stays unsent.
 
     async def stop_wake_routine(self) -> None:
         if not self.profile.shutdown_count:

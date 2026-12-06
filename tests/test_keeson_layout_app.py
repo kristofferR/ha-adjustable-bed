@@ -375,7 +375,8 @@ async def test_slots_are_kept_when_cancelled_after_the_last_table_went_out():
     assert ctrl.persisted_app_state == {"alarms": {"2": [8, 0, [1], False, None]}}
 
 
-async def test_slots_are_not_kept_when_cancelled_between_two_tables():
+@pytest.mark.parametrize("during", ["pause", "second write"])
+async def test_slots_are_not_kept_when_cancelled_between_two_tables(during):
     ctrl, coord = await ready()
     await ctrl.configure_alarm(alarm(2, hour=7, weekdays=(1,)))
     stored = ctrl.persisted_app_state
@@ -383,13 +384,17 @@ async def test_slots_are_not_kept_when_cancelled_between_two_tables():
     token = _CURRENT_COMMAND_CONTEXT.set(command_context(coord))
     try:
         # Moving the slot to the one-time table writes both; an unload cancels
-        # the task in the pause between them.
-        ctrl._wait = AsyncMock(side_effect=asyncio.CancelledError)
+        # the task in the pause between them, or before the second frame goes out.
+        if during == "pause":
+            ctrl._wait = AsyncMock(side_effect=asyncio.CancelledError)
+        else:
+            coord.client.write_gatt_char.side_effect = [None, asyncio.CancelledError]
         with pytest.raises(asyncio.CancelledError):
             await ctrl.configure_alarm(alarm(2, hour=12))
     finally:
         _CURRENT_COMMAND_CONTEXT.reset(token)
-    assert len(packets(coord)) == 1
+    # The second write was attempted, but raised before its frame went out.
+    assert len(packets(coord)) == (1 if during == "pause" else 2)
     assert ctrl.persisted_app_state == stored
 
 
