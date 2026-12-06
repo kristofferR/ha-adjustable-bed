@@ -822,19 +822,55 @@ async def build_controller(ctx: BuildContext) -> OkinSmartRemoteController:
 
 
 async def async_rename_receiver(coordinator: AdjustableBedCoordinator, name: str) -> None:
-    """Use a fresh settings connection while the normal command link is released."""
-    address = coordinator.address
+    """Rename a confirmed Smart Remote receiver through its settings page."""
     data = coordinator.entry.data
     if (
-        str(data.get(CONF_OKIN_REMOTE_BTS_RECEIVER, "")).casefold() != address.casefold()
+        str(data.get(CONF_OKIN_REMOTE_BTS_RECEIVER, "")).casefold() != coordinator.address.casefold()
         or data.get(CONF_PROTOCOL_VARIANT) not in app.LAYOUTS
     ):
         raise BedNotConnectedError(_RECEIVER_ERROR)
+    await async_rename_settings(coordinator, name, settings_page_name(name))
+
+
+type NamePayload = Callable[[BleakClient, str], tuple[Writer, bytes] | None]
+
+
+def settings_page_name(name: str) -> NamePayload:
+    """The DewertOkin settings page's name write: a CSS record, else the plain name.
+
+    The Smart Remote, DEWERT smart remote and Hästens apps share this page.
+    """
     try:
-        plain = codec.smart_remote_name(name, css=False)
+        codec.smart_remote_name(name, css=False)
     except ValueError as error:
         raise invalid("okin_remote_bts_name", limit=20) from error
 
+    def payload(client: BleakClient, address: str) -> tuple[Writer, bytes] | None:
+        writer, css = _name_role(client, address)
+        if writer is None:
+            return None
+        try:
+            return writer, codec.smart_remote_name(name, css=css)
+        except ValueError as error:
+            raise invalid("okin_remote_bts_name", limit=18) from error
+
+    return payload
+
+
+async def async_rename_settings(
+    coordinator: AdjustableBedCoordinator,
+    name: str,
+    payload_for: NamePayload,
+    *,
+    receiver_error: str = _RECEIVER_ERROR,
+) -> None:
+    """Write a name on a fresh settings connection while the command link is released.
+
+    ``payload_for`` picks the writer and bytes from the fresh connection's GATT
+    table, or returns None when the receiver has no name role.
+    """
+    address = coordinator.address
+    data = coordinator.entry.data
     source = data.get(CONF_PREFERRED_ADAPTER)
     try:
         async with coordinator.async_transport_operation("okin_smart_remote_rename"):
@@ -842,7 +878,7 @@ async def async_rename_receiver(coordinator: AdjustableBedCoordinator, name: str
                 coordinator.hass, address, source=source if source != ADAPTER_AUTO else None,
             )
             if device is None or device.address.casefold() != address.casefold():
-                raise BedNotConnectedError(_RECEIVER_ERROR)
+                raise BedNotConnectedError(receiver_error)
             if device.name == name:
                 return
             lock = async_get_connect_lock(coordinator.hass, address)
@@ -868,13 +904,9 @@ async def async_rename_receiver(coordinator: AdjustableBedCoordinator, name: str
                     close_pending = True
                     require_peer(client, address)
                     require_fresh_proxy_reconnect(client, previous, proxy_source)
-                writer, css = _name_role(client, address)
-                if writer is None:
+                if (role := payload_for(client, address)) is None:
                     raise invalid("device_rename_not_supported", device_name=coordinator.name)
-                try:
-                    payload = codec.smart_remote_name(name, css=True) if css else plain
-                except ValueError as error:
-                    raise invalid("okin_remote_bts_name", limit=18) from error
+                writer, payload = role
                 char, table = writer.characteristic, client.services
 
                 def admit() -> None:

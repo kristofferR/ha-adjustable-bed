@@ -498,3 +498,14 @@ async def build_controller(ctx: BuildContext) -> HastensController:
     ):
         raise BedNotConnectedError("hastens_receiver_mismatch")
     return HastensController(ctx.coordinator, address, ctx.variant)
+
+
+async def async_rename_receiver(coordinator: AdjustableBedCoordinator, name: str) -> None:
+    """Rename the confirmed receiver through the app's shared settings page."""
+    if coordinator.entry.data.get(CONF_HASTENS_RECEIVER_ADDRESS) != coordinator.address.upper():
+        raise BedNotConnectedError("hastens_receiver_mismatch")
+    from .okin_remote_bts import async_rename_settings, settings_page_name
+
+    await async_rename_settings(
+        coordinator, name, settings_page_name(name), receiver_error="hastens_receiver_mismatch"
+    )

@@ -18511,6 +18511,9 @@
     "okin_remote_bts_name": {
       "message": "Enter a Bluetooth name with 1 to {limit} bytes in UTF-8."
     },
+    "hilding_anders_name": {
+      "message": "Enter a Bluetooth name with 1 to {limit} characters."
+    },
     "secret_motionbed_selection": {
       "message": "Confirm this receiver’s Bluetooth address in the Secret Motion Bed app."
     },
