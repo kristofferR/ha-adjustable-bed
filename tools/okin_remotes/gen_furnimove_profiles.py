@@ -41,7 +41,9 @@ def _status(capture: Path, kind: str, code: str) -> int:
 
 def _literal(text: str) -> str:
     """Quote like the committed file: double quotes unless the text has them."""
-    escaped = text.replace("\\", "\\\\")
+    escaped = (
+        text.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+    )
     if '"' in text and "'" not in text:
         return f"'{escaped}'"
     return '"' + escaped.replace('"', '\\"') + '"'
