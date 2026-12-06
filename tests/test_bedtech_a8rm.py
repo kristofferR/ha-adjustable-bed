@@ -254,7 +254,7 @@ def test_easy_rest_offers_every_layout_with_bed_controls():
     assert set(app.layout_choices(app.EASY_REST)) == {*EASY_REST_SETTINGS_LAYOUTS, "A0RM", "A1RM", "a8rm"}
 
 
-async def press_layout_control(hass, verified_app, product, route, key):
+async def press_layout_control(hass, verified_app, product, route, key, *, select=None, timed=False):
     client = make_client(receiver_service(route))
     controller, session = make_controller(hass, client, verified_app, product)
     with (
@@ -262,14 +262,26 @@ async def press_layout_control(hass, verified_app, product, route, key):
         virtual_clock(),
     ):
         await controller.async_on_connect(session)
+        if select is not None:
+            (choice,) = controller.controller_select_specs
+            await choice.select_fn(controller, select)
+        started = asyncio.get_running_loop().time()
         if re.fullmatch(r"motor_\d_(up|down)", key):
             index, direction = key.removeprefix("motor_").rsplit("_", 1)
             (spec,) = (spec for spec in controller.motor_control_specs if spec.key == f"motor_{index}")
             await (spec.open_fn if direction == "up" else spec.close_fn)(controller)
+        elif key.startswith("massage_timer_"):
+            await controller.set_massage_timer(int(key.removeprefix("massage_timer_")))
+        elif key == "flat":
+            await controller.preset_flat()
+        elif key.startswith("memory_"):
+            await controller.preset_memory(int(key.removeprefix("memory_")))
         else:
             (spec,) = (spec for spec in controller.controller_button_specs if spec.key == f"smart_base_{key}")
             await spec.press_fn(controller)
-    return [packet.hex() for packet in frames(client)]
+        elapsed = asyncio.get_running_loop().time() - started
+    written = [packet.hex() for packet in frames(client)]
+    return (written, elapsed) if timed else written
 
 
 # Bedtech 2.2.11 report/control-matrix.tsv rows the first catalog left out.
@@ -287,6 +299,16 @@ async def press_layout_control(hass, verified_app, product, route, key):
     ("OWRM", "massage_off", "6e010047b6", "47"),
     ("UYRM", "aroma_mode", "6e01003baa", "3b"),
     ("VYRM", "aroma_mode", "6e01003baa", "3b"),
+    # Buttons sharing a framed key keep their own raw key.
+    ("A3RM", "massage_on", "6e01005fce", "4c"),
+    ("A3RM", "massage_timer_10", "6e01005fce", "5f"),
+    ("BERM", "massage_off", "6e01005fce", "47"),
+    ("BERM", "massage_timer_10", "6e01005fce", "5f"),
+    ("MMRM", "massage_off", "6e01005fce", "49"),
+    ("MMRM", "massage_timer_10", "6e01005fce", "5f"),
+    ("ONRM", "position_1", "6e010031a0", "31"),
+    ("ONRM", "flat", "6e010031a0", "38"),
+    ("R2RM", "massage_intensity_2", "6e01004dbc", "4d"),
 ])
 async def test_bedtech_layout_controls_reach_both_transports(hass, product, key, framed, raw):
     assert await press_layout_control(hass, app.BEDTECH, product, "w1", key) == [
@@ -317,9 +339,30 @@ async def test_easy_rest_layout_controls_reach_both_transports(hass, product, ke
     assert raw in await press_layout_control(hass, app.EASY_REST, product, "n1", key)
 
 
-async def test_easy_rest_long_wave_press_turns_massage_off_after_the_app_threshold(hass):
-    written = await press_layout_control(hass, app.EASY_REST, "O0RM", "w1", "massage_off")
-    assert written == ["6e02010071", "6e010047b6", "6e01006edd"]
+@pytest.mark.parametrize(("product", "key", "framed"), [
+    ("O0RM", "massage_off", "6e010047b6"),  # The wave key's long press.
+    ("CZRM", "light_off", "6e010075e4"),  # The light key's long press, with no LED report.
+])
+async def test_easy_rest_long_presses_wait_for_the_app_threshold(hass, product, key, framed):
+    written, elapsed = await press_layout_control(hass, app.EASY_REST, product, "w1", key, timed=True)
+    assert written == ["6e02010071", framed, "6e01006edd"]
+    assert elapsed >= 3
+
+
+@pytest.mark.parametrize("verified_app", [app.BEDTECH, app.EASY_REST], ids=lambda profile: profile.key)
+async def test_gvrm_foot_choice_silences_only_its_zoned_keys(hass, verified_app):
+    assert await press_layout_control(hass, verified_app, "GVRM", "n1", "memory_1", select="foot") == [
+        "42", "42", "42", "6e",
+    ]
+    assert await press_layout_control(hass, verified_app, "GVRM", "n1", "flat", select="foot") == []
+
+
+@pytest.mark.parametrize("verified_app", [app.BEDTECH, app.EASY_REST], ids=lambda profile: profile.key)
+@pytest.mark.parametrize(("name", "product", "admitted"), [
+    ("ZRS1", "D7RM", True), ("ZRS3", "APRM", True), ("ZRS3", "AQRM", True), ("ZRS1", "APRM", False),
+])
+def test_panel_picker_receivers_admit_their_child_panels(verified_app, name, product, admitted):
+    assert app.receiver_matches(f"{name}0001".encode(), verified_app, product) is admitted
 
 
 async def test_easy_rest_alarm_shortcut_writes_both_frames_without_probe_or_release(hass):

@@ -223,4 +223,6 @@ def receiver_matches(raw_name: bytes, app: A8rmApp, product: object) -> bool:
         return False
     if app is EASY_REST and receiver_layout(name) in {"OTRM", "O0RM"}:
         return product in {"OTRM", "O0RM"}
-    return receiver_layout(name) in (product, None)
+    layout = receiver_layout(name)
+    # All three apps' ZRS panels only open their child panels on the same connection.
+    return layout in (product, None) or product in SMART_BASE_ALTERNATIVES.get(layout or "", ())

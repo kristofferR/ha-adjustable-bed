@@ -1636,7 +1636,9 @@ its 120 ms delay); the other frames are the pre-v5 controller's.
 Select **Bedtech Bed Control** and choose the layout used by the phone app.
 The picker lists the known Bluetooth names next to their layout codes. For
 example, 400I selects A0RM and 800I selects A1RM. COOL TOUCH, QRRM and 209A05
-let you choose the layout manually. Use an adapter or proxy that supplies a
+let you choose the layout manually. A receiver named ZRS0 to ZRS3 opens a
+panel picker in the app; choose the panel you pick there, such as D7RM for
+ZRS1 or APRM for ZRS3. Use an adapter or proxy that supplies a
 recent raw Complete Local Name for the receiver. On ESPHome the proxy must
 also support clearing the GATT cache.
 
@@ -1742,7 +1744,8 @@ recent raw Complete Local Name and current GATT table during setup,
 Reconfigure and reconnect. Use an adapter or proxy that reports raw
 advertisements. An ESPHome proxy must also support clearing the GATT cache.
 For a receiver that opens the app's layout picker, select the code loaded in
-that picker.
+that picker. A receiver named ZRS0 to ZRS3 accepts the panels its picker
+offers, such as D7RM for ZRS1 or APRM for ZRS3.
 
 #### Controls
 
@@ -1754,7 +1757,8 @@ panel's separate save command.
 Every other layout shows the keys its app panel draws: numbered motors and
 grouped moves, presets and their saves, massage keys and timers, the light,
 child lock and reset. A key's long press, such as turning massage off on
-D7RM's wave key, is its own button and waits for the app's hold time. On
+D7RM's wave key or the light off on CZRM, is its own button and waits for the
+app's hold time. On
 YFRM, YGRM, BRRM, APRM and AQRM, **Preset button mode** sends the panel's
 Release or Hold key. Hold makes the presets held, and reveals their separate
 save buttons, as in the app. Use **Refresh bed settings** to check for a
