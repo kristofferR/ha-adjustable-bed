@@ -288,10 +288,44 @@ async def test_ordinary_entities_replay_all_signed_controls(hass, runtime, respo
         ]
 
     assert not controller.supports_under_bed_lights
-    assert not controller.supports_device_rename
+    assert controller.supports_device_rename
     assert not controller.supports_massage_timer
     assert controller.memory_slot_count == 0
     assert target.controller_state.get(APP_TIMER_STATUS) is None
+
+
+# N1-N5 in the sealed A170 parity table: the app copies one UTF-8 byte per
+# UTF-16 unit of the trimmed name, so N3 drops its last letter and N4 ends
+# mid-character.
+RENAMES = {
+    "A": "EF 02 41 00 00 00 00 00 00 00 00 00 00 00 00 00 00 CD",
+    " Bed ": "EF 02 42 65 64 00 00 00 00 00 00 00 00 00 00 00 00 03",
+    "éX": "EF 02 C3 A9 00 00 00 00 00 00 00 00 00 00 00 00 00 A2",
+    "A😀Z": "EF 02 41 F0 9F 98 00 00 00 00 00 00 00 00 00 00 00 A6",
+    "ABCDEFGHIJKLMN": "EF 02 41 42 43 44 45 46 47 48 49 4A 4B 4C 4D 4E 00 25",
+}
+
+
+@pytest.mark.parametrize(("name", "frame"), RENAMES.items())
+async def test_rename_writes_the_signed_name_frames_on_the_qualified_link(runtime, name, frame):
+    target, client = runtime
+    writer, _ = _configure(client)
+    assert await target.async_connect()
+    target.controller.validate_device_rename(name)
+    await target.async_execute_controller_command(lambda c: c.rename_device(name))
+    assert written(client) == [bytes.fromhex(frame)]
+    assert client.write_gatt_char.await_args.args[0] is writer
+
+
+@pytest.mark.parametrize("name", ["", "   ", "ABCDEFGHIJKLMNO"])
+async def test_rename_rejects_names_the_editor_cannot_submit(runtime, name):
+    target, client = runtime
+    _configure(client)
+    assert await target.async_connect()
+    with pytest.raises(ServiceValidationError) as err:
+        target.controller.validate_device_rename(name)
+    assert err.value.translation_key == "enso_name_invalid"
+    assert written(client) == []
 
 
 @pytest.mark.parametrize("end", ["stop", "caller", "replace"])

@@ -33,6 +33,8 @@ MASSAGE: Final = {
     "massage_wave": (0x00000100, "Massage wave"),
     "massage_timer_all_off": (0x00000200, "Massage timer / all off"),
 }
+# The rename editor accepts at most 14 UTF-16 units.
+RENAME_UNITS: Final = 14
 LIGHT: Final = 0x00020000
 LIGHT_LABEL: Final = "Under-bed light"
 TIMER_LENGTH: Final = 16

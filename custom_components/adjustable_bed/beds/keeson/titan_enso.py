@@ -48,10 +48,6 @@ class TitanEnsoController(EnsoController):
         return False
 
     @property
-    def supports_device_rename(self) -> bool:
-        return False
-
-    @property
     def exposes_light_toggle_with_feedback(self) -> bool:
         return True
 
@@ -80,8 +76,11 @@ class TitanEnsoController(EnsoController):
             ),
         )
 
-    def validate_device_rename(self, name: str) -> None:
-        raise self.not_supported("renaming the Bluetooth receiver")
+    async def rename_device(self, name: str) -> None:
+        try:
+            await super().rename_device(name)
+        except _CommandEnded:
+            return  # STOP or a replacing command ended it before the write.
 
     async def _step(self, word: int) -> None:
         """Only the app's explicit massage buttons have Titan semantics."""

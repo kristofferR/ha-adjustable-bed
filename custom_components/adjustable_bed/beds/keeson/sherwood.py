@@ -11,9 +11,10 @@ from bleak.exc import BleakError
 
 from ...card import CARD_MASSAGE_TIMER
 from ...const import BED_TYPE_SHERWOOD
-from ...errors import BedNotConnectedError
+from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import sherwood as app
+from ...profiles.enso import trim_name
 from ...profiles.keeson_qualified import RECEIVERS, TAP_MS
 from ..cancellation import settled
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
@@ -23,7 +24,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     massage_timer_sensor_spec,
 )
-from .layout_app import APP_TIMER_STATUS
+from .layout_app import APP_TIMER_STATUS, name_frame
 from .qualified import QualifiedKeesonController
 
 if TYPE_CHECKING:
@@ -58,6 +59,23 @@ class SherwoodController(QualifiedKeesonController):
     @property
     def supports_single_address_pairing(self) -> bool:
         return False
+
+    @property
+    def supports_device_rename(self) -> bool:
+        return True
+
+    def validate_device_rename(self, name: str) -> None:
+        self._name_frame(name)
+
+    def _name_frame(self, name: str) -> bytes:
+        # The app's IME Done trims like Java's String.trim and rejects an empty name.
+        try:
+            return name_frame(trim_name(name), max_units=app.RENAME_UNITS)
+        except ValueError as err:
+            raise invalid("enso_name_invalid") from err
+
+    async def rename_device(self, name: str) -> None:
+        await self.write_command(self._name_frame(name))
 
     @property
     def has_tilt_support(self) -> bool:

@@ -27,7 +27,6 @@ from custom_components.adjustable_bed.errors import (
     BedNotConnectedError,
 )
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
-from custom_components.adjustable_bed.profiles import enso
 from custom_components.adjustable_bed.profiles.keeson_qualified import TITAN_RECEIVER
 from custom_components.adjustable_bed.setup_questions import setup_profile
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
@@ -139,9 +138,30 @@ async def test_frozen_command_vectors_at_gatt_boundary(monkeypatch, key):
 
 
 @pytest.mark.parametrize("number", (1, 2, 3))
-def test_excluded_rename_vectors_match_shared_codec(number):
+async def test_rename_writes_the_frozen_name_frames(monkeypatch, number):
+    controller, _, client, _ = await controller_fixture(monkeypatch, wwr=True)
     row = VECTORS[f"write-name-{number}"]
-    assert enso.rename(row["inputs"]["name"]) == bytes.fromhex(row["expected_bytes"])
+    writes = []
+
+    async def write(characteristic, data, *, response):
+        assert characteristic is client.services[0].characteristics[0]
+        writes.append(bytes(data))
+
+    client.write_gatt_char.side_effect = write
+    controller.validate_device_rename(row["inputs"]["name"])
+    with virtual_clock():
+        await controller.rename_device(row["inputs"]["name"])
+    assert writes == [bytes.fromhex(row["expected_bytes"])]
+
+
+@pytest.mark.parametrize("name", ("", "   ", "ABCDEFGHIJKLMNO"))
+async def test_rename_rejects_names_the_editor_cannot_submit(monkeypatch, name):
+    controller, _, client, _ = await controller_fixture(monkeypatch)
+    with raises_key("enso_name_invalid"):
+        controller.validate_device_rename(name)
+    with raises_key("enso_name_invalid"):
+        await controller.rename_device(name)
+    client.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.parametrize("key", FEEDBACK)
@@ -531,12 +551,10 @@ async def test_profile_exposes_only_bedding3_and_keeps_address_side_specific(
     assert {spec.key for spec in controller.motor_control_specs} == {"head", "feet", "lumbar"}
     assert controller.memory_slot_count == 2
     assert not controller.supports_memory_programming
-    assert not controller.supports_device_rename
+    assert controller.supports_device_rename
     assert not controller.supports_single_address_pairing
     assert "massage_mode" not in controller.held_control_options
     assert next(s for s in controller.controller_button_specs if s.key == "titan_enso_timer_hold").hold
-    with raises_key("feature_not_supported"):
-        await controller.rename_device("New name")
     with raises_key("feature_not_supported"):
         await controller.massage_intensity_up()
     with raises_key("feature_not_supported"):
