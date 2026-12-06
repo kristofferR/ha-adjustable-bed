@@ -13,6 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import async_migrate_entry
 from custom_components.adjustable_bed.beds import vindo
 from custom_components.adjustable_bed.beds.vindo import VindoController
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LINAK,
     BED_TYPE_VINDO,
@@ -127,7 +128,7 @@ async def test_vindo_position_sliders_respect_the_saved_choice_after_migration(h
     coordinator = AdjustableBedCoordinator(hass, entry)
     coordinator._controller = VindoController(coordinator)
 
-    assert entry.minor_version == 12
+    assert entry.minor_version == AdjustableBedConfigFlow.MINOR_VERSION
     assert coordinator.disable_angle_sensing is (minor_version == 12)
     expected = {"back_position", "legs_position"} if minor_version == 11 else set()
     assert {

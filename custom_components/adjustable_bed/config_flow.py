@@ -285,7 +285,6 @@ from .const import (
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CB35,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_FFE,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_NORDIC,
@@ -451,7 +450,6 @@ from .const import (
     OCTO_VARIANT_STAR2,
     OKIN_BEDDING_APP_BED_TYPES,
     OKIN_CST_THREE_MOTOR_VARIANTS,
-    OKIN_DOT_FURNIMOVE_VARIANTS,
     OKIN_GATEWAY_APP_TYPES,
     OKIN_KEY_REMOTE_BED_TYPES,
     OKIN_LEGACY_REMOTE_BED_TYPES,
@@ -1101,22 +1099,15 @@ def _setup_routes(bed_type: str | None) -> dict[str, str]:
 def _labelled_routes(bed_type: str) -> dict[str, str]:
     """Return a bed type's labelled routes, with the automatic one first."""
     variants = get_variants_for_bed_type(bed_type) or {}
-    excluded = _SETUP_ROUTE_EXCLUSIONS.get(bed_type, frozenset())
     routes = {
         variant: label
         for variant, label in variants.items()
-        if (bed_type, variant) not in APP_VARIANT_CHOICES and variant not in excluded
+        if (bed_type, variant) not in APP_VARIANT_CHOICES
     }
     if routes and VARIANT_AUTO not in routes and is_valid_variant_for_bed_type(bed_type, VARIANT_AUTO):
         # The bed type accepts its automatic route without labelling it.
         routes = {VARIANT_AUTO: AUTOMATIC_LABEL, **routes}
     return routes
-
-
-# FurniMove's DOT handsets belong to the FurniMove app profile, not a fresh DOT setup.
-_SETUP_ROUTE_EXCLUSIONS: Final[dict[str, frozenset[str]]] = {
-    BED_TYPE_OKIN_DOT: frozenset(OKIN_DOT_FURNIMOVE_VARIANTS),
-}
 
 
 # A longer dropdown becomes a picker the user can search by label.
@@ -2963,7 +2954,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     # whose profile has no massage; minor version 5 stores each Octo setup's
     # motor layout as its override.
     VERSION = 5
-    MINOR_VERSION = 12
+    MINOR_VERSION = 13
 
     @staticmethod
     def _mark_ble_bond_established(entry_data: dict[str, Any]) -> dict[str, Any]:

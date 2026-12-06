@@ -7,20 +7,19 @@ selected handset's remote table. ``DEWERTOKIN`` serves ``dewertokin`` and
 apps. ``LEGGETT_PROFILES`` are Prodigy 2L 1.2, Prodigy 2 2.2.0, Prodigy CE 1.2.0
 and U Series 2.1, chosen by the ``leggett_okin`` entry's app profile.
 
-40-bit: ``OKIN_DOT`` (DOT handset tables), ``SIMMONS_PROFILES``
-(chosen by the Bluetooth name), ``DOUBLESLEEP``, ``SLEEPYS_BOX25_LEGACY``,
+40-bit: ``SIMMONS_PROFILES`` (chosen by the Bluetooth name), ``DOUBLESLEEP``, ``SLEEPYS_BOX25_LEGACY``,
 ``STARCODE_ABM5_4_PROFILES`` (one per command selector) and ``ESHINE_PROFILES``
 (the eShine app's product selectors).
 
 App profiles come from their accepted APK Protocol Audit report; Okimat,
-DewertOkin, RF ECO BT, CB24, DOT, Sleepy's legacy CB25 and AdjustableM5X4 keep
-the pre-v5 controllers' frames.
+DewertOkin, RF ECO BT, CB24, Sleepy's legacy CB25 and AdjustableM5X4 keep the
+pre-v5 controllers' frames.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Final, Literal, TypedDict
 
@@ -37,7 +36,6 @@ from ..const import (
     BED_TYPE_LEGGETT_OKIN,
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_RF_ECO_BT,
@@ -127,8 +125,6 @@ class OkinNFrameProfile:
     hold: Hold
     recall: Tap | None = None
     """Presets and memory recall."""
-    memory_recall: Tap | None = None
-    """Memory recall, when it differs from the presets."""
     memory_slots: int = 0
     memory_save: Tap | None = None
     long_press: Tap | None = None
@@ -517,18 +513,6 @@ def leggett_alarm(profile: OkinNFrameProfile, minutes: int | None) -> int:
 
 
 # 40-bit routes: ``05 02 <32-bit key> <selector>``.
-
-OKIN_DOT: Final = replace(
-    OKIMAT,
-    key="okin_dot",
-    name="DewertOkin DOT handset table",
-    bed_types=(BED_TYPE_OKIN_DOT,),
-    width=5,
-    write="no_response",
-    envelope="plain",
-    # Memory keys are tap-to-recall, hold-to-save: one press, then STOP.
-    memory_recall=Tap(releases=1),
-)
 
 SIMMONS_REFRESH_MS: Final = 300
 SIMMONS_SAVE_HOLD_MS: Final = 5500

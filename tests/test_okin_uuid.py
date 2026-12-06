@@ -960,8 +960,9 @@ class TestOkinUuidFurniMoveCatalog:
     """Handsets in the pinned FurniMove catalog have exactly one keycode source."""
 
     # SHA-256 of every remote's fields except the log-only name, computed from
-    # the generated v4.0.2 table before the FurniMove handsets were derived.
-    V4_0_2_KEYCODE_DIGEST = "9b8ddfb7583fc1d66847977fb4c20928dd2f77edb81552fb4ee6d515fdccad70"
+    # the generated v4.0.2 table before the FurniMove handsets were derived,
+    # without the DOT handsets and their fields, which moved to FurniMove.
+    V4_0_2_KEYCODE_DIGEST = "e686cce815975c4fce28f0da032c474eeaaba9222afe3c6bab606fda658f2c69"
 
     def test_catalog_handsets_have_no_generated_row(self) -> None:
         from custom_components.adjustable_bed.beds.furnimove.profiles import (
@@ -972,7 +973,7 @@ class TestOkinUuidFurniMoveCatalog:
         )
 
         assert FURNIMOVE_PRODUCTION_IDS.isdisjoint(OKIN_UUID_REMOTE_DATA)
-        assert len(FURNIMOVE_PRODUCTION_IDS & set(OKIN_UUID_REMOTES)) == 129
+        assert len(FURNIMOVE_PRODUCTION_IDS & set(OKIN_UUID_REMOTES)) == 123
 
     def test_released_keycodes_and_timing_are_unchanged(self) -> None:
         import dataclasses
@@ -999,10 +1000,8 @@ class TestOkinUuidFurniMoveCatalog:
             0x20,
         )
         assert remote.memory_save == OkinUuidComplexCommand(0x10000, 10, 200)
-        assert remote.dot is False
-        dot = OKIN_UUID_REMOTES["93558"]
-        assert dot.dot is True
-        assert (dot.flat, dot.anti_snore, dot.zero_gravity) == (0x08000000, 0x4000, 0x1000)
+        # DOT handsets run on FurniMove, never on this table.
+        assert "93558" not in OKIN_UUID_REMOTES
 
 
 def test_remote_table_records_its_generator_input() -> None:

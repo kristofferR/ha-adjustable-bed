@@ -1,12 +1,9 @@
 """Resolve legacy receiver-based classifications without guessing a handset.
 
-Three fixable issues share this flow, one per physical bed or paired side:
+Two fixable issues share this flow, one per physical bed or paired side:
 
 - ``furnimove_layout``: an RF ECO BT entry, or a FurniMove entry without a
   captured handset, must confirm its product.
-- ``furnimove_handset_route``: an Okin DOT entry using a handset that new setups
-  now configure with the FurniMove app profile may switch to it, or keep its
-  working configuration.
 - ``okimat_cst_route``: an Okin CST entry whose drive reports an OKIMAT model
   was most likely moved there by the old CSS plus DFU guess (#555). It may
   switch to Okimat or FurniMove, or keep CST.
@@ -32,7 +29,6 @@ from homeassistant.helpers.issue_registry import (
 from ...const import (
     BED_TYPE_FURNIMOVE,
     BED_TYPE_OKIN_CST,
-    BED_TYPE_OKIN_DOT,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     CONF_BED_TYPE,
@@ -43,7 +39,6 @@ from ...const import (
     CONF_PROTOCOL_VARIANT,
     CONF_STAIRCASE_LAYOUT_CONFIRMED,
     DOMAIN,
-    OKIN_DOT_FURNIMOVE_VARIANTS,
     PAIR_SIDES,
     RUNTIME_BOND_KEYS,
 )
@@ -51,8 +46,8 @@ from ...pairing import effective_child_data, get_child, is_paired, with_updated_
 from ...unsupported import delete_pairing_required_issue
 from .profiles import (
     FURNIMOVE_PROFILES,
+    furnimove_entry_settings,
     furnimove_handset_choices,
-    get_furnimove_profile,
 )
 
 if TYPE_CHECKING:
@@ -61,12 +56,10 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 ISSUE_PREFIX = "furnimove_layout_"
-CONF_FURNIMOVE_ROUTE_KEPT = "furnimove_route_kept"
 # Device Information model last read from an Okin CST entry's OKIMAT drive.
 CONF_OKIMAT_MODEL_ON_CST = "okimat_model_on_cst"
 CONF_OKIN_CST_KEPT = "okin_cst_kept"
 _LAYOUT = "furnimove_layout"
-_ROUTE = "furnimove_handset_route"
 _OKIMAT_CST = "okimat_cst_route"
 
 
@@ -81,12 +74,6 @@ def _issue_kind(data: dict[str, Any]) -> str | None:
         return _LAYOUT if data.get(CONF_FURNIMOVE_REMOTE) not in FURNIMOVE_PROFILES else None
     if bed_type == BED_TYPE_OKIN_RF_ECO_BT:
         return None if data.get(CONF_STAIRCASE_LAYOUT_CONFIRMED, False) else _LAYOUT
-    if (
-        bed_type == BED_TYPE_OKIN_DOT
-        and data.get(CONF_PROTOCOL_VARIANT) in OKIN_DOT_FURNIMOVE_VARIANTS
-        and not data.get(CONF_FURNIMOVE_ROUTE_KEPT, False)
-    ):
-        return _ROUTE
     if (
         bed_type == BED_TYPE_OKIN_CST
         and data.get(CONF_OKIMAT_MODEL_ON_CST)
@@ -122,9 +109,7 @@ def async_refresh_furnimove_layout_issues(hass: HomeAssistant, entry: ConfigEntr
                 continue
             name = entry.title if side is None else f"{entry.title} ({side})"
             placeholders = {"name": name}
-            if kind == _ROUTE:
-                placeholders["handset"] = str(data.get(CONF_PROTOCOL_VARIANT))
-            elif kind == _OKIMAT_CST:
+            if kind == _OKIMAT_CST:
                 placeholders["model"] = str(data[CONF_OKIMAT_MODEL_ON_CST])
             async_create_issue(
                 hass, DOMAIN, _issue_id(entry.entry_id, side),
@@ -146,17 +131,6 @@ def _choice_schema(key: str, values: list[str], translation_key: str) -> vol.Sch
             mode=selector.SelectSelectorMode.DROPDOWN,
         )
     )})
-
-
-def _furnimove_patch(handset_id: str) -> dict[str, Any]:
-    profile = get_furnimove_profile(handset_id)
-    return {
-        CONF_BED_TYPE: BED_TYPE_FURNIMOVE,
-        CONF_FURNIMOVE_REMOTE: handset_id,
-        CONF_MOTOR_COUNT: profile.motor_count,
-        CONF_HAS_MASSAGE: bool(profile.by_type("massage-function")),
-        CONF_DISABLE_ANGLE_SENSING: True,
-    }
 
 
 class FurniMoveLayoutRepairFlow(RepairsFlow):
@@ -181,10 +155,7 @@ class FurniMoveLayoutRepairFlow(RepairsFlow):
         if entry is None:
             return self.async_abort(reason="entry_missing")
         data = _target_data(entry, self._side)
-        kind = _issue_kind(data)
-        if kind == _ROUTE:
-            return await self._route_step(entry, data, user_input)
-        if kind == _OKIMAT_CST:
+        if _issue_kind(data) == _OKIMAT_CST:
             return await self._okimat_cst_step(entry, data, user_input)
         is_rf_eco_bt = data.get(CONF_BED_TYPE) == BED_TYPE_OKIN_RF_ECO_BT
         if user_input is not None and "layout" in user_input:
@@ -205,21 +176,6 @@ class FurniMoveLayoutRepairFlow(RepairsFlow):
             step_id="init",
             description_placeholders={"name": entry.title},
             data_schema=_choice_schema("layout", options, _LAYOUT),
-        )
-
-    async def _route_step(
-        self, entry: ConfigEntry, data: dict[str, Any], user_input: dict[str, Any] | None
-    ) -> RepairsFlowResult:
-        """Offer the FurniMove profile to an Okin DOT entry, or keep it as is."""
-        handset = str(data.get(CONF_PROTOCOL_VARIANT))
-        if user_input is not None and user_input.get("route") == "furnimove":
-            return await self._save(_furnimove_patch(handset))
-        if user_input is not None and user_input.get("route") == "keep":
-            return await self._keep_current(entry, {CONF_FURNIMOVE_ROUTE_KEPT: True})
-        return self.async_show_form(
-            step_id="init",
-            description_placeholders={"name": entry.title, "handset": handset},
-            data_schema=_choice_schema("route", ["furnimove", "keep"], _ROUTE),
         )
 
     async def _okimat_cst_step(
@@ -275,7 +231,7 @@ class FurniMoveLayoutRepairFlow(RepairsFlow):
             if okimat and handset_id == "okimat":
                 return await self._save({CONF_BED_TYPE: BED_TYPE_OKIN_UUID})
             if isinstance(handset_id, str) and handset_id in choices:
-                return await self._save(_furnimove_patch(handset_id))
+                return await self._save(furnimove_entry_settings(handset_id))
             errors[CONF_FURNIMOVE_REMOTE] = "handset_required"
         options = [
             selector.SelectOptionDict(value=key, label=label) for key, label in choices.items()
@@ -302,7 +258,6 @@ class FurniMoveLayoutRepairFlow(RepairsFlow):
             CONF_PROTOCOL_VARIANT,
             CONF_FURNIMOVE_REMOTE,
             CONF_STAIRCASE_LAYOUT_CONFIRMED,
-            CONF_FURNIMOVE_ROUTE_KEPT,
             CONF_OKIMAT_MODEL_ON_CST,
             CONF_OKIN_CST_KEPT,
         } - patch.keys()

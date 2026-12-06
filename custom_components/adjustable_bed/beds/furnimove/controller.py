@@ -35,7 +35,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
-from .profiles import FurniMoveAction, FurniMoveProfile, get_furnimove_profile
+from .profiles import DOT_HANDSETS, FurniMoveAction, FurniMoveProfile, get_furnimove_profile
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -904,8 +904,23 @@ class FurniMoveController(BedController):
     async def preset_zero_g(self) -> None:
         await self._hold([self._require("ZeroGravity")], consumer="favorites")
 
+    @property
+    def _dot_quiet_sleep(self) -> FurniMoveAction | None:
+        """RF1058 handsets name their 0x4000 preset QuietSleep (90167) or Snore."""
+        if self.profile.handset_id not in DOT_HANDSETS or self.supports_preset_anti_snore:
+            return None
+        return self.profile.first("QuietSleep")
+
+    @property
+    def combined_standard_button_keys(self) -> frozenset[str]:
+        # A pair with a Snore handset keeps the combined Anti-snore button Okin DOT had.
+        return frozenset({"preset_anti_snore"}) if self._dot_quiet_sleep else frozenset()
+
     async def preset_anti_snore(self) -> None:
-        await self._hold([self._require("Snore")], consumer="favorites")
+        row = self.profile.first("Snore") or self._dot_quiet_sleep
+        if row is None:
+            raise ValueError("The selected handset has no Snore action")
+        await self._hold([row], consumer="favorites")
 
     async def preset_tv(self) -> None:
         await self._hold([self._require("TV")], consumer="favorites")
@@ -1040,6 +1055,11 @@ class FurniMoveController(BedController):
     @property
     def supports_light_state_feedback(self) -> bool:
         return self.supports_lights
+
+    @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        # Okin DOT entries had the handset's UBL toggle button; it stays for them.
+        return self.supports_lights and self.profile.handset_id in DOT_HANDSETS
 
     async def lights_toggle(self) -> None:
         await self._hold([self._require("UBL")])

@@ -19725,23 +19725,6 @@
         }
       }
     },
-    "furnimove_handset_route": {
-      "title": "Use the FurniMove profile for {name}",
-      "fix_flow": {
-        "step": {
-          "init": {
-            "title": "Switch {name} to FurniMove",
-            "description": "**{name}** uses the DOT remote controls with handset {handset}. The FurniMove profile for that handset matches the app exactly, including each control and the light state the receiver reports. If the bed already works as expected, keep the current setup. Your existing device and matching entity IDs will be preserved.",
-            "data": {
-              "route": "Controls"
-            }
-          }
-        },
-        "abort": {
-          "entry_missing": "The entry or paired side no longer exists. Open its current configuration."
-        }
-      }
-    },
     "okimat_cst_route": {
       "title": "Check the controls for {name}",
       "fix_flow": {
@@ -20128,12 +20111,6 @@
         "keep": "Keep the current setup"
       }
     },
-    "furnimove_handset_route": {
-      "options": {
-        "furnimove": "Switch to the FurniMove profile",
-        "keep": "Keep the current setup"
-      }
-    },
     "okimat_cst_route": {
       "options": {
         "okimat": "Switch to Okimat",
@@ -20191,7 +20168,6 @@
         "dunlopillo_offline": "Dunlopillo app (offline controls)",
         "okin_remote_bts": "OKIN smart remote 2.1 app (DewertOkin)",
         "okin_uuid": "No app: Okimat or OKIN handset code (requires pairing)",
-        "okin_dot": "No app: DOT remote (RF34 or RF6707)",
         "okin_rf_eco_bt": "No app: single-actuator staircase, RF ECO BT (requires pairing)",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"

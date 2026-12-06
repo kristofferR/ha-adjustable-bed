@@ -997,7 +997,16 @@ def _combined_button_entities_for(
             # The combined stop is the dedicated PairedBedStopButton (same
             # {pair_id}_stop_both unique_id); don't also build a generic one.
             continue
-        if not all(_child_should_add_button(description, child) for child in eligible):
+        added = [_child_should_add_button(description, child) for child in eligible]
+        # A side without the button joins when it sends the same command through
+        # its own control, as long as another side has the button.
+        if not all(added) and not (
+            any(added)
+            and all(
+                own or _child_combines(description, child)
+                for own, child in zip(added, eligible, strict=True)
+            )
+        ):
             continue
         entities.append(PairedBedCombinedButton(coordinator, description))
 
@@ -1092,6 +1101,18 @@ def _child_should_add_button(
         controller = child.capability_controller
         return _should_add_button(
             description, controller, _massage_entities_enabled(child, controller)
+        )
+
+
+def _child_combines(
+    description: AdjustableBedButtonEntityDescription, child: EntityRuntime
+) -> bool:
+    """Return whether a side presses this standard button only as part of the pair's."""
+    with controller_side_scope(child):
+        controller = child.capability_controller
+        return (
+            controller is not None
+            and description.key in controller.combined_standard_button_keys
         )
 
 

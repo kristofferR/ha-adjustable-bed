@@ -27,7 +27,6 @@ from custom_components.adjustable_bed.bed_traits import (
 )
 from custom_components.adjustable_bed.config_flow import (
     _APP_SETUP_STEPS,
-    _SETUP_ROUTE_EXCLUSIONS,
     AdjustableBedConfigFlow,
     _bed_type_selector,
     _motor_count_options,
@@ -559,7 +558,6 @@ _QUIET_BED_TYPES = (
     const.BED_TYPE_KEESON,
     const.BED_TYPE_LIMOSS_REMOTE,
     const.BED_TYPE_OCTO,
-    const.BED_TYPE_OKIN_DOT,
     const.BED_TYPE_OKIN_FFE,
     const.BED_TYPE_OKIN_RF_ECO_BT,
     const.BED_TYPE_REVERIE,
@@ -582,7 +580,6 @@ def _quiet_routes() -> list[tuple[str, str]]:
         for bed_type in _QUIET_BED_TYPES
         for variant in _routes_of(bed_type)
         if not bed_type_has_position_feedback(bed_type, variant)
-        and variant not in _SETUP_ROUTE_EXCLUSIONS.get(bed_type, ())
         and is_valid_variant_for_bed_type(bed_type, variant)
         # Nerum's question always saves an explicit P1/P2/P3 choice.
         and (bed_type, variant) != (const.BED_TYPE_NERUM, const.VARIANT_AUTO)

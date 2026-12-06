@@ -85,7 +85,7 @@ async def test_ore_alias_becomes_sino(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert entry.data[CONF_PROTOCOL_VARIANT] == KEESON_VARIANT_SINO
     assert entry.data[CONF_PROFILE_ID] == "keeson:sino"
 
@@ -142,7 +142,7 @@ async def test_other_entries_keep_their_settings(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     migrated = dict(entry.data)
     assert migrated.pop(CONF_PROFILE_ID) == BED_TYPE_LINAK
     assert migrated.pop(CONF_PROFILE_MIGRATION)["fields"] == {
@@ -283,7 +283,7 @@ async def test_a_4x_pair_drops_obsolete_keys_on_its_way_to_5_2(hass: HomeAssista
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert "pair_schema_version" not in entry.data
     assert dict(entry.options) == {"later_key": 3}
     migrated_left, migrated_right = entry.data[CONF_PAIR_CHILDREN]
@@ -321,7 +321,7 @@ async def test_a_5_1_entry_without_obsolete_keys_only_moves_to_the_current_schem
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert dict(entry.data) == data
     assert dict(entry.options) == {"later_key": 2}
 
@@ -385,7 +385,7 @@ async def test_schema_5_3_turns_massage_off_without_a_massage_page(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert entry.data[CONF_HAS_MASSAGE] is False
     assert entry.data[CONF_PROFILE_MIGRATION] == {
         "from_version": 5,
@@ -409,7 +409,7 @@ async def test_schema_5_3_leaves_a_layout_with_massage_alone(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert dict(entry.data) == data
 
 
@@ -518,7 +518,7 @@ async def test_a_4x_entry_turns_massage_off_on_its_way_to_5_3(hass: HomeAssistan
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert entry.data[CONF_HAS_MASSAGE] is False
     record = entry.data[CONF_PROFILE_MIGRATION]
     assert (record["from_version"], record["from_minor_version"]) == (4, 1)
@@ -626,7 +626,7 @@ async def test_schema_5_5_stores_an_octo_layout_as_its_override(
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert entry.data[CONF_OCTO_MOTOR_COUNT_OVERRIDE] == expected
     assert entry.data[CONF_PROFILE_MIGRATION]["octo_motor_count_override"] == ["data"]
 
@@ -874,7 +874,7 @@ async def test_a_5_5_entry_moves_to_5_6(hass: HomeAssistant) -> None:
 
     await async_migrate_entry(hass, entry)
 
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert entry.data[CONF_CONNECTION_MODE] == CONNECTION_MODE_RELEASE
     assert "connection_profile" not in entry.data
     assert entry.data[CONF_PROFILE_MIGRATION]["settings_5_6"]["data"] == [
@@ -1237,7 +1237,7 @@ async def test_a_5_6_okin_cb24_bed_loads_as_smartbed_with_its_entity_ids(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert entry.data[CONF_BED_TYPE] == "smartbed"
     runtime = loaded_runtime(hass, entry.entry_id)
     assert runtime is not None and type(runtime.controller) is SmartBedController
@@ -1687,7 +1687,7 @@ async def test_a_5_8_sbi_one_address_pair_loads_as_the_qplus_app_and_keeps_its_s
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     # The bed stored no selection, which is Both on either route; its sides keep theirs.
     assert [entry.data[CONF_PROFILE_ID], *(c[CONF_PROFILE_ID] for c in entry.data[CONF_PAIR_CHILDREN])] == [
         "qplus_app",
@@ -2009,7 +2009,7 @@ async def test_a_5_9_serta_bed_loads_as_the_serta_mp_remote_app(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert entry.data[CONF_PROFILE_ID] == "serta_mp_remote"
     assert type(loaded_runtime(hass, entry.entry_id).controller) is SertaMPRemoteController
     for key, row in kept.items():
@@ -2207,7 +2207,7 @@ async def test_a_5_10_leggett_mlrm_bed_loads_as_the_mlrm_bed_type(
     await hass.async_block_till_done()
 
     assert entry.state is ConfigEntryState.LOADED
-    assert (entry.version, entry.minor_version) == (5, 12)
+    assert (entry.version, entry.minor_version) == (5, 13)
     assert entry.data[CONF_PROFILE_ID] == "leggett_wilinke"
     runtime = loaded_runtime(hass, entry.entry_id)
     assert type(runtime.controller) is LeggettWilinkeController
@@ -2216,3 +2216,321 @@ async def test_a_5_10_leggett_mlrm_bed_loads_as_the_mlrm_bed_type(
     for key, row in kept.items():
         assert registry.async_get(row.entity_id).unique_id == f"{address}_{key}"
         assert hass.states.get(row.entity_id) is not None
+
+
+_OKIN_DOT = "okin_dot"
+# The controls each Okin DOT handset had (Massage on for RF1058), by key.
+_OKIN_DOT_CONTROLS = {
+    "97450": ("back", "legs", "preset_memory_1", "preset_memory_2", "program_memory_2"),
+    "97544": ("back", "legs", "preset_memory_1", "program_memory_1"),
+    "98035": ("head", "back"),
+    "90167": (
+        "head", "feet", "preset_anti_snore", "preset_zero_g", "preset_memory_4",
+        "program_memory_4", "massage_all_off", "massage_head_up", "massage_mode_step",
+    ),
+    "91983": ("head", "feet", "preset_anti_snore", "preset_memory_3", "massage_foot_down"),
+    "93558": ("head", "feet", "preset_anti_snore", "program_memory_3", "massage_head_down"),
+}
+_OKIN_DOT_SHARED = ("preset_flat", "stop", "toggle_light", "under_bed_lights_assumed")
+_RF1058 = frozenset({"90167", "91983", "93558"})
+
+
+@pytest.mark.parametrize(
+    ("stored", "handset", "massage"),
+    [
+        *((code, code, code in _RF1058) for code in _OKIN_DOT_CONTROLS),
+        # The route ran 97450 for Automatic and for any other saved code.
+        ("auto", "97450", False),
+        ("82417", "97450", False),
+        (None, "97450", False),
+    ],
+)
+def test_schema_5_13_saves_an_okin_dot_bed_as_furnimove(
+    stored: str | None, handset: str, massage: bool
+) -> None:
+    from custom_components.adjustable_bed import migrate_v5_13_entry
+
+    base = {CONF_ADDRESS: "AA:BB:CC:DD:EE:90", CONF_NAME: "Bed", CONF_MOTOR_COUNT: 1}
+    variant = {} if stored is None else {CONF_PROTOCOL_VARIANT: stored}
+    data, options = migrate_v5_13_entry(
+        # A repair that kept the route, and an Okimat bond, move with it.
+        {**base, CONF_BED_TYPE: _OKIN_DOT, **variant, "furnimove_route_kept": True,
+         "ble_bond_established": True, CONF_HAS_MASSAGE: True},
+        {CONF_PREFERRED_ADAPTER: "hci1"},
+        from_version=5,
+        from_minor_version=12,
+    )
+
+    assert data.pop(CONF_PROFILE_MIGRATION)["okin_dot"] == ["data"]
+    assert data == {
+        **base,
+        CONF_BED_TYPE: BED_TYPE_FURNIMOVE,
+        CONF_FURNIMOVE_REMOTE: handset,
+        CONF_MOTOR_COUNT: 2,
+        CONF_HAS_MASSAGE: massage,
+        CONF_DISABLE_ANGLE_SENSING: True,
+    }
+    assert options == {CONF_PREFERRED_ADAPTER: "hci1"}
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        {CONF_BED_TYPE: "okin_uuid", CONF_PROTOCOL_VARIANT: "82417"},
+        {CONF_BED_TYPE: BED_TYPE_FURNIMOVE, CONF_FURNIMOVE_REMOTE: "90167"},
+    ],
+)
+def test_schema_5_13_leaves_every_other_route(other: dict) -> None:
+    from custom_components.adjustable_bed import migrate_v5_13_entry
+
+    # A standalone bed never read its options, so they do not pick its route.
+    options = {CONF_BED_TYPE: _OKIN_DOT}
+    assert migrate_v5_13_entry(other, options, from_version=5, from_minor_version=12) == (
+        other,
+        options,
+    )
+
+
+def test_schema_5_13_moves_only_the_okin_dot_side_of_a_pair() -> None:
+    from custom_components.adjustable_bed import migrate_v5_13_entry
+
+    left, right = "AA:BB:CC:DD:EE:91", "AA:BB:CC:DD:EE:92"
+    data, options = migrate_v5_13_entry(
+        {
+            # The pair's shared layer named the route; the right side is an Okimat bed.
+            CONF_BED_TYPE: _OKIN_DOT,
+            CONF_PROTOCOL_VARIANT: "98035",
+            CONF_PAIR_ID: "pair_dot",
+            CONF_PAIR_CHILDREN: [
+                {
+                    CONF_SIDE: "left",
+                    CONF_ADDRESS: left,
+                    KEY_ORIGIN_DATA: {
+                        CONF_ADDRESS: left, CONF_BED_TYPE: _OKIN_DOT, CONF_PROTOCOL_VARIANT: "90167",
+                    },
+                    KEY_ORIGIN_OPTIONS: {CONF_BED_TYPE: _OKIN_DOT, CONF_PREFERRED_ADAPTER: "hci1"},
+                },
+                # Its own code was masked by the pair's options.
+                {
+                    CONF_SIDE: "right",
+                    CONF_ADDRESS: right,
+                    CONF_BED_TYPE: "okin_uuid",
+                    CONF_PROTOCOL_VARIANT: "82417",
+                },
+            ],
+        },
+        # The pair's options override both sides.
+        {CONF_PROTOCOL_VARIANT: "97544", CONF_MOTOR_COUNT: 2},
+        from_version=5,
+        from_minor_version=12,
+    )
+
+    assert data[CONF_PROFILE_MIGRATION]["okin_dot"] == [
+        "data",
+        "data.left",
+        f"data.left.{KEY_ORIGIN_DATA}",
+    ]
+    # The options no longer decide a route, so the moved side cannot fall back.
+    assert options == {CONF_MOTOR_COUNT: 2}
+    views = [effective_child_data(data, side, options) for side in ("left", "right")]
+    # The moved side runs the handset its options chose.
+    assert (views[0][CONF_BED_TYPE], views[0][CONF_FURNIMOVE_REMOTE]) == (
+        BED_TYPE_FURNIMOVE,
+        "97544",
+    )
+    assert views[0][CONF_PROTOCOL_VARIANT] == "auto"
+    # The Okimat side keeps the remote code it ran with.
+    assert (views[1][CONF_BED_TYPE], views[1][CONF_PROTOCOL_VARIANT]) == ("okin_uuid", "97544")
+    origin = data[CONF_PAIR_CHILDREN][0]
+    assert origin[KEY_ORIGIN_DATA][CONF_FURNIMOVE_REMOTE] == "90167"
+    assert CONF_PROTOCOL_VARIANT not in origin[KEY_ORIGIN_DATA]
+    assert origin[KEY_ORIGIN_OPTIONS] == {
+        CONF_BED_TYPE: BED_TYPE_FURNIMOVE,
+        CONF_PREFERRED_ADAPTER: "hci1",
+    }
+
+
+async def test_schema_5_13_keeps_the_controls_furnimove_has_under_another_key(
+    hass: HomeAssistant,
+) -> None:
+    """The light and 90167's QuietSleep key keep their entity IDs, on each moved side."""
+    from homeassistant.helpers import entity_registry as er
+
+    left, right = "AA:BB:CC:DD:EE:93", "AA:BB:CC:DD:EE:94"
+    entry = _entry(
+        hass,
+        {
+            CONF_PAIR_ID: "pair_dot",
+            CONF_PAIR_CHILDREN: [
+                {CONF_SIDE: "left", CONF_ADDRESS: left, CONF_BED_TYPE: _OKIN_DOT,
+                 CONF_PROTOCOL_VARIANT: "90167"},
+                {CONF_SIDE: "right", CONF_ADDRESS: right, CONF_BED_TYPE: _OKIN_DOT,
+                 CONF_PROTOCOL_VARIANT: "91983"},
+            ],
+        },
+        version=5,
+        minor_version=12,
+    )
+    registry = er.async_get(hass)
+
+    def row(domain: str, unique_id: str):
+        return registry.async_get_or_create(domain, DOMAIN, unique_id, config_entry=entry)
+
+    renamed = {
+        new: row(domain, old)
+        for domain, old, new in (
+            ("light", f"{left}_under_bed_lights_assumed", f"{left}_under_bed_lights"),
+            ("light", f"{right}_under_bed_lights_assumed", f"{right}_under_bed_lights"),
+            ("button", f"{left}_preset_anti_snore", f"{left}_furnimove_action_17"),
+        )
+    }
+    # 91983's anti-snore key is FurniMove's Snore, the same button; the pair keeps its
+    # own, which presses QuietSleep on the left and Snore on the right.
+    kept = [
+        row("button", f"{right}_preset_anti_snore"),
+        row("button", f"{left}_toggle_light"),
+        row("button", "pair_dot_preset_anti_snore_both"),
+    ]
+
+    await async_migrate_entry(hass, entry)
+
+    for unique_id, old in renamed.items():
+        assert registry.async_get(old.entity_id).unique_id == unique_id
+    for old in kept:
+        assert registry.async_get(old.entity_id).unique_id == old.unique_id
+
+
+async def test_schema_5_13_keeps_a_pairs_own_quiet_sleep_button(hass: HomeAssistant) -> None:
+    """Two 90167 sides: the pair's anti-snore button becomes its QuietSleep button."""
+    from homeassistant.helpers import entity_registry as er
+
+    sides = [
+        {CONF_SIDE: side, CONF_ADDRESS: address, CONF_BED_TYPE: _OKIN_DOT,
+         CONF_PROTOCOL_VARIANT: "90167"}
+        for side, address in (("left", "AA:BB:CC:DD:EE:95"), ("right", "AA:BB:CC:DD:EE:96"))
+    ]
+    entry = _entry(
+        hass,
+        {CONF_PAIR_ID: "pair_dot", CONF_PAIR_CHILDREN: sides},
+        version=5,
+        minor_version=12,
+    )
+    registry = er.async_get(hass)
+    row = registry.async_get_or_create(
+        "button", DOMAIN, "pair_dot_preset_anti_snore_both", config_entry=entry
+    )
+
+    await async_migrate_entry(hass, entry)
+
+    assert registry.async_get(row.entity_id).unique_id == "pair_dot_furnimove_action_17_both"
+
+
+async def test_schema_5_13_renames_only_the_migrating_entrys_rows(hass: HomeAssistant) -> None:
+    """A standalone entry a pair will absorb keeps its own rows until it moves itself."""
+    from homeassistant.helpers import entity_registry as er
+
+    address = "AA:BB:CC:DD:EE:97"
+    standalone = _entry(hass, {CONF_ADDRESS: address, CONF_BED_TYPE: _OKIN_DOT}, version=5,
+                        minor_version=13)
+    pair = _entry(
+        hass,
+        {
+            CONF_PAIR_ID: "pair_dot",
+            CONF_PAIR_CHILDREN: [
+                {CONF_SIDE: "left", CONF_ADDRESS: address, CONF_BED_TYPE: _OKIN_DOT},
+                {CONF_SIDE: "right", CONF_ADDRESS: "AA:BB:CC:DD:EE:98", CONF_BED_TYPE: _OKIN_DOT},
+            ],
+        },
+        version=5,
+        minor_version=12,
+    )
+    registry = er.async_get(hass)
+    row = registry.async_get_or_create(
+        "light", DOMAIN, f"{address}_under_bed_lights_assumed", config_entry=standalone
+    )
+
+    await async_migrate_entry(hass, pair)
+
+    assert registry.async_get(row.entity_id).unique_id == f"{address}_under_bed_lights_assumed"
+
+
+@pytest.mark.parametrize("stored", [*_OKIN_DOT_CONTROLS, "auto"])
+async def test_a_5_12_okin_dot_bed_loads_as_furnimove(
+    hass: HomeAssistant,
+    stored: str,
+    mock_bleak_client,
+    mock_coordinator_connected,
+    enable_custom_integrations,
+) -> None:
+    """Every control the bed had keeps its entity, as the same FurniMove control."""
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.beds.furnimove.controller import (
+        DOT_FEEDBACK,
+        DOT_WRITE,
+        FurniMoveController,
+    )
+    from custom_components.adjustable_bed.runtime_data import loaded_runtime
+
+    class Gatt:
+        def __init__(self, **fields) -> None:
+            self.__dict__.update(fields)
+
+    write = Gatt(uuid=DOT_WRITE, properties=("write-without-response", "write"), handle=1,
+                 descriptors=[])
+    notify = Gatt(uuid=DOT_FEEDBACK, properties=("notify",), handle=2, descriptors=[])
+    mock_bleak_client.services = [
+        Gatt(uuid="6e400001-b5a3-f393-e0a9-e50e24dcca9e", characteristics=[write, notify])
+    ]
+
+    handset = "97450" if stored == "auto" else stored
+    address = "AA:BB:CC:DD:EE:FF"
+    entry = _entry(
+        hass,
+        {
+            CONF_ADDRESS: address,
+            CONF_NAME: "Bed",
+            CONF_BED_TYPE: _OKIN_DOT,
+            CONF_PROTOCOL_VARIANT: stored,
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+        },
+        version=5,
+        minor_version=12,
+    )
+    hass.config_entries.async_update_entry(entry, unique_id=address)
+    registry = er.async_get(hass)
+    renamed = {"under_bed_lights_assumed": "under_bed_lights"}
+    if handset == "90167":
+        renamed["preset_anti_snore"] = "furnimove_action_17"
+    def domain(key: str) -> str:
+        if key.startswith("under_bed"):
+            return "light"
+        return "cover" if key in ("head", "back", "legs", "feet") else "button"
+
+    rows = {
+        key: registry.async_get_or_create(
+            domain(key),
+            DOMAIN,
+            f"{address}_{key}",
+            config_entry=entry,
+        )
+        for key in (*_OKIN_DOT_CONTROLS[handset], *_OKIN_DOT_SHARED)
+    }
+
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert entry.state is ConfigEntryState.LOADED
+    assert (entry.version, entry.minor_version) == (5, 13)
+    assert entry.data[CONF_PROFILE_ID] == "furnimove"
+    assert entry.data[CONF_FURNIMOVE_REMOTE] == handset
+    controller = loaded_runtime(hass, entry.entry_id).controller
+    assert type(controller) is FurniMoveController
+    assert controller.profile.handset_id == handset
+    for key, row in rows.items():
+        moved = registry.async_get(row.entity_id)
+        assert moved is not None, key
+        assert moved.unique_id == f"{address}_{renamed.get(key, key)}"
+        assert hass.states.get(row.entity_id) is not None, key

@@ -26,7 +26,6 @@ TRACED_SCENARIOS = [
     "beyosa:g3",
     "okin_uuid",
     "okin_nordic",
-    "okin_dot",
     "reverie",
     "reverie_nightstand",
     "rondure",

@@ -46,7 +46,6 @@ from ...const import (
     OKIMAT_SERVICE_UUID,
     OKIMAT_VARIANTS,
     OKIMAT_WRITE_CHAR_UUID,
-    OKIN_DOT_VARIANTS,
     OKIN_FOOT_MAX_ANGLE,
     OKIN_FOOT_MAX_RAW,
     OKIN_HEAD_MAX_ANGLE,
@@ -109,11 +108,6 @@ class OkinUuidRemoteConfig:
     child_lock: int | None = None  # Toggle handset child lock
     zero_gravity: int | None = None  # Zero-gravity preset (rare)
     quiet_sleep: int | None = None  # Quiet-sleep preset (rare)
-    anti_snore: int | None = None  # Anti-snore preset (DOT RF1058 codes)
-    # True for "DOT PROTOCOL" handsets (RF1058/RF34/RF6707): same keycode
-    # space, but the box takes CB24-style 7-byte frames over Nordic UART.
-    # Driven by OkinDotController (okin_dot.py), not this controller.
-    dot: bool = False
     # Massage sub-commands keyed by function name (authoritative backend values).
     # Recognised keys: head_up, head_down, foot_up, foot_down, stop, wave, all,
     # mode1, mode2, mode3, head_toggle, foot_toggle.
@@ -167,19 +161,18 @@ _FURNIMOVE_MASSAGE: Final = {
 }
 
 
-def _furnimove_remote(profile: FurniMoveProfile, *, dot: bool) -> OkinUuidRemoteConfig:
+def _furnimove_remote(profile: FurniMoveProfile) -> OkinUuidRemoteConfig:
     """Project a pinned FurniMove handset table onto this controller's fields.
 
     The first row of each name wins, as in the app. MemoSave keeps its hold
     timing; UBL stays a single press. Rows this controller has no consumer for
-    (Reset, the standby release, mode switches) are skipped. Only DOT handsets
-    map Snore, matching the table v4.0.2 shipped.
+    (Reset, the standby release, mode switches, Snore) are skipped, matching
+    the table v4.0.2 shipped.
     """
     description = (profile.description or "").strip().strip('"').strip()
     model = re.match(r"[A-Za-z0-9/\-]+", description) if description else None
     fields: dict[str, Any] = {
         "name": model.group(0) if model else (description[:20] or "Okin RF"),
-        "dot": dot,
     }
     massage: dict[str, int] = {}
     for row in profile.actions:
@@ -196,8 +189,6 @@ def _furnimove_remote(profile: FurniMoveProfile, *, dot: bool) -> OkinUuidRemote
                 )
             else:
                 fields.setdefault("memory_save", keycode)
-        elif row.action == "Snore" and dot:
-            fields.setdefault("anti_snore", keycode)
         elif field := _FURNIMOVE_FIELDS.get(row.action):
             fields.setdefault(field, keycode)
         elif key := _FURNIMOVE_MASSAGE.get(row.action):
@@ -208,20 +199,18 @@ def _furnimove_remote(profile: FurniMoveProfile, *, dot: bool) -> OkinUuidRemote
 # Handsets in the pinned FurniMove production catalog take their keycodes only
 # from it; the generated table holds the remaining codes. New setups keep the
 # standard handsets on this route, which adds the BLE bond and FFE4 position
-# feedback the FurniMove app profile lacks. The DOT handsets move to FurniMove,
+# feedback the FurniMove app profile lacks. The DOT handsets run on FurniMove,
 # whose per-consumer framing is the app's exact behavior.
 _STANDARD_CODES: Final = OKIMAT_VARIANTS.keys() - {VARIANT_AUTO}
-_DOT_CODES: Final = OKIN_DOT_VARIANTS.keys() - {VARIANT_AUTO}
 FURNIMOVE_STANDARD_HANDSETS: Final = FURNIMOVE_PRODUCTION_IDS & _STANDARD_CODES
-FURNIMOVE_DOT_HANDSETS: Final = FURNIMOVE_PRODUCTION_IDS & _DOT_CODES
 
 OKIN_UUID_REMOTES: dict[str, OkinUuidRemoteConfig] = {
     code: (
-        _furnimove_remote(get_furnimove_profile(code), dot=code in FURNIMOVE_DOT_HANDSETS)
+        _furnimove_remote(get_furnimove_profile(code))
         if code in FURNIMOVE_PRODUCTION_IDS
         else _remote_config(OKIN_UUID_REMOTE_DATA[code])
     )
-    for code in sorted(_STANDARD_CODES | _DOT_CODES, key=int)
+    for code in sorted(_STANDARD_CODES, key=int)
 }
 
 # Default remote for auto-detect (most common/basic)
@@ -636,8 +625,7 @@ class OkinUuidController(ProfileExecution[OkinNFrameProfile], OkinNFrameControll
         keycode = command.get(memory_num)
         if keycode is None:
             raise self.not_supported(f"memory preset {memory_num}")
-        profile = self._route_profile
-        await self._press(keycode, profile.memory_recall or profile.recall, f"memory preset {memory_num}")
+        await self._press(keycode, self._route_profile.recall, f"memory preset {memory_num}")
 
     async def program_memory(self, memory_num: int) -> None:
         """Program the current position.
@@ -801,34 +789,23 @@ class OkinUuidController(ProfileExecution[OkinNFrameProfile], OkinNFrameControll
         await self._press(self._remote.zero_gravity, self._route_profile.recall, "the Zero G preset")
 
     @property
-    def _anti_snore_keycode(self) -> int | None:
-        """Anti-snore preset keycode, falling back to quiet-sleep.
-
-        RF1058 handsets carry the same 0x4000 preset slot as either "Snore"
-        (91983/93558) or "QuietSleep" (90167); both are a sleep-position
-        preset, so a quiet-sleep-only remote drives the anti-snore button.
-        """
-        if self._remote.anti_snore is not None:
-            return self._remote.anti_snore
-        return self._remote.quiet_sleep
-
-    @property
     def supports_preset_anti_snore(self) -> bool:
-        """Return True if the remote exposes an anti-snore/quiet-sleep preset."""
-        return self._anti_snore_keycode is not None
+        """A quiet-sleep key, a sleep-position preset, drives the anti-snore button."""
+        return self._remote.quiet_sleep is not None
 
     async def preset_anti_snore(self) -> None:
-        await self._press(self._anti_snore_keycode, self._route_profile.recall, "the Anti-snore preset")
+        await self._press(self._remote.quiet_sleep, self._route_profile.recall, "the Anti-snore preset")
 
 
 async def build_controller(ctx: BuildContext) -> BedController:
     """Build the Okin UUID controller, or the receiver the live link turns out to be."""
     controller = await _build_controller(ctx)
-    controller.restore_capabilities(ctx.stored_capabilities(ctx.bed_type))
+    if isinstance(controller, OkinUuidController):
+        controller.restore_capabilities(ctx.stored_capabilities(ctx.bed_type))
     return controller
 
 
-async def _build_controller(ctx: BuildContext) -> OkinUuidController:
+async def _build_controller(ctx: BuildContext) -> BedController:
     variant = ctx.variant or "auto"
     await ctx.preload("dewertokin_rf_gateway")
     from ..dewertokin_rf_gateway import DewertOkinUuidRfGatewayController, is_rf_gateway
@@ -844,20 +821,23 @@ async def _build_controller(ctx: BuildContext) -> OkinUuidController:
 
     # FurniMove flags a DOT box by its Nordic UART write characteristic. A DOT
     # box has no Okin 62741523 service, so require both signals to avoid
-    # demoting a standard Okimat box that also exposes Nordic UART.
+    # demoting a standard Okimat box that also exposes Nordic UART. The
+    # connection saves the entry as FurniMove; this covers the same link.
     if ctx.has_characteristic(
         NORDIC_UART_SERVICE_UUID, NORDIC_UART_WRITE_CHAR_UUID
     ) and not ctx.has_characteristic(OKIMAT_SERVICE_UUID, OKIMAT_WRITE_CHAR_UUID):
-        await ctx.preload("okin_dot")
-        from ..okin_dot import OkinDotController
+        await ctx.preload("furnimove.controller")
+        from ..furnimove.controller import FurniMoveController
+        from ..furnimove.profiles import dot_handset
 
+        handset = dot_handset(variant)
         _LOGGER.info(
             "Auto-detected DewertOkin DOT PROTOCOL box for %s "
-            "(Nordic UART, no Okin 62741523 service); using variant %s",
+            "(Nordic UART, no Okin 62741523 service); using FurniMove handset %s",
             ctx.coordinator.address,
-            variant,
+            handset,
         )
-        return OkinDotController(ctx.coordinator, variant=variant)
+        return FurniMoveController(ctx.coordinator, handset_id=handset)
 
     _LOGGER.debug("Using Okin UUID variant: %s", variant)
     return OkinUuidController(ctx.coordinator, variant=variant)

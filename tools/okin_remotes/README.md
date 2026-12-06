@@ -1,8 +1,8 @@
 # Okin UUID remote-code table regeneration
 
 This directory regenerates `custom_components/adjustable_bed/beds/okin_uuid/remotes.py`
-(the per-remote-code keycode table) and the `OKIMAT_VARIANTS` /
-`OKIN_DOT_VARIANTS` dropdowns in `const.py`.
+(the per-remote-code keycode table) and the `OKIMAT_VARIANTS` dropdown in
+`const.py`.
 
 ## Source of truth
 
@@ -47,7 +47,7 @@ The captured data is committed as `master.json` so the table can be regenerated
 ```bash
 cd tools/okin_remotes
 uv run --no-sync python gen_module.py  # -> remotes.py (copy into beds/okin_uuid/)
-    # + gen_okimat_variants.py (OKIMAT_VARIANTS and OKIN_DOT_VARIANTS bodies for const.py)
+    # + gen_okimat_variants.py (OKIMAT_VARIANTS body for const.py)
 ```
 
 To refresh `master.json` from the network (rarely needed), provide a text file
@@ -82,7 +82,7 @@ verified new IDs to your input file before fetching.
   RF34 / RF6707 codes (90167, 91983, 93558, 97450, 97544, 98035). They reuse
   the handset backend but their boxes speak CB24-style 7-byte frames over
   Nordic UART with a positionally re-numbered motor layout and
-  Flat=0x08000000. They are emitted with `protocol: "dot"` (driving the
-  `okin_dot` bed type and `OKIN_DOT_VARIANTS`) and are kept out of the
-  csv-inherit pool so standard codes never inherit DOT keycodes. See
-  `docs/beds/okin-nframe.md#okin-dot`.
+  Flat=0x08000000. They are emitted with `protocol: "dot"`, kept out of the
+  csv-inherit pool so standard codes never inherit DOT keycodes, and left out
+  of `remotes.py` and `OKIMAT_VARIANTS`: their receivers run on the FurniMove
+  app profile. See `docs/beds/furnimove.md`.

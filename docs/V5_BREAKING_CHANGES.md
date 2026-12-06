@@ -246,6 +246,29 @@ Serta MP Remote app bed.
 
 See the [Serta MP Remote guide](beds/keeson.md#beds-set-up-as-serta-motion-perfect).
 
+### Okin DOT beds
+
+A bed set up as **Okin DOT** (the RF1058, RF34 and RF6707 remotes) becomes a
+**FurniMove / OKIN Smart Remote app** bed on the handset of its remote code, so
+one bed type covers these receivers. An entry on Automatic or another code gets
+97450, the handset Okin DOT used for it; one that kept Okin DOT in its repair
+moves too. The keys are the same.
+
+- Covers, **Flat**, the presets, memories, massage buttons, **Toggle light** and
+  **Stop all** keep their entity IDs. The estimated under-bed light keeps its
+  entity ID and now shows the state the receiver reports.
+- On handset 90167, **Anti-snore** becomes the **QuietSleep** button with the
+  same key and entity ID. A pair keeps its own **Anti-snore** button, which
+  sends each side's QuietSleep or Snore key; on two 90167 sides it becomes the
+  pair's **QuietSleep** button, with the same entity ID.
+- A press now holds its key for the movement per tap with the app's 100 ms
+  refresh: Flat, the presets, a memory recall and the light no longer send a
+  single press or a 30-second stream.
+- New controls from the app: the receiver's model and versions, **Synchronized**
+  and **Child lock** states, and on RF1058 the massage levels and programs.
+
+See the [DOT receivers guide](beds/furnimove.md#dot-receivers).
+
 Every other saved setting, bed type and ID loads unchanged.
 
 ### Setup, Configure and Reconfigure
@@ -879,7 +902,7 @@ one section per app. Links to the old file names no longer work.
 | `beds/okin-64bit.md` | [Okin and DewertOkin: Okin 64-Bit](beds/okin-nframe.md#okin-64-bit) |
 | `beds/okin-cb35.md` | [Nectar, Mattress Firm 900 and Sealy: Sealy Posturematic (CB35)](beds/okin-5a.md#sealy-posturematic-cb35) |
 | `beds/okin-cst.md` | [Okin and DewertOkin: Okin CST](beds/okin-nframe.md#okin-cst) |
-| `beds/okin-dot.md` | [Okin and DewertOkin: Okin DOT](beds/okin-nframe.md#okin-dot) |
+| `beds/okin-dot.md` | [FurniMove: DOT receivers](beds/furnimove.md#dot-receivers) |
 | `beds/okin-rf-eco-bt.md` | [Okin and DewertOkin: RF ECO BT stair lift](beds/okin-nframe.md#rf-eco-bt-stair-lift) |
 | `beds/omazz-adjusto-iii.md` | [Keeson: Omazz Adjusto III](beds/keeson.md#omazz-adjusto-iii) |
 | `beds/ore-comfort-bed.md` | [Keeson: ORE comfort-bed profiles](beds/keeson.md#ore-comfort-bed-profiles) |

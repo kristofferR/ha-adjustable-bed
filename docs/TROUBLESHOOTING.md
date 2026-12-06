@@ -101,7 +101,7 @@ Beds set up before 4.1.0 that have not answered it yet are offered these apps:
 | Remacro (Slumberland) | The Brick, Jerome's |
 | Solace, Octo | Motion Bed, only when the bed's Bluetooth name is one the Motion Bed app accepts |
 
-FurniMove is not listed: older RF ECO BT and Okin DOT entries get their own
+FurniMove is not listed: older RF ECO BT entries get their own
 [FurniMove repair](beds/furnimove.md#repairing-existing-configurations).
 
 ### Going back to 4.x

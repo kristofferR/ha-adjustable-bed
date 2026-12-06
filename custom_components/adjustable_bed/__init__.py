@@ -1623,6 +1623,194 @@ def migrate_v5_12_entry(
     return {**data, CONF_PAIR_CHILDREN: updated_children}, dict(options)
 
 
+# The Okin DOT bed type before schema 5.13, and the key its repair saved when a
+# user kept it instead of switching to FurniMove.
+_OKIN_DOT: Final = "okin_dot"
+_FURNIMOVE_ROUTE_KEPT: Final = "furnimove_route_kept"
+# What decides a side's route and whether it reads positions. A pair's options
+# override these on every side.
+_OKIN_DOT_ROUTE_KEYS: Final = (CONF_BED_TYPE, CONF_PROTOCOL_VARIANT, CONF_DISABLE_ANGLE_SENSING)
+
+
+def _is_okin_dot(view: Mapping[str, Any]) -> bool:
+    return view.get(CONF_BED_TYPE) == _OKIN_DOT
+
+
+def _as_furnimove(own: Mapping[str, Any], remote_code: object) -> dict[str, Any]:
+    """Return a bed's own Okin DOT settings as FurniMove saves them for its handset.
+
+    The FurniMove repair drops the same keys: the remote code and the bond
+    markers of an earlier Okimat route.
+    """
+    from .beds.furnimove.profiles import dot_handset, furnimove_entry_settings
+
+    dropped = {CONF_PROTOCOL_VARIANT, _FURNIMOVE_ROUTE_KEPT, *RUNTIME_BOND_KEYS}
+    new = {key: value for key, value in own.items() if key not in dropped}
+    return {**new, **furnimove_entry_settings(dot_handset(remote_code))}
+
+
+def _okin_dot_renamed(shared: Mapping[str, Any]) -> dict[str, Any]:
+    """Return a shared layer that no longer names the Okin DOT route.
+
+    A pair's options, a two-address pair's own data and an original's options
+    hold values a bed of another type may still read, so only the route goes.
+    """
+    new = dict(shared)
+    new.pop(_FURNIMOVE_ROUTE_KEPT, None)
+    if _is_okin_dot(new):
+        new[CONF_BED_TYPE] = BED_TYPE_FURNIMOVE
+        if CONF_PROTOCOL_VARIANT in new:
+            new[CONF_PROTOCOL_VARIANT] = VARIANT_AUTO
+    return new
+
+
+def _okin_dot_sides(data: Mapping[str, Any], options: Mapping[str, Any]) -> set[str]:
+    """Return the sides of a pair that ran the Okin DOT route.
+
+    The sides of a one-address pair are one bed, which reads its own data.
+    """
+    sides = [side for side in PAIR_SIDES if get_child(data, side) is not None]
+    if data.get(CONF_PAIR_MODE) == PAIR_MODE_SINGLE_ADDRESS:
+        return set(sides) if _is_okin_dot(data) else set()
+    return {side for side in sides if _is_okin_dot(effective_child_data(data, side, options))}
+
+
+def migrate_v5_13_entry(
+    data: Mapping[str, Any],
+    options: Mapping[str, Any],
+    *,
+    from_version: int,
+    from_minor_version: int,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return entry data and options with every Okin DOT bed saved as FurniMove.
+
+    The Okin DOT bed type sent the keys of the FurniMove catalog's RF1058, RF34
+    and RF6707 handsets. A bed takes the FurniMove handset of its saved remote
+    code, or 97450, which the route ran for Automatic and any other code; a bed
+    whose repair kept the route moves too. A paired side stores its own route:
+    the pair's options no longer decide it, and a side on another route stores
+    what it ran with where a shared value changes. The original entries a pair
+    restores on unpair are written too. The migration record lists each place
+    under ``okin_dot``. Any other entry is returned unchanged.
+    """
+    from .profile_review import carry_profile_review_to_renamed_route
+
+    moved: list[str] = []
+    children = data.get(CONF_PAIR_CHILDREN)
+
+    def bed(own: Mapping[str, Any], location: str) -> dict[str, Any]:
+        """Return a bed's own data: a standalone entry, a one-address pair or an original."""
+        if not _is_okin_dot(own):
+            return dict(own)
+        moved.append(location)
+        return _as_furnimove(own, own.get(CONF_PROTOCOL_VARIANT))
+
+    # A two-address pair's own data is a layer its sides share, not a bed.
+    if isinstance(children, list) and data.get(CONF_PAIR_MODE) != PAIR_MODE_SINGLE_ADDRESS:
+        new_data = _okin_dot_renamed(data)
+        if new_data != dict(data):
+            moved.append("data")
+    else:
+        new_data = bed(data, "data")
+    new_options = dict(options)
+    if isinstance(children, list):
+        moves = _okin_dot_sides(data, options)
+        if moves:
+            # The options would decide a moved side's route again.
+            for key in _OKIN_DOT_ROUTE_KEYS:
+                new_options.pop(key, None)
+        changed = {
+            key
+            for key in _OKIN_DOT_ROUTE_KEYS
+            if new_options.get(key) != options.get(key) or new_data.get(key) != data.get(key)
+        }
+        updated: list[Any] = []
+        for child in children:
+            side = child.get(CONF_SIDE) if isinstance(child, Mapping) else None
+            if side not in PAIR_SIDES:
+                updated.append(child)
+                continue
+            child = dict(child)
+            view = effective_child_data(data, side, options)
+            if side in moves and data.get(CONF_PAIR_MODE) != PAIR_MODE_SINGLE_ADDRESS:
+                # The side's own variant masks one the shared layer may still hold.
+                child = {
+                    **_as_furnimove(child, view.get(CONF_PROTOCOL_VARIANT)),
+                    CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+                }
+                moved.append(f"data.{side}")
+            elif side not in moves:
+                for key in changed:
+                    # The side stores what it ran with where a shared value changes.
+                    if key in view:
+                        child[key] = view[key]
+            if isinstance(origin := child.get(KEY_ORIGIN_DATA), Mapping):
+                restored = bed(origin, f"data.{side}.{KEY_ORIGIN_DATA}")
+                carry_profile_review_to_renamed_route(origin, restored)
+                child[KEY_ORIGIN_DATA] = restored
+                if isinstance(origin_options := child.get(KEY_ORIGIN_OPTIONS), Mapping):
+                    child[KEY_ORIGIN_OPTIONS] = _okin_dot_renamed(origin_options)
+            updated.append(child)
+        new_data[CONF_PAIR_CHILDREN] = updated
+    if not moved:
+        return new_data, dict(options)
+    carry_profile_review_to_renamed_route(data, new_data)
+    _with_migration_record(
+        new_data,
+        from_version=from_version,
+        from_minor_version=from_minor_version,
+        okin_dot=moved,
+    )
+    return new_data, _okin_dot_renamed(new_options)
+
+
+@callback
+def _async_migrate_v5_13_entities(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Keep the entity IDs of the Okin DOT controls FurniMove has under another key.
+
+    The estimated light becomes the light that shows the receiver's state, and
+    handset 90167's anti-snore button, which sent its QuietSleep key, becomes
+    FurniMove's QuietSleep button, also the pair's own button when every side
+    has it. Only the beds this step moves are touched.
+    """
+    from .beds.furnimove.profiles import dot_handset, get_furnimove_profile
+
+    data, options = entry.data, entry.options
+    sides = [side for side in PAIR_SIDES if get_child(data, side) is not None]
+    if sides and data.get(CONF_PAIR_MODE) != PAIR_MODE_SINGLE_ADDRESS:
+        beds = [effective_child_data(data, side, options) for side in _okin_dot_sides(data, options)]
+    else:
+        beds = [data] if _is_okin_dot(data) else []
+    # (domain, old unique ID) -> new unique ID. One-address sides carry a suffix.
+    moves: dict[tuple[str, str], str] = {}
+    quiet_sleep: set[str | None] = set()
+    for bed in beds:
+        if not isinstance(address := bed.get(CONF_ADDRESS), str):
+            continue
+        address = address.upper()
+        profile = get_furnimove_profile(dot_handset(bed.get(CONF_PROTOCOL_VARIANT)))
+        row = profile.first("QuietSleep") if profile.first("Snore") is None else None
+        action = None if row is None else f"furnimove_action_{profile.actions.index(row)}"
+        quiet_sleep.add(action)
+        for suffix in ("", *(f"_{side}" for side in PAIR_SIDES)):
+            moves["light", f"{address}_under_bed_lights_assumed{suffix}"] = (
+                f"{address}_under_bed_lights{suffix}"
+            )
+            if action is not None:
+                moves["button", f"{address}_preset_anti_snore{suffix}"] = (
+                    f"{address}_{action}{suffix}"
+                )
+    pair_id = data.get(CONF_PAIR_ID)
+    if pair_id and len(beds) == len(sides) > 1 and len(quiet_sleep) == 1:
+        if (action := next(iter(quiet_sleep))) is not None:
+            moves["button", f"{pair_id}_preset_anti_snore_both"] = f"{pair_id}_{action}_both"
+    registry = er.async_get(hass)
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        new = moves.get((entity.domain, entity.unique_id))
+        if new is not None and _free_unique_id(registry, entry, entity.domain, new):
+            registry.async_update_entity(entity.entity_id, new_unique_id=new)
+
+
 def _massage_button_unique_ids(data: Mapping[str, Any], turned_off: list[str]) -> set[str]:
     """Return the unique ids of the massage buttons Massage on gave these runtimes."""
     from .button import BUTTON_DESCRIPTIONS
@@ -1941,6 +2129,24 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
         hass.config_entries.async_update_entry(
             entry, data=data, options=options, minor_version=12
         )
+
+    if entry.version == 5 and entry.minor_version < 13:
+        # v5.12 -> v5.13: an Okin DOT bed becomes a FurniMove bed on its
+        # handset, which sends the same keys. Controls FurniMove has under
+        # another key keep their entity IDs.
+        data, options = migrate_v5_13_entry(
+            entry.data,
+            entry.options,
+            from_version=original_version[0],
+            from_minor_version=original_version[1],
+        )
+        if renamed := data != dict(entry.data):
+            _async_migrate_v5_13_entities(hass, entry)
+        hass.config_entries.async_update_entry(
+            entry, data=data, options=options, minor_version=13
+        )
+        if renamed:
+            _async_sync_profile_ids(hass, entry)
 
     _LOGGER.debug(
         "Migration complete for config entry %s (%s), now at version %s",

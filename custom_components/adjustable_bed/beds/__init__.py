@@ -125,7 +125,6 @@ if TYPE_CHECKING:
     from .okin_7byte import Okin7ByteController as Okin7ByteController
     from .okin_cb35 import OkinCB35Controller as OkinCB35Controller
     from .okin_cst import OkinCstController as OkinCstController
-    from .okin_dot import OkinDotController as OkinDotController
     from .okin_handle import OkinHandleController as OkinHandleController
     from .okin_motionbed import OkinMotionBedController as OkinMotionBedController
     from .okin_nordic import OkinNordicController as OkinNordicController
@@ -357,7 +356,6 @@ _EXPORT_MODULES = {
     "Okin7ByteController": "okin_7byte",
     "OkinCB35Controller": "okin_cb35",
     "OkinCstController": "okin_cst",
-    "OkinDotController": "okin_dot",
     "OkinHandleController": "okin_handle",
     "OkimattMotionController": "okimattmotion",
     "OkinMotionBedController": "okin_motionbed",
@@ -426,7 +424,6 @@ __all__ = [
     "DewertOkinUuidRfGatewayController",
     "OkinCB35Controller",
     "OkinCstController",
-    "OkinDotController",
     "OkinHandleController",
     "BfCherishController",
     "OkinOreController",
