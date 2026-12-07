@@ -19414,6 +19414,9 @@
     "axisdrive_control": {
       "message": "Choose a control offered by this AxisDrive layout. For LED settings, read the bed settings first."
     },
+    "axisdrive_aroma": {
+      "message": "The receiver did not report an aroma accessory on this connection, so the aroma times were not saved."
+    },
     "axisdrive_alarm_reply": {
       "message": "The receiver did not acknowledge the alarm change."
     },

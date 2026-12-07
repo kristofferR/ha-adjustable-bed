@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import UTC, datetime
+from functools import partial
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
@@ -42,6 +43,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import get_bed_type_options
+from custom_components.adjustable_bed.profiles import axisdrive as axisdrive_profile
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.hold_lease_wire import virtual_clock
@@ -52,6 +54,7 @@ ADDRESS = "AA:BB:CC:DD:EE:FF"
 HEAD_UP = "6e01002493"
 END = "6e01006edd"
 LED_QUERY = "6e0a000179"
+AROMA_QUERY = "6e1a000088"
 LED_OFF_REPORT = "6e0e00017d"
 LED_ON_REPORT = "6e0e00037f"
 LED_RGB = "6e0cff017a6e0dddff57"
@@ -565,12 +568,12 @@ async def test_raw_6brm_uses_actual_advertisement_name_and_170ms():
     ]
 
 
-def _entry(hass, layout):
+def _entry(hass, layout, address=ADDRESS):
     entry = MockConfigEntry(
         domain=DOMAIN,
         title="AxisDrive",
         data={
-            CONF_ADDRESS: ADDRESS,
+            CONF_ADDRESS: address,
             CONF_BED_TYPE: BED_TYPE_RICHMAT_CLASSIC_APPS,
             CONF_PROTOCOL_VARIANT: "axisdrive",
             CONF_PRODUCT_TYPE: layout,
@@ -604,12 +607,13 @@ async def _hold(hass, device_id, duration, control="richmat_classic_4"):
 async def linked_entry(
     hass, mock_coordinator_connected, mock_establish_connection, enable_custom_integrations
 ):
-    async def setup(layout, route=0):
+    async def setup(layout, route=0, address=ADDRESS):
         client = _client(_route(route))
+        client.address = address
         client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
         mock_establish_connection.side_effect = None
         mock_establish_connection.return_value = client
-        entry = _entry(hass, layout)
+        entry = _entry(hass, layout, address)
         assert await hass.config_entries.async_setup(entry.entry_id)
         await hass.async_block_till_done()
         runtime = entry_runtime(hass, entry.entry_id)
@@ -668,6 +672,66 @@ async def test_onrm_nordic_light_toggles_without_a_power_report(hass, linked_ent
             "button", "press", {"entity_id": toggle.entity_id}, blocking=True
         )
     assert _writes(client) == ["43", "6e"]
+
+
+async def test_aroma_save_asks_for_the_accessory_first(hass, linked_entry):
+    """The app's aroma page: asked for, then three times saved 150 ms apart."""
+    _, client, entry = await linked_entry("YGRM")
+    device_id = _entity(hass, entry, "under_bed_lights").device_id
+    aroma = {"device_id": device_id, "operation": "aroma", "aroma_times": [10, 20, 3]}
+    with virtual_clock(), pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "richmat_classic", aroma, blocking=True)
+    # No aroma reply: only the question was sent.
+    assert _writes(client) == [AROMA_QUERY]
+
+    async def late_report():
+        # The report may come after the app's 500 ms pause.
+        await asyncio.sleep(0.8)
+        _notify(client, "6e1a000189")
+
+    reports = []
+
+    async def write(_endpoint, packet, **_kwargs):
+        if packet.hex() == AROMA_QUERY:
+            reports.append(asyncio.create_task(late_report()))
+
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        await hass.services.async_call(DOMAIN, "richmat_classic", aroma, blocking=True)
+        # Reported on this connection: the next save asks nothing.
+        await hass.services.async_call(DOMAIN, "richmat_classic", aroma, blocking=True)
+    saves = ["6e1b000a93", "6e1c00149e", "6e1d00038e"]
+    assert _writes(client) == [AROMA_QUERY, *saves, *saves]
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "richmat_classic", {**aroma, "aroma_times": [10, 20, 13]}, blocking=True
+        )
+
+
+async def test_aroma_batch_asks_every_receiver_before_saving_any(hass, linked_entry):
+    _, left, left_entry = await linked_entry("YGRM")
+    _, right, right_entry = await linked_entry("YGRM", address="AA:BB:CC:DD:EE:12")
+
+    async def answer(_endpoint, packet, *, client, **_kwargs):
+        if packet.hex() == AROMA_QUERY:
+            _notify(client, "6e1a000189")
+
+    left.write_gatt_char.side_effect = partial(answer, client=left)
+    devices = [_entity(hass, e, "under_bed_lights").device_id for e in (left_entry, right_entry)]
+    aroma = {"device_id": devices, "operation": "aroma", "aroma_times": [10, 20, 3]}
+    with virtual_clock(), pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "richmat_classic", aroma, blocking=True)
+    # The second receiver has no aroma accessory: neither bed saves.
+    assert _writes(left) == _writes(right) == [AROMA_QUERY]
+
+    right.write_gatt_char.side_effect = partial(answer, client=right)
+    for client in (left, right):
+        client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call(DOMAIN, "richmat_classic", aroma, blocking=True)
+    assert _writes(left) == ["6e1b000a93", "6e1c00149e", "6e1d00038e"]
+    assert _writes(right) == [AROMA_QUERY, "6e1b000a93", "6e1c00149e", "6e1d00038e"]
 
 
 @pytest.mark.parametrize("service", ["turn_on", "toggle"])
@@ -913,3 +977,21 @@ async def test_runtime_requires_same_proxy_and_peer_after_gatt_refresh(
         call.args[0] is fresh.services[0].characteristics[0]
         for call in fresh.write_gatt_char.await_args_list
     )
+
+
+@pytest.mark.parametrize("layout", axisdrive_profile.LAYOUTS)
+async def test_every_layout_saves_aroma_after_the_accessory_report(layout):
+    """The aroma page is a settings screen on every layout, opened by the bed's report."""
+    client = _client(_route(0))
+    ctrl, _ = _controller(client, layout)
+
+    def reply(_, data, **kw):
+        if data.hex() == "6e1a000088":
+            _notify(client, "6e1a000189")
+
+    with virtual_clock():
+        await ctrl.start_notify()
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = reply
+        await ctrl.async_execute_richmat_classic_request(Request("aroma", aroma_values=(10, 20, 3)))
+    assert _writes(client) == ["6e1a000088", "6e1b000a93", "6e1c00149e", "6e1d00038e"]

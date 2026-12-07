@@ -2726,6 +2726,11 @@ receiver-wide settings. Select `query` to check for accessories, `rgb` with
 timeout and layout-dependent massage timers.
 
 
+[AxisDrive Bed Control](beds/richmat.md#axisdrive-bed-control) accepts `query`,
+`rgb`, `lamp_timeout` and `aroma`. Run `query` before `rgb` or `lamp_timeout`;
+`aroma` asks the receiver for its aroma accessory itself and saves nothing on a
+receiver that does not report one.
+
 TSS Remote uses `richmat_classic` only for `query` and `rgb`, with lighting writes gated by the receiver's current capability reply. RGB reconnects idle receivers and checks every selected connection before the first color write. Use the shared light and timer entities and `set_alarm` for its other settings. See [TSS Remote](beds/richmat.md#tss-remote).
 
 [SVEN & SON 2.0.1](beds/richmat.md#sven--son-201) accepts `query`, `rgb`,

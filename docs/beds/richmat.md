@@ -26521,16 +26521,25 @@ worker ticks for WLRM and Y4RM and 20 ticks for the other layouts.
 
 #### Notifications
 
-The linked receiver can report under-bed light state and alarm availability.
-Alarm changes wait for the matching acknowledgement. Position feedback is
-unavailable.
+The linked receiver can report under-bed light state, alarm availability and
+the aroma accessory. Alarm changes wait for the matching acknowledgement.
+Position feedback is unavailable.
 
 #### Services
 
 Enable the **Read bed settings** diagnostic button or use
 **Classic Richmat app settings** with operation `query` to read LED
 capability on the current connection. The same action accepts `rgb` and
-`lamp_timeout` once the receiver reports LED support. Use **Set alarm** for
+`lamp_timeout` once the receiver reports LED support. Operation `aroma` with
+`aroma_times` (two run times of 1 to 60 minutes and a pause of 1 to 12 hours)
+saves the app's aroma page: when the connection has not reported the aroma
+accessory yet, it asks first (`6E 1A`), pauses 500 ms as the app does and waits
+up to two seconds in all for the report, then sends the three times 150 ms apart
+as `6E 1B`, `6E 1C` and `6E 1D` frames. With several receivers, every one must
+report the accessory before any saves; on a bed that connects its sides one at a
+time, save each side in a separate call. The receiver's save result is not read:
+the app's own result handling compares uppercase text against the lowercase
+frames it receives, so it never runs. Use **Set alarm** for
 countdown alarms on layouts with alarm tags, where the receiver confirms support. The action choices include the permitted presets and massage zones for the selected layout.
 
 #### Evidence
