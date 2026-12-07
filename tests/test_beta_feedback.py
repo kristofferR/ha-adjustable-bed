@@ -336,18 +336,19 @@ def _upgrade_issue(hass: HomeAssistant) -> ir.IssueEntry | None:
 async def test_a_stable_upgrade_from_4x_links_what_changed_once(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
-    await _upgrade(hass, "5.0.0", 4)
+    # 5.2.0 no longer ships the page, so the link stays on the tag that does.
+    await _upgrade(hass, "5.2.0", 4)
 
     issue = _upgrade_issue(hass)
     assert issue is not None
     assert issue.learn_more_url == (
-        "https://github.com/kristofferR/ha-adjustable-bed/blob/v5.0.0/docs/V5_BREAKING_CHANGES.md"
+        "https://github.com/kristofferR/ha-adjustable-bed/blob/v5.1.0/docs/V5_BREAKING_CHANGES.md"
     )
     assert issue.translation_placeholders == {"version": "5"}
 
     # Ignored and gone: a later start, or a later 5.x, never raises it again.
     ir.async_delete_issue(hass, DOMAIN, UPGRADE_ISSUE_ID)
-    await _upgrade(hass, "5.0.1", 4)
+    await _upgrade(hass, "5.2.1", 4)
     assert _upgrade_issue(hass) is None
 
 

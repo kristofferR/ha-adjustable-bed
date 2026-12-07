@@ -198,7 +198,7 @@ device manufacturer changes, from "Comfort Motion" to "Jiecang".
 
 Merging a group later means: remove each difference or prove it immaterial with a
 test, map the alias to the canonical id in `resolve_profile_id`, bump
-`PROFILE_RESOLVER_VERSION`, and list the merge on the v5 breaking changes page
+`PROFILE_RESOLVER_VERSION`, and list the merge in the release notes
 ([#783](https://github.com/kristofferR/ha-adjustable-bed/issues/783)). Setup then
 re-derives the stored id; the saved fields still stay.
 

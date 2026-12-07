@@ -30,10 +30,6 @@ page so it loads the matching card version. For paired-bed conversion, existing
 side entity IDs should survive. Report missing entities with diagnostics before
 deleting and recreating entries.
 
-Upgrading from 4.x to v5: read the [v5 breaking changes](V5_BREAKING_CHANGES.md)
-and take a Home Assistant backup first. That backup is the only way back; see
-[Going back to 4.x](#going-back-to-4x).
-
 ### "New app profiles are available" repair
 
 An upgrade never changes a working bed's setup by itself. A bed that still uses
@@ -108,9 +104,7 @@ FurniMove is not listed: older RF ECO BT entries get their own
 
 v5 migrates every Adjustable Bed config entry to schema 5 on its first start.
 4.x cannot read schema 5, so **restoring a Home Assistant backup taken before
-the upgrade is the only way back to 4.x**. There is no downgrade path. The
-[v5 breaking changes](V5_BREAKING_CHANGES.md) page lists what the migration
-stores.
+the upgrade is the only way back to 4.x**. There is no downgrade path.
 
 If you install a 4.x version over v5 anyway, for example with **Install
 another version** in the Marketplace:
