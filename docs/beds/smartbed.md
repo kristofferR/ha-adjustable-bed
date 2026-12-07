@@ -28,7 +28,7 @@
 | Save | Confirmed saves; older receivers repeat recall for the app's long-save gesture |
 | Massage | Direct intensity, wave and 10/20/30 minute timers |
 | Light | Toggle on older receivers; discrete on/off on P5, including its RGB-flag route |
-| Sonic module | Capability-gated intensity, wave, mode and timer, plus its USB music page: play or pause, previous and next track, music volume 0 to 15 and USB music on or off |
+| Sonic module | Capability-gated intensity, wave, mode and timer, plus its USB music page: a Speaker with volume 0 to 15 and previous and next track, a Play or pause music button and a USB music switch |
 | Clock and alarm | Shared Set bed clock and Set alarm actions on P2 through P5 |
 | Single-address sides | CB24AB only |
 
@@ -497,6 +497,14 @@ or M2 commands. Its absolute intensity is shared across massage zones. P4 uses
 different hips masks and alarm choices. Older light and massage on/off controls
 that send the same toggle frame remain toggles, rather than assumed inverse pairs.
 Raw configuration bytes, parser state and capability metadata stay in diagnostics.
+
+With the sonic module, the **Speaker** media player sets the music volume (0 to
+15) and skips to the previous or next track. Its volume comes from the sonic
+status, which the bed sends only after a sonic massage change; after a volume
+change the Speaker shows the level sent until the next status, and it stays on
+while a volume is known. The module reports neither playback nor USB music, so
+**Play or pause music** stays a button and **USB music** a switch showing what
+was last sent.
 
 #### Timing
 

@@ -6314,10 +6314,6 @@
  "number:smartbed_sonic_head": {
   "card_section": "massage"
  },
- "number:smartbed_sonic_volume": {
-  "card_section": "audio",
-  "card_role": "volume"
- },
  "number:smartbed_sonic_wave": {
   "card_section": "massage"
  },

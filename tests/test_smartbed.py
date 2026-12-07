@@ -350,21 +350,52 @@ async def test_sonic_massage_controls_use_real_ranges(make):
     }
 
 
+def speaker(c, co):
+    """The bed speaker entity, built from the controller as setup builds it."""
+    from custom_components.adjustable_bed.media_player import AdjustableBedMediaPlayer
+
+    (spec,) = c.controller_media_player_specs
+
+    async def execute(command, **_kwargs):
+        await command(c)
+
+    runtime = SimpleNamespace(
+        device_info=None,
+        entity_side=None,
+        entity_unique_id=lambda key: f"bed_{key}",
+        controller_state=co.controller_state,
+        capability_controller=c,
+        async_execute_controller_command=execute,
+    )
+    return AdjustableBedMediaPlayer(runtime, spec)
+
+
 async def test_usb_music_page_sends_one_frame_per_control(make):
     # SonicUSBFragment, shown with the sonic module: play/pause, previous, next,
     # volume and USB enter/quit, each one frame with no status query after it.
+    from homeassistant.components.media_player import MediaPlayerEntityFeature as Feature
+    from homeassistant.components.media_player import MediaPlayerState
+
     c, co, client, events, _ = make("cb27new")
     c._sonic = True
     buttons = {s.key: s for s in c.controller_button_specs}
     usb = next(s for s in c.controller_switch_specs if s.key == "smartbed_sonic_usb")
-    volume = next(s for s in c.controller_number_specs if s.key == "smartbed_sonic_volume")
-    assert (volume.native_min_value, volume.native_max_value) == (0, 15)
+    player = speaker(c, co)
+    # Volume and tracks only: the module never reports playback, so play or
+    # pause stays a button.
+    assert player.supported_features == (
+        Feature.VOLUME_SET | Feature.NEXT_TRACK | Feature.PREVIOUS_TRACK
+    )
+    assert "smartbed_sonic_volume" not in {s.key for s in c.controller_number_specs}
+    assert not {"smartbed_music_previous", "smartbed_music_next"} & buttons.keys()
+    assert player.state is None
 
-    for key in ("smartbed_music_play_pause", "smartbed_music_previous", "smartbed_music_next"):
-        await buttons[key].press_fn(c)
+    await buttons["smartbed_music_play_pause"].press_fn(c)
+    await player.async_media_previous_track()
+    await player.async_media_next_track()
     await usb.set_fn(c, True)
     await usb.set_fn(c, False)
-    await volume.set_fn(c, 9)
+    await player.async_set_volume_level(9 / 15)
     assert [e[2].hex() for e in events] == [
         "aa0000060a020007",
         "aa0000060a020005",
@@ -373,25 +404,27 @@ async def test_usb_music_page_sends_one_frame_per_control(make):
         "aa0000060a020002",
         "aa00000604020009",
     ]
-    assert co.controller_state[keys.SONIC_VOLUME] == 9
+    # No status follows a volume change, so the player shows the level sent.
+    assert player.volume_level == pytest.approx(9 / 15)
+    assert player.state is MediaPlayerState.ON
     with raises_key("value_out_of_range"):
-        await volume.set_fn(c, 16)
+        await c.set_sonic_volume(16)
 
     # The sonic status reports the volume in the high nibble of byte 7.
     await c.start_notify()
     callback = client.start_notify.await_args.args[1]
     callback(None, bytearray.fromhex("2a00000681000052020000030000000000"))
-    assert co.controller_state[keys.SONIC_VOLUME] == 5
+    assert player.volume_level == pytest.approx(5 / 15)
     await c.stop_notify()
     # A new link does not ask for the sonic status, so the volume stays shown.
     c.on_disconnect()
-    assert co.controller_state[keys.SONIC_VOLUME] == 5
+    assert player.volume_level == pytest.approx(5 / 15)
 
 
 async def test_usb_music_page_needs_the_sonic_module(make):
     c, _, _, events, _ = make("cb27new")
     assert not any(s.key.startswith("smartbed_music_") for s in c.controller_button_specs)
-    assert "smartbed_sonic_volume" not in {s.key for s in c.controller_number_specs}
+    assert c.controller_media_player_specs == ()
     with raises_key("option_unavailable"):
         await c.sonic_music(6)
     assert events == []
@@ -972,3 +1005,4 @@ async def test_a_cleared_bluetooth_name_falls_back_to_the_advertised_one(make):
     )
     built = await build_controller(cast(BuildContext, ctx))
     assert built.profile.key == "headboard126"
+
