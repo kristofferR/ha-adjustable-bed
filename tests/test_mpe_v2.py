@@ -154,7 +154,8 @@ async def test_v3_uses_its_own_proven_actions_and_no_ai_bed_only_controls(model,
             for key, action in controller.profile.actions.items()} == expected
     assert not controller.supports_lights
     assert not controller.supports_clock_sync
-    assert [spec.key for spec in controller.controller_switch_specs] == ["ai_bed_music"]
+    assert not controller.controller_switch_specs
+    assert [spec.key for spec in controller.controller_media_player_specs] == ["speaker"]
     assert controller.alarm_capability is None
     try:
         await controller.start_notify()

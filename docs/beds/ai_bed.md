@@ -33,7 +33,7 @@
 | Schedules | Wake-up through `set_alarm`; automatic inflation through `ai_bed` | Sleep window through `mpe_set_sleep_schedule` |
 | Clock | Local MCU clock synchronization, with receipt diagnostics separate from transport delivery | None |
 | Diagnostics | Raw status, capabilities, firmware, build target, manual QC readings and confirmed production-line QC | Decoded mode, countdown and zone reports |
-| Audio | Bed music, voice prompt volume, bone conduction and Sleep Aid music; see [Bed music, voice and bone conduction](#bed-music-voice-and-bone-conduction) | None |
+| Audio | Bed music through the Speaker, voice prompt volume, bone conduction and Sleep Aid music; see [Bed music, voice and bone conduction](#bed-music-voice-and-bone-conduction) | None |
 
 ## Choosing a profile
 
@@ -598,15 +598,20 @@ neither.
 
 | Entity | Sends | Shown for |
 |--------|-------|-----------|
-| Music switch | Music play or stop | Every music page |
-| Previous music track, Next music track | Music previous, Music next | Every music page |
+| Speaker: play, pause | Music play, Music stop | Every music page |
+| Speaker: next and previous track | Music next, Music previous | Every music page |
+| Speaker: volume, 0–31 in the bed's steps | Music volume | Every music page |
 | Music track select | Music track 1 to the list size | Every music page |
 | Music repeat select (Repeat one, Repeat all) | Music repeat one or all | Every music page |
-| Music volume, 0–31 | Music volume | Every music page |
 | Music auto stop switch | Music auto stop on or off | Names without M1, M2 or M3 |
 | Voice prompt volume, 1–10 | Voice volume up or down, one at a time | Settings |
 | Left and Right bone conduction switches | Bone conduction, with the other side as reported | Settings on an ESP32 name (ending in `E`) |
 | Sleep aid reset button | Sleep Aid reset music, 1.5 s, then the Sleep aid reset gears | Settings with a 309 or M1–M3 name |
+
+The music page has no pause key: pausing the **Speaker** sends Music stop,
+which ends playback, and play starts it again. The bed has only repeat one and
+repeat all, with no repeat off, so repeat stays a select rather than the
+Speaker's repeat control.
 
 The track select lists 10 or 12 tracks when the bed reports that many and six
 otherwise, as the app's list does. A 309 reports its count: after connecting,
@@ -631,8 +636,12 @@ report its volume. The number always shows the volume the bed reported last.
 
 ### Notifications
 
-Music replies update the music switch, track, repeat, volume and auto stop
-entities. Voice prompt volume follows `BB .. 23 02`, which the primary
+Music replies (`BB .. 23 04`) update the Speaker's playback and volume and
+the track, repeat and auto stop entities. Only a 309 is asked for one, once
+after connecting; other names update whenever the bed sends one, and the app
+gives no evidence that a bed sends it after a music command. Until a reply
+arrives, the Speaker and the music entities show the last command sent, as the
+app's page does. Voice prompt volume follows `BB .. 23 02`, which the primary
 route's connection clock setup and the `settings_query` action request. Bone
 conduction switches follow `BB .. A9`. Without a reply they show the last
 setting sent. Disconnecting clears them; the track count and whether the bed

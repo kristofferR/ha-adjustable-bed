@@ -13,6 +13,8 @@ from operator import xor
 from unittest.mock import MagicMock, patch
 
 import pytest
+from homeassistant.components.media_player import MediaPlayerEntityFeature as F
+from homeassistant.components.media_player import MediaPlayerState
 from homeassistant.const import EntityCategory
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
@@ -46,8 +48,44 @@ def specs(ctrl):
             *ctrl.controller_number_specs,
             *ctrl.controller_button_specs,
             *ctrl.controller_state_sensor_specs,
+            *ctrl.controller_media_player_specs,
         )
     }
+
+
+def speaker(ctrl, c):
+    """The Speaker entity as setup builds it, over the real controller."""
+    from custom_components.adjustable_bed.media_player import AdjustableBedMediaPlayer
+
+    callbacks = []
+
+    def subscribe(callback):
+        callbacks.append(callback)
+        return lambda: callbacks.remove(callback)
+
+    def publish(*updates):
+        c.controller_state.update((update.key, update.value) for update in updates)
+        for callback in callbacks:
+            callback(c.controller_state)
+
+    async def execute(command, **_kwargs):
+        await command(ctrl)
+
+    c.handle_controller_state_updates = publish
+    runtime = MagicMock(
+        capability_controller=ctrl,
+        controller=ctrl,
+        controller_state=c.controller_state,
+        device_info={},
+        entity_side=None,
+    )
+    runtime.entity_unique_id.side_effect = lambda key: f"ai_bed_{key}"
+    runtime.register_controller_state_callback.side_effect = subscribe
+    runtime.async_execute_controller_command = execute
+    (spec,) = ctrl.controller_media_player_specs
+    player = AdjustableBedMediaPlayer(runtime, spec)
+    player.async_write_ha_state = MagicMock()
+    return player
 
 
 def notify(ctrl, frame):
@@ -63,20 +101,30 @@ async def test_music_screen_controls_send_the_app_frames(name, auto_stop):
     assert ("ai_bed_music_auto_stop" in entity) is auto_stop
     assert entity["ai_bed_music_track"].options == ("1", "2", "3", "4", "5", "6")
     assert entity["ai_bed_music_repeat"].options == ("one", "all")
-    volume = entity["ai_bed_music_volume"]
-    assert (volume.native_min_value, volume.native_max_value, volume.native_step) == (0, 31, 1)
+    # The Speaker replaces the music switch, volume and track buttons.
+    assert not {"ai_bed_music", "ai_bed_music_volume", "ai_bed_music_previous",
+                "ai_bed_music_next"} & entity.keys()
+    player = speaker(ctrl, c)
+    await player.async_added_to_hass()
+    assert player.supported_features == (
+        F.PLAY | F.PAUSE | F.NEXT_TRACK | F.PREVIOUS_TRACK | F.VOLUME_SET
+    )
 
-    await entity["ai_bed_music"].set_fn(ctrl, True)
-    await entity["ai_bed_music"].set_fn(ctrl, False)
+    await player.async_media_play()
+    assert player.state is MediaPlayerState.PLAYING
+    await player.async_media_pause()  # the bed's stop key
+    assert player.state is MediaPlayerState.PAUSED
     await entity["ai_bed_music_track"].select_fn(ctrl, "6")
-    await entity["ai_bed_music_previous"].press_fn(ctrl)
-    await entity["ai_bed_music_next"].press_fn(ctrl)
+    await player.async_media_previous_track()
+    await player.async_media_next_track()
     await entity["ai_bed_music_repeat"].select_fn(ctrl, "one")
     await entity["ai_bed_music_repeat"].select_fn(ctrl, "all")
-    await volume.set_fn(ctrl, 31)
+    await player.async_set_volume_level(1)
+    assert player.volume_level == 1
+    await player.async_set_volume_level(0)
     expected = [
         "aa055901f7", "aa055902f4", "aa056306ca", "aa056201cc", "aa056202cf",
-        "aa055801f6", "aa055802f5", "aa05601fd0",
+        "aa055801f6", "aa055802f5", "aa05601fd0", "aa056000cf",
     ]
     if auto_stop:
         await entity["ai_bed_music_auto_stop"].set_fn(ctrl, True)
@@ -86,7 +134,7 @@ async def test_music_screen_controls_send_the_app_frames(name, auto_stop):
     state = c.controller_state
     assert state[bed.MUSIC_PLAYING] is False
     assert state[bed.MUSIC_TRACK] is None  # skipping leaves the bed's choice unknown
-    assert (state[bed.MUSIC_REPEAT], state[bed.MUSIC_VOLUME]) == ("all", 31)
+    assert (state[bed.MUSIC_REPEAT], state[bed.MUSIC_VOLUME]) == ("all", 0)
     with pytest.raises(ValueError, match="list"):
         await entity["ai_bed_music_track"].select_fn(ctrl, "7")
     assert len(written(c)) == len(expected)
@@ -97,7 +145,13 @@ async def test_309_queries_its_track_list_and_reads_music_state():
     await ctrl.start_notify()
     await ctrl.async_after_connect(MagicMock())
     await until(lambda: "aa054104ea" in written(c))  # package 4, as opening music does
+    player = speaker(ctrl, c)
+    await player.async_added_to_hass()
+    assert player.state is None
     notify(ctrl, MUSIC_2304)
+    assert player.state is MediaPlayerState.PLAYING
+    assert player.volume_level == 20 / 31
+    player.async_write_ha_state.assert_called()
     state = c.controller_state
     assert state[bed.MUSIC_PLAYING] is True
     assert (state[bed.MUSIC_TRACK], state[bed.MUSIC_REPEAT]) == ("5", "one")
@@ -108,6 +162,7 @@ async def test_309_queries_its_track_list_and_reads_music_state():
     assert written(c)[-1] == "aa05630cc0"
     ctrl.on_disconnect()
     assert state[bed.MUSIC_PLAYING] is None
+    assert player.state is None
     # The next connection builds a new controller; the reported list stays.
     after = bed.AiBedController(c, "305", "MpeV3L-9-M1")
     bed_tests_created.append(after)
@@ -408,7 +463,7 @@ async def test_audio_follows_each_page_and_name_gate(bed_type, model, name, expe
     found = {
         feature
         for feature, key in (
-            ("music", "ai_bed_music"),
+            ("music", "speaker"),
             ("auto_stop", "ai_bed_music_auto_stop"),
             ("voice", "ai_bed_voice_volume"),
             ("sleep_aid", "ai_bed_sleep_aid_reset"),
@@ -417,7 +472,7 @@ async def test_audio_follows_each_page_and_name_gate(bed_type, model, name, expe
         if key in keys
     }
     assert found == expected
-    music = {"ai_bed_music_previous", "ai_bed_music_track", "ai_bed_music_volume"}
+    music = {"speaker", "ai_bed_music_track", "ai_bed_music_repeat"}
     assert music <= keys if "music" in expected else not music & keys
     if "sleep_aid" in expected:
         controller.validate_request(Request("sleep_aid"))
@@ -447,7 +502,7 @@ async def test_mpe_309_sleep_aid_and_music_reach_the_bed():
     _, controller = await live_controller(client, "309", name)
     try:
         await controller.start_notify()
-        await specs(controller)["ai_bed_music"].set_fn(controller, True)
+        await specs(controller)["speaker"].play_fn(controller)
         request = Request(
             "sleep_aid", head=0, foot=0, duration=0,
             music_stop=True, music_track=1, music_volume=0, music_minutes=60,

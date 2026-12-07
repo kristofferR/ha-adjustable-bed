@@ -16,15 +16,11 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import (
     CARD_AUDIO,
-    CARD_AUDIO_VOLUME,
     CARD_CLIMATE,
     CARD_MASSAGE,
     CARD_PRESET_SAVE,
     CARD_PRESETS,
     CARD_UTILITY,
-    CardPlacement,
-    CardRole,
-    CardSection,
 )
 from ...codec import ai_bed as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
@@ -53,6 +49,7 @@ from ..cancellation import settled
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
+    ControllerMediaPlayerSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerSwitchSpec,
@@ -158,16 +155,15 @@ async def set_massage(controller: BedController, on: bool, *, zone: str) -> None
     await require_controller(controller, AiBedController).set_massage(zone, on)
 
 
-async def press_audio(controller: BedController, *, key: str) -> None:
-    await require_controller(controller, AiBedController).audio(key)
+async def press_audio(controller: BedController, *, key: str, playing: bool | None = None) -> None:
+    states = () if playing is None else (MUSIC_PLAYING(playing),)
+    await require_controller(controller, AiBedController).audio(key, *states)
 
 
-async def set_music(controller: BedController, on: bool, *, playing: bool) -> None:
-    bed = require_controller(controller, AiBedController)
-    if playing:
-        await bed.audio("music_play" if on else "music_stop", MUSIC_PLAYING(on))
-    else:
-        await bed.audio(f"music_auto_stop_{'on' if on else 'off'}", MUSIC_AUTO_STOP(on))
+async def set_music_auto_stop(controller: BedController, on: bool) -> None:
+    await require_controller(controller, AiBedController).audio(
+        f"music_auto_stop_{'on' if on else 'off'}", MUSIC_AUTO_STOP(on)
+    )
 
 
 async def select_music_repeat(controller: BedController, option: str) -> None:
@@ -182,8 +178,8 @@ async def select_music_track(controller: BedController, option: str) -> None:
     await require_controller(controller, AiBedController).play_track(int(option))
 
 
-async def set_music_volume(controller: BedController, value: float) -> None:
-    await require_controller(controller, AiBedController).set_music_volume(int(value))
+async def set_music_volume(controller: BedController, level: int) -> None:
+    await require_controller(controller, AiBedController).set_music_volume(level)
 
 
 async def set_voice_volume(controller: BedController, value: float) -> None:
@@ -291,27 +287,32 @@ class AiBedController(BedController):
                 specs.append(_fixed_button(key))
         elif self._has_sleep_aid:
             specs.append(_fixed_button("sleep_aid_reset"))
-        audio = MUSIC_BUTTONS if self.profile.music_page else ()
-        specs.extend(
-            ControllerButtonSpec(
-                f"ai_bed_{key}",
-                key.replace("_", " ").capitalize(),
-                partial(press_audio, key=key),
-                translation_key=f"ai_bed_{key}",
-                card=_AUDIO_CARDS.get(key, CARD_UTILITY),
-            )
-            for key in audio
-        )
         return tuple(specs)
 
     @property
-    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        audio = (
-            ControllerNumberSpec(
-                "ai_bed_music_volume", "ai_bed_music_volume", MUSIC_VOLUME, 0, 31, 1,
-                set_music_volume, assumed_state=True, card=CARD_AUDIO_VOLUME,
+    def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
+        """The music page's speaker, from the bed's ``BB .. 23 04`` music reply."""
+        if not self.profile.music_page:
+            return ()
+        return (
+            ControllerMediaPlayerSpec(
+                "speaker",
+                playing_key=MUSIC_PLAYING,
+                volume_key=MUSIC_VOLUME,
+                volume_min=0,
+                volume_max=31,
+                play_fn=partial(press_audio, key="music_play", playing=True),
+                # The page has no pause: its stop key ends playback.
+                pause_fn=partial(press_audio, key="music_stop", playing=False),
+                next_fn=partial(press_audio, key="music_next"),
+                previous_fn=partial(press_audio, key="music_previous"),
+                set_volume_fn=set_music_volume,
             ),
-        ) if self.profile.music_page else ()
+        )
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        audio: tuple[ControllerNumberSpec, ...] = ()
         if self._has_settings:
             # The voice prompts' setting, not the speaker: it shows what the bed reports.
             audio += (
@@ -382,18 +383,13 @@ class AiBedController(BedController):
             )
             if self.supports_massage and (zone != "both" or self.profile.key == "305")
         ]
-        if self.profile.music_page:
+        # Only names without M1-M3 show the music screen's stop switch.
+        if self.profile.music_page and not self._m_name:
             specs.append(ControllerSwitchSpec(
-                "ai_bed_music", "ai_bed_music", partial(set_music, playing=True),
-                state_key=MUSIC_PLAYING, assumed_state=True, card=CARD_AUDIO,
+                "ai_bed_music_auto_stop", "ai_bed_music_auto_stop",
+                set_music_auto_stop, state_key=MUSIC_AUTO_STOP,
+                assumed_state=True, card=CARD_AUDIO,
             ))
-            # Only names without M1-M3 show the music screen's stop switch.
-            if not self._m_name:
-                specs.append(ControllerSwitchSpec(
-                    "ai_bed_music_auto_stop", "ai_bed_music_auto_stop",
-                    partial(set_music, playing=False), state_key=MUSIC_AUTO_STOP,
-                    assumed_state=True, card=CARD_AUDIO,
-                ))
         if self._has_bone_conduction:
             specs.extend(
                 ControllerSwitchSpec(
@@ -1428,11 +1424,6 @@ FIXED = {
 }
 FIXED_LABELS = {key: key.replace("_", " ").capitalize() for key in FIXED}
 DIAGNOSTICS = {"status", "capabilities", "firmware", "build_target"}
-MUSIC_BUTTONS = ("music_previous", "music_next")
-_AUDIO_CARDS: Final = {
-    "music_previous": CardPlacement(CardSection.AUDIO, CardRole.PREVIOUS),
-    "music_next": CardPlacement(CardSection.AUDIO, CardRole.NEXT),
-}
 
 
 def _fixed_button(key: str) -> ControllerButtonSpec:
