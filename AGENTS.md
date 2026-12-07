@@ -435,8 +435,7 @@ When creating a release:
    - Do NOT include an "Upgrading" section - users already know how to update.
      Exception: a new major version opens its notes with one, naming the
      minimum Home Assistant version, saying that a Home Assistant backup taken
-     before the upgrade is the only way back, and linking the upgrade page
-     (`docs/V5_BREAKING_CHANGES.md` for 5.0.0).
+     before the upgrade is the only way back, and linking the upgrade page.
 
 ## Frontend (Lovelace Card)
 
