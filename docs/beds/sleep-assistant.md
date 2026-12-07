@@ -367,8 +367,10 @@ The rates and presence come from the bed's control connection. Choose
 Head, foot and optional tilt movement, Flat, Zero Gravity, two position buttons,
 optional massage cycles and zone increase/decrease, bedside lamp toggle and
 brightness are available. The app's China, Singapore and Korea remote pages
-add **One-key sleep**, **One-key recovery** and the yoga page's **Little
-swallow pose**; enable them if your app shows them. The head and foot
+add **One-key sleep**, **One-key recovery**, the yoga page's **Little
+swallow pose** and the three choices of the SoundWave massage picker
+(**Relaxation massage**, **Better sleep massage** and **Lumbar relaxation
+massage**); enable them if your app shows them. The head and foot
 massage zones' 1 to 30 minute timers are the `massage_timer` operation of
 [`ergosportive_settings`](../SERVICES.md#ergosportive). The app's all-zone
 timer, offered only with Hardware218 firmware and a newer control box, is not
@@ -430,6 +432,9 @@ no bed-network provisioning.
 | Hardware221 one-key yoga frame | `AA 07 00 0C 00 04 05 01 0F 07 00 00 00 E3 E9 55` |
 | Hardware221 yoga page frame | `AA 07 00 0C 00 04 05 01 32 01 00 00 00 C6 E9 55` |
 | Massage timer, 10 minutes | `AA07000F000A00000000000010580200007555` (ASCII) |
+| Relaxation massage | `650A040404040000EE0A000088` (ASCII) |
+| Better sleep massage | `650A020202020000EE09000091` (ASCII) |
+| Lumbar relaxation massage | `650A030303030000EE0E000088` (ASCII) |
 <!-- /generated -->
 
 #### Timing and release
@@ -451,7 +456,9 @@ setting on the same connection.
 One-key sleep and recovery send their ASCII frame 300 ms after the press and
 neutral frames at 1300 and 1500 ms; Hardware221 first sends the yoga frame
 (7, 15). Little swallow sends its key at once and neutral frames at 800 and
-1200 ms; Hardware221 adds the yoga frame (1, 50) at 400 ms. A massage timer
+1200 ms; Hardware221 adds the yoga frame (1, 50) at 400 ms. A SoundWave
+massage sends its ASCII frame 300 ms after the press and neutral frames at 800
+and 1100 ms; Hardware221 adds the yoga zero at 1400 ms. A massage timer
 for a zone that is not reported running starts that zone's massage first,
 then sends the timer frame at 900 and 1100 ms and, on Hardware221, the yoga
 zero at 1400 ms. While the zone runs, as a massage report within the last

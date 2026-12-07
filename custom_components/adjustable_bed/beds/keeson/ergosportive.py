@@ -716,6 +716,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             steps = [(at, frames[frame]) for at, frame in app.LITTLE_SWALLOW_STEPS]
             if hardware_221:
                 steps.append((app.YOGA_221_MS, codec.ergosportive_yoga(*app.YOGA_221)))
+        elif name in app.SOUNDWAVE_MASSAGES:
+            frames["massage"] = codec.ergosportive_soundwave_massage(*app.SOUNDWAVE_MASSAGES[name])
+            steps = [(at, frames[frame]) for at, frame in app.SOUNDWAVE_STEPS]
+            if hardware_221:
+                steps.append((app.SOUNDWAVE_221_MS, codec.ergosportive_secondary_release()))
         else:
             frames["one_key"] = codec.ergosportive_one_key(sleep=name == "one_key_sleep")
             steps = [(at, frames[frame]) for at, frame in app.ONE_KEY_STEPS]
@@ -1129,7 +1134,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     f"ergosportive_{name}", label,
                     lambda c, name=name: require_controller(c, ErgoSportiveController).run_sequence(name),
                     scheduler_resource="*",
-                    kind=Kind.MASSAGE if name == "one_key_recovery" else Kind.PRESET,
+                    kind=Kind.MASSAGE
+                    if name == "one_key_recovery" or name in app.SOUNDWAVE_MASSAGES
+                    else Kind.PRESET,
                 )
                 assert spec is not None
                 buttons.append(spec)

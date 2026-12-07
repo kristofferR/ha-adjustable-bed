@@ -65,6 +65,10 @@ def commands() -> str:
         ("Hardware221 one-key yoga frame", _hex(codec.ergosportive_yoga(*app.ONE_KEY_221))),
         ("Hardware221 yoga page frame", _hex(codec.ergosportive_yoga(*app.YOGA_221))),
         ("Massage timer, 10 minutes", _ascii(codec.ergosportive_massage_timer(10))),
+        *(
+            (app.SEQUENCES[name], _ascii(codec.ergosportive_soundwave_massage(*program)))
+            for name, program in app.SOUNDWAVE_MASSAGES.items()
+        ),
     ]
     return _block(_table(("Action", "Frame"), rows))
 

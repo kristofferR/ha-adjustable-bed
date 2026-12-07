@@ -109,6 +109,9 @@ SEQUENCES: Final = {
     "one_key_sleep": "One-key sleep",
     "one_key_recovery": "One-key recovery",
     "little_swallow": "Little swallow pose",
+    "soundwave_relaxation": "Relaxation massage",
+    "soundwave_better_sleep": "Better sleep massage",
+    "soundwave_lumbar": "Lumbar relaxation massage",
 }
 CONTROLS: Final = {
     "head": "Head movement",
@@ -128,6 +131,15 @@ LITTLE_SWALLOW: Final = 0x10000
 LITTLE_SWALLOW_STEPS: Final = ((0, "key"), (800, "zero"), (1200, "zero"))
 YOGA_221: Final = (1, 50)
 YOGA_221_MS: Final = 400
+# The SoundWave massage picker: (zone level, program) per choice. Its fourth
+# program (shoulder and neck) has a frame but no choice in the picker.
+SOUNDWAVE_MASSAGES: Final = {
+    "soundwave_relaxation": (4, 0x0A),
+    "soundwave_better_sleep": (2, 0x09),
+    "soundwave_lumbar": (3, 0x0E),
+}
+SOUNDWAVE_STEPS: Final = ((300, "massage"), (800, "zero"), (1100, "zero"))
+SOUNDWAVE_221_MS: Final = 1400
 # The massage timer a long press on head or foot massage opens. The all-zone
 # picker also needs a live control-box report, so it is not offered yet.
 MASSAGE_TIMER_ZONES: Final = {"head": "massage_head_up", "feet": "massage_feet_up"}

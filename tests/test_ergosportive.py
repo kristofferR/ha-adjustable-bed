@@ -617,6 +617,30 @@ async def test_one_key_sleep_and_recovery_follow_the_app_schedule(
 
 
 @pytest.mark.parametrize("variant", app.VARIANTS)
+@pytest.mark.parametrize(
+    ("name", "frame"),
+    [
+        # DataUtilSec.buildMusicMassage(1), (2) and (4): the picker's three choices.
+        ("soundwave_relaxation", b"650A040404040000EE0A000088"),
+        ("soundwave_better_sleep", b"650A020202020000EE09000091"),
+        ("soundwave_lumbar", b"650A030303030000EE0E000088"),
+    ],
+)
+async def test_soundwave_massage_follows_the_app_schedule(
+    hass, mock_bleak_client, variant, name, frame
+):
+    _, controller = await connected(hass, mock_bleak_client, variant)
+    spec = next(s for s in controller.controller_button_specs if s.key == f"ergosportive_{name}")
+    assert spec.card.section == "massage"
+    assert await _timed(controller, mock_bleak_client, lambda: spec.press_fn(controller)) == [
+        (300, frame),
+        (800, codec.instruction(0)),
+        (1100, codec.instruction(0)),
+        *([(1400, codec.ergosportive_secondary_release())] if variant == "hardware221" else []),
+    ]
+
+
+@pytest.mark.parametrize("variant", app.VARIANTS)
 async def test_little_swallow_pose_follows_the_yoga_screen(hass, mock_bleak_client, variant):
     _, controller = await connected(hass, mock_bleak_client, variant)
     frames = await _timed(controller, mock_bleak_client, lambda: controller.run_sequence("little_swallow"))

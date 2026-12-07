@@ -443,6 +443,11 @@ def ergosportive_one_key(*, sleep: bool) -> bytes:
     return ascii_frame("64050000400001" if sleep else "64050000004001")
 
 
+def ergosportive_soundwave_massage(level: int, program: int) -> bytes:
+    """A100 SoundWave massage, as ASCII hex: one level for all four zones, then the program."""
+    return ascii_frame(f"650A{f'{level:02X}' * 4}0000EE{program:02X}0000")
+
+
 def ergosportive_massage_timer(minutes: int) -> bytes:
     """A100 massage timer, as ASCII hex between ``AA`` and ``55``: seconds, low byte first."""
     seconds = (minutes * 60).to_bytes(2, "little").hex()
