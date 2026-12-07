@@ -293,7 +293,7 @@ class LpControlRichmatController(RichmatProfileController):
         if not self.supports_light_color_control:
             raise self.not_supported("light colour")
         if not all(0 <= value <= 255 for value in (*rgb_color, level)):
-            raise invalid("invalid_rgb_color")
+            raise invalid("lp_control_light_color")
         sent = tuple(value * level // 255 for value in rgb_color)
         # The receiver shows a black colour as off; the last real colour and
         # brightness stay the ones a later turn-on without them lights again.
