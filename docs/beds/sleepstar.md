@@ -34,7 +34,7 @@
 | Alarms | ✅ Sleep and wake-up alarms through `set_alarm`: position, light, sonic massage and duration |
 | Sleep Monitor | ❌ Not available in Home Assistant |
 | Environment | ❌ Not available in Home Assistant |
-| Audio | ❌ Not available in Home Assistant |
+| Audio | ✅ Music track, play/pause and speaker volume; USB music; white noise and its volume; sound presets and reset |
 
 ## Protocol Details
 
@@ -197,7 +197,7 @@ date/time calibration, then the alarm frame twice:
 | Position (`wake_action`) | `none` `63`, `anti_snore` `04`, `flat` `00` |
 | Light | `light: true` white `01`, `light_effect: turn_off` off `00`, otherwise none `63` |
 | Sonic massage | `massage: true` normal level `massage_intensity` 1-3 (`01`-`03`), otherwise none `63` |
-| Sound | none `63`: the page's noise and music choices are audio |
+| Sound | none `63`; the page's noise and music wake choices are not offered yet |
 | Massage | off `00`, as the S9000 page always sends |
 | Duration (`duration`) | 10 min `01` (default), 20 min `02`, 30 min `03` |
 
@@ -220,19 +220,27 @@ follow the alarms Home Assistant sends.
 
 ### Audio
 
-| Command | Bytes |
-|---------|-------|
-| Media previous / play-pause / next | key `0x03104018` / `0x0310401A` / `0x03104019` |
-| Media volume up / down | key `0x03104016` / `0x03104017` |
-| USB play / exit | key `0x03105003` / `0x03104031` |
-| Noise track 1 / 2 / 3 | key `0x03104020` / `0x03104021` / `0x03104022` |
-| Stop noise | key `0x03104023` |
-| Noise volume (raw 0-255) | extended key `0x0A` |
-| Acoustic (music) playback, sonic type 1 | key `0x03104013` |
-| Reset sound | key `0x03104035` |
-| Sound presets 0-5 (app order) | key `0x03104033`, `0x0310403A`, `0x03104032`, `0x03104034`, `0x0310403B`, `0x0310403C` |
-| Sound cutoff (raw 0-255) | extended key `0x0E` |
-| EQ profile value 1-10 | extended key `0x0D` |
+The sonic massage page's acoustic (music), noise and equalizer screens drive
+the bed's speakers. Their keys are buttons, available but disabled by default;
+**White noise** and **Sound preset** are selects and **Noise volume** a number.
+The selects and the number show a value once its frames reached the bed; the
+bed does not report them.
+
+| Entity | Bytes | Sequence |
+|--------|-------|----------|
+| Switch to music | key `0x03104013` (sonic type 1) | Twice, then STOP |
+| Previous track / Play or pause music / Next track | key `0x03104018` / `0x0310401A` / `0x03104019` | Twice, then STOP |
+| Speaker volume up / down | key `0x03104016` / `0x03104017` | Once; the app repeats these while the key is held |
+| Play USB music | key `0x03105003` | Twice, then STOP |
+| Leave USB music | key `0x03104031` | Twice |
+| White noise Off / Noise 1 / 2 / 3 | key `0x03104023` / `0x03104020` / `0x03104021` / `0x03104022` | Twice, then STOP |
+| Noise volume 1-5 | extended key `0x0A`, value = level | Twice, then STOP |
+| Sound preset 1-6 (app order) | key `0x03104033`, `0x0310403A`, `0x03104032`, `0x03104034`, `0x0310403B`, `0x0310403C` | Twice |
+| Reset sound settings | key `0x03104035` | Twice |
+
+Not offered: the equalizer's band and tone sliders (extended key `0x0D`, values
+1-10), the sound cutoff (extended key `0x0E`) and the USB track choice. Which
+slider position sends which value is not traced yet.
 
 ### Session, Sleep Monitor and Environment
 
@@ -289,6 +297,9 @@ Both forms below are accepted:
 | Memory and preset store, reset saved positions | 55 writes at 100 ms, no STOP |
 | Brightness, color, sonic mode/intensity/frequency/timer/type | 2 writes at 100 ms, then STOP |
 | Alarm on / off | Date/time calibration (on only), then 2 writes at 100 ms, no STOP |
+| Music track and play, USB play, white noise, noise volume | 2 writes at 100 ms, then STOP |
+| Leave USB, sound preset, reset sound | 2 writes at 100 ms, no STOP |
+| Speaker volume up / down | 1 write |
 | Configuration recovery | One retry after 12 seconds |
 
 ## Notes
