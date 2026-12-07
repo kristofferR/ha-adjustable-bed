@@ -18406,7 +18406,8 @@ later. The write goes without response when FFE2 offers it, and the receiver
 sends no reply. Selected beds change one at a time, and a STOP accepted before a
 bed's write cancels the rest. A combined bed that shares one Bluetooth
 connection releases its other side first and keeps that connection until the
-group change has closed. This is receiver-local setup, independent of combining
+group change has closed. If a group connection fails to close, the other side's
+next connection can fail until the receiver drops it. This is receiver-local setup, independent of combining
 beds in Home Assistant, and like the other whole-bed settings it needs a
 standalone or two-address entry.
 
