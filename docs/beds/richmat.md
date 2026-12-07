@@ -19677,10 +19677,14 @@ checked on the live link.
 |---|---|---|
 | CPRN | Head, foot, flat, zero gravity and anti-snore | Under-bed light and synchronized movement |
 | CORN | Head, foot, combined head and foot, lumbar, pillow, zero gravity, anti-snore and memory 1–2 | Under-bed light and synchronized movement |
-| Saved project | Layout-specific movement, presets and memory | Some layouts add levels, timers, massage, fans, vibration, air or other accessories |
+| Saved project | Layout-specific movement, presets and memory | Some layouts add levels, timers, massage, fans, vibration, air, the base's music player or other accessories |
 | Roomi | Head, foot, lumbar, pillow, flat, zero gravity, anti-snore, read, relax and memory 1–2 | Under-bed light, massage pattern, head and foot intensity steps and 10-, 20- and 30-minute timers |
 
 The Save controls send the preset’s alternate command once, on confirmation.
+Music keys drive the speaker built into the base: volume, play or pause, next
+and previous track, its Bluetooth input, music mode, song and music off, as
+each layout offers them. They are utility buttons, disabled until enabled.
+The app does not show the base's music status, so neither does the integration.
 Use [Hold control](../SERVICES.md#hold_control) for a sustained operation.
 The receiver has no independently addressed left or right command on these
 routes. Clock and name writes are unavailable. Raw travel and angle reports
@@ -19825,6 +19829,10 @@ after 500 ms without another notification.
 | Anti-snore | `46` / `46` |  | `69` / `69` |
 | Anti-snore setting | `CB` / `CB` |  |  |
 | Aromatherapy | `3B` / `3B` |  | `00` / `00` |
+| Bluetooth music on/off | `D8` / `D8` |  |  |
+| Change music mode | `C4` / `C4` |  |  |
+| Change song | `B8` / `B8` |  |  |
+| Change volume | `B7` / `B7` |  |  |
 | Controller lock on/off | `84` / `84` |  |  |
 | Controller lock on/off | `84` / `84` |  | `84` / `84` |
 | Deep sleep position | `F6` / `F6` |  | `F7` / `F7` |
@@ -20006,11 +20014,15 @@ after 500 ms without another notification.
 | Motor 5 down |  | `D1` / `D1` |  |
 | Motor 5 up |  | `D0` / `D0` |  |
 | Motor and massage all off | `47` / `47` |  |  |
+| Music off | `B9` / `B9` |  |  |
 | Music vibration level 1 | `DD` / `DD` |  |  |
 | Music vibration level 2 | `DE` / `DE` |  |  |
 | Music vibration level 3 | `DF` / `DF` |  |  |
 | Music vibration mode | `D6` / `D6` |  |  |
 | Music vibration off | `DC` / `DC` |  |  |
+| Music volume down | `D5` / `D5` |  |  |
+| Music volume up | `D4` / `D4` |  |  |
+| Next track | `D3` / `D3` |  |  |
 | Pillow 2 down |  | `7B` / `7B` |  |
 | Pillow 2 up |  | `7A` / `7A` |  |
 | Pillow down |  | `40` / `40` |  |
@@ -20021,6 +20033,8 @@ after 500 ms without another notification.
 | Pillow up |  | `41` / `41` |  |
 | Pillow up |  | `44` / `44` |  |
 | Pillow up | `41` / `41` |  |  |
+| Play or pause music | `D7` / `D7` |  |  |
+| Previous track | `D2` / `D2` |  |  |
 | Raise head and stop foot | `3D` / `3D` |  |  |
 | Reading position | `F2` / `F2` |  |  |
 | Reading position | `F2` / `F2` |  | `F3` / `F3` |
