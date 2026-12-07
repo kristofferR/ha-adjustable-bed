@@ -811,3 +811,96 @@ def test_snore_page_without_preset_rows_has_no_select():
     ctrl = make("virm")
     ctrl._dev = {"snore": True}
     assert not [s for s in ctrl.controller_select_specs if s.key == "richmat_mh_snore"]
+
+
+MUSIC_KEYS = {
+    "d2": "Previous music track",
+    "d3": "Next music track",
+    "d4": "Music volume up",
+    "d5": "Music volume down",
+    "d6": "Music vibration mode",
+    "d7": "Music play/pause",
+    "d8": "Bluetooth music on/off",
+    "c4": "USB music on/off",
+    "b7": "Music volume",
+    "b8": "Music switch",
+    "b9": "Music on/off",
+}
+
+
+# Every surface with music keys, from the frozen report's massage-page widgets.
+@pytest.mark.parametrize(
+    ("model", "codes"),
+    [
+        ("a5rn", "d4 d5 d6 d8"),
+        ("aern", "d4 d5 d7 d2 d3 d6 d8"),
+        ("afrn", "d4 d5 d6 d8"),
+        ("alrn", "d4 d5 d6 d7 d8"),
+        ("amrn", "d4 d5 d7 d6 d8"),
+        ("b9rn", "d8"),
+        ("born", "d4 d5 d7 d6 d8"),
+        ("crrn", "d4 d5 d7 d6 d8"),
+        ("d1rn", "d4 d5 d2 d3 d7 d6 c4 d8"),
+        ("dtrm", "d4 d5 d6 d8"),
+        ("eerm", "b7 b8 b9"),
+        ("fgrm", "d4 d5 d7 d2 d3 d6 d8"),
+        ("fmrm", "d2 d3 d4 d5 d7 d6 d8"),
+        ("fnrm", "d2 d3 d4 d5 d7 d6 d8"),
+        ("garm", "d4 d5 d6 d8"),
+        ("gkrm", "d4 d5 d6 d8"),
+        ("glrm", "d4 d5 d6 d8"),
+        ("gqrm", "d4 d5 d6 d8"),
+        ("hwrm", "d4 d5 d6 d8"),
+        ("hxrm", "d4 d5 d7 d6 d8"),
+        ("hyrm", "d4 d5 d6 d8"),
+        ("k5rm", "d2 d3 d4 d5 d6 d7 d8"),
+        ("kgrm", "d4 d5 d7 d6 d8"),
+        ("ltrm", "d4 d5 d6 d8"),
+        ("mprm", "d4 d5 d7 d2 d3 d6 d8"),
+        ("mvrm", "d8"),
+        ("mwrm", "d8"),
+        ("mxrm", "d8"),
+    ],
+)
+async def test_music_keys_drive_the_bases_speaker(model, codes):
+    with virtual_clock():
+        ctrl = make(model)
+        buttons = {spec.key: spec for spec in ctrl.controller_button_specs}
+        offered = {key.removeprefix("richmat_mh_") for key in buttons} & MUSIC_KEYS.keys()
+        assert offered == set(codes.split())
+        for code in codes.split():
+            button = buttons[f"richmat_mh_{code}"]
+            assert button.name == MUSIC_KEYS[code]
+            ctrl.client.write_gatt_char.reset_mock()
+            await button.press_fn(ctrl)
+            # Each music key taps once, then the shared release.
+            frame = bytes((0x6E, 0x01, 0x00, int(code, 16)))
+            assert frames(ctrl) == [(frame + bytes((sum(frame) & 0xFF,))).hex(), "6e01006edd"]
+
+
+@pytest.mark.parametrize(("model", "usb"), [("d1rn", True), ("garm", False)])
+async def test_usb_music_shows_the_reported_mode_and_is_queried_at_connect(model, usb, sleeps):
+    from custom_components.adjustable_bed import command_scheduler as scheduler
+    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+    from tests.test_shown_state import _running_command
+
+    ctrl = make(model)
+    keys = [spec.key for spec in ctrl.controller_state_binary_sensor_specs]
+    assert ("bedtech_usb_music" in keys) is usb
+    command = _running_command(ctrl._coordinator.cancel_command)
+    token = scheduler._CURRENT_COMMAND_CONTEXT.set(command)
+    try:
+        await ctrl._run_session_setup()
+    finally:
+        scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
+    # The app's music query; only the USB switch reads its reply.
+    assert ("6e15010185" in frames(ctrl)) is usb
+    state = ctrl._coordinator.controller_state
+    sender = SimpleNamespace(uuid="notify")
+    # A report can arrive split across notifications; the app waits for all five bytes.
+    for parts, shown in ((("6e90b1", "600f"), True), (("6e90b020ce",), False)):
+        for part in parts:
+            ctrl._handle_notification(sender, bytearray.fromhex(part))
+        assert state.get(USB_MUSIC) is (shown if usb else None)
+    ctrl.on_disconnect()
+    assert state.get(USB_MUSIC) is None

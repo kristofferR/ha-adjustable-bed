@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_UTILITY
 from ...codec import richmat as codec
 from ...command_scheduler import command_frames_counted, current_command_context, note_frame_skipped
 from ...controller_state import StateKey
@@ -54,6 +55,9 @@ if TYPE_CHECKING:
 SNORE_ENABLED: Final = StateKey[bool | None]("bedtech_snore_enabled")
 CALENDAR_ROWS: Final = StateKey[list[dict[str, int]]]("bedtech_calendar_rows")
 ACCESSORY: Final = StateKey[dict[str, int]]("bedtech_accessory_state")
+# The music player's USB mode, which the app's USB switch shows.
+USB_MUSIC: Final = StateKey[bool | None]("bedtech_usb_music")
+USB_MUSIC_CODE: Final = 0xC4
 
 
 class Classifier(p.Classifier):
@@ -74,6 +78,10 @@ class Classifier(p.Classifier):
             self.buffer = ""
             return [p.Event("calendar", combined)] if len(combined) >= 24 else []
         if combined.startswith("6e90b") or self.rx_type == "MUSIC_VIBRATOR":
+            # The app waits for a whole five-byte report, which can span notifications.
+            if len(combined) < 10:
+                self.buffer = combined
+                return []
             self.buffer = ""
             return [p.Event("accessory", combined)]
         return super().feed(data)
@@ -490,9 +498,19 @@ class BedTechClassicController(RichmatMHAppController):
             feature="smart light lock control",
         )
 
+    def _usb_music(self) -> bool:
+        """The layout's USB music switch: one toggle code, its state from the bed."""
+        return any(c.code == USB_MUSIC_CODE for c in self._controls() if c.area == "massage")
+
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
-        return tuple(
+        usb = (
+            ControllerStateBinarySensorSpec(
+                str(USB_MUSIC), str(USB_MUSIC), USB_MUSIC, "mdi:usb",
+                entity_registry_enabled_default=False, card=CARD_UTILITY,
+            ),
+        ) if self._usb_music() else ()
+        return usb + tuple(
             ControllerStateBinarySensorSpec(
                 key, str(key), key, "mdi:lock", entity_registry_enabled_default=False
             )
@@ -822,10 +840,11 @@ class BedTechClassicController(RichmatMHAppController):
                 )
                 interval = INIT_INTERVAL_S[pending.version]
                 for frame in frames:
-                    # Network/media/recognizer capabilities have no bed control.
-                    if frame not in (
-                        p.TX_SPEECH,
-                        codec.function(1, action="deviceFunctionItemCheckMusic"),
+                    # Network and recognizer capabilities have no bed control. The
+                    # music query's reply is shown only by the USB music switch.
+                    if frame != p.TX_SPEECH and (
+                        frame != codec.function(1, action="deviceFunctionItemCheckMusic")
+                        or self._usb_music()
                     ):
                         await self._write_query(frame)
                     await asyncio.sleep(interval)
@@ -898,6 +917,8 @@ class BedTechClassicController(RichmatMHAppController):
                 raw = bytes.fromhex(event.data[offset : offset + 10])
                 if raw[2] >> 4 == 11:
                     self._accessory.update({"mode": (raw[3] >> 6) & 1, "power": (raw[3] >> 5) & 1})
+                    if self._usb_music():
+                        self.forward_controller_state_updates(USB_MUSIC(bool(raw[2] & 1)))
                 elif raw[2] == 0xD2:
                     self._accessory["intensity"] = int.from_bytes(raw[3:4], signed=True)
             self.forward_controller_state_update(ACCESSORY, dict(self._accessory))
@@ -936,6 +957,8 @@ class BedTechClassicController(RichmatMHAppController):
         self._calendar_records.clear()
         self._calendar_alarms.clear()
         self._accessory.clear()
+        if self._usb_music():
+            self.forward_controller_state_updates(USB_MUSIC(None))
         super().on_disconnect()
         self._publish_calendar_alarms()
 

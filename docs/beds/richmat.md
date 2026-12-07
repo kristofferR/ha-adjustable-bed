@@ -17734,6 +17734,15 @@ light, including BT3000, BT4000, BT6500 and BT7000: the app hides only the small
 duplicate icon there. Surfaces with a light page get the colour light. J2RM, J7RM,
 P2RM and ZRA0 also list **Light off** (`75`).
 
+Twenty-eight surfaces have music keys on their massage page for the speaker
+built into the base: volume, vibration mode, play or pause, previous and next
+track and its Bluetooth input (`D2`–`D8`), or EERM's volume, switch and on/off
+(`B7`–`B9`). They are utility buttons, disabled by default. D1RN adds
+**USB music on/off** (`C4`), which toggles the player's USB mode. Its
+disabled-by-default **USB music mode** sensor shows the mode the bed reports;
+on D1RN the integration sends the app's music query at connect so that state
+is known.
+
 On CFRM, the light lock state the bed reports is a sensor, disabled by
 default; the light lock has no toggle command, because the app's button for it
 sends nothing. The motor-page lock command is separate. Snore acknowledgements
@@ -17779,7 +17788,7 @@ reply is held until it is complete depends on the reply type. Connection state i
 when a link is reused.
 
 Wi-Fi, network administration, cloud accounts, group administration, firmware
-updates, audio, phone recognition infrastructure, manufacturing/test paths,
+updates, music the phone plays, phone recognition infrastructure, manufacturing/test paths,
 desks and unrelated physiological reports are outside this integration. A
 bed action the app's voice control sends is available where the selected model
 also has it as an ordinary control.
@@ -17907,6 +17916,17 @@ them; entity pages require the receiver's version and initialization replies.
 | Generic | Msg Wave2 | press | 6E 01 00 4A B9 | once |
 | Generic | Msg2 Intensity3 | press | 6E 01 00 9F 0E | once |
 | Generic | Msg3 Intensity Inc | press | 6E 01 00 E0 4F | once |
+| Generic | Music Next | press | 6E 01 00 D3 42 | once |
+| Generic | Music On Off | press | 6E 01 00 B9 28 | once |
+| Generic | Music On Off2 | press | 6E 01 00 D8 47 | once |
+| Generic | Music Previous | press | 6E 01 00 D2 41 | once |
+| Generic | Music Start Pause | press | 6E 01 00 D7 46 | once |
+| Generic | Music Switch | press | 6E 01 00 B8 27 | once |
+| Generic | Music Usb On Off | press | 6E 01 00 C4 33 | once |
+| Generic | Music Vibration Mode | press | 6E 01 00 D6 45 | once |
+| Generic | Music Volume | press | 6E 01 00 B7 26 | once |
+| Generic | Music Volume Down | press | 6E 01 00 D5 44 | once |
+| Generic | Music Volume Up | press | 6E 01 00 D4 43 | once |
 | Generic | Off | press | 6E 01 00 5E CD | once |
 | Generic | On Off | press | 6E 01 00 5D CC | once |
 | Generic | On Off | press | 6E 01 00 5E CD | once |

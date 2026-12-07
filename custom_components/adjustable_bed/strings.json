@@ -9194,6 +9194,9 @@
       "tsi_rfp_music_massage": {
         "name": "Music massage"
       },
+      "bedtech_usb_music": {
+        "name": "USB music mode"
+      },
       "stareep_alarm_enabled": {
         "name": "Wake alarm enabled"
       },
