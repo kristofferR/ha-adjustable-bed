@@ -58,11 +58,13 @@ async def test_sliders_and_modes_send_the_app_frames(runtime, clock, app):
     assert mode.current_option == "cinema"
 
     # Outside Custom only volume and vibration move; vibration stays with its mode.
-    assert set(bed.unavailable_controller_entity_keys) == {f"{app}_treble", f"{app}_bass"}
+    assert not numbers["treble"].available and not numbers["bass"].available
+    assert numbers["volume"].available and numbers["vibration"].available
     with pytest.raises(ServiceValidationError):
         await numbers["treble"].async_set_native_value(3)
     await numbers["vibration"].async_set_native_value(4)
     await mode.async_select_option("custom")
+    assert numbers["treble"].available and numbers["bass"].available
     await mode.async_select_option("cinema")
     assert writes(co)[5:] == [
         b"$#V04\rR\r",

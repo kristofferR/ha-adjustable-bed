@@ -233,7 +233,9 @@ class BedgearController(
         """Treble and bass change only in the Custom sound mode, as the app's page allows."""
         if not self.profile.music or self._music.mode == "custom":
             return ()
-        return (f"{self.profile.key}_treble", f"{self.profile.key}_bass")
+        return tuple(
+            f"controller_number_{self.profile.key}_{channel}" for channel in ("treble", "bass")
+        )
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
