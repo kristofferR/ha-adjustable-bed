@@ -1649,6 +1649,11 @@ and bed-light buttons appear. The original A8RM panel has two motors, Flat,
 Zero gravity and a light toggle. Layouts with remote modes offer a numbered
 mode selection on framed transports. Child lock, synchronization and reset
 are offered where the panel binds them. Reset requires confirmation.
+The bed speaker's keys are buttons too:
+CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
+volume, vibration, play/pause, speaker on/off and music-lock tap keys
+(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
+has no volume-up or music-lock key, and G7RM only speaker on/off. They start disabled.
 
 **Refresh bed settings** reads the receiver's accessory flags. A light
 report enables RGB and a 0–300 second timeout. A qualifying layout with a
@@ -1756,7 +1761,12 @@ panel's separate save command.
 
 Every other layout shows the keys its app panel draws: numbered motors and
 grouped moves, presets and their saves, massage keys and timers, the light,
-child lock and reset. A key's long press, such as turning massage off on
+child lock, reset and the bed speaker's keys. These include
+CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
+volume, vibration, play/pause, speaker on/off and music-lock tap keys
+(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
+has no volume-up or music-lock key, and G7RM only speaker on/off;
+they start disabled. A key's long press, such as turning massage off on
 D7RM's wave key or the light off on CZRM, is its own button and waits for the
 app's hold time. On
 YFRM, YGRM, BRRM, APRM and AQRM, **Preset button mode** sends the panel's
@@ -24273,6 +24283,13 @@ and also queries alarms on layouts that list alarm actions.
 RGB and the 0–300 second light timeout appear after a valid LED reply on the
 current connection. Zero keeps the light on. The light and fan timers show
 locally saved settings.
+
+The bed speaker's keys are buttons too:
+CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
+volume, vibration, play/pause, speaker on/off and music-lock tap keys
+(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
+has no volume-up or music-lock key, and G7RM only speaker on/off. Smart Base also offers them on GARM, GDRM,
+GKRM, HWRM, HXRM and HYRM. They start disabled.
 
 ### Protocol Details
 

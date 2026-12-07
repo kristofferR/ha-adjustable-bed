@@ -322,6 +322,31 @@ async def test_bedtech_layout_controls_reach_both_transports(hass, product, key,
     assert await press_layout_control(hass, app.BEDTECH, product, "n1", key) == [raw, "6e"]
 
 
+# The bed speaker's keys: Bedtech control-matrix.tsv and Easy Rest layout-catalog.json
+# rows (once on touch; the music-lock tap is the D9 short of the lock key).
+AUDIO_KEYS = [
+    ("CWRM", "audio_volume_cycle", "6e0100b726", "b7"),
+    ("CWRM", "audio_track_cycle", "6e0100b827", "b8"),
+    ("CWRM", "audio_off", "6e0100b928", "b9"),
+    ("F4RM", "audio_previous_track", "6e0100d241", "d2"),
+    ("F4RM", "audio_next_track", "6e0100d342", "d3"),
+    ("FGRM", "audio_volume_up", "6e0100d443", "d4"),
+    ("FGRM", "audio_volume_down", "6e0100d544", "d5"),
+    ("FMRM", "audio_vibration", "6e0100d645", "d6"),
+    ("FMRM", "audio_play_pause", "6e0100d746", "d7"),
+    ("FNRM", "audio_lock", "6e0100d948", "d9"),
+    ("G7RM", "audio_toggle", "6e0100d847", "d8"),
+]
+
+
+@pytest.mark.parametrize(("product", "key", "framed", "raw"), AUDIO_KEYS)
+async def test_speaker_keys_reach_both_transports(hass, verified_app, product, key, framed, raw):
+    assert await press_layout_control(hass, verified_app, product, "w1", key) == [
+        "6e02010071", framed, "6e01006edd",
+    ]
+    assert await press_layout_control(hass, verified_app, product, "n1", key) == [raw, "6e"]
+
+
 # Easy Rest 1.1.1 report/layout-catalog.json writes, across the panel shapes.
 @pytest.mark.parametrize(("product", "key", "framed", "raw"), [
     ("AERM", "raise_head_and_foot", "6e01002392", "23"),
