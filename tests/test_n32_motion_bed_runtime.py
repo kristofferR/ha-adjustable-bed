@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import voluptuous as vol
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import async_migrate_entry
@@ -365,6 +365,35 @@ async def test_delete_alarm_checks_every_target_before_the_first_write(runtime):
             blocking=True,
         )
     assert not writes(client)
+
+
+async def test_delete_alarm_connects_every_bed_before_clearing_any(runtime):
+    hass, coordinator, client = runtime
+    other = AdjustableBedCoordinator(hass, entry(hass, address="AA:BB:CC:DD:EE:43"))
+    _, _, other_client = make_bed()
+    other._client = other_client
+    other._controller = await create_controller(
+        other, BED_TYPE_N32_MOTION_BED, "auto", other_client
+    )
+    try:
+        with (
+            patch.object(other, "async_ensure_connected", AsyncMock(return_value=False)),
+            patch(
+                "custom_components.adjustable_bed.services._resolve_sided_targets",
+                return_value=([(coordinator, "both"), (other, "both")], []),
+            ),
+            pytest.raises(HomeAssistantError),
+        ):
+            await hass.services.async_call(
+                DOMAIN,
+                "n32_motion_bed_delete_alarm",
+                {"device_id": ["bed", "other"], "slot": 1, "confirmed": True},
+                blocking=True,
+            )
+        assert not writes(client)
+        assert not writes(other_client)
+    finally:
+        await other.async_shutdown()
 
 
 async def test_delete_alarm_needs_the_live_session(runtime):

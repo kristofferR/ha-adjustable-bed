@@ -37,7 +37,8 @@ async def handle_delete_alarm(call: ServiceCall) -> None:
         targets,
         N32MotionBedController,
         lambda controller: controller.apply_alarm(slot, "delete", None),
-        validate=lambda controller: controller.validate_alarm_slot(slot, "delete", None),
+        # Connect and check every selected bed before the first slot is cleared.
+        require_live=True,
         admissions=admissions,
     )
 
