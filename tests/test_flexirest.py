@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -530,27 +530,29 @@ async def test_native_setup_entities_and_actions(hass, connected_flexirest):
             "button", "press", {"entity_id": entity("button", key)}, blocking=True
         )
         assert frames(ctrl)[-1] == expected
-    # The music panel's track picker (C065) and volume slider (C068) show what was sent.
-    track, volume = entity("select", "controller_select_solace_music_track"), entity(
-        "number", "controller_number_solace_music_volume"
-    )
+    # The music panel's track picker (C065) shows what was sent.
+    track = entity("select", "controller_select_solace_music_track")
     assert hass.states.get(track).attributes["options"] == ["1", "2", "3", "4", "5"]
     assert hass.states.get(track).attributes["card_section"] == "audio"
-    assert hass.states.get(volume).attributes["card_role"] == "volume"
     await hass.services.async_call(
         "select", "select_option", {"entity_id": track, "option": "1"}, blocking=True
     )
     assert frames(ctrl)[-1] == "FFFFFFFF0100130B011C04"
-    await hass.services.async_call(
-        "number", "set_value", {"entity_id": volume, "value": 5}, blocking=True
-    )
-    assert frames(ctrl)[-1] == "FFFFFFFF0100140B052104"
     assert hass.states.get(track).state == "1"
-    assert hass.states.get(volume).state == "5.0"
-    # The volume reply (N8) shows the level the bed reports.
+    # The Speaker sets the volume slider's level (C068) and asks for it back (C067);
+    # it shows only the level the bed reports (N8).
+    speaker = entity("media_player", "controller_media_player_speaker")
+    assert hass.states.get(speaker).attributes["card_section"] == "audio"
+    assert hass.states.get(speaker).state == "unknown"
+    await hass.services.async_call(
+        "media_player", "volume_set", {"entity_id": speaker, "volume_level": 1.0}, blocking=True
+    )
+    assert frames(ctrl)[-2:] == ["FFFFFFFF0100140B052104", "FFFFFFFF0100150B001D04"]
+    assert hass.states.get(speaker).state == "unknown"
     ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100150B032004"))
     await hass.async_block_till_done()
-    assert hass.states.get(volume).state == "3.0"
+    assert hass.states.get(speaker).state == "on"
+    assert hass.states.get(speaker).attributes["volume_level"] == 0.5
 
 
 async def test_explicit_app_setup_and_per_side_ownership():
@@ -584,10 +586,12 @@ async def test_music_controls_follow_the_reported_audio_flag(controller, reply, 
     for description in buttons.values():
         assert description.is_supported is not None
         assert description.is_supported(controller) is audio
-    music = [*controller.controller_select_specs, *controller.controller_number_specs]
-    assert {s.key for s in music} == ({"solace_music_track", "solace_music_volume"} if audio else set())
-    # Like the music buttons, they wait for a running movement instead of stopping it.
+    music = controller.controller_select_specs
+    assert {s.key for s in music} == ({"solace_music_track"} if audio else set())
+    # Like the music buttons, the track waits for a running movement instead of stopping it.
     assert not any(s.cancel_running for s in music)
+    speakers = controller.controller_media_player_specs
+    assert [s.key for s in speakers] == (["speaker"] if audio else [])
     assert controller.capability_snapshot() == (None if reply is None else {"audio": audio})
     if audio:
         controller.client.write_gatt_char.reset_mock()
@@ -609,6 +613,28 @@ async def test_volume_reply_reports_the_level(controller):
 
     controller._parse_notification(bytes.fromhex("FFFFFFFF0100150B032004"))  # N8
     assert controller._coordinator.controller_state.get(AUDIO_VOLUME) == 3
+    # The app reads the nibble as the slider's level 1-5; anything else is unknown.
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100150B072404"))
+    assert controller._coordinator.controller_state.get(AUDIO_VOLUME) is None
+
+
+@pytest.mark.parametrize("audio", [False, True])
+async def test_startup_asks_for_the_volume_of_a_bed_with_audio(controller, audio):
+    async def run(query, **_):
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._remember_audio(audio)
+    controller.client.write_gatt_char.reset_mock()
+    session = MagicMock(is_current=MagicMock(return_value=True))
+    with patch(
+        "custom_components.adjustable_bed.beds.solace.sophie.asyncio.sleep", new_callable=AsyncMock
+    ):
+        await controller._startup(session, controller._generation)
+    sent = frames(controller)
+    assert ("FFFFFFFF0100150B001D04" in sent) is audio  # C067
+    if audio:
+        assert sent[-1] == "FFFFFFFF0100150B001D04"
 
 
 async def test_a_changed_audio_flag_is_stored_from_the_reply(controller):

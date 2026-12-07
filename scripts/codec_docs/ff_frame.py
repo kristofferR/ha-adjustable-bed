@@ -421,6 +421,7 @@ def render_ff_frame_audio() -> str:
     rows = [
         ("Music toggle", _hex(C.MUSIC_TOGGLE)),
         ("Music off", _hex(C.MUSIC_OFF)),
+        ("Volume query", _hex(C.AUDIO_VOLUME_QUERY)),
     ]
     rows += [
         (f"Music track {track}", _hex(ff_codec.summed(0x01, 0x13, bytes((track,)))))

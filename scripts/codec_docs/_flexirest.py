@@ -26,6 +26,7 @@ def render() -> str:
         ("Fault query", app.FAULT_QUERY),
         ("Music (beds with audio)", C.MUSIC_TOGGLE),
         ("Music off (beds with audio)", C.MUSIC_OFF),
+        ("Music volume query (beds with audio)", C.AUDIO_VOLUME_QUERY),
         *(
             (f"Saved {key} query", frame)
             for key, frame in zip(
@@ -43,6 +44,7 @@ def render() -> str:
         ("Controller sync query", app.SYNC_DELAY_MS),
         ("First saved preset query", app.PRESET_QUERY_DELAY_MS),
         ("Between saved preset queries", app.PRESET_QUERY_SPACING_MS),
+        ("Music volume query (beds with audio)", app.VOLUME_QUERY_DELAY_MS),
         ("Android long-press save / clear threshold", app.PRESET_HOLD_MS),
     )
     return _block(

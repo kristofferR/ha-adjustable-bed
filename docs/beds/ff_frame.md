@@ -378,6 +378,7 @@ Routes: MotionFlex.
 |---|---|
 | Music toggle | `FF FF FF FF 01 00 13 0B FF 1A 05` |
 | Music off | `FF FF FF FF 01 00 13 0B 00 1B 04` |
+| Volume query | `FF FF FF FF 01 00 15 0B 00 1D 04` |
 | Music track 1 | `FF FF FF FF 01 00 13 0B 01 1C 04` |
 | Music track 2 | `FF FF FF FF 01 00 13 0B 02 1D 04` |
 | Music track 3 | `FF FF FF FF 01 00 13 0B 03 1E 04` |
@@ -562,9 +563,11 @@ observed Bluetooth name. Detection is limited to names beginning with the values
 - MotionFlex: brightness 0-10, where level 0 is off; every route with presets
   except Legacy S4-Y has the three light timers ([Lights](#lights)).
 - MotionFlex: relaxing bedtime, **Music** and **Music off** buttons, a
-  **Music track** select (tracks 1-5) and a **Music volume** number (levels 1-5)
-  ([Audio](#audio)). The track and volume show what was last sent, and the
-  volume follows the bed's volume reply.
+  **Music track** select (tracks 1-5) showing the track last sent, and a
+  **Speaker** media player that sets the volume (levels 1-5) and shows the
+  level the bed reports ([Audio](#audio)). The bed reports its volume only when
+  asked, so the volume query follows the startup queries and every volume
+  change.
 
 #### Timing
 
@@ -577,7 +580,8 @@ See [Timing](#timing). Presets are single writes without STOP.
   Program frames echoed back ([Presets](#presets), [Memory](#memory)) set or
   clear the same flags. These flags are not position feedback.
 - MotionFlex: brightness (`FF FF FF FF 05 00 01`, level in the next byte),
-  music volume (`FF FF FF FF 01 00 15 0B`, the low nibble of the next byte),
+  music volume (`FF FF FF FF 01 00 15 0B`, the low nibble of the next byte,
+  read as the 1-5 level the app's slider sets; other values are unknown),
   no-alarm and audio availability (`FF FF FF FF 01 00 03 0B`) and alarm
   settings (`FF FF FF FF 01 00 04 13`) are decoded into controller state.
 
@@ -585,6 +589,10 @@ See [Timing](#timing). Presets are single writes without STOP.
 
 - `adjustable_bed.set_alarm` (MotionFlex) programs enabled state, time,
   weekdays, bed action, massage and sound ([Clock and alarm](#clock-and-alarm)).
+- `adjustable_bed.solace_audio` (5.1.0) is gone: the **Music track** select
+  and the **Speaker** replace its track and volume operations. Its volume
+  query is sent by the Speaker itself, and its alarm sound preview has no
+  replacement.
 
 #### Evidence
 
@@ -1519,11 +1527,12 @@ the brightness controls accept their supported range after a brightness reply.
 No motor position, angle, extra axes, circulation zones or addressed side controls are exposed.
 
 The bed's own speaker uses MotionFlex's [audio frames](#audio). Like the app's
-music panel, **Music**, **Music off**, **Music track** (tracks 1-5) and **Music
-volume** (levels 1-5) appear once a reply reports audio (the no-alarm or alarm
-status reply's audio byte), and the choice is remembered for the bed. The track
-and volume show what was last sent, and the volume follows the bed's volume
-reply. Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning,
+music panel, **Music**, **Music off**, **Music track** (tracks 1-5) and the
+**Speaker** media player appear once a reply reports audio (the no-alarm or
+alarm status reply's audio byte), and the choice is remembered for the bed. The
+track shows what was last sent. The Speaker sets volume 1-5 and shows the level
+the bed reports: the volume query is sent after startup and after every volume
+change, since the bed answers only when asked. Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning,
 bed network/cloud/account services and firmware updates are outside this
 profile.
 
@@ -1551,6 +1560,7 @@ profile.
 | Fault query | `FF FF FF FF 03 00 5A 00 02 FE D2` |
 | Music (beds with audio) | `FF FF FF FF 01 00 13 0B FF 1A 05` |
 | Music off (beds with audio) | `FF FF FF FF 01 00 13 0B 00 1B 04` |
+| Music volume query (beds with audio) | `FF FF FF FF 01 00 15 0B 00 1D 04` |
 | Saved memory_1 query | `FF FF FF FF 03 00 28 00 03 9F 09` |
 | Saved memory_2 query | `FF FF FF FF 03 00 30 00 03 1F 0E` |
 | Saved tv query | `FF FF FF FF 03 00 18 00 03 9F 06` |
@@ -1569,6 +1579,7 @@ profile.
 | Controller sync query | 1500 |
 | First saved preset query | 2300 |
 | Between saved preset queries | 500 |
+| Music volume query (beds with audio) | 4800 |
 | Android long-press save / clear threshold | 2000 |
 
 | Selector | Effect |
@@ -1599,7 +1610,7 @@ the brightness entity unknown. No remaining light duration is inferred.
 Alarm replies expose time, enabled state, weekdays, mode and massage. Raw status,
 sound and retained modes outside the selectable set stay in protocol diagnostics.
 The reply's audio flag selects the alarm's chime or music choices and shows the
-music controls. A volume reply (`FF FF FF FF 01 00 15 0B`) reports the volume. A no-alarm reply clears the prior alarm. Fault replies expose
+music controls. A volume reply (`FF FF FF FF 01 00 15 0B`) reports the Speaker's volume. A no-alarm reply clears the prior alarm. Fault replies expose
 the named part and fault, with raw codes retained only in protocol diagnostics.
 Fault part labels do not create extra motor controls.
 

@@ -28,6 +28,10 @@ LIGHT_QUERY_DELAY_MS: Final = 1000
 PRESET_QUERY_DELAY_MS: Final = 2300
 PRESET_QUERY_SPACING_MS: Final = 500
 PRESET_HOLD_MS: Final = 2000
+# The app asks for the volume only when its panel opens; the integration asks
+# once after the last preset query, on a bed that reports audio.
+VOLUME_QUERY_DELAY_MS: Final = PRESET_QUERY_DELAY_MS + 5 * PRESET_QUERY_SPACING_MS
+VOLUME_QUERY: Final = C.AUDIO_VOLUME_QUERY
 SYNC_OFF: Final = codec.summed(1, 9, b"\x00")
 SYNC_ON: Final = codec.summed(1, 9, b"\x01")
 SYNC_QUERY: Final = codec.summed(1, 10, b"\x0f")

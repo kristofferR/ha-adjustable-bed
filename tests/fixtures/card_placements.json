@@ -6336,10 +6336,6 @@
  "number:smartbed_wave": {
   "card_section": "massage"
  },
- "number:solace_music_volume": {
-  "card_section": "audio",
-  "card_role": "volume"
- },
  "number:starcode_abm5_4_light_level": {
   "card_section": "lighting",
   "card_role": "level"

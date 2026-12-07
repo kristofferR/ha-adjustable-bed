@@ -10115,9 +10115,6 @@
       "ai_bed_music_volume": {
         "name": "Music volume"
       },
-      "solace_music_volume": {
-        "name": "Music volume"
-      },
       "ai_bed_heat": {
         "name": "Heat level"
       },

@@ -3142,6 +3142,15 @@ checked before either changes. See the
 [Snore Monitor guide](beds/onlysnore.md#settings-and-alarms) for how one-time
 alarms use the weekday.
 
+## Solace
+
+`solace_audio`, added in 5.1.0, is gone; calling it raises a repair. Choose a
+MotionFlex or FlexiRest track with the **Music track** select and set the volume
+on the **Speaker** media player, which shows the volume the bed reports. The
+`query` operation has no replacement because the Speaker asks the bed for its
+volume itself, and `preview` (the alarm sound preview) has none. See
+[MotionFlex audio](beds/ff_frame.md#audio).
+
 ## Somos
 
 <a id="somos_action"></a>

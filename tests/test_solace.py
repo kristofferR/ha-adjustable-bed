@@ -286,6 +286,7 @@ class TestSolaceProfiles:
             build_solace_clock_command(now),
             *SolaceCommands.QUERY_Q2,
             SolaceCommands.LIGHT_STATUS_QUERY,
+            SolaceCommands.AUDIO_VOLUME_QUERY,
         ]
 
     async def test_stale_startup_query_does_not_write_to_replacement_controller(
@@ -323,6 +324,8 @@ class TestSolaceProfiles:
         assert [call.args[0].hex() for call in controller.write_command.await_args_list] == [
             "ffffffff0100130b031e04",
             "ffffffff0100140b042004",
+            # The bed reports its volume only when asked.
+            "ffffffff0100150b001d04",
         ]
 
     async def test_alarm_programming_publishes_requested_state(self) -> None:
@@ -374,9 +377,13 @@ class TestSolaceProfiles:
         coordinator.ble_device_name = "SealyMF Base"
         controller = SolaceController(coordinator)
 
-        controller._parse_notification(bytes.fromhex("FF FF FF FF 01 00 15 0B AF 00 00"))
+        controller._parse_notification(bytes.fromhex("FF FF FF FF 01 00 15 0B 03 00 00"))
         assert coordinator.handle_controller_state_updates.call_count == 1
-        assert published(*coordinator.handle_controller_state_updates.call_args.args) == {"solace_audio_volume": 15}
+        assert published(*coordinator.handle_controller_state_updates.call_args.args) == {"solace_audio_volume": 3}
+
+        # The app reads the low nibble as its slider level, 1-5; anything else is unknown.
+        controller._parse_notification(bytes.fromhex("FF FF FF FF 01 00 15 0B AF 00 00"))
+        assert published(*coordinator.handle_controller_state_updates.call_args.args) == {"solace_audio_volume": None}
 
         coordinator.handle_controller_state_updates.reset_mock()
         controller._parse_notification(bytes.fromhex("FF FF FF FF 05 00 01 FE 00 00 00"))
@@ -396,7 +403,7 @@ class TestSolaceProfiles:
                 "solace_alarm_sound": "music_5",
             }
 
-    async def test_music_track_and_volume_entities_send_and_show_the_level(
+    async def test_music_track_and_speaker_send_and_show_the_reported_level(
         self,
         hass: HomeAssistant,
         mock_solace_config_entry,
@@ -405,7 +412,7 @@ class TestSolaceProfiles:
         mock_bleak_client: MagicMock,
         enable_custom_integrations,
     ) -> None:
-        """The music panel's track picker and volume slider, then the bed's volume reply."""
+        """The music panel's track picker, and the Speaker at the volume the bed reports."""
         del mock_coordinator_connected, enable_custom_integrations
         mock_async_ble_device_from_address.return_value.name = "SealyMF Base"
         hass.config_entries.async_update_entry(
@@ -424,20 +431,24 @@ class TestSolaceProfiles:
         track = registry.async_get_entity_id(
             "select", DOMAIN, "AA:BB:CC:DD:EE:FF_controller_select_solace_music_track"
         )
-        volume = registry.async_get_entity_id(
-            "number", DOMAIN, "AA:BB:CC:DD:EE:FF_controller_number_solace_music_volume"
+        speaker = registry.async_get_entity_id(
+            "media_player", DOMAIN, "AA:BB:CC:DD:EE:FF_controller_media_player_speaker"
         )
-        assert track is not None and volume is not None
+        assert track is not None and speaker is not None
         await hass.services.async_call(
             "select", "select_option", {"entity_id": track, "option": "3"}, blocking=True
         )
+        # Level 4 of 1-5, then the query the bed answers with its volume.
         await hass.services.async_call(
-            "number", "set_value", {"entity_id": volume, "value": 4}, blocking=True
+            "media_player", "volume_set", {"entity_id": speaker, "volume_level": 0.75}, blocking=True
         )
         writes = [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list]
-        assert writes[-2:] == ["ffffffff0100130b031e04", "ffffffff0100140b042004"]
+        assert writes[-3:] == [
+            "ffffffff0100130b031e04",
+            "ffffffff0100140b042004",
+            "ffffffff0100150b001d04",
+        ]
         assert hass.states.get(track).state == "3"
-        assert hass.states.get(volume).state == "4.0"
 
         notify_callback = mock_bleak_client.start_notify.await_args.args[1]
         notify_callback(
@@ -445,7 +456,8 @@ class TestSolaceProfiles:
             bytearray.fromhex("FF FF FF FF 01 00 15 0B 05 00 00"),
         )
         await hass.async_block_till_done()
-        assert hass.states.get(volume).state == "5.0"
+        assert hass.states.get(speaker).state == "on"
+        assert hass.states.get(speaker).attributes["volume_level"] == 1.0
 
         notify_callback(
             SOLACE_CHAR_UUID,

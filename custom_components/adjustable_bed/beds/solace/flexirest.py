@@ -36,7 +36,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
-from .controller import AUDIO_VOLUME
+from .controller import AUDIO_VOLUME, reported_volume
 from .sophie import SophieController
 from .sophie_state import (
     ALARM_ENABLED,
@@ -97,7 +97,13 @@ class FlexirestController(SophieController):
         return True
 
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
-        return app.startup_schedule()
+        return [*app.startup_schedule(), (app.VOLUME_QUERY_DELAY_MS, app.VOLUME_QUERY)]
+
+    async def _startup_step(self, frame: bytes | None, generation: int) -> None:
+        # The volume query belongs to the music panel, shown once a reply reports audio.
+        if frame == app.VOLUME_QUERY and self._audio is not True:
+            return
+        await super()._startup_step(frame, generation)
 
     def _current_identity(self) -> tuple[str, object, object, int]:
         data = self._coordinator.entry.data
@@ -573,9 +579,7 @@ class FlexirestController(SophieController):
             # its sync rows; it does not prove a change in physical sync state.
             self._raw["android_sync_row_after_alarm"] = "hidden"
         if data.startswith(codec.HEADER + bytes((1, 0, 0x15, 11))) and len(data) >= 9:
-            # The volume reply: the app parses byte 8's low nibble as a decimal number.
-            if (volume := data[8] & 0x0F) <= 9:
-                updates.append(AUDIO_VOLUME(volume))
+            updates.append(AUDIO_VOLUME(reported_volume(data[8])))
         if data.startswith(codec.HEADER + bytes((3, 4))) and len(data) >= 10:
             part, fault = data[6:8].hex().upper(), data[8:10].hex().upper()
             self._raw.update(fault_part=part, fault_code=fault)
