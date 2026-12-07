@@ -684,7 +684,10 @@ async def test_flexx_reports_say_whether_a_source_switch_needs_bluetooth(hass, q
     notify(coord, music_report(0xB1, 0x00))
     assert ctrl._selection.music_bluetooth is False
     assert await press("music_source") == [BLUETOOTH, SOURCE]
-    notify(coord, music_report(0xB0, 0xFF))
+    # Bluetooth audio is bit 0x20 of the report, not 0x04.
+    notify(coord, music_report(0xB0, 0x04))
+    assert await press("music_source") == [BLUETOOTH, SOURCE]
+    notify(coord, music_report(0xB0, 0x20))
     assert await press("music_source") == [SOURCE]
     # The extended music record, then a Bluetooth press flips it back on.
     notify(coord, codec.record_20_len(9, 3, 2, (0, 0)).hex())
