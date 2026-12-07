@@ -739,7 +739,10 @@ async def test_both_sides_cleanup_does_not_target_the_unattempted_side():
 
 
 @pytest.mark.parametrize("transport", [0, 1])
-async def test_music_page_follows_the_bed_music_reply(transport):
+async def test_music_page_follows_the_bed_music_reply(transport, monkeypatch):
+    from custom_components.adjustable_bed.beds.casper_base import controller as casper
+
+    monkeypatch.setattr(casper, "MUSIC_PAGE_WAIT_S", 0.01)
     single = transport == 0
     ctrl, c = bed("nisconxc455b", transport=transport)
     native_runtime(ctrl, c)
