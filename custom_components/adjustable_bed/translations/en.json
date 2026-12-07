@@ -16631,7 +16631,7 @@
     },
     "jerome_bed": {
       "name": "Jerome’s power base: control bed",
-      "description": "Run an action from the selected bed layout. Preset saves and long-press controls require confirmation.",
+      "description": "Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls and group changes require confirmation.",
       "fields": {
         "device_id": {
           "name": "Bed",
@@ -16639,7 +16639,7 @@
         },
         "action": {
           "name": "Action",
-          "description": "Named layout action, such as head_up, zero_gravity or save_m1. Available actions are listed in the bed guide."
+          "description": "Named layout action, such as head_up, zero_gravity or save_m1. Available actions are listed in the bed guide. join_group and leave_group change the receiver's Bluetooth group."
         },
         "side": {
           "name": "Side",
@@ -16655,7 +16655,7 @@
         },
         "confirm": {
           "name": "Confirm action",
-          "description": "Required for preset saves and long-press actions."
+          "description": "Required for preset saves, long-press actions and group changes."
         },
         "duration_ms": {
           "name": "Movement duration",
@@ -16668,6 +16668,10 @@
         "aroma_times": {
           "name": "Aroma settings",
           "description": "For aroma_settings: mode 2 time in minutes, mode 3 time in minutes, and mode 3 pause in hours."
+        },
+        "group": {
+          "name": "Group",
+          "description": "For join_group: the group's four digits, such as 1234."
         },
         "long_press": {
           "name": "Long press",
@@ -19257,6 +19261,15 @@
     },
     "jerome_device_name": {
       "message": "The original Bluetooth name is needed to choose this bed’s command timing. Rescan the bed so Home Assistant can read its name, then try again."
+    },
+    "jerome_group_name": {
+      "message": "Choose a group of four digits, such as 1234."
+    },
+    "jerome_group_unavailable": {
+      "message": "This receiver does not offer Bluetooth groups."
+    },
+    "jerome_group_disconnect": {
+      "message": "The receiver link did not close after changing its Bluetooth group. Stop and disconnect it before continuing."
     },
     "sealy_control_invalid": {
       "message": "Choose a supported Sealy control, product and duration."

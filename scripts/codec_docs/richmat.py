@@ -2155,6 +2155,8 @@ def render_jerome_controls() -> str:
             ("Alarm, tomorrow at the same minute, TV", " / ".join(_hex(frame) for frame in classic_frames.alarm(1440, 0x58)), "300 ms after each write"),
             ("Held release", _hex(classic_frames.release("FRAMED")), "50 ms after the held action ends"),
             ("Tap release", _hex(classic_frames.release("RAW")), "150 ms after the tap; raw long-only controls define no release"),
+            ("Join group 1234 (FFE2)", _hex(codec.local_group("1234")), f"One write; link closes {classic_frames.GROUP_SETTLE_MS} ms afterward"),
+            ("Leave group (FFE2)", _hex(codec.local_group(None)), f"One write; link closes {classic_frames.GROUP_SETTLE_MS} ms afterward"),
         )),
         _table(("Massage slider stop", "D1RM", "D9RM"), (
             (label, _hex(classic_frames.massage_timer("D1RM", progress)), _hex(classic_frames.massage_timer("D9RM", progress)))

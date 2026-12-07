@@ -4418,6 +4418,10 @@ jerome_bed:
       example: [1, 1, 2]
       selector:
         object:
+    group:
+      example: "1234"
+      selector:
+        text:
     keep:
       default: false
       selector:

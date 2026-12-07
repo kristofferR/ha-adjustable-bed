@@ -18262,6 +18262,15 @@ layout’s wake mode when offered. An equal target minute means the next day. Th
 one-shot countdown, not a clock-synchronized weekly schedule. Acknowledgments
 are diagnostic events and do not prove a stored alarm time or selected action.
 
+Receivers with the FFE0 service, FFE2 write and FFE1 notification
+characteristics can join a local Bluetooth group. Use `action: join_group` with
+a four-digit `group`, or `action: leave_group`, on
+[`jerome_bed`](../SERVICES.md#jerome_bed), with `confirm: true`. One ASCII
+command goes to FFE2 without a subscription or reply, and the connection closes
+500 ms later. Selected beds change one at a time. This is receiver-local setup,
+independent of combining beds in Home Assistant, and like the other whole-bed
+settings it needs a standalone or two-address entry.
+
 #### Timing
 
 <!-- generated:jerome-controls -->
@@ -18578,6 +18587,8 @@ hint.
 | Alarm, tomorrow at the same minute, TV | `6E 05 A0 00 13` / `6E 06 05 58 D1` | 300 ms after each write |
 | Held release | `6E 01 00 6E DD` | 50 ms after the held action ends |
 | Tap release | `6E` | 150 ms after the tap; raw long-only controls define no release |
+| Join group 1234 (FFE2) | `41 54 2B 47 52 4F 55 50 31 32 33 34 0D 0A` | One write; link closes 500 ms afterward |
+| Leave group (FFE2) | `41 54 2B 52 45 42 49 4E 44 0D 0A` | One write; link closes 500 ms afterward |
 
 | Massage slider stop | D1RM | D9RM |
 |---|---|---|

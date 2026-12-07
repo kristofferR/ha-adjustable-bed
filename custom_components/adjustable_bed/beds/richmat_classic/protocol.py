@@ -37,6 +37,8 @@ ALARM_SPACING_MS: Final = 300
 QUERY_SPACING_MS: Final = 500
 SETTINGS_SPACING_MS: Final = 150
 """Aroma writes and the RGB busy interval."""
+GROUP_SETTLE_MS: Final = 500
+"""Jerome's power base: a group write to closing that receiver's link."""
 DESK_REFRESH_MS: Final = 200
 
 
