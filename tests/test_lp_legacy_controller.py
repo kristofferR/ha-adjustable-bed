@@ -326,3 +326,20 @@ async def test_an_empty_press_is_not_held(coordinator):
         controller = make_controller(coordinator, code)
         for held in controller._held_controls().values():
             assert controller._packet(held.press), (code, held.key)
+
+
+async def test_a_bounded_hold_ends_on_time_even_with_slow_writes(coordinator):
+    """A 300 ms hold whose writes take 200 ms sends two presses, not three, then releases."""
+    code, control = find_control(1, 2)
+    controller = make_controller(coordinator, code)
+    key = next(k for k, c in controller._held_controls().items() if c.key == control.key)
+    clock = iter([0.0, 0.0, 0.2, 0.2, 0.4, 0.4, 0.6, 0.6])
+    with (
+        patch(
+            "custom_components.adjustable_bed.beds.leggett.lp_legacy.monotonic",
+            side_effect=lambda: next(clock),
+        ),
+        patch.object(controller, "_wait_ticks", new=AsyncMock(return_value=True)),
+    ):
+        await controller.hold_control(key, 300)
+    assert written(coordinator) == [control.press.legacy] * 2 + [control.release.legacy]

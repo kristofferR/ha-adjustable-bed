@@ -278,9 +278,13 @@ class LeggettLpLegacyController(ProfileExecution[RichmatProfile], BedController)
                 refreshes = self.leased_hold_refreshes(TICK_MS) or (
                     -(-hold_ms // TICK_MS) if hold_ms else self._coordinator.motor_pulse_count
                 )
+                # A bounded hold ends on time, however long its writes take.
+                deadline = monotonic() + hold_ms / 1000 if hold_ms else None
                 for _ in range(refreshes):
                     if cancel.is_set():
                         return
+                    if deadline is not None and ticks and monotonic() >= deadline:
+                        break
                     started_at = monotonic()
                     await self.write_command(packet)
                     ticks += 1
