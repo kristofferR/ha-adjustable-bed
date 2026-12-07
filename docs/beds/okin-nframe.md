@@ -5809,10 +5809,13 @@ Only actual callback reports update sensor values.
 through 3 (`slot`). Turning an alarm on needs a time; `weekdays` (empty or left out for once)
 and `wake_action` (`none` by default, or `memory_1`, `memory_2`, `memory_3`,
 `flat`) are optional;
-`enabled: false` disables the slot and keeps its time. Delete and query are not
-offered as actions. All targets pass
-profile/session admission before a requested mutation. Each write rechecks its
-live session; disable also rejects a changed report while waiting for the wire.
+`enabled: false` disables the slot and keeps its time.
+[`adjustable_bed.n32_motion_bed_delete_alarm`](../SERVICES.md#n32_motion_bed_delete_alarm)
+deletes slot 1, 2 or 3 (`slot`) with `confirmed: true`, as the app's delete
+button on an alarm does. **Refresh alarms** queries all three slots. All targets
+pass profile/session admission before a requested mutation. Each write rechecks
+its live session; disable also rejects a changed report while waiting for the
+wire.
 
 Recurring masks retain the app's high bit with Sunday in bit 0. Once and a
 retained empty recurring mask use the next scheduled ISO weekday, including

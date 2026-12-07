@@ -4511,6 +4511,31 @@ motionflex_delete_alarm:
       selector:
         boolean:
 
+n32_motion_bed_delete_alarm:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    slot:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 3
+          mode: box
+    confirmed:
+      required: true
+      selector:
+        boolean:
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+
 baseremote_settings:
   fields:
     device_id:
