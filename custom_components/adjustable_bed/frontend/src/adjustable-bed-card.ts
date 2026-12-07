@@ -1719,7 +1719,9 @@ export class AdjustableBedCard extends LitElement {
     const power = has(PLAYER.TURN_ON) || has(PLAYER.TURN_OFF);
     const known = ["off", "on", "playing", "paused"].includes(state);
     const level = st?.attributes.volume_level;
-    const slider = has(PLAYER.VOLUME_SET) && typeof level === "number" && Number.isFinite(level);
+    // A volume the bed has not reported yet can still be set.
+    const slider = has(PLAYER.VOLUME_SET);
+    const percent = typeof level === "number" && Number.isFinite(level) ? Math.round(level * 100) : undefined;
     const playback = has(PLAYER.PREVIOUS_TRACK) || has(PLAYER.PLAY) || has(PLAYER.PAUSE) ||
       has(PLAYER.NEXT_TRACK);
     const steps = !slider && has(PLAYER.VOLUME_STEP);
@@ -1730,18 +1732,18 @@ export class AdjustableBedCard extends LitElement {
       ${playback || slider || steps ? html`<div class="audio-row">
         ${playback ? html`<div class="audio-buttons">
           ${has(PLAYER.PREVIOUS_TRACK) ? key("media_previous_track", "mdi:skip-previous", "audio.previous") : nothing}
-          ${state === "playing"
-            ? has(PLAYER.PAUSE) ? key("media_pause", "mdi:pause", "audio.pause") : nothing
-            : has(PLAYER.PLAY) ? key("media_play", "mdi:play", "audio.play") : nothing}
+          ${state !== "playing" && has(PLAYER.PLAY) ? key("media_play", "mdi:play", "audio.play") : nothing}
+          ${state !== "paused" && state !== "off" && has(PLAYER.PAUSE)
+            ? key("media_pause", "mdi:pause", "audio.pause") : nothing}
           ${has(PLAYER.NEXT_TRACK) ? key("media_next_track", "mdi:skip-next", "audio.next") : nothing}
         </div>` : nothing}
         ${slider ? html`<label class="audio-volume">
           <span class="audio-volume-label">
             <span>${name}</span>
-            <span aria-hidden="true">${Math.round((level as number) * 100)}%</span>
+            <span aria-hidden="true">${percent === undefined ? "–" : `${percent}%`}</span>
           </span>
           <input type="range" aria-label=${name} min="0" max="100" step="1"
-            .value=${String(Math.round((level as number) * 100))} ?disabled=${disabled}
+            .value=${String(percent ?? 0)} ?disabled=${disabled}
             @change=${(e: Event) => this._call("media_player", "volume_set", entityId, {
               volume_level: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
             })} />
