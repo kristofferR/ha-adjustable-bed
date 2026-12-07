@@ -3738,9 +3738,6 @@
  "button:sleepfunction_scoped_preset_zero_g": {
   "card_section": "presets"
  },
- "button:sleepstar_massage_mode": {
-  "card_section": "massage"
- },
  "button:sleepstar_reset_memory": {
   "card_section": "presets",
   "card_role": "save"
@@ -6885,6 +6882,9 @@
  "select:sleepstar_noise_sound": {
   "card_section": "audio"
  },
+ "select:sleepstar_sonic_mode": {
+  "card_section": "massage"
+ },
  "select:sleepstar_sound_preset": {
   "card_section": "utility"
  },
@@ -9044,6 +9044,9 @@
  },
  "switch:sleepiq_responsive_air": {
   "card_section": "utility"
+ },
+ "switch:sleepstar_usb_music": {
+  "card_section": "audio"
  },
  "switch:sleeptracker_sound_massage": {
   "card_section": "massage"

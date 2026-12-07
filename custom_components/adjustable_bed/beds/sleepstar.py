@@ -54,6 +54,7 @@ from .entity_specs import (
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateBinarySensorSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
     PositionNumberSpec,
 )
@@ -278,11 +279,13 @@ POSITIONS: Final = StateKey[dict[str, int]]("sleepstar_positions")
 # The commanded light color and massage frequency; the bed reports neither here.
 LIGHT_COLOR: Final = StateKey[str | None]("sleepstar_light_color")
 MASSAGE_FREQUENCY: Final = StateKey[str | None]("sleepstar_massage_frequency")
-# The commanded noise sound, noise volume and sound preset. The bed's 0x0E
-# sound report is kept as raw state only.
+# The commanded noise sound, noise volume, sound preset, sonic mode and USB
+# playback. The bed's 0x0B sonic and 0x0E sound reports are kept as raw state only.
 NOISE_SOUND: Final = StateKey[str | None]("sleepstar_noise_sound")
 NOISE_VOLUME: Final = StateKey[int | None]("sleepstar_noise_volume")
 SOUND_PRESET: Final = StateKey[str | None]("sleepstar_sound_preset")
+SONIC_MODE: Final = StateKey[str | None]("sleepstar_sonic_mode")
+USB_MUSIC: Final = StateKey[bool | None]("sleepstar_usb_music")
 # The two advanced alarms the bed reported: on, time and wake position.
 _ALARM_NAMES: Final = {1: "sleep", 2: "wake_up"}
 ALARM_ON: Final = {
@@ -352,10 +355,10 @@ class SleepStarCommands:
     RESET_MEMORY = wrap_control_box(star.normal(0x03103096))
 
     # Sonic massage type: normal massage (0) or acoustic music playback (1).
-    SONIC_TYPES = (
-        wrap_control_box(star.normal(0x03104012)),
-        wrap_control_box(star.normal(0x03104013)),
-    )
+    SONIC_MODES = {
+        "massage": wrap_control_box(star.normal(0x03104012)),
+        "music": wrap_control_box(star.normal(0x03104013)),
+    }
 
     LIGHT_TOGGLE = wrap_control_box(star.normal(0x03103070))
     LIGHT_ON = wrap_control_box(star.normal(0x03103073))
@@ -602,7 +605,7 @@ class SleepStarController(BedController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        """The position page's save and reset chords, and the massage mode switch."""
+        """The position page's save and reset chords, and the acoustic page's keys."""
         saves = (
             save_button(
                 f"sleepstar_save_{preset}",
@@ -629,20 +632,12 @@ class SleepStarController(BedController):
                 entity_registry_enabled_default=False,
                 card=CARD_PRESET_SAVE,
             ),
-            ControllerButtonSpec(
-                "sleepstar_massage_mode",
-                "Switch to massage",
-                lambda c: require_controller(c, SleepStarController).switch_to_massage(),
-                "mdi:vibrate",
-                translation_key="sleepstar_massage_mode",
-                card=CARD_MASSAGE,
-            ),
             *self._audio_button_specs(),
         )
 
     @staticmethod
     def _audio_button_specs() -> tuple[ControllerButtonSpec, ...]:
-        """The acoustic page's music, USB and sound keys."""
+        """The acoustic page's track, volume and sound keys."""
         specs = (
             catalog_button(
                 f"sleepstar_{key}",
@@ -654,22 +649,40 @@ class SleepStarController(BedController):
                 enforce_confirmation=key == "reset_sound",
             )
             for key, label, method in (
-                ("music", "Switch to music", SleepStarController.switch_to_music),
                 ("previous_track", "Previous music track", SleepStarController.media_previous),
                 ("play_pause", "Play or pause music", SleepStarController.media_play_pause),
                 ("next_track", "Next music track", SleepStarController.media_next),
                 ("volume_up", "Music volume up", SleepStarController.media_volume_up),
                 ("volume_down", "Music volume down", SleepStarController.media_volume_down),
-                ("usb_play", "Play USB music", SleepStarController.usb_play),
-                ("usb_exit", "Leave USB music", SleepStarController.usb_exit),
                 ("reset_sound", "Reset sound settings", SleepStarController.reset_sound),
             )
         )
         return tuple(spec for spec in specs if spec is not None)
 
     @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        """The acoustic page's USB playback, which shows what was last sent."""
+
+        async def usb_music(c: BedController, on: bool) -> None:
+            await require_controller(c, SleepStarController).set_usb_music(on)
+
+        return (
+            ControllerSwitchSpec(
+                "sleepstar_usb_music",
+                "sleepstar_usb_music",
+                usb_music,
+                state_key=USB_MUSIC,
+                icon="mdi:usb",
+                assumed_state=True,
+                # A speaker key, like the acoustic page's other keys: there to enable.
+                entity_registry_enabled_default=False,
+                card=CARD_AUDIO,
+            ),
+        )
+
+    @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        """The light colors, massage frequency, white noise and sound presets."""
+        """The light colors, massage frequency, sonic mode, white noise and sound presets."""
 
         async def color(c: BedController, option: str) -> None:
             await require_controller(c, SleepStarController).set_light_swatch(option)
@@ -682,6 +695,9 @@ class SleepStarController(BedController):
 
         async def preset(c: BedController, option: str) -> None:
             await require_controller(c, SleepStarController).select_sound_preset(option)
+
+        async def sonic_mode(c: BedController, option: str) -> None:
+            await require_controller(c, SleepStarController).set_sonic_mode(option)
 
         return (
             ControllerSelectSpec(
@@ -714,6 +730,14 @@ class SleepStarController(BedController):
                 MASSAGE_FREQUENCY,
                 tuple(MASSAGE_FREQUENCIES),
                 frequency,
+                card=CARD_MASSAGE,
+            ),
+            ControllerSelectSpec(
+                "sleepstar_sonic_mode",
+                "sleepstar_sonic_mode",
+                SONIC_MODE,
+                tuple(SleepStarCommands.SONIC_MODES),
+                sonic_mode,
                 card=CARD_MASSAGE,
             ),
         )
@@ -1480,10 +1504,6 @@ class SleepStarController(BedController):
             wrap_control_box(star.extended(0x09, value)), MASSAGE_FREQUENCY(hertz)
         )
 
-    async def switch_to_massage(self) -> None:
-        """Leave acoustic (music) playback so the sonic massage controls apply."""
-        await self.set_sonic_type(0)
-
     async def massage_mode_step(self) -> None:
         """Cycle through the five app-visible sonic modes."""
         self._massage_mode = (self._massage_mode + 1) % 5
@@ -1590,15 +1610,18 @@ class SleepStarController(BedController):
         """Lower the speaker volume by one tap."""
         await self._volume_tap(0x03104017)
 
-    async def usb_play(self) -> None:
-        """Play the bed's USB music (``playUSBMusic``: the key twice, then STOP)."""
-        await self._send_twice_then_stop(wrap_control_box(star.normal(0x03105003)))
-
-    async def usb_exit(self) -> None:
-        """Leave USB playback (``exitUSBMode``: the key twice)."""
-        await self.write_command(
-            wrap_control_box(star.normal(0x03104031)), repeat_count=2, repeat_delay_ms=100
-        )
+    async def set_usb_music(self, on: bool) -> None:
+        """Play the bed's USB music (``playUSBMusic``: the key twice, then STOP)
+        or leave USB playback (``exitUSBMode``: the key twice)."""
+        if on:
+            await self._send_twice_then_stop(
+                wrap_control_box(star.normal(0x03105003)), USB_MUSIC(True)
+            )
+            return
+        with self.sent_state(USB_MUSIC(False)):
+            await self.write_command(
+                wrap_control_box(star.normal(0x03104031)), repeat_count=2, repeat_delay_ms=100
+            )
 
     async def set_noise_sound(self, option: str) -> None:
         """Play white, pink or brown noise, or stop it (``playNoise``: twice, then STOP)."""
@@ -1616,15 +1639,13 @@ class SleepStarController(BedController):
             wrap_control_box(star.extended(0x0A, int(level))), NOISE_VOLUME(int(level))
         )
 
-    async def switch_to_music(self) -> None:
-        """Switch the sonic speakers to acoustic (music) playback."""
-        await self.set_sonic_type(1)
-
-    async def set_sonic_type(self, sonic_type: int) -> None:
-        """Select normal massage (0) or acoustic playback (1), twice then STOP."""
-        if sonic_type not in (0, 1):
-            raise ValueError("SLEEPSTAR sonic type must be 0 or 1")
-        await self._send_twice_then_stop(SleepStarCommands.SONIC_TYPES[sonic_type])
+    async def set_sonic_mode(self, option: str) -> None:
+        """Select sonic massage or acoustic (music) playback, twice then STOP."""
+        try:
+            frame = SleepStarCommands.SONIC_MODES[option]
+        except KeyError as err:
+            raise ValueError("Choose massage or music") from err
+        await self._send_twice_then_stop(frame, SONIC_MODE(option))
 
     async def reset_sound(self) -> None:
         """Reset the sound settings (``resetSoundEffect``: the key twice).
