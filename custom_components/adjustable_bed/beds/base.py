@@ -383,6 +383,15 @@ class BedController(GattWriter):
         return ceiling
 
     @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        """(domain, key) of entities earlier releases created disabled by default.
+
+        Startup enables their integration-disabled rows now that this bed enables
+        them by default; a row the user disabled stays disabled.
+        """
+        return frozenset()
+
+    @property
     def auto_stops_on_idle(self) -> bool:
         """Return True if motors auto-stop when commands stop arriving.
 

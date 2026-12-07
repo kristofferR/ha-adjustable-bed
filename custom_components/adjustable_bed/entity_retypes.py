@@ -312,7 +312,9 @@ def async_carry_over_retyped_entities(
                 runtime.entity_unique_id(retype.old_key),
                 runtime.entity_unique_id(retype.new_key),
             )
-        for domain, key in NOW_ENABLED:
+        controller = runtime.capability_controller
+        newly_enabled = controller.newly_enabled_entities if controller is not None else ()
+        for domain, key in (*NOW_ENABLED, *newly_enabled):
             entity_id = registry.async_get_entity_id(domain, DOMAIN, runtime.entity_unique_id(key))
             row = registry.async_get(entity_id) if entity_id else None
             if row is not None and row.disabled_by is er.RegistryEntryDisabler.INTEGRATION:

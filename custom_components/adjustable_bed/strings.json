@@ -19405,6 +19405,9 @@
     "richmat_classic_control": {
       "message": "This button does something else on this bed's Bluetooth connection, so nothing was sent. The bed's own buttons are listed now."
     },
+    "richmat_classic_no_operand": {
+      "message": "This button sends nothing on this bed's Bluetooth connection with the current head or foot choice, so nothing was sent."
+    },
     "axisdrive_gatt": {
       "message": "The receiver does not expose both command and receive characteristics on the selected AxisDrive Bluetooth route."
     },

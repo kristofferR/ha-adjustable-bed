@@ -3,9 +3,12 @@
 import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.beds.richmat_classic import resource_controller as bed
 from custom_components.adjustable_bed.beds.richmat_classic import resource_protocol as p
@@ -15,6 +18,8 @@ from custom_components.adjustable_bed.beds.richmat_classic.resource_receive impo
     ResourceReceiveState,
 )
 from custom_components.adjustable_bed.beds.richmat_classic.transport import Transport
+from custom_components.adjustable_bed.const import DOMAIN
+from custom_components.adjustable_bed.entity_retypes import async_carry_over_retyped_entities
 from custom_components.adjustable_bed.profiles.richmat_resource_apps import APPS, worker_interval
 from tests.test_richmat_classic import packets
 
@@ -211,7 +216,9 @@ def test_signed_fragment_parser_unchecked_ten_and_session_boundary():
 async def test_gvrm_null_and_u3rm_mutable_selector_are_not_hardware_sides(clock, app):
     ctrl, coordinator = controller(app, "GVRM", "RAW")
     ctrl._select("head_foot", "foot")
-    await ctrl.execute_action(2, hold_ms=150)
+    # Foot leaves the key without an operand: refused, nothing sent.
+    with pytest.raises(ServiceValidationError):
+        await ctrl.execute_action(2, hold_ms=150)
     assert packets(coordinator) == []
     assert not ctrl.supports_single_address_pairing
     ctrl, coordinator = controller(app, "U3RM")
@@ -220,6 +227,37 @@ async def test_gvrm_null_and_u3rm_mutable_selector_are_not_hardware_sides(clock,
     assert selected_operand(button, "FRAMED", 1, ctrl._selection) == b"\x71"
     await ctrl.execute_action(button.node, hold_ms=150)
     assert packets(coordinator) == ["6e010071e0", "6e01006edd"]
+
+
+async def test_named_gvrm_and_u3rm_rows_earlier_releases_disabled_are_enabled(hass):
+    """Earlier releases listed these keys disabled as "Button N"; a user's own choice stays."""
+    registry = er.async_get(hass)
+    entry = MockConfigEntry(domain=DOMAIN, data={"address": "AA:BB:CC:DD:EE:71"})
+    entry.add_to_hass(hass)
+
+    def row(key, disabled_by):
+        return registry.async_get_or_create(
+            "button", DOMAIN, f"bed_{key}", config_entry=entry, disabled_by=disabled_by
+        ).entity_id
+
+    integration, user = er.RegistryEntryDisabler.INTEGRATION, er.RegistryEntryDisabler.USER
+    m1, program, flat = row("richmat_classic_3", integration), row("richmat_classic_5", integration), row("richmat_classic_4", user)
+    gvrm, _ = controller("lady_americana", "GVRM", "RAW")
+    u3rm, _ = controller("lady_americana", "U3RM")
+    runtimes = [
+        SimpleNamespace(bed_type="lady_americana", capability_controller=ctrl, entity_unique_id=lambda key, p=prefix: f"{p}_{key}")
+        for ctrl, prefix in ((gvrm, "bed"), (u3rm, "u3rm"))
+    ]
+    arrow = registry.async_get_or_create(
+        "button", DOMAIN, "u3rm_richmat_classic_5", config_entry=entry, disabled_by=integration
+    ).entity_id
+    with patch("custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=runtimes):
+        async_carry_over_retyped_entities(hass, entry, SimpleNamespace())
+    assert registry.async_get(m1).disabled_by is None
+    assert registry.async_get(arrow).disabled_by is None
+    # Program stays an extra, disabled by default.
+    assert registry.async_get(program).disabled_by is integration
+    assert registry.async_get(flat).disabled_by is user
 
 
 def test_alarm_ownership_order_combinations_and_unreachable_helpers():

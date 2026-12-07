@@ -3223,15 +3223,23 @@ Home Assistant uses write-with-response when supported, otherwise
 write-without-response. That ATT choice is not a claim about the app's
 effective platform write type.
 
-`U3RM` remembers its third, fourth or fifth selector. Its motor selector's up and
-down keys are one button pair per motor: **Motor 3**, **Motor 4** and **Motor 5**
-up and down, held like the app's keys, in both L&P Adjustable Base and BedSmart.
-The hardware meaning of a motor slot or Mode 1/2/3 is not guessed from a layout
-name.
+`U3RM` remembers its third, fourth or fifth selector. In L&P Adjustable Base and
+BedSmart, its motor selector's up and down keys are one button pair per motor:
+**Motor 3**, **Motor 4** and **Motor 5** up and down, held like the app's keys. In
+the other classic apps, its **Selected motor up** and **down** buttons move the
+motor the last tagged preset picked, as in the app: Zero gravity 2 picks motor 3,
+Zero gravity, TV and Anti-snore motor 4, and Lounge motor 5. The hardware meaning
+of a motor slot or Mode 1/2/3 is not guessed from a layout name.
 
 #### Controls
 
-Native buttons carry each node's app label. A node's tag, selector,
+Native buttons carry each node's app label. `GVRM`'s buttons send only a
+legacy operand, so they carry the app's name for it (**Motor 2 up**, **M1**,
+**Save M1**, **Flat**, **Lounge**, **Massage pulse** and so on). A key whose
+operand the connection or the head/foot choice leaves out is unavailable, and
+its saves ask for confirmation. Earlier releases created these buttons, and
+U3RM's arrows, disabled as **Button N**; the next start enables them unless you
+disabled them yourself. A node's tag, selector,
 visibility, current mode and short or long gesture decide what it sends. Local
 mode, head/foot, memory-arm and Hold/Release selectors appear where the layout
 has them.

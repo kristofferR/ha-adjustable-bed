@@ -227,7 +227,33 @@ class RichmatClassicController(BedController):
         return self._nordic_label(self._button(node)) is not None
 
     def _control_label(self, button: Control) -> str:
-        return self._nordic_label(button) or resource_label(button.label)
+        return self._app_name(button) or self._nordic_label(button) or resource_label(button.label)
+
+    def _app_name(self, button: Control) -> str | None:
+        """The app's name for a control the catalog leaves as "Control N"."""
+        if button.tag in ("51", "52"):
+            # U3RM's arrows move motor 3, 4 or 5, whichever its last tagged preset picked.
+            return "Selected motor up" if button.tag == "51" else "Selected motor down"
+        if (
+            self._nordic_label(button) is None
+            and button.label.startswith("Control ")
+            and (old := button.resource_keys.get("press_short_old"))
+        ):
+            # GVRM's buttons send only a legacy operand: the app names them by that resource.
+            return resource_label(old.removeprefix("@string/"))
+        return None
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # Earlier releases listed these as disabled "Button N" entities.
+        named = {f"richmat_classic_{b.node}" for b in self._controls if self._app_name(b) is not None}
+        if not named:
+            return frozenset()
+        return frozenset(
+            ("button", spec.key)
+            for spec in self.controller_button_specs
+            if spec.key in named and spec.entity_registry_enabled_default
+        )
 
     def _long_press_label(self, button: Control, label: str) -> str:
         """The name of a key's distinct long press; ``label`` names its tap."""
@@ -576,6 +602,13 @@ class RichmatClassicController(BedController):
         button = self._button(node)
         if button.status not in (1, 2, 3):
             raise ValueError("This node uses a separate local or settings action")
+        if (
+            self.layout == "GVRM"
+            and (wire := self._resolved_wire) is not None
+            and transition(button, self.layout, wire, self._selection, "DOWN", app=self.app).payload is None
+        ):
+            # A legacy key pressed before the wire was known: refuse rather than send nothing.
+            raise invalid("richmat_classic_no_operand")
         if self._hidden(button) and not (button.hold_affected and self._selection.hold is True):
             raise ValueError("This control is not available right now")
         if long and button.hold_affected and self._selection.hold is True:
@@ -685,6 +718,10 @@ class RichmatClassicController(BedController):
             return False
         if ("_raw" in key) != (self._nordic_label(button) is not None):
             return False
+        if self.layout == "GVRM" and (wire := self._resolved_wire) is not None:
+            # A legacy key sends nothing on a wire or head/foot choice without its operand.
+            if transition(button, self.layout, wire, self._selection, "DOWN", app=self.app).payload is None:
+                return False
         if button.hold_affected:
             if button.view_id.endswith("Long") or key.endswith("_hold"):
                 return self._selection.hold is True
@@ -709,9 +746,13 @@ class RichmatClassicController(BedController):
             label = self._control_label(button)
             press = partial(_press, node=button.node, raw=legacy is not None)
             control = classify(label)
+            # GVRM's legacy saves overwrite a memory: confirm them, as AxisDrive does.
+            legacy_save = self.layout == "GVRM" and control is not None and control.kind is Kind.SAVE
             if not button.excluded_short:
                 result.append(catalog_button(
                 key, label, press,
+                requires_confirmation=legacy_save,
+                enforce_confirmation=legacy_save,
                 # The Set key only arms programming: it is a tap, as the saves it arms are.
                 # A motor key that saves on a Nordic bed is a tap too.
                 hold=ControllerHoldSpec(key, release_button_key="richmat_classic_release") if (button.status == 1 or button.mem_special and not self._selection.armed) and label != "Program" and not (control and control.kind is Kind.SAVE) else None,
