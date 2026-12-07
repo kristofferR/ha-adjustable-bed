@@ -222,11 +222,29 @@ def purple_motion_light(on: bool) -> bytes:
     return bytes((0x01, 0x05, int(on)))
 
 
-def parse_purple_motion_light(data: bytes) -> bool | None:
-    """Read whether an ``A5 0B`` status notification reports the motion light on."""
+def purple_motion_light_duration(steps: int) -> bytes:
+    """Change the motion-light duration by ``steps`` half minutes: ``02 06 dir count``.
+
+    The app sends the difference from the duration the bed reported, direction
+    1 to lengthen and 0 to shorten.
+    """
+    if not steps or abs(steps) > 0xFF:
+        raise ValueError("A motion-light duration change is 1 to 255 half minutes")
+    return bytes((0x02, 0x06, int(steps > 0), abs(steps)))
+
+
+@dataclass(frozen=True, slots=True)
+class PurpleMotionLight:
+    on: bool
+    half_minutes: int
+    """The motion-light duration, in half minutes."""
+
+
+def parse_purple_motion_light(data: bytes) -> PurpleMotionLight | None:
+    """Read an ``A5 0B`` status notification's motion light (offsets 14 and 15)."""
     if len(data) < 16 or data[0] != 0xA5 or data[1] != 0x0B:
         return None
-    return data[14] == 1
+    return PurpleMotionLight(data[14] == 1, data[15])
 
 
 def parse_purple_version(data: bytes) -> int | None:

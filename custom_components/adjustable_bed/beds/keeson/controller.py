@@ -53,6 +53,7 @@ from ...const import (
     VARIANT_AUTO,
 )
 from ...controller_state import StateKey, StateUpdate
+from ...errors import BedCommandTimedOutError
 from ...profiles import keeson as profiles
 from ...profiles.keeson import (
     RESTONIC_A_CONTROLS as RESTONIC_A_CONTROLS,
@@ -74,6 +75,7 @@ from ...profiles.keeson import (
 )
 from ...state_keys import (
     AUTOMATIC_LIGHT,
+    LIGHT_TIMER_OPTION,
     MASSAGE_TIMER_MINUTES,
     UNDER_BED_LIGHTS_ON,
     massage_intensity,
@@ -114,6 +116,20 @@ RESTONIC_ZZZ_BUTTON_KEY = "restonic_zzz"
 # Purple Premium Plus firmware version from its ``A5 0C`` reply. It outlives the
 # connection, so the motion light stays offered between commands.
 PURPLE_FIRMWARE_VERSION: Final = StateKey[int | None]("purple_firmware_version")
+# Home Assistant's bound on waiting for the status reply before a duration change.
+PURPLE_STATUS_REPLY_TIMEOUT_S: Final = 2.0
+
+
+def _motion_light_option(half_minutes: int) -> str:
+    minutes, half = divmod(half_minutes, 2)
+    if not minutes:
+        return "30 s"
+    return f"{minutes} min 30 s" if half else f"{minutes} min"
+
+
+_MOTION_LIGHT_TIMERS: Final = {
+    _motion_light_option(half): half for half in profiles.MOTION_LIGHT_HALF_MINUTES
+}
 
 
 async def _wait_unless_cancelled(event: asyncio.Event, seconds: float) -> None:
@@ -196,6 +212,17 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         self._wave_massage: int = 0
         self._led_on: bool = False
         self._massage_report: tuple[int, int, int | None] | None = None
+        # Purple Plus: the motion-light duration this connection's bed reported,
+        # in half minutes. A duration change is relative to it.
+        self._motion_light_half_minutes: int | None = None
+        self._motion_light_reported = asyncio.Event()
+        # A status query awaits its reply; only one is outstanding at a time.
+        self._status_pending = False
+        # Switch writes that reached the bed, and their count when the query went out.
+        self._motion_light_writes = 0
+        self._status_switch_mark = 0
+        # Whether this connection's bed or switch set the motion light state.
+        self._motion_light_state_current = False
 
         transport = codec.TRANSPORTS[self.profile.transport]
         if char_uuid:
@@ -683,28 +710,93 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
         except BleakError:
             _LOGGER.debug("Failed to stop notifications")
 
-    # Purple Premium Plus motion light: the app's settings switch.
+    # Purple Premium Plus motion light: the app's settings switch and duration picker.
     async def async_on_connect(self, session: ControllerSession) -> None:
         await super().async_on_connect(session)
         if self.profile.motion_light:
+            # A status query of an earlier connection can no longer be answered,
+            # and the light may have changed in the app since.
+            self._status_pending = False
+            self._motion_light_state_current = False
+            self._motion_light_half_minutes = None
+            self._motion_light_reported.clear()
             # The app asks for the firmware version once notifications are on.
             # The motion light state arrives when the bed reports it.
             await self.write_command(codec.PURPLE_VERSION_QUERY, cancel_event=asyncio.Event())
 
+    def on_disconnect(self) -> None:
+        super().on_disconnect()
+        if self.profile.motion_light:
+            # The light may change in the app while the link is released.
+            self._motion_light_state_current = False
+            self._status_pending = False
+            self._motion_light_half_minutes = None
+            self._motion_light_reported.clear()
+
+    async def _query_status(self, cancel_event: asyncio.Event | None = None) -> None:
+        """Ask for the status that reports the duration; it replaces the last report.
+
+        The query counts as outstanding from its submission until a reply or the
+        next connection, so a late reply can never meet a second query's.
+        """
+        selected = cancel_event if cancel_event is not None else self._coordinator.cancel_command
+        if selected.is_set():
+            return  # STOP: nothing is sent, so nothing is awaited.
+
+        def submitted() -> None:
+            self._status_pending = True
+            self._status_switch_mark = self._motion_light_writes
+            self._motion_light_half_minutes = None
+            self._motion_light_reported.clear()
+
+        self._refresh_write_mode()
+        await self._write_gatt_with_retry(
+            self._char_uuid,
+            codec.STATUS_QUERY,
+            cancel_event=selected,
+            response=self._write_with_response,
+            on_submit=submitted,
+        )
+
     def _parse_purple_status(self, data: bytes) -> None:
         if (version := codec.parse_purple_version(data)) is not None:
             self.forward_controller_state_updates(PURPLE_FIRMWARE_VERSION(version))
-        elif (on := codec.parse_purple_motion_light(data)) is not None:
-            self.forward_controller_state_updates(AUTOMATIC_LIGHT(on))
+        elif (status := codec.parse_purple_motion_light(data)) is not None:
+            option = next(
+                (key for key, half in _MOTION_LIGHT_TIMERS.items() if half == status.half_minutes),
+                None,
+            )
+            # A reply to a query sent before a newer switch write reports the
+            # duration, not the switch.
+            stale_switch = (
+                self._status_pending and self._status_switch_mark != self._motion_light_writes
+            )
+            self._motion_light_half_minutes = status.half_minutes
+            self._status_pending = False
+            self._motion_light_state_current |= not stale_switch
+            self._motion_light_reported.set()
+            self.forward_controller_state_updates(
+                *(() if stale_switch else (AUTOMATIC_LIGHT(status.on),)),
+                LIGHT_TIMER_OPTION(option),
+            )
 
-    def _motion_light_offered(self) -> bool:
+    def _motion_light_offered(self, minimum: int = profiles.MOTION_LIGHT_MIN_VERSION) -> bool:
         """The app shows the motion light only on firmware it reports as new enough."""
         version = self._coordinator.controller_state.get(PURPLE_FIRMWARE_VERSION)
-        return (
-            self.profile.motion_light
-            and version is not None
-            and version >= profiles.MOTION_LIGHT_MIN_VERSION
-        )
+        return self.profile.motion_light and version is not None and version >= minimum
+
+    def _motion_light_timer_offered(self, *, reported_on: bool = False) -> bool:
+        """The app shows the duration picker while the motion light is on.
+
+        Until this connection's bed reports it, the picker stays offered and a
+        change asks first: an "off" from an earlier connection may be stale.
+        """
+        on = self._coordinator.controller_state.get(AUTOMATIC_LIGHT)
+        if reported_on:
+            on_now = on is True
+        else:
+            on_now = on is not False or not self._motion_light_state_current
+        return self._motion_light_offered(profiles.MOTION_LIGHT_TIMER_MIN_VERSION) and on_now
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -726,8 +818,76 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
     async def set_motion_light(self, enabled: bool) -> None:
         if not self._motion_light_offered():
             raise self.not_supported("the motion light")
+        cancel = self._coordinator.cancel_command
+        if cancel.is_set():
+            return
+
+        def submitted() -> None:
+            # Counted once submitted: the bed may apply it before an acknowledgement
+            # that a replacing command cancels.
+            self._motion_light_writes += 1
+            self._motion_light_state_current = True
+
         with self.sent_state(AUTOMATIC_LIGHT(enabled)):
-            await self.write_command(codec.purple_motion_light(enabled))
+            self._refresh_write_mode()
+            await self._write_gatt_with_retry(
+                self._char_uuid,
+                codec.purple_motion_light(enabled),
+                cancel_event=cancel,
+                response=self._write_with_response,
+                on_submit=submitted,
+            )
+
+    @property
+    def supports_light_timer(self) -> bool:
+        return self.profile.motion_light
+
+    @property
+    def light_timer_available_fn(self) -> Callable[[BedController], bool] | None:
+        if not self.profile.motion_light:
+            return None
+        return lambda c: isinstance(c, KeesonController) and c._motion_light_timer_offered()
+
+    @property
+    def light_timer_options(self) -> list[str]:
+        return list(_MOTION_LIGHT_TIMERS) if self.profile.motion_light else []
+
+    async def set_light_timer(self, timer_option: str) -> None:
+        """Send the change from the reported duration, as the app's picker does.
+
+        The change is relative to what the bed reported on this connection
+        since the last change, with no status query outstanding. Otherwise it
+        waits for that report, asking for one if none is on its way, and
+        refuses rather than guess when none arrives.
+        """
+        target = _MOTION_LIGHT_TIMERS.get(timer_option)
+        if target is None or not self._motion_light_timer_offered():
+            raise self.not_supported("this motion light duration")
+        if self._motion_light_half_minutes is None or self._status_pending:
+            if not self._status_pending:
+                await self._query_status()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(
+                    self._motion_light_reported.wait(), PURPLE_STATUS_REPLY_TIMEOUT_S
+                )
+        # The report can say the motion light is off.
+        if (
+            self._motion_light_half_minutes is not None
+            and not self._status_pending
+            and not self._motion_light_timer_offered(reported_on=True)
+        ):
+            raise self.not_supported("this motion light duration")
+        current = self._motion_light_half_minutes
+        if current is None or self._status_pending:
+            # The query stays outstanding: a late reply must not meet a second
+            # query's. A new connection asks again.
+            raise BedCommandTimedOutError
+        if target == current:
+            return
+        self._motion_light_half_minutes = None
+        with self.sent_state(LIGHT_TIMER_OPTION(timer_option)):
+            await self.write_command(codec.purple_motion_light_duration(target - current))
+        await self._query_status()
 
     async def read_positions(self, motor_count: int = 2) -> None:
         """Ergomotion reports positions through notifications, not reads."""
