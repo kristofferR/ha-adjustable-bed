@@ -346,7 +346,55 @@ async def test_sonic_massage_controls_use_real_ranges(make):
     assert {s.key for s in c.controller_switch_specs} == {
         "smartbed_massage",
         "smartbed_sonic",
+        "smartbed_sonic_usb",
     }
+
+
+async def test_usb_music_page_sends_one_frame_per_control(make):
+    # SonicUSBFragment, shown with the sonic module: play/pause, previous, next,
+    # volume and USB enter/quit, each one frame with no status query after it.
+    c, co, client, events, _ = make("cb27new")
+    c._sonic = True
+    buttons = {s.key: s for s in c.controller_button_specs}
+    usb = next(s for s in c.controller_switch_specs if s.key == "smartbed_sonic_usb")
+    volume = next(s for s in c.controller_number_specs if s.key == "smartbed_sonic_volume")
+    assert (volume.native_min_value, volume.native_max_value) == (0, 15)
+
+    for key in ("smartbed_music_play_pause", "smartbed_music_previous", "smartbed_music_next"):
+        await buttons[key].press_fn(c)
+    await usb.set_fn(c, True)
+    await usb.set_fn(c, False)
+    await volume.set_fn(c, 9)
+    assert [e[2].hex() for e in events] == [
+        "aa0000060a020007",
+        "aa0000060a020005",
+        "aa0000060a020006",
+        "aa0000060a020001",
+        "aa0000060a020002",
+        "aa00000604020009",
+    ]
+    assert co.controller_state[keys.SONIC_VOLUME] == 9
+    with raises_key("value_out_of_range"):
+        await volume.set_fn(c, 16)
+
+    # The sonic status reports the volume in the high nibble of byte 7.
+    await c.start_notify()
+    callback = client.start_notify.await_args.args[1]
+    callback(None, bytearray.fromhex("2a00000681000052020000030000000000"))
+    assert co.controller_state[keys.SONIC_VOLUME] == 5
+    await c.stop_notify()
+    # A new link does not ask for the sonic status, so the volume stays shown.
+    c.on_disconnect()
+    assert co.controller_state[keys.SONIC_VOLUME] == 5
+
+
+async def test_usb_music_page_needs_the_sonic_module(make):
+    c, _, _, events, _ = make("cb27new")
+    assert not any(s.key.startswith("smartbed_music_") for s in c.controller_button_specs)
+    assert "smartbed_sonic_volume" not in {s.key for s in c.controller_number_specs}
+    with raises_key("option_unavailable"):
+        await c.sonic_music(6)
+    assert events == []
 
 
 async def test_delivery_finalizes_the_command_step_before_cancelled_query(make):

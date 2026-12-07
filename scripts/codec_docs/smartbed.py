@@ -159,6 +159,10 @@ def commands() -> str:
                 add(f"Sonic timer {minutes} minutes", app.Function.SONIC_TIMER, minutes // 10 + 9)
             for wave in range(7):
                 add(f"Sonic wave {wave}", app.Function.SONIC_WAVE, data=bytes((wave,)))
+            for code, label in ((1, "USB on"), (2, "USB off"), (5, "previous"), (6, "next"), (7, "play or pause")):
+                add(f"Music {label}", app.Function.MUSIC, data=bytes((code,)))
+            for volume in (0, 15):
+                add(f"Music volume {volume}", app.Function.VOLUME, data=bytes((volume,)))
 
         if protocol != 1:
             add("Alarm query", app.Function.ALARM, 5)
