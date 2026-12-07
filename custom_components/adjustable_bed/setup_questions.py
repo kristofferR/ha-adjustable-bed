@@ -446,6 +446,7 @@ from .profiles import banville as banville_app
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles import enso2 as enso2_profiles
 from .profiles import ergo_wellness as ergo_wellness_app
+from .profiles import ergoguest as ergoguest_app
 from .profiles import ergosportive as ergosportive_app
 from .profiles import hugel as hugel_app
 from .profiles import jiecang as jiecang_profiles
@@ -5025,6 +5026,10 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                               Question(softide_app.CONF_SENSORS, softide_app.SENSORS, "single"),
                               _EXACT_NAME, Question(softide_app.CONF_PREPARE, default=False, advanced=True)),
         derive=_softide_settings, validate=_softide_validate,
+    ),
+    "ergoguest": _asking(
+        "ergoguest",
+        questions=(Question(CONF_PRODUCT_TYPE, ergoguest_app.SENSORS, "remote_only"),),
     ),
     "ergosportive": _asking(
         "ergosportive",

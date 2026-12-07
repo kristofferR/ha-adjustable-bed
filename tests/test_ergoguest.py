@@ -882,3 +882,60 @@ async def test_public_lease_ends_during_motor_write(
         (0, app.frame("head_up")),
         (neutral_at, app.frame("release")),
     ]
+
+
+@pytest.mark.parametrize(
+    ("layout", "frames", "expected"),
+    [
+        # The app's single page: byte 1 = 14, heart byte 9, breathing byte 11, movement byte 13.
+        ("new_dsp_single", [("8a0e0000000000000048101300040000", None)], {"": ("72", "19", "on")}),
+        # The double page: byte 15 names the side (1 left, 0 right); breathing byte 10.
+        (
+            "old_dsp_double",
+            [("8a000000000000000048101304000001", None), ("8a00000000000000003c0e0002000000", None)],
+            {"_left": ("72", "16", "on"), "_right": ("60", "14", "on")},
+        ),
+    ],
+    ids=["one-sleeper", "two-sleepers"],
+)
+async def test_live_sleep_page_reaches_the_sleep_sensors(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    layout, frames, expected,
+):
+    from homeassistant.helpers import entity_registry as er
+
+    coordinator, client = await _setup(hass, mock_bleak_client, product_type=layout)
+    receive = client.start_notify.await_args.args[1]
+    notify = client.services.get_characteristic(codec.NOTIFY)
+    for frame, _ in frames:
+        receive(notify, bytearray.fromhex(frame))
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+
+    def state(domain, key):
+        entity_id = registry.async_get_entity_id(domain, const.DOMAIN, f"{ADDRESS}_{key}")
+        assert entity_id is not None, key
+        return hass.states.get(entity_id).state
+
+    for suffix, (heart, breathing, presence) in expected.items():
+        assert state("sensor", f"ergoguest_heart_rate{suffix}") == heart
+        assert state("sensor", f"ergoguest_breathing_rate{suffix}") == breathing
+        assert state("binary_sensor", f"ergoguest_presence{suffix}") == presence
+        assert state("sensor", f"ergoguest_movement{suffix}") == "1"
+    await coordinator.controller.stop_notify()
+    for suffix in expected:
+        assert state("sensor", f"ergoguest_heart_rate{suffix}") == "unknown"
+
+
+async def test_no_sleep_sensor_by_default(hass, bed):
+    coordinator, _ = bed
+    assert not any("heart" in spec.key for spec in coordinator.controller.controller_state_sensor_specs)
+    assert not coordinator.controller.controller_state_binary_sensor_specs
+
+
+async def test_setup_asks_for_the_sleep_page():
+    from custom_components.adjustable_bed.setup_questions import setup_profile
+
+    question, = setup_profile(const.BED_TYPE_ERGOGUEST, None).questions
+    assert question.key == const.CONF_PRODUCT_TYPE and question.default == "remote_only"
+    assert set(question.choices) == {"remote_only", "new_dsp_single", "old_dsp_double"}

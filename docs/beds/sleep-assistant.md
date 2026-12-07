@@ -1052,6 +1052,21 @@ active subscription.
 Home Assistant answers `88` and `8E` clock requests on the connection that
 sent them. **Set bed clock** sends the same local time on demand.
 
+`8A` notifications are the live sleep page. The app picks its page from the
+guest account's bed, so setup asks for it under **App product, model or
+layout**: **No sleep sensor** (the default), **One sleeper** or **Two
+sleepers**. One sleeper is the app's single page, used for a single bed and for
+a guest's own side: with byte 1 = `0E`, heart rate is byte 9, breathing byte 11
+and a nonzero byte 13 counts a movement. Two sleepers is the double page: byte
+15 names the side (`01` left, `00` right), byte 14 = `00` means in bed, heart
+rate is byte 9, breathing byte 10 and a nonzero byte 12 counts a movement. On
+either page byte 14 = `01` means out of bed and clears the readings. They show
+as heart rate, breathing rate, movement count and bed presence, per side for two
+sleepers, and clear when the connection ends. Live samples are health data: logs
+and support captures keep only their length. Body measurement writes stay out:
+the app sends a factor its backend computes from the account's weight and
+thickness.
+
 #### Evidence
 
 Based on ErgoGuest 2.1.1 (43). The profile shares the Sleep Assistant AA key
