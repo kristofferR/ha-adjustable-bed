@@ -100489,7 +100489,9 @@
 "read_positions": {"status":"no_writes"},
 "sync_positions": {"error":"ServiceValidationError","status":"error","writes":[]},
 "stop:stair_open": {"status":"ok","writes":[[0,"62741525",true,"040200000001",3,107]]},
-"stop:stair_close": {"status":"ok","writes":[[0,"62741525",true,"040200000002",3,107]]}
+"stop:stair_close": {"status":"ok","writes":[[0,"62741525",true,"040200000002",3,107]]},
+"button:okin_uuid_resetin": {"status":"ok","writes":[[0,"62741525",true,"0402100000aa",10,107]]},
+"button:okin_uuid_resetout": {"status":"ok","writes":[[0,"62741525",true,"040200000055",10,107]]}
 }},
 "okin_uuid": {
 "info": {"bed_type": "okin_uuid", "controller": "OkinUuidController", "module": "okin_uuid.controller", "pulse": [10, 100]},
@@ -100540,7 +100542,9 @@
 "stop:back_open": {"status":"ok","writes":[[0,"62741525",true,"040200000001",3,107],[321,"62741525",true,"040200000000",2,7]]},
 "stop:back_close": {"status":"ok","writes":[[0,"62741525",true,"040200000002",3,107],[321,"62741525",true,"040200000000",2,7]]},
 "stop:legs_open": {"status":"ok","writes":[[0,"62741525",true,"040200000004",3,107],[321,"62741525",true,"040200000000",2,7]]},
-"stop:legs_close": {"status":"ok","writes":[[0,"62741525",true,"040200000008",3,107],[321,"62741525",true,"040200000000",2,7]]}
+"stop:legs_close": {"status":"ok","writes":[[0,"62741525",true,"040200000008",3,107],[321,"62741525",true,"040200000000",2,7]]},
+"button:okin_uuid_resetin": {"status":"ok","writes":[[0,"62741525",true,"0402100000aa",10,107],[970,"62741525",true,"040200000000",1,0]]},
+"button:okin_uuid_resetout": {"status":"ok","writes":[[0,"62741525",true,"040200000055",10,107],[970,"62741525",true,"040200000000",1,0]]}
 }},
 "omazz_adjusto_iii": {
 "info": {"bed_type": "omazz_adjusto_iii", "controller": "OmazzAdjustoIIIController", "module": "omazz_adjusto_iii", "pulse": [10, 100]},
