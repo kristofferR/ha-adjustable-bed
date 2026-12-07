@@ -344,12 +344,13 @@ pause (3), channel 1 the volume and channel 3 the bass. Value 3 turns the
 music or bass on or off, and volume and bass step up (1) or down (0) every
 100 ms while held, released by the zero key. The app's play/pause key sends
 pause when the last D0 reply showed the speaker playing, otherwise play; the
-integration sends the one asked for, and like the app shows the new state
-until the next reply, unless an interrupted tap's burst sends only releases.
+integration sends the one asked for, then the unscoped D0 query, and shows
+playback only from the reply.
 I/HI models send previous,
 play/pause and next as normal keys `0F`, `C3` and `33`, and set the volume
 (channel 1) and bass (channel 2) from 0 to 100. Every tap ends with the
-setting release (`AA`).
+setting release (`AA`). A volume change is followed by the unscoped D0 query,
+and the Speaker shows only the volume the reply reports.
 
 ### Responses
 
@@ -448,7 +449,8 @@ AS and I/HI models get a **Speaker** media player in the card's Audio
 section, with next and previous track. On AS models it plays and pauses and
 shows whether the speaker plays (D0 byte 9); it is disabled until enabled,
 like the AS buttons. On I/HI models it sets the volume from 0 to 100 (D0
-byte 9) and is enabled. The other speaker controls are buttons, disabled until
+byte 9) and is enabled. A one-address pair has one Speaker, on the left side,
+since both sides share the receiver's speaker. The other speaker controls are buttons, disabled until
 enabled: **Play or pause music** on I/HI models, whose bed never reports
 playback, and on AS models **Music on/off**, **Music bass on/off**, and
 **Music volume up**, **Music volume down**, **Music bass up** and **Music bass
