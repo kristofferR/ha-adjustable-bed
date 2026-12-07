@@ -1,4 +1,4 @@
-"""MPE adaptive bed AES/CRC commands and monitor reports."""
+"""AI Bed and MPE adaptive mattress AES/CRC commands and monitor reports."""
 
 from __future__ import annotations
 
@@ -113,7 +113,8 @@ class Receiver:
         if chunk == self._last:
             return None
         self._last = chunk
-        if chunk.startswith(COMMAND_PREFIX):
+        # Both apps search the lowercase hex text, so a match may straddle bytes.
+        if COMMAND_PREFIX.hex() in chunk.hex():
             self._feedback_remaining = 2
         if self._feedback_remaining is not None:
             if self._feedback_remaining:
@@ -132,7 +133,9 @@ class Receiver:
                 self._monitor.clear()
             return None
         packet = bytes(self._monitor)
-        if packet.startswith(b"\x1a\x62") or len(packet[3:-2]) >= 255:
+        # The apps keep collecting only while the assembled hex contains 1a62
+        # and the stripped payload stays under 255 bytes. Either way, they decrypt.
+        if "1a62" not in packet.hex() or len(packet[3:-2]) >= 255:
             self._monitor.clear()
         return decrypt_report(packet)
 
@@ -167,9 +170,10 @@ def parse_monitor(plaintext: bytes, *, h122: bool) -> Monitor:
     manual = _window(text, "1a62", 26) if h122 else b""
     hardness = _window(text, "8c", 25)
     secondary = _window(text, "63", 25) if h122 else b""
+    # Each mode byte is parsed as two radix-16 digits, so FF stays 255.
     return Monitor(
-        tuple(int.from_bytes(bytes((value,)), signed=True) for value in left[1:]),
-        tuple(int.from_bytes(bytes((value,)), signed=True) for value in right[1:]),
+        tuple(left[1:]),
+        tuple(right[1:]),
         (*_words(countdown[2:4]), *_words(countdown[5:7])),
         _words(manual[2:]),
         tuple(15 if value == 65535 else min(300, value) for value in _words(hardness[1:])),

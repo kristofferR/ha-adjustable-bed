@@ -1,4 +1,4 @@
-"""MPE adaptive mattress controls on the validated receiver link."""
+"""AI Bed and MPE Smart Bedding adaptive mattress controls on the validated receiver link."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from ...codec import ai_bed_adaptive as codec
 from ...command_scheduler import note_frame_skipped
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.mpe_v2 import ADAPTIVE_ZONES
+from ...profiles.ai_bed import ADAPTIVE_ZONES
 from ..base import BedController, require_controller
 from ..entity_specs import (
     ControllerNumberSpec,
@@ -45,6 +45,8 @@ MODE_STATES: Final = {
 COUNTDOWN_STATES: Final = tuple(
     StateKey[int | None](f"mpe_{side}_adaptive_countdown") for side in SIDES
 )
+# After a mode press the apps ignore reported mode states for five seconds.
+MODE_LOCK_SECONDS: Final = 5
 
 
 async def set_zone(controller: BedController, value: float, *, side: int, zone: str) -> None:
@@ -63,12 +65,16 @@ class MpeAdaptiveController(MpeV2Controller):
     def __init__(self, ctx: BuildContext) -> None:
         super().__init__(ctx)
         self._h122 = ctx.variant == "h122"
+        # AI Bed shows the right mode controls and countdown only for H122.
+        # MPE Smart Bedding entries keep the controls they were released with.
+        self._right_modes = self._h122 or self._is_mpe_app
         self._reset_monitor()
 
     def _reset_monitor(self) -> None:
         self._receiver = codec.Receiver()
         self._modes: list[tuple[int, ...]] = [(), ()]
         self._pending_mode_sides: set[int] = set()
+        self._mode_lock_until = float("-inf")
         self._countdowns: tuple[int, ...] = ()
         self._published_countdowns: tuple[int, ...] = ()
         self._hardness: tuple[int, ...] = ()
@@ -83,9 +89,11 @@ class MpeAdaptiveController(MpeV2Controller):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        # The apps' sliders move freely and round to a step of five on release,
+        # so a slider can also show a reported value between those steps.
         return tuple(
             ControllerNumberSpec(
-                str(key), str(key), key, 15, 100, 5, partial(set_zone, side=side, zone=zone),
+                str(key), str(key), key, 15, 100, 1, partial(set_zone, side=side, zone=zone),
             )
             for (side, zone), key in ZONE_STATES.items()
         )
@@ -97,6 +105,7 @@ class MpeAdaptiveController(MpeV2Controller):
                 str(key), str(key), partial(set_mode, side=side, mode=mode), state_key=key,
             )
             for (side, mode), key in MODE_STATES.items()
+            if side == 0 or self._right_modes
         )
 
     @property
@@ -112,7 +121,7 @@ class MpeAdaptiveController(MpeV2Controller):
                 str(key), str(key), key, "mdi:timer-outline", UnitOfTime.SECONDS,
                 entity_registry_enabled_default=True, entity_category=None,
             )
-            for key in COUNTDOWN_STATES
+            for key in COUNTDOWN_STATES[: 2 if self._right_modes else 1]
         )
 
     @property
@@ -136,7 +145,7 @@ class MpeAdaptiveController(MpeV2Controller):
         packet = codec.heartbeat()
         while not await pause(15, link.dead):
             try:
-                if not await self._send(link, packet):
+                if not await self._send(link, packet, heartbeat=True):
                     return
             except (BleakError, TimeoutError):
                 return
@@ -174,7 +183,9 @@ class MpeAdaptiveController(MpeV2Controller):
         for side, modes in enumerate((report.left_modes, report.right_modes)):
             if modes:
                 self._modes[side] = modes
-                self._pending_mode_sides.add(side)
+                # A report that arrives during the lock never reaches the switches.
+                if now >= self._mode_lock_until:
+                    self._pending_mode_sides.add(side)
         if report.countdowns:
             self._countdowns = report.countdowns
         if (
@@ -194,8 +205,9 @@ class MpeAdaptiveController(MpeV2Controller):
             values = report.hardness
         if values:
             self._hardness = values
+            # Manual adjustment shows each value capped at 100.
             self.forward_controller_state_updates(*(
-                key(value if 15 <= value <= 100 else None)
+                key(min(value, 100))
                 for (side, zone), key in ZONE_STATES.items()
                 for value in (values[6 * side + ADAPTIVE_ZONES[zone]],)
             ))
@@ -226,6 +238,8 @@ class MpeAdaptiveController(MpeV2Controller):
 
     async def set_adaptive_mode(self, side: int, mode: codec.Mode, enabled: bool) -> None:
         link = self._live()
+        self._mode_lock_until = monotonic() + MODE_LOCK_SECONDS
+        self._pending_mode_sides.discard(side)
         cancel = self._coordinator.cancel_command
         packet = codec.mode(mode, side, enabled)
         updates = {mode: enabled}

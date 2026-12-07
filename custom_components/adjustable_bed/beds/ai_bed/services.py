@@ -12,7 +12,7 @@ from ...alarm import WEEKDAYS as MONDAY_FIRST_WEEKDAYS
 from ...const import DOMAIN
 from ...errors import invalid, rejected
 from ...import_executor import async_import_modules
-from ...profiles.mpe_v2 import ADAPTIVE_ZONES
+from ...profiles.ai_bed import ADAPTIVE_ZONES
 from ...services import (
     DEVICE_IDS,
     SIDE_FIELD,

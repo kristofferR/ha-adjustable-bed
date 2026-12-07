@@ -17493,13 +17493,13 @@
       "message": "The Duroflex Wave receiver did not report its layout on the current Bluetooth connection. Wake the bed and try again."
     },
     "mpe_v2_address": {
-      "message": "The connection did not reach the selected MPE Smart Bedding receiver."
+      "message": "The connection did not reach the selected receiver."
     },
     "mpe_v2_model": {
-      "message": "The live Bluetooth name does not match the MPE Smart Bedding model you selected. Check the model in the stock app."
+      "message": "The live Bluetooth name does not match the model you selected. Check the model in the stock app."
     },
     "mpe_v2_gatt": {
-      "message": "The receiver is missing a Bluetooth command or notification characteristic required by the selected MPE Smart Bedding model."
+      "message": "The receiver is missing a Bluetooth command or notification characteristic required by the selected model."
     },
     "ortho_falcon_gatt": {
       "message": "This receiver does not expose the expected command and status channels."
