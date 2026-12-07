@@ -19509,7 +19509,7 @@
       "message": "The receiver did not complete the Bluetooth group change. Try again."
     },
     "jerome_group_unconfirmed": {
-      "message": "The Bluetooth proxy did not confirm the group change. Try again after the receiver's connection closes."
+      "message": "The Bluetooth proxy did not confirm that it wrote the group command or closed the receiver's connection. Try again after that connection closes."
     },
     "sealy_control_invalid": {
       "message": "Choose a supported Sealy control, product and duration."

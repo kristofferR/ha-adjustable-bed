@@ -1736,30 +1736,85 @@ async def test_group_on_a_pair_closes_each_receiver_before_the_next(
     ]
 
 
-async def test_one_slot_pair_releases_its_other_side_for_the_group_link(
+async def test_opposite_group_changes_on_a_one_slot_pair_both_finish(
     hass,
     radios,  # noqa: F811
     group_links,
 ):
+    from unittest.mock import patch
+
     from pytest_homeassistant.common import MockConfigEntry
 
+    from custom_components.adjustable_bed import services
     from custom_components.adjustable_bed.const import DOMAIN
     from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+    from tests.hold_lease_wire import virtual_clock
 
-    make, events = radios
-    left, left_control = await make("6BRM", "jerome2")
+    make, _ = radios
+    left, _ = await make("6BRM", "jerome2")
     right, _ = await make("6BRM", "jerome2")
     entry = MockConfigEntry(domain=DOMAIN, version=5, data={"pair_id": "jerome-group"})
     entry.add_to_hass(hass)
     pair = PairedBedCoordinator(
         hass, entry, {"left": left, "right": right}, connection_mode="sequential"
     )
-    assert await left.async_connect()
-    link = group_links.add(right.address, *GROUP_ROLES)
-    group_links.released.append(left_control)
-    await call_jerome(hass, pair, "right", action="leave_group", confirm=True)
-    assert events[-1] == ("Receiver 0", "disconnect")
-    assert sent(link)[0] == [(FFE2, True, b"AT+REBIND\r\n")]
+    for coordinator in (left, right):
+        assert await coordinator.async_connect()
+        group_links.add(coordinator.address, *GROUP_ROLES)
+
+        async def slow_disconnect(client=coordinator.client):
+            await asyncio.sleep(0.1)
+            client.is_connected = False
+
+        coordinator.client.disconnect = AsyncMock(side_effect=slow_disconnect)
+
+    async def change(side):
+        await hass.services.async_call(
+            DOMAIN,
+            "jerome_bed",
+            {"device_id": "bed", "side": side, "action": "leave_group", "confirm": True},
+            blocking=True,
+        )
+
+    with (
+        patch.object(
+            services,
+            "_resolve_sided_targets",
+            side_effect=lambda _h, _d, side: ([(pair, side)], []),
+        ),
+        virtual_clock(),
+    ):
+        async with asyncio.timeout(10):
+            await asyncio.gather(change("left"), change("right"))
+    for coordinator in (left, right):
+        link = group_links.by_address[coordinator.address]
+        assert sent(link)[0] == [(FFE2, True, b"AT+REBIND\r\n")]
+
+
+async def test_stop_while_the_group_link_opens_sends_nothing(
+    hass,
+    radios,  # noqa: F811
+    group_links,
+    monkeypatch,
+):
+    from custom_components.adjustable_bed.beds import settings_link
+    from tests.error_helpers import raises_key
+
+    make, _ = radios
+    coordinator, _ = await make("6BRM", "jerome2")
+    link = group_links.add(coordinator.address, *GROUP_ROLES)
+    connect = settings_link.establish_connection
+    stops = []
+
+    async def stopped_while_connecting(*args, **kwargs):
+        stops.append(coordinator.admit_stop_command(current_link_only=True))
+        return await connect(*args, **kwargs)
+
+    monkeypatch.setattr(settings_link, "establish_connection", stopped_while_connecting)
+    with raises_key("action_stopped"):
+        await call_jerome(hass, coordinator, "both", action="leave_group", confirm=True)
+    await asyncio.gather(*stops, return_exceptions=True)
+    assert sent(link) == ([], None)
 
 
 async def test_one_address_pair_keeps_group_changes_on_a_standalone_entry(

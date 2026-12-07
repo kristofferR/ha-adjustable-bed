@@ -89,13 +89,19 @@ def group_command(name: str | None) -> bytes:
     return local_group(name)
 
 
-async def async_set_group(coordinator: AdjustableBedCoordinator, name: str | None) -> None:
+async def async_set_group(
+    coordinator: AdjustableBedCoordinator,
+    name: str | None,
+    *,
+    admit: Callable[[], None] | None = None,
+) -> None:
     """Join a group, or leave it with None, on the receiver's own connection.
 
     The app changes a group with its control connection closed: it connects,
     writes once to FFE2, reads no answer and closes 500 ms later. It enables
     FFE1 only on the phone, without a CCCD write. So no controller startup,
-    subscription or probe runs here.
+    subscription or probe runs here. ``admit`` can still refuse just before
+    the write.
     """
     packet = group_command(name)
 
@@ -111,6 +117,7 @@ async def async_set_group(coordinator: AdjustableBedCoordinator, name: str | Non
         "jerome_group",
         select,
         SettingsErrors("jerome_group_failed", "jerome_group_unconfirmed"),
+        admit=admit,
         settle_s=p.GROUP_SETTLE_MS / 1000,
     )
 

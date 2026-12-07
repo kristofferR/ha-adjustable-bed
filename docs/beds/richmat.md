@@ -18403,10 +18403,10 @@ the change has a connection of its own: Home Assistant releases the bed's
 control connection, connects again without its startup, subscriptions or
 queries, writes one ASCII command to FFE2 and closes the connection 500 ms
 later. The write goes without response when FFE2 offers it, and the receiver
-sends no reply. Selected beds change one at a time; a combined bed that has one
-Bluetooth connection slot also releases its other side. This is receiver-local
-setup, independent of combining beds in Home Assistant, and like the other
-whole-bed settings it needs a standalone or two-address entry.
+sends no reply. Selected beds change one at a time, and a STOP accepted before a
+bed's write cancels the rest. This is receiver-local setup, independent of
+combining beds in Home Assistant, and like the other whole-bed settings it needs
+a standalone or two-address entry.
 
 #### Timing
 

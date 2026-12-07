@@ -87,13 +87,15 @@ async def async_write_settings(
     errors: SettingsErrors,
     *,
     skip: Callable[[BLEDevice], bool] | None = None,
+    admit: Callable[[], None] | None = None,
     settle_s: float = 0,
 ) -> None:
     """Write once on a fresh connection, then close it.
 
     ``select`` picks the writer and bytes from the fresh GATT table, raising
-    when the receiver has none. ``skip`` ends before connecting, and
-    ``settle_s`` keeps the link open after the write.
+    when the receiver has none. ``skip`` ends before connecting, ``admit`` can
+    refuse just before the write is submitted, and ``settle_s`` keeps the link
+    open after the write.
     """
     address = coordinator.address
     source = coordinator.entry.data.get(CONF_PREFERRED_ADAPTER)
@@ -138,13 +140,15 @@ async def async_write_settings(
                 writer, payload = select(client)
                 char, table = writer.characteristic, client.services
 
-                def admit() -> None:
+                def admit_write() -> None:
                     verify_peer(client, address, errors.peer)
                     if (
                         client.services is not table
                         or table.get_characteristic(char.handle) is not char
                     ):
                         raise BedNotConnectedError(errors.roles)
+                    if admit is not None:
+                        admit()
 
                 # The private settings write stays out of command traces.
                 if writer.response and proxy is not None:
@@ -155,14 +159,14 @@ async def async_write_settings(
                         char,
                         payload,
                         asyncio.get_running_loop().time() + _TIMEOUT,
-                        admit=admit,
+                        admit=admit_write,
                         on_submit=None,
                         owner=asyncio.current_task(),
                         error_key=errors.unconfirmed,
                         disconnect_timeout=_TIMEOUT,
                     )
                 else:
-                    admit()
+                    admit_write()
                     async with asyncio.timeout(_TIMEOUT):
                         await client.write_gatt_char(char, payload, response=writer.response)
                 note_frame_written(None)
