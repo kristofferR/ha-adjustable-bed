@@ -260,3 +260,12 @@ test("a settable volume the bed has not reported yet still gets its slider", () 
   (binding(slider, "@change") as (event: unknown) => void)({ currentTarget: { valueAsNumber: 50 } });
   expect(calls).toEqual([["media_player", "volume_set", { entity_id: "media_player.speaker", volume_level: 0.5 }]]);
 });
+
+test("unknown playback offers both Play and Pause", () => {
+  const { hass, add } = fixture();
+  add("media_player.speaker", "Speaker", { supported_features: 1 | 16384 });
+  const labels = render(hass)
+    .filter((template) => hasMarkup(template, 'class="tile audio-button"'))
+    .map((button) => binding(button, "aria-label"));
+  expect(labels).toEqual(["Play", "Pause"]);
+});
