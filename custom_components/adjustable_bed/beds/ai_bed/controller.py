@@ -262,7 +262,7 @@ class AiBedController(BedController):
             for key, action in self.profile.actions.items()
         ]
         if self.profile.key == "305":
-            for key, label in FIXED_LABELS.items():
+            for key in FIXED_LABELS:
                 if key.startswith(("lamp_", "massage_")):
                     continue
                 if key.startswith("qc_") and not (esp_name(self.name) and "M3" in self.name):

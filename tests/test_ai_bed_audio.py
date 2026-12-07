@@ -17,9 +17,11 @@ from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.ai_bed import controller as bed
 from custom_components.adjustable_bed.beds.ai_bed.requests import Request
 from tests.test_ai_bed_runtime import CREATED as bed_tests_created
-from tests.test_ai_bed_runtime import clock, make, until, written  # noqa: F401
+from tests.test_ai_bed_runtime import clock as clock
+from tests.test_ai_bed_runtime import make, until, written
 from tests.test_mpe_v2 import live_controller, receiver
 
+PROBES = ("aa06a9ffff05", "aa04a30d")  # bone conduction, then capabilities
 MUSIC_2304 = "bb0f23040101051400000001000c8f"  # playing, repeat one, track 5, volume 20, 12 tracks
 
 
@@ -162,8 +164,7 @@ async def test_bone_conduction_shows_only_after_each_connection_reports_a_speake
         before = len(written(c))
         await ctrl.async_after_connect(MagicMock())
         # Like opening Settings on an ESP32 receiver.
-        probes = ("aa06a9ffff05", "aa04a30d")
-        await until(lambda: [f for f in written(c)[before:] if f in probes] == list(probes))
+        await until(lambda start=before: [f for f in written(c)[start:] if f in PROBES] == list(PROBES))
         notify(ctrl, "bb07a40301041e")
         notify(ctrl, "bb07a901000115" if plugged else "bb07a900000114")
         assert switch.available_fn(ctrl) is plugged
