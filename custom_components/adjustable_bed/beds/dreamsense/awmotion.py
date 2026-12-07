@@ -25,7 +25,7 @@ from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..entity_specs import ControllerButtonSpec, ControllerSwitchSpec
 from .awmotion_receive import AwMotionReceive
-from .controller import DreamSenseController
+from .controller import DreamSenseController, _AlreadyThere
 from .transport import LIKIMIO_ROUTES, Session
 
 if TYPE_CHECKING:
@@ -36,10 +36,6 @@ REPORTS: Final = StateKey[dict[str, object] | None]("awmotion_reports")
 ZEN_MODE: Final = StateKey[bool | None]("awmotion_zen_mode")
 # How long a Zen mode change waits for a fresh link's music status report.
 ZEN_REPORT_WAIT_S: Final = 1.0
-
-
-class _AlreadyThere(Exception):
-    """The bed reports the state a page toggle is for: sending it would undo it."""
 
 
 async def _set_zen_mode(controller: BedController, on: bool) -> None:
@@ -160,11 +156,13 @@ class AwMotionController(DreamSenseController):
             try:
                 if not self._selection.music_bluetooth:
                     # The switch turns Bluetooth audio on first, unless a report has since.
-                    with suppress(_AlreadyThere), delivered(self._music_bluetooth_sent(True)):
+                    sent, shown = self._music_bluetooth_sent(True)
+                    with suppress(_AlreadyThere), delivered(shown):
                         await self._send(
                             self.profile.frame(MUSIC_BLUETOOTH, single=session.single),
                             cancel,
                             validate=bluetooth_off,
+                            on_attempt=sent,
                         )
                 await asyncio.sleep(max(0.0, now + MUSIC_SOURCE_DELAY_S - loop.time()))
             except asyncio.CancelledError:

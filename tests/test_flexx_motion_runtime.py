@@ -9,11 +9,13 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.components.media_player import MediaPlayerState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const, services
 from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.dreamsense.controller import SPEAKER_KEYS
 from custom_components.adjustable_bed.beds.dreamsense.flexx_motion import (
     COLOR,
     FlexxMotionController,
@@ -25,6 +27,7 @@ from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.media_player import _media_player_entities_for
 from custom_components.adjustable_bed.profiles.flexx_motion import CHOICES, PALETTE, PROFILES
 from custom_components.adjustable_bed.state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES
 from tests.error_helpers import raises_key
@@ -638,16 +641,33 @@ async def test_music_page_follows_the_product_and_its_music_reply(
         with raises_key("dreamsense_capability"):
             await coord.async_execute_controller_command(lambda c: c.music("music_next"))
         return
-    assert set(PAGE) <= keys
+    # The bed reports Bluetooth audio, so the speaker sends all but the two blind toggles.
+    assert set(PAGE) - keys == SPEAKER_KEYS
     if ctrl.profile.side:
         ctrl.select_side("right")  # The page sends no side.
     buttons = {b.unique_id: b for b in _button_entities_for(hass, coord) if b.unique_id}
-    # The Bluetooth press turns Bluetooth audio on, so the source switch is one write.
+    (player,) = _media_player_entities_for(hass, coord)
+    player.hass = hass
+    assert not player.available  # Until the bed reports Bluetooth audio.
+    notify(coord, music_report(0xB0, 0x00))
+    assert player.available and player.state is MediaPlayerState.OFF
+    speaker = {
+        "music_bluetooth": player.async_turn_on,
+        "music_next": player.async_media_next_track,
+        "music_previous": player.async_media_previous_track,
+        "music_volume_up": player.async_volume_up,
+        "music_volume_down": player.async_volume_down,
+    }
+    # Turning the speaker on turns Bluetooth audio on, so the source switch is one write.
     for key, (control, frame) in PAGE.items():
         assert FULL["controls"][control]["effective_short_opcode"] == bytes.fromhex(frame)[3]
         coord.client.write_gatt_char.reset_mock()
-        await buttons[coord.entity_unique_id(key)].async_press()
+        if key in speaker:
+            await speaker[key]()
+        else:
+            await buttons[coord.entity_unique_id(key)].async_press()
         assert written(coord) == [frame]
+    assert player.state is MediaPlayerState.ON
     # A new connection's press waits for that connection's music reply.
     ctrl.on_disconnect()
     await ctrl.start_notify()
