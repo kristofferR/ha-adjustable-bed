@@ -1050,3 +1050,219 @@ async def test_catalog_massage_pair_is_one_switch():
     assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == [
         "5d", "6e", "47", "6e",
     ]
+
+
+async def _timed_writes(layout, index, action):
+    """Connect ``layout`` on route ``index`` and time each write of ``action`` in ms."""
+    client = client_for(route(index))
+    controller, session = controller_for(client, layout=layout, name=layout)
+    sent = []
+    with virtual_clock() as clock:
+        await controller.async_on_connect(session)
+        start = clock.now
+
+        async def record(_char, data, **_kwargs):
+            sent.append((round((clock.now - start) * 1000), data.hex()))
+
+        client.write_gatt_char.side_effect = record
+        await action(controller)
+    return sent
+
+
+def _button(key):
+    async def press(controller):
+        spec = next(spec for spec in controller.controller_button_specs if spec.key == key)
+        await spec.press_fn(controller)
+
+    return press
+
+
+# APK 198 audit-corrections CATALOG.tsv bindings of visible controls outside
+# the panel fields: the gesture decides the wait, each wire its own operand.
+@pytest.mark.parametrize(
+    ("layout", "key", "index", "expected"),
+    [
+        ("ZHRM", "svenson_unwind", 0, [(0, "6e01008cfb"), (150, "6e01006edd")]),
+        ("ZHRM", "svenson_save_unwind", 2, [(3000, "8d"), (3150, "6e")]),
+        # FIRM saves Reading on a tap and recalls it with a long press.
+        ("FIRM", "svenson_save_reading", 0, [(0, "6e0100f362"), (150, "6e01006edd")]),
+        ("FIRM", "svenson_reading", 0, [(3000, "6e0100f261"), (3150, "6e01006edd")]),
+        ("FGRM", "svenson_control_lock", 2, [(4950, "84"), (5100, "6e")]),
+        # AORM's lock key has no tap action: END after 50 ms framed, none on Nordic.
+        ("AORM", "svenson_control_lock", 0, [(4950, "6e010084f3"), (5000, "6e01006edd")]),
+        ("AORM", "svenson_control_lock", 2, [(4950, "84")]),
+        ("FMRM", "svenson_light_off", 0, [(4950, "6e010075e4"), (5100, "6e01006edd")]),
+        ("R2RM", "svenson_massage_intensity_1", 0, [(0, "6e010067d6"), (150, "6e01006edd")]),
+        ("R2RM", "svenson_massage_intensity_1", 2, [(0, "4c"), (150, "6e")]),
+        ("OWRM", "svenson_one_click_head_down", 0, [(0, "6e01002291"), (150, "6e01006edd")]),
+        ("DJRM", "svenson_yoga", 2, [(0, "6b"), (150, "6e")]),
+        ("DJRM", "svenson_save_yoga", 0, [(3000, "6e01006ad9"), (3150, "6e01006edd")]),
+        ("C2RM", "svenson_release", 0, [(0, "6e01002190"), (150, "6e01006edd")]),
+        ("CARM", "svenson_motor_5_up", 0, [(150, "6e010071e0"), (300, "6e010071e0"), (350, "6e01006edd")]),
+        ("ZVRM", "svenson_massage_all_off", 2, [(150, "5e"), (300, "5e"), (350, "6e")]),
+    ],
+)
+async def test_catalog_extras_send_their_node_gesture(layout, key, index, expected):
+    assert await _timed_writes(layout, index, _button(key)) == expected
+
+
+async def test_registered_catalog_extras(hass, load_svenson):
+    from custom_components.adjustable_bed.const import DOMAIN
+
+    target, client, device, registry = await load_svenson("ZHRM", "ZHRM")
+    try:
+        recall = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_svenson_unwind")
+        save = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_svenson_save_unwind")
+        assert recall is not None and save is not None
+        assert hass.states.get(save).attributes["requires_confirmation"] is True
+        with virtual_clock():
+            await hass.services.async_call("button", "press", {"entity_id": recall}, blocking=True)
+            with pytest.raises(ServiceValidationError):
+                await hass.services.async_call("button", "press", {"entity_id": save}, blocking=True)
+            await hass.services.async_call(
+                DOMAIN, "press_confirmed", {"entity_id": save, "confirmed": True}, blocking=True
+            )
+        assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+            "6e01008cfb", "6e01006edd", "6e01008dfc", "6e01006edd",
+        ]
+    finally:
+        assert await hass.config_entries.async_unload(target.entry.entry_id)
+
+    target, client, device, registry = await load_svenson("CARM", "CARM")
+    try:
+        entity = registry.async_get_entity_id("button", DOMAIN, f"{ADDRESS}_svenson_motor_5_up")
+        assert hass.states.get(entity).attributes["held_control"] == "svenson_motor_5_up"
+        with virtual_clock():
+            await hass.services.async_call(
+                DOMAIN,
+                "hold_control",
+                {"device_id": device, "control": "svenson_motor_5_up", "duration": 0.2},
+                blocking=True,
+            )
+        assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+            "6e010071e0", "6e010071e0", "6e01006edd",
+        ]
+    finally:
+        assert await hass.config_entries.async_unload(target.entry.entry_id)
+
+
+@pytest.mark.parametrize(
+    ("layout", "slot", "expected"),
+    [
+        # CMRM, DDRM, F8RM and WLRM save after a five-second press; DDRM's M1 keeps three.
+        ("CMRM", 1, [(4950, "6e01002b9a"), (5100, "6e01006edd")]),
+        ("DDRM", 1, [(3000, "6e01002b9a"), (3150, "6e01006edd")]),
+        ("DDRM", 2, [(4950, "6e01002c9b"), (5100, "6e01006edd")]),
+        # OMRM's Set key saves M1 on a tap.
+        ("OMRM", 1, [(0, "6e01002b9a"), (150, "6e01006edd")]),
+    ],
+)
+async def test_memory_saves_use_the_layouts_press_time(layout, slot, expected):
+    sent = await _timed_writes(layout, 0, lambda c: c.program_memory_confirmed(slot))
+    assert sent[-2:] == expected
+
+
+async def test_five_second_preset_save():
+    sent = await _timed_writes("WLRM", 2, _button("svenson_save_tv"))
+    assert sent[-2:] == [(4950, "64"), (5100, "6e")]
+
+
+@pytest.mark.parametrize(
+    ("layout", "index", "axis", "up", "down"),
+    [
+        # U3RM's selected-motor arrows reach motors 3, 4 and 5.
+        ("U3RM", 0, "motor_5", "6e010071e0", "6e010072e1"),
+        # BERM's motor 4 arrows: 44 on both wires, 42 framed and 45 on Nordic.
+        ("BERM", 0, "motor_4", "6e010044b3", "6e010042b1"),
+        ("BERM", 2, "motor_4", "44", "45"),
+        ("BORM", 0, "tilt", "6e01002291", "6e01002190"),
+    ],
+)
+async def test_catalog_motor_rows_are_covers(layout, index, axis, up, down):
+    client = client_for(route(index))
+    controller, session = controller_for(client, layout=layout, name=layout)
+    spec = next(spec for spec in controller.motor_control_specs if spec.key == axis)
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        for move, frame in ((spec.open_fn, up), (spec.close_fn, down)):
+            client.write_gatt_char.reset_mock()
+            await move(controller)
+            assert client.write_gatt_char.await_args_list[0].args[1].hex() == frame
+
+
+@pytest.mark.parametrize(
+    ("layout", "index", "action", "frame"),
+    [
+        # ONRM's Flat sends 38 on Nordic; its Position 1 key sends 31 there.
+        ("ONRM", 2, lambda c: c.preset_flat(), "38"),
+        ("ONRM", 2, _button("svenson_position_1"), "31"),
+        ("6CRM", 2, _button("svenson_combined_raise"), "38"),
+        ("CMRM", 0, _button("svenson_combined_raise"), "6e01002998"),
+        ("M9RM", 0, lambda c: c.preset_zero_g(), "6e01006bda"),
+        ("M9RM", 0, _button("svenson_save_zero_g"), "6e01006ad9"),
+        ("BERM", 0, lambda c: c.set_massage_timer(15), "6e01005fce"),
+        ("A3RM", 0, lambda c: c.set_massage_timer(10), "6e01005fce"),
+        ("DXRM", 0, lambda c: c.set_synchro(True), "6e0100bc2b"),
+    ],
+)
+async def test_catalog_layout_fields_send_the_app_operand(layout, index, action, frame):
+    sent = await _timed_writes(layout, index, action)
+    assert frame in [data for _, data in sent]
+
+
+@pytest.mark.parametrize(
+    ("index", "expected"), ((0, [(3000, "6e0100bd2c"), (3050, "6e01006edd")]), (2, [(3000, "bd")]))
+)
+async def test_dxrm_synchronization_is_a_long_only_press(index, expected):
+    assert await _timed_writes("DXRM", index, lambda c: c.set_synchro(False)) == expected
+
+
+@pytest.mark.parametrize("layout", ("BRRM", "YFRM", "YGRM"))
+async def test_hold_mode_makes_the_apps_toggled_recalls_held(layout):
+    client = client_for(route(0))
+    controller, session = controller_for(client, layout=layout, name=layout)
+    (gesture,) = controller.controller_select_specs
+    assert gesture.options == ("release", "hold")
+    assert not {"svenson_release", "svenson_hold"} & {b.key for b in controller.controller_button_specs}
+
+    def frames():
+        frames = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+        client.write_gatt_char.reset_mock()
+        return frames
+
+    with virtual_clock() as clock:
+        await controller.async_on_connect(session)
+        frames()
+        # The hold control works in both modes; Press and release holds send a tap.
+        assert "flat" in controller.held_control_options
+        await controller.hold_control("flat", 460)
+        assert frames() == ["6e010031a0", "6e01006edd"]
+        await gesture.select_fn(controller, "hold")
+        assert frames() == ["6e01002291", "6e01006edd"]
+        assert controller.persisted_app_state == {"gesture": "hold"}
+        # Dashboard presses stay plain taps or bursts; the buttons publish no hold.
+        assert controller.standard_button_hold_spec("preset_memory_1") is None
+        await controller.hold_control("flat", 460)
+        assert frames() == ["6e010031a0"] * 4 + ["6e01006edd"]
+        # Hold mode shows separate save keys that save on a tap.
+        start = clock.now
+        await controller.program_memory_confirmed(1)
+        assert frames() == ["6e01002b9a", "6e01006edd"]
+        assert clock.now - start == pytest.approx(0.15)
+        await gesture.select_fn(controller, "release")
+        assert frames() == ["6e01002190", "6e01006edd"]
+        await controller.preset_flat()
+        assert frames() == ["6e010031a0", "6e01006edd"]
+        controller.on_disconnect()
+        assert controller._coordinator.controller_state.get("svenson_preset_gesture") == "release"
+
+
+def test_always_held_recalls_publish_their_hold():
+    controller, _ = controller_for(client_for(route(0)), layout="E3RM", name="E3RM")
+    assert controller.standard_button_hold_spec("preset_memory_4").control == "memory_4"
+
+
+async def test_restored_preset_gesture_is_published_before_connecting():
+    controller, _ = controller_for(client_for(route(0)), layout="BRRM", name="BRRM")
+    controller.restore_persisted_app_state({"gesture": "hold"})
+    assert controller._coordinator.controller_state.get("svenson_preset_gesture") == "hold"

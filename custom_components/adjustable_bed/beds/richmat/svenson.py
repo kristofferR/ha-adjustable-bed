@@ -12,7 +12,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE, CARD_PRESETS, CardRole, memory_card, motor_card
 from ...codec import richmat as codec
-from ...command_scheduler import current_command_context, note_frame_skipped
+from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
@@ -47,7 +47,12 @@ if TYPE_CHECKING:
 _MASSAGE_ON = StateKey[bool | None]("svenson_massage_on")
 _REMOTE_MODE = StateKey[str | None]("svenson_mode")
 _NORDIC_ROUTE = StateKey[bool]("svenson_nordic_route")
+_PRESET_GESTURE = StateKey[str | None]("svenson_preset_gesture")
+_GESTURE_COMMANDS = {"release": 0x21, "hold": 0x22}
 _COMBINED_RAISE = "svenson_combined_raise"
+# Extras get command keys above the one-byte operands, so the shared held-move
+# path can encode each on its own wire.
+_EXTRA_BASE = 0x100
 _ACCESSORY_QUERIES = {
     "alarm": settings.ALARM_QUERY,
     "light": settings.LAMP_QUERY,
@@ -93,7 +98,16 @@ class SvenSonController(FixedRichmatAppController):
         )
         self._device_name = device_name
         self._raw_overrides = dict(self.panel.raw_overrides)
+        self._extras = {_EXTRA_BASE + index: extra for index, extra in enumerate(self.panel.extras)}
+        self._extra_codes = {extra.key: code for code, extra in self._extras.items()}
+        # In the app's Press and hold mode, separate keys save these presets on a tap.
+        self._hold_mode_saves = frozenset(
+            pair[1]
+            for pair in (self.panel.zero_g, self.panel.anti_snore, self.panel.tv, self.panel.lounge, *self.panel.memory)
+            if pair is not None and pair[1] is not None and pair[0] in self.panel.hold_mode_recalls
+        )
         self._mode = 0
+        self._preset_gesture = "release"
         self._receive = ReceiveState()
         self._accessories = {name: asyncio.Event() for name in _ACCESSORY_QUERIES}
         self._lamp_on: bool | None = None
@@ -104,13 +118,25 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def persisted_app_state(self) -> Mapping[str, object] | None:
-        return {"mode": self._mode} if self.panel.modes > 1 else None
+        state: dict[str, object] = {}
+        if self.panel.modes > 1:
+            state["mode"] = self._mode
+        if self.panel.hold_mode_recalls:
+            state["gesture"] = self._preset_gesture
+        return state or None
 
     def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
         mode = state.get("mode", 0)
         if type(mode) is not int or not 0 <= mode < self.panel.modes:
             raise ValueError("Invalid saved remote mode")
+        gesture = state.get("gesture", "release")
+        if gesture not in _GESTURE_COMMANDS:
+            raise ValueError("Invalid saved preset gesture")
         self._mode = mode
+        self._preset_gesture = str(gesture)
+        if self.panel.hold_mode_recalls:
+            # The app-local choice governs recalls before and between connections.
+            self.forward_controller_state_updates(_PRESET_GESTURE(self._preset_gesture))
 
     async def async_on_connect(self, session: ControllerSession) -> None:
         self.on_disconnect()
@@ -134,7 +160,9 @@ class SvenSonController(FixedRichmatAppController):
                 await self._write_on(link, p.INITIALIZE, asyncio.Event(), track_command_write=False)
                 if self.panel.modes > 1:
                     self.forward_controller_state_update(_REMOTE_MODE, str(self._mode))
-            if self.panel.held_buttons:
+            if self.panel.hold_mode_recalls:
+                self.forward_controller_state_updates(_PRESET_GESTURE(self._preset_gesture))
+            if any(extra.framed is None or extra.raw is None for extra in self.panel.extras):
                 # Keep the last successful route through idle disconnects and controller replacement.
                 self.forward_controller_state_updates(_NORDIC_ROUTE(link.single))
         except BaseException:
@@ -146,12 +174,19 @@ class SvenSonController(FixedRichmatAppController):
             raise
 
     def _encode(self, link: _Link, command_byte: int) -> bytes:
+        if (extra := self._extras.get(command_byte)) is not None:
+            operand = extra.raw if link.single else extra.framed
+            if operand is None:
+                raise self._off_route(extra)
+            return codec.encode("nordic", operand) if link.single else codec.command(operand, self._mode)
         if link.single:
             return codec.encode("nordic", self._raw_overrides.get(command_byte, command_byte))
-        for button in self.panel.held_buttons:
-            if button.nordic_only and button.code == command_byte:
-                raise self.not_supported(f"{button.label} on WI_LINKE (requires Nordic)")
         return codec.command(command_byte, self._mode)
+
+    def _off_route(self, extra: p.Extra) -> Exception:
+        if extra.framed is None:
+            return self.not_supported(f"{extra.label} on WI_LINKE (requires Nordic)")
+        return self.not_supported(f"{extra.label} on Nordic (requires WI_LINKE)")
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
@@ -297,13 +332,37 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if self.panel.modes <= 1:
-            return ()
-        return (ControllerSelectSpec(
-            "svenson_mode", "richmat_classic_mode", _REMOTE_MODE,
-            tuple(str(mode) for mode in range(self.panel.modes)), self._select_mode,
-            available_fn=lambda c: require_controller(c, SvenSonController)._framed_mode_available,
-        ),)
+        specs: list[ControllerSelectSpec] = []
+        if self.panel.modes > 1:
+            specs.append(ControllerSelectSpec(
+                "svenson_mode", "richmat_classic_mode", _REMOTE_MODE,
+                tuple(str(mode) for mode in range(self.panel.modes)), self._select_mode,
+                available_fn=lambda c: require_controller(c, SvenSonController)._framed_mode_available,
+            ))
+        if self.panel.hold_mode_recalls:
+            # The same Press and release / Press and hold choice as the MLILY app's handsets.
+            specs.append(ControllerSelectSpec(
+                "svenson_preset_gesture", "mlily_classic_preset_gesture", _PRESET_GESTURE,
+                tuple(_GESTURE_COMMANDS), self._select_gesture,
+            ))
+        return tuple(specs)
+
+    @staticmethod
+    async def _select_gesture(controller: BedController, option: str) -> None:
+        target = require_controller(controller, SvenSonController)
+        if not target.panel.hold_mode_recalls or option not in _GESTURE_COMMANDS:
+            raise invalid("option_unavailable")
+        link = target._current_link()
+
+        def apply(delivery: Delivery) -> None:
+            # Recalls follow the key the bed received; publishing saves the choice.
+            if delivery is Delivery.SENT:
+                target._preset_gesture = option
+                if target._link is link:
+                    target.forward_controller_state_updates(_PRESET_GESTURE(option))
+
+        with delivered(apply):
+            await target._tap(_GESTURE_COMMANDS[option])
 
     @property
     def _framed_mode_available(self) -> bool:
@@ -386,16 +445,33 @@ class SvenSonController(FixedRichmatAppController):
         await asyncio.sleep(p.HELD_RELEASE_MS / 1000)
         await super()._release_on(link)
 
-    async def _tap(self, code: int, *, save: bool = False, long_press: bool = False) -> None:
+    async def _tap(
+        self,
+        code: int,
+        *,
+        save: bool = False,
+        long_press: bool = False,
+        press_ms: int = p.SAVE_MS,
+        long_only: bool = False,
+    ) -> None:
+        """Send one press; ``long_only`` is a long press of a key with no tap action."""
         link = self._current_link()
         cancel = self._coordinator.cancel_command
         context = current_command_context()
-        if long_press or (save and not self.panel.separate_save and code not in self.panel.immediate_saves):
+        long_press = long_press or long_only
+        immediate = code in self.panel.immediate_saves or (
+            self._preset_gesture == "hold" and code in self._hold_mode_saves
+        )
+        if long_press or (save and not self.panel.separate_save and not immediate):
             tick = self.motor_pulse_settings()[1]
-            threshold = tick if self.panel.armed_save else p.SAVE_MS // tick * tick
+            if save and code in self.panel.slow_saves:
+                press_ms = p.SLOW_SAVE_MS
+            threshold = tick if self.panel.armed_save else press_ms // tick * tick
             await cancellable(asyncio.sleep(threshold / 1000), cancel)
         loop = asyncio.get_running_loop()
-        release_delay = p.HELD_RELEASE_MS if save and self.panel.armed_save else p.TAP_RELEASE_MS
+        release_delay = (
+            p.HELD_RELEASE_MS if save and self.panel.armed_save or long_only else p.TAP_RELEASE_MS
+        )
         release_at: float | None = None
         send_end = super()._release_on
 
@@ -404,7 +480,8 @@ class SvenSonController(FixedRichmatAppController):
             release_at = loop.time() + release_delay / 1000
 
         async def release() -> None:
-            if release_at is None:
+            # Nordic sends no END after a key that has no tap action.
+            if release_at is None or long_only and link.single:
                 return
             await asyncio.sleep(max(0, release_at - loop.time()))
             self._current_link(link)
@@ -416,8 +493,43 @@ class SvenSonController(FixedRichmatAppController):
         async with self.releasing(release):
             await self._write_on(link, self._encode(link, code), cancel, before_write=mark_attempt)
 
+    def _held_recall(self, code: int) -> bool:
+        return code in self.panel.held_recall or (
+            self._preset_gesture == "hold" and code in self.panel.hold_mode_recalls
+        )
+
+    @property
+    def _held_presets(self) -> dict[str, int]:
+        """Recalls a hold can run, by hold control, named like the standard preset buttons.
+
+        A Press and hold recall stays listed in Press and release mode, where holding it
+        sends the app's tap, so the options never change with the choice.
+        """
+        presets = {
+            "flat": (self.panel.flat, None),
+            "zero_g": self.panel.zero_g,
+            "anti_snore": self.panel.anti_snore,
+            "tv": self.panel.tv,
+            "lounge": self.panel.lounge,
+            **{f"memory_{slot}": pair for slot, pair in enumerate(self.panel.memory, 1)},
+        }
+        return {
+            control: pair[0]
+            for control, pair in presets.items()
+            if pair is not None
+            and pair[0] is not None
+            and (pair[0] in self.panel.held_recall or pair[0] in self.panel.hold_mode_recalls)
+        }
+
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        # Only always-held recalls: a button's hold metadata cannot follow the gesture
+        # choice, and a Press and release recall must stay a plain dashboard tap.
+        control = key.removeprefix("preset_")
+        code = self._held_presets.get(control)
+        return ControllerHoldSpec(control) if code in self.panel.held_recall else None
+
     async def _recall(self, code: int) -> None:
-        if code in self.panel.held_recall:
+        if self._held_recall(code):
             await self._move_with_stop(code)
         else:
             await self._tap(code)
@@ -475,27 +587,41 @@ class SvenSonController(FixedRichmatAppController):
     @property
     def held_control_options(self) -> tuple[str, ...]:
         combined = (_COMBINED_RAISE,) if self.panel.combined_raise is not None else ()
-        return (*combined, *(button.key for button in self.panel.held_buttons if self._button_on_route(button)))
+        return (*combined, *self._held_presets, *(
+            extra.key for extra in self.panel.extras if extra.gesture == "hold" and self._on_route(extra)
+        ))
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control == _COMBINED_RAISE:
             code = self.panel.combined_raise
+        elif control in self._held_presets:
+            if not self._held_recall(code := self._held_presets[control]):
+                await self._tap(code)
+                return
         else:
-            button = next((item for item in self.panel.held_buttons if item.key == control), None)
-            code = button.code if button is not None else None
+            code = self._extra_codes.get(control)
+            if code is not None and self._extras[code].gesture != "hold":
+                code = None
         if code is None:
             raise self.not_supported(control)
         await self._move_with_stop(code, duration_ms=duration_ms)
 
-    def _button_on_route(self, button: p.HeldButton) -> bool:
-        return not button.nordic_only or self._coordinator.controller_state.get(_NORDIC_ROUTE) is True
+    def _on_route(self, extra: p.Extra) -> bool:
+        """Whether the last connected wire carries the extra (unknown before a connection)."""
+        nordic = self._coordinator.controller_state.get(_NORDIC_ROUTE)
+        if extra.framed is None:
+            return nordic is True
+        return extra.raw is not None or nordic is not True
 
     def validate_button_press(self, key: str) -> None:
         # Reject a known route mismatch before a paired press can start either side.
-        if self._coordinator.controller_state.get(_NORDIC_ROUTE) is False:
-            for button in self.panel.held_buttons:
-                if button.nordic_only and button.key == key:
-                    raise self.not_supported(f"{button.label} on WI_LINKE (requires Nordic)")
+        code = self._extra_codes.get(key)
+        if (
+            code is not None
+            and self._coordinator.controller_state.get(_NORDIC_ROUTE) is not None
+            and not self._on_route(extra := self._extras[code])
+        ):
+            raise self._off_route(extra)
 
     @property
     def supports_light_toggle_control(self) -> bool:
@@ -510,7 +636,12 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def supports_massage(self) -> bool:
-        return bool(self.panel.massage or self.panel.massage_power or self.layout == "GVRM")
+        return bool(
+            self.panel.massage
+            or self.panel.massage_power
+            or self.layout == "GVRM"
+            or any(extra.kind is Kind.MASSAGE for extra in self.panel.extras)
+        )
 
     @property
     def auto_enable_massage(self) -> bool:
@@ -563,7 +694,7 @@ class SvenSonController(FixedRichmatAppController):
 
     @property
     def supports_synchro(self) -> bool:
-        return self.layout == "E3RM"
+        return self.panel.sync is not None
 
     async def set_synchro(self, enabled: bool) -> None:
         if not self.supports_synchro:
@@ -571,7 +702,7 @@ class SvenSonController(FixedRichmatAppController):
             return
         link = self._current_link()
         with self.sent_state(SYNCHRO_MODE(enabled), is_current=lambda: self._link is link):
-            await self._tap(0xBC if enabled else 0xBD)
+            await self._tap(0xBC if enabled else 0xBD, long_only=self.panel.sync == "long_only")
 
     @staticmethod
     async def _button(
@@ -584,6 +715,21 @@ class SvenSonController(FixedRichmatAppController):
         await require_controller(controller, SvenSonController)._tap(
             code, save=save, long_press=long_press
         )
+
+    @staticmethod
+    async def _press_extra(controller: BedController, *, key: str) -> None:
+        target = require_controller(controller, SvenSonController)
+        code = target._extra_codes[key]
+        extra = target._extras[code]
+        if extra.gesture == "hold":
+            await target._move_with_stop(code)
+        else:
+            await target._tap(
+                code,
+                long_press=extra.gesture == "long",
+                long_only=extra.gesture == "long_only",
+                press_ms=extra.press_ms,
+            )
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -688,13 +834,18 @@ class SvenSonController(FixedRichmatAppController):
                 kind=Kind.MASSAGE,
             ):
                 buttons.append(spec)
-        for button in self.panel.held_buttons:
+        for extra in self.panel.extras:
+            press = partial(self._press_extra, key=extra.key)
+            if extra.kind is Kind.SAVE:
+                buttons.append(save_button(extra.key, extra.label, press, enforce_confirmation=True))
+                continue
             spec = catalog_button(
-                button.key, button.label, partial(self._move_axis, code=button.code),
-                hold=ControllerHoldSpec(button.key),
+                extra.key, extra.label, press, kind=extra.kind,
+                hold=ControllerHoldSpec(extra.key) if extra.gesture == "hold" else None,
             )
             if spec is not None:
-                buttons.append(replace(spec, invalidates_position=spec.card == CARD_PRESETS))
+                moves = spec.card == CARD_PRESETS or extra.kind is Kind.MOTOR
+                buttons.append(replace(spec, invalidates_position=moves))
         if self.layout in ("DYRM", "OURM"):
             for key, label, code in (
                 ("opposed_raise_head", "Raise head and lower legs", 0x21),

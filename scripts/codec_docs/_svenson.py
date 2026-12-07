@@ -9,6 +9,8 @@ from custom_components.adjustable_bed.profiles import svenson as p
 
 from ._common import _block, _hex, _table
 
+_PRESS = {"tap": "Tap", "hold": "Held"}
+
 
 def _controls(layout: p.Layout) -> Iterator[tuple[str, tuple[int, ...]]]:
     for name, up, down in layout.motors:
@@ -69,7 +71,17 @@ def render() -> str:
             ("One shot", f"END after {p.TAP_RELEASE_MS} ms"),
             ("Held release", f"END after {p.HELD_RELEASE_MS} ms"),
             ("Combined preset save", f"{p.SAVE_MS} ms, in whole refresh intervals"),
+            (
+                "Five-second preset save",
+                f"{p.SLOW_SAVE_MS} ms on " + ", ".join(
+                    code for code, layout in p.LAYOUTS.items() if layout.slow_saves
+                ),
+            ),
             ("E3RM armed save", "First refresh tick, then END using held-release timing"),
+            (
+                "Long press of a key with no tap action",
+                f"END after {p.HELD_RELEASE_MS} ms on framed links, no END on Nordic",
+            ),
         ),
     )
     grouped: dict[tuple[str, str, str], list[str]] = {}
@@ -94,16 +106,43 @@ def render() -> str:
         (
             (
                 label,
-                f"`{_hex(encode('nordic', code))}`",
-                "Unavailable" if nordic_only else f"`{_hex(command(code))}`",
+                "Unavailable" if raw is None else f"`{_hex(encode('nordic', raw))}`",
+                "Unavailable" if framed is None else f"`{_hex(command(framed))}`",
             )
-            for label, code, nordic_only in (
-                ("Raise head", gvrm_up, False),
-                ("Lower head", gvrm_down, False),
-                *((button.label, button.code, button.nordic_only) for button in p.GVRM_LAYOUT.held_buttons),
-                ("Release", p.END, False),
+            for label, raw, framed in (
+                ("Raise head", gvrm_up, gvrm_up),
+                ("Lower head", gvrm_down, gvrm_down),
+                *((extra.label, extra.raw, extra.framed) for extra in p.GVRM_LAYOUT.extras),
+                ("Release", p.END, p.END),
             )
         ),
+    )
+    extras: dict[tuple[str, str, str, str], list[str]] = {}
+    for name, layout in p.LAYOUTS.items():
+        if name == "GVRM":
+            continue
+        rows: list[tuple[str, str, int | None, int | None]] = []
+        if name not in p.HAND_TUNED_LAYOUTS:
+            legacy = dict(layout.raw_overrides)
+            if (code := layout.combined_raise) is not None:
+                rows.append(("Raise head and foot", "Held", legacy.get(code, code), code))
+            if layout.sync == "long_only":
+                press = f"Long press ({p.SAVE_MS} ms)"
+                rows += [("Synchronization on", press, 0xBC, 0xBC), ("Synchronization off", press, 0xBD, 0xBD)]
+        for extra in layout.extras:
+            press = _PRESS.get(extra.gesture, f"Long press ({extra.press_ms} ms)")
+            rows.append((extra.label, press, extra.raw, extra.framed))
+        for label, press, raw, framed in rows:
+            key = (
+                label,
+                press,
+                "Unavailable" if raw is None else f"`{_hex(encode('nordic', raw))}`",
+                "Unavailable" if framed is None else f"`{_hex(command(framed))}`",
+            )
+            extras.setdefault(key, []).append(name)
+    others = _table(
+        ("Other handset control", "Press", "Raw", "Framed", "Layouts"),
+        ((*key, ", ".join(layouts)) for key, layouts in sorted(extras.items())),
     )
     queries = _table(
         ("Setting", "Query", "Accepted capability reply"),
@@ -113,7 +152,7 @@ def render() -> str:
             ("Aroma", f"`{_hex(settings.AROMA_QUERY)}`", "`6E 1A 00 01 89`"),
         ),
     )
-    return _block(selectors, transports, timing, commands, gvrm, queries)
+    return _block(selectors, transports, timing, commands, gvrm, others, queries)
 
 
 BLOCKS = [("docs/beds/richmat.md", "svenson-controls", render)]
