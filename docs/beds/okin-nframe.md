@@ -1162,7 +1162,13 @@ provably complete catalog.
   FurniMove's two-axis movement is its explicit
   [`furnimove_move_simultaneously`](furnimove.md) action.
 - Flat, memory recall, zero-gravity and anti-snore stream their key, then STOP.
-  Anti-snore sends the handset's quiet-sleep key.
+  Anti-snore sends the handset's quiet-sleep key. On the two FurniMove handsets
+  that name it Snore (86432, 93055) it sends that key like a motor key instead:
+  the configured number of presses at the configured interval, then one STOP.
+- FurniMove handsets' **Reset in** and **Reset out** keys are buttons, off by
+  default, sent the same way: the configured presses, then one STOP. The RF ECO
+  BT stair lift does not get them. FurniMove's extra-function rows (Hi, Lo,
+  TiltDown) stay out, as on the FurniMove route.
 - Memory save sends the handset's single save key; the handset decides the slot.
 - The light toggle appears only for handsets with a light key and sends one
   press per button press: repeating it flashes the light and can end in "off".

@@ -980,9 +980,14 @@ class TestOkinUuidFurniMoveCatalog:
         import hashlib
         import json
 
+        # Later fields only add keys: FurniMove's Snore and Reset rows.
         payload = json.dumps(
             {
-                code: {k: v for k, v in dataclasses.asdict(cfg).items() if k != "name"}
+                code: {
+                    k: v
+                    for k, v in dataclasses.asdict(cfg).items()
+                    if k not in ("name", "snore", "extras")
+                }
                 for code, cfg in sorted(OKIN_UUID_REMOTES.items())
             },
             sort_keys=True,
@@ -1014,3 +1019,41 @@ def test_remote_table_records_its_generator_input() -> None:
     master = Path(__file__).parents[1] / "tools/okin_remotes/master.json"
     digest = hashlib.sha256(master.read_bytes()).hexdigest()
     assert f"tools/okin_remotes/master.json {digest}" in (okin_uuid_remotes.__doc__ or "")
+
+
+@pytest.mark.parametrize("variant", ["92428", "80599"])
+async def test_furnimove_handset_resets_are_buttons(
+    hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock, variant
+):
+    """Reset in and out send their key like a motor key, then STOP."""
+    keys = {"okin_uuid_resetin": 0x100000AA, "okin_uuid_resetout": 0x55}
+    coordinator = _variant_coordinator(hass, variant)
+    await coordinator.async_connect()
+    controller = coordinator.controller
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    assert keys.keys() <= specs.keys()
+    # FurniMove's extra-function rows stay out, as on the FurniMove route.
+    assert not {"okin_uuid_hi", "okin_uuid_lo", "okin_uuid_tiltdown"} & specs.keys()
+    stop = controller._build_command(0)
+    for key, keycode in keys.items():
+        mock_bleak_client.write_gatt_char.reset_mock()
+        await coordinator.async_execute_controller_command(specs[key].press_fn)
+        frames = [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list]
+        assert set(frames[:-1]) == {controller._build_command(keycode)}, key
+        assert frames[-1] == stop
+
+
+@pytest.mark.parametrize("variant", ["86432", "93055"])
+async def test_a_snore_handset_has_the_anti_snore_preset(
+    hass: HomeAssistant, mock_coordinator_connected, mock_bleak_client: MagicMock, variant
+):
+    coordinator = _variant_coordinator(hass, variant)
+    await coordinator.async_connect()
+    controller = coordinator.controller
+    assert controller.supports_preset_anti_snore
+    mock_bleak_client.write_gatt_char.reset_mock()
+    await coordinator.async_execute_controller_command(lambda c: c.preset_anti_snore())
+    frames = [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list]
+    # The configured presses, then STOP: not the 100-write recall burst.
+    pulses = coordinator.motor_pulse_count
+    assert frames == [controller._build_command(0x8000)] * pulses + [controller._build_command(0)]

@@ -23,6 +23,11 @@ class OkinRfEcoBtController(OkinUuidController):
     _route_profile = RF_ECO_BT
 
     @property
+    def _extras(self) -> tuple[tuple[str, int], ...]:
+        """No bed Reset keys: the stair lift exposes only its actuator."""
+        return ()
+
+    @property
     def supports_preset_flat(self) -> bool:
         """Return False - this profile has no bed preset entities."""
         return False

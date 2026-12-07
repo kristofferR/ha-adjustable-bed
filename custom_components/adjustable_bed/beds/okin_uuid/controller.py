@@ -53,9 +53,10 @@ from ...const import (
     VARIANT_AUTO,
 )
 from ...profiles.okin_nframe import OKIMAT, OkinNFrameProfile, Tap
-from ..base import BedController, ProfileExecution
+from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
-from ..entity_specs import MotorControlSpec
+from ..catalog_buttons import catalog_button
+from ..entity_specs import ControllerButtonSpec, MotorControlSpec
 from ..furnimove.profiles import FURNIMOVE_PRODUCTION_IDS, FurniMoveProfile, get_furnimove_profile
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
 from ..okin_nframe import OkinNFrameController
@@ -112,6 +113,10 @@ class OkinUuidRemoteConfig:
     # Recognised keys: head_up, head_down, foot_up, foot_down, stop, wave, all,
     # mode1, mode2, mode3, head_toggle, foot_toggle.
     massage: dict[str, int] | None = None
+    # The anti-snore preset of the FurniMove handsets that name it Snore.
+    snore: int | None = None
+    # FurniMove handsets' Reset in and Reset out keys.
+    extras: tuple[tuple[str, int], ...] = ()
 
 
 def _remote_config(kwargs: dict) -> OkinUuidRemoteConfig:
@@ -139,12 +144,16 @@ _FURNIMOVE_FIELDS: Final = {
     "ChildLock": "child_lock",
     "ZeroGravity": "zero_gravity",
     "QuietSleep": "quiet_sleep",
+    "Snore": "snore",
     "UBL": "toggle_lights",
     "Memo1": "memory_1",
     "Memo2": "memory_2",
     "Memo3": "memory_3",
     "Memo4": "memory_4",
 }
+# FurniMove's main Reset rows, which no standard entity sends. Its
+# extra-function rows (Hi, Lo, TiltDown) stay out, as on the FurniMove route.
+_FURNIMOVE_EXTRAS: Final = {"ResetIn": "Reset in", "ResetOut": "Reset out"}
 _FURNIMOVE_MASSAGE: Final = {
     "MassagerHeadPlus": "head_up",
     "MassagerHeadMinus": "head_down",
@@ -165,9 +174,9 @@ def _furnimove_remote(profile: FurniMoveProfile) -> OkinUuidRemoteConfig:
     """Project a pinned FurniMove handset table onto this controller's fields.
 
     The first row of each name wins, as in the app. MemoSave keeps its hold
-    timing; UBL stays a single press. Rows this controller has no consumer for
-    (Reset, the standby release, mode switches, Snore) are skipped, matching
-    the table v4.0.2 shipped.
+    timing; UBL stays a single press. Snore becomes the anti-snore preset and
+    Reset in and out extra keys; the standby release (key 0), the mode switches
+    and the extra-function rows are skipped, as on the FurniMove route.
     """
     description = (profile.description or "").strip().strip('"').strip()
     model = re.match(r"[A-Za-z0-9/\-]+", description) if description else None
@@ -175,6 +184,7 @@ def _furnimove_remote(profile: FurniMoveProfile) -> OkinUuidRemoteConfig:
         "name": model.group(0) if model else (description[:20] or "Okin RF"),
     }
     massage: dict[str, int] = {}
+    extras: dict[str, int] = {}
     for row in profile.actions:
         keycode = int(row.keycode, 16)
         if row.action == "MemoSave":
@@ -193,7 +203,9 @@ def _furnimove_remote(profile: FurniMoveProfile) -> OkinUuidRemoteConfig:
             fields.setdefault(field, keycode)
         elif key := _FURNIMOVE_MASSAGE.get(row.action):
             massage.setdefault(key, keycode)
-    return OkinUuidRemoteConfig(**fields, massage=massage or None)
+        elif row.action in _FURNIMOVE_EXTRAS and keycode:
+            extras.setdefault(row.action, keycode)
+    return OkinUuidRemoteConfig(**fields, massage=massage or None, extras=tuple(extras.items()))
 
 
 # Handsets in the pinned FurniMove production catalog take their keycodes only
@@ -791,10 +803,42 @@ class OkinUuidController(ProfileExecution[OkinNFrameProfile], OkinNFrameControll
     @property
     def supports_preset_anti_snore(self) -> bool:
         """A quiet-sleep key, a sleep-position preset, drives the anti-snore button."""
-        return self._remote.quiet_sleep is not None
+        return self._remote.quiet_sleep is not None or self._remote.snore is not None
 
     async def preset_anti_snore(self) -> None:
+        if self._remote.quiet_sleep is None and self._remote.snore is not None:
+            # A FurniMove Snore row is pressed like its other keys, not held as a recall.
+            await self._move_motor("extra:Snore", self._remote.snore)
+            return
         await self._press(self._remote.quiet_sleep, self._route_profile.recall, "the Anti-snore preset")
+
+    @property
+    def _extras(self) -> tuple[tuple[str, int], ...]:
+        """The handset's further keys; a profile without a bed surface overrides it."""
+        return self._remote.extras
+
+    async def press_extra(self, action: str) -> None:
+        """A further handset key: the configured pulses, then STOP, like a motor key."""
+        keycode = dict(self._extras).get(action)
+        if keycode is None:
+            raise self.not_supported(_FURNIMOVE_EXTRAS.get(action, action))
+        await self._move_motor(f"extra:{action}", keycode)
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        extras = tuple(
+            catalog_button(
+                f"okin_uuid_{action.lower()}",
+                _FURNIMOVE_EXTRAS[action],
+                lambda controller, action=action: _okin_uuid(controller).press_extra(action),
+            )
+            for action, _keycode in self._extras
+        )
+        return (*super().controller_button_specs, *(spec for spec in extras if spec is not None))
+
+
+def _okin_uuid(controller: BedController) -> OkinUuidController:
+    return require_controller(controller, OkinUuidController)
 
 
 async def build_controller(ctx: BuildContext) -> BedController:
