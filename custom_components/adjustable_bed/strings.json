@@ -11328,24 +11328,24 @@
           "50": "50 Hz"
         }
       },
-      "sleepstar_white_noise": {
-        "name": "White noise",
+      "sleepstar_noise_sound": {
+        "name": "Noise sound",
         "state": {
           "off": "Off",
-          "1": "Noise 1",
-          "2": "Noise 2",
-          "3": "Noise 3"
+          "white": "White noise",
+          "pink": "Pink noise",
+          "brown": "Brown noise"
         }
       },
       "sleepstar_sound_preset": {
         "name": "Sound preset",
         "state": {
-          "1": "Preset 1",
-          "2": "Preset 2",
-          "3": "Preset 3",
-          "4": "Preset 4",
-          "5": "Preset 5",
-          "6": "Preset 6"
+          "classical": "Classic",
+          "jazz": "Jazz",
+          "pop": "Pop",
+          "rock": "Rock",
+          "relax": "Relax",
+          "game": "Game"
         }
       },
       "sleeptracker_wave_frequency": {

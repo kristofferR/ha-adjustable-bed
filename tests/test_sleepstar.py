@@ -594,9 +594,10 @@ def _key(key: int) -> str:
         # exitUSBMode and resetSoundEffect: twice, no STOP.
         ("sleepstar_usb_exit", [_key(0x03104031)] * 2),
         ("sleepstar_reset_sound", [_key(0x03104035)] * 2),
-        # The volume keys repeat only while held; one press is one tap.
-        ("sleepstar_volume_up", [_key(0x03104016)]),
-        ("sleepstar_volume_down", [_key(0x03104017)]),
+        # The volume keys repeat while held; one press is one tap, then the
+        # button-up's STOP.
+        ("sleepstar_volume_up", [_key(0x03104016), STOP_HEX]),
+        ("sleepstar_volume_down", [_key(0x03104017), STOP_HEX]),
     ],
 )
 async def test_acoustic_page_keys_send_the_app_sequence(hass, key, frames) -> None:
@@ -610,13 +611,13 @@ async def test_acoustic_page_keys_send_the_app_sequence(hass, key, frames) -> No
 @pytest.mark.parametrize(
     ("key", "option", "frames"),
     [
-        # playNoise: index 0 stops the noise, 1-3 play a track; twice, then STOP.
-        ("sleepstar_white_noise", "off", [_key(0x03104023)] * 2 + [STOP_HEX]),
-        ("sleepstar_white_noise", "1", [_key(0x03104020)] * 2 + [STOP_HEX]),
-        ("sleepstar_white_noise", "3", [_key(0x03104022)] * 2 + [STOP_HEX]),
-        # changeSoundEffectPresetMode: the app's first and last presets, twice.
-        ("sleepstar_sound_preset", "1", [_key(0x03104033)] * 2),
-        ("sleepstar_sound_preset", "6", [_key(0x0310403C)] * 2),
+        # playNoise: NoiseType none stops it, white/pink/brown play; twice, then STOP.
+        ("sleepstar_noise_sound", "off", [_key(0x03104023)] * 2 + [STOP_HEX]),
+        ("sleepstar_noise_sound", "white", [_key(0x03104020)] * 2 + [STOP_HEX]),
+        ("sleepstar_noise_sound", "brown", [_key(0x03104022)] * 2 + [STOP_HEX]),
+        # changeSoundEffectPresetMode: PresetEQMode classical (1) and game (6), twice.
+        ("sleepstar_sound_preset", "classical", [_key(0x03104033)] * 2),
+        ("sleepstar_sound_preset", "game", [_key(0x0310403C)] * 2),
     ],
 )
 async def test_sound_selects_send_the_app_sequence(hass, key, option, frames) -> None:
@@ -641,11 +642,25 @@ async def test_a_sound_preset_held_back_keeps_the_last_one(hass) -> None:
     select = AdjustableBedControllerSelect(coordinator, spec)
     select.hass, select.async_write_ha_state = hass, MagicMock()
     with virtual_time(FakeClock()):
-        await select.async_select_option("2")
+        await select.async_select_option("jazz")
         coordinator.client.write_gatt_char.side_effect = RuntimeError("link lost")
         with pytest.raises(RuntimeError):
-            await select.async_select_option("5")
-    assert select.current_option == "2"
+            await select.async_select_option("relax")
+    assert select.current_option == "jazz"
+
+
+async def test_reset_sound_clears_the_preset(hass) -> None:
+    """resetSoundEffect returns the equalizer to its defaults."""
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_select_specs if s.key == "sleepstar_sound_preset")
+    select = AdjustableBedControllerSelect(coordinator, spec)
+    select.hass, select.async_write_ha_state = hass, MagicMock()
+    with virtual_time(FakeClock()):
+        await select.async_select_option("pop")
+        await _button(coordinator, "sleepstar_reset_sound", hass).async_press()
+    assert select.current_option is None
 
 
 @pytest.mark.parametrize("level", [1, 5])

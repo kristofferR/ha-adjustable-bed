@@ -6799,10 +6799,10 @@
  "select:sleepstar_massage_frequency": {
   "card_section": "massage"
  },
- "select:sleepstar_sound_preset": {
+ "select:sleepstar_noise_sound": {
   "card_section": "utility"
  },
- "select:sleepstar_white_noise": {
+ "select:sleepstar_sound_preset": {
   "card_section": "utility"
  },
  "select:sleeptracker_left_curve": {

@@ -34,7 +34,7 @@
 | Alarms | ✅ Sleep and wake-up alarms through `set_alarm`: position, light, sonic massage and duration |
 | Sleep Monitor | ❌ Not available in Home Assistant |
 | Environment | ❌ Not available in Home Assistant |
-| Audio | ✅ Music track, play/pause and speaker volume; USB music; white noise and its volume; sound presets and reset |
+| Audio | ✅ Music track, play/pause and speaker volume; USB music; white, pink or brown noise and its volume; sound presets and reset |
 
 ## Protocol Details
 
@@ -222,20 +222,21 @@ follow the alarms Home Assistant sends.
 
 The sonic massage page's acoustic (music), noise and equalizer screens drive
 the bed's speakers. Their keys are buttons, available but disabled by default;
-**White noise** and **Sound preset** are selects and **Noise volume** a number.
-The selects and the number show a value once its frames reached the bed; the
-bed does not report them.
+**Noise sound** and **Sound preset** are selects and **Noise volume** a number.
+The selects and the number show a value once its frames reached the bed. The
+bed's `0x0E` sound report is kept as raw state only, so they start unknown,
+and **Reset sound settings** clears the preset shown.
 
 | Entity | Bytes | Sequence |
 |--------|-------|----------|
 | Switch to music | key `0x03104013` (sonic type 1) | Twice, then STOP |
 | Previous track / Play or pause music / Next track | key `0x03104018` / `0x0310401A` / `0x03104019` | Twice, then STOP |
-| Speaker volume up / down | key `0x03104016` / `0x03104017` | Once; the app repeats these while the key is held |
+| Speaker volume up / down | key `0x03104016` / `0x03104017` | Once, then STOP; the app repeats the key while it is held |
 | Play USB music | key `0x03105003` | Twice, then STOP |
 | Leave USB music | key `0x03104031` | Twice |
-| White noise Off / Noise 1 / 2 / 3 | key `0x03104023` / `0x03104020` / `0x03104021` / `0x03104022` | Twice, then STOP |
+| Noise sound Off / White / Pink / Brown noise | key `0x03104023` / `0x03104020` / `0x03104021` / `0x03104022` | Twice, then STOP |
 | Noise volume 1-5 | extended key `0x0A`, value = level | Twice, then STOP |
-| Sound preset 1-6 (app order) | key `0x03104033`, `0x0310403A`, `0x03104032`, `0x03104034`, `0x0310403B`, `0x0310403C` | Twice |
+| Sound preset Classic / Jazz / Pop / Rock / Relax / Game | key `0x03104033` / `0x0310403A` / `0x03104032` / `0x03104034` / `0x0310403B` / `0x0310403C` | Twice |
 | Reset sound settings | key `0x03104035` | Twice |
 
 Not offered: the equalizer's band and tone sliders (extended key `0x0D`, values
@@ -297,9 +298,9 @@ Both forms below are accepted:
 | Memory and preset store, reset saved positions | 55 writes at 100 ms, no STOP |
 | Brightness, color, sonic mode/intensity/frequency/timer/type | 2 writes at 100 ms, then STOP |
 | Alarm on / off | Date/time calibration (on only), then 2 writes at 100 ms, no STOP |
-| Music track and play, USB play, white noise, noise volume | 2 writes at 100 ms, then STOP |
+| Music track and play, USB play, noise sound, noise volume | 2 writes at 100 ms, then STOP |
 | Leave USB, sound preset, reset sound | 2 writes at 100 ms, no STOP |
-| Speaker volume up / down | 1 write |
+| Speaker volume up / down | 1 write, then STOP |
 | Configuration recovery | One retry after 12 seconds |
 
 ## Notes
