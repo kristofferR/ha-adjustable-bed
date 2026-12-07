@@ -389,7 +389,8 @@ def test_logged_notification_payloads_are_removed() -> None:
     "value", [bytes.fromhex("8a0e0000000000000048101300040000"), b"'\"\\>)", b""]
 )
 def test_dbus_gatt_values_are_removed(value: bytes) -> None:
-    """Bleak's BlueZ debug lines carry each GATT value inside the D-Bus body."""
+    """Bleak's debug lines carry GATT values in D-Bus bodies and cached properties."""
+    from dbus_fast import unpack_variants
     from dbus_fast.signature import Variant
 
     path = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/service000c/char000d"
@@ -405,10 +406,26 @@ def test_dbus_gatt_values_are_removed(value: bytes) -> None:
             ("org.freedesktop.DBus.Properties", "PropertiesChanged", path,
              ["org.bluez.GattCharacteristic1", props, []]),
         ),
-        ("initial properties: %s", ({path: {"org.bluez.GattCharacteristic1": props}},)),
+        (
+            "initial properties: %s",
+            (unpack_variants({path: {"org.bluez.GattCharacteristic1": props}}),),
+        ),
     ):
         record = logging.LogRecord("bleak", logging.DEBUG, __file__, 0, fmt, args, None)
         sanitized = sanitize_log_message(record.getMessage())
         assert "'Value': **REDACTED**" in sanitized
         assert repr(value) not in sanitized
         assert "0000ffe4" in sanitized and "'Notifying'" in sanitized
+
+
+def test_corebluetooth_unexpected_update_value_is_removed() -> None:
+    record = logging.LogRecord(
+        "bleak", logging.WARNING, __file__, 0,
+        # Bleak's CoreBluetooth format string.
+        "Unexpected event didUpdateValueForCharacteristic for 0x%04x with value: %r and error: %r",
+        (13, "{length = 16, bytes = 0x8a0e0000000000000048101300040000}", None), None,
+    )
+    assert sanitize_log_message(record.getMessage()) == (
+        "Unexpected event didUpdateValueForCharacteristic for 0x000d "
+        "with value: **REDACTED** and error: None"
+    )

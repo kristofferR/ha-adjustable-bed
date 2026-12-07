@@ -159,8 +159,12 @@ class ErgoGuestController(BedController):
 
     @property
     def requires_persistent_connection(self) -> bool:
-        # The app's sleep page holds the link while it shows live readings.
-        return super().requires_persistent_connection or bool(self._layout.channels)
+        # The app's sleep page holds the link while it shows live readings,
+        # which only a receiver with a status channel sends.
+        link = self._link
+        return super().requires_persistent_connection or (
+            bool(self._layout.channels) and (link is None or link.notify is not None)
+        )
 
     @property
     def startup_verifies_control_access(self) -> bool:

@@ -111,7 +111,7 @@ def test_setup_keeps_the_raw_bluetooth_name():
     }
 
 
-async def _setup(hass, client, *, notify_failure=False, **data):
+async def _setup(hass, client, *, notify_failure=False, status=True, **data):
     client.address = ADDRESS
     if notify_failure:
         client.start_notify.side_effect = RuntimeError("CCCD failed at setup")
@@ -119,7 +119,7 @@ async def _setup(hass, client, *, notify_failure=False, **data):
     notify = const.NORDIC_UART_READ_CHAR_UUID
     client.services = _tool().FakeServices(
         {
-            "services": {const.NORDIC_UART_SERVICE_UUID: [write, notify]},
+            "services": {const.NORDIC_UART_SERVICE_UUID: [write, notify] if status else [write]},
             "properties": {write: ["write-without-response"], notify: ["notify"]},
         }
     )
@@ -952,6 +952,16 @@ async def test_live_sleep_page_reaches_the_sleep_sensors(
     await coordinator.controller.stop_notify()
     for suffix in expected:
         assert state("sensor", f"ergoguest_heart_rate{suffix}") == "unknown"
+
+
+async def test_a_receiver_without_status_keeps_no_sleep_link(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    coordinator, _ = await _setup(
+        hass, mock_bleak_client, status=False, product_type="new_dsp_single"
+    )
+    assert coordinator.controller._link.notify is None
+    assert not coordinator._uses_persistent_connection()
 
 
 async def test_no_sleep_sensor_by_default(hass, bed):
