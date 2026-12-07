@@ -2325,6 +2325,16 @@
   "card_role": "up",
   "card_motor": "lower_section"
  },
+ "button:lp_control_second_head_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "lp_control_second_head"
+ },
+ "button:lp_control_second_head_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "lp_control_second_head"
+ },
  "button:lumbar_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -5045,6 +5055,10 @@
   "card_section": "motors",
   "card_motor": "lower_legs"
  },
+ "cover:lp_control_second_head": {
+  "card_section": "motors",
+  "card_motor": "lp_control_second_head"
+ },
  "cover:lumbar": {
   "card_section": "motors",
   "card_motor": "lumbar"
@@ -6586,6 +6600,15 @@
   "card_section": "massage"
  },
  "select:lp_comfort_wave_speed": {
+  "card_section": "massage"
+ },
+ "select:lp_control_massage_mode": {
+  "card_section": "massage"
+ },
+ "select:lp_control_sonic_frequency": {
+  "card_section": "massage"
+ },
+ "select:lp_control_sonic_level": {
   "card_section": "massage"
  },
  "select:luffabenzpro3_massage_type": {
@@ -8747,6 +8770,24 @@
  },
  "switch:lp_comfort_massage_pattern": {
   "card_section": "massage"
+ },
+ "switch:lp_control_bed_detection": {
+  "card_section": "utility"
+ },
+ "switch:lp_control_massage": {
+  "card_section": "massage"
+ },
+ "switch:lp_control_motion_light": {
+  "card_section": "lighting"
+ },
+ "switch:lp_control_press_and_hold": {
+  "card_section": "utility"
+ },
+ "switch:lp_control_speaker_pairing": {
+  "card_section": "utility"
+ },
+ "switch:lp_control_special_memory": {
+  "card_section": "utility"
  },
  "switch:luffabenzpro3_regular_sleep": {
   "card_section": "utility"

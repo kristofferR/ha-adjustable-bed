@@ -238,6 +238,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
     from custom_components.adjustable_bed.beds.keeson.ergosportive import ErgoSportiveController
     from custom_components.adjustable_bed.beds.langjue import LangjueController
+    from custom_components.adjustable_bed.beds.leggett.lp_control import LpControlRichmatController
     from custom_components.adjustable_bed.beds.moteck_tba3 import MoteckTba3Controller
     from custom_components.adjustable_bed.beds.okimiki.controller import OkimikiController
     from custom_components.adjustable_bed.beds.onlysnore.controller import OnlySnoreController
@@ -326,6 +327,12 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
                     controller.profile, sensor="old_dsp_double",
                     controls=controller.profile.controls | {"lamp", "brightness", "massage_timer"},
                 ),
+            )
+        if isinstance(controller, LpControlRichmatController):
+            # An enhanced receiver reporting every capability, with the split head.
+            yield LpControlRichmatController(
+                controller._coordinator, motors="head1_head2_feet", massage=True, light=True,
+                enhanced=True, capabilities=0xFFFFF,
             )
         if isinstance(controller, HarlequinController):
             yield variant(controller, profile=harlequin.PROFILES["okin24_split"])

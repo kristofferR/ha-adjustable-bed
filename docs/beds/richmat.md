@@ -2080,10 +2080,38 @@ write characteristic `d44bc439-abfd-45a2-b575-925416129600` with response.
 - The app has no TV, Lounge, massage toggle or massage timer control on this
   receiver, and no control sends its combined or diagonal motor keys.
 
+An enhanced receiver, whose Device Information service has a model number
+(`2A24`), takes `6E 20 len function attribute 01 data sum8` records too. Its
+model, `MYBED-` and five hex digits, is a mask of what the box has, and the
+controls follow it after the first connection:
+
+| Model bit | Controls |
+|---|---|
+| `02000` head massage, `01000` foot massage | Head and foot massage intensity (0 to 3, `02 01 zone level`), **Massage** switch (`02 06`), **Massage mode**: continuous, wave, medium wave, fast wave (`02 02`), Stop Massage |
+| `00800` and `00400` sonic massage | **Sonic massage level**: off to high (`02 05`), **Sonic massage frequency**: 28 or 40 Hz (`02 04`) |
+| `00080` colour light | Light colour and brightness (`04 01 00 R G B`; the app's brightness slider scales each channel by brightness/255, and so does the light's brightness and the **Light level** number), **Motion-activated light** (`04 03`) |
+| `00100` light | The light's on and off, which toggle. A colour light instead turns on with its last colour and off with black, as the app's brightness at zero sends, so it never needs to know the current power |
+| any massage bit (the massage page's Audio tab) | **Speaker pairing** switch (`09 03`); **Play audio**, **Pause audio** (`09 01`), **Audio volume up**, **Audio volume down** (`09 02 01`), **Next audio track**, **Previous audio track** (`09 05`) |
+| `00040` or `00020` sleep metrics | **Occupancy detection** (`06 02`) |
+| `00001` Frame7 | **Sleep 1**, **Sleep 2** and **Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`) |
+| any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), seven alarms through `set_alarm`, and the clock through `sync_clock` |
+
+On an enhanced receiver the model, not the setup answers, decides whether the
+massage and light controls exist, as it decides the app's tabs.
+
+An alarm (`05 01 slot 00 hour minute key repeats`) wakes to Zero-G, Flat,
+Anti-Snore, TV, Memory 1 to 4, massage or the light; its repeat byte turns it on
+at bit 0 and names Monday at bit 7 down to Sunday at bit 1. `set_alarm` names
+the slot, 1 to 7. Setting one first sets the box's clock (`08 03`), as the app
+does; turning one off deletes the slot (`05 02 slot`), as the app's delete does.
+On a Frame7 base, Sleep 1, 2 and 3 wake with the Zero-G, Memory 1 and Anti-Snore
+keys.
+
 #### Timing
 
 A held motor repeats every 200 ms; releasing ends the refresh without a release
-frame. Presets and memories are one write. Saving a memory repeats its save key
+frame. Presets and memories are one write, or on an enhanced receiver repeat
+every 200 ms for 3 s, as the app's home widget streams them. Saving a memory repeats its save key
 (`2B` or `2C`) 30 times at 200 ms, about six seconds.
 
 #### Evidence

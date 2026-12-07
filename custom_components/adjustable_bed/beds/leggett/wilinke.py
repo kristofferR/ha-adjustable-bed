@@ -13,6 +13,7 @@ from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from ...const import (
+    BED_TYPE_LEGGETT_WILINKE,
     CONF_HAS_LIGHT,
     CONF_HAS_MASSAGE,
     CONF_PRODUCT_TYPE,
@@ -153,9 +154,28 @@ async def build_controller(ctx: BuildContext) -> BedController:
     from .lp_control import LpControlRichmatController
 
     product = ctx.data.get(CONF_PRODUCT_TYPE)
+    # A live link shows whether the receiver is enhanced; its model, when read,
+    # reports what it has. Offline, or when the model read failed, the last
+    # link's snapshot says the same.
+    stored = ctx.stored_capabilities(BED_TYPE_LEGGETT_WILINKE) or {}
+    saved = stored.get("capabilities")
+    saved_mask = saved if isinstance(saved, int) and not isinstance(saved, bool) else 0
+    if ctx.client is not None:
+        enhanced = ctx.has_characteristic(lp_control.DEVICE_INFO_SERVICE, lp_control.MODEL_NUMBER)
+        mask = saved_mask if ctx.ble_model is None else lp_control.capabilities(ctx.ble_model)
+    else:
+        enhanced = stored.get("enhanced") is True
+        mask = saved_mask
+    # An enhanced receiver's model decides its massage and light, as the app's
+    # tabs do, so its profile carries every key and the controller shows those
+    # the model has; the setup answers decide them on a plain receiver.
+    massage = enhanced or bool(ctx.data.get(CONF_HAS_MASSAGE, True))
+    light = enhanced or bool(ctx.data.get(CONF_HAS_LIGHT, True))
     return LpControlRichmatController(
         ctx.coordinator,
         motors=product if isinstance(product, str) else None,
-        massage=bool(ctx.data.get(CONF_HAS_MASSAGE, True)),
-        light=bool(ctx.data.get(CONF_HAS_LIGHT, True)),
+        massage=massage,
+        light=light,
+        enhanced=enhanced,
+        capabilities=mask,
     )
