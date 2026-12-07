@@ -27,6 +27,7 @@ from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ..card import CARD_LIGHT_MOOD, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ..codec import okin_5a as star
 from ..codec.ff_frame import with_crc
+from ..command_scheduler import Delivery, delivered
 from ..const import (
     NORDIC_UART_READ_CHAR_UUID,
     NORDIC_UART_WRITE_CHAR_UUID,
@@ -387,6 +388,8 @@ class SleepStarController(BedController):
         self._alarms: dict[int, tuple[bytes, bool]] = {}
         # Set once this session's bed reported its alarms.
         self._alarm_report = asyncio.Event()
+        # A change asks for the alarms once per session when none were reported.
+        self._alarm_query_sent = False
         # Sonic levels and timer are tracked from this session's commands.
         self.forward_controller_state_updates(
             *(massage_intensity(zone)(0) for zone in ("head", "foot", "all")),
@@ -668,6 +671,7 @@ class SleepStarController(BedController):
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        before_write: Callable[[], None] | None = None,
     ) -> None:
         """Write one CB37 family frame without a GATT response."""
         async with self._sender_lock:
@@ -678,6 +682,7 @@ class SleepStarController(BedController):
                 repeat_delay_ms=repeat_delay_ms,
                 cancel_event=cancel_event,
                 response=False,
+                before_write=before_write,
             )
 
     async def _initialize_session_locked(self) -> None:
@@ -750,6 +755,7 @@ class SleepStarController(BedController):
         self._session_initialized = False
         self._alarms.clear()
         self._alarm_report.clear()
+        self._alarm_query_sent = False
 
     async def stop_keepalive(self) -> None:
         """Cancel session-owned tasks during an unexpected disconnect."""
@@ -988,6 +994,8 @@ class SleepStarController(BedController):
             durations=tuple(ALARM_DURATION_CODES),
             light=True,
             light_effects=("turn_off",),
+            # Every selected bed reports its alarms before any of them changes.
+            live_check=True,
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
@@ -1025,31 +1033,53 @@ class SleepStarController(BedController):
 
     async def _await_alarm_report(self) -> None:
         """Ask for the alarms as queryAdvancedAlarmState does unless this session has them."""
-        if self._alarm_report.is_set():
+        if self._alarm_report.is_set() or self._alarm_query_sent:
             return
+        self._alarm_query_sent = True
         await self.write_command(SleepStarCommands.QUERY_ALARMS, repeat_count=2, repeat_delay_ms=100)
         with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(_ALARM_REPORT_WAIT_SECONDS):
                 await self._alarm_report.wait()
 
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        """Read the bed's alarms on the live link, then check the request against them."""
+        await self._await_alarm_report()
+        self.validate_alarm(alarm)
+
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Turn an alarm on after a clock calibration, or off from its last report."""
         # The conflict check and the off frame read the bed's current alarms.
-        await self._await_alarm_report()
-        self.validate_alarm(alarm)
+        await self.check_alarm(alarm)
+        admission = ALARM_WRITE_ADMISSION.get()
+        await self._ensure_session()
         if alarm.enabled:
-            await self.write_command(build_wrapped_star_time(dt_util.now()))
+            await self._write_frame(
+                build_wrapped_star_time(dt_util.now()),
+                cancel_event=self._coordinator.cancel_command,
+                before_write=admission,
+            )
             await asyncio.sleep(_SENDER_CADENCE_SECONDS)
             fields = self._alarm_fields(alarm)
         else:
             reported = self._alarms.get(alarm.slot)
             fields = _reported_alarm_fields(reported[0]) if reported else _DEFAULT_ALARM_FIELDS
         frame = build_advanced_alarm(alarm.slot, enabled=alarm.enabled, fields=fields)
-        if (admission := ALARM_WRITE_ADMISSION.get()) is not None:
-            admission()
-        with self.sent_state(*self._alarm_state(alarm.slot, fields, alarm.enabled)):
-            await self.write_command(wrap_control_box(frame), repeat_count=2, repeat_delay_ms=100)
-        self._alarms[alarm.slot] = (fields, alarm.enabled)
+
+        def settle(delivery: Delivery) -> None:
+            # A held-back frame leaves the bed's alarm as it was; a partial
+            # change leaves it unknown until the next report.
+            if delivery is Delivery.SENT:
+                self._alarms[alarm.slot] = (fields, alarm.enabled)
+            elif delivery is Delivery.PARTIAL:
+                self._alarms.pop(alarm.slot, None)
+
+        with self.sent_state(*self._alarm_state(alarm.slot, fields, alarm.enabled)), delivered(settle):
+            await self._write_frame(
+                wrap_control_box(frame),
+                repeat_count=2,
+                cancel_event=self._coordinator.cancel_command,
+                before_write=admission,
+            )
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:

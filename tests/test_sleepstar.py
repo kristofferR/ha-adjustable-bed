@@ -711,6 +711,20 @@ async def test_a_late_report_still_refuses_a_conflicting_time(hass, sleepstar_co
     assert client.write_gatt_char.await_count == 2  # Only the alarm query was sent.
 
 
+async def test_an_alarm_change_that_never_went_out_keeps_the_known_alarm(
+    hass, alarm_controller
+) -> None:
+    from tests.alarm_helpers import call_set_alarm
+
+    controller, _coordinator, client = alarm_controller
+    controller._on_notification(MagicMock(), _alarm_report(sleep_on=1, wake_up_on=0))
+    known = controller._alarms[1]
+    client.write_gatt_char.side_effect = asyncio.CancelledError
+    with pytest.raises(asyncio.CancelledError):
+        await call_set_alarm(hass, controller, {"enabled": False, "slot": 1})
+    assert controller._alarms[1] == known
+
+
 async def test_alarm_report_shows_both_alarms(alarm_controller) -> None:
     from custom_components.adjustable_bed.beds.sleepstar import (
         ALARM_ON,
