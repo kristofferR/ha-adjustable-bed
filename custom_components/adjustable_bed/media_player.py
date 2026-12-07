@@ -1,7 +1,8 @@
 """The bed's own speaker as a media player.
 
 Only a speaker that reports its state gets one: a player that guessed would
-show a state the bed never confirmed. Blind speaker keys stay buttons.
+show a state the bed never confirmed. Its commands are directional; a key
+that only toggles is the controller's to turn into one, or stays a button.
 Home Assistant cannot stream to these speakers, so there is no media to play
 or browse: the player controls what the bed plays itself.
 """
@@ -41,10 +42,6 @@ if TYPE_CHECKING:
 SPEAKER_TRANSLATION_KEY: Final = "speaker"
 
 type _Command = Callable[[BedController], Awaitable[None]]
-
-
-async def _unchanged(_ctrl: BedController) -> None:
-    """Nothing to send: the bed already reports the requested state."""
 
 
 def _bind[T](
@@ -89,11 +86,10 @@ def _media_player_entities_for(
 def media_player_features(spec: ControllerMediaPlayerSpec) -> MediaPlayerEntityFeature:
     """The features a spec's declared commands provide."""
     feature = MediaPlayerEntityFeature
-    toggles_playback = spec.play_pause_fn is not None
     offered = (
-        (feature.TURN_ON | feature.TURN_OFF, spec.set_power_fn or spec.toggle_power_fn),
-        (feature.PLAY, spec.play_fn is not None or toggles_playback),
-        (feature.PAUSE, spec.pause_fn is not None or toggles_playback),
+        (feature.TURN_ON | feature.TURN_OFF, spec.set_power_fn),
+        (feature.PLAY, spec.play_fn),
+        (feature.PAUSE, spec.pause_fn),
         (feature.NEXT_TRACK, spec.next_fn),
         (feature.PREVIOUS_TRACK, spec.previous_fn),
         (feature.VOLUME_SET, spec.set_volume_fn),
@@ -132,8 +128,6 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         # One of the bed's own steps, for Home Assistant's volume up and down.
         self._attr_volume_step = 1 / (spec.volume_max - spec.volume_min)
         self._unregister_callbacks: list[Callable[[], None]] = []
-        # The state a toggle key was sent for, until the bed reports that key.
-        self._toggled: dict[StateKey[bool | None], bool] = {}
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -152,8 +146,6 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
         spec = self._spec
-        for key in [key for key in self._toggled if key in state]:
-            del self._toggled[key]
         keys = (
             spec.power_key,
             spec.playing_key,
@@ -241,39 +233,8 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
 
         await self._coordinator.async_execute_controller_command(apply, cancel_running=False)
 
-    def _toggle_now(
-        self, key: StateKey[bool | None] | None, target: bool, toggle: _Command | None
-    ) -> _Command | None:
-        """A toggle key, sent only when the bed reports the opposite state.
-
-        Read inside the queued command, after earlier commands and the
-        connection, so two requests in a row never toggle twice, even before
-        the bed reports the first.
-        """
-        if toggle is None:
-            return None
-        if key is None:
-            # The bed never reports it: the key is its own play/pause button.
-            return toggle
-        # A toggle the bed has not reported yet already changed the state.
-        current = self._toggled.get(key, self._reported(key, bool))
-        if current is None:
-            raise invalid("speaker_state_unknown")
-        if current is target:
-            return _unchanged
-
-        async def send(ctrl: BedController) -> None:
-            await toggle(ctrl)
-            self._toggled[key] = target
-
-        return send
-
     async def _async_set_power(self, on: bool) -> None:
-        await self._async_run(
-            lambda spec: _bind(spec.set_power_fn, on)
-            if spec.set_power_fn is not None
-            else self._toggle_now(spec.power_key, on, spec.toggle_power_fn)
-        )
+        await self._async_run(lambda spec: _bind(spec.set_power_fn, on))
 
     async def async_turn_on(self) -> None:
         await self._async_set_power(True)
@@ -281,24 +242,11 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
     async def async_turn_off(self) -> None:
         await self._async_set_power(False)
 
-    async def _async_playback(self, playing: bool) -> None:
-        def command(spec: ControllerMediaPlayerSpec) -> _Command | None:
-            discrete = spec.play_fn if playing else spec.pause_fn
-            return discrete or self._toggle_now(spec.playing_key, playing, spec.play_pause_fn)
-
-        await self._async_run(command)
-
     async def async_media_play(self) -> None:
-        await self._async_playback(True)
+        await self._async_run(lambda spec: spec.play_fn)
 
     async def async_media_pause(self) -> None:
-        await self._async_playback(False)
-
-    async def async_media_play_pause(self) -> None:
-        if self._spec.play_pause_fn is None:
-            await super().async_media_play_pause()
-            return
-        await self._async_run(lambda spec: spec.play_pause_fn)
+        await self._async_run(lambda spec: spec.pause_fn)
 
     async def async_media_next_track(self) -> None:
         await self._async_run(lambda spec: spec.next_fn)

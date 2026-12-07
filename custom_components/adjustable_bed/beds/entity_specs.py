@@ -195,17 +195,14 @@ class ControllerMediaPlayerSpec:
     sources: tuple[str, ...] = field(default=(), kw_only=True)
     sound_mode_key: StateKey[str | None] | None = field(default=None, kw_only=True)
     sound_modes: tuple[str, ...] = field(default=(), kw_only=True)
-    # Discrete power, or a key that toggles it; either needs ``power_key``.
-    # A toggle key is sent only when the bed reports the opposite state.
+    # Power and playback commands are directional. A bed whose key only toggles
+    # implements them in its controller, which knows its own reports and what
+    # reached the bed; a blind play/pause key stays a button.
     set_power_fn: Callable[[BedController, bool], Awaitable[None]] | None = field(
         default=None, kw_only=True
     )
-    toggle_power_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
-    # Discrete play and pause, or one key that toggles playback. Without
-    # ``playing_key`` that key is sent for both, as the bed's own button.
     play_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     pause_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
-    play_pause_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     next_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     previous_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     # An absolute level in the bed's steps, and/or volume keys.
@@ -234,7 +231,7 @@ class ControllerMediaPlayerSpec:
             raise ValueError("volume_max must exceed volume_min")
         if self.set_volume_fn is not None and self.volume_key is None:
             raise ValueError("A volume level needs the level the bed reports")
-        if (self.set_power_fn or self.toggle_power_fn) and self.power_key is None:
+        if self.set_power_fn is not None and self.power_key is None:
             raise ValueError("A power control needs the power the bed reports")
         if self.set_repeat_fn is not None and self.repeat_key is None:
             raise ValueError("A repeat setting needs the mode the bed reports")

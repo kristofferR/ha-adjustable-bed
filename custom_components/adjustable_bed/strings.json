@@ -18871,9 +18871,6 @@
     "option_unavailable": {
       "message": "The bed no longer offers this option. Reload the bed, then try again."
     },
-    "speaker_state_unknown": {
-      "message": "The bed has not reported its speaker's state yet, and its key only toggles it. Try again once the bed is connected."
-    },
     "ruf_richmat_legacy_mode_loading": {
       "message": "Home Assistant is restoring the bed's command mode. Try again in a moment."
     },

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from types import SimpleNamespace
 from typing import Any
 
@@ -54,13 +53,8 @@ def player(
     if commands is not None:
         spec |= commands(bed)
 
-    # The coordinator runs one command at a time.
-    lock = asyncio.Lock()
-
     async def execute(command: Any, **_kwargs: Any) -> None:
-        async with lock:
-            await asyncio.sleep(0)
-            await command(bed)
+        await command(bed)
 
     runtime = SimpleNamespace(
         device_info=None,
@@ -78,13 +72,14 @@ def player(
 def test_features_follow_the_declared_commands() -> None:
     bed = Speaker()
     feature = MediaPlayerEntityFeature
-    toggles = ControllerMediaPlayerSpec(
-        "speaker", power_key=POWER, toggle_power_fn=bed.record("power"),
-        play_pause_fn=bed.record("play_pause"), volume_up_fn=bed.record("up"),
+    keys = ControllerMediaPlayerSpec(
+        "speaker", power_key=POWER, set_power_fn=bed.record("power"),
+        pause_fn=bed.record("pause"), volume_up_fn=bed.record("up"),
         volume_down_fn=bed.record("down"),
     )
-    assert media_player_features(toggles) == (
-        feature.TURN_ON | feature.TURN_OFF | feature.PLAY | feature.PAUSE | feature.VOLUME_STEP
+    # Only the directions the bed has: a pause-only speaker cannot play.
+    assert media_player_features(keys) == (
+        feature.TURN_ON | feature.TURN_OFF | feature.PAUSE | feature.VOLUME_STEP
     )
     level = ControllerMediaPlayerSpec(
         "speaker", volume_key=VOLUME, volume_max=15, set_volume_fn=bed.record("volume"),
@@ -160,57 +155,6 @@ async def test_volume_maps_the_beds_steps_to_a_level() -> None:
     state[VOLUME] = 12
     assert entity.volume_level is None
     assert bed.sent == [("volume", (3,)), ("volume", (6,))]
-
-
-async def test_a_toggle_key_is_sent_only_to_change_the_state() -> None:
-    state: dict[Any, Any] = {POWER: True, PLAYING: True}
-    entity, bed = player(
-        state,
-        lambda bed: {"toggle_power_fn": bed.record("power"), "play_pause_fn": bed.record("play_pause")},
-        power_key=POWER, playing_key=PLAYING,
-    )
-    await entity.async_turn_on()
-    await entity.async_media_play()
-    assert bed.sent == []
-    await entity.async_media_pause()
-    await entity.async_media_play_pause()
-    await entity.async_turn_off()
-    assert [name for name, _ in bed.sent] == ["play_pause", "play_pause", "power"]
-
-
-
-async def test_an_unknown_state_is_never_toggled_toward_a_guess() -> None:
-    entity, bed = player(
-        {},
-        lambda bed: {"toggle_power_fn": bed.record("power"), "play_pause_fn": bed.record("play_pause")},
-        power_key=POWER, playing_key=PLAYING,
-    )
-    for call in (entity.async_turn_off(), entity.async_media_pause()):
-        with pytest.raises(ServiceValidationError):
-            await call
-    assert bed.sent == []
-
-
-async def test_a_play_pause_key_without_reported_playback_is_the_beds_button() -> None:
-    entity, bed = player(
-        {VOLUME: 3}, lambda bed: {"play_pause_fn": bed.record("play_pause")},
-        volume_key=VOLUME, volume_max=15,
-    )
-    await entity.async_media_play()
-    await entity.async_media_pause()
-    assert [name for name, _ in bed.sent] == ["play_pause", "play_pause"]
-
-
-async def test_a_toggle_reads_the_state_when_its_command_runs() -> None:
-    """Two requests in a row toggle once, even before the bed reports the first."""
-    entity, bed = player(
-        {POWER: False}, lambda bed: {"toggle_power_fn": bed.record("power")}, power_key=POWER
-    )
-    await asyncio.gather(entity.async_turn_on(), entity.async_turn_on())
-    assert bed.sent == [("power", None)]
-    # Turning it back off toggles again.
-    await entity.async_turn_off()
-    assert len(bed.sent) == 2
 
 
 async def test_discrete_commands_and_options() -> None:
