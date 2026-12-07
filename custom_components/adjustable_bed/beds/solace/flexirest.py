@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final
@@ -35,6 +35,8 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     PositionNumberSpec,
 )
+from ..lifecycle import CapabilitySnapshotPolicy
+from .controller import AUDIO_VOLUME
 from .sophie import SophieController
 from .sophie_state import (
     ALARM_ENABLED,
@@ -57,11 +59,20 @@ if TYPE_CHECKING:
 class FlexirestController(SophieController):
     """One unaddressed two-axis layout, with replies scoped to its BLE session."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        capability_snapshot: Mapping[str, object] | None = None,
+    ) -> None:
         super().__init__(coordinator)
         self._identity: tuple[str, object, object, int] | None = None
         self._raw: dict[str, str] = {}
-        self._audio: bool | None = coordinator.controller_state.get(ALARM_AUDIO)
+        # The app keeps the reported audio flag per bed, so the music panel
+        # survives reconnects. Entities are built from the stored copy.
+        saved = (capability_snapshot or {}).get("audio")
+        self._audio: bool | None = (
+            saved if isinstance(saved, bool) else coordinator.controller_state.get(ALARM_AUDIO)
+        )
         self._reported_alarm: tuple[int, bytes] | None = None
 
     @property
@@ -286,6 +297,18 @@ class FlexirestController(SophieController):
                 await settled(release())
 
     @property
+    def supports_solace_audio(self) -> bool:
+        """The K1 music panel and its volume dialog appear once a reply reports audio."""
+        return self._audio is True
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
+        return CapabilitySnapshotPolicy(deferred_reload=True, after_operations=True)
+
+    def capability_snapshot(self) -> dict[str, bool] | None:
+        return None if self._audio is None else {"audio": self._audio}
+
+    @property
     def protocol_diagnostics(self) -> dict[str, str]:
         return {
             "app_profile": "Sealy FlexiRest 1.0.4 (4)",
@@ -352,6 +375,18 @@ class FlexirestController(SophieController):
             ControllerStateSensorSpec(
                 "flexirest_fault", "flexirest_fault", FAULT, "mdi:alert-circle"
             ),
+        ) + (
+            (
+                ControllerStateSensorSpec(
+                    key="solace_audio_volume",
+                    translation_key="solace_audio_volume",
+                    state_key=AUDIO_VOLUME,
+                    icon="mdi:volume-high",
+                    entity_registry_enabled_default=True,
+                ),
+            )
+            if self.supports_solace_audio
+            else ()
         )
 
     @property
@@ -505,6 +540,10 @@ class FlexirestController(SophieController):
             # Android Home also posts a default MessageEvent here. That hides
             # its sync rows; it does not prove a change in physical sync state.
             self._raw["android_sync_row_after_alarm"] = "hidden"
+        if data.startswith(codec.HEADER + bytes((1, 0, 0x15, 11))) and len(data) >= 9:
+            # The volume reply: the app parses byte 8's low nibble as a decimal number.
+            if (volume := data[8] & 0x0F) <= 9:
+                updates.append(AUDIO_VOLUME(volume))
         if data.startswith(codec.HEADER + bytes((3, 4))) and len(data) >= 10:
             part, fault = data[6:8].hex().upper(), data[8:10].hex().upper()
             self._raw.update(fault_part=part, fault_code=fault)

@@ -518,6 +518,19 @@ async def test_native_setup_entities_and_actions(hass, connected_flexirest):
     assert frames(ctrl)[-2:] == ["FFFFFFFF05000000039701", "FFFFFFFF0500000000D700"]
     await coordinator.async_execute_controller_command(lambda c: c.query_fault())
     assert frames(ctrl)[-1] == "FFFFFFFF03005A0002FED2"
+    # The no-alarm reply's audio byte opens the music panel (N6).
+    ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
+    assert ctrl.supports_solace_audio
+    for data, expected in (
+        ({"action": "select", "track": 1}, "FFFFFFFF0100130B011C04"),  # C065
+        ({"action": "preview", "track": 5}, "FFFFFFFF0100130B85A004"),  # C066
+        ({"action": "query"}, "FFFFFFFF0100150B001D04"),  # C067
+        ({"action": "set_volume", "volume": 5}, "FFFFFFFF0100140B052104"),  # C068
+    ):
+        await hass.services.async_call(
+            DOMAIN, "solace_audio", {"device_id": device_id, **data}, blocking=True
+        )
+        assert frames(ctrl)[-1] == expected
 
 
 async def test_explicit_app_setup_and_per_side_ownership():
@@ -530,3 +543,46 @@ async def test_explicit_app_setup_and_per_side_ownership():
     assert profile is not None
     assert profile.owns["motor_count"] == 2 and profile.owns["has_massage"] is True
     assert "ble_device_name" in per_side_profile("solace", "flexirest").keys
+
+
+@pytest.mark.parametrize(
+    ("reply", "audio"),
+    [
+        (None, False),
+        ("FFFFFFFF0100030B000B04", False),  # N6, audio byte 00
+        ("FFFFFFFF0100030B010C04", True),  # N6, any other byte
+        ("FFFFFFFF010004130F0730002201020101", False),  # N7, 0F
+        ("FFFFFFFF010004131F0730002201020111", True),  # N7, 1F
+    ],
+)
+async def test_music_controls_follow_the_reported_audio_flag(controller, reply, audio):
+    from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS
+
+    if reply is not None:
+        controller._parse_notification(bytes.fromhex(reply))
+    buttons = {d.key: d for d in BUTTON_DESCRIPTIONS if d.key in ("solace_music_toggle", "solace_music_off")}
+    for description in buttons.values():
+        assert description.is_supported is not None
+        assert description.is_supported(controller) is audio
+    assert ("solace_audio_volume" in {s.key for s in controller.controller_state_sensor_specs}) is audio
+    assert controller.capability_snapshot() == (None if reply is None else {"audio": audio})
+    if audio:
+        controller.client.write_gatt_char.reset_mock()
+        for key in ("solace_music_toggle", "solace_music_off"):
+            press = buttons[key].press_fn
+            assert press is not None
+            await press(controller)
+        assert frames(controller) == ["FFFFFFFF0100130BFF1A05", "FFFFFFFF0100130B001B04"]  # C061, C062
+
+
+async def test_stored_audio_flag_builds_the_music_controls_offline(controller):
+    co = controller._coordinator
+    assert FlexirestController(co, capability_snapshot={"audio": True}).supports_solace_audio
+    assert not FlexirestController(co, capability_snapshot={"audio": False}).supports_solace_audio
+
+
+async def test_volume_reply_reports_the_level(controller):
+    from custom_components.adjustable_bed.beds.solace.controller import AUDIO_VOLUME
+
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100150B032004"))  # N8
+    assert controller._coordinator.controller_state.get(AUDIO_VOLUME) == 3

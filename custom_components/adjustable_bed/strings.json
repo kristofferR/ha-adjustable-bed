@@ -15521,7 +15521,7 @@
     },
     "solace_audio": {
       "name": "Solace: audio",
-      "description": "Chooses or previews a MotionFlex music track, reads the volume, or sets it.",
+      "description": "Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it.",
       "fields": {
         "device_id": {
           "name": "Bed",
