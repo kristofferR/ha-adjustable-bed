@@ -457,6 +457,8 @@ from .discovery_hints.richmat import ATLAS_LIFT_NAME_HINT, PURELY_SLEEP_NAME_HIN
 from .profiles import aeroflex_bed
 from .profiles import cheers_smart_bed as cheers_smart_bed_app
 from .profiles.aeroflex import SCAN_NAME as AEROFLEX_SCAN_NAME
+from .profiles.ai_bed import ADAPTIVE_MODELS as AI_BED_ADAPTIVE_MODELS
+from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
 from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
@@ -1178,7 +1180,7 @@ APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
     ("ai_bed", "qrrm"): "AI Bed: QRRM",
     ("ai_bed", "hj001"): "AI Bed: HJ001/HJ010/HJ011",
     ("ai_bed", "305"): "AI Bed: 305, 307 and 309 (shared controls)",
-    **{("ai_bed", model.lower()): f"AI Bed: {model} adaptive mattress" for model in ("H122", "M62BS", "M61S")},
+    **{("ai_bed", model): AI_BED_ROUTES[model] for model in AI_BED_ADAPTIVE_MODELS},
     (BED_TYPE_LINAK, LINAK_VARIANT_AA_CONTROL_MY_BED): "AA Control My Bed app",
     (BED_TYPE_LINAK, LINAK_VARIANT_CARPE_DIEM): "Carpe Diem Beds app",
     (BED_TYPE_LINAK, LINAK_VARIANT_ILOOM): "iloom bed control app",
