@@ -9,7 +9,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_SVANE,
     SVANE_VARIANT_JMC,
 )
-from custom_components.adjustable_bed.profiles.jmc import PROFILES
+from custom_components.adjustable_bed.profiles.jmc import JENSEN, PROFILES
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/jmc.md"
@@ -82,8 +82,8 @@ def render_jmc_commands() -> str:
         ("Config request", _hex(jmc.CONFIG_REQUEST)),
         (
             "Massage",
-            f"`12 head foot wave 00 00`, levels 0-10: {_hex(jmc.massage(6, 0, 6))}"
-            " is head 6, wave 6",
+            f"`12 head foot wave` + two timer bytes, levels 0-10: {_hex(jmc.massage(6, 0, 6))}"
+            " is head 6, wave 6 with no timer",
         ),
         ("Light", "`13 02 level` + the profile's three bytes"),
         ("Fan", "`14 level` + the profile's four bytes"),
@@ -92,7 +92,20 @@ def render_jmc_commands() -> str:
     return _block(_table(("Command", "Frame"), rows))
 
 
+def render_jensen_comfort() -> str:
+    return _block(
+        _table(
+            ("Step", "Wait before (ms)", "Frame"),
+            (
+                (str(step), str(delay), _hex(frame))
+                for step, (delay, frame) in enumerate(JENSEN.comfort, start=1)
+            ),
+        )
+    )
+
+
 BLOCKS: list[Block] = [
+    (GUIDE, "jensen-comfort", render_jensen_comfort),
     (GUIDE, "jmc-profiles", render_jmc_profiles),
     (GUIDE, "jmc-transports", render_jmc_transports),
     (GUIDE, "jmc-commands", render_jmc_commands),

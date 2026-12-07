@@ -3057,6 +3057,9 @@
       "ai_bed_relax_program": {
         "name": "Relax program"
       },
+      "jensen_comfort_program": {
+        "name": "Comfort program"
+      },
       "ai_bed_relax_recall": {
         "name": "Relax recall"
       },

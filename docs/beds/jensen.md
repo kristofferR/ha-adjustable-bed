@@ -66,13 +66,16 @@ The bed answers the PIN frame; a rejection is logged as a warning.
 | Go-to-position | ✅ |
 | Flat | ✅ |
 | Memory | ✅ 1 device slot on box type 4, otherwise 4 slots stored by Home Assistant |
+| Comfort program | ✅ box type 2 only |
 | Massage | ✅ head, foot and wave, levels 0-10 (from the config report) |
 | Light | ✅ levels 0-10 (from the config report) |
 | Fan | ✅ levels 0-10 (from the config report) |
 | Hold until release | ✅ ([renewable](../SERVICES.md#renewable-holds) `timed_move`: 300 ms refresh, then STOP once) |
 
 Massage, light and fan appear only when the bed's config report lists them. The
-bed does not report their state, so Home Assistant shows what it last sent.
+bed does not report their state, so Home Assistant shows what it last sent and,
+like the app, keeps those levels across connections and restarts. A change made
+with the remote is not seen.
 
 ### Memory
 
@@ -87,8 +90,24 @@ config report:
   (surviving restarts), and recall moves the bed back there. A slot must be
   saved before it can be recalled.
 
-App favourites can also replay massage, light and fan settings. Home Assistant
-recalls only the position; use a scene or script for the rest.
+Like the app, saving a favourite also keeps the massage, light and fan levels
+Home Assistant last sent. Recall first sends each saved level that differs from
+the current one (massage, then fan, then light, 800 ms apart) and then goes to
+the position. Since the bed does not report these levels, a change made with
+the remote can make a recall resend a level the bed already has, or skip one it
+needs. Favourites saved before this change recall the position only.
+
+### Comfort program
+
+On box type 2, the app lists a fixed **Comfort** favourite after the four
+custom slots; Home Assistant offers it as the **Comfort program** button. It
+runs the app's 48-frame sequence over about 4 minutes: flat, a series of
+go-to positions, a massage that ramps up and down with the app's 10-minute
+timer bytes, the light at levels 4 and 6, and back to flat. A Stop or another
+command ends it and sends STOP. On a paired bed, a light, massage or fan change
+waits until the program ends when the pair controls one receiver at a time, or
+when the program was started for both sides; Stop or a movement ends it at once. The go-to targets are the app's literal bytes; their
+effect has not been checked on a box type 2 bed.
 
 ### Movement feedback
 
