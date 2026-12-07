@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -19,9 +20,11 @@ from custom_components.adjustable_bed.profiles import lp_control
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
-# Head, foot and sonic head massage, an RGB light, sleep metrics and Frame7.
+# Head, foot and sonic head massage, an RGB light, sleep metrics and the
+# model's Frame7 bit, which the app never reads.
 MODEL = "MYBED-038C1"
 CAPABILITIES = 0x038C1
+SLEEP_BUTTONS = {"lp_control_sleep_1", "lp_control_sleep_2", "lp_control_sleep_3"}
 
 
 def test_the_model_number_is_the_capability_mask():
@@ -150,8 +153,8 @@ async def test_the_capabilities_decide_the_entities(
     assert _keys(hass, entry, "number") == {
         "massage_head_intensity", "massage_foot_intensity", "light_level"
     }
-    buttons = _keys(hass, entry, "button")
-    assert {"lp_control_sleep_1", "lp_control_sleep_2", "lp_control_sleep_3"} <= buttons
+    # Until the box reports Frame7, the model's Frame7 bit decides, as before.
+    assert _keys(hass, entry, "button") >= SLEEP_BUTTONS
     assert _keys(hass, entry, "light") == {"under_bed_lights"}
 
 
@@ -160,7 +163,9 @@ async def test_a_plain_receiver_has_none_of_them(
 ):
     entry = _entry(hass, capabilities={})
     controller = await _setup(hass, entry)
-    assert controller.capability_snapshot() == {"enhanced": False, "capabilities": 0}
+    assert controller.capability_snapshot() == {
+        "enhanced": False, "capabilities": 0, "frame7": None
+    }
     assert not {key for key in _keys(hass, entry, "switch") if "lp_control" in key}
     assert not _keys(hass, entry, "select")
     assert controller.alarm_capability is None
@@ -199,11 +204,7 @@ async def test_enhanced_controls_send_the_app_records(
         lp_control.light_color(10, 20, 30)
     ]
     assert await run(lambda c: c.massage_off()) == [command(0x47)]
-    # Frame7's Sleep 1: the app's fixed form, streamed for the widget's 3 s.
-    assert await run(lambda c: c.recall_sleep_position(1)) == [
-        bytes.fromhex("6E014500B4")
-    ] * lp_control.ENHANCED_RECALL_REPEATS
-    # An enhanced receiver streams a saved position too.
+    # An enhanced receiver streams a saved position.
     assert await run(lambda c: c.preset_zero_g()) == [
         command(0x45)
     ] * lp_control.ENHANCED_RECALL_REPEATS
@@ -265,7 +266,9 @@ async def test_an_enhanced_model_without_light_or_massage_has_neither(
     )
     controller = await _setup(hass, entry)
     # A live zero is zero: the saved mask does not come back.
-    assert controller.capability_snapshot() == {"enhanced": True, "capabilities": 0}
+    assert controller.capability_snapshot() == {
+        "enhanced": True, "capabilities": 0, "frame7": None
+    }
     buttons = _keys(hass, entry, "button")
     assert not {key for key in buttons if "massage" in key or "light" in key}
     assert not _keys(hass, entry, "light")
@@ -405,8 +408,8 @@ def _report(function: int, attribute: int, *data: int, opcode: int = 0x02) -> by
 
 
 def _receiver(client):
-    """The handler the controller subscribed to RX with."""
-    (receive,) = [
+    """The handler the controller last subscribed to RX with."""
+    *_, receive = [
         call.args[1] for call in client.start_notify.await_args_list if call.args[0] == lp_control.RX
     ]
     return lambda *records: receive(SimpleNamespace(uuid=lp_control.RX), bytearray(b"".join(records)))
@@ -633,3 +636,69 @@ async def test_the_alarm_page_and_audio_tab_show_what_the_box_reports(
     assert state["lp_control_audio_playing"] is True
     receive(_report(0x05, 0x02, 0x03))
     assert state[alarm_3.state_key] is None and state[enabled] is None
+
+
+async def _release(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """End the link as the idle timer does, then let the deferred reload run."""
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    await coordinator.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.data[const.DOMAIN][entry.entry_id] is not coordinator
+
+
+async def test_the_reported_frame7_decides_the_sleep_positions(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    """The app offers Sleep 1 to 3 while the box reports Frame7, and keeps the last report."""
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    # Before any report the model's Frame7 bit gives the buttons, as before.
+    assert _keys(hass, entry, "button") >= SLEEP_BUTTONS
+
+    _receiver(enhanced_ble)(_report(0x0B, 0x03, 0x00, 0x01))
+    await hass.async_block_till_done()
+    stored = entry.data["capabilities"][const.BED_TYPE_LEGGETT_WILINKE]
+    assert stored == {"enhanced": True, "capabilities": CAPABILITIES, "frame7": True}
+    # Releasing the link reloads the entry with the stored report, as for a changed model.
+    await _release(hass, entry)
+    assert _keys(hass, entry, "button") >= SLEEP_BUTTONS
+    for number, frame in ((1, "6E014500B4"), (2, "6E012E009D"), (3, "6E014600B5")):
+        enhanced_ble.write_gatt_char.reset_mock()
+        with patch("asyncio.sleep", new=AsyncMock()):
+            await hass.services.async_call(
+                "button", "press",
+                {"entity_id": _state(hass, "button", f"lp_control_sleep_{number}").entity_id},
+                blocking=True,
+            )
+        assert _writes(enhanced_ble) == [
+            bytes.fromhex(frame)
+        ] * lp_control.ENHANCED_RECALL_REPEATS, number
+
+    # A base reporting Frame7 off loses them, even though its model has the bit.
+    _receiver(enhanced_ble)(_report(0x0B, 0x03, 0x00, 0x00))
+    await hass.async_block_till_done()
+    assert entry.data["capabilities"][const.BED_TYPE_LEGGETT_WILINKE]["frame7"] is False
+    await _release(hass, entry)
+    assert not SLEEP_BUTTONS & _keys(hass, entry, "button")
+    controller = hass.data[const.DOMAIN][entry.entry_id].capability_controller
+    with pytest.raises(ServiceValidationError):
+        await controller.recall_sleep_position(1)
+
+
+async def test_the_last_frame7_report_stands_until_the_next(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    """A model without the Frame7 bit still gets Sleep 1 to 3 from a stored report."""
+    enhanced_ble.read_gatt_char = AsyncMock(return_value=bytearray(b"MYBED-00000"))
+    entry = _entry(
+        hass,
+        capabilities={
+            const.BED_TYPE_LEGGETT_WILINKE: {"enhanced": True, "capabilities": 0, "frame7": True}
+        },
+    )
+    controller = await _setup(hass, entry)
+    assert {spec.key for spec in controller.controller_button_specs} >= SLEEP_BUTTONS
+    # A value other than 00 or 01 is no report, as in the app.
+    _receiver(enhanced_ble)(_report(0x0B, 0x03, 0x00, 0x02))
+    await hass.async_block_till_done()
+    assert entry.data["capabilities"][const.BED_TYPE_LEGGETT_WILINKE]["frame7"] is True

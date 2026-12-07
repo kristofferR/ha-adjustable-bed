@@ -332,7 +332,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             # An enhanced receiver reporting every capability, with the split head.
             yield LpControlRichmatController(
                 controller._coordinator, motors="head1_head2_feet", massage=True, light=True,
-                enhanced=True, capabilities=0xFFFFF,
+                enhanced=True, capabilities=0xFFFFF, frame7=True,
             )
         if isinstance(controller, HarlequinController):
             yield variant(controller, profile=harlequin.PROFILES["okin24_split"])
