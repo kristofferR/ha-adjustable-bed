@@ -133827,7 +133827,7 @@
 "number:symphony_speaker_volume=0": {"status":"ok","writes":[[0,"6e400002",true,"aa00000604020000",1,0],[7,"6e400002",true,"2a0000068100",1,0]]},
 "number:symphony_speaker_volume=15": {"status":"ok","writes":[[0,"6e400002",true,"aa0000060402000f",1,0],[7,"6e400002",true,"2a0000068100",1,0]]},
 "number:symphony_prompt_volume=0": {"status":"ok","writes":[[0,"6e400002",true,"aa0000060d020000",1,0],[7,"6e400002",true,"aa00000609020002",1,0],[14,"6e400002",true,"2a0000068100",1,0]]},
-"number:symphony_prompt_volume=15": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000068100",1,0]]},
+"number:symphony_prompt_volume=15": {"status":"timeout","writes":[[0,"6e400002",true,"2a0000068100",1,0]]},
 "preset_lounge": {"error":"ValueError","status":"error","writes":[]}
 }},
 "symphony:13:4": {

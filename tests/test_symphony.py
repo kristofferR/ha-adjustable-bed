@@ -367,3 +367,21 @@ def test_other_selectors_have_no_speaker():
     ctrl = bed("0", 4)
     assert not any("track" in spec.key for spec in ctrl.controller_button_specs)
     assert not ctrl.controller_number_specs
+
+
+async def test_prompt_volume_after_mute_unmutes_before_the_reply_arrives():
+    ctrl = bed("0", 9)
+    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 5, 6, False)
+    ctrl.write_command = AsyncMock()
+    number = next(s for s in ctrl.controller_number_specs if s.key == "symphony_prompt_volume")
+    # No sonic reply arrives between the two settings.
+    await number.set_fn(ctrl, 0)
+    await number.set_fn(ctrl, 3)
+    assert [call.args[0].hex() for call in ctrl.write_command.await_args_list] == [
+        "aa0000060d020000",
+        "aa00000609020002",
+        "2a0000068100",
+        "aa0000060d020003",
+        "aa00000609020003",
+        "2a0000068100",
+    ]

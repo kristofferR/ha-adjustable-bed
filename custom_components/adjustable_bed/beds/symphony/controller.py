@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Final
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -720,25 +720,27 @@ class SymphonyController(KeesonController):
         self._require_audio()
         generation = self._generation
         current = self._sonic_state
-        if volume:
-            if current is None:
-                self._massage_received.clear()
-                await self.write_command(okin_soundwave.query(6))
-                try:
-                    await asyncio.wait_for(self._massage_received.wait(), 2)
-                except TimeoutError as error:
-                    raise ValueError("No fresh prompt sound response") from error
-                self._admit()
-                current = self._sonic_state
-                if generation != self._generation or current is None:
-                    raise ValueError("The prompt sound request belongs to an earlier session")
+        if volume and current is None:
+            self._massage_received.clear()
+            await self.write_command(okin_soundwave.query(6))
+            await asyncio.wait_for(self._massage_received.wait(), 2)
+            self._admit()
+            current = self._sonic_state
+            if generation != self._generation or current is None:
+                raise ValueError("The prompt sound request belongs to an earlier session")
         await self.write_command(app.prompt_volume(volume))
+        muted = None
         if not volume:
             await self.write_command(app.speaker_setting(app.PROMPT_MUTE))
+            muted = True
         elif current is not None and current.prompt_muted:
             # The app's step up unmutes a muted prompt sound.
             await self.write_command(app.speaker_setting(app.PROMPT_UNMUTE))
+            muted = False
         if generation == self._generation:
+            if muted is not None and self._sonic_state is not None:
+                # A later setting must not act on the mute state before this one.
+                self._sonic_state = replace(self._sonic_state, prompt_muted=muted)
             await self.write_command(okin_soundwave.query(6))
 
     @property
