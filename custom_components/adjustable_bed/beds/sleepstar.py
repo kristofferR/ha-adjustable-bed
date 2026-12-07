@@ -97,17 +97,6 @@ _ALARM_REPORT_LENGTH: Final = 25
 _ALARM_REPORT_WAIT_SECONDS: Final = 2.0
 
 
-def build_advanced_alarm(slot: int, *, enabled: bool, fields: bytes) -> bytes:
-    """Build the unwrapped ``5A 15|16 0B`` alarm frame from its nine field bytes.
-
-    ``fields`` holds repeat, position, light, sonic massage, music, massage,
-    duration, hour and minute, as StarCodeDataPack.getAlarmSettingData orders them.
-    """
-    if slot not in ALARM_SLOT_CODES or len(fields) != 9:
-        raise ValueError("SLEEPSTAR alarms have two slots and nine fields")
-    return bytes((0x5A, ALARM_SLOT_CODES[slot], 0x0B, *fields, 0x00, int(enabled), 0xA5))
-
-
 def _reported_alarm_fields(raw: bytes) -> bytes:
     """Re-encode a reported alarm as the app does before turning it off."""
     repeat, preset, light, sonic, music, massage, duration, hour, minute = raw
@@ -1055,9 +1044,9 @@ class SleepStarController(BedController):
         """Turn an alarm on after a clock calibration, or off from its last report."""
         admission = ALARM_WRITE_ADMISSION.get()
         await self._ensure_session()
-        if alarm.enabled:
-            # The live check asked on its own link; a sequential pair writes on a new one.
-            await self._await_alarm_report()
+        # The live check asked on its own link; a sequential pair writes on a new
+        # one. Turning off also needs the report, for the fields it resends.
+        await self._await_alarm_report()
         self._require_report(alarm)
         if alarm.enabled:
             await self._write_frame(
@@ -1070,7 +1059,7 @@ class SleepStarController(BedController):
         else:
             reported = self._alarms.get(alarm.slot)
             fields = _reported_alarm_fields(reported[0]) if reported else _DEFAULT_ALARM_FIELDS
-        frame = build_advanced_alarm(alarm.slot, enabled=alarm.enabled, fields=fields)
+        frame = star.alarm_setting(ALARM_SLOT_CODES[alarm.slot], fields, enabled=alarm.enabled)
 
         def settle(delivery: Delivery) -> None:
             # A held-back frame leaves the bed's alarm as it was; a partial

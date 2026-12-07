@@ -93,6 +93,17 @@ def clock(fields: Sequence[int]) -> bytes:
     return bytes((0x5A, 0x14, 0x07, *fields, 0xA5))
 
 
+def alarm_setting(slot: int, fields: Sequence[int], *, enabled: bool) -> bytes:
+    """Encode a 15-byte ``5A slot 0B`` alarm setting from its nine field bytes.
+
+    The fields are repeat, position, light, sonic massage, music, massage,
+    duration, hour and minute, as StarCodeDataPack.getAlarmSettingData orders them.
+    """
+    if not 0 <= slot <= 0xFF or len(fields) != 9:
+        raise ValueError("An alarm setting carries a slot code and nine fields")
+    return bytes((0x5A, slot, 0x0B, *fields, 0x00, int(enabled), 0xA5))
+
+
 def raw_clock(fields: Sequence[int]) -> bytes:
     """Encode the unwrapped 07 04 clock command in the profile's field order."""
     if len(fields) != 7:

@@ -692,7 +692,22 @@ async def test_an_unreported_alarm_asks_first_then_turns_off_the_default(
     query = SleepStarCommands.QUERY_ALARMS.hex().upper()
     default_off = "AA000009020F5A150B0063636363630100000000A5"
     writes = [bytes(call.args[1]).hex().upper() for call in client.write_gatt_char.await_args_list]
-    assert writes == [query, query, default_off, default_off]
+    # The live check asks, then the write link asks again before the default.
+    assert writes == [query] * 4 + [default_off, default_off]
+
+
+@pytest.mark.parametrize(
+    ("frame", "enabled"),
+    [("5A160BFF000102630002071E0001A5", True), ("5A150B0063636363630100000000A5", False)],
+)
+def test_alarm_setting_codec_reproduces_the_frozen_frames(frame, enabled) -> None:
+    """StarCodeDataPack.getAlarmSettingData: slot, nine fields, 00, then the on flag."""
+    from custom_components.adjustable_bed.codec import okin_5a as star
+
+    raw = bytes.fromhex(frame)
+    assert star.alarm_setting(raw[1], raw[3:12], enabled=enabled) == raw
+    with pytest.raises(ValueError):
+        star.alarm_setting(raw[1], raw[3:11], enabled=enabled)
 
 
 async def test_turning_on_needs_this_connections_alarm_report(hass, sleepstar_controller) -> None:
