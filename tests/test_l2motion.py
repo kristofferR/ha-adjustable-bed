@@ -203,7 +203,7 @@ async def test_music_uses_current_volume_and_mutable_mode_maps(runtime, clock):
     await co.async_execute_controller_command(lambda c: c.set_music(0, 7.9))
     await co.async_execute_controller_command(lambda c: c.set_music_mode("vocal"))
     assert writes(co) == [b"$#M07\rR\r", b"$#M07\r$#T10\r$#B05\r$#V05\rR\r"]
-    with pytest.raises(ValueError, match="Custom"):
+    with pytest.raises(ServiceValidationError, match="Custom"):
         await co.async_execute_controller_command(lambda c: c.set_music(1, 15))
     await co.async_execute_controller_command(lambda c: c.set_music(3, 9))
     await co.async_execute_controller_command(lambda c: c.set_music_mode("cinema"))
