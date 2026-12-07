@@ -235,7 +235,6 @@ class FlexxMotionController(MuuegmController):
             "capabilities": sorted(self.receive.capabilities),
             "observations": dict(self.receive.events),
             "frames": list(self.receive.frames),
-            "unmapped_motion": self.flexx_profile.omitted,
             "alarm_records": [asdict(r) for r in self.receive.records],
         }
 
