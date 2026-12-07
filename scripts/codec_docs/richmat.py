@@ -2486,7 +2486,7 @@ def render_mlily_classic() -> str:
             ) else ""
             row = (
                 label + note,
-                "—" if faceplate.raw_only else _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
+                "—" if action.raw_only else _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
                 _hex(classic_frames.control(action.payload(raw=True), "RAW")),
             )
             rows.setdefault(row, []).append(code)

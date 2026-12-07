@@ -466,21 +466,29 @@ async def test_u3rm_presets_route_the_shared_arrows(clock):
     ]
 
 
-async def test_gvrm_exposes_only_untagged_controls_on_the_bare_route(clock):
+async def test_gvrm_head_bank_uses_both_links_and_untagged_keys_need_p2(clock):
     controller, c = make("GVRM")
     await controller.start_notify()
-    assert not controller.motor_control_specs
+    assert [axis.key for axis in controller.motor_control_specs] == ["back"]
     await controller.preset_tv()
     await controller.preset_flat()
     await controller.lights_toggle()
     await controller.massage_off()
-    assert frames(c.client) == (["42"] * 3 + ["6e"] + ["45"] * 3 + ["6e"]
-                                + ["46"] * 3 + ["6e"] + ["47"] * 3 + ["6e"])
+    await controller.move_back_up()
+    await controller.massage_head_up()
+    await controller.massage_head_toggle()
+    assert frames(c.client) == [
+        frame for key in ("42", "45", "46", "47", "31", "37", "35") for frame in (key, key, key, "6e")
+    ]
 
     framed, c = make("GVRM", route(0))
-    with raises_key("mlily_classic_gatt"):
-        await framed.start_notify()
-    assert not frames(c.client)
+    await framed.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    await framed.move_back_down()
+    await framed.massage_head_down()
+    with raises_key("feature_not_supported"):
+        await framed.preset_flat()
+    assert frames(c.client) == ["6e010032a1"] * 3 + ["6e01006edd"] + ["6e010038a7"] * 3 + ["6e01006edd"]
 
 
 async def test_a3rm_separates_old_massage_start_from_the_matching_timer_byte(clock):
@@ -788,6 +796,12 @@ async def test_timer_slider_stops_send_framed_commands_without_end(code, off, cl
     assert frames(c.client) == ["6e01005fce", "6e010063d2", "6e010061d0", off]
     with raises_key("option_unavailable"):
         await controller.set_massage_timer(10)
+    # A running stop is not reported as Off after the link drops.
+    await controller.set_massage_timer(120)
+    controller.on_disconnect()
+    assert MASSAGE_TIMER_MINUTES(None) not in [
+        update for call in c.handle_controller_state_updates.call_args_list for update in call.args
+    ]
 
 
 async def test_sparse_memory_slot_is_not_renumbered(clock):
@@ -1102,6 +1116,10 @@ async def test_numbered_handset_motors_are_held_covers(code, axis, raw, framed, 
     ("AURM", "mlily_classic_motion_massage_15", "76", "6e010076e5"),
     ("UYRM", "mlily_classic_aroma", "3b", "6e01003baa"),
     ("CZRM", "mlily_classic_light_off", "75", "6e010075e4"),
+    ("F4RM", "mlily_classic_play_pause", "d7", "6e0100d746"),
+    ("G7RM", "mlily_classic_speaker_power", "d8", "6e0100d847"),
+    ("FGRM", "mlily_classic_music_lock", "d9", "6e0100d948"),
+    ("CWRM", "mlily_classic_next_track", "b8", "6e0100b827"),
 ])
 @pytest.mark.parametrize("route_index", [0, 2])
 async def test_other_handset_buttons_send_their_own_key(code, key, raw, framed, route_index, clock):

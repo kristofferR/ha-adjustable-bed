@@ -212,7 +212,7 @@ class MlilyClassicController(BedController):
         link = self._link
         first_subscription = link is None or not self._is_current(link)
         if first_subscription:
-            link = select_link(client, third_service=self._third_service, raw_only=self.profile.raw_only)
+            link = select_link(client, third_service=self._third_service)
             self._replies = SettingsReplies()
             self._seen.clear()
             self._subscribed = False
@@ -252,7 +252,8 @@ class MlilyClassicController(BedController):
             self.forward_controller_state_updates(_SIDE(None))
         if self.faceplate in app.RELEASE_HOLD_LAYOUTS:
             self.forward_controller_state_updates(_PRESET_GESTURE(None))
-        if self.supports_massage_timer:
+        if self.supports_massage_timer and not self._slider:
+            # A slider stop keeps running, and the shared select shows a cleared value as Off.
             self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(None))
         super().on_disconnect()
 
@@ -322,6 +323,8 @@ class MlilyClassicController(BedController):
             raise self.not_supported("this remote control")
         held = action.repeat if held is None else held
         link = self._current()
+        if action.raw_only and link.wire != "RAW":
+            raise self.not_supported("this remote control on a P1 receiver")
         if long_only:
             # Releasing a long-press-only key ends it after 50 ms on framed links; bare links send nothing.
             release_ms = protocol.HELD_RELEASE_MS

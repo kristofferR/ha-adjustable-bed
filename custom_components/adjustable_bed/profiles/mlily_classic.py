@@ -18,11 +18,15 @@ from .mlily_classic_data import (
 
 @dataclass(frozen=True, slots=True)
 class Action:
-    """A standard resource and its optional P2 old-short override."""
+    """A standard resource and its optional P2 old-short override.
+
+    ``raw_only`` is a control with only an old-short byte, which P1 never sends.
+    """
 
     opcode: int
     old: int | None = None
     repeat: bool = False
+    raw_only: bool = False
 
     def payload(self, *, raw: bool) -> bytes:
         return bytes((self.old if raw and self.old is not None else self.opcode,))
@@ -57,7 +61,6 @@ class Faceplate:
     additional: tuple[tuple[str, Action], ...] = ()
     alarm_codes: tuple[int, ...] = ()
     alarm_shortcut: bool = False
-    raw_only: bool = False
     # Additional controls the handset sends only after a long press.
     long_only: frozenset[str] = frozenset()
     execution = STREAM_HOLD
@@ -111,6 +114,12 @@ EXTRA_LABELS: Final[dict[str, tuple[str, Kind | None]]] = {
     "motion_massage_15": ("Motion massage 15 minutes", Kind.MASSAGE),
     "motion_massage_30": ("Motion massage 30 minutes", Kind.MASSAGE),
     "aroma": ("Aroma", Kind.EXTRA),
+    # The bed's own speaker.
+    "speaker_power": ("Toggle speaker", Kind.EXTRA), "play_pause": ("Play or pause music", Kind.EXTRA),
+    "previous_track": ("Previous track", Kind.EXTRA), "next_track": ("Next track", Kind.EXTRA),
+    "volume_up": ("Speaker volume up", Kind.EXTRA), "volume_down": ("Speaker volume down", Kind.EXTRA),
+    "volume": ("Change speaker volume", Kind.EXTRA), "music_off": ("Turn off music", Kind.EXTRA),
+    "music_lock": ("Toggle music lock", Kind.EXTRA),
 }
 
 
@@ -760,12 +769,18 @@ def _faceplate(code: str, row: dict[str, ActionData]) -> Faceplate:
 
 FACEPLATES: Final = {
     **{code: _faceplate(code, values) for codes, values in BINDINGS for code in codes.split()},
-    # These untagged controls use the old-short bytes on P2 independently of Head/Foot.
+    # Head selects the old-short bank, which both links send: the POS arrows, +, - and
+    # massage power. Foot sends nothing. The untagged controls use their old-short
+    # bytes on P2 only, independently of Head/Foot.
     "GVRM": Faceplate(
-        (None, None), (None, None), flat=Action(0x45, repeat=True),
-        zero_g=Preset(Action(0x44, repeat=True), None), tv=Preset(Action(0x42, repeat=True), None),
-        lounge=Preset(Action(0x43, repeat=True), None), light=Action(0x46, repeat=True),
-        massage_off=Action(0x47, repeat=True), raw_only=True,
+        (Action(0x31, repeat=True), Action(0x32, repeat=True)), (None, None),
+        flat=Action(0x45, repeat=True, raw_only=True),
+        zero_g=Preset(Action(0x44, repeat=True, raw_only=True), None),
+        tv=Preset(Action(0x42, repeat=True, raw_only=True), None),
+        lounge=Preset(Action(0x43, repeat=True, raw_only=True), None),
+        light=Action(0x46, repeat=True, raw_only=True), massage_off=Action(0x47, repeat=True, raw_only=True),
+        massage_up=(Action(0x37, repeat=True), None), massage_down=(Action(0x38, repeat=True), None),
+        additional=(("head_toggle", Action(0x35, repeat=True)),),
     ),
 }
 _SEARCH_ALIASES: Final = {"B6RM": "B6RU", "S9RM": "ZR90", "A8RM": "200I", "A0RM": "400I", "A1RM": "800I"}

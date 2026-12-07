@@ -3682,14 +3682,14 @@ def route_scenarios() -> list[Scenario]:
                     replies=replies,
                 ))
     if const.BED_TYPE_MLILY_CLASSIC in const.SUPPORTED_BED_TYPES:
-        from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES, LEGACY_FACEPLATES
+        from custom_components.adjustable_bed.profiles.mlily_classic import LEGACY_FACEPLATES
 
         base = default_scenario(const.BED_TYPE_MLILY_CLASSIC)
         for faceplate in dict.fromkeys((*LEGACY_FACEPLATES, "A3RM", "APRM", "AQRM", "BGRM", "BRRM", "BTRM",
                                        "E3RM", "FCRM", "GVRM", "O0RM", "U3RM", "UNRM", "YFRM", "YGRM", "YIRM",
                                        "AARM", "AORM", "D6RM", "DXRM", "DYRM", "OORM")):
             for route in ("w1", "n1"):
-                if route == "w1" and (faceplate == base.protocol_variant or FACEPLATES[faceplate].raw_only):
+                if route == "w1" and faceplate == base.protocol_variant:
                     continue
                 scenarios.append(replace(
                     base,

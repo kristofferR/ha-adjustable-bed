@@ -5114,13 +5114,13 @@ service and is outside these ordinary controls.
 
 #### Controls
 
-Every bed control the chosen remote shows has an entity; the remote's music
-keys stay in the phone app. Layouts that can raise both sections together
+Every bed control the chosen remote shows has an entity. Layouts that can raise both sections together
 offer a button when there is no matching lower control. Massage timer
 choices use the durations shown on the chosen remote. Y6RM offers 10, 20 and
-30 minutes. The D1RM and D9RM timer slider is the massage timer with Off,
-2 hours, 3 hours and 5 hours, as its labels show. The timer shows the most
-recent selection sent on the current connection. Layouts with separate massage
+30 minutes. The timer shows the most recent selection sent on the current
+connection. The D1RM and D9RM timer slider is the massage timer with Off,
+2 hours, 3 hours and 5 hours, as its labels show, and keeps the last stop sent
+across reconnects. Layouts with separate massage
 on and off commands offer one Massage switch.
 
 A motor the remote names only by number is a **Motor 3** to **Motor 7**,
@@ -5133,7 +5133,9 @@ One-click and opposed moves (for example **One-click head up**, **Get-up
 assist**, **Raise head and lower legs** or **Position 1**) are buttons. Extra
 named positions have a recall button and a confirmed save where the remote can
 save them. Massage keys such as speed, pulse, wave, constant, the intensity
-levels, vibration and the motion massage timers are buttons. Keys that match a
+levels, vibration and the motion massage timers are buttons. So are the bed
+speaker's keys on CWRM, F4RM, FGRM, FMRM, FNRM and G7RM (speaker on/off,
+play/pause, tracks, volume and the music lock), which start disabled. Keys that match a
 shared control use it: overall massage intensity, head and foot massage
 toggles, the massage toggle, massage off, **Child lock** and the
 **Synchronized movement** switch on E3RM and DXRM. The app sends the AORM and
@@ -5151,8 +5153,11 @@ but their recalls are always held. Their Synced Bed Operation key, like the one
 on BRRM, YFRM and YGRM, is the **Synchronize bed movement** button, which
 starts disabled. E3RM offers held recall and confirmed Save buttons for
 memories 1–4. On U3RM, **Selected section** follows the last Head lumbar,
-Zero gravity, Tilt, Anti-snore or Lounge preset. GVRM offers its standalone
-presets, light toggle and massage off on a bare-byte receiver.
+Zero gravity, Tilt, Anti-snore or Lounge preset. On GVRM, the Head keys work
+on either connection: the POS arrows are the Back cover, and +, − and the
+massage power key are the head massage controls. The app's Foot selection sends
+nothing. GVRM's other presets, light toggle and massage off need a P2
+(bare-byte) receiver.
 
 MLRM has a separate **Reset bed settings** button that requires confirmation.
 
@@ -5274,6 +5279,9 @@ MLRM has a separate **Reset bed settings** button that requires confirmation.
 | Second flat position | `6E 01 00 6C DB` | `6C` | C6RM, C7RM, VRRM, ZNRM, ZRRM |
 | Second zero gravity position | `6E 01 00 6B DA` | `6B` | C7RM, DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, M9RM, ZNRM, ZRRM |
 | Save second zero gravity position | `6E 01 00 6A D9` | `6A` | C7RM, DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, M9RM, ZNRM, ZRRM |
+| Turn off music | `6E 01 00 B9 28` | `B9` | CWRM |
+| Next track | `6E 01 00 B8 27` | `B8` | CWRM |
+| Change speaker volume | `6E 01 00 B7 26` | `B7` | CWRM |
 | Turn under-bed light off | `6E 01 00 75 E4` | `75` | CZRM, FGRM, FMRM, FNRM, P2RM, W3RM, W9RM, WARM, WDRM, WERM, ZRA0 |
 | Massage timer (120 minutes) | `6E 01 00 5F CE` | `5F` | D0RM, D3RM |
 | Massage timer (180 minutes) | `6E 01 00 63 D2` | `63` | D0RM, D3RM |
@@ -5302,10 +5310,17 @@ MLRM has a separate **Reset bed settings** button that requires confirmation.
 | Motor 7 up | `6E 01 00 D0 3F` | `D0` | EURM |
 | Reading position | `6E 01 00 F2 61` | `F2` | EZRM, FIRM, FRRM, Y4RM |
 | Save reading position | `6E 01 00 F3 62` | `F3` | EZRM, FIRM, FRRM, Y4RM |
+| Next track | `6E 01 00 D3 42` | `D3` | F4RM, FGRM, FMRM, FNRM |
+| Play or pause music | `6E 01 00 D7 46` | `D7` | F4RM, FGRM, FMRM, FNRM |
+| Previous track | `6E 01 00 D2 41` | `D2` | F4RM, FGRM, FMRM, FNRM |
+| Toggle speaker | `6E 01 00 D8 47` | `D8` | F4RM, FGRM, FMRM, FNRM, G7RM |
 | Massage vibration | `6E 01 00 D6 45` | `D6` | F4RM, FGRM, FMRM, FNRM |
+| Speaker volume down | `6E 01 00 D5 44` | `D5` | F4RM, FGRM, FMRM, FNRM |
 | Massage off | `6E 01 00 61 D0` | `61` | FCRM |
 | Sleep position | `6E 01 00 F6 65` | `F6` | FERM, FFRM |
 | Save sleep position | `6E 01 00 F7 66` | `F7` | FERM, FFRM |
+| Toggle music lock | `6E 01 00 D9 48` | `D9` | FGRM, FMRM, FNRM |
+| Speaker volume up | `6E 01 00 D4 43` | `D4` | FGRM, FMRM, FNRM |
 | Recline position | `6E 01 00 F6 65` | `F6` | FIRM |
 | Save recline position | `6E 01 00 F7 66` | `F7` | FIRM |
 | Relax position | `6E 01 00 F6 65` | `F6` | FRRM |
@@ -5358,12 +5373,17 @@ MLRM has a separate **Reset bed settings** button that requires confirmation.
 | Save wake position | `6E 01 00 94 03` | `94` | ZHRM, ZIRM |
 | Motors 2 and 3 down | `6E 01 00 97 06` | `97` | ZORM |
 | Motors 2 and 3 up | `6E 01 00 96 05` | `96` | ZORM |
+| Back up | `6E 01 00 31 A0` | `31` | GVRM |
+| Back down | `6E 01 00 32 A1` | `32` | GVRM |
 | Zero gravity | — | `44` | GVRM |
 | TV position | — | `42` | GVRM |
 | Lounge position | — | `43` | GVRM |
 | Flat | — | `45` | GVRM |
 | Under-bed light toggle | — | `46` | GVRM |
 | Massage off | — | `47` | GVRM |
+| Head massage up | `6E 01 00 37 A6` | `37` | GVRM |
+| Head massage down | `6E 01 00 38 A7` | `38` | GVRM |
+| Massage head toggle | `6E 01 00 35 A4` | `35` | GVRM |
 
 | Direct setting | P1 and P2 |
 |---|---|
