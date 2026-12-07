@@ -529,28 +529,25 @@ async def test_bluez_reporting_20_looks_up_the_negotiated_mtu(
         assert writes(co) == [b"$#M00\r$#T18\r$#B16\r$#V15\r"]
 
 
-async def test_a_late_bluez_lookup_finishes_after_the_refusal(runtime, monkeypatch):
+async def test_one_bluez_lookup_per_connection_is_waited_for(runtime, monkeypatch):
     _hass, co = runtime
-    answered = asyncio.Event()
+    calls = 0
 
-    class _LateBlueZ(_BlueZ):
+    class _CountingBlueZ(_BlueZ):
         async def _acquire_mtu(self) -> None:
-            await answered.wait()
+            nonlocal calls
+            calls += 1
+            await asyncio.sleep(0)
             self.mtu_size = 247
 
-    bluez = _LateBlueZ(247)
-    monkeypatch.setattr(moodbase_module, "MTU_LOOKUP_TIMEOUT_S", 0.01)
+    bluez = _CountingBlueZ(247)
     monkeypatch.setattr(moodbase_module, "native_bluez_backend", lambda _client: bluez)
     bed = await install(co, name(light="B"))
     co.client.services[0].characteristics[0].max_write_without_response_size = 20
-    with pytest.raises(HomeAssistantError, match="reports a 20-byte write limit"):
-        await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
-    assert writes(co) == []
-    # The lookup was not cancelled: its late reply still completes.
-    answered.set()
-    for _ in range(3):
-        await asyncio.sleep(0)
-    assert bluez.mtu_size == 247
+    for mode in ("cinema", "vocal"):
+        await co.async_execute_controller_command(lambda ctrl, m=mode: bed.set_sound_mode(m))
+    assert calls == 1
+    assert writes(co) == [b"$#M00\r$#T18\r$#B16\r$#V15\r", b"$#M00\r$#T10\r$#B05\r$#V05\r"]
 
 
 async def test_new_connection_reopens_custom_with_the_saved_custom_levels(runtime, clock):

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Mapping
 from contextlib import suppress
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
 
@@ -69,8 +69,6 @@ SOUND_LEVELS = dict(zip(SOUND_CHANNELS, (VOLUME, TREBLE, BASS, VIBRATION_LEVEL),
 SYNC_ENABLED = StateKey[bool | None]("moodbase_sync_enabled")
 SYNC_MODE = StateKey[str | None]("moodbase_sync_mode")
 SYNC_MODES = ("wireless", "wired")
-# Bounds the BlueZ MTU lookup; a Home Assistant connection limit, not app timing.
-MTU_LOOKUP_TIMEOUT_S: Final = 3.0
 
 
 def _consume_lookup(lookup: asyncio.Future[None]) -> None:
@@ -85,6 +83,8 @@ class MoodBaseController(BedgearController):
     def __init__(self, coordinator: AdjustableBedCoordinator, *, profile: MoodBaseProfile) -> None:
         super().__init__(coordinator, name=profile.name, profile=profile)
         self._color_level: int | None = None
+        # One BlueZ MTU lookup per connection, shared by every sound mode on it.
+        self._mtu_lookup: tuple[Link, asyncio.Future[None]] | None = None
         self._selected_rgb: tuple[int, int, int] | None = None
         self._writing_rgb = False
         # Treble, bass and vibration per sound mode. Custom's are saved, as the
@@ -444,14 +444,16 @@ class MoodBaseController(BedgearController):
         """The largest write without response the connection reports."""
         capacity = link.write.max_write_without_response_size
         if capacity == 20 and (bluez := native_bluez_backend(link.client)) is not None:
-            # BlueZ before 5.62 reports 20 whatever the connection negotiated. The
-            # lookup is shielded, so a reply after the timeout still completes and
-            # releases what it acquired instead of being dropped mid-call.
-            lookup = asyncio.ensure_future(bluez._acquire_mtu())
-            lookup.add_done_callback(_consume_lookup)
-            with suppress(AssertionError, BleakError, OSError, TimeoutError):
-                async with asyncio.timeout(MTU_LOOKUP_TIMEOUT_S):
-                    await asyncio.shield(lookup)
+            # BlueZ before 5.62 reports 20 whatever the connection negotiated. One
+            # lookup per connection is shared and waited for in full: the command
+            # holds the link until it settles, and a cancelled press leaves it to
+            # finish and release what it acquired.
+            if self._mtu_lookup is None or self._mtu_lookup[0] is not link:
+                lookup = asyncio.ensure_future(bluez._acquire_mtu())
+                lookup.add_done_callback(_consume_lookup)
+                self._mtu_lookup = (link, lookup)
+            with suppress(AssertionError, BleakError, OSError):
+                await asyncio.shield(self._mtu_lookup[1])
                 capacity = bluez.mtu_size - 3
         return capacity
 
