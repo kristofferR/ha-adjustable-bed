@@ -2676,6 +2676,9 @@
   },
   "entity": {
     "button": {
+      "emons_stop_alarm": {
+        "name": "Stop alarm"
+      },
       "mlily_classic_selected_section_up": {
         "name": "Raise selected section"
       },
@@ -8721,6 +8724,9 @@
       "symphony_bed_massage": {
         "name": "Bed massage"
       },
+      "emons_massage": {
+        "name": "Massage"
+      },
       "purely_sleep_detection": {
         "name": "Detection"
       },
@@ -10449,6 +10455,18 @@
       }
     },
     "select": {
+      "emons_sleep_timer": {
+        "name": "Sleep timer",
+        "state": {
+          "off": "Off",
+          "10": "10 minutes",
+          "15": "15 minutes",
+          "20": "20 minutes",
+          "25": "25 minutes",
+          "30": "30 minutes",
+          "35": "35 minutes"
+        }
+      },
       "harlequin_side": {
         "name": "Controlled side",
         "state": {
@@ -16955,6 +16973,12 @@
     }
   },
   "exceptions": {
+    "emons_alarm_weekdays": {
+      "message": "Choose at least one weekday for an enabled Emons alarm."
+    },
+    "emons_alarm_intensity": {
+      "message": "Choose a vibration intensity only for the vibration wake action."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },

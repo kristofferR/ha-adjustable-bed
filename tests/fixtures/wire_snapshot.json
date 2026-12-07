@@ -29521,7 +29521,7 @@
 "button:program_memory_2": {"status":"ok","writes":[[0,"0000ffe1",false,"ffffffff050000b00be307",1,0]]}
 }},
 "emons": {
-"info": {"bed_type": "emons", "controller": "EmonsController", "module": "emons", "pulse": [10, 100]},
+"info": {"bed_type": "emons", "controller": "EmonsController", "gaps": ["massage_all_0"], "module": "emons", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"no_writes"},
 "head_up": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002011",1,0],[250,"518effe9",false,"1d5c550000000e23",1,0]]},
@@ -29553,6 +29553,14 @@
 "cover:head_open": {"as":"head_up","ok":"ok","status":"same"},
 "cover:head_close": {"as":"head_down","ok":"ok","status":"same"},
 "cover:head_stop": {"as":"head_stop","ok":"no_writes","status":"same"},
+"sync_clock": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2888",1,0]]},
+"massage_all_0": {"error":"ServiceValidationError","status":"error","writes":[]},
+"massage_all_1": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000001a17",1,0]]},
+"massage_all_2": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000065cc",1,0]]},
+"massage_all_3": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000c170",1,0]]},
+"massage_timer_10": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000cb66",1,0],[7,"518effe9",false,"1d5c5500000091a0",1,0],[14,"518effe9",false,"1d5c550000001a17",1,0],[21,"518effe9",false,"1d5c5500000037fa",1,0],[28,"518effe9",false,"1d5c55000000c170",1,0]]},
+"massage_timer_20": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000cb66",1,0],[7,"518effe9",false,"1d5c550000003001",1,0],[14,"518effe9",false,"1d5c550000001a17",1,0],[21,"518effe9",false,"1d5c5500000037fa",1,0],[28,"518effe9",false,"1d5c55000000c170",1,0]]},
+"massage_timer_30": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000cb66",1,0],[7,"518effe9",false,"1d5c5500000088a9",1,0],[14,"518effe9",false,"1d5c550000001a17",1,0],[21,"518effe9",false,"1d5c5500000037fa",1,0],[28,"518effe9",false,"1d5c55000000c170",1,0]]},
 "hold_back_up": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000db56",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
 "hold_back_down": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002c05",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
 "hold_legs_up": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000054dd",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
@@ -29569,7 +29577,20 @@
 "button:emons_save_zero_g": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000ff32",1,0]]},
 "button:emons_save_anti_snore": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000af82",1,0]]},
 "button:program_memory_1": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000042ef",1,0]]},
-"button:program_memory_2": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002a07",1,0]]}
+"button:program_memory_2": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002a07",1,0]]},
+"button:emons_massage_wave_1": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000037fa",1,0],[7,"518effe9",false,"1d5c55000000c170",1,0]]},
+"button:emons_massage_wave_2": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000073be",1,0],[7,"518effe9",false,"1d5c55000000c170",1,0]]},
+"button:emons_massage_wave_3": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000007cb5",1,0],[7,"518effe9",false,"1d5c55000000c170",1,0]]},
+"button:emons_stop_alarm": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000083ae",1,0],[7,"518effe9",false,"1d5c55000000cb66",1,0]]},
+"select:emons_sleep_timer=off": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf00000000a7",1,0]]},
+"select:emons_sleep_timer=10": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf000002584d",1,0]]},
+"select:emons_sleep_timer=15": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf0000038420",1,0]]},
+"select:emons_sleep_timer=20": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf000004b0f3",1,0]]},
+"select:emons_sleep_timer=25": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf000005dcc6",1,0]]},
+"select:emons_sleep_timer=30": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf0000070898",1,0]]},
+"select:emons_sleep_timer=35": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf000008346b",1,0]]},
+"switch:emons_massage=on": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000091a0",1,0],[7,"518effe9",false,"1d5c550000001a17",1,0],[14,"518effe9",false,"1d5c550000007cb5",1,0],[21,"518effe9",false,"1d5c55000000c170",1,0]]},
+"switch:emons_massage=off": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000cb66",1,0]]}
 }},
 "emons:m1": {
 "info": {"bed_type": "emons", "controller": "EmonsController", "module": "emons", "pulse": [10, 100]},
@@ -29604,6 +29625,7 @@
 "cover:head_open": {"as":"head_up","ok":"ok","status":"same"},
 "cover:head_close": {"as":"head_down","ok":"ok","status":"same"},
 "cover:head_stop": {"as":"head_stop","ok":"no_writes","status":"same"},
+"sync_clock": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2888",1,0]]},
 "hold_back_up": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000db56",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
 "hold_back_down": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002c05",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
 "hold_legs_up": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000054dd",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
@@ -29620,7 +29642,14 @@
 "button:emons_save_zero_g": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000ff32",1,0]]},
 "button:emons_save_anti_snore": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000af82",1,0]]},
 "button:program_memory_1": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000042ef",1,0]]},
-"button:program_memory_2": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002a07",1,0]]}
+"button:program_memory_2": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002a07",1,0]]},
+"select:emons_sleep_timer=off": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf00000000a7",1,0]]},
+"select:emons_sleep_timer=10": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf000002584d",1,0]]},
+"select:emons_sleep_timer=15": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf0000038420",1,0]]},
+"select:emons_sleep_timer=20": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf000004b0f3",1,0]]},
+"select:emons_sleep_timer=25": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf000005dcc6",1,0]]},
+"select:emons_sleep_timer=30": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf0000070898",1,0]]},
+"select:emons_sleep_timer=35": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b3080",1,0],[7,"518effe9",false,"1d5cdf000008346b",1,0]]}
 }},
 "emons:m2": {
 "info": {"bed_type": "emons", "controller": "EmonsController", "module": "emons", "pulse": [10, 100]},
@@ -29655,6 +29684,7 @@
 "cover:both_open": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002011",1,0],[250,"518effe9",false,"1d5c550000000e23",1,0]]},
 "cover:both_close": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000ab86",1,0],[250,"518effe9",false,"1d5c550000000e23",1,0]]},
 "cover:both_stop": {"status":"no_writes"},
+"sync_clock": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2789",1,0]]},
 "hold_back_up": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000db56",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
 "hold_back_down": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002c05",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
 "hold_legs_up": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000054dd",1,0],[1000,"518effe9",false,"1d5c550000000e23",1,0]]},
@@ -29671,7 +29701,14 @@
 "button:emons_save_zero_g": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000ff32",1,0]]},
 "button:emons_save_anti_snore": {"status":"ok","writes":[[0,"518effe9",false,"1d5c55000000af82",1,0]]},
 "button:program_memory_1": {"status":"ok","writes":[[0,"518effe9",false,"1d5c5500000042ef",1,0]]},
-"button:program_memory_2": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002a07",1,0]]}
+"button:program_memory_2": {"status":"ok","writes":[[0,"518effe9",false,"1d5c550000002a07",1,0]]},
+"select:emons_sleep_timer=off": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2f81",1,0],[7,"518effe9",false,"1d5cdf00000000a7",1,0]]},
+"select:emons_sleep_timer=10": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2f81",1,0],[7,"518effe9",false,"1d5cdf000002584d",1,0]]},
+"select:emons_sleep_timer=15": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2f81",1,0],[7,"518effe9",false,"1d5cdf0000038420",1,0]]},
+"select:emons_sleep_timer=20": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2f81",1,0],[7,"518effe9",false,"1d5cdf000004b0f3",1,0]]},
+"select:emons_sleep_timer=25": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2f81",1,0],[7,"518effe9",false,"1d5cdf000005dcc6",1,0]]},
+"select:emons_sleep_timer=30": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2f81",1,0],[7,"518effe9",false,"1d5cdf0000070898",1,0]]},
+"select:emons_sleep_timer=35": {"status":"ok","writes":[[0,"518effe9",false,"1d5ca704002b2f81",1,0],[7,"518effe9",false,"1d5cdf000008346b",1,0]]}
 }},
 "enso": {
 "info": {"bed_type": "enso", "controller": "EnsoController", "module": "keeson.enso", "pulse": [10, 100]},

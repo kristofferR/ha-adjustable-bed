@@ -6,31 +6,44 @@ import asyncio
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 from bluetooth_data_tools import parse_advertisement_data
 from homeassistant.components import bluetooth
+from homeassistant.util import dt as dt_util
 
+from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ..app_session import app_session
 from ..bluetooth_freshness import (
     MAX_ADVERTISEMENT_AGE_SECONDS,
     RSSI_INVALIDATED,
     advertisement_time_marker,
 )
-from ..card import CARD_UTILITY
+from ..card import CARD_MASSAGE, CARD_UTILITY
 from ..codec import emons as codec
 from ..command_scheduler import (
+    Delivery,
     capture_caller_cancellation,
     current_command_context,
+    delivered,
     note_frame_skipped,
 )
+from ..controller_state import StateKey, StateUpdate
 from ..errors import BedNotConnectedError, EmonsManagementBackendError, invalid
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import emons as app
-from .base import BedController
+from ..state_keys import MASSAGE_ACTIVE, MASSAGE_TIMER_MINUTES, massage_intensity
+from .base import BedController, require_controller
 from .bluez_write import native_bluez_backend, write_bluez_with_admission
-from .catalog_buttons import save_button
-from .entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
+from .catalog_buttons import Kind, catalog_button, save_button
+from .entity_specs import (
+    ControllerButtonSpec,
+    ControllerMotorHoldSpec,
+    ControllerSelectSpec,
+    ControllerSwitchSpec,
+    MotorControlSpec,
+)
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -40,6 +53,22 @@ if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
     from .builder import BuildContext
     from .lifecycle import ControllerSession
+
+
+# The sleep timer's choices in minutes, as the select's options. The app's
+# 30 and 35 buttons send each other's duration; these send what they say.
+SLEEP_TIMER: Final = StateKey[str | None]("emons_sleep_timer")
+SLEEP_TIMER_OPTIONS: Final = ("off", "10", "15", "20", "25", "30", "35")
+# Model 0's alarm: vibrate at an intensity, or vibrate and move to memory A or B.
+_ALARM_MODES: Final = {"massage": (1, 0), "memory_1": (2, 0), "memory_2": (2, 1)}
+
+
+@dataclass
+class _Vibration:
+    """The vibration page's wave and intensity, which later massage frames resend."""
+
+    wave: int = 0
+    intensity: int = 0
 
 
 class _CommandEnded(Exception):
@@ -104,8 +133,13 @@ class EmonsController(BedController):
 
     def __init__(self, coordinator: AdjustableBedCoordinator, model: str) -> None:
         super().__init__(coordinator)
+        self._model = model
         self._moves = app.movements(model)
         self._link: _Link | None = None
+        # The app keeps these while it runs; a reconnect must not reset them.
+        self._vibration = app_session(
+            coordinator.hass, str(coordinator.address), ("emons", model), _Vibration
+        )
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -167,6 +201,7 @@ class EmonsController(BedController):
         on_submit: Callable[[], None] | None = None,
         on_rejected: Callable[[], None] | None = None,
         cleanup: bool = False,
+        admission: Callable[[], None] | None = None,
     ) -> None:
         self._require_current(link)
         context = current_command_context() if not cleanup else None
@@ -179,6 +214,12 @@ class EmonsController(BedController):
             if caller_cancelling():
                 note_frame_skipped()
                 raise asyncio.CancelledError
+            if admission is not None:
+                try:
+                    admission()
+                except BaseException:
+                    note_frame_skipped()
+                    raise
             now = asyncio.get_running_loop().time()
             if (
                 cancel.is_set()
@@ -298,6 +339,191 @@ class EmonsController(BedController):
             )
         except _CommandEnded:
             return
+
+    async def _write(
+        self, frames: tuple[bytes, ...], *, admit_last: Callable[[], None] | None = None
+    ) -> None:
+        """Send an app sequence in order, as one command.
+
+        ``admit_last`` also admits the final frame, just before it is written.
+        """
+        link = self._connection()
+        try:
+            for index, frame in enumerate(frames):
+                last = index == len(frames) - 1
+                try:
+                    await self._send(
+                        link, frame, self._coordinator.cancel_command,
+                        admission=admit_last if last else None,
+                    )
+                except asyncio.CancelledError:
+                    if not last:
+                        note_frame_skipped()  # The rest of the sequence never goes out.
+                    raise
+        except _CommandEnded:
+            return
+
+    @property
+    def _vibrates(self) -> bool:
+        """Only model 0 has the vibration page and the alarm page."""
+        return self._model == "m0"
+
+    @property
+    def supports_massage(self) -> bool:
+        return self._vibrates
+
+    @property
+    def auto_enable_massage(self) -> bool:
+        return self._vibrates
+
+    async def _set_massage(self, enabled: bool) -> None:
+        if enabled:
+            # The sequence passes the lowest intensity before restoring the current one.
+            with self.sent_state(
+                MASSAGE_ACTIVE(True), MASSAGE_TIMER_MINUTES(10), self._intensity_shown()
+            ):
+                await self._write(codec.massage_on(self._vibration.wave, self._vibration.intensity))
+        else:
+            with self.sent_state(MASSAGE_ACTIVE(False), MASSAGE_TIMER_MINUTES(None)):
+                await self._write((codec.command(codec.MASSAGE_OFF),))
+
+    async def _stop_alarm(self) -> None:
+        # Its second frame is massage off.
+        with self.sent_state(MASSAGE_ACTIVE(False), MASSAGE_TIMER_MINUTES(None)):
+            await self._write(codec.stop_alarm())
+
+    async def _set_wave(self, wave: int) -> None:
+        def remember(delivery: Delivery) -> None:
+            # The wave frame goes out first.
+            if delivery is not Delivery.NONE:
+                self._vibration.wave = wave
+
+        with delivered(remember), self.sent_state(MASSAGE_ACTIVE(True)):
+            await self._write(codec.massage_wave(wave, self._vibration.intensity))
+
+    @property
+    def supports_massage_intensity_control(self) -> bool:
+        return self._vibrates
+
+    @property
+    def massage_intensity_zones(self) -> list[str]:
+        return ["all"]
+
+    @property
+    def massage_intensity_max(self) -> int:
+        return len(codec.MASSAGE_INTENSITY)
+
+    def massage_intensity_min(self, zone: str) -> int:
+        del zone
+        return 1
+
+    def _intensity_shown(self) -> StateUpdate:
+        """The intensity a restarting sequence ends on; unknown if it is cut short."""
+        return massage_intensity("all")(self._vibration.intensity + 1)
+
+    async def set_massage_intensity(self, zone: str, level: int) -> None:
+        if zone != "all" or not 1 <= level <= self.massage_intensity_max:
+            raise self.not_supported("massage intensity")
+        def remember(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                self._vibration.intensity = level - 1
+
+        with (
+            delivered(remember),
+            self.sent_state(MASSAGE_ACTIVE(True), massage_intensity("all")(level)),
+        ):
+            await self._write((codec.command(codec.MASSAGE_INTENSITY[level - 1]),))
+
+    @property
+    def supports_massage_timer(self) -> bool:
+        return self._vibrates
+
+    @property
+    def massage_timer_is_assumed(self) -> bool:
+        return True
+
+    @property
+    def massage_timer_options(self) -> list[int]:
+        return list(codec.MASSAGE_TIMER)
+
+    @property
+    def massage_timer_can_turn_off(self) -> bool:
+        # Massage off is the Massage switch.
+        return False
+
+    async def set_massage_timer(self, minutes: int) -> None:
+        if minutes not in codec.MASSAGE_TIMER:
+            raise self.not_supported("massage timer")
+        with self.sent_state(
+            MASSAGE_ACTIVE(True), MASSAGE_TIMER_MINUTES(minutes), self._intensity_shown()
+        ):
+            await self._write(codec.massage_timer(minutes, self._vibration.wave, self._vibration.intensity))
+
+    async def _set_sleep_timer(self, option: str) -> None:
+        if option not in SLEEP_TIMER_OPTIONS:
+            raise self.not_supported("sleep timer")
+        minutes = 0 if option == "off" else int(option)
+        with self.sent_state(SLEEP_TIMER(option)):
+            await self._write((codec.clock_at(dt_util.now()), codec.sleep_timer(minutes)))
+
+    @property
+    def supports_clock_sync(self) -> bool:
+        return True
+
+    async def sync_clock(self) -> None:
+        await self._write((codec.clock_at(dt_util.now()),))
+
+    @property
+    def alarm_capability(self) -> AlarmCapability | None:
+        if not self._vibrates:
+            return None
+        return AlarmCapability(
+            wake_actions=tuple(_ALARM_MODES),
+            weekdays=True,
+            massage_intensities=len(codec.MASSAGE_INTENSITY),
+            confirm_actions=frozenset({"memory_1", "memory_2"}),
+        )
+
+    def validate_alarm(self, alarm: AlarmRequest) -> None:
+        if alarm.enabled and not alarm.weekdays:
+            # The app turns an alarm without a weekday off.
+            raise invalid("emons_alarm_weekdays")
+        if alarm.wake_action != "massage" and alarm.massage_intensity != 1:
+            # Moving to a memory vibrates at the bed's own strength.
+            raise invalid("emons_alarm_intensity")
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        self.validate_alarm(alarm)
+        mode, position = _ALARM_MODES[alarm.wake_action]
+        # A STOP on another selected bed after the clock still keeps this alarm unset.
+        await self._write((
+            codec.clock_at(dt_util.now()),
+            codec.alarm(
+                alarm.enabled,
+                [day in alarm.weekdays for day in range(7)],
+                mode,
+                position,
+                alarm.massage_intensity - 1,
+                alarm.hour * 3600 + alarm.minute * 60,
+            ),
+        ), admit_last=ALARM_WRITE_ADMISSION.get())
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self._vibrates:
+            return ()
+        return (ControllerSwitchSpec(
+            "emons_massage", "emons_massage",
+            lambda ctrl, enabled: require_controller(ctrl, EmonsController)._set_massage(enabled),
+            state_key=MASSAGE_ACTIVE, assumed_state=True, card=CARD_MASSAGE,
+        ),)
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        return (ControllerSelectSpec(
+            "emons_sleep_timer", "emons_sleep_timer", SLEEP_TIMER, SLEEP_TIMER_OPTIONS,
+            lambda ctrl, option: require_controller(ctrl, EmonsController)._set_sleep_timer(option),
+        ),)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -421,7 +647,21 @@ class EmonsController(BedController):
             )
             for slot, name in enumerate(self.memory_slot_names, 1)
         )
-        return (cancel, *preset_saves, *memory_saves)
+        if not self._vibrates:
+            return (cancel, *preset_saves, *memory_saves)
+        waves = tuple(
+            catalog_button(
+                f"emons_massage_wave_{wave + 1}", f"Massage wave {wave + 1}",
+                lambda ctrl, wave=wave: require_controller(ctrl, EmonsController)._set_wave(wave), kind=Kind.MASSAGE,
+            )
+            for wave in range(len(codec.MASSAGE_WAVE))
+        )
+        stop_alarm = ControllerButtonSpec(
+            "emons_stop_alarm", "Stop alarm",
+            lambda ctrl: require_controller(ctrl, EmonsController)._stop_alarm(),
+            translation_key="emons_stop_alarm", card=CARD_UTILITY, icon="mdi:alarm-off",
+        )
+        return (cancel, *preset_saves, *memory_saves, *(w for w in waves if w), stop_alarm)
 
 
 _PRESET_FRAMES = frozenset(codec.command(code) for code in (
