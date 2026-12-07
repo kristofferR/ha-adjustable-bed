@@ -140,6 +140,22 @@ def soundwave(data: bytes) -> Light | Massage | Snore | Alarm | None:
     return None
 
 
+@dataclass(frozen=True, slots=True)
+class VoicePrompt:
+    volume: int
+    muted: bool
+
+
+def voice_prompt(data: bytes) -> VoicePrompt | None:
+    """The sonic record's prompt volume (byte 8's high nibble) and mute flag.
+
+    The app reads prompts as muted when byte 12's high nibble is zero.
+    """
+    if len(data) < 17 or data[:6] != b"\x2a\x00\x00\x06\x81\x0b":
+        return None
+    return VoicePrompt(data[8] >> 4, data[12] >> 4 == 0)
+
+
 def alarm(profile: SymphonyProfile, data: bytes, side: int) -> Alarm | None:
     page = profile.product.page
     if page == "soundwave":

@@ -8156,6 +8156,14 @@
       "symphony_massage": {
         "name": "Current massage timer"
       },
+      "symphony_voice_prompt_volume": {
+        "name": "Voice prompt volume",
+        "state_attributes": {
+          "symphony_voice_prompts_muted": {
+            "name": "Muted"
+          }
+        }
+      },
       "yamada_alarm_1": {
         "name": "Alarm 1"
       },
@@ -16917,6 +16925,15 @@
     }
   },
   "exceptions": {
+    "symphony_sound_state_unavailable": {
+      "message": "The bed did not report its current sound settings. Try again."
+    },
+    "symphony_voice_prompts_loudest": {
+      "message": "Voice prompts are already at full volume."
+    },
+    "symphony_voice_prompts_muted": {
+      "message": "Voice prompts are already muted."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },

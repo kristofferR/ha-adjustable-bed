@@ -50,6 +50,7 @@ For Symphony Sleep Sense, choose the product in the following table during setup
 | Memory | Two recalls normally, one on HILO, none on ST800 | Home Assistant saved positions after calibration |
 | Massage | By product; sonic massage with control box selectors 8 and 9, whatever the product, beside the product's own massage on/off where the product's **Legacy massage** is `normal`, `premier`, `ss400` or `kgd` | ❌ |
 | Lights | Toggle on most products; on/off, color and brightness on ES700/SS800; none on 400E/HILO | ❌ |
+| Audio | Track keys, voice prompt volume and a speaker reset with control box selectors 8 and 9 | ❌ |
 | Bed alarm | Mode, clock and date by product, per side on split beds | Home Assistant automations can schedule movement |
 | Privacy | Settings actions with control box selectors 2 and 9 | ❌ |
 | Automatic anti-snore | Head or elevation, strength and a demonstration | Anti-snore preset for use in automations |
@@ -176,6 +177,13 @@ encoder output are listed in the profile below.
 | sonic on | P2 | `AA 00 00 06 05 02 00 01` |
 | bed page massage on | P2 | `AA 00 00 02 01 01 40` |
 | bed page massage off | P2 | `AA 00 00 02 01 01 41` |
+| previous track | P2 | `AA 00 00 06 0A 02 00 05` |
+| play or pause | P2 | `AA 00 00 06 0A 02 00 07` |
+| next track | P2 | `AA 00 00 06 0A 02 00 06` |
+| reset speaker | P2 | `AA 00 00 06 09 02 00 01` |
+| mute voice prompts | P2 | `AA 00 00 06 09 02 00 02` |
+| unmute voice prompts | P2 | `AA 00 00 06 09 02 00 03` |
+| voice prompt volume 6 (0 to 15) | P2 | `AA 00 00 06 0D 02 00 06` |
 | opaque bed diagnostic query | P3 | `01 B4 01` |
 <!-- /generated -->
 
@@ -209,8 +217,8 @@ HILO's axes 3+4, are kept; separate motor commands are never combined.
 
 ### Vectors
 
-`tests/test_symphony_vectors.py` checks all 122 frozen literal constructions and
-49 final frame/parameter cases. The controller tests exercise elapsed holds,
+`tests/test_symphony_vectors.py` checks all 128 frozen literal constructions and
+53 final frame/parameter cases. The controller tests exercise elapsed holds,
 malformed responses, source projections, independent model/selector choices,
 and session cleanup. These are simulated BLE results.
 
@@ -247,6 +255,22 @@ hold save are exposed explicitly. Generic 6.5-second long-press toasts do not
 program memory. HILO's held Save modifier is represented by explicit save
 actions, and Flat never gains an invented save action.
 
+Control box selectors 8 and 9 add the app's audio controls, whatever the
+product. They start disabled; enable the ones you use.
+
+| Button | What it sends |
+|---|---|
+| **Previous track**, **Play or pause music**, **Next track** | The matching track record in the command table, once |
+| **Voice prompt volume up** | Reads the bed's sound settings, sets the prompt volume three higher (at most 15), unmutes muted prompts, then reads them again |
+| **Voice prompt volume down** | Reads the bed's sound settings, sets the prompt volume three lower, then reads them again. At 3 or less it sets 0 and mutes the prompts, as the app's mute button does |
+| **Reset speaker** | Asks first. Then sends the reset record 17 times, 250 ms apart |
+
+Up is refused at volume 15, and down once the prompts are muted at the bottom,
+where the app greys those buttons out. Pressing **Reset speaker** from an
+automation uses [Send confirmed action](../SERVICES.md#press_confirmed).
+The bed's Bluetooth speaker plays music from a phone paired with it as
+"sonic"; pairing the phone and choosing music happen on the phone.
+
 #### Timing
 
 Held motion uses elapsed monotonic deadlines, independent of write ACK time.
@@ -261,6 +285,9 @@ the other selectors keep their own year/month/weekday transforms. The
 SoundWave alarm page uses its fixed P2 calendar builder.
 
 #### Notifications
+
+The **Voice prompt volume** sensor reports the prompt volume, 0 to 15, from
+the sonic massage record, with a **Muted** attribute. It starts disabled.
 
 The **Massage timer** sensor reports the app's chosen timer in minutes, not a
 countdown: each timer step is ten minutes (the app writes step × 600 seconds),
@@ -454,9 +481,9 @@ with simulated links.
 ## Notes
 
 Wi-Fi provisioning, network administration, cloud/accounts, OTA transfers,
-phone/speaker/music controls and sleep-report analytics are outside this
-integration. Firmware reads and BED session ownership remain supported.
-No sleep/history/vitals quantity becomes a motor position.
+the phone's own Bluetooth settings and music apps, and sleep-report analytics
+are outside this integration. Firmware reads and BED session ownership remain
+supported. No sleep/history/vitals quantity becomes a motor position.
 
 Historical sleep transfers, assembly, scoring, SQL persistence and upload are
 outside this integration. Their transfer-specific batching, callback replacement

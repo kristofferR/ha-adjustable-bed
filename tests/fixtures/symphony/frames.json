@@ -539,5 +539,41 @@
     },
     "expected_bytes": "ed80030102030405060708000000000d5e",
     "kind": "new source closure case; see closure_reproduce.py"
+  },
+  {
+    "id": "V50",
+    "protocol": "P2",
+    "action": "promptVolumeAdd",
+    "inputs": {
+      "volume": 12
+    },
+    "expected_bytes": "aa 00 00 06 0d 02 00 0f"
+  },
+  {
+    "id": "V51",
+    "protocol": "P2",
+    "action": "promptVolumeAdd",
+    "inputs": {
+      "volume": 14
+    },
+    "expected_bytes": "aa 00 00 06 0d 02 00 0f"
+  },
+  {
+    "id": "V52",
+    "protocol": "P2",
+    "action": "promptVolumeReduce",
+    "inputs": {
+      "volume": 4
+    },
+    "expected_bytes": "aa 00 00 06 0d 02 00 01"
+  },
+  {
+    "id": "V53",
+    "protocol": "P2",
+    "action": "promptVolumeReduce",
+    "inputs": {
+      "volume": 2
+    },
+    "expected_bytes": "aa 00 00 06 0d 02 00 00"
   }
 ]

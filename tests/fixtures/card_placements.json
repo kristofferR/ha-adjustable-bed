@@ -8325,6 +8325,9 @@
  "sensor:symphony_protocol": {
   "card_section": "hidden"
  },
+ "sensor:symphony_voice_prompt_volume": {
+  "card_section": "hidden"
+ },
  "sensor:taly_pressure_1": {
   "card_section": "hidden"
  },

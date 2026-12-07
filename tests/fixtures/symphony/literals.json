@@ -1268,6 +1268,114 @@
     }
   },
   {
+    "id": "B-5a898c-0",
+    "protocol": "P2",
+    "action": "soundControlBack [literal branch 0]",
+    "expected": "aa0000060a020005",
+    "source": "blutter/asm/sleep_monitor/tool/command/sound_wave_command.dart@0x5a898c",
+    "builder": "okin_soundwave.record",
+    "inputs": {
+      "domain": 6,
+      "operation": 10,
+      "size": 2,
+      "query": false,
+      "fields": [
+        0,
+        5
+      ]
+    }
+  },
+  {
+    "id": "B-5a8910-0",
+    "protocol": "P2",
+    "action": "soundControlSwitch [literal branch 0]",
+    "expected": "aa0000060a020007",
+    "source": "blutter/asm/sleep_monitor/tool/command/sound_wave_command.dart@0x5a8910",
+    "builder": "okin_soundwave.record",
+    "inputs": {
+      "domain": 6,
+      "operation": 10,
+      "size": 2,
+      "query": false,
+      "fields": [
+        0,
+        7
+      ]
+    }
+  },
+  {
+    "id": "B-5a8894-0",
+    "protocol": "P2",
+    "action": "soundControlNext [literal branch 0]",
+    "expected": "aa0000060a020006",
+    "source": "blutter/asm/sleep_monitor/tool/command/sound_wave_command.dart@0x5a8894",
+    "builder": "okin_soundwave.record",
+    "inputs": {
+      "domain": 6,
+      "operation": 10,
+      "size": 2,
+      "query": false,
+      "fields": [
+        0,
+        6
+      ]
+    }
+  },
+  {
+    "id": "B-5e138c-0",
+    "protocol": "P2",
+    "action": "promptMuteOpen [literal branch 0]",
+    "expected": "aa00000609020002",
+    "source": "blutter/asm/sleep_monitor/tool/command/sound_wave_command.dart@0x5e138c",
+    "builder": "okin_soundwave.record",
+    "inputs": {
+      "domain": 6,
+      "operation": 9,
+      "size": 2,
+      "query": false,
+      "fields": [
+        0,
+        2
+      ]
+    }
+  },
+  {
+    "id": "B-5e15b0-0",
+    "protocol": "P2",
+    "action": "promptMuteClose [literal branch 0]",
+    "expected": "aa00000609020003",
+    "source": "blutter/asm/sleep_monitor/tool/command/sound_wave_command.dart@0x5e15b0",
+    "builder": "okin_soundwave.record",
+    "inputs": {
+      "domain": 6,
+      "operation": 9,
+      "size": 2,
+      "query": false,
+      "fields": [
+        0,
+        3
+      ]
+    }
+  },
+  {
+    "id": "B-66da3c-0",
+    "protocol": "P2",
+    "action": "soundResetSpeaker [literal branch 0]",
+    "expected": "aa00000609020001",
+    "source": "blutter/asm/sleep_monitor/tool/command/sound_wave_command.dart@0x66da3c",
+    "builder": "okin_soundwave.record",
+    "inputs": {
+      "domain": 6,
+      "operation": 9,
+      "size": 2,
+      "query": false,
+      "fields": [
+        0,
+        1
+      ]
+    }
+  },
+  {
     "id": "B-528804-0",
     "protocol": "P3",
     "action": "checkOpenBlemanage [literal branch 0]",

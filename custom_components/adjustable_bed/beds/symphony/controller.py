@@ -29,6 +29,7 @@ from ...const import (
     CONF_SYMPHONY_SIDE,
 )
 from ...controller_state import StateKey, sided, sided_updates
+from ...errors import BedNotConnectedError, failed, invalid
 from ...profiles import symphony as app
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -108,6 +109,7 @@ class SymphonyController(KeesonController):
         self._alarm_received = asyncio.Event()
         self._alarm_at: float | None = None
         self._sonic_state: state.Massage | None = None
+        self._prompt: state.VoicePrompt | None = None
         self._light: state.Light | None = None
         self._light_received = asyncio.Event()
         self._massage_received = asyncio.Event()
@@ -635,6 +637,25 @@ class SymphonyController(KeesonController):
                 app.encode_word("P1" if self.app.selector == 4 else "P3", app.WORDS["light"])
             )
 
+    async def _hydrate_sonic(self) -> tuple[int, state.Massage, state.VoicePrompt]:
+        """Query the sonic record and wait for this session's reply.
+
+        Sonic massage cycles and the prompt-volume buttons step from it.
+        """
+        self._massage_received.clear()
+        self._sonic_state = self._prompt = None
+        generation = self._generation
+        await self.write_command(okin_soundwave.query(6))
+        try:
+            await asyncio.wait_for(self._massage_received.wait(), 2)
+        except TimeoutError as error:
+            raise failed("symphony_sound_state_unavailable") from error
+        self._admit()
+        massage, prompt = self._sonic_state, self._prompt
+        if generation != self._generation or massage is None or prompt is None:
+            raise failed("symphony_sound_state_unavailable")
+        return generation, massage, prompt
+
     async def massage_action(self, action: str) -> None:
         self._admit()
         generation = self._generation
@@ -650,18 +671,7 @@ class SymphonyController(KeesonController):
                 operation, value = fixed[action]
                 frame = okin_soundwave.record(6, operation, (0, value))
             else:
-                self._massage_received.clear()
-                self._sonic_state = None
-                generation = self._generation
-                await self.write_command(okin_soundwave.query(6))
-                try:
-                    await asyncio.wait_for(self._massage_received.wait(), 2)
-                except TimeoutError as error:
-                    raise ValueError("No fresh sonic massage response") from error
-                self._admit()
-                current = self._sonic_state
-                if generation != self._generation or current is None:
-                    raise ValueError("The massage request belongs to an earlier session")
+                generation, current, _ = await self._hydrate_sonic()
                 if action == "timer":
                     frame = app.sonic_timer(current.timer_index)
                 elif action == "wave_next":
@@ -737,6 +747,43 @@ class SymphonyController(KeesonController):
             "wave_next",
         )
 
+    async def track_key(self, name: str) -> None:
+        """The Audio Control tab's previous, play/pause and next keys: one write each."""
+        self._admit()
+        await self.write_command(app.track_key(name))
+
+    async def step_voice_prompts(self, *, up: bool) -> None:
+        """The prompt-volume setting's up or down button, from the bed's current level."""
+        self._admit()
+        generation, _, prompt = await self._hydrate_sonic()
+        frames = app.prompt_step(prompt.volume, prompt.muted, up=up)
+        if frames is None:
+            raise invalid(
+                "symphony_voice_prompts_loudest" if up else "symphony_voice_prompts_muted"
+            )
+        for frame in frames:
+            if generation != self._generation:
+                raise BedNotConnectedError()
+            await self.write_command(frame)
+        if generation == self._generation:
+            await self.write_command(okin_soundwave.query(6))
+
+    async def reset_speaker(self) -> None:
+        """More Music's Reset Speaker, which the app sends on each periodic tick."""
+        self._admit()
+        generation, cancel = self._generation, self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        for tick in range(1, app.RESET_SPEAKER_WRITES + 1):
+            # Ticks keep the timer's period however long each write takes.
+            deadline = start + tick * app.RESET_SPEAKER_INTERVAL_S
+            await _wait_unless_cancelled(cancel, deadline - loop.time())
+            if cancel.is_set():
+                return
+            if generation != self._generation:
+                raise BedNotConnectedError()
+            await self.write_command(app.speaker("reset"))
+
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         def button(
@@ -744,6 +791,8 @@ class SymphonyController(KeesonController):
             label: str,
             fn: Callable[[SymphonyController], Awaitable[None]],
             card=CARD_UTILITY,
+            *,
+            confirm: bool = False,
         ) -> ControllerButtonSpec:
             async def press(ctrl: BedController) -> None:
                 await fn(selected(ctrl))
@@ -760,6 +809,9 @@ class SymphonyController(KeesonController):
                 }.get(card),
                 # Refreshes and the status request are maintenance actions.
                 diagnostic=key in _MAINTENANCE_BUTTONS,
+                # A button that asks first refuses ordinary presses.
+                requires_confirmation=confirm,
+                enforce_confirmation=confirm,
             )
             assert spec is not None
             return spec
@@ -824,6 +876,31 @@ class SymphonyController(KeesonController):
                     CARD_MASSAGE,
                 )
             )
+        if self.app.sonic:
+            # The Audio Control tab, More Music's speaker reset and the
+            # settings' prompt volume, which these selectors add.
+            buttons += [
+                button("previous_track", "Previous track", lambda c: c.track_key("previous")),
+                button("play_pause", "Play or pause music", lambda c: c.track_key("play_pause")),
+                button("next_track", "Next track", lambda c: c.track_key("next")),
+                button(
+                    "voice_prompt_volume_up",
+                    "Voice prompt volume up",
+                    lambda c: c.step_voice_prompts(up=True),
+                ),
+                button(
+                    "voice_prompt_volume_down",
+                    "Voice prompt volume down",
+                    lambda c: c.step_voice_prompts(up=False),
+                ),
+                # The app asks first: the reset drops the speaker's sound source.
+                button(
+                    "reset_speaker",
+                    "Reset speaker",
+                    lambda c: c.reset_speaker(),
+                    confirm=True,
+                ),
+            ]
         return tuple(buttons)
 
     @property
@@ -1017,6 +1094,16 @@ class SymphonyController(KeesonController):
                     card=CARD_MASSAGE_TIMER,
                 )
             )
+        if self.app.sonic:
+            specs.append(
+                ControllerStateSensorSpec(
+                    "symphony_voice_prompt_volume",
+                    "symphony_voice_prompt_volume",
+                    k.PROMPT_VOLUME,
+                    "mdi:account-voice",
+                    attribute_keys=(k.PROMPT_MUTED,),
+                )
+            )
         return tuple(specs)
 
     @property
@@ -1098,6 +1185,12 @@ class SymphonyController(KeesonController):
             self.forward_controller_state_updates(
                 k.SNORE(value.enabled), k.STRENGTH(value.strength), k.PRIVACY(value.privacy)
             )
+        prompt = state.voice_prompt(packet) if self.app.sonic else None
+        if prompt is not None:
+            self._prompt = prompt
+            self.forward_controller_state_updates(
+                k.PROMPT_VOLUME(prompt.volume), k.PROMPT_MUTED(prompt.muted)
+            )
         if self.app.selector == 2 and packet[:2] == b"\xa5\x0b":
             index = 19 if state.offline_voice(self._protocol, self._firmware) else 18
             if len(packet) > index:
@@ -1175,7 +1268,7 @@ class SymphonyController(KeesonController):
         self._old_massage.clear()
         self._alarm_cache, self._alarm_at = None, None
         self._alarm_received.clear()
-        self._sonic_state = self._light = None
+        self._sonic_state = self._light = self._prompt = None
         self._firmware = self._protocol = None
         self._light_received.set()
         self._massage_received.set()
@@ -1189,6 +1282,8 @@ class SymphonyController(KeesonController):
             k.COLOR_NAME,
             k.BRIGHTNESS,
             k.LIGHT_ON,
+            k.PROMPT_VOLUME,
+            k.PROMPT_MUTED,
         ):
             self.forward_controller_state_updates(key(None))
         for side in (1, 2) if self.supports_single_address_pairing else (self.app.side,):

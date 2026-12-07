@@ -316,3 +316,66 @@ async def test_sonic_selectors_keep_the_products_own_massage_switch(product, sel
     assert [call.args[0].hex() for call in ctrl.write_command.await_args_list] == [
         "aa000002010140", "aa000002010141",
     ]
+
+
+AUDIO_BUTTONS = {
+    "symphony_previous_track",
+    "symphony_play_pause",
+    "symphony_next_track",
+    "symphony_voice_prompt_volume_up",
+    "symphony_voice_prompt_volume_down",
+    "symphony_reset_speaker",
+}
+
+
+@pytest.mark.parametrize("product", app.PRODUCTS)
+@pytest.mark.parametrize("selector", (0, 2, 3, 4, 5, 6, 7, 8, 9))
+def test_audio_controls_follow_the_selectors_with_the_audio_tab(product, selector):
+    """Selectors 8 and 9 add the Audio Control tab and prompt volume, whatever the product."""
+    ctrl = bed(product, selector)
+    buttons = {spec.key: spec for spec in ctrl.controller_button_specs}
+    sensors = {spec.key for spec in ctrl.controller_state_sensor_specs}
+    sonic = selector in (8, 9)
+    assert ("symphony_voice_prompt_volume" in sensors) == sonic
+    if sonic:
+        assert buttons.keys() >= AUDIO_BUTTONS
+        # The app asks before resetting the speaker, and only there.
+        assert {key for key in AUDIO_BUTTONS if buttons[key].enforce_confirmation} == {
+            "symphony_reset_speaker"
+        }
+        assert buttons["symphony_reset_speaker"].requires_confirmation
+    else:
+        assert not AUDIO_BUTTONS & buttons.keys()
+
+
+@pytest.mark.parametrize(
+    "volume,muted,up,expected",
+    [
+        (0, True, True, ["aa0000060d020003", "aa00000609020003"]),
+        (9, False, True, ["aa0000060d02000c"]),
+        (13, False, True, ["aa0000060d02000f"]),
+        (15, False, True, None),
+        (9, False, False, ["aa0000060d020006"]),
+        (4, True, False, ["aa0000060d020001"]),
+        (3, False, False, ["aa0000060d020000", "aa00000609020002"]),
+        (3, True, False, None),
+        (0, True, False, None),
+    ],
+)
+def test_prompt_buttons_step_like_the_settings_cell(volume, muted, up, expected):
+    """Up unmutes; down at three or less is the app's mute button; greyed ends send nothing."""
+    frames = app.prompt_step(volume, muted, up=up)
+    assert (None if frames is None else [frame.hex() for frame in frames]) == expected
+
+
+def test_sonic_record_reports_prompt_volume_and_mute():
+    ctrl = bed("0", 8)
+    packet = bytearray.fromhex("2a000006810b0024360000040058025902")
+    ctrl._notify(ctrl._generation, ctrl._link, bytes(packet))
+    values = ctrl._coordinator.controller_state
+    assert (values[k.PROMPT_VOLUME], values[k.PROMPT_MUTED]) == (3, True)
+    packet[8], packet[12] = 0x96, 0x10
+    ctrl._notify(ctrl._generation, ctrl._link, bytes(packet))
+    assert (values[k.PROMPT_VOLUME], values[k.PROMPT_MUTED]) == (9, False)
+    ctrl.on_disconnect()
+    assert values[k.PROMPT_VOLUME] is None and values[k.PROMPT_MUTED] is None

@@ -701,3 +701,101 @@ async def test_light_color_select_uses_the_swatch_codes(hass, monkeypatch):
     monkeypatch.setattr(controller, "set_light", set_light)
     await color.select_fn(controller, "green")
     set_light.assert_awaited_once_with(color=5)
+
+
+def sonic_reply(prompt: int, muted: bool) -> bytes:
+    """The sonic record: prompt volume is byte 8's high nibble, a zero byte-12 nibble mutes."""
+    packet = bytearray.fromhex("2a000006810b0024360000040058025902")
+    packet[8], packet[12] = prompt << 4 | 6, 0 if muted else 0x10
+    return bytes(packet)
+
+
+async def audio_target(hass, monkeypatch, selector=9):
+    from custom_components.adjustable_bed.button import ControllerActionButton
+    from tests.test_entity_sweep import async_setup_platforms_and_sweep
+
+    coordinator, _, client, receivers, _ = await target(hass, monkeypatch, selector=selector)
+    created = await async_setup_platforms_and_sweep(hass, coordinator.entry, coordinator)
+    buttons = {e.unique_id: e for e in created if isinstance(e, ControllerActionButton)}
+    return coordinator, client, receivers, {
+        key: buttons[coordinator.entity_unique_id(f"symphony_{key}")]
+        for key in (
+            "previous_track",
+            "play_pause",
+            "next_track",
+            "voice_prompt_volume_up",
+            "voice_prompt_volume_down",
+            "reset_speaker",
+        )
+        if coordinator.entity_unique_id(f"symphony_{key}") in buttons
+    }
+
+
+async def test_audio_buttons_exist_only_with_the_audio_tab(hass, monkeypatch):
+    *_, buttons = await audio_target(hass, monkeypatch, selector=4)
+    assert buttons == {}
+
+
+async def test_audio_tab_keys_send_one_record_each(hass, monkeypatch):
+    _, client, _, buttons = await audio_target(hass, monkeypatch)
+    for key in ("previous_track", "play_pause", "next_track"):
+        await buttons[key].async_press()
+    assert packets(client) == ["aa0000060a020005", "aa0000060a020007", "aa0000060a020006"]
+
+
+async def test_voice_prompt_buttons_step_from_the_reported_level(hass, monkeypatch):
+    coordinator, client, receivers, buttons = await audio_target(hass, monkeypatch)
+    reply = {"packet": sonic_reply(9, muted=False)}
+
+    async def write(_char, frame, **kwargs):
+        if frame == bytes.fromhex("2a0000068100"):
+            receivers[-1](None, reply["packet"])
+
+    client.write_gatt_char.side_effect = write
+    up, down = buttons["voice_prompt_volume_up"], buttons["voice_prompt_volume_down"]
+    await up.async_press()
+    assert packets(client) == ["2a0000068100", "aa0000060d02000c", "2a0000068100"]
+
+    # At three or less, down is the app's mute button.
+    client.write_gatt_char.reset_mock()
+    reply["packet"] = sonic_reply(3, muted=False)
+    await down.async_press()
+    assert packets(client) == [
+        "2a0000068100", "aa0000060d020000", "aa00000609020002", "2a0000068100",
+    ]
+
+    # Muted at the bottom, down is greyed out: only the read goes out.
+    client.write_gatt_char.reset_mock()
+    reply["packet"] = sonic_reply(0, muted=True)
+    with pytest.raises(ServiceValidationError):
+        await down.async_press()
+    assert packets(client) == ["2a0000068100"]
+    assert coordinator.controller_state[k.PROMPT_VOLUME] == 0
+    assert coordinator.controller_state[k.PROMPT_MUTED] is True
+
+    # Up raises the volume and unmutes.
+    client.write_gatt_char.reset_mock()
+    await up.async_press()
+    assert packets(client) == [
+        "2a0000068100", "aa0000060d020003", "aa00000609020003", "2a0000068100",
+    ]
+
+
+async def test_reset_speaker_asks_first_then_repeats_on_the_app_timer(hass, monkeypatch):
+    _, client, _, buttons = await audio_target(hass, monkeypatch)
+    reset = buttons["reset_speaker"]
+    with pytest.raises(ServiceValidationError):
+        await reset.async_press()
+    assert packets(client) == []
+    sent_at = []
+
+    async def write(_char, frame, **kwargs):
+        sent_at.append(asyncio.get_running_loop().time())
+        await asyncio.sleep(0.03)  # A slow acknowledgement does not stretch the timer.
+
+    client.write_gatt_char.side_effect = write
+    with virtual_clock():
+        start = asyncio.get_running_loop().time()
+        await reset.async_press_confirmed(True)
+    assert packets(client) == ["aa00000609020001"] * 17
+    assert [round((at - start) * 1000) for at in sent_at] == [250 * n for n in range(1, 18)]

@@ -482,6 +482,49 @@ def sonic_strength(current: int, zone: int) -> bytes:
     return okin_soundwave.record(6, 2, (0, zone, value))
 
 
+# Selectors 8 and 9 add the Audio Control tab and the settings' prompt-volume
+# cell. Both write the sonic record's domain: track keys are operation 10 and
+# speaker commands operation 9.
+TRACK_KEYS: Final = {"previous": 5, "next": 6, "play_pause": 7}
+SPEAKER: Final = {"reset": 1, "mute_prompts": 2, "unmute_prompts": 3}
+PROMPT_VOLUME_MAX: Final = 15
+PROMPT_VOLUME_STEP: Final = 3
+# More Music's confirmed Reset Speaker writes on each tick of a 250 ms
+# periodic timer, which cancels itself after the seventeenth.
+RESET_SPEAKER_WRITES: Final = 17
+RESET_SPEAKER_INTERVAL_S: Final = 0.25
+
+
+def track_key(name: str) -> bytes:
+    return okin_soundwave.record(6, 10, (0, TRACK_KEYS[name]))
+
+
+def speaker(name: str) -> bytes:
+    return okin_soundwave.record(6, 9, (0, SPEAKER[name]))
+
+
+def prompt_volume(value: int) -> bytes:
+    return okin_soundwave.record(6, 13, (0, value))
+
+
+def prompt_step(volume: int, muted: bool, *, up: bool) -> tuple[bytes, ...] | None:
+    """One press of the prompt-volume buttons, or None where the app greys it out.
+
+    Up raises the reported volume by three, to at most 15, and unmutes muted
+    prompts. Down lowers it by three; at three or less it becomes the mute
+    button, which sets zero and mutes.
+    """
+    if up:
+        if volume >= PROMPT_VOLUME_MAX:
+            return None
+        raised = prompt_volume(min(PROMPT_VOLUME_MAX, volume + PROMPT_VOLUME_STEP))
+        return (raised, speaker("unmute_prompts")) if muted else (raised,)
+    lowered = prompt_volume(max(0, volume - PROMPT_VOLUME_STEP))
+    if volume > PROMPT_VOLUME_STEP:
+        return (lowered,)
+    return None if muted else (lowered, speaker("mute_prompts"))
+
+
 def anti_snore(
     profile: SymphonyProfile, *, enabled: bool, axis: str, strength: int, demo: bool = False
 ) -> bytes:

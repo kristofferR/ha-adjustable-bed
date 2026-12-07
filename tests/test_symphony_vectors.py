@@ -91,6 +91,10 @@ def test_frozen_parameter_boundaries(vector):
             fields.get("cached_color", fields["new"]),
             fields.get("cached_brightness", fields["new"]),
         )
+    elif action.startswith("promptVolume"):
+        frames = app.prompt_step(fields["volume"], False, up=action == "promptVolumeAdd")
+        assert frames is not None
+        actual = frames[0]
     elif action.startswith("privacy"):
         actual = (
             okin_soundwave.record(7, 2, (int(fields["enabled"]),))
