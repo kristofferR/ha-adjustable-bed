@@ -1241,12 +1241,16 @@ async def test_bluetooth_audio_state_survives_controller_replacement(hass, monke
     c, ctrl = await runtime(hass, "blue")
     session = ctrl._session
     ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
-    # The packed status report carries Bluetooth audio in byte 3 bit 2.
-    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00400"))
+    # The packed status report carries Bluetooth audio in byte 3 bit 5; bits 7
+    # and 6 (play and music follow) and bit 2 say nothing about it.
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b02000"))
     assert ctrl._selection.music_bluetooth
-    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00000"))
-    assert ctrl._selection.music_bluetooth is False
     ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00400"))
+    assert ctrl._selection.music_bluetooth is False
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b02000"))
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b0c400"))
+    assert ctrl._selection.music_bluetooth is False
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b02000"))
     ctrl.on_disconnect()
     c._controller = None
     replacement = await create_controller(c, "dreamsense", "blue", c._client)
