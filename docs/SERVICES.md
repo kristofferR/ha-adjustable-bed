@@ -3148,7 +3148,8 @@ alarms use the weekday.
 MotionFlex or FlexiRest track with the **Music track** select and set the volume
 on the **Speaker** media player, which shows the volume the bed reports. The
 `query` operation has no replacement because the Speaker asks the bed for its
-volume itself, and `preview` (the alarm sound preview) has none. See
+volume itself after connecting and after every change (with the **Release**
+Bluetooth connection, only after a change), and `preview` (the alarm sound preview) has none. See
 [MotionFlex audio](beds/ff_frame.md#audio).
 
 ## Somos

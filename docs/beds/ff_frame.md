@@ -567,7 +567,8 @@ observed Bluetooth name. Detection is limited to names beginning with the values
   **Speaker** media player that sets the volume (levels 1-5) and shows the
   level the bed reports ([Audio](#audio)). The bed reports its volume only when
   asked, so the volume query follows the startup queries and every volume
-  change.
+  change. With the **Release** Bluetooth connection the link can close before
+  the startup query, so the volume stays unknown until the first change.
 
 #### Timing
 
@@ -1532,7 +1533,9 @@ music panel, **Music**, **Music off**, **Music track** (tracks 1-5) and the
 alarm status reply's audio byte), and the choice is remembered for the bed. The
 track shows what was last sent. The Speaker sets volume 1-5 and shows the level
 the bed reports: the volume query is sent after startup and after every volume
-change, since the bed answers only when asked. Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning,
+change, since the bed answers only when asked. With the **Release** Bluetooth
+connection the link closes before the startup query, so the volume stays
+unknown until the first change. Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning,
 bed network/cloud/account services and firmware updates are outside this
 profile.
 
