@@ -3,7 +3,6 @@
 import asyncio
 import logging
 from collections.abc import Coroutine, Mapping
-from dataclasses import replace
 from datetime import datetime
 from typing import Any
 
@@ -13,6 +12,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...codec import keeson as codec
 from ...command_scheduler import Delivery, delivered
+from ...errors import invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import tempur_china as app
 from ...profiles.keeson_qualified import TEMPUR_CHINA_RECEIVER
@@ -83,11 +83,15 @@ class TempurChinaController(QualifiedKeesonController):
             None if slot is None or (slot[1] is not None and slot[1].timestamp() <= now.timestamp()) else slot
             for slot in self._alarms
         ]
-        # The record has no date: the bed goes off at the next occurrence after it arrives.
+        # The record has no date, so a one-time alarm whose time passed while the
+        # command waited would go off a day late. Refuse it instead.
+        once = None if alarm.weekdays or not alarm.enabled else alarm.occurrence()
+        if once is not None and once.timestamp() <= now.timestamp():
+            raise invalid("alarm_time_passed", device_name=self._coordinator.name)
         alarms[alarm.slot - 1] = (
             (
                 app.Alarm(alarm.hour, alarm.minute, alarm.weekdays, alarm.wake_action, alarm.massage),
-                None if alarm.weekdays else replace(alarm, reference_time=now).occurrence(),
+                once,
             )
             if alarm.enabled else None
         )

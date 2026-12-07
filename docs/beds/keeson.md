@@ -9022,7 +9022,8 @@ raises the bed to Zero gravity or TV. `massage` adds foot vibration. Choose
 `weekdays` to repeat the alarm, or leave them empty for once. The app sends
 all three alarms as one table and the receiver reports none back, so Home
 Assistant keeps its own three alarms and sends them all with each change.
-A one-time alarm that has gone off is left out of the next change. The first
+A one-time alarm that has gone off is left out of the next change, and one whose
+time passes before the bed is reached is refused. The first
 alarm set from Home Assistant replaces the alarms set in the app.
 
 #### Evidence

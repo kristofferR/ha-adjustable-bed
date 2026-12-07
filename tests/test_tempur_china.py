@@ -39,6 +39,7 @@ from custom_components.adjustable_bed.profiles import tempur_china as app
 from custom_components.adjustable_bed.profiles.keeson_qualified import TEMPUR_CHINA_RECEIVER
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.services import async_register_services
+from tests.error_helpers import raises_key
 from tests.form_helpers import finish_new_bed, past_fitting_apps
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _advance_progress, _fresh_gate
@@ -666,14 +667,19 @@ async def test_alarm_table_keeps_only_alarms_the_bed_received(runtime, hass, fre
     )
     freezer.move_to(datetime(2026, 11, 1, 9, 15, tzinfo=dt_util.UTC))
     assert await set_alarm(enabled=False, slot=3) == codec.alarm_table(3, bytes.fromhex("00 00 00 00 07 1e a0 10"))
-    # A 06:00 request that reaches the bed at 06:01 goes off tomorrow, and is kept until then.
+    # A one-time 06:00 request that only reaches the bed at 06:01 would go off a
+    # day late, so it is refused and the table is unchanged.
     zone = dt_util.get_default_time_zone()
     freezer.move_to(datetime(2026, 12, 8, 6, 1, tzinfo=zone))
-    await target.async_execute_controller_command(lambda controller: controller.configure_alarm(AlarmRequest(
-        enabled=True, hour=6, minute=0, wake_action="zero_g",
-        reference_time=datetime(2026, 12, 8, 5, 59, tzinfo=zone),
-    )))
-    assert target.controller.persisted_app_state["alarms"][0][5] == datetime(2026, 12, 9, 6, 0, tzinfo=zone).isoformat()
+    saved = target.controller.persisted_app_state
+    bus.call.reset_mock()
+    with raises_key("alarm_time_passed"):
+        await target.async_execute_controller_command(lambda controller: controller.configure_alarm(AlarmRequest(
+            enabled=True, hour=6, minute=0, wake_action="zero_g",
+            reference_time=datetime(2026, 12, 8, 5, 59, tzinfo=zone),
+        )))
+    bus.call.assert_not_awaited()
+    assert target.controller.persisted_app_state == saved
 
 
 async def test_alarm_table_survives_a_restart_through_app_state(runtime):
