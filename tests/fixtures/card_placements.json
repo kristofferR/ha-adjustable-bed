@@ -7974,6 +7974,18 @@
  "sensor:shuda_alarm_2": {
   "card_section": "utility"
  },
+ "sensor:shus_left_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:shus_left_current_waist_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:shus_right_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:shus_right_current_waist_firmness": {
+  "card_section": "hidden"
+ },
  "sensor:silksnow": {
   "card_section": "hidden"
  },

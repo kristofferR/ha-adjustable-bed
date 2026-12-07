@@ -6799,6 +6799,18 @@
       }
     },
     "sensor": {
+      "shus_left_current_firmness": {
+        "name": "Left current firmness"
+      },
+      "shus_right_current_firmness": {
+        "name": "Right current firmness"
+      },
+      "shus_left_current_waist_firmness": {
+        "name": "Left current waist firmness"
+      },
+      "shus_right_current_waist_firmness": {
+        "name": "Right current waist firmness"
+      },
       "harlequin_alarm_time": {
         "name": "Bed alarm time"
       },

@@ -94,6 +94,17 @@ class Firmness:
 class Body:
     heat: int
     firmness: Firmness
+    # The left sleeper's heart and breathing rates.
+    heart: int = 0
+    breath: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class Vitals:
+    """The right sleeper's heart and breathing rates."""
+
+    heart: int
+    breath: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,9 +134,9 @@ class Status:
     value: int
 
 
-type Notification = Body | Waist | Settings | Status
+type Notification = Body | Vitals | Waist | Settings | Status
 
-_STATE_MIN_LENGTH: Final = {1: 18, 5: 18, 6: 11}
+_STATE_MIN_LENGTH: Final = {1: 18, 3: 19, 5: 18, 6: 11}
 
 
 def _signed(value: int) -> int:
@@ -147,7 +158,9 @@ def _decode(frame: bytearray) -> Notification | None:
     if opcode != 0x31 or len(frame) < _STATE_MIN_LENGTH.get(subtype, 256):
         return None
     if subtype == 1:
-        return Body(frame[4], _firmness(frame, 5))
+        return Body(frame[4], _firmness(frame, 5), frame[12], frame[13])
+    if subtype == 3:
+        return Vitals(frame[9], frame[10])
     if subtype == 6:
         return Waist(_firmness(frame, 4))
     return Settings(

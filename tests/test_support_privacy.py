@@ -401,3 +401,16 @@ async def test_raw_address_capture_redacts_mline_physiological_frames_and_contin
         non_private_json,
     ]
     assert list(runner._notification_payloads[mline_codec.FFE_NOTIFY]) == [bytes(len(history))]
+
+
+async def test_capture_hides_shus_reports_with_sleepers_rates(hass: HomeAssistant) -> None:
+    """SHUS state reports carry both sleepers' heart and breathing rates."""
+    from custom_components.adjustable_bed.codec import shus
+
+    runner = BLEDiagnosticRunner(hass, TARGET, capture_duration=0)
+    # A report split across two notifications: the rates sit in the second.
+    await runner._handle_notification(shus.NOTIFY_UUID, bytes.fromhex("bb 12 31 01 03 14 1e 19"))
+    await runner._handle_notification(shus.NOTIFY_UUID, bytes.fromhex("23 13 1d 00 3e 0e 00 00 00 ff"))
+
+    assert [captured.data_hex for captured in runner._notifications] == ["**REDACTED**"] * 2
+    assert list(runner._notification_payloads[shus.NOTIFY_UUID]) == [bytes(8), bytes(10)]

@@ -35,10 +35,12 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerStateSensorSpec,
     ControllerSwitchSpec,
     MotorControlSpec,
     PositionNumberSpec,
     build_position_number_spec,
+    sleep_rate_sensor_spec,
 )
 from ..gatt_write import GattWriteDeadlineExpired
 
@@ -62,6 +64,28 @@ WAIST: Final = (
     StateKey[int | None]("shus_left_waist_firmness"),
     StateKey[int | None]("shus_right_waist_firmness"),
 )
+# What the app's firmness pages show the bed reporting now, left then right.
+CURRENT_BODY: Final = (
+    StateKey[int | None]("shus_left_current_firmness"),
+    StateKey[int | None]("shus_right_current_firmness"),
+)
+CURRENT_WAIST: Final = (
+    StateKey[int | None]("shus_left_current_waist_firmness"),
+    StateKey[int | None]("shus_right_current_waist_firmness"),
+)
+# The app's data page shows each sleeper's rates from the bed's own reports.
+HEART: Final = (StateKey[int | None]("shus_left_heart_rate"), StateKey[int | None]("shus_right_heart_rate"))
+BREATH: Final = (
+    StateKey[int | None]("shus_left_breathing_rate"),
+    StateKey[int | None]("shus_right_breathing_rate"),
+)
+# The app scales a reported waist value by this for display.
+WAIST_DISPLAY_SCALE: Final = 0.625
+
+
+def _rate(value: int) -> int | None:
+    """Zero means nobody to measure."""
+    return value or None
 
 
 @dataclass(frozen=True, slots=True)
@@ -413,6 +437,10 @@ class ShusController(BedController):
         link, self._link = self._link, None
         if link is None:
             return
+        # Live readings mean nothing once the link that reported them is gone.
+        self.forward_controller_state_updates(
+            *(key(None) for key in (*CURRENT_BODY, *CURRENT_WAIST, *HEART, *BREATH))
+        )
         link.cancel.set()
         link.changed.set()
         if link.gauge_cancel is not None:
@@ -451,13 +479,25 @@ class ShusController(BedController):
             if isinstance(event, codec.Body):
                 link.body = _Sample(event)
                 self._accept_firmness(link, 0, event.firmness)
-                updates = [HEAT(event.heat if event.heat in app.HEAT_LEVELS else None)]
+                updates = [
+                    HEAT(event.heat if event.heat in app.HEAT_LEVELS else None),
+                    HEART[0](_rate(event.heart)),
+                    BREATH[0](_rate(event.breath)),
+                ]
                 if self.layout is not app.Layout.HEAT:
                     updates.extend(
                         key(level if level in app.BODY_LEVELS else None)
                         for key, level in zip(BODY, event.firmness.setpoints, strict=True)
                     )
+                    updates.extend(
+                        key(value & 255)
+                        for key, value in zip(CURRENT_BODY, event.firmness.current, strict=True)
+                    )
                 self.forward_controller_state_updates(*updates)
+            elif isinstance(event, codec.Vitals):
+                self.forward_controller_state_updates(
+                    HEART[1](_rate(event.heart)), BREATH[1](_rate(event.breath))
+                )
             elif isinstance(event, codec.Waist):
                 link.waist = _Sample(event)
                 self._accept_firmness(link, 2, event.firmness)
@@ -466,7 +506,11 @@ class ShusController(BedController):
                         *(
                             key(level if level in app.WAIST_LEVELS else None)
                             for key, level in zip(WAIST, event.firmness.setpoints, strict=True)
-                        )
+                        ),
+                        *(
+                            key(int(WAIST_DISPLAY_SCALE * (value & 255)))
+                            for key, value in zip(CURRENT_WAIST, event.firmness.current, strict=True)
+                        ),
                     )
             elif isinstance(event, codec.Settings):
                 link.settings = _Sample(event)
@@ -1099,6 +1143,27 @@ class ShusController(BedController):
                     )
                     stage += 1
         raise invalid("shus_gauge_incomplete")
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        rates = tuple(
+            sleep_rate_sensor_spec(kind, str(key), key, side)
+            for kind, keys in (("heart_rate", HEART), ("breathing_rate", BREATH))
+            for key, side in zip(keys, ("left", "right"), strict=True)
+        )
+        if self.layout is app.Layout.HEAT:
+            return rates
+        current = CURRENT_BODY + (CURRENT_WAIST if self.layout is app.Layout.TWO else ())
+        return (
+            *rates,
+            *(
+                ControllerStateSensorSpec(
+                    str(key), str(key), key, "mdi:gauge",
+                    entity_registry_enabled_default=True, entity_category=None,
+                )
+                for key in current
+            ),
+        )
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:

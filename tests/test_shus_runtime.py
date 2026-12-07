@@ -940,3 +940,83 @@ async def test_global_stop_refuses_shus_without_connecting(hass):
     with pytest.raises(ServiceValidationError, match="selected SHUS lift layout"):
         await bed.async_stop_command()
     bed.async_ensure_connected.assert_not_awaited()
+
+
+@pytest.mark.parametrize("layout", list(app.Layout))
+async def test_sensors_show_the_reports_on_every_layout(
+    hass,
+    monkeypatch,
+    layout,
+    mock_coordinator_connected,
+    mock_async_ble_device_from_address,
+    mock_bleak_client,
+    enable_custom_integrations,
+):
+    from homeassistant.helpers import entity_registry as er
+
+    monkeypatch.setattr(app, "CLOCK_DELAY", 100)
+    monkeypatch.setattr(app, "HEARTBEAT_START", 100)
+    writer, notifier = MagicMock(), MagicMock()
+    writer.uuid, writer.handle, writer.properties = (
+        codec.WRITE_UUID, 12, ["write", "write-without-response"]
+    )
+    notifier.uuid, notifier.handle, notifier.properties = codec.NOTIFY_UUID, 31, ["notify"]
+    services = [
+        SimpleNamespace(uuid=f"0000ff{index}0-0000-1000-8000-00805f9b34fb", characteristics=[item])
+        for index, item in enumerate((writer, notifier))
+    ]
+    mock_bleak_client.services.__iter__ = lambda _: iter(services)
+    mock_bleak_client.services.__len__ = lambda _: len(services)
+    mock_bleak_client.write_gatt_char.side_effect = None
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        version=5,
+        minor_version=3,
+        data={
+            CONF_ADDRESS: _ADDR,
+            "name": "SHUS",
+            CONF_BED_TYPE: BED_TYPE_SHUS,
+            CONF_PRODUCT_TYPE: layout,
+            CONF_SHUS_LIFT_LAYOUT: app.LiftLayout.NONE,
+        },
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    await coordinator.async_ensure_connected()
+    report = mock_bleak_client.start_notify.await_args.args[1]
+    registry = er.async_get(hass)
+
+    def value(key):
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{_ADDR}_{key}")
+        assert entity_id is not None, key
+        return hass.states.get(entity_id).state
+
+    sectional = layout is not app.Layout.HEAT
+    # The app's 31/01 vector with left rates 62 and 14, and a right 31/03 report.
+    report(notifier, bytearray.fromhex("bb 12 31 01 03 14 1e 19 23 13 1d 00 3e 0e 00 00 00 ff"))
+    report(notifier, bytearray.fromhex("bb 13 31 03 00 00 00 00 00 48 10 00 00 00 00 00 00 00 ff"))
+    report(notifier, bytearray(_waist()))
+    await hass.async_block_till_done()
+    assert [value(key) for key in (*runtime.HEART, *runtime.BREATH)] == ["62", "72", "14", "16"]
+    for key in runtime.CURRENT_BODY:
+        assert (registry.async_get_entity_id("sensor", DOMAIN, f"{_ADDR}_{key}") is not None) == sectional
+    if sectional:
+        assert [value(key) for key in runtime.CURRENT_BODY] == ["19", "29"]
+    for key in runtime.CURRENT_WAIST:
+        found = registry.async_get_entity_id("sensor", DOMAIN, f"{_ADDR}_{key}")
+        assert (found is not None) == (layout is app.Layout.TWO)
+        if found is not None:
+            assert hass.states.get(found).state == "13"
+    # A zero rate is no reading, and a disconnect clears the readings.
+    report(notifier, bytearray.fromhex("bb 12 31 01 03 14 1e 19 23 13 1d 00 00 00 00 00 00 ff"))
+    await hass.async_block_till_done()
+    assert value(runtime.HEART[0]) == "unknown"
+    coordinator.controller.on_disconnect()
+    await hass.async_block_till_done()
+    assert value(runtime.BREATH[1]) == "unknown"
+    if sectional:
+        assert value(runtime.CURRENT_BODY[0]) == "unknown"
+    await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
