@@ -21,7 +21,9 @@ from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.ai_bed import (
+    AUDIO_COMMANDS,
     PROFILES,
+    SLEEP_AID_RESET_VOLUME,
     V2_DEDICATED_MODELS,
     V2_SELECTORS,
     V2_SHARED_MODELS,
@@ -39,6 +41,7 @@ from ..entity_specs import (
     ControllerHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerStateSensorSpec,
     ControllerSwitchSpec,
 )
 from ..lifecycle import ControllerSession
@@ -65,6 +68,16 @@ MASSAGE_MODE = StateKey[str | None]("ai_bed_massage_mode")
 MASSAGE_HEAD = StateKey[bool | None]("ai_bed_massage_head")
 MASSAGE_FOOT = StateKey[bool | None]("ai_bed_massage_foot")
 MASSAGE_BOTH = StateKey[bool | None]("ai_bed_massage_both")
+MUSIC_PLAYING = StateKey[bool | None]("ai_bed_music_playing")
+MUSIC_TRACK = StateKey[str | None]("ai_bed_music_track")
+MUSIC_REPEAT = StateKey[str | None]("ai_bed_music_repeat")
+MUSIC_VOLUME = StateKey[int | None]("ai_bed_music_volume")
+MUSIC_AUTO_STOP = StateKey[bool | None]("ai_bed_music_auto_stop")
+VOICE_VOLUME = StateKey[int | None]("ai_bed_voice_volume")
+BONE_LEFT = StateKey[bool | None]("ai_bed_bone_conduction_left")
+BONE_RIGHT = StateKey[bool | None]("ai_bed_bone_conduction_right")
+BONE_SIDES = {"left": BONE_LEFT, "right": BONE_RIGHT}
+MUSIC_REPEATS = {"one": "music_repeat_one", "all": "music_repeat_all"}
 
 
 def _massage_switch_states(
@@ -92,6 +105,11 @@ class Link:
     schedules: dict[str, int] | None = None
     clock_done: asyncio.Event = field(default_factory=asyncio.Event)
     qc: Runner | None = None
+    caps: int | None = None
+    caps_reply: asyncio.Event = field(default_factory=asyncio.Event)
+    # Plugged, then the raw left and right values the app sends back unchanged.
+    bone: tuple[bool, int, int] | None = None
+    bone_reply: asyncio.Event = field(default_factory=asyncio.Event)
 
 
 async def pause(seconds: float, *events: asyncio.Event) -> bool:
@@ -119,6 +137,38 @@ async def set_massage(controller: BedController, on: bool, *, zone: str) -> None
     await require_controller(controller, AiBedController).set_massage(zone, on)
 
 
+async def press_audio(controller: BedController, *, key: str) -> None:
+    await require_controller(controller, AiBedController).audio(key)
+
+
+async def set_music(controller: BedController, on: bool, *, playing: bool) -> None:
+    bed = require_controller(controller, AiBedController)
+    if playing:
+        await bed.audio("music_play" if on else "music_stop", MUSIC_PLAYING(on))
+    else:
+        await bed.audio(f"music_auto_stop_{'on' if on else 'off'}", MUSIC_AUTO_STOP(on))
+
+
+async def select_music_repeat(controller: BedController, option: str) -> None:
+    if option not in MUSIC_REPEATS:
+        raise ValueError("Select a supported repeat mode")
+    await require_controller(controller, AiBedController).audio(
+        MUSIC_REPEATS[option], MUSIC_REPEAT(option)
+    )
+
+
+async def select_music_track(controller: BedController, option: str) -> None:
+    await require_controller(controller, AiBedController).play_track(int(option))
+
+
+async def set_music_volume(controller: BedController, value: float) -> None:
+    await require_controller(controller, AiBedController).set_music_volume(int(value))
+
+
+async def set_bone_conduction(controller: BedController, on: bool, *, side: str) -> None:
+    await require_controller(controller, AiBedController).set_bone_conduction(side, on)
+
+
 async def select_massage_mode(controller: BedController, option: str) -> None:
     bed = require_controller(controller, AiBedController)
     link = bed._live()
@@ -142,6 +192,8 @@ class AiBedController(BedController):
         self._alarm_check: tuple[Link, int, AlarmRequest] | None = None
         self._active_motion: Link | None = None
         self._pump_cache: dict[str, int] = {}
+        # The bed's track count picks the app's list; it outlives the link.
+        self._music_total: int | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -198,26 +250,34 @@ class AiBedController(BedController):
                     continue
                 if key.startswith("qc_") and not (esp_name(self.name) and "M3" in self.name):
                     continue
-                specs.append(
-                    ControllerButtonSpec(
-                        f"ai_bed_{key}",
-                        label,
-                        partial(press, action=key),
-                        translation_key=f"ai_bed_{key}",
-                        diagnostic=key.startswith("qc_") or key in DIAGNOSTICS,
-                        requires_confirmation=key in ("calibrate", "sleep_aid_reset"),
-                        enforce_confirmation=key in ("calibrate", "sleep_aid_reset"),
-                        entity_registry_enabled_default=key not in ("calibrate", "sleep_aid_reset"),
-                        card=CARD_UTILITY,
-                    )
-                )
+                specs.append(_fixed_button(key))
+        elif self._has_sleep_aid:
+            specs.append(_fixed_button("sleep_aid_reset"))
+        audio = (*(MUSIC_BUTTONS if self.profile.music_page else ()),
+                 *(VOICE_BUTTONS if self._has_settings else ()))
+        specs.extend(
+            ControllerButtonSpec(
+                f"ai_bed_{key}",
+                key.replace("_", " ").capitalize(),
+                partial(press_audio, key=key),
+                translation_key=f"ai_bed_{key}",
+                card=CARD_UTILITY,
+            )
+            for key in audio
+        )
         return tuple(specs)
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        music = (
+            ControllerNumberSpec(
+                "ai_bed_music_volume", "ai_bed_music_volume", MUSIC_VOLUME, 0, 31, 1,
+                set_music_volume, assumed_state=True,
+            ),
+        ) if self.profile.music_page else ()
         if self.profile.key != "305":
-            return ()
-        return tuple(
+            return music
+        return music + tuple(
             ControllerNumberSpec(
                 f"ai_bed_{key}",
                 f"ai_bed_{key}",
@@ -260,9 +320,7 @@ class AiBedController(BedController):
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
-        if not self.supports_massage:
-            return ()
-        return tuple(
+        specs = [
             ControllerSwitchSpec(
                 f"ai_bed_massage_{zone}",
                 f"ai_bed_massage_{zone}",
@@ -276,8 +334,30 @@ class AiBedController(BedController):
                 ("foot", MASSAGE_FOOT),
                 ("both", MASSAGE_BOTH),
             )
-            if zone != "both" or self.profile.key == "305"
-        )
+            if self.supports_massage and (zone != "both" or self.profile.key == "305")
+        ]
+        if self.profile.music_page:
+            specs.append(ControllerSwitchSpec(
+                "ai_bed_music", "ai_bed_music", partial(set_music, playing=True),
+                state_key=MUSIC_PLAYING, assumed_state=True,
+            ))
+            # Only names without M1-M3 show the music screen's stop switch.
+            if not self._m_name:
+                specs.append(ControllerSwitchSpec(
+                    "ai_bed_music_auto_stop", "ai_bed_music_auto_stop",
+                    partial(set_music, playing=False), state_key=MUSIC_AUTO_STOP,
+                    assumed_state=True,
+                ))
+        # ESP32 receivers answer the bone conduction query that Settings sends.
+        if self._has_settings and esp_name(self.name):
+            specs.extend(
+                ControllerSwitchSpec(
+                    f"ai_bed_bone_conduction_{side}", f"ai_bed_bone_conduction_{side}",
+                    partial(set_bone_conduction, side=side), state_key=key,
+                )
+                for side, key in BONE_SIDES.items()
+            )
+        return tuple(specs)
 
     async def set_massage(self, zone: str, on: bool) -> None:
         if zone not in ("head", "foot", "both"):
@@ -294,9 +374,7 @@ class AiBedController(BedController):
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if not self.supports_massage:
-            return ()
-        return (
+        specs = [
             ControllerSelectSpec(
                 "ai_bed_massage_mode",
                 "ai_bed_massage_mode",
@@ -305,7 +383,115 @@ class AiBedController(BedController):
                 select_massage_mode,
                 card=CARD_MASSAGE,
             ),
+        ] if self.supports_massage else []
+        if self.profile.music_page:
+            specs += [
+                ControllerSelectSpec(
+                    "ai_bed_music_track", "ai_bed_music_track", MUSIC_TRACK,
+                    tuple(str(track) for track in range(1, self.music_track_count + 1)),
+                    select_music_track,
+                ),
+                ControllerSelectSpec(
+                    "ai_bed_music_repeat", "ai_bed_music_repeat", MUSIC_REPEAT,
+                    tuple(MUSIC_REPEATS), select_music_repeat,
+                ),
+            ]
+        return tuple(specs)
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if not self._has_settings:
+            return ()
+        return (
+            ControllerStateSensorSpec(
+                "ai_bed_voice_volume", "ai_bed_voice_volume", VOICE_VOLUME,
+                "mdi:account-voice", entity_registry_enabled_default=True,
+                entity_category=None,
+            ),
         )
+
+    @property
+    def music_track_count(self) -> int:
+        """The music screen lists 10 or 12 tracks as reported, otherwise six."""
+        return self._music_total if self._music_total in (10, 12) else 6
+
+    @property
+    def _m_name(self) -> bool:
+        return any(value in self.name for value in ("M1", "M2", "M3"))
+
+    @property
+    def _name_309(self) -> bool:
+        return any(value in self.name for value in ("MpeV3B-9", "MpeV3L-9"))
+
+    @property
+    def _has_settings(self) -> bool:
+        """Settings is a 305-screen tab; the shared V2 page has it for M1-M3 names."""
+        page = self.profile.music_page
+        return page == "305" or page == "shared_v2" and self._m_name
+
+    @property
+    def _has_sleep_aid(self) -> bool:
+        # Settings lists Sleep Aid for 309 and M1-M3 names. The AI Bed 305
+        # route accepted it for every name before that gate was traced.
+        return self.profile.key == "305" or self._has_settings and (
+            self._name_309 or self._m_name
+        )
+
+    async def audio(self, key: str, *states: StateUpdate) -> None:
+        if not (self._has_settings if key.startswith("voice_") else self.profile.music_page):
+            raise ValueError("This control is not supported by the selected AI Bed route")
+        if key in ("music_previous", "music_next"):
+            states = (*states, MUSIC_TRACK(None))  # the bed picks the track
+        await self._audio_frame(codec.frame(*AUDIO_COMMANDS[key]), *states)
+
+    async def play_track(self, track: int) -> None:
+        if not self.profile.music_page or not 1 <= track <= self.music_track_count:
+            raise ValueError("Select a track from this bed's list")
+        await self._audio_frame(codec.music_track(track), MUSIC_TRACK(str(track)))
+
+    async def set_music_volume(self, volume: int) -> None:
+        if not self.profile.music_page:
+            raise ValueError("This control is not supported by the selected AI Bed route")
+        await self._audio_frame(codec.music_volume(volume), MUSIC_VOLUME(volume))
+
+    async def _ask(self, link: Link, query: bytes, reply: asyncio.Event) -> bool:
+        """Query and wait up to 2 s for the reply; False once the command ends."""
+        cancel = self._coordinator.cancel_command
+        reply.clear()
+        if not await self._send(link, query, cancel, reliable=True):
+            return False
+        await pause(2, link.dead, cancel, reply)
+        return self._current(link) and not cancel.is_set()
+
+    async def _audio_frame(self, packet: bytes, *states: StateUpdate) -> None:
+        link = self._live()
+        with self.sent_state(*states, is_current=lambda: self._current(link)):
+            await self._send(link, packet, self._coordinator.cancel_command)
+
+    async def set_bone_conduction(self, side: str, on: bool) -> None:
+        if side not in BONE_SIDES or not self._has_settings or not esp_name(self.name):
+            raise ValueError("Bone conduction is unavailable for this AI Bed route")
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        # Settings shows the switches only once this link reports a plugged
+        # speaker and capability bit 2.
+        if link.bone is None and not await self._ask(link, codec.BONE_CONDUCTION_QUERY, link.bone_reply):
+            return
+        if link.bone is not None and link.bone[0] and link.caps is None:
+            if not await self._ask(link, codec.frame(0xA3), link.caps_reply):
+                return
+        if link.bone is None or not link.bone[0] or link.caps is None or not link.caps & 4:
+            raise invalid("ai_bed_bone_conduction")
+        _, left, right = link.bone
+        if side == "left":
+            left = int(on)
+        else:
+            right = int(on)
+        with self.sent_state(
+            BONE_LEFT(left == 1), BONE_RIGHT(right == 1), is_current=lambda: self._current(link)
+        ):
+            if await self._send(link, codec.bone_conduction(left, right), cancel):
+                link.bone = (True, left, right)
 
     @property
     def supports_massage(self) -> bool:
@@ -493,6 +679,16 @@ class AiBedController(BedController):
             self._spawn(self._initial_clock(link))
         elif self.profile.key in V2_DEDICATED_MODELS:
             self._spawn(self._sync_clock(self._live()))
+        if self.profile.music_page and self._name_309 and self._music_total is None:
+            # Opening music on a 309 queries package 4, whose track count
+            # picks the app's track list.
+            self._spawn(self._query_music(self._live()))
+
+    async def _query_music(self, link: Link) -> None:
+        try:
+            await self._send(link, codec.query((4,)), reliable=True)
+        except BleakError, TimeoutError:
+            return
 
     async def _initial_clock(self, link: Link) -> None:
         try:
@@ -589,6 +785,8 @@ class AiBedController(BedController):
 
     def _receive(self, link: Link, data: bytes) -> None:
         self.forward_raw_notification(self.profile.notify, data)
+        if self.profile.music_page:
+            self._receive_audio(link, data)
         if self.profile.key not in ("305", "hj001") and self.profile.key not in V2_SELECTORS:
             return
         import json
@@ -624,8 +822,8 @@ class AiBedController(BedController):
         elif codec.valid(data, 0xA2, 14) and data[1] == 14:
             link.strengths = {i: (data[7 + i], data[10 + i]) for i in range(3)}
             link.strength_reply.set()
-        elif codec.valid(data, 0xA4, 6) and data[3] == 3 and len(data) >= data[4] + 6:
-            self.forward_controller_state_updates(CAPS(data[5] if data[4] else 0))
+        elif (caps := codec.capability_byte(data)) is not None:
+            self.forward_controller_state_updates(CAPS(caps))
         elif codec.valid(data, 0xA6, 8):
             self.forward_controller_state_updates(FIRMWARE(f"{data[4]}.{data[5]}.{data[6]}"))
         elif codec.valid(data, 0x55, 4):
@@ -653,6 +851,31 @@ class AiBedController(BedController):
             if self.profile.key not in V2_SELECTORS and data[3] == 1 and not link.pairing_sent:
                 link.pairing_sent = True
                 self._spawn(self._after_auth(link))
+
+    def _receive_audio(self, link: Link, data: bytes) -> None:
+        if (music := codec.music_state(data)) is not None:
+            self._music_total = music.total
+            track = music.track if 1 <= music.track <= self.music_track_count else None
+            self.forward_controller_state_updates(
+                MUSIC_PLAYING(music.playing),
+                MUSIC_REPEAT("one" if music.repeat_one else "all"),
+                MUSIC_TRACK(None if track is None else str(track)),
+                MUSIC_VOLUME(music.volume),
+                MUSIC_AUTO_STOP(music.auto_stop),
+            )
+        elif (volume := codec.voice_volume(data)) is not None:
+            self.forward_controller_state_updates(VOICE_VOLUME(volume))
+        elif (caps := codec.capability_byte(data)) is not None:
+            link.caps = caps
+            link.caps_reply.set()
+        elif (bone := codec.bone_conduction_state(data)) is not None:
+            link.bone = bone
+            link.bone_reply.set()
+            plugged, left, right = bone
+            self.forward_controller_state_updates(
+                BONE_LEFT(left == 1 if plugged else None),
+                BONE_RIGHT(right == 1 if plugged else None),
+            )
 
     def _receive_v2_comfort(self, state: dict[str, int]) -> None:
         if self.supports_lights and (lamp := state["lampSwitch"]) in (0, 1):
@@ -706,6 +929,11 @@ class AiBedController(BedController):
             MASSAGE_BOTH(None),
             MASSAGE_TIMER_MINUTES(None),
         )
+        if self.profile.music_page:
+            self.forward_controller_state_updates(
+                MUSIC_PLAYING(None), MUSIC_TRACK(None), MUSIC_REPEAT(None), MUSIC_VOLUME(None),
+                MUSIC_AUTO_STOP(None), VOICE_VOLUME(None), BONE_LEFT(None), BONE_RIGHT(None),
+            )
         if self.profile.key in V2_SHARED_MODELS and self.supports_lights:
             self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
 
@@ -775,6 +1003,15 @@ class AiBedController(BedController):
     async def action(self, key: str) -> None:
         link = self._live()
         started_at = monotonic()
+        if key == "sleep_aid_reset":
+            if not self._has_sleep_aid:
+                raise ValueError("Sleep Aid settings are unavailable for this AI Bed route")
+            # Restoring defaults sets the music first, then the gears 1.5 s later.
+            cancel = self._coordinator.cancel_command
+            await self._send(link, codec.sleep_aid_music(None, SLEEP_AID_RESET_VOLUME), cancel)
+            await pause(1.5, link.dead, cancel)
+            await self._send(link, codec.frame(*FIXED[key]), cancel)
+            return
         if action := self.profile.actions.get(key):
             if action.motion and self.profile.release_count:
                 await self._hold_on_link(key, 1000, link)
@@ -860,15 +1097,25 @@ class AiBedController(BedController):
 
     @property
     def _has_v2_settings(self) -> bool:
-        return self.profile.key in V2_SHARED_MODELS and any(
-            value in self.name for value in ("M1", "M2", "M3")
-        )
+        return self.profile.music_page == "shared_v2" and self._m_name
+
+    def _sleep_aid_music(self, request: Request) -> bytes:
+        if not request.music_stop:
+            return codec.sleep_aid_music(None)
+        minutes, volume, track = request.music_minutes, request.music_volume, request.music_track
+        if minutes is None or volume is None or track is None:
+            raise ValueError("A timed music stop needs music_track, music_volume and music_minutes")
+        # Sleep Aid lists 10 tracks when the bed reports 10, otherwise 12.
+        if track > (10 if self._music_total == 10 else 12):
+            raise ValueError("This bed's Sleep Aid music list has 10 tracks")
+        return codec.sleep_aid_music(minutes, volume, track)
 
     def validate_request(self, request: Request) -> None:
         if request.action == "sleep_aid":
-            if self.profile.key != "305" and not self._has_v2_settings:
+            if not self._has_sleep_aid:
                 raise ValueError("Sleep Aid settings are unavailable for this AI Bed route")
             codec.sleep_aid(request.head, request.foot, request.duration)
+            self._sleep_aid_music(request)
             return
         if request.action == "settings_query" and self._has_v2_settings:
             return
@@ -952,21 +1199,17 @@ class AiBedController(BedController):
                 if not await pause(0.3, link.dead, cancel) and self._current(link):
                     await self._coordinator.async_disconnect()
         elif request.action == "sleep_aid":
+            # Save writes the music setting, then the gears five seconds later.
             await self._send(
-                link, codec.sleep_aid(request.head, request.foot, request.duration), cancel,
-                expected_revision=revision,
+                link, self._sleep_aid_music(request), cancel, expected_revision=revision
             )
+            await pause(5, link.dead, cancel)
+            await self._send(link, codec.sleep_aid(request.head, request.foot, request.duration), cancel)
         elif request.action == "settings_query" and self._has_v2_settings:
             if await self._send(link, codec.query((2, 4, 7)), cancel, reliable=True):
                 await self._send(link, codec.frame(0x22), cancel, reliable=True)
         elif request.action == "settings_query":
-            packages = (
-                (2, 4, 5, 7)
-                if any(value in self.name for value in ("MpeV3B-9", "MpeV3L-9"))
-                else (2, 4, 7)
-                if any(value in self.name for value in ("M1", "M2", "M3"))
-                else ()
-            )
+            packages = (2, 4, 5, 7) if self._name_309 else (2, 4, 7) if self._m_name else ()
             await self._send(
                 link,
                 codec.query(packages) if packages else codec.frame(0x22),
@@ -1073,6 +1316,23 @@ FIXED = {
 }
 FIXED_LABELS = {key: key.replace("_", " ").capitalize() for key in FIXED}
 DIAGNOSTICS = {"status", "capabilities", "firmware", "build_target"}
+MUSIC_BUTTONS = ("music_previous", "music_next")
+VOICE_BUTTONS = ("voice_volume_up", "voice_volume_down")
+
+
+def _fixed_button(key: str) -> ControllerButtonSpec:
+    confirmed = key in ("calibrate", "sleep_aid_reset")
+    return ControllerButtonSpec(
+        f"ai_bed_{key}",
+        FIXED_LABELS[key],
+        partial(press, action=key),
+        translation_key=f"ai_bed_{key}",
+        diagnostic=key.startswith("qc_") or key in DIAGNOSTICS,
+        requires_confirmation=confirmed,
+        enforce_confirmation=confirmed,
+        entity_registry_enabled_default=not confirmed,
+        card=CARD_UTILITY,
+    )
 
 
 class MpeV2Controller(AiBedController):

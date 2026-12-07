@@ -16,3 +16,8 @@ class Request:
     seconds: int = 5
     duration: int = 0
     pin: str = ""
+    # Sleep Aid's timed music stop; off writes only the app's fixed off frame.
+    music_stop: bool = False
+    music_track: int | None = None
+    music_volume: int | None = None
+    music_minutes: int | None = None

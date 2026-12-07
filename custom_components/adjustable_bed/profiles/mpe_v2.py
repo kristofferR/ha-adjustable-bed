@@ -51,12 +51,12 @@ _V2_L201: Final = Profile(
 )
 _V2_202: Final = Profile(
     "mpe_v2_202", "ai_bed", 500, V2_ACTIONS,
-    FFE0, FFE1, FFE1, release_count=2, heartbeat=True,
+    FFE0, FFE1, FFE1, release_count=2, heartbeat=True, music_page="shared_v2",
 )
 _V3: Final = Profile(
     "mpe_v3", "ai_bed", 500,
     AA_MOTION | BED_PRESETS | {"wake_up_recall": PRIMARY_ACTIONS["wake_up_recall"]},
-    FFE0, FFE1, FFE1, release_count=2, heartbeat=True,
+    FFE0, FFE1, FFE1, release_count=2, heartbeat=True, music_page="305",
 )
 MODEL_PROFILES: Final = {
     **{

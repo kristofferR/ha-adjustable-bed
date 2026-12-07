@@ -176,6 +176,10 @@ def register_services(hass: HomeAssistant) -> None:
                     _whole_number, vol.In((3, 5, 10, 15, 30))
                 ),
                 vol.Optional("pin", default=""): str,
+                vol.Optional("music_stop", default=False): cv.boolean,
+                vol.Optional("music_track"): vol.All(_whole_number, vol.Range(min=1, max=12)),
+                vol.Optional("music_volume"): vol.All(_whole_number, vol.Range(min=0, max=30)),
+                vol.Optional("music_minutes"): vol.All(_whole_number, vol.Range(min=1, max=60)),
                 vol.Optional("confirmed", default=False): cv.boolean,
                 **SIDE_FIELD,
             }
