@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final, cast
 from homeassistant.components.sensor import SensorDeviceClass
 from homeassistant.util import dt as dt_util
 
-from ...card import CARD_LIGHTING
+from ...card import CARD_LIGHTING, CARD_UTILITY
 from ...codec.keeson import TRANSPORTS
 from ...command_scheduler import CommandContext, current_command_context, note_frame_skipped
 from ...const import (
@@ -64,6 +64,7 @@ class _ReadingKeys:
     heart: StateKey[int | None]
     breathing: StateKey[int | None]
     presence: StateKey[bool | None]
+    movements: StateKey[int | None]
 
 
 _READINGS: Final[dict[SleepSide, _ReadingKeys]] = {
@@ -71,9 +72,11 @@ _READINGS: Final[dict[SleepSide, _ReadingKeys]] = {
         StateKey(f"ergo_wellness_{prefix}heart_rate"),
         StateKey(f"ergo_wellness_{prefix}breathing_rate"),
         StateKey(f"ergo_wellness_{prefix}bed_presence"),
+        StateKey(f"ergo_wellness_{prefix}body_movement_count"),
     )
     for side, prefix in ((None, ""), ("left", "left_"), ("right", "right_"))
 }
+_SELF_CHECK: Final = StateKey[str | None]("ergo_wellness_self_check_status")
 
 
 @dataclass(slots=True)
@@ -190,6 +193,8 @@ class ErgoWellnessController(BedController):
         self._reading_sides: tuple[SleepSide, ...] = ("left", "right") if dual_readings else (None,)
         self._link: _Link | None = None
         self._released_hold: tuple[_Link, CommandContext] | None = None
+        self._movements: dict[SleepSide, int] = {}
+        self._self_check: str | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -288,6 +293,8 @@ class ErgoWellnessController(BedController):
                         case app.SleepReading() as reading:
                             link.telemetry_frames += 1
                             self._publish_readings(reading)
+                        case None:
+                            self._publish_self_check(app.self_check_status(payload))
                 self.forward_raw_notification(link.indicate.uuid, payload, log_payload=False)
 
             try:
@@ -314,9 +321,28 @@ class ErgoWellnessController(BedController):
 
     def _clear_feedback(self) -> None:
         self._clear_modes()
+        self._movements.clear()
+        self._self_check = None
+        self.forward_controller_state_updates(_SELF_CHECK(None))
         for side in self._reading_sides:
             keys = _READINGS[side]
-            self.forward_controller_state_updates(keys.presence(None), keys.heart(None), keys.breathing(None))
+            self.forward_controller_state_updates(
+                keys.presence(None), keys.heart(None), keys.breathing(None), keys.movements(None)
+            )
+
+    def _publish_self_check(self, status: int | None) -> None:
+        """Follow the app's diagnostic screen: a value in range starts, 49152+ ends a run."""
+        if status is None:
+            return
+        if status >= app.SELF_CHECK_DONE:
+            if self._self_check != "running":
+                return
+            self._self_check = "complete"
+        elif status >= 1:
+            self._self_check = "running"
+        else:
+            return
+        self.forward_controller_state_updates(_SELF_CHECK(self._self_check))
 
     def _clear_modes(self) -> None:
         if self._timed_modes:
@@ -332,10 +358,13 @@ class ErgoWellnessController(BedController):
     def _publish_readings(self, reading: app.SleepReading) -> None:
         side = self._reading_sides[0 if len(self._reading_sides) == 1 else reading.side]
         keys = _READINGS[side]
+        movements = self._movements.get(side, 0) + reading.movement
+        self._movements[side] = movements
         self.forward_controller_state_updates(
             keys.presence(reading.occupied),
             keys.heart(reading.heart_rate if reading.occupied else None),
             keys.breathing(reading.breathing_rate if reading.occupied else None),
+            keys.movements(movements),
         )
 
     def _format_command_trace_payload(self, command: bytes) -> dict[str, int]:
@@ -625,13 +654,30 @@ class ErgoWellnessController(BedController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        sleep = tuple(
-            spec
-            for side in self._reading_sides
-            for spec in (
-                sleep_rate_sensor_spec("heart_rate", _READINGS[side].heart, _READINGS[side].heart, side),
-                sleep_rate_sensor_spec("breathing_rate", _READINGS[side].breathing, _READINGS[side].breathing, side),
-            )
+        sleep = (
+            *(
+                spec
+                for side in self._reading_sides
+                for spec in (
+                    sleep_rate_sensor_spec("heart_rate", _READINGS[side].heart, _READINGS[side].heart, side),
+                    sleep_rate_sensor_spec(
+                        "breathing_rate", _READINGS[side].breathing, _READINGS[side].breathing, side
+                    ),
+                    ControllerStateSensorSpec(
+                        _READINGS[side].movements,
+                        "body_movement_count" if side is None else f"body_movement_count_{side}",
+                        _READINGS[side].movements,
+                        "mdi:run",
+                        entity_registry_enabled_default=True,
+                        entity_category=None,
+                        card=CARD_UTILITY,
+                    ),
+                )
+            ),
+            ControllerStateSensorSpec(
+                _SELF_CHECK, "self_check_status", _SELF_CHECK, "mdi:clipboard-check-outline",
+                entity_registry_enabled_default=False,
+            ),
         )
         if not self._timed_modes:
             return sleep
