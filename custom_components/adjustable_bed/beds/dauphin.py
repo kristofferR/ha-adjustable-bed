@@ -562,7 +562,7 @@ class DauphinController(OkinUartController):
         frame = codec.alarm(
             self.route, enabled=alarm.enabled, hour=alarm.hour, minute=alarm.minute,
             days=0xFF, mode=app.WAKE_MODES[alarm.wake_action] if alarm.enabled else 0,
-            soft=int(self._coordinator.controller_state.get(_ALARM_SOFT, True)),
+            soft=int(self._coordinator.controller_state.get(_ALARM_SOFT, False)),
         )
         await self._send_then_query(frame, "alarm", app.ALARM_QUERY_DELAY_MS)
 
