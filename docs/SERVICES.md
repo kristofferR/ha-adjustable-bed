@@ -3146,9 +3146,11 @@ alarms use the weekday.
 
 Choose a MotionFlex or FlexiRest track with the **Music track** select and set
 the volume on the **Speaker** media player, which shows the volume the bed
-reports. There is no Solace audio action: an automation that still calls
-`solace_audio` raises a repair that names the replacement, where there is one. See
-[MotionFlex audio](beds/ff_frame.md#audio).
+reports and asks the bed for it by itself. There is no `solace_audio` action, so
+a call to it fails as an unknown action. Once Home Assistant has started, a
+repair lists every automation and script that still calls it, with the
+replacement where there is one. Remove its `query` and `preview` calls; they have
+no replacement. See [MotionFlex audio](beds/ff_frame.md#audio).
 
 ## Somos
 

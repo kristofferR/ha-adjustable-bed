@@ -172,11 +172,12 @@ A bed whose model the selected app does not recognize still loads, with the
   Removing an entry clears its Repairs issues unless another entry still owns
   that bed.
 
-The fallback offers only the controls whose codes every listed screen agrees
-on: Head, Feet and Lumbar (each released with its own STOP), Flat (`0x0111`),
-TV (`0x0302`), Zero-G (`0x0303`), the light and Stop (`0x0001`). Some may do
-nothing on a bed without that motor or light. It has no tilt, color light or
-massage controls, because no app agrees on their codes.
+The fallback offers only the controls whose code is the same on every non-split
+screen that shows them: Head, Feet and Lumbar (each released with its own STOP),
+Flat (`0x0111`), TV (`0x0302`), Zero-G (`0x0303`), the light and Stop
+(`0x0001`). Some may do nothing on a bed without that motor or light. It has no
+tilt or color light, which no app screen offers, and no massage, which depends
+on the model.
 
 ## Commands
 

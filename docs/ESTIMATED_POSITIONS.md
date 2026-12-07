@@ -28,7 +28,7 @@ example when the bed is flat at night.
 |-----|------------------|
 | [OCTO Smart Control](beds/octo.md) (Standard variant) | TV lift, back, legs, head and feet; the combined steps update every motor they move |
 | [OCTO Smart Control](beds/octo.md#star2-variant-octo-remote-star2) (Star2 variant, such as DA1458X) | Back and legs; **Back + legs** updates both, and a recall moves them one at a time |
-| [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) (Cosyworld Smart Control) | As Standard; on a four-motor receiver, Head, Back, Thighs and Lower legs, and the combined steps update every motor they move |
+| [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) (Cosyworld Smart Control) | The lift of a one-motor receiver; back and legs of a two-motor receiver; head, back, thighs and lower legs of a four-motor receiver. Combined steps update every motor they move |
 | [Richmat](beds/richmat.md) remote-code profiles | Head and feet; the combined head and feet step updates both |
 | [Casper Base](beds/casper-base.md) and [Hush Base](beds/hush-base.md) | Back, legs and head tilt, as the product has them; the combined step updates both back and legs. Not on products with a hardware alarm, because the alarm can move the bed on its own |
 
@@ -87,9 +87,10 @@ off, clear every motor.
 
 ## Testing Status
 
-Estimated positions are not yet tested on real beds. Reports are welcome on how
-close a recall lands to the saved position, how fast the estimate drifts over
-many short moves, and whether calibrating by tapping is accurate enough. Report
+Calibration, estimated moves and their reset by presets are tested on a Casper
+Base MAX. The other beds are not yet tested. Reports are welcome on how close a
+recall lands to the saved position, how fast the estimate drifts over many short
+moves, and whether calibrating by tapping is accurate enough. Report
 the target, what the bed actually did and your calibrated times in
 [a new issue](https://github.com/kristofferR/ha-adjustable-bed/issues/new/choose).
 
