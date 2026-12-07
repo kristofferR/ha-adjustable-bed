@@ -19,7 +19,7 @@ pre-v5 controllers' frames.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Final, Literal, TypedDict
 
@@ -397,7 +397,7 @@ _LEGGETT_KEYS: Final = {
     "control_mode_press_and_release": 0x01800000,
     "sleep_cancel": 0xFF200000,
 }
-LeggettKey = Literal["prodigy2l", "prodigy2", "prodigy4", "useries"]
+LeggettKey = Literal["prodigy2l", "prodigy2", "prodigy4", "useries", "lp_control"]
 LEGGETT_REFRESH_MS: Final = 100
 LEGGETT_HOLD: Final = Hold(repeat_ms=LEGGETT_REFRESH_MS, releases=4, release_ms=100)
 """The app streams a held key, then exactly four zero frames (MaxZeroCount 3)."""
@@ -424,6 +424,8 @@ USERIES_EXECUTION: Final = ExecutionCapabilities(
 """U Series ORs held keys in its output accumulator; a release removes one (useries)."""
 USERIES_SLEEP_MINUTES: Final = (15, 30, 45, 60, 75, 90)
 _USERIES_SLEEP_ACTIONS: Final = {0: 0x00100000, 1: 0, 2: 0x00010000, 3: 0x00020000}
+# LP Control's timer positions: Flat, Memory 1 and Memory 2 (``TimerMemoryPosition``).
+_LP_CONTROL_SLEEP_ACTIONS: Final = {0: 0x00100000, 1: 0, 2: 0x00010000}
 
 
 def _leggett(
@@ -469,6 +471,21 @@ def _leggett(
     )
 
 
+def _lp_control() -> OkinNFrameProfile:
+    """LP Control 2.9.0 on an LP BED receiver: the Prodigy CE receiver's controls.
+
+    Its keys are Prodigy CE's, but Zero Gravity is a tile that recalls memory 1,
+    there is no control-mode setting, its timer
+    runs Flat or memory 1 or 2 after any time to 23:59, and its alarm uses the
+    ``FD20`` prefix of its cancel. Timing stays Prodigy CE's, measured on this
+    receiver's CU170 box (#368, #916).
+    """
+    prodigy = _leggett("prodigy4", "Prodigy CE", ("head", "feet", "pillow", "lumbar"), 4, settings=False)
+    keys = dict(prodigy.keys)
+    keys["zero_g"] = keys["memory_1"]
+    return replace(prodigy, key="lp_control", name="LP Control", keys=MappingProxyType(keys))
+
+
 LEGGETT_PROFILES: Final[Mapping[LeggettKey, OkinNFrameProfile]] = MappingProxyType(
     {
         "prodigy2l": _leggett(
@@ -479,6 +496,7 @@ LEGGETT_PROFILES: Final[Mapping[LeggettKey, OkinNFrameProfile]] = MappingProxyTy
             "prodigy4", "Prodigy CE", ("head", "feet", "pillow", "lumbar"), 4, settings=True
         ),
         "useries": _leggett("useries", "U Series", ("head", "feet", "pillow"), 2, settings=False),
+        "lp_control": _lp_control(),
     }
 )
 
@@ -495,6 +513,11 @@ def leggett_sleep_timer(profile: OkinNFrameProfile, minutes: int, action: int) -
     U-Series actions are flat=0 and memory 1..3 and use the normal key framing;
     its third sleep action is distinct from a direct recall button.
     """
+    if profile.key == "lp_control":
+        # Any time from 00:01 to 23:59; the app only ever sends the plain frame.
+        _integer_range("sleep action", action, 0, 2)
+        _integer_range("sleep minutes", minutes, 1, 1439)
+        return 0xFF000000 | _LP_CONTROL_SLEEP_ACTIONS[action] | minutes, True
     if profile.key == "useries":
         _integer_range("sleep action", action, 0, 3)
         _integer_range("sleep minutes", minutes, 15, 90)
@@ -513,7 +536,8 @@ def leggett_alarm(profile: OkinNFrameProfile, minutes: int | None) -> int:
     if minutes is None:
         return profile.keys["alarm_cancel"]
     _integer_range("alarm minutes", minutes, 1, 1440)
-    return 0xFD000000 + minutes
+    # LP Control sets the alarm with the same FD20 prefix its cancel uses.
+    return (0xFD200000 if profile.key == "lp_control" else 0xFD000000) + minutes
 
 
 # 40-bit routes: ``05 02 <32-bit key> <selector>``.

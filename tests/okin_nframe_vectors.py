@@ -1323,10 +1323,50 @@ GATEWAY_FRAMES: frozenset[str] = frozenset(
     }
 )
 
+# LP Control 2.9.0 (com.leggett.android.universal) on an LP BED receiver: every
+# key its report lists, in the plain frame it always sends (alarm and timer at
+# 90 minutes). Its profile keeps Prodigy CE's receiver frames, so those count too.
+FROZEN_FRAMES["lp_control"] = FROZEN_FRAMES["prodigy4"] | frozenset(
+    {
+            "040200000000",
+            "040200000001",
+            "040200000002",
+            "040200000004",
+            "040200000008",
+            "040200000010",
+            "040200000020",
+            "040200000040",
+            "040200000080",
+            "040200000100",
+            "040200000400",
+            "040200000800",
+            "040200001000",
+            "040200002000",
+            "040200004000",
+            "040200008000",
+            "040200010000",
+            "040200020000",
+            "040200080000",
+            "040200100000",
+            "040200200000",
+            "040200800000",
+            "040201000000",
+            "040208000000",
+            "040210000000",
+            "0402fd200000",
+            "0402fd20005a",
+            "0402ff00005a",
+            "0402ff01005a",
+            "0402ff10005a",
+            "0402ff200000",
+    }
+)
+
 # Frames a profile sends beyond its report, each with its evidence.
 FIELD_FRAMES: dict[str, frozenset[str]] = {
     # CU170 STOP, hardware-confirmed in #368; not in the Prodigy CE app.
     "prodigy4": frozenset({"040200040000", "e5fe160004000002"}),
+    "lp_control": frozenset({"040200040000", "e5fe160004000002"}),
 }
 
 # Words composed from held keys (#516), each with its evidence. Prodigy CE ORs
@@ -1337,6 +1377,7 @@ FIELD_FRAMES: dict[str, frozenset[str]] = {
 # zero word, both already frozen above.
 COMPOSED_FRAMES: dict[str, frozenset[str]] = {
     "prodigy4": frozenset({"040200000005", "e5fe160000000501"}),
+    "lp_control": frozenset({"040200000005", "e5fe160000000501"}),
 }
 
 # Setup writes that are not N-frames: the settings-channel initialization.

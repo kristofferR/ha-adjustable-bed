@@ -151,8 +151,11 @@ LEGGETT_APP_PROFILES: Final = {
     "prodigy2": "Prodigy 2 (back, feet, pillow)",
     "prodigy4": "Prodigy 4 (back, feet, pillow, lumbar)",
     "useries": "U Series (back, feet, pillow)",
+    "lp_control": "LP Control (back, feet, pillow, lumbar)",
 }
-LEGGETT_APP_MOTOR_COUNTS: Final = {"prodigy2l": 3, "prodigy2": 3, "prodigy4": 4, "useries": 3}
+LEGGETT_APP_MOTOR_COUNTS: Final = {
+    "prodigy2l": 3, "prodigy2": 3, "prodigy4": 4, "useries": 3, "lp_control": 4,
+}
 CONF_LOGICDATA_APP_PROFILE: Final = "logicdata_app_profile"
 CONF_LOGICDATA_APP_FAMILY: Final = "logicdata_app_family"
 CONF_LOGICDATA_APP_LAYOUT: Final = "logicdata_app_layout"

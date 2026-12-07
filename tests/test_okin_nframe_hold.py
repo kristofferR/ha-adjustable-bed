@@ -215,8 +215,12 @@ def test_only_cu170_declares_a_sustain_window() -> None:
             *profiles.CUSTOMATIC_PROFILES.values(),
         )
     }
-    # Only CU170 (Prodigy CE) has a hardware-measured watchdog.
-    assert {key: e.sustain_ms for key, e in declared.items() if e.sustain_ms} == {"prodigy4": 217}
+    # Only CU170 (Prodigy CE, and LP Control on it) has a hardware-measured watchdog.
+    assert {key: e.sustain_ms for key, e in declared.items() if e.sustain_ms} == {
+        "prodigy4": 217,
+        # LP Control's LP BED receiver is the same CU170 box.
+        "lp_control": 217,
+    }
 
 
 async def test_renewal_keeps_streaming_without_a_release(runtime, clock) -> None:

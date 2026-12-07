@@ -51,7 +51,7 @@ Control, LP Comfort and L&P Adjustable Base apps · Leggett & Platt** row. Setup
 | Prodigy 2 app: back, feet and pillow | Leggett Okin with that app's layout; requires pairing |
 | Prodigy 2L app: back, feet and lumbar | Leggett Okin with that app's layout; requires pairing |
 | U Series app: back, feet and pillow | Leggett Okin with that app's layout; requires pairing |
-| LP Control app with an LP BED receiver | Leggett Okin with its default (Prodigy CE) layout; requires pairing |
+| LP Control app with an LP BED receiver | [Leggett Okin](okin-nframe.md#lp-control) with LP Control's own profile; requires pairing |
 | LP Control app with an LP Comfort Connect base | [Gen2](#gen2-variant); requires pairing |
 | LP Control app with another base (Richmat receiver) | [LP Control](richmat.md#lp-control) on the MlRM receiver; setup asks the motors, massage and light |
 | LP Comfort | [Prodigy, Flight and other Gen2 catalog receivers](#lp-comfort-prodigy-hf) |
@@ -60,8 +60,8 @@ Control, LP Comfort and L&P Adjustable Base apps · Leggett & Platt** row. Setup
 | L&P Adjustable Base app (older version) | [L&P legacy app](richmat.md#lp-legacy-app) (version 2.2.1), which keeps its own row and settings |
 | Keep the detected or saved controls | The detected or chosen route |
 
-LP Control lists its own Okin products, but choosing one does not change the
-controls: LP Control on an LP BED receiver uses the default layout.
+LP Control on an LP BED receiver has every motor its setup can choose; its
+listed Okin products are subsets of those.
 
 For an existing bed, open the entry's three-dot menu and **Reconfigure** (see
 [Changing the app or layout](../CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed));
@@ -207,7 +207,7 @@ physical validation. See [Richmat](richmat.md) for the protocol details.
 - **Device Name:** Starts with "MlRM"
 - Detection: Automatic by device name prefix + WiLinke service UUID
 
-**If your Okin bed is misidentified as Okimat:** open **Reconfigure**, choose the Leggett & Platt row, then the app layout it shows. LP Control with an LP BED receiver uses the default Prodigy 4 (Prodigy CE) layout.
+**If your Okin bed is misidentified as Okimat:** open **Reconfigure**, choose the Leggett & Platt row, then the app layout it shows. LP Control with an LP BED receiver uses LP Control's own profile.
 
 See also: the [brand lookup](../SUPPORTED_ACTUATORS.md)
 

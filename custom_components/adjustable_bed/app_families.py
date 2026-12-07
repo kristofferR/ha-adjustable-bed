@@ -159,7 +159,6 @@ from .const import (
     KEESON_VARIANT_SIALIY,
     KEESON_VARIANT_SIMON_LI,
     KEESON_VARIANT_SLEEP_HARMONY,
-    LEGGETT_APP_DEFAULT_PROFILE,
     LEGGETT_APP_MOTOR_COUNTS,
     OKIN_CST_VARIANTS,
     REMACRO_VARIANT_JEROMES,
@@ -1101,9 +1100,9 @@ LEGGETT_FAMILY: Final = AppFamily(
         "prodigy2": _leggett_app("prodigy2"),
         "prodigy2l": _leggett_app("prodigy2l"),
         "useries": _leggett_app("useries"),
-        # LP Control drives an LP BED receiver with its Okin profile; the route
-        # keeps its default layout, which no LP Control product is proven to change.
-        "lp_control_okin": _leggett_app(LEGGETT_APP_DEFAULT_PROFILE),
+        # LP Control's own profile for an LP BED receiver, with every motor its
+        # setup can choose.
+        "lp_control_okin": _leggett_app("lp_control"),
         "lp_control_gen2": Answer(BED_TYPE_LEGGETT_GEN2, data=_NO_LEGGETT_APP),
         # LP Control's third receiver, the Richmat one; it shares the MlRM's.
         "lp_control_richmat": Answer(
