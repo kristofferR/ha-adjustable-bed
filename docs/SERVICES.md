@@ -2381,7 +2381,8 @@ Use [`set_alarm`](#set_alarm) to add, update or disable alarms.
 
 <a id="mpe_set_firmness"></a>
 
-`adjustable_bed.mpe_set_firmness` takes `mattress_side` (`left` or `right`) and
+`adjustable_bed.mpe_set_firmness` works on H122, M62BS and M61S adaptive
+mattresses set up with either app. It takes `mattress_side` (`left` or `right`) and
 one or more levels from 15 to 100 for `shoulder`, `back`, `waist`, `lumbar`, `hip`
 and `leg`. Values round to steps of five and omitted zones keep their current
 settings. Save the action in a script to recall a firmness preset. The usual
@@ -2390,9 +2391,10 @@ settings. Save the action in a script to recall a firmness preset. The usual
 <a id="mpe_set_sleep_schedule"></a>
 
 `adjustable_bed.mpe_set_sleep_schedule` takes `start_time` and `end_time` as local
-hours and minutes. Use it for H122, M62BS or M61S. The sleep schedule frame
-carries one window for the addressed receiver. See the
-[MPE Smart Bedding guide](beds/ai_bed.md#mpe-smart-bedding) for model setup.
+hours and minutes. Use it for H122, M62BS or M61S, set up with either the AI
+Bed or the MPE Smart Bedding app. The sleep schedule frame carries one window
+for the addressed receiver. See the
+[adaptive mattress guide](beds/ai_bed.md#adaptive-mattresses) for model setup.
 
 ## MUUEGM
 

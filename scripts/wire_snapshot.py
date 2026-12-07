@@ -4701,6 +4701,11 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
+    for model, name in (("h122", "H122"), ("m62bs", "M62BS")):
+        scenarios.append(Scenario(
+            id=f"ai_bed:{model}", bed_type="ai_bed", protocol_variant=model,
+            layout_id="mpe_v2:adaptive", entry_data={"ble_device_name": name},
+        ))
     for model, name in (("201", "MpeV2B-3"), ("209", "MpeV2B-9-M1")):
         scenarios.append(Scenario(
             id=f"ai_bed:{model}", bed_type="ai_bed", protocol_variant=model, layout_id="mpe_v2",
@@ -5256,7 +5261,9 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
     if scenario.bed_type == "solace" and scenario.protocol_variant in {"sleep_sophie", "homekobo"}:
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
-    if scenario.bed_type == "mpe_v2" or scenario.bed_type == "ai_bed" and scenario.layout_id == "mpe_v2":
+    if scenario.bed_type == "mpe_v2" or scenario.bed_type == "ai_bed" and scenario.layout_id in {
+        "mpe_v2", "mpe_v2:adaptive",
+    }:
         from bleak.backends.device import BLEDevice
 
         client._connected_device = BLEDevice(

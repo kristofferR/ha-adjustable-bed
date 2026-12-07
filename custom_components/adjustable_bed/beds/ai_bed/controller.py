@@ -21,6 +21,7 @@ from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.ai_bed import (
+    ADAPTIVE_MODELS,
     AUDIO_COMMANDS,
     PROFILES,
     SLEEP_AID_RESET_VOLUME,
@@ -30,7 +31,7 @@ from ...profiles.ai_bed import (
     Profile,
     esp_name,
 )
-from ...profiles.mpe_v2 import ADAPTIVE_MODELS, COMFORT_COMMANDS, COMFORT_MODELS, SETTINGS_MODELS
+from ...profiles.mpe_v2 import COMFORT_COMMANDS, COMFORT_MODELS, SETTINGS_MODELS
 from ...profiles.mpe_v2 import MODEL_PROFILES as MPE_MODEL_PROFILES
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
@@ -1442,7 +1443,8 @@ class MpeV2Controller(AiBedController):
 
 
 async def build_controller(ctx: BuildContext) -> AiBedController:
-    if ctx.bed_type == BED_TYPE_MPE_V2 or ctx.variant in V2_SELECTORS:
+    # Both apps open the same adaptive screens for H122, M62BS and M61S.
+    if ctx.bed_type == BED_TYPE_MPE_V2 or ctx.variant in V2_SELECTORS or ctx.variant in ADAPTIVE_MODELS:
         if ctx.variant in ADAPTIVE_MODELS:
             await ctx.preload("ai_bed.adaptive")
             from .adaptive import MpeAdaptiveController

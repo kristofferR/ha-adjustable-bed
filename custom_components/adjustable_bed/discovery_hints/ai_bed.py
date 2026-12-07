@@ -1,10 +1,11 @@
 """AI Bed app candidates; explicit selection is required on shared names."""
 
-from ..profiles.ai_bed import V2_SELECTORS
+from ..profiles.ai_bed import ADAPTIVE_MODELS, V2_SELECTORS
 from ._hints import Hint, names
 
 HINTS: tuple[Hint, ...] = (
     names(
+        *ADAPTIVE_MODELS.values(),
         "limos",
         "QRRM",
         "MPE_HJ001",
