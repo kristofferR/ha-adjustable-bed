@@ -24,6 +24,7 @@ from ...command_scheduler import (
 )
 from ...const import CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey, StateUpdate
+from ...errors import invalid
 from ...profiles import flexirest as app
 from ...profiles.ff_frame import SolaceProfile
 from ...state_keys import LIGHT_LEVEL, LIGHT_TIMER_OPTION, SYNCHRO_MODE, UNDER_BED_LIGHTS_ON
@@ -35,6 +36,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     PositionNumberSpec,
 )
+from .controller import AUDIO_VOLUME
 from .sophie import SophieController
 from .sophie_state import (
     ALARM_ENABLED,
@@ -83,6 +85,24 @@ class FlexirestController(SophieController):
     @property
     def reconnect_for_explicit_stop(self) -> bool:
         return True
+
+    @property
+    def supports_solace_audio(self) -> bool:
+        # K1's music panel. The bed reports its audio flag only after it
+        # connects, so only a bed that reported no audio withholds it.
+        return self._audio is not False
+
+    def _require_audio(self) -> None:
+        if self._audio is False:
+            raise invalid("not_supported_by_bed", feature="audio")
+
+    async def solace_music_toggle(self) -> None:
+        self._require_audio()
+        await super().solace_music_toggle()
+
+    async def solace_music_off(self) -> None:
+        self._require_audio()
+        await super().solace_music_off()
 
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
         return app.startup_schedule()
@@ -352,6 +372,19 @@ class FlexirestController(SophieController):
             ControllerStateSensorSpec(
                 "flexirest_fault", "flexirest_fault", FAULT, "mdi:alert-circle"
             ),
+            *(
+                (
+                    ControllerStateSensorSpec(
+                        "solace_audio_volume",
+                        "solace_audio_volume",
+                        AUDIO_VOLUME,
+                        "mdi:volume-high",
+                        entity_registry_enabled_default=True,
+                    ),
+                )
+                if self.supports_solace_audio
+                else ()
+            ),
         )
 
     @property
@@ -466,6 +499,9 @@ class FlexirestController(SophieController):
             data.startswith(codec.HEADER + bytes((1, 0, op, 11))) for op in (9, 10)
         ):
             updates += [SYNC_SUPPORTED(True), SYNCHRO_MODE(data[8] == 1)]
+        if data.startswith(codec.HEADER + bytes((1, 0, 0x15, 11))) and len(data) >= 9:
+            # The app reads the volume from the low nibble.
+            updates.append(AUDIO_VOLUME(data[8] & 0x0F))
         if data.startswith(codec.HEADER + bytes((1, 0, 3, 11))) and len(data) >= 9:
             self._audio = data[8] != 0
             self._reported_alarm = None

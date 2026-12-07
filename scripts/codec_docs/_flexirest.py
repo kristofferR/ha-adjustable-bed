@@ -1,5 +1,6 @@
 """FlexiRest tables from its profile and the shared control catalog."""
 
+from custom_components.adjustable_bed.codec.ff_frame import summed
 from custom_components.adjustable_bed.profiles import flexirest as app
 from custom_components.adjustable_bed.profiles.ff_frame import SolaceCommands as C
 from scripts.codec_docs._common import _block, _hex, _table
@@ -23,12 +24,20 @@ def render() -> str:
         ("Brightness query", C.LIGHT_STATUS_QUERY),
         ("Controller sync query", app.SYNC_QUERY),
         ("Fault query", app.FAULT_QUERY),
+        ("Music (beds with audio)", C.MUSIC_TOGGLE),
+        ("Music off (beds with audio)", C.MUSIC_OFF),
+        ("Audio volume query (beds with audio)", C.AUDIO_VOLUME_QUERY),
         *(
             (f"Saved {key} query", frame)
             for key, frame in zip(
                 ("memory_1", "memory_2", "tv", "zero_g", "anti_snore"), C.QUERY_Q2, strict=True
             )
         ),
+    )
+    audio = (
+        ("Music track (`select`)", 0x13, 0),
+        ("Alarm sound preview (`preview`)", 0x13, 0x80),
+        ("Audio volume (`set_volume`)", 0x14, 0),
     )
     timing = (
         ("Local clock", app.CLOCK_DELAY_MS),
@@ -44,6 +53,13 @@ def render() -> str:
             ((label, _hex(a), _hex(b)) for label, a, b in commands),
         ),
         _table(("Action", "Frame"), ((label, _hex(frame)) for label, frame in single)),
+        _table(
+            ("`solace_audio` action", "Value 1", "Value 5"),
+            (
+                (label, *(_hex(summed(1, op, bytes((base + n,)))) for n in (1, 5)))
+                for label, op, base in audio
+            ),
+        ),
         _table(
             ("Startup / gesture", "Milliseconds"), ((label, str(value)) for label, value in timing)
         ),

@@ -468,7 +468,6 @@ async def test_native_setup_entities_and_actions(hass, connected_flexirest):
     ctrl = coordinator.controller
     registry = er.async_get(hass)
     assert registry.async_get_entity_id("number", DOMAIN, "AA:BB:CC:DD:EE:FF_back_position") is None
-    assert not ctrl.supports_solace_audio
     assert ctrl.position_number_specs == ()
     ctrl._parse_notification(bytes.fromhex("FFFFFFFF05000103"))
     await hass.services.async_call(
@@ -518,6 +517,54 @@ async def test_native_setup_entities_and_actions(hass, connected_flexirest):
     assert frames(ctrl)[-2:] == ["FFFFFFFF05000000039701", "FFFFFFFF0500000000D700"]
     await coordinator.async_execute_controller_command(lambda c: c.query_fault())
     assert frames(ctrl)[-1] == "FFFFFFFF03005A0002FED2"
+
+
+async def test_k1_music_panel_reaches_buttons_volume_and_audio_action(hass, connected_flexirest):
+    from homeassistant.exceptions import HomeAssistantError
+    from homeassistant.helpers import entity_registry as er
+
+    from custom_components.adjustable_bed.const import DOMAIN
+
+    _, coordinator, entity = connected_flexirest
+    ctrl = coordinator.controller
+    device_id = er.async_get(hass).async_get(entity("button", "solace_music_toggle")).device_id
+
+    async def press(key):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": entity("button", key)}, blocking=True
+        )
+
+    async def audio(**data):
+        await hass.services.async_call(
+            DOMAIN, "solace_audio", {"device_id": [device_id], **data}, blocking=True
+        )
+
+    ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100030B01"))
+    await press("solace_music_toggle")
+    await press("solace_music_off")
+    await audio(action="select", track=1)
+    await audio(action="preview", track=5)
+    await audio(action="set_volume", volume=5)
+    await audio(action="query")
+    assert frames(ctrl) == [
+        "FFFFFFFF0100130BFF1A05",
+        "FFFFFFFF0100130B001B04",
+        "FFFFFFFF0100130B011C04",
+        "FFFFFFFF0100130B85A004",
+        "FFFFFFFF0100140B052104",
+        "FFFFFFFF0100150B001D04",
+    ]
+    ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100150B031F04"))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity("sensor", "solace_audio_volume")).state == "3"
+
+    # A bed that reports no audio refuses the panel, as the app hides it.
+    ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100030B00"))
+    with pytest.raises(HomeAssistantError):
+        await press("solace_music_toggle")
+    with pytest.raises(HomeAssistantError):
+        await audio(action="query")
+    assert len(frames(ctrl)) == 6
 
 
 async def test_explicit_app_setup_and_per_side_ownership():

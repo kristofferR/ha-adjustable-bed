@@ -580,8 +580,8 @@ See [Timing](#timing). Presets are single writes without STOP.
 
 #### Services
 
-- `adjustable_bed.solace_audio` (MotionFlex) selects or previews tracks 1-5,
-  queries the volume and sets volume 1-5.
+- `adjustable_bed.solace_audio` (MotionFlex, and FlexiRest beds with audio)
+  selects or previews tracks 1-5, queries the volume and sets volume 1-5.
 - `adjustable_bed.set_alarm` (MotionFlex) programs enabled state, time,
   weekdays, bed action, massage and sound ([Clock and alarm](#clock-and-alarm)).
 
@@ -1512,12 +1512,18 @@ per-device preference to show or hide that panel; a persisted preference alone
 does not show it. This is an app UI gate, not a proven hardware requirement, so
 Home Assistant offers the bed preset independently of music playback.
 
+The same panel plays the bed's own speaker. **Music** is the app's short tap
+on its music key and **Music off** its long press. The `solace_audio` action
+picks one of the five onboard tracks, previews one of the five alarm sounds,
+sets the volume (1-5) or asks for it; **Audio volume** shows the reply. The bed
+reports its audio flag only after it connects, so these controls stay offered
+until a bed reports that it has no audio, and are then refused.
+
 Massage offers relative head/feet levels, frequency, timers and off. Lighting
 offers timers and a distinct off command before brightness support is reported;
 the brightness controls accept their supported range after a brightness reply.
 No motor position, angle, extra axes, circulation zones or addressed side controls are exposed.
-Audio playback, previews, track/volume controls, sleep sensing, phone files,
-privacy/license screens, Wi-Fi provisioning, bed network/cloud/account services
+Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning, bed network/cloud/account services
 and firmware updates are outside this profile.
 
 <!-- generated:flexirest -->
@@ -1542,11 +1548,20 @@ and firmware updates are outside this profile.
 | Brightness query | `FF FF FF FF 05 00 05 FF 23 C7 28` |
 | Controller sync query | `FF FF FF FF 01 00 0A 0B 0F 21 04` |
 | Fault query | `FF FF FF FF 03 00 5A 00 02 FE D2` |
+| Music (beds with audio) | `FF FF FF FF 01 00 13 0B FF 1A 05` |
+| Music off (beds with audio) | `FF FF FF FF 01 00 13 0B 00 1B 04` |
+| Audio volume query (beds with audio) | `FF FF FF FF 01 00 15 0B 00 1D 04` |
 | Saved memory_1 query | `FF FF FF FF 03 00 28 00 03 9F 09` |
 | Saved memory_2 query | `FF FF FF FF 03 00 30 00 03 1F 0E` |
 | Saved tv query | `FF FF FF FF 03 00 18 00 03 9F 06` |
 | Saved zero_g query | `FF FF FF FF 03 00 20 00 03 1E CB` |
 | Saved anti_snore query | `FF FF FF FF 03 00 38 00 03 9E CC` |
+
+| `solace_audio` action | Value 1 | Value 5 |
+|---|---|---|
+| Music track (`select`) | `FF FF FF FF 01 00 13 0B 01 1C 04` | `FF FF FF FF 01 00 13 0B 05 20 04` |
+| Alarm sound preview (`preview`) | `FF FF FF FF 01 00 13 0B 81 9C 04` | `FF FF FF FF 01 00 13 0B 85 A0 04` |
+| Audio volume (`set_volume`) | `FF FF FF FF 01 00 14 0B 01 1D 04` | `FF FF FF FF 01 00 14 0B 05 21 04` |
 
 | Startup / gesture | Milliseconds |
 |---|---|
@@ -1584,8 +1599,9 @@ the brightness entity unknown. No remaining light duration is inferred.
 
 Alarm replies expose time, enabled state, weekdays, mode and massage. Raw status,
 sound and retained modes outside the selectable set stay in protocol diagnostics.
-The reply's audio flag selects the alarm's chime or music choices, without adding
-playback controls. A no-alarm reply clears the prior alarm. Fault replies expose
+The reply's audio flag selects the alarm's chime or music choices and withholds
+the audio controls when it reports none. A volume reply sets **Audio volume**
+from its low nibble, as the app reads it. A no-alarm reply clears the prior alarm. Fault replies expose
 the named part and fault, with raw codes retained only in protocol diagnostics.
 Fault part labels do not create extra motor controls.
 
@@ -1599,7 +1615,8 @@ misaligned packets safely. No checksum validation or reassembly is invented.
 #### Services
 
 Use the standard movement, memory and lighting entities, `timed_move`,
-`sync_clock`, and the **Controller sync** switch. `set_alarm` uses the shared
+`sync_clock`, the **Controller sync** switch and, on beds with audio,
+`solace_audio`. `set_alarm` uses the shared
 native alarm fields once the bed reports support: time, weekdays, wake action
 (`none`, `zero_g`, `memory_1`), massage and sound. QMS2 names omit alarm massage.
 Chime-only receivers offer `none` and `alarm`; audio-equipped receivers offer
