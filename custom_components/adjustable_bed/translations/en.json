@@ -8893,6 +8893,11 @@
         "name": "Under-bed lights"
       }
     },
+    "media_player": {
+      "speaker": {
+        "name": "Speaker"
+      }
+    },
     "switch": {
       "bedtech_usb_music": {
         "name": "USB music"
@@ -18881,6 +18886,9 @@
     },
     "option_unavailable": {
       "message": "The bed no longer offers this option. Reload the bed, then try again."
+    },
+    "speaker_playback_unknown": {
+      "message": "The bed has not reported whether its speaker is playing. Choose play or pause instead."
     },
     "ruf_richmat_legacy_mode_loading": {
       "message": "Home Assistant is restoring the bed's command mode. Try again in a moment."

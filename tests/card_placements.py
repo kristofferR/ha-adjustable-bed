@@ -26,7 +26,11 @@ from unittest.mock import MagicMock
 from homeassistant.helpers.entity import Entity
 
 from custom_components.adjustable_bed.beds.base import BedController
-from custom_components.adjustable_bed.beds.entity_specs import MotorControlSpec, ProductButtonSpec
+from custom_components.adjustable_bed.beds.entity_specs import (
+    ControllerMediaPlayerSpec,
+    MotorControlSpec,
+    ProductButtonSpec,
+)
 from custom_components.adjustable_bed.beds.sleeptracker import protocol as sleeptracker_protocol
 from custom_components.adjustable_bed.binary_sensor import (
     BINARY_SENSOR_DESCRIPTIONS,
@@ -64,6 +68,10 @@ from custom_components.adjustable_bed.light import (
     AdjustableBedAssumedLight,
     AdjustableBedLight,
     AdjustableBedOnOffLight,
+)
+from custom_components.adjustable_bed.media_player import (
+    SPEAKER_TRANSLATION_KEY,
+    AdjustableBedMediaPlayer,
 )
 from custom_components.adjustable_bed.number import (
     FAN_LEVEL_DESCRIPTION,
@@ -204,6 +212,8 @@ def spec_entities(controller: BedController) -> Iterator[Placed]:
         yield Placed(AdjustableBedControllerSwitch, (spec,), spec.translation_key, spec.card)
         if spec.combine_sides and spec.state_key is not None:
             yield Placed(PairedBedCombinedControllerSwitch, (spec,), spec.translation_key, spec.card)
+    for spec in controller.controller_media_player_specs:
+        yield Placed(AdjustableBedMediaPlayer, (spec,), SPEAKER_TRANSLATION_KEY, spec.card)
     for cls, specs in (
         (AdjustableBedControllerSelect, controller.controller_select_specs),
         (AdjustableBedControllerNumber, controller.controller_number_specs),
@@ -583,6 +593,8 @@ def description_entities() -> list[Entity]:
         PairedBedGestureReleaseButton(runtime),
         # Product actions come from the selected product's catalog.
         AdjustableBedProductButton(runtime, ProductButtonSpec("action", "Action", MagicMock())),
+        # Every bed speaker is the same entity in the same place.
+        AdjustableBedMediaPlayer(runtime, ControllerMediaPlayerSpec("speaker", power_key=MagicMock())),
         *(
             entity
             for motor in ESTIMATED_MOTORS

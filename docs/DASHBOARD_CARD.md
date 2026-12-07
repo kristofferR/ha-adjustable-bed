@@ -2,7 +2,8 @@
 
 The integration ships a native Lovelace card, **Adjustable Bed Card**. It is a
 complete control panel for your bed, styled by your Home Assistant theme:
-position controls, presets, memory, lighting, massage, climate and connection.
+position controls, presets, memory, lighting, massage, audio, climate and
+connection.
 It registers and loads automatically; you do not need to add a
 dashboard resource manually. If Home Assistant was open in your browser
 during an integration update, reload that page once after restarting Home
@@ -73,6 +74,21 @@ positions](ESTIMATED_POSITIONS.md#in-the-card) once calibrated.
 See [paired-bed configuration](CONFIGURATION.md#two-independent-frames)
 and [action targeting](SERVICES.md#targeting-a-bed-or-side) for setup and
 automation behavior.
+
+## Bed speaker
+
+A bed whose speaker reports its own state (whether it is on or playing, or its
+volume) has one **Speaker** media player. It works like any Home Assistant
+media player: the media card, `media_player.volume_set`, media player groups
+and Assist ("pause the bed speaker", "set the bed speaker volume to 30%").
+It offers only what the bed has, so a speaker without track keys shows no
+track buttons. Home Assistant cannot stream to it: it controls what the bed
+plays from its own source, such as stored tracks, USB or a connected phone.
+
+In the card's Audio section the speaker gets its power switch, playback keys
+and a volume slider, or volume keys where the bed only has those. Tap its row
+for the source, sound mode and repeat. A speaker that does not report its
+state keeps its separate audio buttons.
 
 ## Compact room cards
 

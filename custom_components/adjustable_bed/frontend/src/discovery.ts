@@ -393,6 +393,8 @@ export function bedEntitiesForDevice(
           (domain === "number" && role === "volume")
         ) {
           audio[role] = claim(audio[role], id, (extra) => audioExtra(extra, domain));
+        } else if (domain === "media_player") {
+          audio.player = claim(audio.player, id, (extra) => audio.states.push(extra));
         } else audioExtra(id, domain);
         break;
 
@@ -546,7 +548,7 @@ export function bedIsEmpty(bed: BedEntities): boolean {
 
 export function audioEntityIds(audio: AudioEntities): string[] {
   return [
-    audio.previous, audio.play_pause, audio.next, audio.volume, audio.volume_down, audio.volume_up,
+    audio.player, audio.previous, audio.play_pause, audio.next, audio.volume, audio.volume_down, audio.volume_up,
     ...audio.buttons, ...audio.switches, ...audio.selects, ...audio.numbers, ...audio.states,
   ].filter((id): id is string => id !== undefined);
 }

@@ -145,6 +145,12 @@ interface BedGraphicState extends DualBedGraphicSide {
 type ConnectionStatus = "connected" | "connecting" | "idle" | "disconnected";
 type SynchronizeSide = "left" | "right";
 
+// Home Assistant's MediaPlayerEntityFeature bits the card offers.
+const PLAYER = {
+  PAUSE: 1, VOLUME_SET: 4, PREVIOUS_TRACK: 16, NEXT_TRACK: 32, TURN_ON: 128, TURN_OFF: 256,
+  VOLUME_STEP: 1024, PLAY: 16384,
+} as const;
+
 const SYNCHRONIZABLE_MOTORS = new Set(["back", "legs", "head", "feet"]);
 
 export class AdjustableBedCard extends LitElement {
@@ -1670,6 +1676,7 @@ export class AdjustableBedCard extends LitElement {
     const volume = a.volume || a.volume_down || a.volume_up;
     return html`
       ${this._heading("section.audio")}
+      ${a.player ? this._audioPlayer(a.player) : nothing}
       ${playback || volume ? html`
         <div class="audio-row">
           ${playback ? html`<div class="audio-buttons">
@@ -1691,6 +1698,59 @@ export class AdjustableBedCard extends LitElement {
         ${a.buttons.map((id) => this._actionTile(id, bed.stop))}
       </div>` : nothing}
       ${a.states.map((id) => this._moreInfoRow(id))}
+    `;
+  }
+
+  // The bed speaker: power, playback and volume for what it supports. Its
+  // source, sound mode and repeat are in the more-info dialog.
+  private _audioPlayer(entityId: string): TemplateResult {
+    const st = this._state(entityId);
+    const features = Number(st?.attributes.supported_features ?? 0);
+    const has = (feature: number): boolean => (features & feature) !== 0;
+    const disabled = !this._available(entityId);
+    const key = (service: string, icon: string, label: string): TemplateResult => {
+      const text = this._t(label);
+      return html`<button class="tile audio-button" aria-label=${text} title=${text}
+        ?disabled=${disabled} @click=${() => this._call("media_player", service, entityId)}>
+        <ha-icon class="icon" icon=${icon}></ha-icon>
+      </button>`;
+    };
+    const state = st?.state ?? "";
+    const power = has(PLAYER.TURN_ON) || has(PLAYER.TURN_OFF);
+    const known = ["off", "on", "playing", "paused"].includes(state);
+    const level = st?.attributes.volume_level;
+    const slider = has(PLAYER.VOLUME_SET) && typeof level === "number" && Number.isFinite(level);
+    const playback = has(PLAYER.PREVIOUS_TRACK) || has(PLAYER.PLAY) || has(PLAYER.PAUSE) ||
+      has(PLAYER.NEXT_TRACK);
+    const steps = !slider && has(PLAYER.VOLUME_STEP);
+    const name = entityLabel(this.hass, entityId);
+    return html`
+      ${!power ? this._moreInfoRow(entityId)
+        : known ? this._toggleRow(entityId, state !== "off") : this._switchRow(entityId)}
+      ${playback || slider || steps ? html`<div class="audio-row">
+        ${playback ? html`<div class="audio-buttons">
+          ${has(PLAYER.PREVIOUS_TRACK) ? key("media_previous_track", "mdi:skip-previous", "audio.previous") : nothing}
+          ${state === "playing"
+            ? has(PLAYER.PAUSE) ? key("media_pause", "mdi:pause", "audio.pause") : nothing
+            : has(PLAYER.PLAY) ? key("media_play", "mdi:play", "audio.play") : nothing}
+          ${has(PLAYER.NEXT_TRACK) ? key("media_next_track", "mdi:skip-next", "audio.next") : nothing}
+        </div>` : nothing}
+        ${slider ? html`<label class="audio-volume">
+          <span class="audio-volume-label">
+            <span>${name}</span>
+            <span aria-hidden="true">${Math.round((level as number) * 100)}%</span>
+          </span>
+          <input type="range" aria-label=${name} min="0" max="100" step="1"
+            .value=${String(Math.round((level as number) * 100))} ?disabled=${disabled}
+            @change=${(e: Event) => this._call("media_player", "volume_set", entityId, {
+              volume_level: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
+            })} />
+        </label>` : nothing}
+        ${steps ? html`<div class="audio-buttons">
+          ${key("volume_down", "mdi:minus", "audio.volume_down")}
+          ${key("volume_up", "mdi:plus", "audio.volume_up")}
+        </div>` : nothing}
+      </div>` : nothing}
     `;
   }
 
@@ -1783,9 +1843,7 @@ export class AdjustableBedCard extends LitElement {
     }
   }
 
-  private _toggleRow(entityId: string): TemplateResult {
-    const st = this._state(entityId);
-    const on = st?.state === "on";
+  private _toggleRow(entityId: string, on = this._state(entityId)?.state === "on"): TemplateResult {
     const name = entityLabel(this.hass, entityId);
     // The switch sits beside the details button, never inside it, so each
     // control has its own role and name.
