@@ -314,6 +314,9 @@ def _lease(profile: richmat_profiles.RichmatProfile) -> str:
     if profile.key.startswith("richmat_classic_"):
         # The controller scopes its lease to the keep buttons of the selected layout.
         return "renewable lease on keep buttons"
+    if profile.key == "leggett_lp_legacy":
+        # The controller scopes its lease to the layout's state-1 (refresh while held) buttons.
+        return "renewable lease on held buttons"
     if profile.key in ("goodvibe", "mlily", "majestichome", "okimiki", "bobpowerbase"):
         # The controller scopes its lease to the product's sustained-press controls.
         return "renewable lease on sustained controls"

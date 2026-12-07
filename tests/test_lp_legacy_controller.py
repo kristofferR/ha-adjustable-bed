@@ -292,3 +292,54 @@ async def test_empty_token_keeps_mode_specific_write_behavior(coordinator, mode)
     expected = [bytes.fromhex("6e0100006f")] if mode == "framed" else []
     expected.append(control.release.framed if mode == "framed" else control.release.legacy)
     assert written(coordinator) == expected
+
+
+async def test_a_state_one_control_is_held_until_released(coordinator):
+    """The app refreshes a state-1 press every 100 ms while held, then releases it."""
+    code, control = find_control(1, 2)
+    controller = make_controller(coordinator, code)
+    key = next(k for k, c in controller._held_controls().items() if c.key == control.key)
+    spec = next(s for s in controller.controller_button_specs if s.key == key)
+    assert spec.hold is not None and spec.hold.control == key
+    # A short card press stays a tap with the configured presses.
+    assert spec.hold.tap_before_hold and spec.hold.start_delay_ms > 0
+    assert controller.execution.hold == "stream" and key in (controller.execution.hold_controls or ())
+    with patch.object(controller, "_wait_ticks", new=AsyncMock(return_value=True)):
+        await controller.hold_control(key, 450)
+    assert written(coordinator) == [control.press.legacy] * 5 + [control.release.legacy]
+    with pytest.raises(ValueError):
+        controller.validate_hold_control(key, 60_001)
+
+
+@pytest.mark.parametrize(("press", "release"), [(3, 4), (1, 4)])
+async def test_controls_whose_release_depends_on_the_touch_up_are_not_held(
+    coordinator, press, release
+):
+    """A long press, or a state-4 completion after a short touch-up, stays a tap."""
+    code, control = find_control(press, release)
+    controller = make_controller(coordinator, code)
+    assert control.key not in {c.key for c in controller._held_controls().values()}
+
+
+async def test_an_empty_press_is_not_held(coordinator):
+    for code in LP_LEGACY_PROFILE_CODES:
+        controller = make_controller(coordinator, code)
+        for held in controller._held_controls().values():
+            assert controller._packet(held.press), (code, held.key)
+
+
+async def test_a_bounded_hold_ends_on_time_even_with_slow_writes(coordinator):
+    """A 300 ms hold whose writes take 200 ms sends two presses, not three, then releases."""
+    code, control = find_control(1, 2)
+    controller = make_controller(coordinator, code)
+    key = next(k for k, c in controller._held_controls().items() if c.key == control.key)
+    clock = iter([0.0, 0.0, 0.2, 0.2, 0.4, 0.4, 0.6, 0.6])
+    with (
+        patch(
+            "custom_components.adjustable_bed.beds.leggett.lp_legacy.monotonic",
+            side_effect=lambda: next(clock),
+        ),
+        patch.object(controller, "_wait_ticks", new=AsyncMock(return_value=True)),
+    ):
+        await controller.hold_control(key, 300)
+    assert written(coordinator) == [control.press.legacy] * 2 + [control.release.legacy]

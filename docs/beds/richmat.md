@@ -303,7 +303,7 @@ sends STOP.
 | Majestic Home | `majestichome` | N1, W1, W2, W3, W4, W5 | per-product catalog | renewable lease on sustained controls |
 | Okimiki | `okimiki` | N1, W1, W2, W3, W4, W5 | per-product catalog | renewable lease on sustained controls |
 | Power Bob Base | `bobpowerbase` | N1, W1, W2, W3, W4, W5 | per-product catalog | renewable lease on sustained controls |
-| L&P legacy app | `leggett_lp_legacy` | configured characteristics | per-layout catalog | no |
+| L&P legacy app | `leggett_lp_legacy` | configured characteristics | per-layout catalog | renewable lease on held buttons |
 | Casper Base | `casper_base` | N1, W1, W2, W3, W4, W5 | per-product catalog | no |
 | Hush Base | `hush_base` | N1, W1, W2, W3, W4, W5 | per-product catalog | no |
 | Luuna + | `luuna` | N1, W1, W2, W3, W4, W5 | per-product catalog | renewable lease |
@@ -4194,6 +4194,14 @@ Home Assistant exposes the selected layout's actions as named buttons, including
 separate long-press actions where the app defines them. They also appear in the
 adjustable bed card's utility section. Automations can call the ordinary
 `button.press` action on these entities.
+
+A button the app refreshes while it is held (press state 1) and ends with an
+explicit release can be held: it repeats its press every 100 ms until released,
+then sends its release, as the app does. It accepts a
+[renewable hold](../SERVICES.md#renewable-holds) and `hold_control` for up to 60
+seconds. A tap, or a card press shorter than 300 ms, still sends the configured
+number of presses. Long-press buttons, and buttons whose completion the app sends
+only after a short touch-up (state 4), stay taps.
 
 The app's labels describe the available actions. Some are pictograms with
 uncertain physical meaning, so the integration keeps those descriptions instead
