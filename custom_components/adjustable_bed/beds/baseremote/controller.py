@@ -86,7 +86,7 @@ from ..richmat_classic.protocol import (
 )
 from ..richmat_classic.receive import MalformedFrame, ReceiveState
 from ..richmat_classic.session import SessionController
-from ..richmat_classic.transport import Transport, select
+from ..richmat_classic.transport import Transport, group_lane, select
 from . import protocol as p
 
 if TYPE_CHECKING:
@@ -967,23 +967,9 @@ class BaseRemoteController(SessionController):
 
     def _group_transport(self) -> Transport:
         client = self.client
-        service = (
-            client.services.get_service("0000ffe0-0000-1000-8000-00805f9b34fb") if client else None
-        )
-        write = (
-            service.get_characteristic("0000ffe2-0000-1000-8000-00805f9b34fb") if service else None
-        )
-        notify = (
-            service.get_characteristic("0000ffe1-0000-1000-8000-00805f9b34fb") if service else None
-        )
-        if (
-            client is None
-            or write is None
-            or notify is None
-            or not set(write.properties) & {"write", "write-without-response"}
-        ):
+        if client is None or (lane := group_lane(client)) is None:
             raise invalid("baseremote_group")
-        return Transport(client, write, notify, "RAW")
+        return lane
 
     async def async_group(
         self, name: str | None, *, before_write: Callable[[], bool] | None = None

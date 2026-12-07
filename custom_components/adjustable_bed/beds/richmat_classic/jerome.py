@@ -18,6 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_HIDDEN, CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
+from ...codec.richmat import local_group
 from ...command_scheduler import (
     Delivery,
     current_command_context,
@@ -33,7 +34,7 @@ from ...const import (
     SIDE_RIGHT,
 )
 from ...controller_state import StateKey
-from ...errors import invalid
+from ...errors import failed, invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.jerome2 import (
     ALARM_CODES,
@@ -59,7 +60,7 @@ from .controller import APP, LAYOUT, PREFERENCES, REJECTION, STATE, STATUS, Rich
 from .jerome_controls import Action, actions, inverse_pairs, long_actions
 from .receive import MalformedFrame, ReceiveState
 from .requests import Request as ClassicRequest
-from .transport import Transport, select
+from .transport import Transport, group_lane, select
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -76,6 +77,13 @@ SYNC: Final = StateKey[bool | None]("jerome_sync")
 
 async def _press(controller: BedController, key: str) -> None:
     await require_controller(controller, JeromeController).press(key)
+
+
+def group_command(name: str | None) -> bytes:
+    """Join the group named by four digits, the app's only entry, or leave with None."""
+    if name is not None and not (len(name) == 4 and name.isascii() and name.isdigit()):
+        raise invalid("jerome_group_name")
+    return local_group(name)
 
 
 class JeromeController(RichmatClassicController):
@@ -156,23 +164,26 @@ class JeromeController(RichmatClassicController):
             raise ConnectionError("The admitted bed session has ended")
         return session
 
-    async def _send(self, packet: bytes, cancel: asyncio.Event | None = None) -> None:
+    async def _send(
+        self, packet: bytes, cancel: asyncio.Event | None = None, *, lane: Transport | None = None
+    ) -> None:
         # A waiting writer rechecks cancellation under the physical wire lock.
         async with self.ble_lock:
 
             async def write() -> None:
                 session = self._live()
+                target = lane or session
                 if cancel is not None and cancel.is_set():
                     note_frame_skipped()
                     return
                 self._record_command_trace(
-                    session.write.uuid,
+                    target.write.uuid,
                     packet,
-                    response=session.response,
-                    characteristic=session.write,
+                    response=target.response,
+                    characteristic=target.write,
                 )
                 await session.client.write_gatt_char(
-                    session.write, packet, response=session.response
+                    target.write, packet, response=target.response
                 )
                 if cancel is None:
                     note_write_not_counted()
@@ -895,6 +906,53 @@ class JeromeController(RichmatClassicController):
                     ):
                         note_frame_skipped()
                         return
+
+    def _group_lane(self, session: Transport) -> Transport:
+        # The app writes nothing to a receiver without FFE0's write and notify roles.
+        lane = group_lane(session.client)
+        if lane is None:
+            raise invalid("jerome_group_unavailable")
+        return lane
+
+    def validate_group(self, name: str | None) -> None:
+        """A receiver-wide group change, checked against the live link when there is one."""
+        self._require_physical_settings()
+        group_command(name)
+        if self._session is not None:
+            self._group_lane(self._session)
+
+    async def set_group(self, name: str | None) -> None:
+        """Join the receiver to a group, or leave it with None, then close its link.
+
+        The app writes once, reads no answer and closes the link 500 ms later. It
+        enables FFE1 only locally, without a CCCD write, so nothing subscribes here.
+        """
+        self.validate_group(name)
+        packet = local_group(name)
+        cancel = self._coordinator.cancel_command
+        session = self._live()
+        lane = self._group_lane(session)
+        if cancel.is_set():
+            note_frame_skipped()
+            return
+        try:
+            with self._transaction():
+                await self._send(packet, cancel, lane=lane)
+        finally:
+            # Outside the transaction, so a link restored during cleanup can start its own.
+            await settled(self._close_group_link(session))
+
+    async def _close_group_link(self, session: Transport) -> None:
+        await asyncio.sleep(p.GROUP_SETTLE_MS / 1000)
+        async with self._coordinator.async_connection_operation_guard() as disconnect:
+            if (
+                self._session is not session
+                or self.client is not session.client
+                or not session.client.is_connected
+            ):
+                return
+            if not await disconnect("jerome_group") or session.client.is_connected:
+                raise failed("jerome_group_disconnect")
 
     def validate_richmat_classic_request(self, request: ClassicRequest) -> None:
         raise invalid("jerome_action")

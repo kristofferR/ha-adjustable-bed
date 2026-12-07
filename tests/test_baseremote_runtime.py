@@ -130,7 +130,7 @@ async def radios(hass, mock_coordinator_connected, mock_establish_connection):
 
     mock_establish_connection.side_effect = establish
 
-    async def make(layout="6BRM"):
+    async def make(layout="6BRM", variant="baseremote"):
         name = f"Receiver {len(coordinators)}"
         client = MagicMock(spec=BleakClient)
         client.is_connected = False
@@ -179,7 +179,7 @@ async def radios(hass, mock_coordinator_connected, mock_establish_connection):
                 CONF_ADDRESS: f"AA:BB:CC:DD:EE:{len(coordinators) + 1:02X}",
                 "name": name,
                 "bed_type": const.BED_TYPE_RICHMAT_CLASSIC_APPS,
-                "protocol_variant": "baseremote",
+                "protocol_variant": variant,
                 "product_type": layout,
                 "disable_angle_sensing": True,
                 "ble_device_name": "6BRM",

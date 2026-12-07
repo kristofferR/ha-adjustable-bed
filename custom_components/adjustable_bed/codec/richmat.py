@@ -292,7 +292,7 @@ def rgb_records(red: int, green: int, blue: int) -> tuple[bytes, bytes]:
 
 
 def local_group(name: str | None) -> bytes:
-    """Base Remote's ASCII group configuration; None removes the binding."""
+    """The ASCII receiver group command, sent on W3's FFE2; None leaves the group."""
     if name is None:
         return b"AT+REBIND\r\n"
     if len(name) != 4 or not all(32 <= ord(c) < 127 for c in name):

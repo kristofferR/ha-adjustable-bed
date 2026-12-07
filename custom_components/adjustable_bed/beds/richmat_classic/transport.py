@@ -44,6 +44,21 @@ class Transport:
         return "write" in self.write.properties
 
 
+def group_lane(client: BleakClient) -> Transport | None:
+    """The receiver's local group lane on W3 (FFE0), when it has the write and notify roles."""
+    spec = codec.TRANSPORTS["w3"]
+    service = client.services.get_service(spec.service_uuid)
+    write = service.get_characteristic(spec.write_uuid) if service else None
+    notify = service.get_characteristic(spec.notify_uuid) if service else None
+    if (
+        write is None
+        or notify is None
+        or not set(write.properties) & {"write", "write-without-response"}
+    ):
+        return None
+    return Transport(client, write, notify, "RAW")
+
+
 def select(
     client: BleakClient, *, third_service: bool = False,
     excluded_fallback_services: Collection[str] = (),

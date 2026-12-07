@@ -88,7 +88,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`hush_base`](#hush_base) | Hush Base: settings | Sets the light, alarms and clock of a Hush Base, reads and sets its separate sleep sensor, or finds its remote. Only the options your product has can run. See the Hush Base guide. |
 | [`jerome_repeat_alarm`](#jerome_repeat_alarm) | Jerome’s Adjustable Base: manage repeat alarms | Refresh, enable or delete alarms on SH models. |
 | [`motionflex_delete_alarm`](#motionflex_delete_alarm) | MotionFlex: delete repeat alarm | Delete a reported Series 3 alarm by number. |
-| [`jerome_bed`](#jerome_bed) | Jerome’s power base: control bed | Run an action from the selected bed layout. Preset saves and long-press controls require confirmation. |
+| [`jerome_bed`](#jerome_bed) | Jerome’s power base: control bed | Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls and group changes require confirmation. |
 | [`jiecang_stop_wake`](#jiecang_stop_wake) | Jiecang: stop wake massage | Stop active wake massage without disabling the stored weekly clock alarm. |
 | [`jiecang_wake`](#jiecang_wake) | Jiecang: start wake routine | Move to a preset and start the selected wake massage levels immediately. |
 | [`comfy_control`](#comfy_control) | KomfyD and ComfyDS: settings | Moves the bed or runs its timer and lock buttons. |
@@ -1630,17 +1630,18 @@ fails and the integration keeps blocking ambiguous records.
 ## Jerome's power base
 
 <a id="jerome_bed"></a>
-**`jerome_bed`**: Run an action from the selected bed layout. Preset saves and long-press controls require confirmation.
+**`jerome_bed`**: Run an action from the selected bed layout, or change the receiver's Bluetooth group. Preset saves, long-press controls and group changes require confirmation.
 
 | Field | Name | Meaning |
 |-------|------|---------|
-| `action` | Action | Named layout action, such as head_up, zero_gravity or save_m1. Available actions are listed in the bed guide. |
+| `action` | Action | Named layout action, such as head_up, zero_gravity or save_m1. Available actions are listed in the bed guide. join_group and leave_group change the receiver's Bluetooth group. |
 | `keep` | Keep moving | Keep moving until the duration ends, on controls that support it. |
 | `mode` | Operating mode | Mode 0, 1 or 2 on layouts with Mode 1, Mode 2 and Mode 3 controls. Use Side for layouts labeled Left and Right. |
-| `confirm` | Confirm action | Required for preset saves and long-press actions. |
+| `confirm` | Confirm action | Required for preset saves, long-press actions and group changes. |
 | `duration_ms` | Movement duration | How long a continuous control runs, 1 to 60000 milliseconds. Default 1000. |
 | `rgb_color` | Light color | For light_color: red, green and blue values. |
 | `aroma_times` | Aroma settings | For aroma_settings: mode 2 time in minutes, mode 3 time in minutes, and mode 3 pause in hours. |
+| `group` | Group | For join_group: the group's four digits, such as 1234. |
 | `long_press` | Long press | Use the control's long press when the layout also has a separate save button. Needs Confirm. |
 
 Run a control of your [Jerome's power base](beds/richmat.md#jeromes-power-base)
@@ -1659,6 +1660,23 @@ a light, or `action: aroma_settings` with `aroma_times: [1, 1, 2]` once it
 reports aroma. The aroma values are the mode 2 and mode 3 times in minutes (1 to
 60), then the mode 3 pause in hours (1 to 12). These settings also have number
 entities. Alarms use [`set_alarm`](#set_alarm), with the choices of your layout.
+
+`action: join_group` with `group: "1234"` adds the receiver to a local Bluetooth
+group, and `action: leave_group` removes it. Both need `confirm: true` and a
+receiver with the group service; the app only offers four digits. The receiver
+does not confirm the change, and Home Assistant closes its connection half a
+second after the write. Several selected beds are changed one after another.
+This changes the receivers themselves and is separate from combining beds in
+Home Assistant.
+
+```yaml
+action: adjustable_bed.jerome_bed
+data:
+  device_id: <bed device ID>
+  action: join_group
+  group: "1234"
+  confirm: true
+```
 
 ## Jiecang
 

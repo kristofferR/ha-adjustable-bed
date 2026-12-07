@@ -805,3 +805,9 @@ FEATURE_VECTORS.extend(
     ]
 )
 FROZEN_FRAMES |= frozenset({"6e08010178", "6e05000073", "6e06000074", "6e01008bfa"})
+
+# The app's group commands on FFE2: join (its builder's example name) and leave.
+GROUP_VECTORS = (
+    ("1234", "41542b47524f5550313233340d0a"),
+    (None, "41542b524542494e440d0a"),
+)

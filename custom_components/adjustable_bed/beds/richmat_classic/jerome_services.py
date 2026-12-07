@@ -18,6 +18,7 @@ from ...services import (
     SIDE_FIELD,
     _call_targets,
     _capture_command_admission,
+    _child_side,
     _command_targets,
     _execute_preflighted,
     _family_command,
@@ -42,15 +43,28 @@ FIELDS: dict[vol.Marker, object] = {
     vol.Optional("duration_ms", default=1000): vol.All(
         cv.positive_int, vol.Range(min=1, max=60000)
     ),
+    vol.Optional("group"): cv.string,
 }
 FIELDS.update(SIDE_FIELD.items())
 
 
 async def handle_jerome(call: ServiceCall) -> None:
     caller = asyncio.current_task()
+    grouping = call.data["action"] in ("join_group", "leave_group")
+    group = call.data.get("group") if call.data["action"] == "join_group" else None
+    if grouping and not call.data["confirm"]:
+        raise invalid("confirmation_required", action="change the receiver's Bluetooth group")
     targets = _call_targets(call)
     selection = _Selection.capture(targets)
-    utility = call.data["action"] in ("light_color", "aroma_settings")
+    if grouping:
+        # The app closes each receiver before changing the next, so each side
+        # becomes its own target and they run in turn.
+        targets = [
+            (parent, _child_side(parent, side, child))
+            for parent, side in targets
+            for child in _command_targets(parent, side)
+        ]
+    utility = grouping or call.data["action"] in ("light_color", "aroma_settings")
     resource = "configuration" if utility else "movement"
     admissions = [
         _capture_command_admission(coordinator, side, (resource,)) for coordinator, side in targets
@@ -59,7 +73,13 @@ async def handle_jerome(call: ServiceCall) -> None:
     if keep:
         _require_hold_topology(targets)
     await async_import_modules(call.hass, "beds.richmat_classic.jerome")
-    from .jerome import JeromeController
+    from .jerome import JeromeController, group_command
+
+    if grouping:
+        # A join without a group must not become a leave.
+        if call.data["action"] == "join_group" and group is None:
+            raise invalid("jerome_group_name")
+        group_command(group)
 
     def require_batch(*, preparing: bool = False) -> None:
         selection.require_unchanged(call)
@@ -74,6 +94,9 @@ async def handle_jerome(call: ServiceCall) -> None:
             raise invalid("action_stopped")
 
     def validate(controller: JeromeController) -> None:
+        if grouping:
+            controller.validate_group(group)
+            return
         if utility:
             controller.validate_utility(
                 call.data["action"], call.data.get("rgb_color"), call.data.get("aroma_times")
@@ -89,6 +112,9 @@ async def handle_jerome(call: ServiceCall) -> None:
 
     async def execute(controller: JeromeController) -> None:
         require_batch()
+        if grouping:
+            await controller.set_group(group)
+            return
         if utility:
             if call.data["action"] == "light_color":
                 await controller.set_light_color(call.data["rgb_color"])

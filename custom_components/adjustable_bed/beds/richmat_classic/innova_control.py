@@ -27,7 +27,7 @@ from .controller import BEFORE_SETTINGS_WRITE, RichmatClassicController
 from .homezone import HomeZoneController, HomeZoneReceive
 from .protocol import INITIALIZE, SETTINGS_SPACING_MS, STARTUP_MS, aroma, worker_interval
 from .resource_protocol import Request
-from .transport import ROUTES, Transport, select
+from .transport import ROUTES, Transport, group_lane, select
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -435,23 +435,9 @@ class InnovaControlController(HomeZoneController):
 
     def _group_transport(self) -> Transport:
         client = self.client
-        service = (
-            client.services.get_service("0000ffe0-0000-1000-8000-00805f9b34fb") if client else None
-        )
-        write = (
-            service.get_characteristic("0000ffe2-0000-1000-8000-00805f9b34fb") if service else None
-        )
-        notify = (
-            service.get_characteristic("0000ffe1-0000-1000-8000-00805f9b34fb") if service else None
-        )
-        if (
-            client is None
-            or write is None
-            or notify is None
-            or not set(write.properties) & {"write", "write-without-response"}
-        ):
+        if client is None or (lane := group_lane(client)) is None:
             raise invalid("richmat_classic_control")
-        return Transport(client, write, notify, "RAW")
+        return lane
 
     def validate_group_request(self) -> None:
         if not self.has_live_session:
