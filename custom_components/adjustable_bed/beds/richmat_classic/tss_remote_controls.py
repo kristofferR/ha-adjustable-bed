@@ -14,6 +14,8 @@ def plan(
 ) -> Gesture | None:
     if not button.rich_button or button.status not in (1, 2, 3):
         return None
+    # App-local controls that write nothing themselves: the head/foot zone
+    # selectors, the massage timer popup and chooser buttons opening a layout.
     if button.tag in ("61", "62", "65") or (button.tag or "").lower() in {
         "b8tt",
         "b9tt",
@@ -28,10 +30,6 @@ def plan(
     }:
         return None
     result = gesture(button, layout, wire, selection, long=long)
-    if result is not None and long and button.excluded_short and button.short is not None:
-        # Mixed audio/lock: the short operand exists. UP after its long action
-        # owns the 150 ms END on both routes, without ever sending audio D9.
-        return replace(result, release_ms=app.RUNTIME.tap_release_ms)
     if result is not None and result.release_ms is not None:
         return replace(
             result,
