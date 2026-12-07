@@ -6,10 +6,13 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
+from bleak_esphome.backend.cache import ESPHomeBluetoothCache
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.bedgear import moodbase as moodbase_module
 from custom_components.adjustable_bed.beds.bedgear.controller import ALARM, TIMER
 from custom_components.adjustable_bed.beds.bedgear.moodbase import (
     BASS,
@@ -485,7 +488,7 @@ async def test_sound_mode_is_one_write_that_must_fit_the_link(runtime, clock, mo
     bed = await install(co, name(light="B", mode=mode))
     write = co.client.services[0].characteristics[0]
     write.max_write_without_response_size = 20
-    with pytest.raises(HomeAssistantError, match=f"at most 20 bytes .* needs {size}"):
+    with pytest.raises(HomeAssistantError, match=f"reports a 20-byte .* one {size}-byte write"):
         await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
     assert writes(co) == []
     assert co.controller_state.get(SOUND_MODE) is None
@@ -496,6 +499,72 @@ async def test_sound_mode_is_one_write_that_must_fit_the_link(runtime, clock, mo
     assert len(frame) == size
     assert frame.startswith(b"$#M00\r$#T18\r$#B16\r$#V15\r")
     assert co.controller_state.get(SOUND_MODE) == "cinema"
+
+
+class _Proxy:
+    """bleak-esphome's MTU rule: a cached MTU wins over the one the proxy reports."""
+
+    def __init__(self, cache: ESPHomeBluetoothCache, reported: int) -> None:
+        self._cache, self._address_as_int = cache, 0xAABBCCDDEE12
+        self._mtu = cache.get_gatt_mtu_cache(self._address_as_int)
+        if not self._mtu:
+            self._mtu = reported
+            cache.set_gatt_mtu_cache(self._address_as_int, reported)
+
+    @property
+    def mtu_size(self) -> int:
+        return self._mtu or 23
+
+
+async def test_proxy_reconnect_uses_the_mtu_reported_for_the_new_connection(
+    runtime, clock, monkeypatch
+):
+    _hass, co = runtime
+    cache = ESPHomeBluetoothCache()
+    proxy = _Proxy(cache, reported=247)
+    monkeypatch.setattr(moodbase_module, "esphome_backend", lambda _client: proxy)
+    bed = await install(co, name(light="B"))
+    await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
+    assert writes(co) == [b"$#M00\r$#T18\r$#B16\r$#V15\r"]
+
+    # The next connection negotiates the default MTU. Its cached services
+    # still carry the first connection's 244-byte limit.
+    proxy = _Proxy(cache, reported=23)
+    assert proxy.mtu_size == 23
+    bed = await install(co, name(light="B"))
+    assert co.client.services[0].characteristics[0].max_write_without_response_size == 244
+    with pytest.raises(HomeAssistantError, match="reports a 20-byte"):
+        await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
+    assert writes(co) == []
+
+
+class _BlueZ:
+    """Native BlueZ that answers an MTU lookup with ``negotiated``, or fails."""
+
+    def __init__(self, negotiated: int | None) -> None:
+        self.negotiated, self.mtu_size = negotiated, 23
+
+    async def _acquire_mtu(self) -> None:
+        if self.negotiated is None:
+            raise BleakError("AcquireWrite failed")
+        self.mtu_size = self.negotiated
+
+
+@pytest.mark.parametrize("negotiated", [247, None])
+async def test_bluez_reporting_20_looks_up_the_negotiated_mtu(
+    runtime, clock, monkeypatch, negotiated
+):
+    _hass, co = runtime
+    monkeypatch.setattr(moodbase_module, "native_bluez_backend", lambda _client: _BlueZ(negotiated))
+    bed = await install(co, name(light="B"))
+    co.client.services[0].characteristics[0].max_write_without_response_size = 20
+    if negotiated is None:
+        with pytest.raises(HomeAssistantError, match="reports a 20-byte write limit"):
+            await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
+        assert writes(co) == []
+    else:
+        await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
+        assert writes(co) == [b"$#M00\r$#T18\r$#B16\r$#V15\r"]
 
 
 async def test_new_connection_reopens_custom_with_the_saved_custom_levels(runtime, clock):

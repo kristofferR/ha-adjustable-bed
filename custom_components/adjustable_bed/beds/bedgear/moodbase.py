@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable, Mapping
-from typing import TYPE_CHECKING
+from contextlib import suppress
+from typing import TYPE_CHECKING, Final
 
+from bleak.exc import BleakError
+
+from ...bluetooth_transport import esphome_backend
 from ...card import CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ...codec import motomotion as codec
 from ...command_scheduler import Delivery, delivered, note_frame_skipped
@@ -36,6 +41,7 @@ from ...profiles.moodbase import (
 )
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import require_controller
+from ..bluez_write import native_bluez_backend
 from ..builder import BuildContext
 from ..catalog_buttons import save_button
 from ..entity_specs import (
@@ -64,6 +70,8 @@ SOUND_LEVELS = dict(zip(SOUND_CHANNELS, (VOLUME, TREBLE, BASS, VIBRATION_LEVEL),
 SYNC_ENABLED = StateKey[bool | None]("moodbase_sync_enabled")
 SYNC_MODE = StateKey[str | None]("moodbase_sync_mode")
 SYNC_MODES = ("wireless", "wired")
+# Bounds the BlueZ MTU lookup; a Home Assistant connection limit, not app timing.
+MTU_LOOKUP_TIMEOUT_S: Final = 3.0
 
 
 class MoodBaseController(BedgearController):
@@ -88,6 +96,13 @@ class MoodBaseController(BedgearController):
     @property
     def control_characteristic_uuid(self) -> str:
         return self._link.write.uuid if self._link else CHARACTERISTIC_UUID
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        await super().start_notify(callback)
+        if self._link is not None and (proxy := esphome_backend(self._link.client)) is not None:
+            # bleak-esphome reuses a cached MTU from the previous connection.
+            # Forgetting it lets the next connection keep the MTU its proxy reports.
+            proxy._cache.clear_gatt_mtu_cache(proxy._address_as_int)
 
     def _select_transport(self, client: BleakClient) -> Link:
         services = [s for s in client.services if SERVICE_MARKER in s.uuid.lower()]
@@ -410,7 +425,9 @@ class MoodBaseController(BedgearController):
             raise invalid("hhc_control_unavailable")
         levels = (self._volume, *self._sound_levels[mode])
         frame = sound_frame(zip(SOUND_CHANNELS, levels, strict=True), wrapped=self.profile.wrapped)
-        capacity = self._current().write.max_write_without_response_size
+        link = self._current()
+        capacity = await self._write_capacity(link)
+        self._check_link(link)
         if len(frame) > capacity:
             # The app sends a sound mode as one write and never splits it.
             raise failed("moodbase_sound_mode_too_long", size=len(frame), capacity=capacity)
@@ -424,6 +441,20 @@ class MoodBaseController(BedgearController):
             SOUND_MODE(mode),
             *(key(level) for key, level in zip(SOUND_LEVELS.values(), levels, strict=True)),
         )
+
+    async def _write_capacity(self, link: Link) -> int:
+        """The largest write without response this connection carries."""
+        if (proxy := esphome_backend(link.client)) is not None:
+            # Cached services keep the limit of the connection that discovered them.
+            return proxy.mtu_size - 3
+        capacity = link.write.max_write_without_response_size
+        if capacity == 20 and (bluez := native_bluez_backend(link.client)) is not None:
+            # BlueZ before 5.62 reports 20 whatever the connection negotiated.
+            with suppress(AssertionError, BleakError, OSError, TimeoutError):
+                async with asyncio.timeout(MTU_LOOKUP_TIMEOUT_S):
+                    await bluez._acquire_mtu()
+                capacity = bluez.mtu_size - 3
+        return capacity
 
     async def _send_sound(
         self, frame: bytes, commit: Callable[[], None], *updates: StateUpdate
