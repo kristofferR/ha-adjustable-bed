@@ -5716,10 +5716,6 @@
  "number:cheerssleep_sonic_level": {
   "card_section": "massage"
  },
- "number:cheerssleep_volume": {
-  "card_section": "audio",
-  "card_role": "volume"
- },
  "number:comfortbase_ore_intensity": {
   "card_section": "massage"
  },
