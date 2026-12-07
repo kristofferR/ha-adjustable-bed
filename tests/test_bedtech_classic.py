@@ -813,27 +813,67 @@ def test_snore_page_without_preset_rows_has_no_select():
     assert not [s for s in ctrl.controller_select_specs if s.key == "richmat_mh_snore"]
 
 
+MUSIC_KEYS = {
+    "d2": "Previous music track",
+    "d3": "Next music track",
+    "d4": "Music volume up",
+    "d5": "Music volume down",
+    "d6": "Music vibration mode",
+    "d7": "Music play/pause",
+    "d8": "Bluetooth music on/off",
+    "c4": "USB music on/off",
+    "b7": "Music volume",
+    "b8": "Music switch",
+    "b9": "Music on/off",
+}
+
+
+# Every surface with music keys, from the frozen report's massage-page widgets.
 @pytest.mark.parametrize(
-    ("model", "keys"),
+    ("model", "codes"),
     [
-        # Each music key taps once, then the shared release.
-        ("garm", {"d4": "Music volume up", "d5": "Music volume down",
-                  "d6": "Music vibration mode", "d8": "Bluetooth music on/off"}),
-        ("aern", {"d7": "Music play/pause", "d2": "Previous music track", "d3": "Next music track"}),
-        ("b9rn", {"d8": "Bluetooth music on/off"}),
-        ("eerm", {"b7": "Music volume", "b8": "Music switch", "b9": "Music on/off"}),
-        ("d1rn", {"c4": "USB music on/off"}),
+        ("a5rn", "d4 d5 d6 d8"),
+        ("aern", "d4 d5 d7 d2 d3 d6 d8"),
+        ("afrn", "d4 d5 d6 d8"),
+        ("alrn", "d4 d5 d6 d7 d8"),
+        ("amrn", "d4 d5 d7 d6 d8"),
+        ("b9rn", "d8"),
+        ("born", "d4 d5 d7 d6 d8"),
+        ("crrn", "d4 d5 d7 d6 d8"),
+        ("d1rn", "d4 d5 d2 d3 d7 d6 c4 d8"),
+        ("dtrm", "d4 d5 d6 d8"),
+        ("eerm", "b7 b8 b9"),
+        ("fgrm", "d4 d5 d7 d2 d3 d6 d8"),
+        ("fmrm", "d2 d3 d4 d5 d7 d6 d8"),
+        ("fnrm", "d2 d3 d4 d5 d7 d6 d8"),
+        ("garm", "d4 d5 d6 d8"),
+        ("gkrm", "d4 d5 d6 d8"),
+        ("glrm", "d4 d5 d6 d8"),
+        ("gqrm", "d4 d5 d6 d8"),
+        ("hwrm", "d4 d5 d6 d8"),
+        ("hxrm", "d4 d5 d7 d6 d8"),
+        ("hyrm", "d4 d5 d6 d8"),
+        ("k5rm", "d2 d3 d4 d5 d6 d7 d8"),
+        ("kgrm", "d4 d5 d7 d6 d8"),
+        ("ltrm", "d4 d5 d6 d8"),
+        ("mprm", "d4 d5 d7 d2 d3 d6 d8"),
+        ("mvrm", "d8"),
+        ("mwrm", "d8"),
+        ("mxrm", "d8"),
     ],
 )
-async def test_music_keys_drive_the_bases_speaker(model, keys):
+async def test_music_keys_drive_the_bases_speaker(model, codes):
     with virtual_clock():
         ctrl = make(model)
         buttons = {spec.key: spec for spec in ctrl.controller_button_specs}
-        for code, name in keys.items():
+        offered = {key.removeprefix("richmat_mh_") for key in buttons} & MUSIC_KEYS.keys()
+        assert offered == set(codes.split())
+        for code in codes.split():
             button = buttons[f"richmat_mh_{code}"]
-            assert button.name == name
+            assert button.name == MUSIC_KEYS[code]
             ctrl.client.write_gatt_char.reset_mock()
             await button.press_fn(ctrl)
+            # Each music key taps once, then the shared release.
             frame = bytes((0x6E, 0x01, 0x00, int(code, 16)))
             assert frames(ctrl) == [(frame + bytes((sum(frame) & 0xFF,))).hex(), "6e01006edd"]
 
