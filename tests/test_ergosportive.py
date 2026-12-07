@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime
 from unittest.mock import AsyncMock
 
@@ -651,6 +652,42 @@ async def test_little_swallow_pose_follows_the_yoga_screen(hass, mock_bleak_clie
         (800, codec.instruction(0)),
         (1200, codec.instruction(0)),
     ]
+
+
+def _control_box_report(name: str, version: int) -> bytes:
+    body = json.dumps({"data": {"BTname": name, "fws": version}}).encode()
+    return b"\xdd\xee\x00\xb0" + body + b"\x00\x00\x00"
+
+
+async def test_all_zone_timer_follows_the_stored_control_box(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    # No control box report yet: the app's picker offers head and foot only.
+    with pytest.raises(ServiceValidationError):
+        controller.validate_massage_timer("all", 10)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    frames = await _timed(
+        controller, mock_bleak_client, lambda: controller.set_zone_massage_timer("all", 10)
+    )
+    timer = b"AA07000F000A00000000000010580200007555"  # 10 minutes, the app's vector
+    secondary = codec.ergosportive_secondary_release()
+    assert frames == [
+        (0, codec.instruction(app.WORDS["massage_all"])),
+        (500, codec.instruction(0)),
+        (800, secondary),
+        (900, timer),
+        (1100, timer),
+        (1400, secondary),
+    ]
+    # The app keeps the report in its preferences; a later connection still offers it.
+    controller.on_disconnect()
+    _, later = await connected(hass, mock_bleak_client, "hardware221")
+    later.validate_massage_timer("all", 10)
+    # An older box does not offer it.
+    receive2 = mock_bleak_client.start_notify.await_args.args[1]
+    receive2(sender, bytearray(_control_box_report("other_box", 200)))
+    with pytest.raises(ServiceValidationError):
+        later.validate_massage_timer("all", 10)
 
 
 @pytest.mark.parametrize("variant", app.VARIANTS)

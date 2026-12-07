@@ -6373,7 +6373,7 @@ ergosportive_settings:
     massage_zone:
       selector:
         select:
-          options: [head, feet]
+          options: [head, feet, all]
           translation_key: ergosportive_massage_zone
     massage_minutes:
       selector:

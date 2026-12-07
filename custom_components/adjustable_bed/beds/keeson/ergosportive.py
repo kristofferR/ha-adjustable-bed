@@ -16,6 +16,7 @@ from homeassistant.components.sensor import SensorStateClass
 from homeassistant.util import dt as dt_util
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...app_session import app_session
 from ...card import CARD_LIGHTING, CARD_MASSAGE_TIMER
 from ...codec import ergosportive_settings as settings
 from ...codec import sleep_assistant as codec
@@ -89,6 +90,13 @@ SENSOR_KEYS: Final[dict[app.SensorSide, SensorKeys]] = {
 }
 
 
+@dataclass(slots=True)
+class _StoredBox:
+    """The control box's last report, for the address."""
+
+    control_box: tuple[str, int] | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class Link:
     client: BleakClient
@@ -154,7 +162,10 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._storage_type: int | None = None
         self._storage_received = asyncio.Event()
         self._diagnosis: settings.Diagnosis | None = None
-        self._control_box: tuple[str, int] | None = None
+        # The app keeps the control box's report in its preferences, across connections.
+        self._stored = app_session(
+            coordinator.hass, coordinator.address, ("ergosportive_control_box",), _StoredBox
+        )
         self._remote_status: dict[str, object] = {}
         self._alarm_reports: list[AlarmRecord | None] = []
         self._brightness_pending = False
@@ -297,7 +308,6 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._settings_clock_until = 0.0
         self._clock_on_snore_level = False
         self._clock_reply = None
-        self._control_box = None
         self._remote_status.clear()
         self._alarm_reports.clear()
         self._massage_report_at = None
@@ -317,6 +327,14 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
     @property
     def _hardware_218(self) -> bool:
         return self._alarm_edition is app.AlarmEdition.FADE
+
+    @property
+    def _control_box(self) -> tuple[str, int] | None:
+        return self._stored.control_box
+
+    @_control_box.setter
+    def _control_box(self, box: tuple[str, int] | None) -> None:
+        self._stored.control_box = box
 
     @property
     def _newer_control_box(self) -> bool:
@@ -738,13 +756,15 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         if asyncio.get_running_loop().time() - at > window:
             return False
         head, foot = self._massage_levels
-        return {"head": head != 0, "feet": foot != 0}[zone]
+        # All zones restart unless both report a level.
+        return {"head": head != 0, "feet": foot != 0, "all": head != 0 and foot != 0}[zone]
 
     def validate_massage_timer(self, zone: str, minutes: int) -> None:
         if (
             zone not in app.MASSAGE_TIMER_ZONES
             or app.MASSAGE_TIMER_ZONES[zone] not in self.profile.controls
             or minutes not in app.MASSAGE_TIMER_MINUTES
+            or zone == "all" and not (self._hardware_218 and self._newer_control_box)
         ):
             raise invalid("ergosportive_settings")
 

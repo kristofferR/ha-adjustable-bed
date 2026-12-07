@@ -370,11 +370,13 @@ brightness are available. The app's China, Singapore and Korea remote pages
 add **One-key sleep**, **One-key recovery**, the yoga page's **Little
 swallow pose** and the three choices of the SoundWave massage picker
 (**Relaxation massage**, **Better sleep massage** and **Lumbar relaxation
-massage**); enable them if your app shows them. The head and foot
-massage zones' 1 to 30 minute timers are the `massage_timer` operation of
-[`ergosportive_settings`](../SERVICES.md#ergosportive). The app's all-zone
-timer, offered only with Hardware218 firmware and a newer control box, is not
-yet available. Both position buttons use the same slot key for a
+massage**); enable them if your app shows them. The 1 to 30 minute massage
+timers are the `massage_timer` operation of
+[`ergosportive_settings`](../SERVICES.md#ergosportive): head and foot, and all
+zones on Hardware218 firmware once the control box has reported a newer
+version (`smart_` 113 or later, `gm_dfu` 130 or later). Like the app, Home
+Assistant keeps the control box's last report for later connections. Both
+position buttons use the same slot key for a
 tap and for each repeat of a held recall. The `goto_preset` action accepts
 the enabled slot numbers 1 and 2. The app's gesture establishes recall
 and supplies no separate programming command.
@@ -463,7 +465,8 @@ for a zone that is not reported running starts that zone's massage first,
 then sends the timer frame at 900 and 1100 ms and, on Hardware221, the yoga
 zero at 1400 ms. While the zone runs, as a massage report within the last
 2.5 s (MCU above 2.09) or 5.5 s shows, it sends the timer at once and, on
-Hardware221, the yoga zero at 300 ms.
+Hardware221, the yoga zero at 300 ms. The all-zone timer starts the all-zone
+key unless both zones report a level.
 
 Cleanup finishes on its original link before a queued replacement can run.
 A reconnect or subscription replacement invalidates old callbacks and pending
