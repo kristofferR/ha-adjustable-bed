@@ -19746,6 +19746,7 @@ after 500 ms without another notification.
 | Anti-snore | `46` / `46` |  | `69` / `69` |
 | Anti-snore setting | `CB` / `CB` |  |  |
 | Aromatherapy | `3B` / `3B` |  | `00` / `00` |
+| Bluetooth music on/off | `D8` / `D8` |  |  |
 | Change music mode | `C4` / `C4` |  |  |
 | Change song | `B8` / `B8` |  |  |
 | Change volume | `B7` / `B7` |  |  |
@@ -19930,7 +19931,6 @@ after 500 ms without another notification.
 | Motor 5 down |  | `D1` / `D1` |  |
 | Motor 5 up |  | `D0` / `D0` |  |
 | Motor and massage all off | `47` / `47` |  |  |
-| Music Bluetooth on/off | `D8` / `D8` |  |  |
 | Music off | `B9` / `B9` |  |  |
 | Music vibration level 1 | `DD` / `DD` |  |  |
 | Music vibration level 2 | `DE` / `DE` |  |  |

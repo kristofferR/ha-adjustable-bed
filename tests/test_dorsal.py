@@ -774,7 +774,7 @@ async def test_create_alarm_rejects_enabled_input_before_dispatch(hass, monkeypa
             "Music volume up": "6e 01 00 d4 43",
             "Music volume down": "6e 01 00 d5 44",
             "Play or pause music": "6e 01 00 d7 46",
-            "Music Bluetooth on/off": "6e 01 00 d8 47",
+            "Bluetooth music on/off": "6e 01 00 d8 47",
         }),
         ("CWRM", {
             "Change volume": "6e 01 00 b7 26",
