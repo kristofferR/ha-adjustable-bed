@@ -9065,6 +9065,9 @@
       "thrivesleep_anti_snore": {
         "name": "Anti-snore setting"
       },
+      "thrivesleep_music_bluetooth": {
+        "name": "Bluetooth music"
+      },
       "okimattmotion_massage_power": {
         "name": "Massage"
       },
@@ -9861,9 +9864,6 @@
       },
       "konfurt_alarm_on": {
         "name": "Bed alarm enabled"
-      },
-      "thrivesleep_music_bluetooth": {
-        "name": "Bluetooth music"
       },
       "motionflex_music_bluetooth": {
         "name": "Bluetooth music"
@@ -11545,6 +11545,15 @@
         }
       },
       "sleepstar_noise_sound": {
+        "name": "White noise sound",
+        "state": {
+          "off": "Off",
+          "white": "White noise",
+          "pink": "Pink noise",
+          "brown": "Brown noise"
+        }
+      },
+      "thrivesleep_noise_sound": {
         "name": "White noise sound",
         "state": {
           "off": "Off",
@@ -19792,6 +19801,9 @@
     },
     "thrivesleep_light_therapy": {
       "message": "The bed must confirm its light therapy page on this connection first."
+    },
+    "thrivesleep_music_bluetooth_unknown": {
+      "message": "The bed has not reported its Bluetooth music state on this connection yet."
     },
     "dreamsense_alarm_list": {
       "message": "The bed did not return its alarm list. Try again."

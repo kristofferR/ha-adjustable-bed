@@ -416,9 +416,6 @@
  "binary_sensor:taly_child_lock": {
   "card_section": "hidden"
  },
- "binary_sensor:thrivesleep_music_bluetooth": {
-  "card_section": "hidden"
- },
  "binary_sensor:tsi_rfp_music_massage": {
   "card_section": "massage"
  },
@@ -6990,6 +6987,9 @@
  "select:thermal_timer_right": {
   "card_section": "climate"
  },
+ "select:thrivesleep_noise_sound": {
+  "card_section": "audio"
+ },
  "select:vibradorm_app_massage_wave": {
   "card_section": "massage"
  },
@@ -9146,6 +9146,9 @@
  },
  "switch:thrivesleep_anti_snore": {
   "card_section": "utility"
+ },
+ "switch:thrivesleep_music_bluetooth": {
+  "card_section": "audio"
  },
  "switch:truemotion_lock": {
   "card_section": "utility"

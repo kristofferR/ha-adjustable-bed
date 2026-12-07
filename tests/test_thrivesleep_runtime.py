@@ -17,6 +17,7 @@ from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
 from custom_components.adjustable_bed.number import _number_entities_for
+from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.switch import _switch_entities_for
 from tests.test_richmat_family_flow import setup_flow
@@ -176,7 +177,11 @@ async def test_native_product_entities_do_not_expose_other_product_controls(hass
 async def test_level5_music_page_entities_send_and_show_the_reported_state(hass, runtime):
     target, client = runtime
     assert await target.async_connect()
-    entities = [*_button_entities_for(hass, target), *_binary_sensor_entities_for(hass, target)]
+    entities = [
+        *_button_entities_for(hass, target),
+        *_switch_entities_for(hass, target),
+        *_binary_sensor_entities_for(hass, target),
+    ]
 
     def entity(key):
         return next(e for e in entities if e.unique_id.endswith(key))
@@ -184,27 +189,42 @@ async def test_level5_music_page_entities_send_and_show_the_reported_state(hass,
     client.write_gatt_char.reset_mock()
     await entity("thrivesleep_music_next_song").async_press()
     assert written(client) == ["6e0100d342"]
-    assert entity("thrivesleep_music_bluetooth").is_on is None
+    switch = entity("controller_switch_thrivesleep_music_bluetooth")
+    assert switch.is_on is None and not switch.available
     notify(SimpleNamespace(client=client), "6e90b120cf")
-    assert entity("thrivesleep_music_bluetooth").is_on is True
-    assert not any(e.unique_id.endswith("thrivesleep_music_usb") for e in entities)
+    assert switch.is_on is True and switch.available
+    client.write_gatt_char.reset_mock()
+    await switch.async_turn_on()
+    assert written(client) == []
+    await switch.async_turn_off()
+    assert written(client) == ["6e0100d847"]
+    assert switch.is_on is False
+    # One switch: no toggle button, state sensor or USB control beside it.
+    assert not any(
+        e.unique_id.endswith(("music_blue_tooth_switch", "thrivesleep_music_usb"))
+        or e.unique_id.endswith("thrivesleep_music_bluetooth") and e is not switch
+        for e in entities
+    )
 
 
 @pytest.mark.parametrize("runtime", ("eco_comfort",), indirect=True)
-async def test_eco_sound_therapy_button_reaches_the_bed_after_the_light_reply(hass, runtime):
+async def test_eco_white_noise_sound_reaches_the_bed_after_the_light_reply(hass, runtime):
     target, client = runtime
     assert await target.async_connect()
     capabilities(SimpleNamespace(client=client))
-    buttons = _button_entities_for(hass, target)
-    button = next(e for e in buttons if e.unique_id.endswith("thrivesleep_sound_pink"))
+    select = next(
+        e for e in _select_entities_for(hass, target) if e.unique_id.endswith("thrivesleep_noise_sound")
+    )
+    assert select.current_option is None
     client.write_gatt_char.reset_mock()
-    await button.async_press()
+    await select.async_select_option("pink")
     assert written(client) == ["6e200a090401000202aa"]
+    assert select.current_option == "pink"
 
-    # After the link closes, a press reconnects; the new session's light reply
+    # After the link closes, a choice reconnects; the new session's light reply
     # opens the page again before the frame is sent.
     await target.async_disconnect()
-    assert button.available
+    assert select.available and select.current_option is None
 
     async def answer_light_query(char, data, **kwargs):
         if bytes(data).hex() == "6e0a000179":
@@ -212,8 +232,9 @@ async def test_eco_sound_therapy_button_reaches_the_bed_after_the_light_reply(ha
 
     client.write_gatt_char.reset_mock()
     client.write_gatt_char.side_effect = answer_light_query
-    await button.async_press()
-    assert written(client)[-1] == "6e200a090401000202aa"
+    await select.async_select_option("brown")
+    assert written(client)[-1] == "6e200a090401000203ab"
+    assert select.current_option == "brown"
 
 
 @pytest.mark.parametrize("mode", ("concurrent", "sequential"))

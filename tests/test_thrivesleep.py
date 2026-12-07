@@ -12,6 +12,7 @@ from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.thrivesleep import controller as bed
 from custom_components.adjustable_bed.beds.thrivesleep.receive import Receiver, decode
 from custom_components.adjustable_bed.beds.thrivesleep.services import Request, execute, validate
+from custom_components.adjustable_bed.card import CARD_AUDIO
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles.thrivesleep import (
     ACTIONS,
@@ -124,35 +125,57 @@ def published(c, key):
     return values[-1] if values else "unpublished"
 
 
-async def test_the_toggle_flips_the_state_reported_before_it_is_sent(clock):
-    ctrl, c = make()
+def music_switch(ctrl):
+    return next(s for s in ctrl.controller_switch_specs if s.key == "thrivesleep_music_bluetooth")
+
+
+@pytest.mark.parametrize("route", ["w1", "n1"])
+async def test_level5_bluetooth_music_switch_sends_the_toggle_only_to_change_it(clock, route):
+    ctrl, c = make("level5", route)
     await ctrl.start_notify()
-    notify(c, "6e90b120cf")
-    async with ctrl._ble_lock:
-        task = asyncio.create_task(ctrl.action("music_blue_tooth_switch"))
-        await asyncio.sleep(0)
-        notify(c, "6e90b000ae")  # Off, reported while the toggle waits to be sent.
-    await task
+    switch = music_switch(ctrl)
+    assert switch.state_key is bed.MUSIC_BLUETOOTH and switch.card is CARD_AUDIO
+    assert not switch.cancel_running and not switch.entity_registry_enabled_default
+    keys = {spec.key for spec in ctrl.controller_button_specs}
+    assert "thrivesleep_music_blue_tooth_switch" not in keys
+    # The key toggles, so nothing is sent before the bed reports the state.
+    assert switch.available_fn is not None and not switch.available_fn(ctrl)
+    c.client.write_gatt_char.reset_mock()
+    with raises_key("thrivesleep_music_bluetooth_unknown"):
+        await switch.set_fn(ctrl, True)
+    notify(c, "6e90b000ae")  # Off.
+    assert switch.available_fn(ctrl)
+    await switch.set_fn(ctrl, False)
+    assert frames(c) == []
+    toggle = codec.function(0xD8, single=route == "n1").hex()
+    await switch.set_fn(ctrl, True)
+    assert frames(c) == [toggle]
     assert published(c, bed.MUSIC_BLUETOOTH) is True
+    c.client.write_gatt_char.reset_mock()
+    await switch.set_fn(ctrl, False)
+    assert frames(c) == [toggle]
+    assert published(c, bed.MUSIC_BLUETOOTH) is False
     ctrl.on_disconnect()
+    assert not switch.available_fn(ctrl)
 
 
-async def test_a_cancelled_toggle_keeps_sensor_and_page_state_together(clock):
+@pytest.mark.parametrize(
+    ("report", "sent"),
+    [("6e90b120cf", []), ("6e90b000ae", ["6e0100d847"])],
+    ids=("now-on", "still-off"),
+)
+async def test_a_report_while_the_switch_waits_decides_the_toggle(clock, report, sent):
     ctrl, c = make()
     await ctrl.start_notify()
-
-    async def cancel_while_writing(*args, **kwargs):
-        task.cancel()
-
-    c.client.write_gatt_char.side_effect = cancel_while_writing
-    task = asyncio.create_task(ctrl.action("music_blue_tooth_switch"))
-    with pytest.raises(asyncio.CancelledError):
-        await task
-    shown = published(c, bed.MUSIC_BLUETOOTH)
-    c.client.write_gatt_char.side_effect = None
-    await ctrl.action("music_blue_tooth_switch")
-    # Whatever the cancelled toggle showed, the next one shows the opposite.
-    assert published(c, bed.MUSIC_BLUETOOTH) is (shown is not True)
+    notify(c, "6e90b000ae")
+    c.client.write_gatt_char.reset_mock()
+    async with ctrl._ble_lock:
+        task = asyncio.create_task(ctrl.set_music_bluetooth(True))
+        await asyncio.sleep(0)
+        notify(c, report)
+    await task
+    assert frames(c) == sent
+    assert published(c, bed.MUSIC_BLUETOOTH) is True
     ctrl.on_disconnect()
 
 
@@ -162,6 +185,8 @@ async def test_level5_music_page_sends_each_control(clock, route):
     await ctrl.start_notify()
     raw = route == "n1"
     for key in MUSIC_PAGE:
+        if key == bed.BLUETOOTH_TOGGLE:
+            continue  # The switch sends it.
         c.client.write_gatt_char.reset_mock()
         await ctrl.action(key)
         assert frames(c) == [codec.function(ACTIONS[key].code, single=raw).hex()]
@@ -175,8 +200,6 @@ async def test_level5_music_page_sends_each_control(clock, route):
         "music_blue_tooth_switch": "6e0100d847",
     }
     assert {key: codec.function(ACTIONS[key].code).hex() for key in MUSIC_PAGE} == expected
-    # The Bluetooth toggle above flipped the page's state on.
-    assert published(c, bed.MUSIC_BLUETOOTH) is True
     ctrl.on_disconnect()
 
 
@@ -206,15 +229,18 @@ def test_a_category_9_reply_needs_a_value_byte_before_its_checksum():
 async def test_a_bed_report_during_the_bluetooth_toggle_wins(clock):
     ctrl, c = make()
     await ctrl.start_notify()
+    notify(c, "6e90b000ae")
 
     async def report_while_writing(*args, **kwargs):
-        notify(c, "6e90b000ae")  # Off, against the toggle's optimistic on.
+        notify(c, "6e90b000ae")  # Still off, against the toggle's on.
 
     c.client.write_gatt_char.side_effect = report_while_writing
-    await ctrl.action("music_blue_tooth_switch")
+    await ctrl.set_music_bluetooth(True)
     assert published(c, bed.MUSIC_BLUETOOTH) is False
     c.client.write_gatt_char.side_effect = None
-    await ctrl.action("music_blue_tooth_switch")
+    c.client.write_gatt_char.reset_mock()
+    await ctrl.set_music_bluetooth(True)
+    assert frames(c) == ["6e0100d847"]
     assert published(c, bed.MUSIC_BLUETOOTH) is True
     ctrl.on_disconnect()
 
@@ -227,12 +253,15 @@ async def test_eco_sound_therapy_and_volume_wait_for_the_light_reply(clock):
         await ctrl.sound_therapy("white")
     with raises_key("thrivesleep_light_therapy"):
         await ctrl.action("music_volumu_up")
-    # The motor list's Bluetooth key needs no reply.
+    # The motor list's Bluetooth key needs no reply. The bed does not report
+    # it here, so it stays a button.
+    assert "thrivesleep_music_blue_tooth_switch" in {s.key for s in ctrl.controller_button_specs}
+    assert not ctrl.controller_switch_specs
     await ctrl.action("music_blue_tooth_switch")
     assert frames(c) == ["6e0100d847"]
     capabilities(c)
     c.client.write_gatt_char.reset_mock()
-    for option in ("close", "white", "pink", "brown"):
+    for option in ("off", "white", "pink", "brown"):
         await ctrl.sound_therapy(option)
     await ctrl.action("music_volumu_up")
     await ctrl.action("music_volumu_down")
@@ -248,6 +277,27 @@ async def test_eco_sound_therapy_and_volume_wait_for_the_light_reply(clock):
     ctrl.on_disconnect()
 
 
+async def test_eco_white_noise_sound_select_shows_what_was_sent(clock):
+    ctrl, c = make("eco_comfort")
+    await ctrl.start_notify()
+    capabilities(c)
+    (select,) = ctrl.controller_select_specs
+    assert select.key == "thrivesleep_noise_sound" and select.state_key is bed.NOISE_SOUND
+    assert select.options == ("off", "white", "pink", "brown")
+    assert select.card is CARD_AUDIO and not select.cancel_running
+    assert not select.entity_registry_enabled_default
+    assert not any(s.key.startswith("thrivesleep_sound_") for s in ctrl.controller_button_specs)
+    c.client.write_gatt_char.reset_mock()
+    await select.select_fn(ctrl, "pink")
+    assert frames(c) == ["6e200a090401000202aa"]
+    assert published(c, bed.NOISE_SOUND) == "pink"
+    await select.select_fn(ctrl, "off")
+    assert frames(c)[-1] == "6e20090904010000a5"
+    assert published(c, bed.NOISE_SOUND) == "off"
+    ctrl.on_disconnect()
+    assert published(c, bed.NOISE_SOUND) is None
+
+
 @pytest.mark.parametrize("product", ["level5", "cool_flow"])
 async def test_only_eco_comfort_offers_sound_therapy(clock, product):
     ctrl, c = make(product)
@@ -255,8 +305,8 @@ async def test_only_eco_comfort_offers_sound_therapy(clock, product):
     capabilities(c)
     with raises_key("option_unavailable"):
         await ctrl.sound_therapy("white")
+    assert not ctrl.controller_select_specs
     keys = {spec.key for spec in ctrl.controller_button_specs}
-    assert not any(key.startswith("thrivesleep_sound_") for key in keys)
     assert any(key.startswith("thrivesleep_music_") for key in keys) is (product == "level5")
     ctrl.on_disconnect()
 
