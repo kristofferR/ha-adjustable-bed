@@ -80,6 +80,20 @@ _ALARMS: Final = {
     "4i": (0x2E,),
 }
 _LABELS: Final = {"earm": "EARm", "2i": "2i", "3i": "3i", "4i": "4i"}
+# The legacy massage page's music cards: previous/next (D2/D3), volume (D4/D5),
+# pause/start (D7) and vibration mode (D6). The other music functions a surface
+# lists (B7-B9, D8, C4) render as a massage-intensity card instead.
+_VOLUME: Final = (("Volume+", 0xD4), ("Volume-", 0xD5))
+_VIBRATION: Final = (("Vibration Mode", 0xD6),)
+_PAUSE: Final = (("Pause/Start", 0xD7),)
+_TRACKS: Final = (("Previous", 0xD2), ("Next", 0xD3))
+_MUSIC: Final = {
+    **dict.fromkeys(["a5rn", "afrn", "dtrm", "garm", "gkrm", "glrm", "gqrm", "hwrm", "hyrm", "ltrm"], _VOLUME + _VIBRATION),
+    **dict.fromkeys(["alrn", "amrn", "born", "crrn", "ddrn", "hxrm", "kgrm"], _VOLUME + _PAUSE + _VIBRATION),
+    **dict.fromkeys(
+        ["aern", "d1rn", "e2rn", "fgrm", "fmrm", "fnrm", "k5rm", "mprm"], _TRACKS + _VOLUME + _PAUSE + _VIBRATION
+    ),
+}
 
 
 def _layouts() -> dict[str, Layout]:
@@ -92,7 +106,7 @@ def _layouts() -> dict[str, Layout]:
     result: dict[str, Layout] = {
         key: Layout(
             _LABELS.get(key, key.upper()),
-            Surface(*motor[key], memory[key], massage[key]),
+            Surface(*motor[key], memory[key], massage[key] + _MUSIC.get(key, ())),
             typed.get((key, "C")),
             typed.get((key, "D")),
             modes[key],
