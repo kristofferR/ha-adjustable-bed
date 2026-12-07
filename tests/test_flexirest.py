@@ -596,3 +596,18 @@ async def test_volume_reply_reports_the_level(controller):
 
     controller._parse_notification(bytes.fromhex("FFFFFFFF0100150B032004"))  # N8
     assert controller._coordinator.controller_state.get(AUDIO_VOLUME) == 3
+
+
+async def test_a_changed_audio_flag_is_stored_from_the_reply(controller):
+    session = MagicMock()
+    session.is_current.return_value = True
+    controller.async_after_connect = AsyncMock()  # Keep startup queries out of this test.
+    controller._session = session
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
+    controller._parse_notification(bytes.fromhex("FFFFFFFF010004131F0730002201020111"))  # N7, audio
+    assert session.persist_capability_snapshot.call_count == 1
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B000B04"))  # N6, no audio
+    assert session.persist_capability_snapshot.call_count == 2
+    session.is_current.return_value = False
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
+    assert session.persist_capability_snapshot.call_count == 2

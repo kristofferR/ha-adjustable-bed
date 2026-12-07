@@ -35,7 +35,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     PositionNumberSpec,
 )
-from ..lifecycle import CapabilitySnapshotPolicy
+from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
 from .controller import AUDIO_VOLUME
 from .sophie import SophieController
 from .sophie_state import (
@@ -74,6 +74,7 @@ class FlexirestController(SophieController):
             saved if isinstance(saved, bool) else coordinator.controller_state.get(ALARM_AUDIO)
         )
         self._reported_alarm: tuple[int, bytes] | None = None
+        self._session: ControllerSession | None = None
 
     @property
     def profile(self) -> SolaceProfile:
@@ -473,9 +474,23 @@ class FlexirestController(SophieController):
             )
         )
 
+    async def async_after_connect(self, session: ControllerSession) -> None:
+        self._session = session
+        await super().async_after_connect(session)
+
     def on_disconnect(self) -> None:
         self._reported_alarm = None
+        self._session = None
         super().on_disconnect()
+
+    def _remember_audio(self, audio: bool) -> bool:
+        """Store a changed audio flag at once, as the app saves it per bed."""
+        changed = audio is not self._audio
+        self._audio = audio
+        session = self._session
+        if changed and session is not None and session.is_current():
+            session.persist_capability_snapshot()
+        return audio
 
     async def lights_off(self) -> None:
         await self.write_command(app.LIGHT_OFF)
@@ -511,11 +526,11 @@ class FlexirestController(SophieController):
         ):
             updates += [SYNC_SUPPORTED(True), SYNCHRO_MODE(data[8] == 1)]
         if data.startswith(codec.HEADER + bytes((1, 0, 3, 11))) and len(data) >= 9:
-            self._audio = data[8] != 0
+            audio = self._remember_audio(data[8] != 0)
             self._reported_alarm = None
             updates += [
                 ALARM_SUPPORTED(True),
-                ALARM_AUDIO(self._audio),
+                ALARM_AUDIO(audio),
                 ALARM_ENABLED(False),
                 ALARM_TIME(None),
                 ALARM_WEEKDAYS(""),
@@ -524,7 +539,7 @@ class FlexirestController(SophieController):
                 ALARM_RING(False),
             ]
         elif data.startswith(codec.HEADER + bytes((1, 0, 4, 19))) and len(data) >= 17:
-            self._audio = data[8] not in (15, 175)
+            audio = self._remember_audio(data[8] not in (15, 175))
             self._reported_alarm = (self._generation, bytes(data[:17]))
             self._raw.update(
                 alarm_status=f"{data[8]:02X}",
@@ -533,7 +548,7 @@ class FlexirestController(SophieController):
             )
             updates += [
                 ALARM_SUPPORTED(True),
-                ALARM_AUDIO(self._audio),
+                ALARM_AUDIO(audio),
                 ALARM_ENABLED(data[8] in (15, 31)),
                 ALARM_TIME(f"{data[9]:02x}:{data[10]:02x}"),
                 ALARM_WEEKDAYS(",".join(str(day) for day in range(1, 8) if data[12] & 1 << day)),
