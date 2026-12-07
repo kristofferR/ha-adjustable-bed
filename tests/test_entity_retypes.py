@@ -633,17 +633,30 @@ async def test_only_a_dreamsense_bed_with_the_light_timer_gets_it_for_its_number
 async def test_malouf_okin_assumed_light_upgrades_to_feedback_light(
     hass: HomeAssistant,
 ) -> None:
-    """Malouf OKIN entries migrate their assumed light to the feedback-backed light."""
+    """Malouf OKIN entries migrate assumed light only when feedback is available."""
     registry = er.async_get(hass)
     entry = _entry(hass)
     _row(registry, entry, "light", "under_bed_lights_assumed", "bed_under_bed_lights")
 
-    async_carry_over_retyped_entities(hass, entry, _runtime("keeson"))
+    def runtime(bed_type: str, feedback: bool) -> SimpleNamespace:
+        return SimpleNamespace(
+            bed_type=bed_type,
+            entity_unique_id=lambda key: f"{ADDRESS}_{key}",
+            capability_controller=SimpleNamespace(
+                supports_light_state_feedback=feedback, newly_enabled_entities=frozenset()
+            ),
+        )
+
+    # Non-Malouf and FFE5/FFE9-only Malouf receivers keep the assumed light.
+    async_carry_over_retyped_entities(hass, entry, runtime("keeson", True))
+    async_carry_over_retyped_entities(hass, entry, runtime("malouf_legacy_okin", False))
+    async_carry_over_retyped_entities(hass, entry, runtime("malouf_new_okin", False))
     untouched = registry.async_get("light.bed_under_bed_lights")
     assert untouched is not None
     assert untouched.unique_id == f"{ADDRESS}_under_bed_lights_assumed"
 
-    async_carry_over_retyped_entities(hass, entry, _runtime("malouf_new_okin"))
+    # Once feedback is available, the assumed light upgrades in place.
+    async_carry_over_retyped_entities(hass, entry, runtime("malouf_legacy_okin", True))
     upgraded = registry.async_get("light.bed_under_bed_lights")
     assert upgraded is not None
     assert upgraded.unique_id == f"{ADDRESS}_under_bed_lights"

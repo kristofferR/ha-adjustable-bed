@@ -1071,3 +1071,22 @@ async def test_on_connect_reply_unblocks_lights_off_for_remote_lit_bed() -> None
     await ctrl.lights_off()
     assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
 
+
+async def test_serialized_light_commands_sync_state_before_next_notification() -> None:
+    ctrl = make_controller("okin_new", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+    ctrl._notification_handler(sender, bytearray.fromhex("000b0000000000000000"))
+    ctrl.client.write_gatt_char.reset_mock()
+
+    await ctrl.lights_on()
+    assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
+    ctrl.client.write_gatt_char.reset_mock()
+
+    # Back-to-back turn_on before notification arrives must not invert the light.
+    await ctrl.lights_on()
+    assert written(ctrl) == []
+
+    # Back-to-back turn_off before notification arrives must toggle it back off.
+    await ctrl.lights_off()
+    assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
+

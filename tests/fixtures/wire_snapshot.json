@@ -56001,7 +56001,7 @@
 "malouf_legacy_okin": {
 "info": {"bed_type": "malouf_legacy_okin", "controller": "MaloufLegacyOkinController", "module": "malouf.controller", "pulse": [7, 150]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"0000ffe4","notify","",1,0]]},
+"connect": {"status":"no_writes"},
 "head_up": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16010000000004",7,157],[949,"0000ffe9",true,"e6fe16000000000005",1,0]]},
 "head_down": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16020000000003",7,157],[949,"0000ffe9",true,"e6fe16000000000005",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16000000000005",1,0]]},
@@ -56031,8 +56031,8 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16000001000004",3,7]]},
 "memory_program_1": {"status":"ok","writes":[[150,"0000ffe9",true,"e6fe16000001000004",85,157]]},
 "lights_toggle": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16000002000003",1,0]]},
-"lights_on": {"error":"ValueError","status":"error","writes":[]},
-"lights_off": {"error":"ValueError","status":"error","writes":[]},
+"lights_on": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16000002000003",1,0]]},
+"lights_off": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16000002000003",1,0]]},
 "massage_toggle": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16000200000003",1,0]]},
 "massage_off": {"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16000000020003",1,0]]},
 "cover:back_open": {"as":"back_up","ok":"ok","status":"same"},

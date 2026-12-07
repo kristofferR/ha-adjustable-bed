@@ -471,8 +471,6 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_COMFORTBASE_ORE: _ControllerSpec("hestia.comfortbase_ore", "ComfortBaseOreController"),
     "hestia_motion": _ControllerSpec("hestia.controller", "HestiaController"),
     BED_TYPE_OKIN_ORE: _ControllerSpec("okin_ore", "OkinOreController"),
-    BED_TYPE_MALOUF_NEW_OKIN: _ControllerSpec("malouf.controller", "MaloufNewOkinController"),
-    BED_TYPE_MALOUF_LEGACY_OKIN: _ControllerSpec("malouf.controller", "MaloufLegacyOkinController"),
     BED_TYPE_TIMOTION_AHF: _ControllerSpec("timotion_ahf", "TiMOTIONAhfController"),
     BED_TYPE_BEDJET_POWERLAYER: _ControllerSpec(
         "bedjet_powerlayer", "BedJetPowerLayerController"
@@ -678,6 +676,8 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_LINAK: _BuilderSpec("linak.controller"),
     BED_TYPE_LOGICDATA_APP: _BuilderSpec("logicdata.app"),
     BED_TYPE_MALOUF_APP: _BuilderSpec("malouf.app"),
+    BED_TYPE_MALOUF_NEW_OKIN: _BuilderSpec("malouf.controller", "build_new_okin"),
+    BED_TYPE_MALOUF_LEGACY_OKIN: _BuilderSpec("malouf.controller", "build_legacy_okin"),
     BED_TYPE_MOTION_BED: _BuilderSpec("motion_bed.controller"),
     BED_TYPE_MOTOMOTION: _BuilderSpec("motomotion.controller"),
     BED_TYPE_AMBIENT: _BuilderSpec("ambient.controller"),

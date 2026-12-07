@@ -620,7 +620,8 @@ connection. Their advertising manufacturer payload commonly contains `BTCB`.
 Those devices are treated as this route. When the FFE0/FFE4 notify
 characteristic is present, this route subscribes and parses 10-, 16- and 20-byte
 status notifications for under-bed light state (exposing a stateful light entity
-alongside the native light toggle button) and remaining massage time.
+alongside the native light toggle button) and remaining massage time. Receivers
+without FFE0/FFE4 keep the opt-in assumed light and native toggle button.
 
 | Operation | Timing |
 |-----------|--------|

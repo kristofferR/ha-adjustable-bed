@@ -17,14 +17,17 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import TYPE_CHECKING, ClassVar
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakError
 
 from ...codec import malouf as malouf_codec
+from ...command_scheduler import Delivery, delivered
 from ...const import (
+    BED_TYPE_MALOUF_LEGACY_OKIN,
+    BED_TYPE_MALOUF_NEW_OKIN,
     CONF_MALOUF_LAYOUT,
     CONF_MALOUF_MEMORY_SLOTS,
     MALOUF_LAYOUT_AUTO,
@@ -46,10 +49,14 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from ..lifecycle import CapabilitySnapshotPolicy
 from .state import MASSAGE_REMAINING_MINUTES
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+
     from ...coordinator import AdjustableBedCoordinator
+    from ..builder import BuildContext
     from ..lifecycle import ControllerSession
 
 _LOGGER = logging.getLogger(__name__)
@@ -220,19 +227,59 @@ def _save_memory_command(memory_num: int, device_name: str | None) -> int | None
     return None
 
 
+def _has_notify_characteristic(client: BleakClient, char_uuid: str) -> bool | None:
+    """Return whether ``client.services`` exposes ``char_uuid`` for notify, or None if unknown."""
+    services = getattr(client, "services", None)
+    if not services:
+        return None
+    target = char_uuid.lower()
+    saw_inspectable = False
+    for service in services:
+        getter = getattr(service, "get_characteristic", None)
+        if callable(getter):
+            saw_inspectable = True
+            char = getter(target)
+        elif (chars := getattr(service, "characteristics", None)) is not None:
+            saw_inspectable = True
+            char = next(
+                (c for c in chars if str(getattr(c, "uuid", "")).lower() == target),
+                None,
+            )
+        else:
+            continue
+        if char is not None:
+            props = getattr(char, "properties", None)
+            return not props or "notify" in props or "indicate" in props
+    return False if saw_inspectable else None
+
+
 class _MaloufOkinFeedbackController(BedController):
     """Shared OKIN notification subscription and light/massage state feedback."""
 
     _transport_key: ClassVar[malouf_codec.TransportKey]
+    _default_light_state_feedback: ClassVar[bool]
     _status_query_timeout: float = 1.0
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        capability_snapshot: Mapping[str, object] | None = None,
+        feedback_channel_available: bool | None = None,
+    ) -> None:
         super().__init__(coordinator)
         self._notify_uuid: str | None = None
         self._massage_remaining: int | None = None
         self._light_status: int | None = None
+        self._light_state_generation = 0
         self._status_received = asyncio.Event()
         self._status_queried = False
+        stored = capability_snapshot.get("feedback_channel") if capability_snapshot else None
+        self._stored_feedback_channel: bool | None = stored if isinstance(stored, bool) else None
+        if feedback_channel_available is not None:
+            self._feedback_channel_available: bool | None = feedback_channel_available
+        else:
+            self._feedback_channel_available = self._stored_feedback_channel
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
@@ -240,6 +287,20 @@ class _MaloufOkinFeedbackController(BedController):
             "massage_remaining_minutes": self._massage_remaining,
             "underbed_light_status": self._light_status,
         }
+
+    @property
+    def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
+        return CapabilitySnapshotPolicy(deferred_reload=True)
+
+    def capability_snapshot(self) -> dict[str, bool] | None:
+        if self._feedback_channel_available is None:
+            return None
+        if (
+            self._feedback_channel_available == self._default_light_state_feedback
+            and self._stored_feedback_channel is None
+        ):
+            return None
+        return {"feedback_channel": self._feedback_channel_available}
 
     @property
     def supports_lights(self) -> bool:
@@ -253,8 +314,10 @@ class _MaloufOkinFeedbackController(BedController):
 
     @property
     def supports_light_state_feedback(self) -> bool:
-        """Return True - OKIN notifications report under-bed light state."""
-        return True
+        """Return True only when the OKIN feedback channel is available."""
+        if self._feedback_channel_available is not None:
+            return self._feedback_channel_available
+        return self._default_light_state_feedback
 
     @property
     def exposes_light_toggle_with_feedback(self) -> bool:
@@ -263,7 +326,9 @@ class _MaloufOkinFeedbackController(BedController):
 
     @property
     def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
-        return frozenset({("light", "under_bed_lights")})
+        if self.supports_light_state_feedback:
+            return frozenset({("light", "under_bed_lights")})
+        return frozenset()
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -272,7 +337,7 @@ class _MaloufOkinFeedbackController(BedController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        if self._coordinator.has_massage:
+        if self._coordinator.has_massage and self.supports_light_state_feedback:
             return (
                 massage_timer_sensor_spec(
                     "malouf_massage_remaining",
@@ -295,8 +360,33 @@ class _MaloufOkinFeedbackController(BedController):
                     self._status_received.wait(), timeout=self._status_query_timeout
                 )
 
+    async def _write_light_toggle_with_state(
+        self, write_toggle: Callable[[], Awaitable[None]]
+    ) -> None:
+        """Deliver one light toggle and synchronize cached state on delivery."""
+        previous = self._light_status
+        generation = self._light_state_generation
+
+        def show(delivery: Delivery) -> None:
+            if self._light_state_generation != generation or previous is None:
+                return
+            if delivery is Delivery.SENT:
+                self._light_status = 0 if previous else 1
+                self.forward_controller_state_updates(
+                    UNDER_BED_LIGHTS_ON(bool(self._light_status))
+                )
+            elif delivery is Delivery.PARTIAL:
+                self._light_status = None
+                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
+
+        with delivered(show):
+            await write_toggle()
+
     async def lights_on(self) -> None:
-        """Turn on under-bed light using reported bed state."""
+        """Turn on under-bed light using reported bed state when feedback is available."""
+        if not self.supports_light_state_feedback:
+            await self.lights_toggle()
+            return
         await self._ensure_light_status()
         if self._light_status is None:
             raise ValueError("Light state is unknown; use the native light toggle")
@@ -304,12 +394,20 @@ class _MaloufOkinFeedbackController(BedController):
             await self.lights_toggle()
 
     async def lights_off(self) -> None:
-        """Turn off under-bed light using reported bed state."""
+        """Turn off under-bed light using reported bed state when feedback is available."""
+        if not self.supports_light_state_feedback:
+            await self.lights_toggle()
+            return
         await self._ensure_light_status()
         if self._light_status is None:
             raise ValueError("Light state is unknown; use the native light toggle")
         if self._light_status:
             await self.lights_toggle()
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        """Subscribe to notifications and persist discovered feedback capability."""
+        await session.async_start_notify()
+        session.persist_capability_snapshot()
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         self._notify_callback = callback
@@ -319,10 +417,21 @@ class _MaloufOkinFeedbackController(BedController):
         client = self.client
         if client is None:
             raise ConnectionError("Not connected to bed")
+        present = _has_notify_characteristic(client, uuid)
+        if present is False:
+            self._feedback_channel_available = False
+            _LOGGER.debug(
+                "Malouf %s notification characteristic %s not present in GATT services",
+                self._transport_key,
+                uuid,
+            )
+            return
         try:
             async with self.ble_lock:
                 await client.start_notify(uuid, self._notification_handler)
         except BleakError as err:
+            if present is None:
+                self._feedback_channel_available = False
             _LOGGER.debug(
                 "Malouf %s notification characteristic %s unavailable: %s",
                 self._transport_key,
@@ -331,6 +440,7 @@ class _MaloufOkinFeedbackController(BedController):
             )
             return
         self._notify_uuid = uuid
+        self._feedback_channel_available = True
 
     async def stop_notify(self) -> None:
         uuid, self._notify_uuid = self._notify_uuid, None
@@ -352,15 +462,19 @@ class _MaloufOkinFeedbackController(BedController):
         if state.massage_remaining_minutes != self._massage_remaining:
             self._massage_remaining = state.massage_remaining_minutes
             updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
-        if state.light_status != self._light_status:
+        if state.light_status is not None:
+            self._light_state_generation += 1
+            old_light = self._light_status
             self._light_status = state.light_status
-            updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
+            if old_light is None or bool(self._light_status) != bool(old_light):
+                updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
         self._status_received.set()
         if updates:
             self.forward_controller_state_updates(*updates)
 
     def on_disconnect(self) -> None:
         """Forget light and massage timer reports of the dropped link."""
+        self._light_state_generation += 1
         self._status_received.clear()
         self._status_queried = False
         updates: list[StateUpdate] = []
@@ -383,10 +497,21 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], _MaloufOkinF
     """
 
     _transport_key = "okin_new"
+    _default_light_state_feedback = True
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        capability_snapshot: Mapping[str, object] | None = None,
+        feedback_channel_available: bool | None = None,
+    ) -> None:
         """Initialize the Malouf NEW_OKIN controller."""
-        super().__init__(coordinator)
+        super().__init__(
+            coordinator,
+            capability_snapshot=capability_snapshot,
+            feedback_channel_available=feedback_channel_available,
+        )
         self.profile = NEW_OKIN
 
     @property
@@ -588,24 +713,26 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], _MaloufOkinF
 
     async def async_refresh_diagnostics(self) -> None:
         """Interrogate light and massage timer state with ``00 B0``."""
-        if self.profile.status_query:
+        if self.profile.status_query and self.supports_light_state_feedback:
             self._status_queried = True
             await self.write_command(malouf_codec.STATUS_QUERY, cancel_event=asyncio.Event())
 
     async def async_on_connect(self, session: ControllerSession) -> None:
-        """Subscribe to notifications and interrogate initial bed state."""
-        await session.async_start_notify()
+        """Subscribe to notifications, persist feedback capability, and query initial state."""
+        await super().async_on_connect(session)
         if self._notify_uuid is not None:
             await self.async_refresh_diagnostics()
 
     async def _write_status_action(self, action: str) -> None:
         await self.write_command(self._frame(action))
-        if self.profile.status_query:
+        if self.profile.status_query and self.supports_light_state_feedback:
             await self.write_command(malouf_codec.STATUS_QUERY)
 
     # Light control
     async def lights_toggle(self) -> None:
-        await self._write_status_action("light")
+        await self._write_light_toggle_with_state(lambda: self.write_command(self._frame("light")))
+        if self.profile.status_query and self.supports_light_state_feedback:
+            await self.write_command(malouf_codec.STATUS_QUERY)
 
     # Massage control
     async def massage_head_toggle(self) -> None:
@@ -648,10 +775,21 @@ class MaloufLegacyOkinController(
     """
 
     _transport_key = "okin_legacy"
+    _default_light_state_feedback = False
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+    def __init__(
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        capability_snapshot: Mapping[str, object] | None = None,
+        feedback_channel_available: bool | None = None,
+    ) -> None:
         """Initialize the Malouf LEGACY_OKIN controller."""
-        super().__init__(coordinator)
+        super().__init__(
+            coordinator,
+            capability_snapshot=capability_snapshot,
+            feedback_channel_available=feedback_channel_available,
+        )
         self.profile = keeson_profiles.MALOUF_LEGACY_OKIN
         _LOGGER.debug("MaloufLegacyOkinController initialized")
 
@@ -903,7 +1041,9 @@ class MaloufLegacyOkinController(
     # Light control
     async def lights_toggle(self) -> None:
         """Toggle lights."""
-        await self.write_command(self._build_command(MaloufCommands.LIGHT_SWITCH))
+        await self._write_light_toggle_with_state(
+            lambda: self.write_command(self._build_command(MaloufCommands.LIGHT_SWITCH))
+        )
 
     # Massage control
     async def massage_head_toggle(self) -> None:
@@ -937,3 +1077,32 @@ class MaloufLegacyOkinController(
     async def massage_toggle(self) -> None:
         """Toggle massage timer."""
         await self.write_command(self._build_command(MaloufCommands.MASSAGE_TIMER))
+
+
+def _live_feedback_availability(
+    ctx: BuildContext, transport_key: malouf_codec.TransportKey
+) -> bool | None:
+    if ctx.client is None:
+        return None
+    uuid = malouf_codec.TRANSPORTS[transport_key].notify_characteristic
+    if uuid is None:
+        return False
+    return _has_notify_characteristic(ctx.client, uuid)
+
+
+async def build_new_okin(ctx: BuildContext) -> MaloufNewOkinController:
+    """Build MaloufNewOkinController with stored/live feedback channel capability."""
+    return MaloufNewOkinController(
+        ctx.coordinator,
+        capability_snapshot=ctx.stored_capabilities(BED_TYPE_MALOUF_NEW_OKIN),
+        feedback_channel_available=_live_feedback_availability(ctx, "okin_new"),
+    )
+
+
+async def build_legacy_okin(ctx: BuildContext) -> MaloufLegacyOkinController:
+    """Build MaloufLegacyOkinController with stored/live feedback channel capability."""
+    return MaloufLegacyOkinController(
+        ctx.coordinator,
+        capability_snapshot=ctx.stored_capabilities(BED_TYPE_MALOUF_LEGACY_OKIN),
+        feedback_channel_available=_live_feedback_availability(ctx, "okin_legacy"),
+    )

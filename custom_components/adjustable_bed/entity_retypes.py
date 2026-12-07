@@ -120,13 +120,14 @@ RETYPES: Final[tuple[Retype, ...]] = (
     ),
     # Octo's on/off light stays a switch.
     Retype("switch", "under_bed_lights", "light", "under_bed_lights", frozenset({BED_TYPE_OCTO})),
-    # Malouf OKIN routes now expose feedback-backed light state.
+    # Malouf OKIN routes with a usable feedback channel expose feedback-backed light state.
     Retype(
         "light",
         "under_bed_lights_assumed",
         "light",
         "under_bed_lights",
         only_on=frozenset({BED_TYPE_MALOUF_NEW_OKIN, BED_TYPE_MALOUF_LEGACY_OKIN}),
+        applies=lambda controller: controller.supports_light_state_feedback,
         identity_only=True,
     ),
     # Sleep readings that were text sensors.

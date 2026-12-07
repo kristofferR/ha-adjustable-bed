@@ -20,6 +20,7 @@ from ...alarm import AlarmCapability
 from ...card import CARD_PRESET_SAVE
 from ...codec import malouf as codec
 from ...codec.malouf import TRANSPORTS, TransportKey
+from ...command_scheduler import Delivery, delivered
 from ...const import (
     APP_PROFILE_DR_OZ,
     CONF_MALOUF_APP_MODEL,
@@ -100,6 +101,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         self._notify_uuid: str | None = None
         self._massage_remaining: int | None = None
         self._light_status: int | None = None
+        self._light_state_generation = 0
         self._status_received = asyncio.Event()
         self._status_queried = False
 
@@ -664,7 +666,27 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
 
     async def lights_toggle(self) -> None:
         self._require_function("light")
-        await self._action("light")
+        frame = self._frame("light")
+        query_after = self._route.status_query and "light" in self.profile.status_actions
+        previous = self._light_status
+        generation = self._light_state_generation
+
+        def show(delivery: Delivery) -> None:
+            if self._light_state_generation != generation or previous is None:
+                return
+            if delivery is Delivery.SENT:
+                self._light_status = 0 if previous else 1
+                self.forward_controller_state_updates(
+                    UNDER_BED_LIGHTS_ON(bool(self._light_status))
+                )
+            elif delivery is Delivery.PARTIAL:
+                self._light_status = None
+                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
+
+        with delivered(show):
+            await self.write_command(frame)
+        if query_after:
+            await self.write_command(codec.STATUS_QUERY)
 
     @property
     def supports_massage(self) -> bool:
@@ -877,8 +899,10 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             self._massage_remaining = state.massage_remaining_minutes
             updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
         if self._transport != "okin_custom":
-            if state.light_status != self._light_status:
-                self._light_status = state.light_status
+            self._light_state_generation += 1
+            old_light = self._light_status
+            self._light_status = state.light_status
+            if old_light is None or bool(self._light_status) != bool(old_light):
                 # RemoteFragment.setLightStatus selects the light for every
                 # nonzero integer, including signed legacy notification values.
                 updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
@@ -888,6 +912,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
 
     def on_disconnect(self) -> None:
         """Forget the light and massage timer reports of the dropped link."""
+        self._light_state_generation += 1
         self._status_received.clear()
         self._status_queried = False
         updates: list[StateUpdate] = []
