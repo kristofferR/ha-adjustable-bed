@@ -346,13 +346,7 @@ class MlilyController(MlilyRemoteController):
         if not self.music or key not in MUSIC_KEYS:
             raise invalid("option_unavailable")
         _, code, releases = MUSIC_KEYS[key]
-        # The volume keys step a level the bed does not report.
-        steps = key in ("music_volume_up", "music_volume_down")
-        await self._press(
-            code,
-            release_after=0 if releases else None,
-            sent=(MUSIC_VOLUME_LEVEL(None),) if steps else (),
-        )
+        await self._press(code, release_after=0 if releases else None)
 
     async def set_music_volume(self, level: float) -> None:
         if not self.music:

@@ -5638,15 +5638,15 @@ not an unconditional connect-time unlock.
 
 M10 and M3ProMusic also get the app's music card for the bed's speaker:
 **Bluetooth music on/off**, **USB music on/off** (Bluetooth or built-in),
-**Previous music track**, **Play or pause music**, **Next music track**,
-**Music volume down** and **Music volume up** buttons, a **Music volume** from 0
-to 15 and **Music massage** (the app's Music Sync: Off, Low, Medium or High). They start disabled. No bed reply
+**Previous music track**, **Play or pause music** and **Next music track**
+buttons, a **Music volume** from 0 to 15 and **Music massage** (the app's Music
+Sync: Off, Low, Medium or High). They start disabled. No bed reply
 gates them: like the other controls they stay available while the bed is
 disconnected, and none takes a side. The app shows the source, track, volume and
 vibration controls only while the bed reports Bluetooth audio on, and the
 strengths only while it reports Music Sync on; Home Assistant offers them all.
-Music volume and Music massage show what Home Assistant last sent; a volume
-button makes Music volume unknown.
+Music volume and Music massage show what Home Assistant last sent. The card's
+volume step keys (`D4`, `D5`) are left out: Music volume sets any level directly.
 
 #### Commands
 
@@ -5774,8 +5774,6 @@ Music card (M10, M3ProMusic), with no side:
 | Previous music track | `6E 01 00 D2 41` then `6E 01 00 6E DD` | `D2` then `6E` |
 | Play or pause music | `6E 01 00 D7 46` then `6E 01 00 6E DD` | `D7` then `6E` |
 | Next music track | `6E 01 00 D3 42` then `6E 01 00 6E DD` | `D3` then `6E` |
-| Music volume down | `6E 01 00 D5 44` | `D5` |
-| Music volume up | `6E 01 00 D4 43` | `D4` |
 | Music volume 8 (0 to 15) | `6E 88 D1 08 CF` | `6E 88 D1 08 CF` |
 | Music massage: Off | `6E 88 D2 00 C8` | `6E 88 D2 00 C8` |
 | Music massage: Low | `6E 88 D2 01 C9` | `6E 88 D2 01 C9` |

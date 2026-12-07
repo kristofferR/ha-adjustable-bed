@@ -669,9 +669,9 @@ def test_accepted_massage_and_rgb_fields_are_diagnostics(packet, expected):
 
 # The two products whose objects set the music card flag (offset 0x40).
 MUSIC_PRODUCTS = {"bedm10", "bedm3promusic"}
+# The volume step keys are left out: the Music volume number sets any level.
 MUSIC_KEYS = {
-    "music_bluetooth", "music_source", "music_previous", "music_play_pause",
-    "music_next", "music_volume_down", "music_volume_up",
+    "music_bluetooth", "music_source", "music_previous", "music_play_pause", "music_next",
 }
 
 
@@ -738,8 +738,6 @@ async def test_music_card_entities_send_the_cards_frames(hass, product, nordic):
             "music_previous": [key(0xD2), stop],
             "music_play_pause": [key(0xD7), stop],
             "music_next": [key(0xD3), stop],
-            "music_volume_down": [key(0xD5)],
-            "music_volume_up": [key(0xD4)],
         }
         assert set(buttons) == set(expected)
         with virtual_clock():
@@ -749,8 +747,8 @@ async def test_music_card_entities_send_the_cards_frames(hass, product, nordic):
                 c._client.write_gatt_char.reset_mock()
                 await buttons[name].async_press()
                 assert ha_frames(c) == sent, name
-            # A volume key moves the level by a step the bed does not report.
-            assert volume.native_value is None
+            # No key steps the volume, so the level sent stays shown.
+            assert volume.native_value == 8
             c._client.write_gatt_char.reset_mock()
             await volume.async_set_native_value(15)
             for option in ("low", "medium", "high", "off"):

@@ -32,7 +32,9 @@ ALARM_PRESETS: Final = {
 # The music card's speaker keys: name, code, and whether the key sends STOP
 # when released. The track keys are the remote page's tap-and-release
 # control, which sends STOP on release; the others send once. They go out as
-# product actions do: bare on Nordic, framed with no side elsewhere.
+# product actions do: bare on Nordic, framed with no side elsewhere. The
+# card's volume step keys (D4, D5) are left out: the volume slider sets any
+# level directly, and a step would leave it unknown.
 MUSIC_KEYS: Final[dict[str, tuple[str, int, bool]]] = {
     key: (KEY_NAMES[code], code, releases)
     for key, code, releases in (
@@ -41,8 +43,6 @@ MUSIC_KEYS: Final[dict[str, tuple[str, int, bool]]] = {
         ("music_previous", 0xD2, True),
         ("music_play_pause", 0xD7, True),
         ("music_next", 0xD3, True),
-        ("music_volume_down", 0xD5, False),
-        ("music_volume_up", 0xD4, False),
     )
 }
 # The card's settings, ``6E 88 selector value sum8`` on every route: the
