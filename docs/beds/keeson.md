@@ -1991,6 +1991,9 @@ pulse targets. Hardware behavior remains unverified.
 - Cover stop and **Stop all** send the zero key frame (MX: the release queries).
 - Opaque app keys such as *Memory Level 1* or *M4* are buttons, not memory slots:
   no app has a physical memory-save command.
+- **Music** recalls a stored position: the apps hold it like TV and Lounge and
+  send a preset key (`0x10000`, or `0x4000` on Q-Plus H and M1). It plays
+  nothing, so it is a preset button in the card's presets.
 - Each app's key table, generated from its profile, is in its section below.
 
 #### Timing

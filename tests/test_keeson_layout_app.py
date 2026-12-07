@@ -904,3 +904,25 @@ async def test_diagnostic_callback_change_does_not_repeat_session_initialization
     assert coord.client.start_notify.await_count == 1
     assert ctrl._notify_callback is callback
     assert packets(coord) == []
+
+
+MUSIC_LAYOUTS = [
+    (app, layout)
+    for app, layouts in APP_LAYOUTS.items()
+    for layout in layouts
+    if any(action.key == "music" for action in app_profile(app, layout).actions)
+]
+
+
+@pytest.mark.parametrize(("app", "layout"), MUSIC_LAYOUTS)
+async def test_music_key_is_a_stored_position_preset(app, layout):
+    # The apps hold Music like TV and Lounge to recall a stored position; it plays nothing.
+    ctrl, coord = await ready(app, layout)
+    spec = next(s for s in ctrl.controller_button_specs if s.key == "music")
+    assert spec.translation_key == "catalog_preset"
+    assert spec.translation_placeholders == {"action": "Music"}
+    assert spec.card.section == "presets"
+    assert spec.entity_registry_enabled_default
+    await spec.press_fn(ctrl)
+    mask = next(a.mask for a in ctrl.profile.actions if a.key == "music")
+    assert packets(coord)[0] == ctrl._frame(mask)
