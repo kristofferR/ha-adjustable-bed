@@ -136960,7 +136960,7 @@
 "preset_lounge": {"error":"ValueError","status":"error","writes":[]}
 }},
 "symphony:12:9": {
-"info": {"bed_type": "symphony", "controller": "SymphonyController", "gaps": ["button:symphony_massage_head_strength", "button:symphony_massage_foot_strength", "button:symphony_massage_wave_next", "button:symphony_massage_timer", "select:symphony_light_color=white", "select:symphony_light_color=red", "select:symphony_light_color=orange", "select:symphony_light_color=yellow", "select:symphony_light_color=green", "select:symphony_light_color=blue", "select:symphony_light_color=purple", "number:symphony_light_brightness=20", "number:symphony_light_brightness=80"], "module": "symphony.controller", "pulse": [10, 100]},
+"info": {"bed_type": "symphony", "controller": "SymphonyController", "gaps": ["button:symphony_massage_head_strength", "button:symphony_massage_foot_strength", "button:symphony_massage_wave_next", "button:symphony_massage_timer", "select:symphony_light_color=white", "select:symphony_light_color=red", "select:symphony_light_color=orange", "select:symphony_light_color=yellow", "select:symphony_light_color=green", "select:symphony_light_color=blue", "select:symphony_light_color=purple", "number:symphony_light_brightness=20", "number:symphony_light_brightness=80", "number:symphony_prompt_volume=15"], "module": "symphony.controller", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"2a000005810901ffff00002225124b",1,0],[7,"00002a26","read","",1,0],[7,"00002a27","read","",1,0],[107,"6e400002",true,"aa00000301071a010205030405",1,0],[114,"6e400002",true,"2a0000078100",1,0],[121,"6e400002",true,"2a0000068100",1,0],[128,"6e400002",true,"2a0000048100",1,0],[235,"6e400002",true,"2a000003810101",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"6e400002",true,"aa000001010401000000",1,0],[1000,"6e400002",true,"aa000001010400000000",1,0],[1007,"6e400002",true,"aa0000010200",1,0]]},
@@ -137040,6 +137040,10 @@
 "button:symphony_massage_foot_strength": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000068100",1,0]]},
 "button:symphony_massage_wave_next": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000068100",1,0]]},
 "button:symphony_massage_timer": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000068100",1,0]]},
+"button:symphony_previous_track": {"status":"ok","writes":[[0,"6e400002",true,"aa0000060a020005",1,0]]},
+"button:symphony_play_pause": {"status":"ok","writes":[[0,"6e400002",true,"aa0000060a020007",1,0]]},
+"button:symphony_next_track": {"status":"ok","writes":[[0,"6e400002",true,"aa0000060a020006",1,0]]},
+"button:symphony_reset_speaker": {"status":"ok","writes":[[0,"6e400002",true,"aa00000609020001",1,0]]},
 "select:symphony_light_color=white": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000048100",1,0]]},
 "select:symphony_light_color=red": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000048100",1,0]]},
 "select:symphony_light_color=orange": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000048100",1,0]]},
@@ -137059,6 +137063,10 @@
 "switch:symphony_light=off": {"status":"ok","writes":[[0,"6e400002",true,"aa00000401050000",1,0],[7,"6e400002",true,"2a0000048100",1,0]]},
 "number:symphony_light_brightness=20": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000048100",1,0]]},
 "number:symphony_light_brightness=80": {"error":"ValueError","status":"error","writes":[[0,"6e400002",true,"2a0000048100",1,0]]},
+"number:symphony_speaker_volume=0": {"status":"ok","writes":[[0,"6e400002",true,"aa00000604020000",1,0],[7,"6e400002",true,"2a0000068100",1,0]]},
+"number:symphony_speaker_volume=15": {"status":"ok","writes":[[0,"6e400002",true,"aa0000060402000f",1,0],[7,"6e400002",true,"2a0000068100",1,0]]},
+"number:symphony_prompt_volume=0": {"status":"ok","writes":[[0,"6e400002",true,"aa0000060d020000",1,0],[7,"6e400002",true,"aa00000609020002",1,0],[14,"6e400002",true,"2a0000068100",1,0]]},
+"number:symphony_prompt_volume=15": {"status":"timeout","writes":[[0,"6e400002",true,"2a0000068100",1,0]]},
 "preset_lounge": {"error":"ValueError","status":"error","writes":[]}
 }},
 "symphony:13:4": {

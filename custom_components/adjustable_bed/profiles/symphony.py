@@ -476,6 +476,31 @@ def sonic_timer(current: int) -> bytes:
     return okin_soundwave.record(6, 11, (0, 1, seconds & 255, seconds >> 8))
 
 
+# The Audio Control tab and the prompt-sound setting on selectors 8 and 9.
+AUDIO_KEYS: Final = {"previous_track": 5, "next_track": 6, "play_pause": 7}
+VOLUME_MAX: Final = 15
+SPEAKER_RESET: Final = 1
+PROMPT_MUTE: Final = 2
+PROMPT_UNMUTE: Final = 3
+
+
+def audio_key(key: str) -> bytes:
+    return okin_soundwave.record(6, 10, (0, AUDIO_KEYS[key]))
+
+
+def speaker_volume(volume: int) -> bytes:
+    return okin_soundwave.record(6, 4, (0, volume))
+
+
+def prompt_volume(volume: int) -> bytes:
+    return okin_soundwave.record(6, 13, (0, volume))
+
+
+def speaker_setting(value: int) -> bytes:
+    """Reset the speaker, or mute or unmute the prompt sound."""
+    return okin_soundwave.record(6, 9, (0, value))
+
+
 def sonic_strength(current: int, zone: int) -> bytes:
     raw = 2 * current + 2
     value = 4 if raw >= 8 or raw < 4 else 6 if raw < 6 else 8 if raw < 8 else 0
