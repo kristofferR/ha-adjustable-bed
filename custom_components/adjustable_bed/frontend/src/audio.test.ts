@@ -239,3 +239,15 @@ test("an unknown speaker state offers explicit On and Off", () => {
   const row = markup.find((template) => hasMarkup(template, 'class="dialog-btn"'))!;
   expect(row.strings.join("").split('class="dialog-btn"')).toHaveLength(3);
 });
+
+test("the playback key shows only an action the speaker supports", () => {
+  const { hass, add } = fixture();
+  // PAUSE only: paused offers no Play, playing offers Pause.
+  add("media_player.speaker", "Speaker", { supported_features: 1 }, "paused");
+  const labels = () => render(hass)
+    .filter((template) => hasMarkup(template, 'class="tile audio-button"'))
+    .map((button) => binding(button, "aria-label"));
+  expect(labels()).toEqual([]);
+  hass.states["media_player.speaker"].state = "playing";
+  expect(labels()).toEqual(["Pause"]);
+});

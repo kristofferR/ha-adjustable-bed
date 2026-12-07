@@ -188,14 +188,15 @@ class ControllerMediaPlayerSpec:
     volume_key: StateKey[int | None] | None = field(default=None, kw_only=True)
     volume_min: int = field(default=0, kw_only=True)
     volume_max: int = field(default=1, kw_only=True)
-    # Home Assistant's repeat modes ("off", "one", "all") the bed offers.
+    # Home Assistant's repeat mode: "off", "one" or "all". Its more-info cycles
+    # through all three, so a bed offering fewer keeps a select instead.
     repeat_key: StateKey[str | None] | None = field(default=None, kw_only=True)
-    repeat_modes: tuple[str, ...] = field(default=(), kw_only=True)
     source_key: StateKey[str | None] | None = field(default=None, kw_only=True)
     sources: tuple[str, ...] = field(default=(), kw_only=True)
     sound_mode_key: StateKey[str | None] | None = field(default=None, kw_only=True)
     sound_modes: tuple[str, ...] = field(default=(), kw_only=True)
-    # Discrete power, or a key that toggles it (sent only when the state differs).
+    # Discrete power, or a key that toggles it; either needs ``power_key``.
+    # A toggle key is sent only when the bed reports the opposite state.
     set_power_fn: Callable[[BedController, bool], Awaitable[None]] | None = field(
         default=None, kw_only=True
     )
@@ -232,10 +233,12 @@ class ControllerMediaPlayerSpec:
             raise ValueError("volume_max must exceed volume_min")
         if self.set_volume_fn is not None and self.volume_key is None:
             raise ValueError("A volume level needs the level the bed reports")
-        if (self.set_repeat_fn is None) != (not self.repeat_modes):
-            raise ValueError("A repeat setting needs both its modes and its command")
-        if not set(self.repeat_modes) <= {"off", "one", "all"}:
-            raise ValueError("Repeat modes are Home Assistant's off, one and all")
+        if (self.set_power_fn or self.toggle_power_fn) and self.power_key is None:
+            raise ValueError("A power control needs the power the bed reports")
+        if self.set_repeat_fn is not None and self.repeat_key is None:
+            raise ValueError("A repeat setting needs the mode the bed reports")
+        if (self.volume_up_fn is None) != (self.volume_down_fn is None):
+            raise ValueError("Volume keys come as a pair")
         if (self.select_source_fn is None) != (not self.sources):
             raise ValueError("A source select needs both its options and its command")
         if (self.select_sound_mode_fn is None) != (not self.sound_modes):

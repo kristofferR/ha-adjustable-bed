@@ -246,7 +246,7 @@ def operations(domain: str, entity: Any) -> Iterator[Operation]:
 
 
 def _media_player_operations(label: str, entity: Any) -> Iterator[Operation]:
-    """Each command a speaker's features offer; play/pause also sends a toggle key."""
+    """Each command a speaker's features offer, in its current reported state."""
     from homeassistant.components.media_player import MediaPlayerEntityFeature, RepeatMode
 
     spec = entity._spec
@@ -257,7 +257,11 @@ def _media_player_operations(label: str, entity: Any) -> Iterator[Operation]:
         (MediaPlayerEntityFeature.TURN_OFF, "off", entity.async_turn_off),
         (MediaPlayerEntityFeature.PLAY, "play", entity.async_media_play),
         (MediaPlayerEntityFeature.PAUSE, "pause", entity.async_media_pause),
-        (MediaPlayerEntityFeature.PAUSE, "play_pause", entity.async_media_play_pause),
+        (
+            MediaPlayerEntityFeature.PLAY | MediaPlayerEntityFeature.PAUSE,
+            "play_pause",
+            entity.async_media_play_pause,
+        ),
         (MediaPlayerEntityFeature.NEXT_TRACK, "next", entity.async_media_next_track),
         (MediaPlayerEntityFeature.PREVIOUS_TRACK, "previous", entity.async_media_previous_track),
         (MediaPlayerEntityFeature.VOLUME_STEP, "volume_up", entity.async_volume_up),
@@ -271,7 +275,7 @@ def _media_player_operations(label: str, entity: Any) -> Iterator[Operation]:
             volume = (level - spec.volume_min) / (spec.volume_max - spec.volume_min)
             yield f"{label}:volume={level}", lambda v=volume: entity.async_set_volume_level(v)
     if MediaPlayerEntityFeature.REPEAT_SET in features:
-        for mode in map(RepeatMode, spec.repeat_modes):
+        for mode in RepeatMode:
             yield f"{label}:repeat={mode}", lambda m=mode: entity.async_set_repeat(m)
     for source in entity.source_list or ():
         yield f"{label}:source={source}", lambda s=source: entity.async_select_source(s)

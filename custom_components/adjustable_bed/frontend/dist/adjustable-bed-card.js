@@ -789,7 +789,7 @@ var Hi=Object.defineProperty;var Li=Object.getOwnPropertyDescriptor;var R=(s,o,e
       ${y||g||v?d`<div class="audio-row">
         ${y?d`<div class="audio-buttons">
           ${n(H.PREVIOUS_TRACK)?a("media_previous_track","mdi:skip-previous","audio.previous"):c}
-          ${n(H.PLAY)||n(H.PAUSE)?l==="playing"?a("media_pause","mdi:pause","audio.pause"):a("media_play","mdi:play","audio.play"):c}
+          ${l==="playing"?n(H.PAUSE)?a("media_pause","mdi:pause","audio.pause"):c:n(H.PLAY)?a("media_play","mdi:play","audio.play"):c}
           ${n(H.NEXT_TRACK)?a("media_next_track","mdi:skip-next","audio.next"):c}
         </div>`:c}
         ${g?d`<label class="audio-volume">

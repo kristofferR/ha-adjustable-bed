@@ -43,6 +43,10 @@ SPEAKER_TRANSLATION_KEY: Final = "speaker"
 type _Command = Callable[[BedController], Awaitable[None]]
 
 
+async def _unchanged(_ctrl: BedController) -> None:
+    """Nothing to send: the bed already reports the requested state."""
+
+
 def _bind[T](
     command: Callable[[BedController, T], Awaitable[None]] | None, value: T
 ) -> _Command | None:
@@ -93,10 +97,8 @@ def media_player_features(spec: ControllerMediaPlayerSpec) -> MediaPlayerEntityF
         (feature.NEXT_TRACK, spec.next_fn),
         (feature.PREVIOUS_TRACK, spec.previous_fn),
         (feature.VOLUME_SET, spec.set_volume_fn),
-        (
-            feature.VOLUME_STEP,
-            spec.set_volume_fn or spec.volume_up_fn or spec.volume_down_fn,
-        ),
+        # Home Assistant steps an absolute level through VOLUME_SET itself.
+        (feature.VOLUME_STEP, spec.volume_up_fn and spec.volume_down_fn),
         (feature.REPEAT_SET, spec.set_repeat_fn),
         (feature.SELECT_SOURCE, spec.select_source_fn),
         (feature.SELECT_SOUND_MODE, spec.select_sound_mode_fn),
@@ -186,7 +188,10 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         playing = self._reported(self._spec.playing_key, bool)
         if playing is not None:
             return MediaPlayerState.PLAYING if playing else MediaPlayerState.PAUSED
-        if power or (self._spec.power_key is None and self.volume_level is not None):
+        if power:
+            return MediaPlayerState.ON
+        # A speaker with no power to report is on while it reports its volume.
+        if self._spec.power_key is None and self.volume_level is not None:
             return MediaPlayerState.ON
         return None
 
@@ -201,7 +206,7 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
     @property
     def repeat(self) -> RepeatMode | None:
         repeat = self._reported(self._spec.repeat_key, str)
-        return RepeatMode(repeat) if repeat in self._spec.repeat_modes else None
+        return RepeatMode(repeat) if repeat in set(RepeatMode) else None
 
     @property
     def source(self) -> str | None:
@@ -229,15 +234,26 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
 
         await self._coordinator.async_execute_controller_command(apply, cancel_running=False)
 
+    def _toggle_now(
+        self, key: StateKey[bool | None] | None, target: bool, toggle: _Command | None
+    ) -> _Command | None:
+        """A toggle key, sent only when the bed reports the opposite state.
+
+        Read inside the queued command, after earlier commands and the
+        connection, so two requests in a row never toggle twice.
+        """
+        if toggle is None:
+            return None
+        reported = self._reported(key, bool)
+        if reported is None:
+            raise invalid("speaker_state_unknown")
+        return _unchanged if reported is target else toggle
+
     async def _async_set_power(self, on: bool) -> None:
-        if self._spec.set_power_fn is None:
-            # A toggle key changes the power only when it differs.
-            if self._reported(self._spec.power_key, bool) is on:
-                return
-            await self._async_run(lambda spec: spec.toggle_power_fn)
-            return
         await self._async_run(
             lambda spec: _bind(spec.set_power_fn, on)
+            if spec.set_power_fn is not None
+            else self._toggle_now(spec.power_key, on, spec.toggle_power_fn)
         )
 
     async def async_turn_on(self) -> None:
@@ -247,14 +263,11 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         await self._async_set_power(False)
 
     async def _async_playback(self, playing: bool) -> None:
-        discrete = self._spec.play_fn if playing else self._spec.pause_fn
-        if discrete is None:
-            # The play/pause key changes playback only when it differs.
-            if self._reported(self._spec.playing_key, bool) is playing:
-                return
-            await self._async_run(lambda spec: spec.play_pause_fn)
-            return
-        await self._async_run(lambda spec: spec.play_fn if playing else spec.pause_fn)
+        def command(spec: ControllerMediaPlayerSpec) -> _Command | None:
+            discrete = spec.play_fn if playing else spec.pause_fn
+            return discrete or self._toggle_now(spec.playing_key, playing, spec.play_pause_fn)
+
+        await self._async_run(command)
 
     async def async_media_play(self) -> None:
         await self._async_playback(True)
@@ -286,6 +299,7 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         await self._async_run(command)
 
     async def async_volume_up(self) -> None:
+        # Without volume keys Home Assistant steps the level instead.
         if self._spec.volume_up_fn is None:
             await super().async_volume_up()
             return
@@ -298,11 +312,7 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         await self._async_run(lambda spec: spec.volume_down_fn)
 
     async def async_set_repeat(self, repeat: RepeatMode) -> None:
-        await self._async_run(
-            lambda spec: _bind(spec.set_repeat_fn, repeat.value)
-            if repeat.value in spec.repeat_modes
-            else None
-        )
+        await self._async_run(lambda spec: _bind(spec.set_repeat_fn, repeat.value))
 
     async def async_select_source(self, source: str) -> None:
         await self._async_run(

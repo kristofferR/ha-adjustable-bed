@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from types import SimpleNamespace
 from typing import Any
 
@@ -53,8 +54,13 @@ def player(
     if commands is not None:
         spec |= commands(bed)
 
+    # The coordinator runs one command at a time.
+    lock = asyncio.Lock()
+
     async def execute(command: Any, **_kwargs: Any) -> None:
-        await command(bed)
+        async with lock:
+            await asyncio.sleep(0)
+            await command(bed)
 
     runtime = SimpleNamespace(
         device_info=None,
@@ -66,7 +72,7 @@ def player(
     )
     declared = ControllerMediaPlayerSpec("speaker", **spec)
     bed.controller_media_player_specs = (declared,)
-    return AdjustableBedMediaPlayer(runtime, declared), bed  # ty: ignore[invalid-argument-type]  # a stand-in runtime
+    return AdjustableBedMediaPlayer(runtime, declared), bed
 
 
 def test_features_follow_the_declared_commands() -> None:
@@ -75,6 +81,7 @@ def test_features_follow_the_declared_commands() -> None:
     toggles = ControllerMediaPlayerSpec(
         "speaker", power_key=POWER, toggle_power_fn=bed.record("power"),
         play_pause_fn=bed.record("play_pause"), volume_up_fn=bed.record("up"),
+        volume_down_fn=bed.record("down"),
     )
     assert media_player_features(toggles) == (
         feature.TURN_ON | feature.TURN_OFF | feature.PLAY | feature.PAUSE | feature.VOLUME_STEP
@@ -84,8 +91,9 @@ def test_features_follow_the_declared_commands() -> None:
         next_fn=bed.record("next"), sources=("Bluetooth", "USB"),
         select_source_fn=bed.record("source"),
     )
+    # Home Assistant steps an absolute level itself.
     assert media_player_features(level) == (
-        feature.VOLUME_SET | feature.VOLUME_STEP | feature.NEXT_TRACK | feature.SELECT_SOURCE
+        feature.VOLUME_SET | feature.NEXT_TRACK | feature.SELECT_SOURCE
     )
     # Never media the bed cannot play.
     assert not media_player_features(level) & (feature.PLAY_MEDIA | feature.BROWSE_MEDIA)
@@ -98,8 +106,10 @@ def test_features_follow_the_declared_commands() -> None:
         {"volume_key": VOLUME, "volume_max": 0},
         {"power_key": POWER, "set_volume_fn": object()},
         {"power_key": POWER, "sources": ("USB",)},
-        {"power_key": POWER, "repeat_modes": ("one",)},
-        {"power_key": POWER, "repeat_modes": ("shuffle",), "set_repeat_fn": object()},
+        {"power_key": POWER, "set_repeat_fn": object()},
+        {"power_key": POWER, "volume_up_fn": object()},
+        # Power control needs reported power.
+        {"volume_key": VOLUME, "volume_max": 15, "set_power_fn": object()},
     ],
 )
 def test_a_spec_must_report_state_and_pair_its_options_with_a_command(spec: dict[str, Any]) -> None:
@@ -164,6 +174,28 @@ async def test_a_toggle_key_is_sent_only_to_change_the_state() -> None:
     await entity.async_media_play_pause()
     await entity.async_turn_off()
     assert [name for name, _ in bed.sent] == ["play_pause", "play_pause", "power"]
+    # An unknown state is never toggled toward a guess.
+    state.clear()
+    for call in (entity.async_turn_off(), entity.async_media_pause()):
+        with pytest.raises(ServiceValidationError):
+            await call
+    assert len(bed.sent) == 3
+
+
+async def test_a_toggle_reads_the_state_when_its_command_runs() -> None:
+    """Two requests in a row toggle once: the second sees the first's report."""
+    state: dict[Any, Any] = {POWER: False}
+    entity, bed = player(state, lambda bed: {"toggle_power_fn": bed.record("power")}, power_key=POWER)
+
+    async def toggle_and_report(ctrl: Any) -> None:
+        bed.sent.append(("power", None))
+        state[POWER] = not state[POWER]
+
+    bed.controller_media_player_specs = (
+        ControllerMediaPlayerSpec("speaker", power_key=POWER, toggle_power_fn=toggle_and_report),
+    )
+    await asyncio.gather(entity.async_turn_on(), entity.async_turn_on())
+    assert (bed.sent, state[POWER]) == ([("power", None)], True)
 
 
 async def test_discrete_commands_and_options() -> None:
@@ -177,7 +209,7 @@ async def test_discrete_commands_and_options() -> None:
             "select_source_fn": bed.record("source"),
         },
         power_key=POWER, repeat_key=REPEAT, source_key=SOURCE,
-        repeat_modes=("one", "all"), sources=("Bluetooth", "USB"),
+        sources=("Bluetooth", "USB"),
     )
     assert (entity.repeat, entity.source) == (RepeatMode.ONE, "USB")
     await entity.async_turn_off()
@@ -191,7 +223,6 @@ async def test_discrete_commands_and_options() -> None:
         ("source", ("Bluetooth",)),
     ]
     for call in (
-        entity.async_set_repeat(RepeatMode.OFF),
         entity.async_select_source("Radio"),
         entity.async_media_next_track(),
     ):
