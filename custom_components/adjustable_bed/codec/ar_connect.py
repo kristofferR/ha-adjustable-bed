@@ -249,20 +249,20 @@ class SoundtrackFramer:
     """The headboard's sound list: a length header, then a JSON object of file names.
 
     As in the app, payload bytes count only after a header longer than five, and the
-    list is the object's string values in order. A bare version reply is ignored.
+    list is the object's string values in order. Headers, version and error replies
+    are recognized as whole records, so a file name such as "terror.mp3" or a
+    character split across notifications stays payload.
     """
 
     length: int | None = None
     buffer: bytearray = field(default_factory=bytearray)
 
     def feed(self, data: bytes) -> tuple[str, ...] | None:
-        text = data.decode("utf-8")
-        if "error" in text or _version_reply(text):
+        record = whole_object(data)
+        if record is not None and ("error" in record or set(record) == {"version"}):
             return None
-        if "length" in text:
-            row = object_record(data)
-            assert row is not None
-            value = row.get("length")
+        if record is not None and "length" in record:
+            value = record["length"]
             self.length = value if type(value) is int else None
             if self.length is not None and not 0 <= self.length <= 65536:
                 self.clear()
@@ -286,12 +286,11 @@ class SoundtrackFramer:
         self.length = None
         self.buffer.clear()
 
-def _version_reply(text: str) -> bool:
-    """A whole version record, which the same characteristic answers to a read."""
-    if '"version"' not in text:
-        return False
+
+def whole_object(data: bytes) -> dict[str, object] | None:
+    """The notification as one complete JSON object, or None for a payload fragment."""
     try:
-        value = json.loads(text)
+        value = json.loads(data.decode("utf-8"))
     except ValueError:
-        return False
-    return isinstance(value, dict) and set(value) == {"version"}
+        return None
+    return value if isinstance(value, dict) else None

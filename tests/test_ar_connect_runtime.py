@@ -824,6 +824,19 @@ def test_soundtrack_list_reassembles_like_the_app():
     framer.feed(codec.compact_json({"length": 7}))
     with pytest.raises(ValueError):
         framer.feed(b'{"1":2}')
+    # Headers and replies are whole records: names containing "error" or "length",
+    # in one notification or split anywhere (even inside a character), are payload.
+    for body in (
+        codec.compact_json({"1": "terror.mp3", "2": "lengthy.mp3"}),
+        json.dumps({"1": "nåde.mp3"}, ensure_ascii=False).encode(),
+    ):
+        expected = tuple(json.loads(body).values())
+        framer.feed(codec.compact_json({"length": len(body)}))
+        assert framer.feed(body) == expected
+        for cut in range(1, len(body)):
+            framer.feed(codec.compact_json({"length": len(body)}))
+            assert framer.feed(body[:cut]) is None
+            assert framer.feed(body[cut:]) == expected, (body, cut)
     # A version reply between fragments is not list data, and the assembled body is
     # read as JSON even where a name spans the fragments' "error" check.
     body = codec.compact_json({"1": "terror.mp3"})

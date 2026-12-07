@@ -190,7 +190,7 @@ class HeadboardController(ArSessionController):
             # The sound list arrives by notification. Its read can bring a header,
             # which may repeat harmlessly; read payload bytes are left to the
             # notifications, since some backends also notify a read's value.
-            if key != "version" or b"length" in bytes(data):
+            if key != "version" or "length" in (codec.whole_object(bytes(data)) or {}):
                 self.receive(key, data)
 
     def receive(self, key: str, data: bytes) -> None:
