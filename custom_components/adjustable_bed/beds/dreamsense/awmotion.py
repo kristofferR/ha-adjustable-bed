@@ -136,7 +136,8 @@ class AwMotionController(DreamSenseController):
                 raise _AlreadyThere
 
         def bluetooth_off() -> None:
-            if self._selection.music_bluetooth:
+            # Not needed once a report shows Bluetooth audio on or the requested state.
+            if self._selection.music_bluetooth or receive.zen is on:
                 raise _AlreadyThere
 
         def attempt() -> None:

@@ -567,3 +567,17 @@ async def test_the_bluetooth_step_is_skipped_when_the_bed_reports_it_on_before_d
     assert written(c) == [ctrl.profile.frame(0xC4, single=session.single).hex()]
     assert ctrl._selection.music_bluetooth is True
     assert c.controller_state.get(ZEN_MODE) is True
+
+    async def zen_reported_while_waiting(packet, *args, **kwargs):
+        # The requested state reported while the Bluetooth step waits: nothing is needed.
+        ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00000"))
+        return await send(packet, *args, **kwargs)
+
+    ctrl._music_source_after = 0.0
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b10000"))
+    assert ctrl._selection.music_bluetooth is False
+    c.client.write_gatt_char.reset_mock()
+    ctrl._send = zen_reported_while_waiting
+    await spec.set_fn(ctrl, False)
+    assert written(c) == []
+    assert c.controller_state.get(ZEN_MODE) is False
