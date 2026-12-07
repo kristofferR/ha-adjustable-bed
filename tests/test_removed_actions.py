@@ -142,3 +142,19 @@ def test_no_removal_names_what_the_actions_still_accept() -> None:
         elif field is not None:
             options = field["selector"]["select"]["options"]
             assert removal.value not in options, removal
+
+
+def test_solace_audio_repair_names_the_replacement_for_each_operation() -> None:
+    def lines(data: dict[str, object]) -> list[str]:
+        matched = [r for r in REMOVALS if r.matches("solace_audio", data)]
+        if any(r.field is not None for r in matched):
+            matched = [r for r in matched if r.field is not None]
+        return [r.line for r in matched]
+
+    assert lines({"action": "set_volume"}) == [
+        "`adjustable_bed.solace_audio` `action: set_volume` → `media_player.volume_set`"
+    ]
+    assert lines({"action": "query"}) == ["`adjustable_bed.solace_audio` `action: query`"]
+    assert lines({}) == [
+        "`adjustable_bed.solace_audio` → `select.select_option or media_player.volume_set`"
+    ]
