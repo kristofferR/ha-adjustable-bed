@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_LIGHTING
+from ...card import CARD_AUDIO, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
@@ -48,7 +48,7 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
-    ControllerStateBinarySensorSpec,
+    ControllerSelectSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
     MotorControlSpec,
@@ -68,6 +68,10 @@ ALARMS: Final = StateKey[list[dict[str, int]]]("thrivesleep_alarms")
 LIGHT_SECONDS: Final = StateKey[int | None]("thrivesleep_light_seconds")
 ANTI_SNORE: Final = StateKey[bool | None]("thrivesleep_anti_snore")
 MUSIC_BLUETOOTH: Final = StateKey[bool | None]("thrivesleep_music_bluetooth")
+# Eco Comfort's sound therapy, as last sent: the bed does not report it.
+NOISE_SOUND: Final = StateKey[str | None]("thrivesleep_noise_sound")
+# The music page's Bluetooth key toggles it.
+BLUETOOTH_TOGGLE: Final = "music_blue_tooth_switch"
 WAKE_ACTIONS: Final = {
     "anti_snore": "anti_snoring",
     "zero_g": "zero_gravity",
@@ -129,8 +133,8 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
         self.sleep_name = ""
         self._snore_requested = False
         self._cleanup_context: CommandContext | None = None
-        # The music page's Bluetooth state: reported, or flipped by its own toggle.
-        self._music_bluetooth = False
+        # Level 5's Bluetooth music state: reported, or set by its own switch.
+        self._music_bluetooth: bool | None = None
         self._music_reports = 0
 
     @property
@@ -224,6 +228,9 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
                 or key in MASSAGE_TIMERS.values()
                 or key in ("motor_reset", "zero_gravity", "anti_snoring", "t_v_position")
                 or key.startswith("memory_position")
+                # Level 5 reports its Bluetooth music state, so the key is its switch.
+                or key == BLUETOOTH_TOGGLE
+                and self._reports_music
             ):
                 continue
             item = ACTIONS[key]
@@ -271,20 +278,6 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
                         cancel_movement=False,
                     )
                 )
-            for option, label in (
-                ("close", "Sound therapy off"),
-                ("white", "White noise"),
-                ("pink", "Pink noise"),
-                ("brown", "Brown noise"),
-            ):
-                if spec := catalog_button(
-                    "thrivesleep_sound_" + option,
-                    label,
-                    partial(_sound_therapy, option=option),
-                    kind=Kind.EXTRA,
-                    cancel_movement=False,
-                ):
-                    specs.append(spec)
         specs.append(
             ControllerButtonSpec(
                 "thrivesleep_query_alarms",
@@ -353,23 +346,44 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
                 ANTI_SNORE,
                 available_fn=lambda c: isinstance(c, ThriveSleepController) and bool(c.sleep_name),
             ),
+            ControllerSwitchSpec(
+                "thrivesleep_music_bluetooth",
+                "thrivesleep_music_bluetooth",
+                _music_bluetooth,
+                MUSIC_BLUETOOTH,
+                icon="mdi:bluetooth-audio",
+                # The key toggles, so a request needs the reported state.
+                available_fn=lambda c: (
+                    isinstance(c, ThriveSleepController) and c._music_bluetooth is not None
+                ),
+                cancel_running=False,
+                card=CARD_AUDIO,
+                # Off by default, like the page's other music controls.
+                entity_registry_enabled_default=False,
+            ),
         )
 
     @property
-    def controller_state_binary_sensor_specs(
-        self,
-    ) -> tuple[ControllerStateBinarySensorSpec, ...]:
-        if self.profile.key != "level5":
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if self.profile.key != "eco_comfort":
             return ()
         return (
-            ControllerStateBinarySensorSpec(
-                "thrivesleep_music_bluetooth",
-                "thrivesleep_music_bluetooth",
-                MUSIC_BLUETOOTH,
-                "mdi:bluetooth-audio",
-                entity_category=None,
+            ControllerSelectSpec(
+                "thrivesleep_noise_sound",
+                "thrivesleep_noise_sound",
+                NOISE_SOUND,
+                tuple(SOUND_THERAPY),
+                _sound_therapy,
+                cancel_running=False,
+                card=CARD_AUDIO,
+                # Off by default, like the page's other sound controls.
+                entity_registry_enabled_default=False,
             ),
         )
+
+    @property
+    def _reports_music(self) -> bool:
+        return self.profile.key == "level5"
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -418,6 +432,7 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
         count: bool = True,
         expires_at: float | None = None,
         before_write: Callable[[], None] | None = None,
+        unless: Callable[[], bool] | None = None,
     ) -> bool:
         submitted = False
 
@@ -451,6 +466,8 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
                         if count:
                             note_frame_skipped()
                         return False
+                    if unless is not None and unless():
+                        return False  # No longer needed: not a frame held back.
                     # Settle only an admitted write; queued user work stays cancellable.
                     return await settled(transmit(), eager_start=True)
             except asyncio.CancelledError:
@@ -532,7 +549,7 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
                 self.forward_controller_state_updates(ANTI_SNORE(None))
         if "antiSnore" in values and self.profile.key == "level5" and self.sleep_name:
             self.forward_controller_state_updates(ANTI_SNORE(values["antiSnore"] is True))
-        if "musicBluetooth" in values and self.profile.key == "level5":
+        if "musicBluetooth" in values and self._reports_music:
             self._music_reports += 1
             self._music_bluetooth = values["musicBluetooth"] is True
             self.forward_controller_state_updates(MUSIC_BLUETOOTH(self._music_bluetooth))
@@ -555,7 +572,7 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
         self.alarms.clear()
         self.sleep_name = ""
         self._snore_requested = False
-        self._music_bluetooth = False
+        self._music_bluetooth = None
         if self._coordinator.controller is self:
             self.forward_controller_state_updates(
                 ALARMS([]),
@@ -563,6 +580,7 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
                 ANTI_SNORE(None),
                 MASSAGE_TIMER_MINUTES(None),
                 MUSIC_BLUETOOTH(None),
+                NOISE_SOUND(None),
             )
 
     async def read_positions(self, motor_count: int = 2) -> None:
@@ -589,31 +607,39 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
         item = ACTIONS[action]
         code = item.alternate if alternate else item.code
         assert code is not None
-        frame = self.profile.frame(code, raw=link.raw)
-        if action != "music_blue_tooth_switch" or self.profile.key != "level5":
-            await self._send(link, frame, self._coordinator.cancel_command)
+        await self._send(
+            link, self.profile.frame(code, raw=link.raw), self._coordinator.cancel_command
+        )
+
+    async def set_music_bluetooth(self, on: bool) -> None:
+        """Level 5's Bluetooth music switch: its key toggles, so it is sent only to change it."""
+        if not self._reports_music:
+            raise invalid("option_unavailable")
+        link = self._live()
+        if self._music_bluetooth is None:
+            raise invalid("thrivesleep_music_bluetooth_unknown")
+        if on == self._music_bluetooth:
             return
-        # The page flips its shown state once the toggle is sent; a bed report
-        # after submission wins. State is captured as the frame is submitted.
-        captured: tuple[bool, int] | None = None
+        # A bed report after the frame's submission wins over the sent state.
+        reports: int | None = None
 
         def submit() -> None:
-            nonlocal captured
-            captured = (not self._music_bluetooth, self._music_reports)
+            nonlocal reports
+            reports = self._music_reports
 
         def show(delivery: Delivery) -> None:
-            if (
-                delivery is Delivery.SENT
-                and captured is not None
-                and self._current(link)
-                and self._music_reports == captured[1]
-            ):
-                self._music_bluetooth = captured[0]
-                self.forward_controller_state_updates(MUSIC_BLUETOOTH(captured[0]))
+            if delivery is Delivery.SENT and reports == self._music_reports and self._current(link):
+                self._music_bluetooth = on
+                self.forward_controller_state_updates(MUSIC_BLUETOOTH(on))
 
         with delivered(show):
             await self._send(
-                link, frame, self._coordinator.cancel_command, before_write=submit
+                link,
+                self.profile.frame(ACTIONS[BLUETOOTH_TOGGLE].code, raw=link.raw),
+                self._coordinator.cancel_command,
+                before_write=submit,
+                # A report that it already matches makes the toggle unneeded.
+                unless=lambda: self._music_bluetooth == on,
             )
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
@@ -773,14 +799,13 @@ class ThriveSleepController(ProfileExecution[ThriveSleepProfile], BedController)
         await self._send(self._live(), packet, self._coordinator.cancel_command)
 
     async def sound_therapy(self, option: str) -> None:
-        self._live()
+        link = self._live()
         if self.profile.key != "eco_comfort" or option not in SOUND_THERAPY:
             raise invalid("option_unavailable")
         if "light" not in self.features:
             raise invalid("thrivesleep_light_therapy")
-        await self._send(
-            self._live(), sound_therapy_frame(option), self._coordinator.cancel_command
-        )
+        with self.sent_state(NOISE_SOUND(option), is_current=lambda: self._current(link)):
+            await self._send(link, sound_therapy_frame(option), self._coordinator.cancel_command)
 
     async def snore(self, enabled: bool) -> None:
         if self.profile.key != "level5" or not self.sleep_name or type(enabled) is not bool:
@@ -886,8 +911,12 @@ async def _therapy(controller: BedController, *, option: str) -> None:
     await require_controller(controller, ThriveSleepController).therapy(option)
 
 
-async def _sound_therapy(controller: BedController, *, option: str) -> None:
+async def _sound_therapy(controller: BedController, option: str) -> None:
     await require_controller(controller, ThriveSleepController).sound_therapy(option)
+
+
+async def _music_bluetooth(controller: BedController, on: bool) -> None:
+    await require_controller(controller, ThriveSleepController).set_music_bluetooth(on)
 
 
 async def _query_alarms(controller: BedController) -> None:

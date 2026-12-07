@@ -103,8 +103,9 @@ STARTUP: Final = (
     ("deviceFunctionItemCheckMusic", 1),
 )
 THERAPY: Final = {"warm": (255, 140, 20), "neutral": (255, 220, 120), "cool": (255, 255, 255)}
-# Eco Comfort sound therapy: (source, mode) of the music source record.
-SOUND_THERAPY: Final = {"close": (0, 0), "white": (2, 1), "pink": (2, 2), "brown": (2, 3)}
+# Eco Comfort sound therapy: (source, mode) of the music source record. Off is
+# the page's close.
+SOUND_THERAPY: Final = {"off": (0, 0), "white": (2, 1), "pink": (2, 2), "brown": (2, 3)}
 
 
 def sound_therapy_frame(option: str) -> bytes:
