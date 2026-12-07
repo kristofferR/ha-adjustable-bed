@@ -654,10 +654,12 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
             "e5fe168000000086",
         }
     ),
-    # pre-v5 KeesonController
+    # pre-v5 KeesonController, plus the massage page's Stop
+    # (com.keeson.purpleBase 1.0.8 DataUtilSec.buildInstruct(0x02000000)).
     "purple_plus": frozenset(
         {
             "04020000000000",
+            "04020200000000",
             "04020000000100",
             "04020000000200",
             "04020000000400",
