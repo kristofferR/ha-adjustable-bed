@@ -8714,7 +8714,7 @@ No mandatory bond or PIN is implied by this app.
 Every product offers head/foot movement, reset, two custom memories, TV,
 zero gravity and anti-snore recall/programming; each preset's long press is its
 **Save** button. Ultra adds combined head/foot, lumbar, pillow and massage, and
-**Bluetooth speaker on/off** for the base's built-in speaker (a utility button,
+**Bluetooth music on/off** for the base's built-in speaker (a utility button,
 disabled until enabled). Elite retains its direct bed-light button.
 The normal light menu appears only after the connected bed reports it.
 

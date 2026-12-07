@@ -86,7 +86,7 @@ LABELS: Final = {
     "pillow_up": "Pillow up",
     "pillow_down": "Pillow down",
     "reset": "Reset motors",
-    "music": "Bluetooth speaker on/off",
+    "music": "Bluetooth music on/off",
     "light": "Bed light",
     "light_off": "Bed light off",
     "massage_head": "Increase head massage",
