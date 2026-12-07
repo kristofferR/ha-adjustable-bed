@@ -225,7 +225,7 @@ the bed's speakers. Their keys are buttons, available but disabled by default;
 **Noise sound** and **Sound preset** are selects and **Noise volume** a number.
 The selects and the number show a value once its frames reached the bed. The
 bed's `0x0E` sound report is kept as raw state only, so they start unknown,
-and **Reset sound settings** clears the preset shown.
+and **Reset sound settings**, which asks for confirmation first, clears the preset shown.
 
 | Entity | Bytes | Sequence |
 |--------|-------|----------|

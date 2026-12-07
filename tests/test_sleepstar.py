@@ -593,7 +593,6 @@ def _key(key: int) -> str:
         ("sleepstar_usb_play", [_key(0x03105003)] * 2 + [STOP_HEX]),
         # exitUSBMode and resetSoundEffect: twice, no STOP.
         ("sleepstar_usb_exit", [_key(0x03104031)] * 2),
-        ("sleepstar_reset_sound", [_key(0x03104035)] * 2),
         # The volume keys repeat while held; one press is one tap, then the
         # button-up's STOP.
         ("sleepstar_volume_up", [_key(0x03104016), STOP_HEX]),
@@ -606,6 +605,18 @@ async def test_acoustic_page_keys_send_the_app_sequence(hass, key, frames) -> No
     with virtual_time(FakeClock()):
         await button.async_press()
     assert _frames(coordinator) == frames
+
+
+async def test_reset_sound_asks_first_then_sends_the_app_sequence(hass) -> None:
+    """resetSoundEffect discards the sound settings: confirmed, then twice, no STOP."""
+    coordinator = await _runtime(hass)
+    button = _button(coordinator, "sleepstar_reset_sound", hass)
+    with pytest.raises(ServiceValidationError):
+        await button.async_press()
+    assert _frames(coordinator) == []
+    with virtual_time(FakeClock()):
+        await button.async_press_confirmed(True)
+    assert _frames(coordinator) == [_key(0x03104035)] * 2
 
 
 @pytest.mark.parametrize(
@@ -659,7 +670,7 @@ async def test_reset_sound_clears_the_preset(hass) -> None:
     select.hass, select.async_write_ha_state = hass, MagicMock()
     with virtual_time(FakeClock()):
         await select.async_select_option("pop")
-        await _button(coordinator, "sleepstar_reset_sound", hass).async_press()
+        await _button(coordinator, "sleepstar_reset_sound", hass).async_press_confirmed(True)
     assert select.current_option is None
 
 

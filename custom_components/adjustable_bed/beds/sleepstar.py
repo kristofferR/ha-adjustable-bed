@@ -649,6 +649,9 @@ class SleepStarController(BedController):
                 label,
                 lambda c, method=method: method(require_controller(c, SleepStarController)),
                 kind=Kind.EXTRA,
+                # Resetting discards the bed's sound settings: it asks first.
+                requires_confirmation=key == "reset_sound",
+                enforce_confirmation=key == "reset_sound",
             )
             for key, label, method in (
                 ("music", "Switch to music", SleepStarController.switch_to_music),
