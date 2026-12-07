@@ -7183,6 +7183,104 @@
           }
         }
       },
+      "lp_control_alarm_1": {
+        "name": "Alarm 1",
+        "state_attributes": {
+          "lp_control_alarm_1_enabled": {
+            "name": "Enabled"
+          },
+          "lp_control_alarm_1_weekdays": {
+            "name": "Weekdays"
+          },
+          "lp_control_alarm_1_wake_action": {
+            "name": "Wake action"
+          }
+        }
+      },
+      "lp_control_alarm_2": {
+        "name": "Alarm 2",
+        "state_attributes": {
+          "lp_control_alarm_2_enabled": {
+            "name": "Enabled"
+          },
+          "lp_control_alarm_2_weekdays": {
+            "name": "Weekdays"
+          },
+          "lp_control_alarm_2_wake_action": {
+            "name": "Wake action"
+          }
+        }
+      },
+      "lp_control_alarm_3": {
+        "name": "Alarm 3",
+        "state_attributes": {
+          "lp_control_alarm_3_enabled": {
+            "name": "Enabled"
+          },
+          "lp_control_alarm_3_weekdays": {
+            "name": "Weekdays"
+          },
+          "lp_control_alarm_3_wake_action": {
+            "name": "Wake action"
+          }
+        }
+      },
+      "lp_control_alarm_4": {
+        "name": "Alarm 4",
+        "state_attributes": {
+          "lp_control_alarm_4_enabled": {
+            "name": "Enabled"
+          },
+          "lp_control_alarm_4_weekdays": {
+            "name": "Weekdays"
+          },
+          "lp_control_alarm_4_wake_action": {
+            "name": "Wake action"
+          }
+        }
+      },
+      "lp_control_alarm_5": {
+        "name": "Alarm 5",
+        "state_attributes": {
+          "lp_control_alarm_5_enabled": {
+            "name": "Enabled"
+          },
+          "lp_control_alarm_5_weekdays": {
+            "name": "Weekdays"
+          },
+          "lp_control_alarm_5_wake_action": {
+            "name": "Wake action"
+          }
+        }
+      },
+      "lp_control_alarm_6": {
+        "name": "Alarm 6",
+        "state_attributes": {
+          "lp_control_alarm_6_enabled": {
+            "name": "Enabled"
+          },
+          "lp_control_alarm_6_weekdays": {
+            "name": "Weekdays"
+          },
+          "lp_control_alarm_6_wake_action": {
+            "name": "Wake action"
+          }
+        }
+      },
+      "lp_control_alarm_7": {
+        "name": "Alarm 7",
+        "state_attributes": {
+          "lp_control_alarm_7_enabled": {
+            "name": "Enabled"
+          },
+          "lp_control_alarm_7_weekdays": {
+            "name": "Weekdays"
+          },
+          "lp_control_alarm_7_wake_action": {
+            "name": "Wake action"
+          }
+        }
+      },
       "enso2_alarm_status": {
         "name": "Alarm status"
       },
@@ -9343,6 +9441,9 @@
       },
       "morpheus_massage_active": {
         "name": "Massage active"
+      },
+      "lp_control_audio_playing": {
+        "name": "Audio playing"
       },
       "morpheus_alarm_enabled": {
         "name": "Alarm enabled"

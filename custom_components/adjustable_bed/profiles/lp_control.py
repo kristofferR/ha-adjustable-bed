@@ -15,9 +15,10 @@ key 30 times at that interval.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import datetime
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 
 from ..codec import richmat as codec
 from ..execution import STREAM_HOLD
@@ -255,3 +256,187 @@ def delete_alarm(slot: int) -> bytes:
 def set_time(now: datetime) -> bytes:
     """The box's clock: ``08 03`` with the year from 1970 and the local time."""
     return codec.calendar(now, build=codec.record_20_len)
+
+
+# --- The enhanced receiver's state ------------------------------------------
+#
+# Once connected, the app subscribes to the receiver's RX characteristic and
+# sends its state reads 200 ms apart, the first after a 200 ms wait. The box
+# answers each with reply records and reports changes on its own; one
+# notification can carry several records.
+RX: Final = codec.TRANSPORTS["w1"].notify_uuid
+READ_INTERVAL_MS: Final = 200
+_READ: Final = 0x00
+
+
+def _read(function: int, attribute: int, *data: int) -> bytes:
+    return codec.record_20_len(function, attribute, _READ, data)
+
+
+# The app's refresh, in its order: massage (read again for the sonic
+# frequency), audio, light, alarms, sleep metrics, press and hold, memory mode
+# and Frame7.
+STATE_READS: Final = (
+    _read(0x02, 0x00, 0x00),
+    _read(0x02, 0x00, 0x00),
+    _read(0x09, 0x00, 0x00),
+    _read(0x04, 0x00, 0x00),
+    _read(0x05, 0x01, 0x00),
+    _read(0x06, 0x00, 0x00),
+    _read(0x0B, 0x01, 0x00),
+    _read(0x0B, 0x00, 0x00),
+    _read(0x0B, 0x03, 0x00, 0x00),
+)
+ALARM_READ: Final = STATE_READS[4]
+
+type Setting = Literal[
+    "audio_playing", "speaker_pairing", "motion_light", "bed_detection", "anti_snore",
+    "press_and_hold", "special_memory", "frame7",
+]
+
+
+@dataclass(frozen=True, slots=True)
+class MassageLevel:
+    zone: str
+    level: int
+
+
+@dataclass(frozen=True, slots=True)
+class MassageMode:
+    mode: str
+
+
+@dataclass(frozen=True, slots=True)
+class SonicLevel:
+    level: str
+
+
+@dataclass(frozen=True, slots=True)
+class SonicFrequency:
+    """None is a frequency the app shows as unknown."""
+
+    frequency: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class SettingState:
+    setting: Setting
+    on: bool
+
+
+@dataclass(frozen=True, slots=True)
+class LightColor:
+    rgb: tuple[int, int, int]
+
+
+@dataclass(frozen=True, slots=True)
+class AlarmSlot:
+    """One stored alarm; ``action`` is None for a key outside ``ALARM_ACTIONS``."""
+
+    slot: int
+    hour: int
+    minute: int
+    action: str | None
+    weekdays: tuple[int, ...]
+    enabled: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AlarmDeleted:
+    slot: int
+
+
+type Report = (
+    MassageLevel | MassageMode | SonicLevel | SonicFrequency | SettingState | LightColor
+    | AlarmSlot | AlarmDeleted
+)
+
+_MASSAGE_ZONE_BY_CODE: Final = {code: zone for zone, code in MASSAGE_ZONES.items()}
+_MASSAGE_MODE_BY_CODE: Final = {code: mode for mode, code in MASSAGE_MODES.items()}
+_SONIC_LEVEL_BY_CODE: Final = {code: level for level, code in SONIC_LEVELS.items()}
+_SONIC_FREQUENCY_BY_CODE: Final = {code: freq for freq, code in SONIC_FREQUENCIES.items()}
+_ALARM_ACTION_BY_CODE: Final = {code: action for action, code in ALARM_ACTIONS.items()}
+# Settings whose record carries 1 for on; any other value reads as off.
+_SWITCHES: Final[dict[tuple[int, int], Setting]] = {
+    (0x04, 0x03): "motion_light",
+    (0x06, 0x01): "anti_snore",
+    (0x06, 0x02): "bed_detection",
+    (0x0B, 0x01): "press_and_hold",
+}
+# Settings the app takes only from a 0 or a 1.
+_STRICT_SWITCHES: Final[dict[tuple[int, int], Setting]] = {
+    (0x09, 0x01): "audio_playing",
+    (0x09, 0x03): "speaker_pairing",
+    (0x0B, 0x03): "frame7",
+    (0x0B, 0x04): "special_memory",
+}
+# Press and hold is also read from its read and report opcodes, never a write.
+_PRESS_AND_HOLD_OPCODES: Final = frozenset({0x00, 0x02, 0x03})
+
+
+def records(data: bytes) -> list[bytes]:
+    """Split one notification into ``6E 20 len`` records, as the app's decoders do.
+
+    The length byte counts the whole record; the first malformed one, or a
+    remainder of five bytes or fewer, ends the notification. The app checks no
+    checksum.
+    """
+    found: list[bytes] = []
+    while len(data) > 5 and data[:2] == b"\x6e\x20" and 0 < data[2] <= len(data):
+        found.append(data[: data[2]])
+        data = data[data[2] :]
+    return found
+
+
+def _massage_level(zone_code: int, level: int) -> MassageLevel | None:
+    zone = _MASSAGE_ZONE_BY_CODE.get(zone_code)
+    # The app shows any level beyond high as off.
+    return None if zone is None else MassageLevel(zone, level if level <= 3 else 0)
+
+
+def _decode(record: bytes) -> list[Report]:
+    """What one record reports. The app matches its function and attribute only."""
+    size = len(record)
+    if size < 7:
+        return []
+    key = (record[3], record[4])
+    value = record[7] if size > 7 else None
+    if key == (0x02, 0x01) and value is not None:
+        pairs = ((record[6], value), *(((record[8], record[9]),) if size > 9 else ()))
+        return [level for pair in pairs if (level := _massage_level(*pair)) is not None]
+    if key == (0x02, 0x02) and size > 8 and (mode := _MASSAGE_MODE_BY_CODE.get(record[7])):
+        return [MassageMode(mode)]
+    if key == (0x02, 0x04) and value is not None:
+        return [SonicFrequency(_SONIC_FREQUENCY_BY_CODE.get(value))]
+    if key == (0x02, 0x05) and value is not None:
+        return [SonicLevel(_SONIC_LEVEL_BY_CODE.get(value, "off"))]
+    if key == (0x04, 0x01) and size > 10:
+        return [LightColor((record[7], record[8], record[9]))]
+    if key == (0x05, 0x01) and size > 11:
+        repeats = record[11]
+        return [
+            AlarmSlot(
+                slot=record[6],
+                hour=record[8],
+                minute=record[9],
+                action=_ALARM_ACTION_BY_CODE.get(record[10]),
+                weekdays=tuple(day for day in range(7) if repeats & 1 << (7 - day)),
+                enabled=bool(repeats & 1),
+            )
+        ]
+    if key == (0x05, 0x02) and size > 6:
+        return [AlarmDeleted(record[6])]
+    if key == (0x0B, 0x01) and (size < 9 or record[5] not in _PRESS_AND_HOLD_OPCODES):
+        return []
+    if (setting := _SWITCHES.get(key)) and value is not None:
+        return [SettingState(setting, value == 1)]
+    if (setting := _STRICT_SWITCHES.get(key)) and value in (0, 1):
+        # Memory mode needs a byte after its value, as the app's decoder does.
+        if setting != "special_memory" or size > 8:
+            return [SettingState(setting, value == 1)]
+    return []
+
+
+def decode(data: bytes) -> list[Report]:
+    """Every state one notification reports, in its order."""
+    return [report for record in records(data) for report in _decode(record)]

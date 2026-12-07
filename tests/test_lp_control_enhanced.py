@@ -1,5 +1,6 @@
 """LP Control's enhanced Richmat receiver: what its model number enables, and the frames."""
 
+import asyncio
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -13,7 +14,7 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.leggett.lp_control import LpControlRichmatController
-from custom_components.adjustable_bed.codec.richmat import command
+from custom_components.adjustable_bed.codec.richmat import command, record_20_len
 from custom_components.adjustable_bed.profiles import lp_control
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 
@@ -44,6 +45,12 @@ def test_frames_match_the_app():
     )
 
 
+@pytest.fixture(autouse=True)
+def immediate_state_reads(monkeypatch):
+    """The app's 200 ms between state reads, without waiting for it."""
+    monkeypatch.setattr(lp_control, "READ_INTERVAL_MS", 0)
+
+
 @pytest.fixture
 def enhanced_ble(mock_bleak_client):
     """A receiver with the FEE9 service and a Device Information model number."""
@@ -56,7 +63,7 @@ def enhanced_ble(mock_bleak_client):
 
     services = []
     for service_uuid, uuids in (
-        ("0000fee9-0000-1000-8000-00805f9b34fb", (const.LEGGETT_RICHMAT_CHAR_UUID,)),
+        ("0000fee9-0000-1000-8000-00805f9b34fb", (const.LEGGETT_RICHMAT_CHAR_UUID, lp_control.RX)),
         (lp_control.DEVICE_INFO_SERVICE, (lp_control.MODEL_NUMBER,)),
     ):
         chars = {uuid: char(uuid, handle) for handle, uuid in enumerate(uuids, start=1)}
@@ -69,6 +76,9 @@ def enhanced_ble(mock_bleak_client):
     mock_bleak_client.services = MagicMock()
     mock_bleak_client.services.__iter__ = lambda self: iter(services)
     mock_bleak_client.services.__bool__ = lambda self: True
+    mock_bleak_client.services.get_characteristic = lambda uuid: next(
+        (found for service in services if (found := service.get_characteristic(uuid))), None
+    )
     mock_bleak_client.read_gatt_char = AsyncMock(return_value=bytearray(MODEL.encode()))
     return mock_bleak_client
 
@@ -114,7 +124,8 @@ def _writes(client) -> list[bytes]:
 
 async def _setup(hass, entry) -> LpControlRichmatController:
     assert await hass.config_entries.async_setup(entry.entry_id)
-    await hass.async_block_till_done()
+    # The connect-time state reads run behind setup.
+    await hass.async_block_till_done(wait_background_tasks=True)
     controller = hass.data[const.DOMAIN][entry.entry_id].controller
     assert isinstance(controller, LpControlRichmatController)
     return controller
@@ -145,7 +156,7 @@ async def test_the_capabilities_decide_the_entities(
 
 
 async def test_a_plain_receiver_has_none_of_them(
-    hass, mock_coordinator_connected, enable_custom_integrations
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
 ):
     entry = _entry(hass, capabilities={})
     controller = await _setup(hass, entry)
@@ -153,6 +164,12 @@ async def test_a_plain_receiver_has_none_of_them(
     assert not {key for key in _keys(hass, entry, "switch") if "lp_control" in key}
     assert not _keys(hass, entry, "select")
     assert controller.alarm_capability is None
+    # The app neither subscribes to a plain receiver nor reads its state.
+    assert not [
+        call for call in mock_bleak_client.start_notify.await_args_list
+        if call.args[0] == lp_control.RX
+    ]
+    assert not _writes(mock_bleak_client)
 
 
 async def test_enhanced_controls_send_the_app_records(
@@ -380,3 +397,226 @@ async def test_brightness_scales_the_colour_as_the_app_slider_does(
         "light", "turn_on", {"entity_id": light_id, "brightness": 255}, blocking=True
     )
     assert _writes(enhanced_ble) == [lp_control.light_color(200, 100, 50)]
+
+
+def _report(function: int, attribute: int, *data: int, opcode: int = 0x02) -> bytes:
+    """A reply (02) or report (03) record, laid out as the app's decoders read it."""
+    return record_20_len(function, attribute, opcode, data)
+
+
+def _receiver(client):
+    """The handler the controller subscribed to RX with."""
+    (receive,) = [
+        call.args[1] for call in client.start_notify.await_args_list if call.args[0] == lp_control.RX
+    ]
+    return lambda *records: receive(SimpleNamespace(uuid=lp_control.RX), bytearray(b"".join(records)))
+
+
+def _state(hass: HomeAssistant, domain: str, key: str):
+    entity_id = er.async_get(hass).async_get_entity_id(domain, const.DOMAIN, f"{ADDRESS}_{key}")
+    return hass.states.get(entity_id)
+
+
+def test_a_notification_ends_at_its_first_malformed_record():
+    occupied = _report(0x06, 0x02, 0x00, 0x01, opcode=0x03)
+    assert lp_control.decode(occupied + bytes.fromhex("6e2000") + occupied) == [
+        lp_control.SettingState("bed_detection", True)
+    ]
+    # As the app shows them: an unknown frequency is unknown, a level past high is off.
+    assert lp_control.decode(_report(0x02, 0x04, 0x00, 0x10) + _report(0x02, 0x05, 0x00, 0x07)) == [
+        lp_control.SonicFrequency(None), lp_control.SonicLevel("off")
+    ]
+
+
+async def test_connecting_subscribes_and_sends_the_app_state_reads(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    # The app's refresh: massage twice, audio, light, alarms, sleep metrics,
+    # press and hold, memory mode and Frame7.
+    assert tuple(
+        bytes.fromhex(frame)
+        for frame in (
+            "6e20080200000098", "6e20080200000098", "6e2008090000009f", "6e2008040000009a",
+            "6e2008050100009c", "6e2008060000009c", "6e20080b010000a2", "6e20080b000000a1",
+            "6e20090b03000000a5",
+        )
+    ) == lp_control.STATE_READS
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    assert [call.args[0] for call in enhanced_ble.start_notify.await_args_list] == [lp_control.RX]
+    assert _writes(enhanced_ble) == list(lp_control.STATE_READS)
+
+
+@pytest.mark.parametrize("cancel_running", [True, False])
+async def test_the_pacing_between_reads_never_holds_back_a_command(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations, monkeypatch,
+    cancel_running,
+):
+    monkeypatch.setattr(lp_control, "READ_INTERVAL_MS", 60_000)
+    entry = _entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    async with asyncio.timeout(5):
+        await coordinator.async_execute_controller_command(
+            lambda c: c.set_massage(True), cancel_running=cancel_running
+        )
+    assert _writes(enhanced_ble) == [lp_control.massage_switch(True)]
+
+
+async def test_a_stalled_read_gives_the_link_back(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations, monkeypatch
+):
+    """A read whose write never settles ends at its bound, so commands and the idle handoff go on."""
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.leggett.lp_control._READ_WRITE_TIMEOUT", 0.01
+    )
+    write = enhanced_ble.write_gatt_char.side_effect
+
+    async def stall_reads(char, data, response=False):
+        if data in lp_control.STATE_READS:
+            await asyncio.Event().wait()
+        await write(char, data, response)
+
+    enhanced_ble.write_gatt_char.side_effect = stall_reads
+    entry = _entry(hass)
+    async with asyncio.timeout(5):
+        await _setup(hass, entry)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    enhanced_ble.write_gatt_char.reset_mock()
+    async with asyncio.timeout(5):
+        await coordinator.async_execute_controller_command(
+            lambda c: c.set_massage(True), cancel_running=False
+        )
+    assert _writes(enhanced_ble) == [lp_control.massage_switch(True)]
+
+
+async def test_a_read_a_command_preempted_is_sent_after_it(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    entry = _entry(hass)
+    controller = await _setup(hass, entry)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    release = asyncio.Event()
+
+    async def hold(_controller) -> None:
+        await release.wait()
+
+    holding = hass.async_create_task(
+        coordinator.async_execute_controller_command(hold, cancel_running=False)
+    )
+    for _ in range(5):
+        await asyncio.sleep(0)
+    enhanced_ble.write_gatt_char.reset_mock()
+    # The next link's reads queue behind the held command; a replacing one comes next.
+    controller._queue_state_reads(lambda: True)
+    for _ in range(5):
+        await asyncio.sleep(0)
+    replacing = hass.async_create_task(
+        coordinator.async_execute_controller_command(lambda c: c.set_massage(True))
+    )
+    for _ in range(5):
+        await asyncio.sleep(0)
+    release.set()
+    async with asyncio.timeout(5):
+        await asyncio.wait((holding, replacing))
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert _writes(enhanced_ble) == [lp_control.massage_switch(True), *lp_control.STATE_READS]
+
+
+async def test_reports_show_the_bed_state(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    receive = _receiver(enhanced_ble)
+
+    # One notification can carry several records: replies (02) and reports (03).
+    receive(
+        _report(0x06, 0x02, 0x00, 0x01, opcode=0x03),
+        _report(0x0B, 0x01, 0x00, 0x01),
+        _report(0x0B, 0x04, 0x00, 0x01),
+        _report(0x04, 0x03, 0x00, 0x01),
+        _report(0x09, 0x03, 0x00, 0x01),
+        _report(0x02, 0x01, 0x01, 0x03, 0x02, 0x01),
+        _report(0x02, 0x02, 0x00, 0x05),
+        _report(0x02, 0x05, 0x00, 0x02),
+        _report(0x02, 0x04, 0x00, 0x28),
+        _report(0x04, 0x01, 0x00, 0x10, 0x20, 0x30),
+    )
+    await hass.async_block_till_done()
+    for key in ("bed_detection", "press_and_hold", "special_memory", "motion_light", "speaker_pairing"):
+        assert _state(hass, "switch", f"controller_switch_lp_control_{key}").state == "on", key
+    assert float(_state(hass, "number", "massage_head_intensity").state) == 3
+    assert float(_state(hass, "number", "massage_foot_intensity").state) == 1
+    for key, option in (
+        ("massage_mode", "wave_medium"), ("sonic_level", "medium"), ("sonic_frequency", "40_hz")
+    ):
+        assert _state(hass, "select", f"controller_select_lp_control_{key}").state == option
+    light = _state(hass, "light", "under_bed_lights")
+    assert light.state == "on"
+    assert light.attributes["rgb_color"] == (16, 32, 48)
+
+    # An echoed write is not a state; a report is.
+    receive(_report(0x0B, 0x01, 0x00, 0x00, opcode=0x01))
+    await hass.async_block_till_done()
+    assert _state(hass, "switch", "controller_switch_lp_control_press_and_hold").state == "on"
+    receive(_report(0x0B, 0x01, 0x00, 0x00, opcode=0x03), _report(0x06, 0x02, 0x00, 0x00))
+    await hass.async_block_till_done()
+    assert _state(hass, "switch", "controller_switch_lp_control_press_and_hold").state == "off"
+    assert _state(hass, "switch", "controller_switch_lp_control_bed_detection").state == "off"
+    receive(_report(0x04, 0x01, 0x00, 0x00, 0x00, 0x00))
+    await hass.async_block_till_done()
+    assert _state(hass, "light", "under_bed_lights").state == "off"
+
+
+async def test_a_reported_colour_keeps_the_brightness_it_matches(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    receive = _receiver(enhanced_ble)
+    light_id = er.async_get(hass).async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
+    await hass.services.async_call(
+        "light", "turn_on",
+        {"entity_id": light_id, "rgb_color": (200, 100, 50), "brightness": 128},
+        blocking=True,
+    )
+    # The box reports the colour it shows, which the brightness scaled.
+    receive(_report(0x04, 0x01, 0x00, 100, 50, 25))
+    await hass.async_block_till_done()
+    light = hass.states.get(light_id)
+    assert (light.attributes["rgb_color"], light.attributes["brightness"]) == ((200, 100, 50), 128)
+    # A colour set elsewhere shows at full brightness, as the app's slider does.
+    receive(_report(0x04, 0x01, 0x00, 10, 20, 30))
+    await hass.async_block_till_done()
+    light = hass.states.get(light_id)
+    assert (light.attributes["rgb_color"], light.attributes["brightness"]) == ((10, 20, 30), 255)
+
+
+async def test_the_alarm_page_and_audio_tab_show_what_the_box_reports(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    entry = _entry(hass)
+    controller = await _setup(hass, entry)
+    registry = er.async_get(hass)
+    for slot in range(1, lp_control.ALARM_SLOTS + 1):
+        alarm = registry.async_get(
+            registry.async_get_entity_id("sensor", const.DOMAIN, f"{ADDRESS}_lp_control_alarm_{slot}")
+        )
+        assert alarm is not None and alarm.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+    assert registry.async_get_entity_id(
+        "binary_sensor", const.DOMAIN, f"{ADDRESS}_lp_control_audio_playing"
+    )
+    state = hass.data[const.DOMAIN][entry.entry_id].controller_state
+    (alarm_3,) = [spec for spec in controller.controller_state_sensor_specs if spec.key.endswith("_3")]
+    enabled, weekdays, wake_action = alarm_3.attribute_keys
+    receive = _receiver(enhanced_ble)
+    # Slot 3 at 07:30 to Flat, on, Monday, Friday and Sunday; and audio playing.
+    receive(_report(0x05, 0x01, 0x03, 0x00, 0x07, 0x1E, 0x31, 0x8B), _report(0x09, 0x01, 0x00, 0x01))
+    assert (state[alarm_3.state_key], state[enabled], state[weekdays], state[wake_action]) == (
+        "07:30", True, ("monday", "friday", "sunday"), "flat"
+    )
+    assert state["lp_control_audio_playing"] is True
+    receive(_report(0x05, 0x02, 0x03))
+    assert state[alarm_3.state_key] is None and state[enabled] is None

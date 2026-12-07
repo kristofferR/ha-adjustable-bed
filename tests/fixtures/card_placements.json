@@ -212,6 +212,9 @@
  "binary_sensor:linak_position_feedback_fault": {
   "card_section": "hidden"
  },
+ "binary_sensor:lp_control_audio_playing": {
+  "card_section": "hidden"
+ },
  "binary_sensor:luna_light_state": {
   "card_section": "hidden"
  },
@@ -7668,6 +7671,27 @@
  },
  "sensor:lp_comfort_software_version": {
   "card_section": "hidden"
+ },
+ "sensor:lp_control_alarm_1": {
+  "card_section": "utility"
+ },
+ "sensor:lp_control_alarm_2": {
+  "card_section": "utility"
+ },
+ "sensor:lp_control_alarm_3": {
+  "card_section": "utility"
+ },
+ "sensor:lp_control_alarm_4": {
+  "card_section": "utility"
+ },
+ "sensor:lp_control_alarm_5": {
+  "card_section": "utility"
+ },
+ "sensor:lp_control_alarm_6": {
+  "card_section": "utility"
+ },
+ "sensor:lp_control_alarm_7": {
+  "card_section": "utility"
  },
  "sensor:lp_legacy_notification": {
   "card_section": "hidden"

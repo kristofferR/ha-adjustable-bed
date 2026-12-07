@@ -2108,10 +2108,10 @@ controls follow it after the first connection:
 | `00800` and `00400` sonic massage | **Sonic massage level**: off to high (`02 05`), **Sonic massage frequency**: 28 or 40 Hz (`02 04`) |
 | `00080` colour light | Light colour and brightness (`04 01 00 R G B`; the app's brightness slider scales each channel by brightness/255, and so does the light's brightness and the **Light level** number), **Motion-activated light** (`04 03`) |
 | `00100` light | The light's on and off, which toggle. A colour light instead turns on with its last colour and off with black, as the app's brightness at zero sends, so it never needs to know the current power |
-| any massage bit (the massage page's Audio tab) | **Speaker pairing** switch (`09 03`); **Play audio**, **Pause audio** (`09 01`), **Audio volume up**, **Audio volume down** (`09 02 01`), **Next audio track**, **Previous audio track** (`09 05`) |
+| any massage bit (the massage page's Audio tab) | **Speaker pairing** switch (`09 03`); **Play audio**, **Pause audio** (`09 01`), **Audio volume up**, **Audio volume down** (`09 02 01`), **Next audio track**, **Previous audio track** (`09 05`); **Audio playing** (disabled by default) |
 | `00040` or `00020` sleep metrics | **Occupancy detection** (`06 02`) |
 | `00001` Frame7 | **Sleep 1**, **Sleep 2** and **Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`) |
-| any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), seven alarms through `set_alarm`, and the clock through `sync_clock` |
+| any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), seven alarms through `set_alarm` and **Alarm 1** to **Alarm 7** (disabled by default), and the clock through `sync_clock` |
 
 On an enhanced receiver the model, not the setup answers, decides whether the
 massage and light controls exist, as it decides the app's tabs.
@@ -2130,6 +2130,40 @@ A held motor repeats every 200 ms; releasing ends the refresh without a release
 frame. Presets and memories are one write, or on an enhanced receiver repeat
 every 200 ms for 3 s, as the app's home widget streams them. Saving a memory repeats its save key
 (`2B` or `2C`) 30 times at 200 ms, about six seconds.
+
+#### Notifications
+
+An enhanced receiver reports its state on the W1 notify characteristic
+`d44bc439-abfd-45a2-b575-925416129601`, which the integration subscribes to on
+every connection, as the app does. Once connected it sends the app's state
+reads, `6E 20 len function attribute 00 data sum8`, 200 ms apart and the first
+after 200 ms: massage `02 00` twice, audio `09 00`, light `04 00`, alarms
+`05 01`, sleep metrics `06 00`, press and hold `0B 01`, memory mode `0B 00` and
+Frame7 `0B 03 00`. Each read waits behind any command and never reopens or
+holds the link; one a replacing command pre-empts is sent after it.
+
+The box answers with replies (`02`) and reports changes (`03`); one
+notification can carry several records, each `len` bytes long. As in the app,
+a record is matched on its function and attribute only, and its value is the
+byte after `00`:
+
+| Record | Shows |
+|---|---|
+| `02 01 zone level [zone level]` | Head (`01`) and foot (`02`) massage intensity; past 3 is 0 |
+| `02 02 00 mode` | **Massage mode** |
+| `02 04 00 hz` | **Sonic massage frequency**: `1C` 28 Hz, `28` 40 Hz, else unknown |
+| `02 05 00 level` | **Sonic massage level**; past 3 is off |
+| `04 01 00 R G B` | The light: on unless black (the app sums the signed bytes, so it also calls a few lit colours such as `FF 01 00` off). A colour equal to the last published colour at its brightness keeps both; any other shows at full brightness, as the app's slider does |
+| `04 03 00 v`, `06 02 00 v` | **Motion-activated light**, **Occupancy detection**: on for `01` |
+| `0B 01 00 v` | **Press and hold**, from a read, reply or report, never an echoed write |
+| `0B 04 00 v`, `09 03 00 v`, `09 01 00 v` | **Non-synchronized memory mode**, **Speaker pairing**, **Audio playing**: `00` or `01` only |
+| `05 01 slot 00 hour minute key repeats` | **Alarm 1** to **Alarm 7**: the time, with its days, wake action (named as `set_alarm` names it) and whether it is on as attributes. The alarm read first clears every slot, as the app's list does |
+| `05 02 slot` | That slot's alarm is gone |
+
+Like the app, the integration checks no record checksum. The app shows no
+anti-snore (`06 01`) or Frame7 (`0B 03`) state, so neither has an entity, and
+it has no decoder for the massage switch (`02 06`), so **Massage** shows the
+last command sent.
 
 #### Evidence
 

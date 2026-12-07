@@ -13,18 +13,21 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
+from collections.abc import Callable, Coroutine
 from dataclasses import replace
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
-from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_LIGHTING, CARD_MASSAGE
+from ...alarm import WEEKDAYS, AlarmCapability, AlarmRequest
+from ...card import CARD_LIGHTING, CARD_MASSAGE, CARD_UTILITY
 from ...codec import richmat as codec
+from ...command_scheduler import copy_context_without_command
 from ...const import DEVICE_INFO_READ_TIMEOUT, LEGGETT_RICHMAT_CHAR_UUID
-from ...controller_state import StateKey
-from ...errors import invalid
+from ...controller_state import StateKey, StateUpdate
+from ...errors import BedNotConnectedError, invalid
 from ...profiles import lp_control
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB, massage_intensity
 from ..base import BedController, require_controller
@@ -32,6 +35,8 @@ from ..catalog_buttons import Kind, catalog_button, massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerSelectSpec,
+    ControllerStateBinarySensorSpec,
+    ControllerStateSensorSpec,
     ControllerSwitchSpec,
     MotorControlSpec,
 )
@@ -39,8 +44,15 @@ from ..lifecycle import CapabilitySnapshotPolicy
 from ..richmat.controller import RichmatProfileController
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+    from bleak.backends.characteristic import BleakGATTCharacteristic
+
     from ...coordinator import AdjustableBedCoordinator
     from ..lifecycle import ControllerSession
+
+_LOGGER = logging.getLogger(__name__)
+# A state read never holds the link, and so its idle handoff, longer than this.
+_READ_WRITE_TIMEOUT: Final = 1.0
 
 # Each motor's entity key; the head and foot keep the MlRM route's keys.
 _SPECS: dict[str, tuple[str, str]] = {
@@ -59,6 +71,47 @@ _BED_DETECTION: Final = StateKey[bool | None]("lp_control_bed_detection")
 _PRESS_AND_HOLD: Final = StateKey[bool | None]("lp_control_press_and_hold")
 _SPECIAL_MEMORY: Final = StateKey[bool | None]("lp_control_special_memory")
 _SPEAKER_PAIRING: Final = StateKey[bool | None]("lp_control_speaker_pairing")
+_AUDIO_PLAYING: Final = StateKey[bool | None]("lp_control_audio_playing")
+# The settings each reported switch shows; the app shows no anti-snore or
+# Frame7 state, so neither has one.
+_SETTINGS: Final[dict[lp_control.Setting, StateKey[bool | None]]] = {
+    "audio_playing": _AUDIO_PLAYING,
+    "speaker_pairing": _SPEAKER_PAIRING,
+    "motion_light": _MOTION_LIGHT,
+    "bed_detection": _BED_DETECTION,
+    "press_and_hold": _PRESS_AND_HOLD,
+    "special_memory": _SPECIAL_MEMORY,
+}
+
+
+class _AlarmKeys(NamedTuple):
+    time: StateKey[str | None]
+    enabled: StateKey[bool | None]
+    weekdays: StateKey[tuple[str, ...] | None]
+    wake_action: StateKey[str | None]
+
+    def show(self, alarm: lp_control.AlarmSlot | None) -> tuple[StateUpdate, ...]:
+        """One slot's state; None is an empty slot."""
+        if alarm is None:
+            return (self.time(None), self.enabled(None), self.weekdays(None), self.wake_action(None))
+        time = f"{alarm.hour:02d}:{alarm.minute:02d}" if alarm.hour < 24 and alarm.minute < 60 else None
+        return (
+            self.time(time),
+            self.enabled(alarm.enabled),
+            self.weekdays(tuple(WEEKDAYS[day] for day in alarm.weekdays)),
+            self.wake_action(alarm.action),
+        )
+
+
+_ALARMS: Final = {
+    slot: _AlarmKeys(
+        StateKey(f"lp_control_alarm_{slot}"),
+        StateKey(f"lp_control_alarm_{slot}_enabled"),
+        StateKey(f"lp_control_alarm_{slot}_weekdays"),
+        StateKey(f"lp_control_alarm_{slot}_wake_action"),
+    )
+    for slot in range(1, lp_control.ALARM_SLOTS + 1)
+}
 # The massage page's Audio tab: (key, name, frame).
 _AUDIO_BUTTONS: Final = (
     ("lp_control_audio_play", "Play audio", lp_control.audio_play(True)),
@@ -98,6 +151,7 @@ class LpControlRichmatController(RichmatProfileController):
         self._motors = lp_control.motors(motors)
         self._enhanced = enhanced
         self._caps = capabilities if enhanced else 0
+        self._rx_client: BleakClient | None = None
 
     def _has(self, capability: int) -> bool:
         return bool(self._caps & capability)
@@ -173,7 +227,11 @@ class LpControlRichmatController(RichmatProfileController):
     # --- The enhanced receiver's capabilities --------------------------------
 
     async def async_after_connect(self, session: ControllerSession) -> None:
-        """Read a model the connection's device-information read missed, then store it."""
+        """Read a model the connection's device-information read missed, then store it.
+
+        An enhanced receiver's state is then read as the app does, behind the
+        command that opened the link.
+        """
         client = self.client
         if self._enhanced and self._coordinator.ble_model is None and client is not None:
             # A failed read keeps the saved mask.
@@ -182,6 +240,161 @@ class LpControlRichmatController(RichmatProfileController):
                     model = bytes(await client.read_gatt_char(lp_control.MODEL_NUMBER))
                 self._caps = lp_control.capabilities(model.decode("utf-8", "replace").strip("\x00 "))
         session.persist_capability_snapshot()
+        if self._rx_client is not None:
+            self._queue_state_reads(session.is_current)
+
+    # --- The enhanced receiver's state ----------------------------------------
+
+    @property
+    def requires_notification_channel(self) -> bool:
+        """An enhanced receiver reports its state on RX whether or not angles are read."""
+        return self._enhanced
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        """Subscribe to RX where it notifies or indicates, as the app does.
+
+        Controls never depend on it, so a refused subscription only leaves the
+        state unread.
+        """
+        await super().start_notify(callback)
+        client = self.client
+        rx = client.services.get_characteristic(lp_control.RX) if client is not None else None
+        if (
+            not self._enhanced
+            or client is None
+            or rx is None
+            or not {"notify", "indicate"} & {prop.lower() for prop in rx.properties}
+        ):
+            return
+
+        def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+            if self._rx_client is not client or self.client is not client:
+                return
+            value = bytes(data)
+            self.forward_raw_notification(sender.uuid, value)
+            self._show(lp_control.decode(value))
+
+        try:
+            async with self.ble_lock:
+                await client.start_notify(lp_control.RX, receive)
+        except BleakError as err:
+            _LOGGER.debug("LP Control state reports unavailable on %s: %s", client.address, err)
+            return
+        self._rx_client = client
+
+    async def stop_notify(self) -> None:
+        client, self._rx_client = self._rx_client, None
+        try:
+            if client is not None and client.is_connected:
+                with contextlib.suppress(BleakError):
+                    await client.stop_notify(lp_control.RX)
+        finally:
+            await super().stop_notify()
+
+    def on_disconnect(self) -> None:
+        super().on_disconnect()
+        self._rx_client = None
+
+    def _queue_state_reads(self, is_current: Callable[[], bool]) -> None:
+        """Send the app's state reads, 200 ms apart, on this link while it lasts.
+
+        Each read is its own short query: it waits behind any command, never
+        reopens or holds the link, and the pacing between reads holds nothing.
+        A read a replacing command pre-empted is sent again after it.
+        """
+        coordinator = self._coordinator
+        client = self._rx_client
+
+        def ready() -> bool:
+            return is_current() and self._rx_client is client and coordinator.controller is self
+
+        def send(frame: bytes) -> Callable[[BedController], Coroutine[Any, Any, None]]:
+            async def write(controller: BedController) -> None:
+                if frame == lp_control.ALARM_READ:
+                    # The app clears its alarm list before reading it back.
+                    self.forward_controller_state_updates(
+                        *(update for keys in _ALARMS.values() for update in keys.show(None))
+                    )
+                await self._write_gatt_with_retry(
+                    self._char_uuid, frame, response=self._write_with_response,
+                    track_command_write=False, write_timeout=_READ_WRITE_TIMEOUT,
+                )
+
+            return write
+
+        async def run() -> None:
+            pending = list(lp_control.STATE_READS)
+            while pending:
+                await asyncio.sleep(lp_control.READ_INTERVAL_MS / 1000)
+                if not ready():
+                    return
+                try:
+                    await coordinator.async_execute_controller_query(
+                        send(pending[0]), skip_disconnect=True, run_if=ready,
+                        preserve_idle_deadline=True,
+                    )
+                except asyncio.CancelledError:
+                    if (task := asyncio.current_task()) is not None and task.cancelling():
+                        raise
+                    continue  # A command took the link first.
+                except (BedNotConnectedError, BleakError, ConnectionError, TimeoutError):
+                    return
+                pending.pop(0)
+
+        # Started inside the connecting command, but not part of it.
+        copy_context_without_command().run(
+            lambda: coordinator.entry.async_create_background_task(
+                coordinator.hass, run(), "LP Control bed state",
+            )
+        )
+
+    def _show(self, reports: list[lp_control.Report]) -> None:
+        """Publish what the receiver reported to the entities that show it."""
+        updates: list[StateUpdate] = []
+        light: tuple[int, int, int] | None = None
+        for report in reports:
+            match report:
+                case lp_control.MassageLevel(zone, level):
+                    updates.append(massage_intensity(zone)(level))
+                case lp_control.MassageMode(mode):
+                    updates.append(_MASSAGE_MODE(mode))
+                case lp_control.SonicLevel(level):
+                    updates.append(_SONIC_LEVEL(level))
+                case lp_control.SonicFrequency(frequency):
+                    updates.append(_SONIC_FREQUENCY(frequency))
+                case lp_control.SettingState(setting, on):
+                    if key := _SETTINGS.get(setting):
+                        updates.append(key(on))
+                case lp_control.LightColor(rgb):
+                    light = rgb
+                case lp_control.AlarmSlot(slot=slot) | lp_control.AlarmDeleted(slot=slot):
+                    if keys := _ALARMS.get(slot):
+                        updates += keys.show(report if isinstance(report, lp_control.AlarmSlot) else None)
+        if light is not None:
+            # The last colour wins, matched against what was published before.
+            updates += self._light_report(light)
+        if updates:
+            self.forward_controller_state_updates(*updates)
+
+    def _light_report(self, rgb: tuple[int, int, int]) -> tuple[StateUpdate, ...]:
+        """A reported colour: any but black is on.
+
+        The app sums the colour's signed bytes instead, which also calls a few
+        lit colours such as ``FF 01 00`` off.
+
+        The colour is the one the box shows, brightness included. A report of
+        the colour and brightness last published keeps them; any other is
+        shown at full brightness, as the app's slider does.
+        """
+        if not self.supports_lights:
+            return ()
+        if not any(rgb) or not self.supports_light_color_control:
+            return (UNDER_BED_LIGHTS_ON(any(rgb)),)
+        state = self._coordinator.controller_state
+        shown, level = state.get(UNDER_BED_LIGHTS_RGB), state.get(LIGHT_LEVEL) or 255
+        if shown and tuple(value * level // 255 for value in shown) == rgb:
+            return (UNDER_BED_LIGHTS_ON(True),)
+        return (UNDER_BED_LIGHTS_ON(True), UNDER_BED_LIGHTS_RGB(rgb), LIGHT_LEVEL(255))
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
@@ -464,22 +677,28 @@ class LpControlRichmatController(RichmatProfileController):
         """
         if not self._enhanced:
             raise self.not_supported("alarms")
+        keys = _ALARMS[alarm.slot]
         if not alarm.enabled:
-            await self.write_command(lp_control.delete_alarm(alarm.slot))
+            with self.sent_state(*keys.show(None)):
+                await self.write_command(lp_control.delete_alarm(alarm.slot))
             return
         if alarm.wake_action not in lp_control.ALARM_ACTIONS:
             raise self.not_supported(f"wake action {alarm.wake_action}")
         await self.write_command(lp_control.set_time(dt_util.now()))
-        await self.write_command(
-            lp_control.alarm(
-                alarm.slot,
-                alarm.hour,
-                alarm.minute,
-                alarm.wake_action,
-                alarm.weekdays,
-                enabled=True,
-            )
+        stored = lp_control.AlarmSlot(
+            alarm.slot, alarm.hour, alarm.minute, alarm.wake_action, alarm.weekdays, enabled=True
         )
+        with self.sent_state(*keys.show(stored)):
+            await self.write_command(
+                lp_control.alarm(
+                    alarm.slot,
+                    alarm.hour,
+                    alarm.minute,
+                    alarm.wake_action,
+                    alarm.weekdays,
+                    enabled=True,
+                )
+            )
 
     # --- Extra entities ---------------------------------------------------------
 
@@ -520,6 +739,38 @@ class LpControlRichmatController(RichmatProfileController):
             specs.append(_BED_DETECTION_SWITCH)
         specs += (_PRESS_AND_HOLD_SWITCH, _SPECIAL_MEMORY_SWITCH)
         return tuple(specs)
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        """The alarm page's slots, as the box reports them."""
+        if not self._enhanced:
+            return ()
+        return tuple(
+            ControllerStateSensorSpec(
+                keys.time,
+                keys.time,
+                keys.time,
+                "mdi:alarm",
+                attribute_keys=(keys.enabled, keys.weekdays, keys.wake_action),
+                entity_category=None,
+                card=CARD_UTILITY,
+            )
+            for keys in _ALARMS.values()
+        )
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if not self._has_audio:
+            return ()
+        return (
+            ControllerStateBinarySensorSpec(
+                "lp_control_audio_playing",
+                "lp_control_audio_playing",
+                _AUDIO_PLAYING,
+                "mdi:music",
+                entity_category=None,
+            ),
+        )
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
