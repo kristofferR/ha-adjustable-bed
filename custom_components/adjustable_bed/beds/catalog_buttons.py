@@ -91,6 +91,9 @@ MUSIC_KEYS: Final[Mapping[int, str]] = {
     0xD7: "Play or pause music",
     0xD8: "Bluetooth music on/off",
 }
+# The speaker's music lock key: what its tap does is unknown, so no family
+# offers it. The bed lock its long press sends on some remotes stays.
+MUSIC_LOCK_CODE: Final = 0xD9
 # The audio controls the card's media row lays out.
 _MEDIA_ROLES: Final[Mapping[str, CardRole]] = {
     MUSIC_KEYS[0xD2]: CardRole.PREVIOUS,
@@ -102,9 +105,7 @@ _MEDIA_ROLES: Final[Mapping[str, CardRole]] = {
 
 # Labels a catalog uses for an empty slot or a menu heading, not a control.
 _PLACEHOLDER: Final = re.compile(r"(?:no action|menu|.* menu|logo)", re.IGNORECASE)
-# The speaker's music lock key (D9): what its tap does is unknown, so no app's
-# copy of it is offered, whatever side or mode prefixes it. A long press the key
-# also carries keeps its own name.
+# The music lock key (MUSIC_LOCK_CODE) by name, whatever side or mode prefixes it.
 _MUSIC_LOCK: Final = re.compile(r"(?:.+ )?(?:toggle )?music lock", re.IGNORECASE)
 
 # The motor a "<part> up/down" label moves, as its shared cover key.
@@ -195,9 +196,9 @@ _MASSAGE_WORDS: Final = re.compile(
     r"\b(?:massage|massager|vibration mode|wave|pulse|kneading|circulation|airbag)\b",
     re.IGNORECASE,
 )
-# The bed's speaker, unless the label resets or pairs it.
+# The bed's speaker, unless the label resets or pairs it or sets its tone.
 _AUDIO_WORDS: Final = re.compile(r"\b(?:music|song|track|speaker|white noise)\b", re.IGNORECASE)
-_NOT_AUDIO: Final = re.compile(r"\b(?:reset|pairing)\b", re.IGNORECASE)
+_NOT_AUDIO: Final = re.compile(r"\b(?:reset|pairing|bass|treble)\b", re.IGNORECASE)
 # Controls that are none of the shared kinds even when they name one.
 _EXTRA_WORDS: Final = re.compile(
     r"\b(?:fan|fans|music|heat|heating|bluetooth|volume|aromatherapy|lock|sync|reset|usb|"
@@ -421,7 +422,7 @@ def catalog_button(
             if "preset" in control.placeholders
             else {"action": name}
         )
-        control = CatalogControl(control.kind, control.translation_key, control.card, name, placeholders)
+        control = replace(control, name=name, placeholders=placeholders)
     requires_confirmation = (
         kwargs.pop("requires_confirmation", False) or control.card == CARD_PRESET_SAVE
     )

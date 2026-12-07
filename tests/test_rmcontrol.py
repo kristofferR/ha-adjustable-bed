@@ -804,3 +804,15 @@ def test_diagnostics_leave_out_in_bed_and_sleep_status() -> None:
     state = ctrl.protocol_diagnostics["state"]
 
     assert state == {"rmcontrol_anti_snore_intervention_count": 3}
+
+
+@pytest.mark.parametrize("code", ["FGRM", "FNRM"])
+async def test_the_lock_keys_music_lock_tap_is_refused_and_its_long_press_kept(code: str) -> None:
+    ctrl = controller(code, nordic=False)
+    ctrl.write_command = AsyncMock()
+    lock = "deviceFunctionItemControlBoxLock"
+    assert not any("controlboxlock_0_short" in s.key for s in ctrl.controller_button_specs)
+    with pytest.raises(ValueError):
+        await ctrl.async_execute_product_action(lock)
+    await ctrl.async_execute_product_action(lock, long_press=True)
+    assert ctrl.write_command.await_count == 1

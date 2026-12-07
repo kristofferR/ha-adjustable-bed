@@ -103,8 +103,9 @@ test("the Audio row presses playback buttons and sets the volume number on chang
   const markup = render(hass);
   const media = markup.find((template) => hasMarkup(template, 'class="audio-row"'))!;
   const buttons = templates(media).filter((template) => hasMarkup(template, 'class="tile audio-button"'));
+  // The volume buttons stay beside the slider.
   expect(buttons.map((button) => binding(button, "aria-label"))).toEqual([
-    "Previous favourite", "Play or pause", "Next favourite",
+    "Previous favourite", "Play or pause", "Next favourite", "Volume down", "Volume up",
   ]);
   const next = binding(buttons[2], "@click") as () => void;
   next();
@@ -133,6 +134,18 @@ test("audio without a volume number uses the available volume buttons", () => {
     ["Volume down", "mdi:minus"], ["Volume up", "mdi:plus"],
   ]);
   expect(markup.some((template) => hasMarkup(template, 'type="range"'))).toBe(false);
+});
+
+test("a volume key the bed repeats while held keeps its press-and-hold", () => {
+  const { hass, add } = fixture();
+  add("button.louder", "Volume up", {
+    card_role: "volume_up", held_control: "volume_increase",
+    hold_start_delay_ms: 0, hold_release_delay_ms: 0,
+  });
+  const markup = render(hass);
+  const held = markup.filter((template) => hasMarkup(template, 'class="tile held"'));
+  expect(held.map((tile) => binding(tile, "aria-label"))).toEqual(["Volume up"]);
+  expect(markup.some((template) => hasMarkup(template, 'class="tile audio-button"'))).toBe(false);
 });
 
 test("the Audio section and its editor toggle follow entity presence and configuration", () => {

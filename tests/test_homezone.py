@@ -374,6 +374,7 @@ async def test_music_lock_long_press_still_locks(instant):
     ctrl, coord = controller("FGRM")
     assert "richmat_classic_1" not in {s.key for s in ctrl.controller_button_specs}
     spec = next(s for s in ctrl.controller_button_specs if s.key == "richmat_classic_1_long")
+    assert spec.name == "Lock" and spec.card.section == "utility"
     await spec.press_fn(ctrl)
     assert bytes.fromhex(packets(coord)[0]) == p.control(b"\x84", "FRAMED")
 

@@ -1668,13 +1668,14 @@ export class AdjustableBedCard extends LitElement {
       ${playback || volume ? html`
         <div class="audio-row">
           ${playback ? html`<div class="audio-buttons">
-            ${a.previous ? this._audioButton(a.previous, "mdi:skip-previous") : nothing}
-            ${a.play_pause ? this._audioButton(a.play_pause, "mdi:play-pause") : nothing}
-            ${a.next ? this._audioButton(a.next, "mdi:skip-next") : nothing}
+            ${a.previous ? this._audioButton(a.previous, "mdi:skip-previous", bed.stop) : nothing}
+            ${a.play_pause ? this._audioButton(a.play_pause, "mdi:play-pause", bed.stop) : nothing}
+            ${a.next ? this._audioButton(a.next, "mdi:skip-next", bed.stop) : nothing}
           </div>` : nothing}
-          ${a.volume ? this._audioVolume(a.volume) : volume ? html`<div class="audio-buttons">
-            ${a.volume_down ? this._audioButton(a.volume_down, "mdi:minus") : nothing}
-            ${a.volume_up ? this._audioButton(a.volume_up, "mdi:plus") : nothing}
+          ${a.volume ? this._audioVolume(a.volume) : nothing}
+          ${a.volume_down || a.volume_up ? html`<div class="audio-buttons">
+            ${a.volume_down ? this._audioButton(a.volume_down, "mdi:minus", bed.stop) : nothing}
+            ${a.volume_up ? this._audioButton(a.volume_up, "mdi:plus", bed.stop) : nothing}
           </div>` : nothing}
         </div>
       ` : nothing}
@@ -1682,13 +1683,16 @@ export class AdjustableBedCard extends LitElement {
       ${a.selects.map((id) => this._moreInfoRow(id))}
       ${a.numbers.map((id) => this._moreInfoRow(id))}
       ${a.buttons.length ? html`<div class="tiles">
-        ${a.buttons.map((id) => this._tile(id, () => this._press(id)))}
+        ${a.buttons.map((id) => this._actionTile(id, bed.stop))}
       </div>` : nothing}
       ${a.states.map((id) => this._moreInfoRow(id))}
     `;
   }
 
-  private _audioButton(entityId: string, icon: string): TemplateResult {
+  private _audioButton(entityId: string, icon: string, stopId?: string): TemplateResult {
+    // A key the bed repeats while held keeps its press-and-hold.
+    const held = heldButtonMotor(this.hass, entityId);
+    if (held) return this._heldActionTile(entityId, held, stopId);
     const label = entityLabel(this.hass, entityId);
     return html`<button class="tile audio-button"
       aria-label=${label} title=${label} ?disabled=${!this._available(entityId)}
