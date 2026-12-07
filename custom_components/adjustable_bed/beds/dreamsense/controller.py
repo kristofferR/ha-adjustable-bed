@@ -127,6 +127,8 @@ class DreamSenseController(BedController):
     _cleanup_after_attempt: ClassVar[bool] = False
     _pace_all_writes: ClassVar[bool] = True
     _held_release_button_key: ClassVar[str] = "dreamsense_release"
+    # The app's music page buttons beside vibration mode: key -> (label, opcode).
+    _music_page: ClassVar[Mapping[str, tuple[str, int]]] = MUSIC_PAGE
 
     @property
     def _has_light_close(self) -> bool:
@@ -474,13 +476,7 @@ class DreamSenseController(BedController):
             self._expiry.cancel()
             self._expiry = None
         revision = self._receive.alarm_revision
-        reports = self._receive.music_bluetooth_reports
-        self._receive.feed(bytes(data))
-        if self._receive.music_bluetooth_reports != reports:
-            self._selection.music_bluetooth = self._receive.music_bluetooth
-        self._known.update(self._receive.capabilities)
-        if "music" in self._receive.capabilities:
-            self._music_reply.set()
+        self._feed(bytes(data))
         if self._receive.pending:
             self._expiry = asyncio.get_running_loop().call_later(
                 self._expiry_ms / 1000, self._receive.expire
@@ -492,6 +488,16 @@ class DreamSenseController(BedController):
             ACK(self._receive.last_ack),
             ALARMS({str(k): asdict(v) for k, v in self._receive.alarms.items()}),
         )
+
+    def _feed(self, data: bytes) -> None:
+        """Feed one notification and keep the music page's view of the bed current."""
+        reports = self._receive.music_bluetooth_reports
+        self._receive.feed(data)
+        if self._receive.music_bluetooth_reports != reports:
+            self._selection.music_bluetooth = self._receive.music_bluetooth
+        self._known.update(self._receive.capabilities)
+        if "music" in self._receive.capabilities:
+            self._music_reply.set()
 
     def on_disconnect(self) -> None:
         self._notify_session = None
@@ -723,7 +729,7 @@ class DreamSenseController(BedController):
                     key, label, partial(_music, key=key), kind=Kind.EXTRA,
                     cancel_movement=False,
                 )
-                for key, (label, _) in MUSIC_PAGE.items()
+                for key, (label, _) in self._music_page.items()
             )
         if self.profile.repeat:
             result.append(
@@ -750,7 +756,7 @@ class DreamSenseController(BedController):
     def controller_button_available(self, key: str) -> bool:
         if key == "dreamsense_light_close":
             return self._has_light_close and self._gate("light") and self.command_side is None
-        if key == "dreamsense_vibration" or key in MUSIC_PAGE:
+        if key == "dreamsense_vibration" or key in self._music_page:
             # The music page stays available once the bed has answered; a press
             # waits for the current connection's answer.
             return (
@@ -973,10 +979,10 @@ class DreamSenseController(BedController):
     async def music(self, key: str) -> None:
         """Send one of the music page's speaker controls, as its callbacks do."""
         self._physical()
-        if key not in MUSIC_PAGE:
+        if key not in self._music_page:
             raise invalid("dreamsense_capability")
         await self._require_music()
-        opcode = MUSIC_PAGE[key][1]
+        opcode = self._music_page[key][1]
         loop = asyncio.get_running_loop()
         with self._transaction() as session:
             cancel = self._coordinator.cancel_command

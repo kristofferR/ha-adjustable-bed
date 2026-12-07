@@ -17,6 +17,7 @@ def decode(frame: bytes) -> tuple[str, object] | None:
         fixed = {
             "6e09010078": ("clock", True),
             "6e0e00037f": ("light", True),
+            "6e16010186": ("music", True),
             "6e07010177": ("alarm_added", True),
             "6e07010278": ("alarm_cancelled", True),
             "6e90c101c0": ("detection_available", True),
@@ -149,7 +150,7 @@ class FlexxReceive(MuuegmReceive):
             excluded = (
                 kind in (0x21, 0x40)
                 or kind == 0x20
-                and (frame[3] in (9, 13, 14, 16, 17) or frame[3:5] in (b"\x02\x05", b"\x06\x04"))
+                and (frame[3] in (13, 14, 16, 17) or frame[3:5] in (b"\x02\x05", b"\x06\x04"))
             )
             valid = kind != 0x40 and codec.is_valid(frame)
             self.frames.append(
@@ -165,6 +166,8 @@ class FlexxReceive(MuuegmReceive):
             del self.frames[:-32]
             if excluded or not valid:
                 continue
+            # Both reports the music page reads for the speaker's Bluetooth audio.
+            self._music_bluetooth(frame)
             event = decode(frame)
             if event is None:
                 continue
@@ -188,7 +191,7 @@ class FlexxReceive(MuuegmReceive):
             else:
                 self.events[name] = value
                 self.completed[name] = value
-            if name in ("clock", "light"):
+            if name in ("clock", "light", "music"):
                 self.capabilities.add(name)
             elif name in ("alarm_added", "alarm_cancelled"):
                 self.last_ack = name

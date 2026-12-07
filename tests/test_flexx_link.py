@@ -22,7 +22,7 @@ from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
-from custom_components.adjustable_bed.profiles.flexx_link import MUSIC_BUTTONS, PROFILES
+from custom_components.adjustable_bed.profiles.flexx_link import MUSIC_PAGE, PROFILES
 from custom_components.adjustable_bed.state_keys import LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_RGB
 from tests.error_helpers import raises_key
 from tests.form_helpers import form_answers, options_of
@@ -283,38 +283,65 @@ async def test_stalled_first_motor_write_times_out_releases_and_unblocks_next_co
 
 
 @pytest.mark.parametrize("variant,route", [("QSRN", 0), ("QSRN", 1), ("QSRN-SH", 2)])
-async def test_music_buttons_are_one_default_side_write_after_live_reply(hass, variant, route):
+async def test_music_page_buttons_are_one_default_side_write_after_the_reply(
+    hass, monkeypatch, variant, route
+):
+    from custom_components.adjustable_bed.beds.dreamsense import controller as module
+
+    monkeypatch.setattr(module, "MUSIC_REPLY_WAIT_S", 0.01)
     coord, ctrl = await runtime(hass, variant, route)
     writer = coord.client.write_gatt_char
     writer.reset_mock()
     if variant == "QSRN-SH":
         ctrl.select_side("right")
+    # QSRN's page: vibration mode and the speaker buttons, without the audio source switch.
+    page = {"dreamsense_vibration": 0xD6} | {key: code for key, (_, code) in MUSIC_PAGE.items()}
+    assert set(page) == {
+        "dreamsense_vibration", "music_play_pause", "music_previous", "music_next",
+        "music_volume_up", "music_volume_down", "music_bluetooth",
+    }
     notify(coord, "6e16010187")
-    assert not set(MUSIC_BUTTONS).intersection(s.key for s in ctrl.controller_button_specs)
+    assert not set(page).intersection(s.key for s in ctrl.controller_button_specs)
     with raises_key("dreamsense_capability"):
-        await coord.async_execute_controller_command(lambda c: c.press_music("music_next"))
+        await coord.async_execute_controller_command(lambda c: c.music("music_next"))
     writer.assert_not_awaited()
 
     notify(coord, "6e16010186")
+    assert "music_source" not in {s.key for s in ctrl.controller_button_specs}
     buttons = {
         button.unique_id: button
         for button in _button_entities_for(hass, coord)
         if button.unique_id is not None
     }
     framing = "nordic" if route == 0 else "left"
-    for key, (_, opcode) in MUSIC_BUTTONS.items():
+    for key, opcode in page.items():
         assert ctrl.controller_button_available(key)
         await buttons[coord.entity_unique_id(key)].async_press()
         assert written(coord) == [FRAMES[f"{opcode:02x}"][framing]]
         writer.reset_mock()
+    with raises_key("dreamsense_capability"):
+        await coord.async_execute_controller_command(lambda c: c.music("music_source"))
 
+    # A new connection's press waits for that connection's reply.
     ctrl.on_disconnect()
     await ctrl.start_notify()
     writer.reset_mock()
-    assert not ctrl.controller_button_available("music_next")
     with raises_key("dreamsense_capability"):
-        await coord.async_execute_controller_command(lambda c: c.press_music("music_next"))
+        await coord.async_execute_controller_command(lambda c: c.music("music_next"))
     writer.assert_not_awaited()
+    ctrl.on_disconnect()
+
+
+@pytest.mark.parametrize("variant", ["RFRN", "S5RN"])
+async def test_only_qsrn_has_the_music_page(hass, variant):
+    coord, ctrl = await runtime(hass, variant, 1)
+    coord.client.write_gatt_char.reset_mock()
+    notify(coord, "6e16010186")
+    keys = {spec.key for spec in ctrl.controller_button_specs}
+    assert not {*MUSIC_PAGE, "dreamsense_vibration"} & keys
+    with raises_key("dreamsense_capability"):
+        await coord.async_execute_controller_command(lambda c: c.music("music_bluetooth"))
+    coord.client.write_gatt_char.assert_not_awaited()
     ctrl.on_disconnect()
 
 

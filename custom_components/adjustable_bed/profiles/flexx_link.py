@@ -4,17 +4,15 @@ from dataclasses import replace
 from typing import Final
 
 from ..codec.richmat import TransportKey
-from .dreamsense import Action, DreamSenseProfile
+from .dreamsense import MUSIC_PAGE as DREAMSENSE_MUSIC_PAGE
+from .dreamsense import MUSIC_SOURCE, Action, DreamSenseProfile
 
 TRANSPORTS: Final[tuple[TransportKey, ...]] = ("n1", "w1", "w2", "w3", "w4", "w5")
 ALARM_SLOTS: Final = 7
 LIGHT_TIMER_SECONDS: Final = tuple(range(0, 901, 60))
-MUSIC_BUTTONS: Final = {
-    "music_previous": ("Previous track", 0xD2),
-    "music_next": ("Next track", 0xD3),
-    "music_volume_up": ("Volume up", 0xD4),
-    "music_volume_down": ("Volume down", 0xD5),
-    "music_play_pause": ("Play or pause", 0xD7),
+# QSRN's music page, which hides the audio source switch.
+MUSIC_PAGE: Final = {
+    key: button for key, button in DREAMSENSE_MUSIC_PAGE.items() if button[1] != MUSIC_SOURCE
 }
 COLORS: Final = {
     "yellow": (255, 255, 0),
@@ -71,6 +69,7 @@ def _profile(
     alarm: dict[str, int] | None = None,
     repeat: bool = False,
     light: bool = False,
+    music: bool = False,
 ) -> DreamSenseProfile:
     return DreamSenseProfile(
         product=product,
@@ -81,7 +80,7 @@ def _profile(
         clock=alarm is not None or repeat,
         repeat=repeat,
         light=light,
-        vibration=False,
+        vibration=music,
         side=False,
         split=False,
     )
@@ -92,6 +91,7 @@ _QSRN = _profile(
     _HEAD_FOOT + _LUMBAR + _BED_CONTROLS + (_tap("LightBoard", 0x50),) + _PRESETS,
     repeat=True,
     light=True,
+    music=True,
 )
 PROFILES: Final = {
     "RFRN": _profile(
@@ -117,4 +117,3 @@ CHOICES: Final = {
     "QSRN": "QSRN (Standard)",
     "QSRN-SH": "QSRN (Split Head)",
 }
-MUSIC_VARIANTS: Final = frozenset(("QSRN", "QSRN-SH"))
