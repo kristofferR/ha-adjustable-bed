@@ -805,3 +805,170 @@ async def test_created_identity_does_not_invent_a_stored_routine_or_count(hass):
     assert c.controller_state.get(ROUTINE_COUNT) is None
     assert c.controller_state.get(ROUTINE_LIST) is None
     assert "13" not in ctrl.routines and not ctrl._routine_list_received.is_set()
+
+
+SOUNDS = codec.compact_json({"1": "rain.mp3", "2": "owl.mp3"})
+
+
+def test_soundtrack_list_reassembles_like_the_app():
+    framer = codec.SoundtrackFramer()
+    # The version reply shares the characteristic and is no list.
+    assert framer.feed(b'{"version":"1.0"}') is None
+    assert framer.feed(codec.compact_json({"length": len(SOUNDS)})) is None
+    assert framer.feed(SOUNDS[:9]) is None
+    assert framer.feed(SOUNDS[9:]) == ("rain.mp3", "owl.mp3")
+    # A header of five bytes or fewer admits no payload.
+    assert framer.feed(b'{"length":5}') is None
+    assert framer.feed(b'{"1":"a"}') is None
+    framer.clear()
+    framer.feed(codec.compact_json({"length": 7}))
+    with pytest.raises(ValueError):
+        framer.feed(b'{"1":2}')
+    # A version reply between fragments is not list data, and the assembled body is
+    # read as JSON even where a name spans the fragments' "error" check.
+    body = codec.compact_json({"1": "terror.mp3"})
+    framer.feed(codec.compact_json({"length": len(body)}))
+    assert framer.feed(body[:9]) is None
+    assert framer.feed(b'{"version":"1.0"}') is None
+    assert framer.feed(body[9:]) == ("terror.mp3",)
+
+
+async def test_routine_action_sets_a_listed_sound_and_keeps_it_on_update(hass):
+    from custom_components.adjustable_bed.beds.ar_connect.headboard import SOUNDTRACKS
+
+    ctrl, c, client, callbacks, _ = await runtime(hass, "headboard", config=0)
+    fa01 = hb.TRANSPORTS["version"][1]
+    callbacks[fa01](None, bytearray(codec.compact_json({"length": len(SOUNDS)})))
+    callbacks[fa01](None, bytearray(SOUNDS))
+    assert c.controller_state[SOUNDTRACKS] == ["rain.mp3", "owl.mp3"]
+    device_id = await publish_runtime(hass, c)
+    base = {"device_id": device_id, "hour": 7, "minute": 0, "duration": 10}
+
+    async def create(**fields):
+        client.write_gatt_char.reset_mock()
+        await hass.services.async_call(
+            const.DOMAIN, "ar_connect_routine", {**base, "action": "create", **fields},
+            blocking=True,
+        )
+        return json.loads(writes(client)[-1][1])
+
+    # A new routine with a sound starts at the app's volume of 50.
+    sent = await create(track="owl.mp3")
+    assert (sent["track"], sent["volume"]) == ("owl.mp3", 50)
+    sent = await create(track="rain.mp3", volume=30)
+    assert (sent["track"], sent["volume"]) == ("rain.mp3", 30)
+    # The app starts every new routine at volume 50, also without a sound.
+    sent = await create()
+    assert (sent["track"], sent["volume"]) == (None, 50)
+    with pytest.raises(ServiceValidationError):
+        await create(track="thunder.mp3")
+
+    # An update keeps the sound it does not change.
+    stored = codec.Routine(True, "wake", 7, 30, 10, "rain.mp3", 40)
+    ctrl.receive("routine", codec.compact_json({"12": stored.payload()}))
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await ctrl.put_routine(codec.Routine(True, "sleep", 22, 0, 5), "12", volume=70)
+    sent = json.loads(writes(client)[-1][1])
+    assert (sent["track"], sent["volume"]) == ("rain.mp3", 70)
+    client.is_connected = False
+    await c.async_shutdown()
+
+
+async def test_light_only_headboard_refuses_a_routine_sound(hass):
+    ctrl, c, client, _, _ = await runtime(hass, "headboard", config=1)
+    device_id = await publish_runtime(hass, c)
+    client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            const.DOMAIN, "ar_connect_routine",
+            {"device_id": device_id, "action": "create", "volume": 40}, blocking=True,
+        )
+    assert not writes(client)
+    client.is_connected = False
+    await c.async_shutdown()
+
+
+async def test_routine_sound_waits_for_the_sound_list_once_per_read(hass):
+    ctrl, c, client, callbacks, _ = await runtime(hass, "headboard", config=0)
+    fa01 = hb.TRANSPORTS["version"][1]
+    header = codec.compact_json({"length": len(SOUNDS)})
+    previous = client.read_gatt_char.side_effect
+
+    async def read(char):
+        if char.uuid == fa01:
+            # Some backends notify a read's value too; the list must not take it twice.
+            callbacks[fa01](char, bytearray(SOUNDS[:9]))
+            return bytearray(SOUNDS[:9])
+        return await previous(char)
+
+    callbacks[fa01](None, bytearray(header))
+    client.read_gatt_char.side_effect = read
+    await ctrl.start_notify()
+    client.write_gatt_char.reset_mock()
+    routine = codec.Routine(True, "wake", 7, 0, 10)
+    pending = asyncio.create_task(ctrl.put_routine(routine, track="owl.mp3"))
+    await asyncio.sleep(0)
+    assert not writes(client)
+    callbacks[fa01](None, bytearray(SOUNDS[9:]))
+    await pending
+    assert json.loads(writes(client)[-1][1])["track"] == "owl.mp3"
+    client.is_connected = False
+    await c.async_shutdown()
+
+
+async def test_a_read_value_notified_after_the_read_enters_the_list_once(hass):
+    ctrl, c, client, callbacks, _ = await runtime(hass, "headboard", config=0)
+    fa01 = hb.TRANSPORTS["version"][1]
+    previous = client.read_gatt_char.side_effect
+
+    async def read(char):
+        return bytearray(SOUNDS[:9]) if char.uuid == fa01 else await previous(char)
+
+    callbacks[fa01](None, bytearray(codec.compact_json({"length": len(SOUNDS)})))
+    client.read_gatt_char.side_effect = read
+    await ctrl.start_notify()
+    # The backend's copy of the read value arrives after the read returned.
+    callbacks[fa01](None, bytearray(SOUNDS[:9]))
+    callbacks[fa01](None, bytearray(SOUNDS[9:]))
+    assert ctrl.soundtracks == ("rain.mp3", "owl.mp3")
+    client.is_connected = False
+    await c.async_shutdown()
+
+
+async def test_a_read_header_starts_the_list_its_notifications_complete(hass):
+    ctrl, c, client, callbacks, _ = await runtime(hass, "headboard", config=0)
+    fa01 = hb.TRANSPORTS["version"][1]
+    header = codec.compact_json({"length": len(SOUNDS)})
+    previous = client.read_gatt_char.side_effect
+
+    async def read(char):
+        if char.uuid == fa01:
+            callbacks[fa01](char, bytearray(header))  # a mirrored copy repeats harmlessly
+            return bytearray(header)
+        return await previous(char)
+
+    client.read_gatt_char.side_effect = read
+    await ctrl.start_notify()
+    callbacks[fa01](None, bytearray(SOUNDS))
+    assert ctrl.soundtracks == ("rain.mp3", "owl.mp3")
+    client.is_connected = False
+    await c.async_shutdown()
+
+
+async def test_a_sound_list_that_never_arrives_is_its_own_error(hass):
+    from custom_components.adjustable_bed.beds.ar_connect import headboard
+
+    ctrl, c, client, _, _ = await runtime(hass, "headboard", config=0)
+    client.write_gatt_char.reset_mock()
+    routine = codec.Routine(True, "wake", 7, 0, 10)
+    with (
+        patch.object(headboard, "SOUNDTRACK_WAIT_S", 0),
+        pytest.raises(ServiceValidationError) as error,
+    ):
+        await ctrl.put_routine(routine, track="owl.mp3")
+    assert error.value.translation_key == "ar_connect_routine_sounds_unavailable"
+    assert not writes(client)
+    client.is_connected = False
+    await c.async_shutdown()
+

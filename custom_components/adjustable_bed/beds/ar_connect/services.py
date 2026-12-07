@@ -78,21 +78,47 @@ def register_services(hass: HomeAssistant) -> None:
                 weekdays=tuple(call.data["weekdays"]),
             )
 
+        sound = action != "delete" and ("track" in call.data or "volume" in call.data)
+
         async def execute(controller: HeadboardController) -> None:
             if action == "delete":
                 await controller.delete_routine(str(identity))
             else:
                 assert routine is not None
-                await controller.put_routine(routine, str(identity) if action == "update" else None)
+                # put_routine checks the sound again on the link it writes with.
+                await controller.put_routine(
+                    routine,
+                    str(identity) if action == "update" else None,
+                    track=call.data.get("track"),
+                    volume=call.data.get("volume"),
+                )
 
         def validate(controller: HeadboardController) -> None:
             if action in ("update", "delete") and identity is None:
                 raise ValueError("A returned routine id is required")
             if routine is not None:
                 routine.validate()
+                controller.validate_routine_sound(
+                    call.data.get("track"), call.data.get("volume"), listed=False
+                )
 
+        if sound:
+            # Every headboard's own sound list is checked before any routine is written.
+            await _preflight_and_execute(
+                targets,
+                HeadboardController,
+                lambda c: c.check_routine_sound(call.data.get("track"), call.data.get("volume")),
+                validate=validate,
+                admissions=admissions,
+                require_live=True,
+            )
         await _preflight_and_execute(
-            targets, HeadboardController, execute, validate=validate, admissions=admissions
+            targets,
+            HeadboardController,
+            execute,
+            validate=validate,
+            admissions=admissions,
+            require_live=sound,
         )
 
     def _validate_move(axes: tuple[str, ...], directions: dict[str, bool], duration: int) -> None:
@@ -152,6 +178,8 @@ def register_services(hass: HomeAssistant) -> None:
                 ),
                 vol.Optional("duration", default=10): vol.In(codec.DURATIONS),
                 vol.Optional("weekdays", default=[]): [vol.In(codec.DAYS)],
+                vol.Optional("track"): vol.All(cv.string, vol.Length(min=1)),
+                vol.Optional("volume"): vol.All(_whole_number, vol.Range(min=0, max=100)),
             }
         ),
     )

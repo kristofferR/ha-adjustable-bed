@@ -417,3 +417,40 @@ async def test_s6_start_after_window_replaces_prior_motion(hass, paired):
         await first
     assert [row[1] for row in writes(left[2])] == [b"\xfe\0", b"\x0a\0", b"\xfe\0"]
     assert not writes(right[2])
+
+
+async def test_paired_routine_sound_checks_every_headboard_before_writing(hass):
+    from custom_components.adjustable_bed.beds.ar_connect import headboard
+    from custom_components.adjustable_bed.paired_topology import PairedSideError
+    from tests.test_ar_connect_runtime import SOUNDS
+
+    left = await runtime(hass, "headboard", config=0, address="AA:BB:CC:DD:EE:91")
+    right = await runtime(hass, "headboard", config=0, address="AA:BB:CC:DD:EE:92")
+    for _, c, *_ in (left, right):
+        await publish_runtime(hass, c)
+    data = build_pair_entry_data(
+        dict(left[1].entry.data), dict(right[1].entry.data), name="AR headboards"
+    )
+    parent = MockConfigEntry(domain=const.DOMAIN, title="AR headboards", version=5, data=data)
+    pair = PairedBedCoordinator(
+        hass, parent, {"left": left[1], "right": right[1]}, connection_mode="concurrent"
+    )
+    parent_id = await publish_runtime(hass, pair)
+    # Only the left headboard has listed its sounds.
+    fa01 = hb.TRANSPORTS["version"][1]
+    left[3][fa01](None, bytearray(codec.compact_json({"length": len(SOUNDS)})))
+    left[3][fa01](None, bytearray(SOUNDS))
+    for row in (left, right):
+        row[2].write_gatt_char.reset_mock()
+    try:
+        with patch.object(headboard, "SOUNDTRACK_WAIT_S", 0), pytest.raises(PairedSideError):
+            await call(
+                hass, "ar_connect_routine", parent_id,
+                action="create", hour=7, minute=0, duration=10, track="owl.mp3",
+            )
+        assert not writes(left[2]) and not writes(right[2])
+    finally:
+        for row in (left, right):
+            row[2].is_connected = False
+        await pair.async_shutdown()
+

@@ -5852,6 +5852,17 @@ ar_connect_routine:
           multiple: true
           options: [monday, tuesday, wednesday, thursday, friday, saturday, sunday]
           translation_key: weekday
+    track:
+      description: A sound from the Routines sensor's `ar_headboard_soundtracks` attribute. Omit for no sound, or to keep an updated routine's sound.
+      selector:
+        text:
+    volume:
+      description: Sound volume, 0 to 100. Defaults to 50 for a new routine, as in the app; an update keeps the old volume when omitted.
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: slider
     side:
       required: false
       selector:

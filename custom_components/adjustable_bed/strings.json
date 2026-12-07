@@ -16896,6 +16896,14 @@
         "weekdays": {
           "name": "Weekdays"
         },
+        "track": {
+          "name": "Sound",
+          "description": "A sound from the Routines sensor's `ar_headboard_soundtracks` attribute. Omit for no sound, or to keep an updated routine's sound."
+        },
+        "volume": {
+          "name": "Volume",
+          "description": "Sound volume, 0 to 100. Defaults to 50 for a new routine, as in the app; an update keeps the old volume when omitted."
+        },
         "side": {
           "name": "Side",
           "description": "Which side of a split bed to control."
@@ -19636,6 +19644,12 @@
     },
     "ar_connect_routine_unknown": {
       "message": "Refresh the headboard routines and choose a returned routine id."
+    },
+    "ar_connect_routine_sound_unknown": {
+      "message": "Choose a sound from the Routines sensor's `ar_headboard_soundtracks` attribute."
+    },
+    "ar_connect_routine_sounds_unavailable": {
+      "message": "The headboard has not listed its sounds on this connection. Try again in a moment."
     },
     "ar_connect_native_bond_required": {
       "message": "A stored Bluetooth bond could not be confirmed on this adapter. Pair the bed on the selected adapter and try again."

@@ -929,7 +929,7 @@ commands wait for their GATT operation; link replacement invalidates old work.
 | Save current position | Television, reading and favorite; zero gravity stays read-only | None |
 | Lights | Night-light toggle | RGBW live light; five-step mood sequence |
 | Silent | Local switch selects the movement/recall slow flag | None |
-| Local routines | None | Wake and sleep, with repeat weekdays |
+| Local routines | None | Wake and sleep, with repeat weekdays and the headboard's sound and volume |
 | Clock | None | Automatic local-clock sync and shared sync action |
 | Position | Reported counts with no angle/percentage claim | None |
 | Massage | None | None |
@@ -1022,8 +1022,13 @@ This is configuration pacing, not movement refresh timing.
 
 Headboard config values map to the app's light/sound choices. Lights are hidden
 only for onlySound; the app's noOption value still takes the light branch.
-Audio controls and transfer stay outside this integration. A version read is
-session context; HA does not repeat the app's external firmware metadata lookup.
+Routine sound and volume are hidden only for onlyLight. The version
+characteristic also lists the headboard's sounds: a `{"length":N}` header, then
+N bytes of a JSON object whose string values are the sound file names, in order.
+HA takes those bytes from notifications only; its startup read can bring the
+header, because some Bluetooth backends also notify a read's value.
+A version read is session context; HA does not repeat the app's external
+firmware metadata lookup.
 
 #### Timing
 
@@ -1123,8 +1128,11 @@ is invented from a completed write. Old callbacks cannot update a new session.
   numbered slot. `ar_connect_routine` also creates sleep routines and updates or
   deletes a real returned id. Turning off an existing routine requires that
   action and its id; `set_alarm` rejects `enabled: false`. Updates remove before creating: a failed creation
-  can leave the old routine removed. Existing track/volume payload context is
-  preserved during update; it does not expose audio controls.
+  can leave the old routine removed. On headboards with sound, the action's
+  `track` and `volume` set the routine's sound from the headboard's own list
+  (the **Routines** sensor's `ar_headboard_soundtracks` attribute); a new routine
+  starts at volume 50 as in the app, and an update keeps what it does not set.
+  `set_alarm` creates a routine without sound.
 - `ar_connect_routine` with `action: refresh`, or the disabled **Refresh routines**
   diagnostic button, reads the current list. Enable the **Routines** sensor to
   inspect its list and `ar_headboard_last_created_routine_id` attribute. A returned
@@ -1133,8 +1141,9 @@ is invented from a completed write. Old callbacks cannot update a new session.
 - The shared `sync_clock` action writes current HA local time. No separate
   per-app calendar editor is added.
 
-Network provisioning, accounts/cloud, firmware updates, audio and unrelated
-companion-app infrastructure remain outside the product boundary.
+Network provisioning, accounts/cloud, firmware updates, the app's sound library
+(which plays on the phone) and unrelated companion-app infrastructure remain
+outside the product boundary.
 
 #### Evidence
 

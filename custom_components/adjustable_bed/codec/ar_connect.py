@@ -242,3 +242,56 @@ class RoutineFramer:
     def clear(self) -> None:
         self.length = None
         self.buffer.clear()
+
+
+@dataclass(slots=True)
+class SoundtrackFramer:
+    """The headboard's sound list: a length header, then a JSON object of file names.
+
+    As in the app, payload bytes count only after a header longer than five, and the
+    list is the object's string values in order. A bare version reply is ignored.
+    """
+
+    length: int | None = None
+    buffer: bytearray = field(default_factory=bytearray)
+
+    def feed(self, data: bytes) -> tuple[str, ...] | None:
+        text = data.decode("utf-8")
+        if "error" in text or _version_reply(text):
+            return None
+        if "length" in text:
+            row = object_record(data)
+            assert row is not None
+            value = row.get("length")
+            self.length = value if type(value) is int else None
+            if self.length is not None and not 0 <= self.length <= 65536:
+                self.clear()
+                raise ValueError("Sound list too large")
+            return None
+        if self.length is None or self.length <= 5:
+            return None
+        if len(self.buffer) < self.length:
+            self.buffer.extend(data)
+        if len(self.buffer) < self.length:
+            return None
+        try:
+            rows = json.loads(bytes(self.buffer).decode("utf-8"))
+            if not isinstance(rows, dict) or any(not isinstance(v, str) for v in rows.values()):
+                raise ValueError("Expected sound file names")
+            return tuple(rows.values())
+        finally:
+            self.clear()
+
+    def clear(self) -> None:
+        self.length = None
+        self.buffer.clear()
+
+def _version_reply(text: str) -> bool:
+    """A whole version record, which the same characteristic answers to a read."""
+    if '"version"' not in text:
+        return False
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return False
+    return isinstance(value, dict) and set(value) == {"version"}
