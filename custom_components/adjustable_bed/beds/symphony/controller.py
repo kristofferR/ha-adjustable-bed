@@ -706,16 +706,6 @@ class SymphonyController(KeesonController):
         self._require_audio()
         await self.write_command(app.audio_key(key))
 
-    async def set_speaker_volume(self, volume: int) -> None:
-        self._require_audio()
-        generation = self._generation
-        with self.sent_state(
-            k.SPEAKER_VOLUME(volume), is_current=lambda: generation == self._generation
-        ):
-            await self.write_command(app.speaker_volume(volume))
-        if generation == self._generation:
-            await self.write_command(okin_soundwave.query(6))
-
     async def reset_speaker(self) -> None:
         self._require_audio()
         await self.write_command(app.speaker_setting(app.SPEAKER_RESET))
@@ -944,28 +934,17 @@ class SymphonyController(KeesonController):
                 )
             )
         if self.app.sonic:
-            numbers.extend(
+            # The app's 2.8.0 Audio Control page hides its speaker volume slider.
+            numbers.append(
                 ControllerNumberSpec(
-                    key,
-                    key,
-                    state_key,
+                    "symphony_prompt_volume",
+                    "symphony_prompt_volume",
+                    k.PROMPT_VOLUME,
                     0,
                     app.VOLUME_MAX,
                     1,
-                    set_fn,
+                    lambda c, value: selected(c).set_prompt_volume(int(value)),
                     cancel_running=False,
-                )
-                for key, state_key, set_fn in (
-                    (
-                        "symphony_speaker_volume",
-                        k.SPEAKER_VOLUME,
-                        lambda c, value: selected(c).set_speaker_volume(int(value)),
-                    ),
-                    (
-                        "symphony_prompt_volume",
-                        k.PROMPT_VOLUME,
-                        lambda c, value: selected(c).set_prompt_volume(int(value)),
-                    ),
                 )
             )
         return tuple(numbers)
@@ -1235,7 +1214,7 @@ class SymphonyController(KeesonController):
                     self._sonic_state = massage
                     self._massage_received.set()
                     self.forward_controller_state_updates(
-                        k.SPEAKER_VOLUME(value.volume), k.PROMPT_VOLUME(value.prompt_volume)
+                        k.PROMPT_VOLUME(value.prompt_volume)
                     )
                 self._old_massage[side] = packet
                 self._publish(k.MASSAGE, massage.running, side)
@@ -1311,7 +1290,6 @@ class SymphonyController(KeesonController):
             k.COLOR_NAME,
             k.BRIGHTNESS,
             k.LIGHT_ON,
-            k.SPEAKER_VOLUME,
             k.PROMPT_VOLUME,
         ):
             self.forward_controller_state_updates(key(None))
