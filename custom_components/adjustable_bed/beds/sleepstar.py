@@ -388,8 +388,6 @@ class SleepStarController(BedController):
         self._alarms: dict[int, tuple[bytes, bool]] = {}
         # Set once this session's bed reported its alarms.
         self._alarm_report = asyncio.Event()
-        # A change asks for the alarms once per session when none were reported.
-        self._alarm_query_sent = False
         # Sonic levels and timer are tracked from this session's commands.
         self.forward_controller_state_updates(
             *(massage_intensity(zone)(0) for zone in ("head", "foot", "all")),
@@ -755,7 +753,6 @@ class SleepStarController(BedController):
         self._session_initialized = False
         self._alarms.clear()
         self._alarm_report.clear()
-        self._alarm_query_sent = False
 
     async def stop_keepalive(self) -> None:
         """Cancel session-owned tasks during an unexpected disconnect."""
@@ -1033,27 +1030,31 @@ class SleepStarController(BedController):
 
     async def _await_alarm_report(self) -> None:
         """Ask for the alarms as queryAdvancedAlarmState does unless this session has them."""
-        if self._alarm_report.is_set() or self._alarm_query_sent:
+        if self._alarm_report.is_set():
             return
-        self._alarm_query_sent = True
+        # Accept the reply even when it repeats an earlier report.
+        self._last_notification = None
         await self.write_command(SleepStarCommands.QUERY_ALARMS, repeat_count=2, repeat_delay_ms=100)
         with contextlib.suppress(TimeoutError):
             async with asyncio.timeout(_ALARM_REPORT_WAIT_SECONDS):
                 await self._alarm_report.wait()
 
-    async def check_alarm(self, alarm: AlarmRequest) -> None:
-        """Read the bed's alarms on the live link, then check the request against them."""
-        await self._await_alarm_report()
+    def _require_report(self, alarm: AlarmRequest) -> None:
         # The app checks the other alarm before turning one on; without this
         # connection's report there is nothing to check against.
         if alarm.enabled and not self._alarm_report.is_set():
             raise invalid("sleepstar_alarm_unreported")
         self.validate_alarm(alarm)
 
+    async def check_alarm(self, alarm: AlarmRequest) -> None:
+        """Read the bed's alarms on the live link, then check the request against them."""
+        await self._await_alarm_report()
+        self._require_report(alarm)
+
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Turn an alarm on after a clock calibration, or off from its last report."""
-        # The conflict check and the off frame read the bed's current alarms.
-        await self.check_alarm(alarm)
+        # The live check already asked for the bed's alarms.
+        self._require_report(alarm)
         admission = ALARM_WRITE_ADMISSION.get()
         await self._ensure_session()
         if alarm.enabled:
@@ -1078,7 +1079,6 @@ class SleepStarController(BedController):
                 # The next change asks the bed again.
                 self._alarms.pop(alarm.slot, None)
                 self._alarm_report.clear()
-                self._alarm_query_sent = False
 
         def recheck() -> None:
             # A report during the clock calibration can show a conflict.

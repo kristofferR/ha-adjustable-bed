@@ -708,6 +708,21 @@ async def test_turning_on_needs_this_connections_alarm_report(hass, sleepstar_co
     assert err.value.translation_key == "sleepstar_alarm_unreported"
     assert client.write_gatt_char.await_count == 2  # Only the alarm query was sent.
 
+    # A retry asks again, and a reply that repeats the last report still counts.
+    controller._on_notification(MagicMock(), _alarm_report(sleep_on=0, wake_up_on=0))
+    controller._alarm_report.clear()
+
+    async def answer(_char, frame, **_kwargs) -> None:
+        if bytes(frame) == SleepStarCommands.QUERY_ALARMS:
+            controller._on_notification(MagicMock(), _alarm_report(sleep_on=0, wake_up_on=0))
+
+    client.write_gatt_char.side_effect = answer
+    with patch("custom_components.adjustable_bed.beds.sleepstar._SENDER_CADENCE_SECONDS", 0):
+        await call_set_alarm(hass, controller, {"enabled": True, "time": "07:30:00", "slot": 2})
+    writes = [bytes(call.args[1]) for call in client.write_gatt_char.await_args_list[2:]]
+    assert writes[:2] == [SleepStarCommands.QUERY_ALARMS, SleepStarCommands.QUERY_ALARMS]
+    assert len(writes) == 5  # Both queries, the calibration and the alarm twice.
+
 
 async def test_a_report_during_the_clock_calibration_stops_a_conflict(hass, alarm_controller) -> None:
     from tests.alarm_helpers import call_set_alarm
