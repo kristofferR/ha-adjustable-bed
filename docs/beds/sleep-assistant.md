@@ -786,7 +786,7 @@ Frozen vectors and native Home Assistant paths are covered in
 
 #### Setup
 
-Select **Softide (舒福德) 3.3.5 app**, choose your remote layout by model ID
+Select **Softide (舒福德) app**, choose your remote layout by model ID
 and enter the exact Bluetooth name shown in the app. Choose the Bluetooth option
 that matches that name. The 14S and 20S matches are case-sensitive. Setup and
 runtime connect through a scanner that received a recent raw advertisement with

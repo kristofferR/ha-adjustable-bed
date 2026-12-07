@@ -164,7 +164,7 @@ The massage timer select displays the last recognized status from the receiver.
 
 #### Setup
 
-Choose **Luxury 2.0 Remote (Softide)**. The original app sends the same selector
+Choose **Luxury 2.0 Remote app**. The original app sends the same selector
 for all three entries in its side menu, so the integration uses that fixed
 selector.
 

@@ -855,7 +855,7 @@ direction and multi-device fan-out await real-hardware checks.
 
 #### Setup
 
-Choose **M-Firm 900 app (iFlex)** in setup or Reconfigure and confirm the
+Choose **M-Firm 900 app** in setup or Reconfigure and confirm the
 Bluetooth address you control with the app. Close the app and wake the bed
 for the connection check. The scanner that connects must have a recent raw
 packet with a complete local name containing case-sensitive `iFlex`. The
@@ -960,7 +960,7 @@ hardware testing.
 
 #### Setup
 
-Select **Rize Contempo III app (iFlex)** and confirm the Bluetooth address
+Select **Rize Contempo III app** and confirm the Bluetooth address
 you already control with that app. A recent Bluetooth packet must carry a
 complete local name containing the case-sensitive text `iFlex`. That name
 is shared with other receivers, so discovery leaves the app choice to you.
@@ -1072,7 +1072,7 @@ commands, and two-receiver behavior still need hardware verification.
 
 #### Setup
 
-Choose **Rize Clarity II app (iFlex)** in setup or Reconfigure and confirm
+Choose **Rize Clarity II app** in setup or Reconfigure and confirm
 the receiver's Bluetooth address in the app. Close the app and wake the bed
 before running the connection check. Home Assistant needs a recent packet
 with a complete local name containing `iFlex` with that capitalization, and
@@ -1163,7 +1163,7 @@ Bluetooth write mode and two-receiver operation still need hardware testing.
 
 #### Setup
 
-Choose **Jerome's C3 app (iFlex)** in setup or **Reconfigure** and confirm the
+Choose **Jerome's C3 app** in setup or **Reconfigure** and confirm the
 Bluetooth address you already control with that app. Close the app and wake the
 bed before verification. Home Assistant checks for a recent complete local
 name containing case-sensitive `iFlex` and a live writable Nordic UART RX on
@@ -1259,7 +1259,7 @@ mode and tandem operation still need hardware testing.
 
 #### Setup
 
-Choose **Power Bob Ultra app (iFlex)** and confirm the Bluetooth address
+Choose **Power Bob Ultra app** and confirm the Bluetooth address
 shown for the receiver you control in that app. Disconnect the app and wake
 the bed for verification. The Bluetooth path must have a recent packet with
 a complete local name containing the case-sensitive text `iFlex`, and the
@@ -1355,7 +1355,7 @@ persistence and accessory effects remain to be verified on hardware.
 
 #### Setup
 
-Select **Rize Aviada app (2.5)** and confirm the Bluetooth address that the app
+Select **Rize Aviada app** and confirm the Bluetooth address that the app
 already controls. Close the app after checking the address. Setup checks the
 receiver without sending control or session frames.
 

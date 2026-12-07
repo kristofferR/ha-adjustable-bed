@@ -207,8 +207,8 @@ these screens send nothing, and they have no massage timer.
 ## Home Assistant setup
 
 The bed-type list has one **MFRM Sleepy's Elite app, BOX15, BOX24 and BOX25
-receivers · Sleepy's Elite** row, and the brand list's **Sleepy's Elite: MFRM
-Sleepy's Elite app, BOX15, BOX24 and BOX25 receivers** row opens the same
+control boxes · Sleepy's Elite** row, and the brand list's **Sleepy's Elite: MFRM
+Sleepy's Elite app, BOX15, BOX24 and BOX25 control boxes** row opens the same
 question. The BOX15, BOX24 and BOX25 routes are answers of that question, not
 rows of their own. Setup asks which app or receiver runs the bed:
 

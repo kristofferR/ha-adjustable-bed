@@ -76,7 +76,7 @@ so the name does not tell which app's controls your bed needs.
   `woosa`), in the [Solace question](#home-assistant-setup).
 - **BedSense** (bed type `bedsense`) is an explicit choice; its layout comes from
   the Bluetooth name or a `bedsense_1` to `bedsense_9` variant.
-- **Adjustable bed 8.0** (bed type `qms_trimix`) requires explicit
+- **Adjustable bed app (QMS / Tri-mix)** (bed type `qms_trimix`) requires explicit
   selection of the app, the model and the confirmed Bluetooth address.
 - **Motion Bed** (bed type `motion_bed`) is an explicit choice that follows the
   app's ordered name routing.
@@ -480,7 +480,7 @@ trailers. Each profile section names the replies it consumes:
   `beds/woosa.py` (preset state `FF FF FF FF 03 06 00 <selector>`, program echoes,
   light, volume, alarm and Woosa massage replies).
 - **BedSense**: the ordered memory-indicator rules in `profiles/ff_frame.py`.
-- **Adjustable bed 8.0**: the shared memory and accessory indicator parser with
+- **Adjustable bed app (QMS / Tri-mix)**: the shared memory and accessory indicator parser with
   the app's additional default Q3 observation rules.
 - **Motion Bed**: the state parser in `beds/motion_bed/state.py`.
 - **ELECTROBED S3-4**: forwards raw notifications to support captures.
@@ -865,7 +865,7 @@ indicators were verified with Bluetooth mocks.
 #### Setup
 
 Under **Add integration**, choose **Select by app**, then **Adjustable bed app
-(8.0, QMS / Tri-mix)**. Choose the model shown in the app and confirm the
+(QMS / Tri-mix)**. Choose the model shown in the app and confirm the
 Bluetooth address the app controls. Wake the bed and close its app for the
 connection check. Bluetooth names and shared service advertisements do not
 select this profile.

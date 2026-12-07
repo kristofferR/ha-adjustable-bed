@@ -50,9 +50,9 @@ def test_all_app_choices_are_findable_and_model_inventories_are_distinct():
     # Each app is an answer of the Richmat question and has its own searchable row.
     rows = {o['value']: o['label'] for o in get_bed_type_options()}
     for app, name in APP_NAMES.items():
-        # The current L&P app's row says so, beside its older version's own row.
-        suffix = ' (newer version)' if app == 'lp2' else ''
-        assert rows['richmat_classic_apps:' + app] == f'{name} app{suffix}'
+        # The older SVEN & SON app's row puts the marker after "app".
+        expected = 'SVEN & SON app (older)' if app == 'svenson' else f'{name} app'
+        assert rows['richmat_classic_apps:' + app] == expected
     assert {app: len(models) for app, models in MODEL_CHOICES.items()} == {
         'axisdrive': 302,
         'avocadoecobase': 704, 'coastersleep': 715, 'fortywinks': 725, 'milemont': 700, 'superior': 725, 'dynasty': 558,

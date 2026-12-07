@@ -57,7 +57,7 @@ the entire JSON record into one write.
 
 ## Detection / Setup
 
-1. Choose **Sealy Smart Life China (direct Bluetooth)** when adding the bed.
+1. Choose **Sealy Smart Life China app** when adding the bed.
 2. Choose its Bluetooth receiver and confirm its exact name, including case.
 
 Sleep Assist Pro can advertise the same names and use the same GATT channels.

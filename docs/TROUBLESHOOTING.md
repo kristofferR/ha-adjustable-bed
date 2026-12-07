@@ -66,7 +66,7 @@ in 4.x:
   them apart.
 - Keeson on Automatic, Base or Sino: ComfortFurniture, Ultramatic and
   BetterLiving / BetterLiving2.
-- Richmat: Lunio Smart+, SleepEvolution, W.Silver Products (older version),
+- Richmat: Lunio Smart+, SleepEvolution, W.Silver Products (older),
   MLILY Control, MLILY Remote, Okimiki and Majestic Home, whose names 4.x set
   up as a Richmat bed.
 

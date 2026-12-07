@@ -36,7 +36,7 @@
 ## Choosing a profile
 
 In **Add integration → Adjustable Bed**, choose **Select by app**, then
-**Stareep app (R3, S3 and MI 70)**. Select the same model and Bluetooth address
+**Stareep app**. Select the same model and Bluetooth address
 you use in Stareep. Confirm that the address controls a standalone bed. Use
 **Reconfigure** to change the model or app version. Home Assistant checks the Bluetooth roles
 during setup. S3 setup checks for a motor base and MI 70 setup checks for a
@@ -410,7 +410,7 @@ Based on the MI 70 temperature screen in Stareep 1.1.0.
 
 #### Setup
 
-Choose **Stareep 1.0.6**, the FI or MI model you use in the app, and the same
+Choose **Stareep app (older)** for Stareep 1.0.6, the FI or MI model you use in the app, and the same
 standalone receiver address. All ten FI and MI motor models in the model table
 are offered.
 

@@ -439,7 +439,7 @@ keep advertising after a disconnect but refuse or time out reconnects
 
 #### Setup
 
-Choose **Dunlopillo app (offline controls)** for a bed you use with the
+Choose **Dunlopillo app** for a bed you use with the
 DewertOkin Dunlopillo app's offline remote. Pick the receiver by Bluetooth
 address. Device Information and the DewertOkin manufacturer ID can suggest
 this app alongside other choices. Setup checks the selected receiver for the

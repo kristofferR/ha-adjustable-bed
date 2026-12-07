@@ -19,7 +19,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | AI Bed | [AI Bed](beds/ai_bed.md) |
 | Alya | [Alya Smart Furnishing](beds/alya.md), [Alya Smart Bed (Affairs)](beds/langjue.md#alya-smart-bed) |
 | Amada | [SmartBed app](beds/smartbed.md), [Amada Smart](beds/okin-nframe.md#amada-smart) |
-| AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control (SJRN)](beds/richmat.md#aminach-control) |
+| AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
 | Avocado | [Richmat](beds/richmat.md) |

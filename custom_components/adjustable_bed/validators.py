@@ -371,7 +371,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "richmat_sleep_receiver": {"wsilver2": "W.Silver Products", "americanstar": "AMERICANSTAR",
                                "bailey2": "Bailey's Bed Control", "tx": "TX",
                                "thomas": "Thomas Cole Sleep"},
-    BED_TYPE_CHEERS_SMART_BED: {VARIANT_AUTO: "CHEERS Smart Bed 1.3.0", STORAGE_101: "CHEERS Smart Bed 1.0.1"},
+    BED_TYPE_CHEERS_SMART_BED: {VARIANT_AUTO: "CHEERS Smart Bed app", STORAGE_101: "CHEERS Smart Bed app (older)"},
     BED_TYPE_SOLACE: SOLACE_VARIANTS,
     BED_TYPE_REVERIE_NIGHTSTAND: REVERIE_MODEL_CHOICES,
     BED_TYPE_REVERIE: REVERIE_MODEL_CHOICES,

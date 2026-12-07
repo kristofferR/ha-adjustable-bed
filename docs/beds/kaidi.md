@@ -431,8 +431,7 @@ hardware.
 
 #### Setup
 
-- Select **Floyd Home app** (Kaidi product 139), or leave the **Rize app (older
-  version)** row on **Automatic (recommended)** when the bed advertises product 139. It owns its two-axis
+- Select **Floyd Home app** (Kaidi product 139), or leave the **Rize app (older)** row on **Automatic (recommended)** when the bed advertises product 139. It owns its two-axis
   layout and disables unsupported massage/position controls.
 - Existing Kaidi discovery rules continue to apply to the Seat profiles.
 - Each physical address keeps its own BLE room and node metadata; do not copy

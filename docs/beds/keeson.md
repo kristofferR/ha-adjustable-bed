@@ -194,7 +194,7 @@ them, asks which app or remote you use. Shared names and Bluetooth services neve
 | Ergomotion, Ergomotion 4.0 or Serta MP Remote app | The app, then its own app step | [Keeson layout apps](#keeson-layout-app-family), [Ergomotion 4.0](#ergomotion-40) |
 | Avanti, AMERICANSTAR, Bedsense Bases, ComfortFurniture, INNOVA, MaxCoil Una or Dynasty app | The app, then its 2M, 3M or 4M screen, which sets the motor count | [ORE apps](#ore-comfort-bed-profiles), [INNOVA](#innova-profile) |
 | SIALIY app | The Bluetooth device and its 2M, 3M or 4M layout | [SIALIY](#sialiy) |
-| JD Jingzao app (Bluetooth) | The stock app and the Normal or Plus layout it shows | [JD Jingzao](#jd-jingzao) |
+| JD Jingzao app | The stock app and the Normal or Plus layout it shows | [JD Jingzao](#jd-jingzao) |
 | Adjustable Lite, Simon Li, Heal Every Night or OKIN-Seating app | The app | [Adjustable Lite](#adjustable-lite-profile), [Simon Li, Heal Every Night and OKIN-Seating](#simon-li-heal-every-night-and-okin-seating-profiles) |
 | Purple Smart Base, Member's Mark or Linx / Juna Sleep | Which of them | [Purple](#purple-variant), [Base](#base-basei4i5), [JSON/A00A](#jsona00a-variant-juna-linx-ergo-health) |
 | Cool Base app (with fan) | | [Cool Base](#cool-base) |
@@ -1059,7 +1059,7 @@ read.
 
 #### Setup
 
-Choose **JD Jingzao app (Bluetooth)** under the selected bed and confirm that the
+Choose **JD Jingzao app** under the selected bed and confirm that the
 stock app controls that receiver. Home Assistant selects Normal for a Bluetooth name
 starting with `KSBT01C0` and Plus for one starting with `KSBT03CA`. If the name is
 unavailable or does not match, choose the layout shown by the app. Each entry
@@ -7480,7 +7480,7 @@ covered in `tests/fixtures/hestia_vectors.json` and `tests/test_hestia.py`.
 
 #### Setup
 
-Select **ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500)**,
+Select **ComfortBase app**,
 choose the exact Bluetooth address you use in the app, confirm it, and choose
 the model shown in the app. Use **Reconfigure** to change the model. The app
 does not identify receivers by advertised name or service. Setup and Reconfigure
@@ -8206,7 +8206,7 @@ programming duration, massage indicators and alarm behavior remain unverified.
 
 #### Setup
 
-Choose **Askona app (Ergomotion beds)**, then explicitly select 633, 180x200 or
+Choose **Askona app**, then explicitly select 633, 180x200 or
 Element. The case-sensitive full name rule is `^(base-i[45].)[0-9]{8}$` (the dot
 is a wildcard), with at least one advertised service. It offers an app candidate,
 never a model or an automatic replacement for a shared-name Keeson profile.
@@ -8676,9 +8676,9 @@ and timing remain unverified on hardware.
 
 #### Setup
 
-Choose **Ortho Falcon 1.0 app** or **Ortho Falcon 1.0.2 app** during setup.
-Match the version used by your bed because the two apps send different
-commands for Memory A and B. Select the Bluetooth address used by the app
+Choose **Ortho Falcon app** for version 1.0.2 or **Ortho Falcon app (older)**
+for version 1.0 during setup. Match the app used by your bed because the two
+apps send different commands for Memory A and B. Select the Bluetooth address used by the app
 or enter it manually. Both apps look for names containing `OKIN-BLE`
 regardless of case. Home Assistant can offer both profiles as candidates.
 The shared name and GATT endpoints leave version selection to the user.
@@ -8806,8 +8806,8 @@ Ortho Titan 1.0.2 (4), `com.ore.titan.otromattresss`
 
 #### Setup
 
-Choose **Ortho Titan 1.0 app** or **Ortho Titan 1.0.2 app** to match the app
-version you use with the bed. Select its Bluetooth address or enter it
+Choose **Ortho Titan app** for version 1.0.2 or **Ortho Titan app (older)**
+for version 1.0, matching the app you use with the bed. Select its Bluetooth address or enter it
 manually. A name containing `OKIN-BLE` can suggest both versions. The app
 version determines the memory commands and how split reports are assembled.
 Both versions have a fixed head and feet layout.

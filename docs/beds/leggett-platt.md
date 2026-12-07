@@ -53,11 +53,11 @@ Control, LP Comfort and L&P Adjustable Base apps · Leggett & Platt** row. Setup
 | U Series app: back, feet and pillow | Leggett Okin with that app's layout; requires pairing |
 | LP Control app with an LP BED receiver | [Leggett Okin](okin-nframe.md#lp-control) with LP Control's own profile; requires pairing |
 | LP Control app with an LP Comfort Connect base | [Gen2](#gen2-variant); requires pairing |
-| LP Control app with another base (Richmat receiver) | [LP Control](richmat.md#lp-control) on the MlRM receiver; setup asks the motors, massage and light |
+| LP Control app with another base | [LP Control](richmat.md#lp-control) on the MlRM receiver; setup asks the motors, massage and light |
 | LP Comfort | [Prodigy, Flight and other Gen2 catalog receivers](#lp-comfort-prodigy-hf) |
 | L&P Adjustable Base app, MlRM remote | [MlRM](#mlrm-variant) |
 | L&P Adjustable Base app with a QRRM remote (Flat, Zero G, Custom 1, Custom 2) | [Richmat](richmat.md) with the **L&P QRRM (Head, Feet, Flat, Zero G, Custom 1/2)** remote |
-| L&P Adjustable Base app (older version) | [L&P legacy app](richmat.md#lp-legacy-app) (version 2.2.1), which keeps its own row and settings |
+| L&P Adjustable Base app (older) | [L&P legacy app](richmat.md#lp-legacy-app) (version 2.2.1), which keeps its own row and settings |
 | Keep the detected or saved controls | The detected or chosen route |
 
 LP Control on an LP BED receiver has every motor its setup can choose; its

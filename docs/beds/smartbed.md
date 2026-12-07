@@ -34,7 +34,7 @@
 
 ## Choosing a profile
 
-A SmartBed bed is offered **SmartBed app (Okin receivers, Amada beds)**, whether
+A SmartBed bed is offered **SmartBed app**, whether
 it is discovered or chosen from the list; then select the receiver. A shared
 SmartBed name alone does not identify the app, so such a bed asks which app
 runs it.

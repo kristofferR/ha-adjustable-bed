@@ -310,7 +310,7 @@ async def test_garvee_setup_probes_subscription_without_command(hass, coordinato
 
 async def test_garvee_search_saves_explicit_profile(hass):
     choice = bed_type_choice(BED_TYPE_RICHMAT_APP, GARVEE_VARIANT)
-    assert any(row["value"] == choice and row["label"] == "Garvee (CNRN)" for row in get_bed_type_options())
+    assert any(row["value"] == choice and row["label"] == "Garvee app" for row in get_bed_type_options())
     flow = AdjustableBedConfigFlow()
     flow.hass = hass
     flow.context = {}

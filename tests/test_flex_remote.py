@@ -169,7 +169,7 @@ async def attach(hass, receiver, bed_type=FLEX):
 
 @pytest.mark.parametrize("route", NEW_BED_ROUTES)
 @pytest.mark.parametrize(
-    ("bed_type", "label"), [(FLEX, "Flex Remote (DewertOkin) app"), (AIRELOOM, "Aireloom Remote")],
+    ("bed_type", "label"), [(FLEX, "Flex Remote app"), (AIRELOOM, "Aireloom Remote")],
 )
 async def test_explicit_app_setup_for_shared_service(hass, route, bed_type, label):
     info = _make_service_info(name="Okin receiver", address=ADDRESS, service_uuids=[app.KEY_SERVICE])
@@ -434,7 +434,7 @@ async def test_hold_ceiling_and_release_tail_after_a_rejected_zero(hass):
 
 @pytest.mark.parametrize(
     ("bed_type", "label", "invalid_role"),
-    [(FLEX, "Flex Remote (DewertOkin) app", role) for role in (None, "peer", "write", "cccd")]
+    [(FLEX, "Flex Remote app", role) for role in (None, "peer", "write", "cccd")]
     + [(AIRELOOM, "Aireloom Remote", role) for role in (None, "write")],
 )
 async def test_public_setup_verifies_and_saves_only_exact_roles(
@@ -1194,7 +1194,7 @@ async def test_public_flex_paths_qualify_only_the_fresh_proxy(
                 result = await manager.async_init(const.DOMAIN, context={"source": "user"})
                 flow_id = result["flow_id"]
                 await manager.async_configure(flow_id, {CONF_ADDRESS: "select_by_app"})
-                await manager.async_configure(flow_id, {const.CONF_BED_TYPE: "Flex Remote (DewertOkin) app"})
+                await manager.async_configure(flow_id, {const.CONF_BED_TYPE: "Flex Remote app"})
                 await manager.async_configure(flow_id, {CONF_ADDRESS: ADDRESS})
                 result = await manager.async_configure(flow_id, {CONF_NAME: "Flex bed"})
                 result = await finish_check(hass, result)
@@ -1215,7 +1215,7 @@ async def test_public_flex_paths_qualify_only_the_fresh_proxy(
                     const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
                 )
                 result = await manager.async_configure(
-                    result["flow_id"], {const.CONF_BED_TYPE: "Flex Remote (DewertOkin) app"},
+                    result["flow_id"], {const.CONF_BED_TYPE: "Flex Remote app"},
                 )
                 result = await finish_check(hass, result)
                 if accepted:

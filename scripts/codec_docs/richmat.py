@@ -129,7 +129,7 @@ _RICHMAT_NAMES = {
     lp_control.VARIANT: "LP Control (every motor, massage and light)",
     "hjbed": "HJBed",
     "richmat_app": "Richmat 4.2.0",
-    richmat_profiles.GARVEE.key: richmat_profiles.GARVEE_LABEL,
+    richmat_profiles.GARVEE.key: "Garvee (CNRN)",
     "eshine": "Eshine",
     "galaxy": "Galaxy Bed Control",
     "goodvibe": "Good Vibe Sleep",

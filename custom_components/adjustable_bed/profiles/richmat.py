@@ -372,7 +372,7 @@ RICHMAT_APP: Final = RichmatProfile(
     key="richmat_app", execution=STREAM_HOLD, transports=("n1", "w1", "w2", "w3", "w4", "w5")
 )
 GARVEE_VARIANT: Final = "garvee_cnrn"
-GARVEE_LABEL: Final = "Garvee (CNRN)"
+GARVEE_LABEL: Final = "Garvee app"
 GARVEE: Final = RichmatProfile(
     key=GARVEE_VARIANT, execution=STREAM_HOLD, transports=RICHMAT_APP.transports
 )
