@@ -24,8 +24,10 @@ from ...card import (
 )
 from ...codec import motomotion as codec
 from ...command_scheduler import (
+    Delivery,
     command_frames_counted,
     current_command_context,
+    delivered,
     note_frame_skipped,
 )
 from ...const import CONF_BLE_DEVICE_NAME
@@ -51,7 +53,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
-from .music import BASS, CHANNELS, MODE, MODES, TREBLE, VIBRATION, VOLUME, Music
+from .music import BASS, CHANNEL_NAMES, CHANNELS, MODE, MODES, TREBLE, VIBRATION, VOLUME, Music
 from .protocol import Receiver, color_parameters, reported_color, token_fields
 
 if TYPE_CHECKING:
@@ -120,6 +122,8 @@ class BedgearController(
 ):
     _receiver_type: ClassVar[type[Receiver]] = Receiver
     _timer_max: ClassVar[int] = 65535
+    # The key the music page's vibration slider publishes; MoodBase keeps its released key.
+    _vibration_state: ClassVar[StateKey[int | None]] = VIBRATION
 
     def __init__(
         self,
@@ -141,7 +145,7 @@ class BedgearController(
         self._gesture_context: CommandContext | None = None
         self._release_generation: int | None = None
         self._cleanup_context: CommandContext | None = None
-        self._music = Music()
+        self._music = Music(volume=self.profile.music_start_volume)
         self._music_sent: set[int] = set()
         self._mode_sent = False
         self._color = (255, 255, 255)
@@ -205,9 +209,38 @@ class BedgearController(
         )
 
     @property
+    def _music_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        """The music page's volume, treble, bass and vibration sliders."""
+        if not self.profile.music:
+            return ()
+        return tuple(
+            ControllerNumberSpec(
+                f"{self.profile.key}_{channel}",
+                str(key),
+                key,
+                0,
+                22,
+                1,
+                partial(set_music, index=index),
+            )
+            for index, (channel, key) in enumerate(
+                zip(CHANNEL_NAMES, (*CHANNELS[:3], self._vibration_state), strict=True)
+            )
+        )
+
+    @property
+    def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
+        """Treble and bass change only in the Custom sound mode, as the app's page allows."""
+        if not self.profile.music or self._music.mode == "custom":
+            return ()
+        return tuple(
+            f"controller_number_{self.profile.key}_{channel}" for channel in ("treble", "bass")
+        )
+
+    @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         if not self.is_l2motion:
-            return ()
+            return self._music_number_specs
         specs = []
         if self.profile.timer:
             specs.append(
@@ -225,22 +258,16 @@ class BedgearController(
                     card=CardPlacement(CardSection.LIGHTING, CardRole.TIMER_MINUTES),
                 )
             )
-        if isinstance(self.profile, L2MotionProfile) and self.profile.music:
-            specs.extend(
-                ControllerNumberSpec(
-                    str(key), str(key), key, 0, 22, 1, partial(set_music, index=index)
-                )
-                for index, key in enumerate(CHANNELS)
-            )
+        specs.extend(self._music_number_specs)
         return tuple(specs)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if not isinstance(self.profile, L2MotionProfile) or not self.profile.music:
+        if not self.profile.music:
             return ()
         return (
             ControllerSelectSpec(
-                str(MODE),
+                f"{self.profile.key}_sound_mode",
                 str(MODE),
                 MODE,
                 MODES,
@@ -275,29 +302,42 @@ class BedgearController(
         await self._send(codec.ascii_command(12 if enabled else 15), link, cancel)
 
     async def set_music(self, index: int, value: float) -> None:
-        if not isinstance(self.profile, L2MotionProfile) or not self.profile.music:
+        if not self.profile.music:
             raise ValueError("Sound controls are unavailable")
         frame = self._music.scalar(index, value)
         link, cancel = self._current(), self._coordinator.cancel_command
-        await self._send(codec.short_transport(frame.decode(), wrapped=True), link, cancel)
-        self._check_link(link)
-        if not cancel.is_set():
+
+        def commit() -> None:
             self._music.commit_scalar(index, value)
             self._music_sent.add(index)
-            self._publish_music()
+
+        await self._send_music(frame, link, cancel, commit)
 
     async def set_music_mode(self, mode: str) -> None:
-        if not isinstance(self.profile, L2MotionProfile) or not self.profile.music:
+        if not self.profile.music:
             raise ValueError("Sound controls are unavailable")
         frame = self._music.aggregate(mode)
         link, cancel = self._current(), self._coordinator.cancel_command
-        await self._send(frame, link, cancel)
-        self._check_link(link)
-        if not cancel.is_set():
+
+        def commit() -> None:
             self._music.mode = mode
             self._mode_sent = True
             self._music_sent.update(range(4))
-            self._publish_music()
+
+        await self._send_music(frame, link, cancel, commit)
+
+    async def _send_music(
+        self, frame: bytes, link: Link, cancel: asyncio.Event, commit: Callable[[], None]
+    ) -> None:
+        """Send through the bed's writer; only a sent frame on this session changes intent."""
+
+        def show(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and self._link_is_current(link):
+                commit()
+                self._publish_music()
+
+        with delivered(show):
+            await self._send(self._text_frame(frame.decode("ascii")), link, cancel)
 
     def _publish_music(self) -> None:
         treble, bass, vibration = self._music.maps[self._music.mode]
@@ -305,7 +345,7 @@ class BedgearController(
             VOLUME(self._music.volume if 0 in self._music_sent else None),
             TREBLE(treble if 1 in self._music_sent else None),
             BASS(bass if 2 in self._music_sent else None),
-            VIBRATION(vibration if 3 in self._music_sent else None),
+            self._vibration_state(vibration if 3 in self._music_sent else None),
             MODE(self._music.mode if self._mode_sent else None),
         )
 
@@ -502,6 +542,7 @@ class BedgearController(
             self.forward_controller_state_updates(
                 L2SYNC(self._bind[1] if self._bind and self._bind[0] else None)
             )
+        if self.profile.music:
             self._publish_music()
         self.forward_controller_state_updates(
             RGB(",".join(str(channel) for channel in self._rgb) if self._rgb is not None else None),
@@ -611,11 +652,21 @@ class BedgearController(
             for char in link.notify:
                 await link.client.stop_notify(char)
 
-    def _reset_session_state(self) -> None:
-        self._receiver = self._receiver_type()
-        self._music = Music()
+    def on_disconnect(self) -> None:
+        # The next session's mixer starts from the app's defaults, so stop showing this one's.
+        # Other session evidence stays cached until then.
+        self._reset_music()
+        if self.profile.music:
+            self._publish_music()
+
+    def _reset_music(self) -> None:
+        self._music = Music(volume=self.profile.music_start_volume)
         self._music_sent.clear()
         self._mode_sent = False
+
+    def _reset_session_state(self) -> None:
+        self._receiver = self._receiver_type()
+        self._reset_music()
         self._cleanup_context = None
         self._rgb = None
         self._timer = None
@@ -672,8 +723,12 @@ class BedgearController(
         if self._current() is not link:
             raise ConnectionError("Bedgear command belongs to an old session")
 
+    def _text_frame(self, command: str) -> bytes | None:
+        """The app's ASCII writer, with the M-name envelope where the name has one."""
+        return codec.short_transport(command, wrapped=self.profile.wrapped)
+
     def _letter(self, letter: str) -> bytes | None:
-        return codec.short_transport("$" + letter, wrapped=self.profile.wrapped)
+        return self._text_frame("$" + letter)
 
     async def write_command(
         self,

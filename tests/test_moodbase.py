@@ -107,16 +107,16 @@ def test_extra_axis(selector, flag, axis, letters):
 @pytest.mark.parametrize(
     "light,mode,flag,capabilities",
     [
-        ("D", "M", "H", (True, True, False, False, False)),
-        ("C", "M", "X", (False, True, False, False, True)),
-        ("B", "M", "X", (False, True, True, False, True)),
-        ("D", "E", "X", (False, False, False, True, True)),
-        ("B", "0", "0", (False, False, True, False, False)),
+        ("D", "M", "H", (True, True, True, True, False, False)),
+        ("C", "M", "X", (False, True, True, True, False, True)),
+        ("B", "M", "X", (False, True, True, True, False, True)),
+        ("D", "E", "X", (False, False, False, False, True, True)),
+        ("B", "0", "0", (False, False, False, True, False, False)),
     ],
 )
 def test_independent_flags(light, mode, flag, capabilities):
     p = MoodBaseProfile(name(light=light, mode=mode, flag=flag))
-    assert (p.rgb, p.timer, p.vibration, p.alarm, p.sync) == capabilities
+    assert (p.rgb, p.timer, p.music, p.vibration, p.alarm, p.sync) == capabilities
 
 
 def advertise(local_name, services=()):
@@ -337,7 +337,7 @@ async def test_rgb_native_light_and_timer(runtime, clock):
         (100, b"$#000300031600007R\r"),
         (200, b"$#000600031700003R\r"),
     ]
-    (timer,) = bed.controller_number_specs
+    timer = next(s for s in bed.controller_number_specs if s.state_key is TIMER)
     await co.async_execute_controller_command(lambda ctrl: timer.set_fn(ctrl, 90))
     assert trace[-1] == (350, b"$#000900031900002R\r")
     assert co.controller_state.get(TIMER) == 90

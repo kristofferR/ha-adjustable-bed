@@ -19,8 +19,6 @@ from ..base import require_controller
 from ..catalog_buttons import catalog_button, save_button
 from ..entity_specs import (
     ControllerButtonSpec,
-    ControllerNumberSpec,
-    ControllerSelectSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
 )
@@ -78,8 +76,8 @@ class VivaSleepController(BedgearController):
         except ValueError as err:
             raise BedNotConnectedError("vivasleep_receiver_missing") from err
 
-    def _letter(self, letter: str) -> bytes | None:
-        return self.profile.writer_bytes("$" + letter)
+    def _text_frame(self, command: str) -> bytes | None:
+        return self.profile.writer_bytes(command)
 
     def on_disconnect(self) -> None:
         self._link = None
@@ -167,6 +165,8 @@ class VivaSleepController(BedgearController):
             ),
             SYNC_ENABLED(self._bind[1] if self._bind and self._bind[0] else None),
         )
+        if self.profile.music:
+            self._publish_music()
         if self._link is None:
             self.forward_controller_state_updates(SYNC_MODE(None))
 
@@ -177,14 +177,6 @@ class VivaSleepController(BedgearController):
             "alarm_fields": self._alarm,
             "tokens": self._last_tokens,
         }
-
-    @property
-    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        return ()
-
-    @property
-    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        return ()  # Changing the coupling mode requires the confirmed buttons.
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:

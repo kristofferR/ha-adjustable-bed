@@ -269,6 +269,16 @@ class VivaSleepProfile:
     def wrapped(self) -> bool:
         return _code_units(self.name)[11] == "M"
 
+    @property
+    def music(self) -> bool:
+        """The music page (sound mixer and modes) follows name[11] = M."""
+        return self.wrapped
+
+    @property
+    def music_start_volume(self) -> int:
+        """The page's volume starts at 0 before its slider moves."""
+        return 0
+
     def char(self, index: int) -> str:
         return _code_units(self.name)[index]
 

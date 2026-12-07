@@ -87,5 +87,11 @@ class MoodBaseProfile(HhcLetterLayout):
         return self.wrapped and self.char(10) == "D"
 
     @property
+    def music(self) -> bool:
+        """The music page (sound mixer, modes and vibration) follows name[11] = M."""
+        return self.wrapped
+
+    @property
     def vibration(self) -> bool:
-        return self.char(10) == "B"
+        # Releases before the mixer offered vibration on name[10] = B; it stays there.
+        return self.music or self.char(10) == "B"

@@ -37,6 +37,11 @@ class L2MotionProfile(HhcLetterLayout):
         return self.wrapped
 
     @property
+    def music_start_volume(self) -> int:
+        """L2 Motion's page starts at 11, as released."""
+        return 11
+
+    @property
     def timer(self) -> bool:
         return self.char(10) != "B"
 
