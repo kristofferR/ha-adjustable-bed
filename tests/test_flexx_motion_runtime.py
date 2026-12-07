@@ -101,7 +101,8 @@ def test_exact_34_models_current_picker_and_exclusions():
                 "side_selector_gate",
             )
         )
-        assert not p.vibration
+        # The music page: its vibration mode and speaker controls.
+        assert p.vibration is flags["audio_page_gate_EXCLUDED"]
         if not p.normal:
             assert CHOICES[p.product].startswith("Restored product:")
 
@@ -151,8 +152,11 @@ async def test_every_model_admits_all_six_exact_gatt_routes_and_startup(hass, mo
             x.hex() for x in codec.time_sync(NOW, NOW, build=codec.record_20_len)
         ]
         end = 3
-    assert frames[end : end + 2] == (["01", "01"] if route == 0 else ["6e08010178", "6e0a000179"])
-    assert len(frames) == end + 2 + int(ctrl.profile.split)
+    # Every model asks for clock, light and music support, in that order.
+    assert frames[end : end + 3] == (
+        ["01", "01", "01"] if route == 0 else ["6e08010178", "6e0a000179", "6e15010185"]
+    )
+    assert len(frames) == end + 3 + int(ctrl.profile.split)
     if ctrl.profile.split:
         assert frames[-1] == "6e20080b020000a3"
     assert all(
@@ -586,6 +590,109 @@ async def test_first_tick_short_tap_and_setting_writes_have_distinct_timing(hass
         await coord.async_execute_controller_command(lambda c: c.press("ZeroGravity"))
         await coord.async_execute_controller_command(lambda c: c.press("AntiSnoring"))
         assert sent_at == pytest.approx([0.15, 0.15])
+    ctrl.on_disconnect()
+
+
+# Each music page button: the app control it sends and its framed default-side write.
+PAGE = {
+    "dreamsense_vibration": ("96dec1", "6e0100d645"),
+    "music_play_pause": ("96dd41", "6e0100d746"),
+    "music_previous": ("96f241", "6e0100d241"),
+    "music_next": ("96f1c1", "6e0100d342"),
+    "music_volume_up": ("96de41", "6e0100d443"),
+    "music_volume_down": ("96ddc1", "6e0100d544"),
+    "music_bluetooth": ("96df41", "6e0100d847"),
+    "music_source": ("96f141", "6e0100c433"),
+}
+BLUETOOTH = PAGE["music_bluetooth"][1]
+SOURCE = PAGE["music_source"][1]
+
+
+def music_report(selector: int, value: int) -> str:
+    frame = bytes((0x6E, 0x90, selector, value))
+    return (frame + bytes((sum(frame) & 0xFF,))).hex()
+
+
+@pytest.fixture
+def quick_music(monkeypatch):
+    from custom_components.adjustable_bed.beds.dreamsense import controller as module
+
+    monkeypatch.setattr(module, "MUSIC_REPLY_WAIT_S", 0.01)
+    monkeypatch.setattr(module, "MUSIC_SOURCE_DELAY_S", 0)
+
+
+@pytest.mark.parametrize(
+    "model", ["HC800", "blue", "PB450", "PB450-SH", "Series 3", "PB300", "AFEG300-SH"]
+)
+async def test_music_page_follows_the_product_and_its_music_reply(
+    hass, monkeypatch, quick_music, model
+):
+    from custom_components.adjustable_bed.beds.dreamsense import controller as module
+
+    coord, ctrl = await runtime(hass, model)
+    assert not set(PAGE) & {spec.key for spec in ctrl.controller_button_specs}
+    notify(coord, "6e16010186")
+    keys = {spec.key for spec in ctrl.controller_button_specs}
+    if not ctrl.profile.vibration:
+        assert not set(PAGE) & keys
+        with raises_key("dreamsense_capability"):
+            await coord.async_execute_controller_command(lambda c: c.music("music_next"))
+        return
+    assert set(PAGE) <= keys
+    if ctrl.profile.side:
+        ctrl.select_side("right")  # The page sends no side.
+    buttons = {b.unique_id: b for b in _button_entities_for(hass, coord) if b.unique_id}
+    # The Bluetooth press turns Bluetooth audio on, so the source switch is one write.
+    for key, (control, frame) in PAGE.items():
+        assert FULL["controls"][control]["effective_short_opcode"] == bytes.fromhex(frame)[3]
+        coord.client.write_gatt_char.reset_mock()
+        await buttons[coord.entity_unique_id(key)].async_press()
+        assert written(coord) == [frame]
+    # A new connection's press waits for that connection's music reply.
+    ctrl.on_disconnect()
+    await ctrl.start_notify()
+    coord.client.write_gatt_char.reset_mock()
+    with raises_key("dreamsense_capability"):
+        await coord.async_execute_controller_command(lambda c: c.music("music_next"))
+    assert written(coord) == []
+    # The bed's reply wakes a press that is already waiting for it.
+    monkeypatch.setattr(module, "MUSIC_REPLY_WAIT_S", 5)
+    press = asyncio.create_task(
+        coord.async_execute_controller_command(lambda c: c.music("music_next"))
+    )
+    await asyncio.sleep(0.05)
+    assert not press.done()
+    notify(coord, "6e16010186")
+    await asyncio.wait_for(press, 1)
+    assert written(coord) == [PAGE["music_next"][1]]
+    ctrl.on_disconnect()
+
+
+async def test_flexx_reports_say_whether_a_source_switch_needs_bluetooth(hass, quick_music):
+    coord, ctrl = await runtime(hass, "PB450")
+    notify(coord, "6e16010186")
+
+    async def press(key):
+        coord.client.write_gatt_char.reset_mock()
+        ctrl._music_source_after = 0.0  # Past the page's 2 s guard.
+        await coord.async_execute_controller_command(lambda c: c.music(key))
+        return written(coord)
+
+    # Unknown Bluetooth audio is off, so the switch turns it on first.
+    assert await press("music_source") == [BLUETOOTH, SOURCE]
+    # The common music report, read by the shared parser.
+    notify(coord, music_report(0xB1, 0x00))
+    assert ctrl._selection.music_bluetooth is False
+    assert await press("music_source") == [BLUETOOTH, SOURCE]
+    notify(coord, music_report(0xB0, 0xFF))
+    assert await press("music_source") == [SOURCE]
+    # The extended music record, then a Bluetooth press flips it back on.
+    notify(coord, codec.record_20_len(9, 3, 2, (0, 0)).hex())
+    assert ctrl.receive.frames[-1]["dispatch"] == "accepted"
+    assert await press("music_source") == [BLUETOOTH, SOURCE]
+    notify(coord, codec.record_20_len(9, 3, 2, (0, 0)).hex())
+    assert await press("music_bluetooth") == [BLUETOOTH]
+    assert await press("music_source") == [SOURCE]
     ctrl.on_disconnect()
 
 

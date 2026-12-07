@@ -61,10 +61,10 @@ def render() -> str:
             ),
         ),
         _table(
-            ("QSRN music control", "Nordic", "Framed default side"),
+            ("QSRN music page button", "Nordic", "Framed default side"),
             (
                 (label, _hex(codec.function(opcode, single=True)), _hex(codec.function(opcode)))
-                for label, opcode in p.MUSIC_BUTTONS.values()
+                for label, opcode in (("Vibration mode", 0xD6), *p.MUSIC_PAGE.values())
             ),
         ),
         _table(

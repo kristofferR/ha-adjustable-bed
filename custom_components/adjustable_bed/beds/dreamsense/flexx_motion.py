@@ -69,7 +69,8 @@ class FlexxMotionController(MuuegmController):
     _receive_type = FlexxReceive
     _routes = ROUTES
     _requires_notify = True
-    _menu_queries = ("CheckClock", "CheckLight")
+    # Unlike MUUEGM, the app also asks for music support, which opens its music page.
+    _menu_queries = ("CheckClock", "CheckLight", "CheckMusic")
     _cleanup_after_attempt = True
     _pace_all_writes = False
     _simple_unacknowledged = False
@@ -183,8 +184,7 @@ class FlexxMotionController(MuuegmController):
             return
         self.forward_raw_notification(sender.uuid, bytes(data))
         revision = self.receive.revision
-        self.receive.feed(bytes(data))
-        self._known.update(self.receive.capabilities)
+        self._feed(bytes(data))
         updates = [DETAILS(dict(self.receive.events))]
         if self.receive.acknowledgements:
             updates.append(ACK(self.receive.last_ack))

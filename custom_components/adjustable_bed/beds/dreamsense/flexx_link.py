@@ -23,8 +23,7 @@ from ...profiles.flexx_link import (
     ALARM_SLOTS,
     COLORS,
     LIGHT_TIMER_SECONDS,
-    MUSIC_BUTTONS,
-    MUSIC_VARIANTS,
+    MUSIC_PAGE,
     PROFILES,
     TRANSPORTS,
 )
@@ -32,9 +31,7 @@ from ...profiles.flexx_motion import IO_TIMEOUT_S
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
 from ..builder import BuildContext
-from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
-    ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     PositionNumberSpec,
@@ -81,10 +78,6 @@ async def _select_color(controller: BedController, option: str) -> None:
     if option not in COLORS:
         raise invalid("dreamsense_action")
     await require_controller(controller, FlexxLinkController).light_settings(color=COLORS[option])
-
-
-async def _press_music(controller: BedController, key: str) -> None:
-    await require_controller(controller, FlexxLinkController).press_music(key)
 
 
 def select_link(client: BleakClient, product: str | None, generation: int = 0) -> Session:
@@ -159,6 +152,7 @@ class FlexxLinkController(DreamSenseController):
     _selection_namespace = "flexx_link_selection"
     _receive_type = LinkReceive
     _routes = ROUTES
+    _music_page = MUSIC_PAGE
     _cleanup_after_attempt = True
     _pace_all_writes = False
     _held_release_button_key = "richmat_classic_release"
@@ -212,53 +206,10 @@ class FlexxLinkController(DreamSenseController):
     def memory_slots_programmed_by_presets(self) -> frozenset[int]:
         return frozenset({1})
 
-    @property
-    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        specs = super().controller_button_specs
-        # Both QSRN configurations share the app's music menu.
-        if self.profile.product not in MUSIC_VARIANTS or "music" not in self._known:
-            return specs
-        return unique_buttons(
-            (
-                *specs,
-                *(
-                    catalog_button(
-                        key,
-                        label,
-                        partial(_press_music, key=key),
-                        kind=Kind.EXTRA,
-                        requires_live_connection=True,
-                        cancel_movement=False,
-                    )
-                    for key, (label, _) in MUSIC_BUTTONS.items()
-                ),
-            )
-        )
-
-    def _music_available(self) -> bool:
-        return (
-            self.profile.product in MUSIC_VARIANTS
-            and self.command_side is None
-            and "music" in self._receive.capabilities
-        )
-
     def controller_button_available(self, key: str) -> bool:
         if key == "dreamsense_refresh_alarms":
             return self.profile.repeat and "clock" in self._known
-        if key in MUSIC_BUTTONS:
-            return self._music_available()
         return super().controller_button_available(key)
-
-    async def press_music(self, key: str) -> None:
-        if key not in MUSIC_BUTTONS or not self._music_available():
-            raise invalid("dreamsense_capability")
-        with self._transaction() as session:
-            _, opcode = MUSIC_BUTTONS[key]
-            # The app's music menu supplies no side argument, even in Split Head.
-            await self._send(
-                self.profile.frame(opcode, single=session.single),
-                self._coordinator.cancel_command,
-            )
 
     @property
     def supports_clock_sync(self) -> bool:

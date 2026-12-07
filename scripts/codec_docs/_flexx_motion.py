@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles import flexx_motion as p
+from custom_components.adjustable_bed.profiles.dreamsense import MUSIC_PAGE
 from scripts.codec_docs._common import _block, _hex, _table
 
 
@@ -32,6 +33,7 @@ def render() -> str:
                 "Massage",
                 "Alarm",
                 "Color light",
+                "Music page",
                 "Bed side",
             ),
             (
@@ -51,6 +53,7 @@ def render() -> str:
                     if profile.clock
                     else "no",
                     "after light reply" if profile.light else "no",
+                    "after music reply" if profile.vibration else "no",
                     "Left / Right" if profile.side else "no selector",
                 )
                 for profile in sorted(
@@ -76,6 +79,13 @@ def render() -> str:
             ),
         ),
         _table(
+            ("Music page button", "Nordic", "Framed, default side"),
+            (
+                (label, _hex(codec.function(code, single=True)), _hex(codec.function(code)))
+                for label, code in (("Vibration mode", 0xD6), *MUSIC_PAGE.values())
+            ),
+        ),
+        _table(
             ("Transport", "Service", "Required write UUID", "Nominal notify UUID"),
             (
                 (
@@ -96,8 +106,8 @@ def render() -> str:
                     f"{p.IO_TIMEOUT_S:g} s",
                 ),
                 (
-                    "Clock / light startup query",
-                    f"{p.QUERY_MS} / {2 * p.QUERY_MS} ms after menu startup",
+                    "Clock / light / music startup query",
+                    f"{p.QUERY_MS} / {2 * p.QUERY_MS} / {3 * p.QUERY_MS} ms after menu startup",
                 ),
                 ("Pending receive expiry", f"{p.RECEIVE_EXPIRY_S:g} s"),
                 ("Light timer send delay", f"{p.LIGHT_DELAY_MS} ms"),
@@ -126,6 +136,10 @@ def render() -> str:
                 (
                     "Light capability query, framed",
                     _hex(codec.function(1, action="deviceFunctionItemCheckLight")),
+                ),
+                (
+                    "Music capability query, framed",
+                    _hex(codec.function(1, action="deviceFunctionItemCheckMusic")),
                 ),
                 (
                     "STOP, Nordic / framed left / right",

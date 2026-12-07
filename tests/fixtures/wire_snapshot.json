@@ -32866,13 +32866,15 @@
 "button:MassageFootInstensityStrengthen": {"status":"ok","writes":[[0,"d44bc439",false,"6e01004ebd",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
 "button:MassageModeChange": {"status":"ok","writes":[[0,"d44bc439",false,"6e010048b7",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
 "button:MassageModeAllOff": {"status":"ok","writes":[[0,"d44bc439",false,"6e01005ecd",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
-"button:dreamsense_refresh_alarms": {"status":"ok","writes":[[0,"d44bc439",false,"6e2008050100009c",1,0]]},
-"button:dreamsense_release": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
+"button:dreamsense_vibration": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d645",1,0]]},
+"button:music_play_pause": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d746",1,0]]},
 "button:music_previous": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d241",1,0]]},
 "button:music_next": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d342",1,0]]},
 "button:music_volume_up": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d443",1,0]]},
 "button:music_volume_down": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d544",1,0]]},
-"button:music_play_pause": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d746",1,0]]},
+"button:music_bluetooth": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d847",1,0]]},
+"button:dreamsense_refresh_alarms": {"status":"ok","writes":[[0,"d44bc439",false,"6e2008050100009c",1,0]]},
+"button:dreamsense_release": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
 "select:dreamsense_selected_side=left": {"status":"no_writes"},
 "select:dreamsense_selected_side=right": {"status":"no_writes"},
 "select:flexx_link_color=yellow": {"status":"ok","writes":[[0,"d44bc439",false,"6e0cffff786e0dff007a",1,0]]},
@@ -32948,13 +32950,15 @@
 "button:MassageFootInstensityStrengthen": {"status":"ok","writes":[[0,"6e400002",false,"4e",1,0],[7,"6e400002",false,"6e",1,0]]},
 "button:MassageModeChange": {"status":"ok","writes":[[0,"6e400002",false,"48",1,0],[7,"6e400002",false,"6e",1,0]]},
 "button:MassageModeAllOff": {"status":"ok","writes":[[0,"6e400002",false,"5e",1,0],[7,"6e400002",false,"6e",1,0]]},
-"button:dreamsense_refresh_alarms": {"status":"ok","writes":[[0,"6e400002",false,"6e2008050100009c",1,0]]},
-"button:dreamsense_release": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
+"button:dreamsense_vibration": {"status":"ok","writes":[[0,"6e400002",false,"d6",1,0]]},
+"button:music_play_pause": {"status":"ok","writes":[[0,"6e400002",false,"d7",1,0]]},
 "button:music_previous": {"status":"ok","writes":[[0,"6e400002",false,"d2",1,0]]},
 "button:music_next": {"status":"ok","writes":[[0,"6e400002",false,"d3",1,0]]},
 "button:music_volume_up": {"status":"ok","writes":[[0,"6e400002",false,"d4",1,0]]},
 "button:music_volume_down": {"status":"ok","writes":[[0,"6e400002",false,"d5",1,0]]},
-"button:music_play_pause": {"status":"ok","writes":[[0,"6e400002",false,"d7",1,0]]},
+"button:music_bluetooth": {"status":"ok","writes":[[0,"6e400002",false,"d8",1,0]]},
+"button:dreamsense_refresh_alarms": {"status":"ok","writes":[[0,"6e400002",false,"6e2008050100009c",1,0]]},
+"button:dreamsense_release": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
 "select:flexx_link_color=yellow": {"status":"ok","writes":[[0,"6e400002",false,"6e0cffff786e0dff007a",1,0]]},
 "select:flexx_link_color=green": {"status":"ok","writes":[[0,"6e400002",false,"6e0cff00796e0dff007a",1,0]]},
 "select:flexx_link_color=sky_blue": {"status":"ok","writes":[[0,"6e400002",false,"6e0cff00796e0d7ffff9",1,0]]},
@@ -33028,13 +33032,15 @@
 "button:MassageFootInstensityStrengthen": {"status":"ok","writes":[[0,"d44bc439",false,"6e01004ebd",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
 "button:MassageModeChange": {"status":"ok","writes":[[0,"d44bc439",false,"6e010048b7",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
 "button:MassageModeAllOff": {"status":"ok","writes":[[0,"d44bc439",false,"6e01005ecd",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
-"button:dreamsense_refresh_alarms": {"status":"ok","writes":[[0,"d44bc439",false,"6e2008050100009c",1,0]]},
-"button:dreamsense_release": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
+"button:dreamsense_vibration": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d645",1,0]]},
+"button:music_play_pause": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d746",1,0]]},
 "button:music_previous": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d241",1,0]]},
 "button:music_next": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d342",1,0]]},
 "button:music_volume_up": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d443",1,0]]},
 "button:music_volume_down": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d544",1,0]]},
-"button:music_play_pause": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d746",1,0]]},
+"button:music_bluetooth": {"status":"ok","writes":[[0,"d44bc439",false,"6e0100d847",1,0]]},
+"button:dreamsense_refresh_alarms": {"status":"ok","writes":[[0,"d44bc439",false,"6e2008050100009c",1,0]]},
+"button:dreamsense_release": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
 "select:flexx_link_color=yellow": {"status":"ok","writes":[[0,"d44bc439",false,"6e0cffff786e0dff007a",1,0]]},
 "select:flexx_link_color=green": {"status":"ok","writes":[[0,"d44bc439",false,"6e0cff00796e0dff007a",1,0]]},
 "select:flexx_link_color=sky_blue": {"status":"ok","writes":[[0,"d44bc439",false,"6e0cff00796e0d7ffff9",1,0]]},
@@ -33208,7 +33214,7 @@
 "flexx_motion": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -33226,7 +33232,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -33284,7 +33290,7 @@
 "flexx_motion:ABF03:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -33302,7 +33308,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"6e400002",false,"3c",1,0],[7,"6e400002",false,"6e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -33364,7 +33370,7 @@
 "flexx_motion:ABF03:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -33382,7 +33388,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"d44bc439",false,"6e01003cab",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -33444,7 +33450,7 @@
 "flexx_motion:ABF07:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -33462,7 +33468,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -33524,7 +33530,7 @@
 "flexx_motion:ABF07:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -33542,7 +33548,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -33604,7 +33610,7 @@
 "flexx_motion:ABM10:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -33684,7 +33690,7 @@
 "flexx_motion:ABM10:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -33764,7 +33770,7 @@
 "flexx_motion:AFEG300-SH:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -33820,7 +33826,7 @@
 "flexx_motion:AFEG300-SH:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -33877,7 +33883,7 @@
 "flexx_motion:AFEG300:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -33895,7 +33901,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"6e400002",false,"3c",1,0],[7,"6e400002",false,"6e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "massage_timer_10": {"status":"ok","writes":[[0,"6e400002",false,"5f",1,0],[7,"6e400002",false,"6e",1,0]]},
 "massage_timer_20": {"status":"ok","writes":[[0,"6e400002",false,"63",1,0],[7,"6e400002",false,"6e",1,0]]},
 "massage_timer_30": {"status":"ok","writes":[[0,"6e400002",false,"61",1,0],[7,"6e400002",false,"6e",1,0]]},
@@ -33932,7 +33938,7 @@
 "flexx_motion:AFEG300:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -33950,7 +33956,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"d44bc439",false,"6e01003cab",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "massage_timer_10": {"status":"ok","writes":[[0,"d44bc439",false,"6e01005fce",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
 "massage_timer_20": {"status":"ok","writes":[[0,"d44bc439",false,"6e010063d2",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
 "massage_timer_30": {"status":"ok","writes":[[0,"d44bc439",false,"6e010061d0",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
@@ -33987,7 +33993,7 @@
 "flexx_motion:BJRN:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34050,7 +34056,7 @@
 "flexx_motion:BJRN:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34113,7 +34119,7 @@
 "flexx_motion:BYRN:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"error":"ServiceValidationError","status":"error","writes":[]},
 "head_down": {"error":"ServiceValidationError","status":"error","writes":[]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34141,7 +34147,7 @@
 "flexx_motion:BYRN:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"error":"ServiceValidationError","status":"error","writes":[]},
 "head_down": {"error":"ServiceValidationError","status":"error","writes":[]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34169,7 +34175,7 @@
 "flexx_motion:E3RM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34234,7 +34240,7 @@
 "flexx_motion:E3RM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34299,7 +34305,7 @@
 "flexx_motion:FARM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34356,7 +34362,7 @@
 "flexx_motion:FARM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34413,7 +34419,7 @@
 "flexx_motion:HC800:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34431,7 +34437,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"6e400002",false,"3c",1,0],[7,"6e400002",false,"6e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -34490,7 +34496,7 @@
 "flexx_motion:HC800:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34508,7 +34514,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"d44bc439",false,"6e01003cab",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -34567,7 +34573,7 @@
 "flexx_motion:HZRM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34629,7 +34635,7 @@
 "flexx_motion:HZRM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34691,7 +34697,7 @@
 "flexx_motion:JGRM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34749,7 +34755,7 @@
 "flexx_motion:JGRM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34807,7 +34813,7 @@
 "flexx_motion:JHRM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34847,7 +34853,7 @@
 "flexx_motion:JHRM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34887,7 +34893,7 @@
 "flexx_motion:JJRM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -34919,7 +34925,7 @@
 "flexx_motion:JJRM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -34951,7 +34957,7 @@
 "flexx_motion:KZRM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35013,7 +35019,7 @@
 "flexx_motion:KZRM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -35075,7 +35081,7 @@
 "flexx_motion:L2RM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35115,7 +35121,7 @@
 "flexx_motion:L2RM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -35155,7 +35161,7 @@
 "flexx_motion:NUPG400:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35211,7 +35217,7 @@
 "flexx_motion:NUPG400:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -35267,7 +35273,7 @@
 "flexx_motion:PB250:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35302,7 +35308,7 @@
 "flexx_motion:PB250:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -35337,7 +35343,7 @@
 "flexx_motion:PB300:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35394,7 +35400,7 @@
 "flexx_motion:PB300:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -35451,7 +35457,7 @@
 "flexx_motion:PB325:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35469,7 +35475,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"6e400002",false,"3c",1,0],[7,"6e400002",false,"6e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -35530,7 +35536,7 @@
 "flexx_motion:PB325:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -35548,7 +35554,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"d44bc439",false,"6e01003cab",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -35609,7 +35615,7 @@
 "flexx_motion:PB450-SH:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35686,7 +35692,7 @@
 "flexx_motion:PB450-SH:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -35764,7 +35770,7 @@
 "flexx_motion:PB450:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35782,7 +35788,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -35840,7 +35846,7 @@
 "flexx_motion:PB450:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -35858,7 +35864,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -35916,7 +35922,7 @@
 "flexx_motion:SN300:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -35934,7 +35940,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"6e400002",false,"3c",1,0],[7,"6e400002",false,"6e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -35995,7 +36001,7 @@
 "flexx_motion:SN300:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -36013,7 +36019,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"status":"ok","writes":[[0,"d44bc439",false,"6e01003cab",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -36074,7 +36080,7 @@
 "flexx_motion:SN500:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -36092,7 +36098,7 @@
 "memory_recall_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "lights_toggle": {"status":"ok","writes":[[0,"6e400002",false,"3c",1,0],[7,"6e400002",false,"6e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -36153,7 +36159,7 @@
 "flexx_motion:SN500:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -36171,7 +36177,7 @@
 "memory_recall_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_1": {"error":"ServiceValidationError","status":"error","writes":[]},
 "lights_toggle": {"status":"ok","writes":[[0,"d44bc439",false,"6e01003cab",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -36232,7 +36238,7 @@
 "flexx_motion:Series 1:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -36279,7 +36285,7 @@
 "flexx_motion:Series 1:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -36326,7 +36332,7 @@
 "flexx_motion:Series 2:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -36381,7 +36387,7 @@
 "flexx_motion:Series 2:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -36436,7 +36442,7 @@
 "flexx_motion:Series 3:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -36454,7 +36460,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -36516,7 +36522,7 @@
 "flexx_motion:Series 3:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -36534,7 +36540,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -36596,7 +36602,7 @@
 "flexx_motion:VIP 3.0-SH:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -36616,7 +36622,7 @@
 "lights_toggle": {"status":"ok","writes":[[0,"6e400002",false,"3c",1,0],[7,"6e400002",false,"6e",1,0]]},
 "memory_program_2": {"status":"ok","writes":[[0,"6e400002",false,"2c",1,0]]},
 "memory_recall_2": {"status":"ok","writes":[[0,"6e400002",false,"2f",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -36680,7 +36686,7 @@
 "flexx_motion:VIP 3.0-SH:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -36700,7 +36706,7 @@
 "lights_toggle": {"status":"ok","writes":[[0,"d44bc439",false,"6e01003cab",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
 "memory_program_2": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002c9b",1,0]]},
 "memory_recall_2": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002f9e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -36765,7 +36771,7 @@
 "flexx_motion:VIP 3.0:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -36785,7 +36791,7 @@
 "lights_toggle": {"status":"ok","writes":[[0,"6e400002",false,"3c",1,0],[7,"6e400002",false,"6e",1,0]]},
 "memory_program_2": {"status":"ok","writes":[[0,"6e400002",false,"2c",1,0]]},
 "memory_recall_2": {"status":"ok","writes":[[0,"6e400002",false,"2f",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -36848,7 +36854,7 @@
 "flexx_motion:VIP 3.0:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -36868,7 +36874,7 @@
 "lights_toggle": {"status":"ok","writes":[[0,"d44bc439",false,"6e01003cab",1,0],[7,"d44bc439",false,"6e01006edd",1,0]]},
 "memory_program_2": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002c9b",1,0]]},
 "memory_recall_2": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002f9e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -36931,7 +36937,7 @@
 "flexx_motion:VJRM:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -36966,7 +36972,7 @@
 "flexx_motion:VJRM:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -37001,7 +37007,7 @@
 "flexx_motion:blue:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300],[614,"6e400002",false,"6e20080b020000a3",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300],[914,"6e400002",false,"6e20080b020000a3",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -37021,7 +37027,7 @@
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_2": {"status":"ok","writes":[[0,"6e400002",false,"2c",1,0]]},
 "memory_recall_2": {"status":"ok","writes":[[0,"6e400002",false,"2f",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_30 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b070888",1,0]]},
 "light_timer_75 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b11941e",1,0]]},
 "light_timer_120 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b1c20b5",1,0]]},
@@ -37085,7 +37091,7 @@
 "flexx_motion:blue:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[614,"d44bc439",false,"6e20080b020000a3",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0],[914,"d44bc439",false,"6e20080b020000a3",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -37105,7 +37111,7 @@
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_2": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002c9b",1,0]]},
 "memory_recall_2": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002f9e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_30 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b070888",1,0]]},
 "light_timer_75 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b11941e",1,0]]},
 "light_timer_120 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b1c20b5",1,0]]},
@@ -37169,7 +37175,7 @@
 "flexx_motion:green:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300],[614,"6e400002",false,"6e20080b020000a3",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300],[914,"6e400002",false,"6e20080b020000a3",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -37187,7 +37193,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -37247,7 +37253,7 @@
 "flexx_motion:green:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[614,"d44bc439",false,"6e20080b020000a3",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0],[914,"d44bc439",false,"6e20080b020000a3",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -37265,7 +37271,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -37325,7 +37331,7 @@
 "flexx_motion:orange:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300],[614,"6e400002",false,"6e20080b020000a3",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300],[914,"6e400002",false,"6e20080b020000a3",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -37343,7 +37349,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"6e400002",false,"2e",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"6e400002",false,"2b",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -37404,7 +37410,7 @@
 "flexx_motion:orange:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[614,"d44bc439",false,"6e20080b020000a3",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0],[914,"d44bc439",false,"6e20080b020000a3",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -37422,7 +37428,7 @@
 "memory_recall_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002e9d",1,0]]},
 "memory_program_1": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002b9a",1,0]]},
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
@@ -37484,7 +37490,7 @@
 "flexx_motion:yellow:gatt:0": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",2,300]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0],[7,"6e400002",false,"6e200c080201695735a5003f",1,0],[14,"6e400002",false,"6e200d080301380102030405ee",1,0],[307,"6e400002",false,"01",3,300]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"24",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"25",9,100],[1000,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"6e",1,0]]},
@@ -37504,7 +37510,7 @@
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_2": {"status":"ok","writes":[[0,"6e400002",false,"2c",1,0]]},
 "memory_recall_2": {"status":"ok","writes":[[0,"6e400002",false,"2f",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ad0047",1,0],[7,"6e400002",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",false,"6e200c080201695735ae0048",1,0],[7,"6e400002",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"6e400002",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"6e400002",false,"6e0b0078f1",1,0]]},
@@ -37565,7 +37571,7 @@
 "flexx_motion:yellow:gatt:1": {
 "info": {"bed_type": "flexx_motion", "controller": "FlexxMotionController", "module": "dreamsense.flexx_motion", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"6e02010071",1,0],[7,"d44bc439",false,"6e200c080201695735a5003f",1,0],[14,"d44bc439",false,"6e200d080301380102030405ee",1,0],[307,"d44bc439",false,"6e08010178",1,0],[607,"d44bc439",false,"6e0a000179",1,0],[907,"d44bc439",false,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002493",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",false,"6e01002594",9,100],[1000,"d44bc439",false,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"d44bc439",false,"6e01006edd",1,0]]},
@@ -37585,7 +37591,7 @@
 "lights_toggle": {"error":"ServiceValidationError","status":"error","writes":[]},
 "memory_program_2": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002c9b",1,0]]},
 "memory_recall_2": {"status":"ok","writes":[[0,"d44bc439",false,"6e01002f9e",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ad0047",1,0],[7,"d44bc439",false,"6e200d08030138010203040df6",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"d44bc439",false,"6e200c080201695735ae0048",1,0],[7,"d44bc439",false,"6e200d08030138010203040ef7",1,0]]},
 "light_timer_Always on": {"status":"ok","writes":[[200,"d44bc439",false,"6e0bffff77",1,0]]},
 "light_timer_1 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b003cb5",1,0]]},
 "light_timer_2 min": {"status":"ok","writes":[[200,"d44bc439",false,"6e0b0078f1",1,0]]},
