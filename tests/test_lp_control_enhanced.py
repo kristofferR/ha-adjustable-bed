@@ -323,6 +323,12 @@ async def test_a_black_colour_shows_the_light_off_and_stop_ends_the_massage_swit
     )
     await hass.async_block_till_done()
     assert hass.states.get(light_id).state == "off"
+    # A plain turn-on lights the last real colour again, here the default white.
+    enhanced_ble.write_gatt_char.reset_mock()
+    await hass.services.async_call("light", "turn_on", {"entity_id": light_id}, blocking=True)
+    await hass.async_block_till_done()
+    assert _writes(enhanced_ble) == [lp_control.light_color(255, 255, 255)]
+    assert hass.states.get(light_id).state == "on"
     switch_id = registry.async_get_entity_id(
         "switch", const.DOMAIN, f"{ADDRESS}_controller_switch_lp_control_massage"
     )

@@ -255,8 +255,12 @@ class LpControlRichmatController(RichmatProfileController):
             raise self.not_supported("light colour")
         if not all(0 <= value <= 255 for value in rgb_color):
             raise invalid("invalid_rgb_color")
-        # The receiver shows a black colour as off.
-        with self.sent_state(UNDER_BED_LIGHTS_RGB(rgb_color), UNDER_BED_LIGHTS_ON(any(rgb_color))):
+        # The receiver shows a black colour as off; the last real colour stays the
+        # one a later turn-on without a colour lights again.
+        updates = [UNDER_BED_LIGHTS_ON(any(rgb_color))]
+        if any(rgb_color):
+            updates.append(UNDER_BED_LIGHTS_RGB(rgb_color))
+        with self.sent_state(*updates):
             await self.write_command(lp_control.light_color(*rgb_color))
 
     # --- Massage --------------------------------------------------------------
