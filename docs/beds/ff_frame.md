@@ -1525,8 +1525,9 @@ the brightness controls accept their supported range after a brightness reply.
 No motor position, angle, extra axes, circulation zones or addressed side controls are exposed.
 
 The bed's own speaker uses MotionFlex's [audio frames](#audio). Like the app's
-music panel, **Music toggle**, **Music off** and **Audio volume** appear once a
-reply reports audio (the no-alarm or alarm status reply's audio byte), and the
+music panel, **Music toggle**, **Music off** and **Audio volume** (disabled by
+default) appear once a reply reports audio (the no-alarm or alarm status reply's
+audio byte), and the
 choice is remembered for the bed. `adjustable_bed.solace_audio` then selects
 tracks 1-5, previews the five alarm tracks, reads the volume and sets volume
 1-5. Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning,
@@ -1555,11 +1556,20 @@ profile.
 | Brightness query | `FF FF FF FF 05 00 05 FF 23 C7 28` |
 | Controller sync query | `FF FF FF FF 01 00 0A 0B 0F 21 04` |
 | Fault query | `FF FF FF FF 03 00 5A 00 02 FE D2` |
+| Music (beds with audio) | `FF FF FF FF 01 00 13 0B FF 1A 05` |
+| Music off (beds with audio) | `FF FF FF FF 01 00 13 0B 00 1B 04` |
+| Audio volume query (beds with audio) | `FF FF FF FF 01 00 15 0B 00 1D 04` |
 | Saved memory_1 query | `FF FF FF FF 03 00 28 00 03 9F 09` |
 | Saved memory_2 query | `FF FF FF FF 03 00 30 00 03 1F 0E` |
 | Saved tv query | `FF FF FF FF 03 00 18 00 03 9F 06` |
 | Saved zero_g query | `FF FF FF FF 03 00 20 00 03 1E CB` |
 | Saved anti_snore query | `FF FF FF FF 03 00 38 00 03 9E CC` |
+
+| `solace_audio` action | Value 1 | Value 5 |
+|---|---|---|
+| Music track (`select`) | `FF FF FF FF 01 00 13 0B 01 1C 04` | `FF FF FF FF 01 00 13 0B 05 20 04` |
+| Alarm sound preview (`preview`) | `FF FF FF FF 01 00 13 0B 81 9C 04` | `FF FF FF FF 01 00 13 0B 85 A0 04` |
+| Audio volume (`set_volume`) | `FF FF FF FF 01 00 14 0B 01 1D 04` | `FF FF FF FF 01 00 14 0B 05 21 04` |
 
 | Startup / gesture | Milliseconds |
 |---|---|

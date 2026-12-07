@@ -416,7 +416,6 @@ class FlexirestController(SophieController):
                     translation_key="solace_audio_volume",
                     state_key=AUDIO_VOLUME,
                     icon="mdi:volume-high",
-                    entity_registry_enabled_default=True,
                 ),
             )
             if self.supports_solace_audio
