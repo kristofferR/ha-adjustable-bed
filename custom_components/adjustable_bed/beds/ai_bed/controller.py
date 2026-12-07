@@ -539,13 +539,16 @@ class AiBedController(BedController):
         await self._query_settings(link, cancel)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + _VOICE_REPLY_SECONDS
-        while (remaining := deadline - loop.time()) > 0 and (
-            link.voice is None or link.voice == previous
+        while (
+            self._current(link)
+            and not cancel.is_set()
+            and (remaining := deadline - loop.time()) > 0
+            and (link.voice is None or link.voice == previous)
         ):
             link.voice_reply.clear()
             await pause(remaining, link.dead, cancel, link.voice_reply)
-            if not self._current(link) or cancel.is_set():
-                return None
+        if not self._current(link) or cancel.is_set():
+            return None
         voice = link.voice
         return voice if voice is not None and low <= voice <= high else None
 
