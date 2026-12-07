@@ -1053,10 +1053,12 @@ class SleepStarController(BedController):
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Turn an alarm on after a clock calibration, or off from its last report."""
-        # The live check already asked for the bed's alarms.
-        self._require_report(alarm)
         admission = ALARM_WRITE_ADMISSION.get()
         await self._ensure_session()
+        if alarm.enabled:
+            # The live check asked on its own link; a sequential pair writes on a new one.
+            await self._await_alarm_report()
+        self._require_report(alarm)
         if alarm.enabled:
             await self._write_frame(
                 build_wrapped_star_time(dt_util.now()),
