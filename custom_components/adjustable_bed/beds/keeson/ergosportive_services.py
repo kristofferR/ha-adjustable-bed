@@ -52,6 +52,11 @@ def _command(data: Mapping[str, Any]) -> Command:
             if not data["enabled"] and not data.get("confirmed"):
                 raise invalid("confirmation_required", action="turn off sleep data storage")
             return lambda bed: bed.set_storage(data["enabled"], data.get("storage_side", "both"))
+        case "massage_timer":
+            require("massage_zone", "massage_minutes")
+            zone, minutes = data["massage_zone"], data["massage_minutes"]
+
+            return lambda bed: bed.set_zone_massage_timer(zone, minutes)
         case "refresh_anti_snore":
             return lambda bed: bed.refresh_anti_snore(data.get("bed_layout", "single"))
         case "anti_snore_schedule":
@@ -95,13 +100,24 @@ def _command(data: Mapping[str, Any]) -> Command:
 async def _apply(call: ServiceCall) -> None:
     command = _command(call.data)
     targets = _call_targets(call)
+    # A massage timer may restart massage with a remote key, like a massage tap.
+    resource = "*" if call.data["operation"] == "massage_timer" else "configuration"
     admissions = [
-        _capture_command_admission(parent, side, ("configuration",)) for parent, side in targets
+        _capture_command_admission(parent, side, (resource,)) for parent, side in targets
     ]
     await async_import_modules(call.hass, "beds.keeson.ergosportive")
     from .ergosportive import ErgoSportiveController
 
-    await _preflight_and_execute(targets, ErgoSportiveController, command, admissions=admissions)
+    data = call.data
+    validate = (
+        (lambda bed: bed.validate_massage_timer(data["massage_zone"], data["massage_minutes"]))
+        if data["operation"] == "massage_timer"
+        else None
+    )
+    await _preflight_and_execute(
+        targets, ErgoSportiveController, command, admissions=admissions, validate=validate,
+        resource=resource, cancel_running=resource == "*",
+    )
 
 
 def register_services(hass: HomeAssistant) -> None:
@@ -115,7 +131,10 @@ def register_services(hass: HomeAssistant) -> None:
             vol.Required("operation"): vol.In((
                 "anti_snore", "anti_snore_schedule", "refresh_anti_snore", "calibrate_motion",
                 "calibrate_magnitude", "calibrate_leave_bed", "storage", "timed_flat",
+                "massage_timer",
             )),
+            vol.Optional("massage_zone"): vol.In(("head", "feet")),
+            vol.Optional("massage_minutes"): vol.All(_whole_number, vol.Range(min=1, max=30)),
             vol.Optional("confirmed"): cv.boolean,
             vol.Optional("enabled"): cv.boolean,
             vol.Optional("minutes"): vol.All(_whole_number, vol.In(FLAT_DELAYS)),

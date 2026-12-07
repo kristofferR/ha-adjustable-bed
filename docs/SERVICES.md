@@ -1256,6 +1256,7 @@ Use `ergosportive_settings` with the bed's `device_id` and an operation.
 | `refresh_anti_snore` | Optional `bed_layout` (single or double), used for decoding the head angle. |
 | `anti_snore` | `level` (off, low, medium, or high). Active levels need the bed's `intensity`, `samples`, `period`, and `movement` values. Optional `head_angle` is a whole degree from 5 to 30. |
 | `anti_snore_schedule` | Sets the app's fixed 06:00 to 21:00 time limit. |
+| `massage_timer` | `massage_zone` (head or feet) and `massage_minutes` from 1 to 30, as a long press on that zone's massage button in the app. The zone needs its massage control enabled. |
 | `calibrate_motion` | `lift_time`, `lift_speed`, `down_time`, and `down_speed` from the bed model. |
 | `calibrate_magnitude` | `magnitude`, two hexadecimal digits from the saved sensor calibration. |
 | `calibrate_leave_bed` | `queen_parameters` and `king_parameters`, each 16 hexadecimal digits from the saved leave-bed calibration. |
