@@ -7,6 +7,7 @@ from custom_components.adjustable_bed.beds.dreamsense.transport import ROUTES
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles.dreamsense import (
     CHOICES,
+    MUSIC_PAGE,
     PROBE_MS,
     PROFILES,
     TICK_MS,
@@ -97,6 +98,10 @@ def render() -> str:
                 ("RGB example: red", _hex(codec.rgb(255, 0, 0))),
                 ("Light off, side 0, no release", _hex(codec.function(0x75))),
                 ("Vibration mode, side 0, no release", _hex(codec.function(0xD6))),
+                *(
+                    (f"{label}, side 0, no release", _hex(codec.function(code)))
+                    for label, code in MUSIC_PAGE.values()
+                ),
                 ("Single alarm: cancel", " then ".join(_hex(f) for f in codec.countdown(0, 0))),
                 ("List existing repeat alarms", _hex(p.alarm_list())),
                 ("Save repeat alarm 1 example", _hex(p.alarm_add(1, 1, 69, 7, 30))),
@@ -108,8 +113,12 @@ def render() -> str:
         "calendar independently of the clock reply. Clock synchronization uses shared sync_clock. "
         "Alarms require a current clock reply and the selected product’s alarm choices. "
         "Lighting settings and light off require a current light reply and the product’s lighting flag. "
-        "Vibration mode requires the product’s vibration page and a music-capability reply; no audio "
-        "action is exposed. Green, Orange and Blue offer split/standard control independently of GATT framing.",
+        "Vibration mode and the music page’s speaker controls require the product’s music flag and a "
+        "music-capability reply on the current connection. Once the bed has answered, they stay available "
+        "between connections and a press waits up to one second for the new reply. Switching the audio "
+        "source is ignored for 2 s after a switch; it turns Bluetooth audio off first when the bed reports "
+        "it on, then sends the switch 0.9 s after the press. "
+        "Green, Orange and Blue offer split/standard control independently of GATT framing.",
     )
 
 

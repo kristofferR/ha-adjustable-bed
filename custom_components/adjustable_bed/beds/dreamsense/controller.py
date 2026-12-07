@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Generator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from dataclasses import asdict, dataclass
 from functools import partial
@@ -43,6 +43,11 @@ from ...profiles.dreamsense import (
     BLUE_LIGHT_TIMERS,
     EXPIRY_MS,
     LIGHT_CLOSE_CODE,
+    MUSIC_BLUETOOTH,
+    MUSIC_PAGE,
+    MUSIC_SOURCE,
+    MUSIC_SOURCE_DELAY_S,
+    MUSIC_SOURCE_GUARD_S,
     PROBE_MS,
     PROFILES,
     TICK_MS,
@@ -84,6 +89,8 @@ SELECTED_SIDE: Final = StateKey[str | None]("dreamsense_selected_side")
 ALARMS: Final = StateKey[dict[str, object] | None]("dreamsense_alarms")
 ACK: Final = StateKey[str | None]("dreamsense_alarm_ack")
 ALARM_LIST_TIMEOUT_MS: Final = 5000
+# How long a music page press waits for this connection's music reply.
+MUSIC_REPLY_WAIT_S: Final = 1.0
 
 
 async def build_controller(ctx: BuildContext) -> BedController:
@@ -105,6 +112,8 @@ async def _press(controller: BedController, action: str, save: bool = False) -> 
 class Selection:
     side: str = SIDE_LEFT
     single: bool | None = None
+    # The bed speaker's last known Bluetooth audio, kept between connections.
+    music_bluetooth: bool | None = None
 
 
 class DreamSenseController(BedController):
@@ -167,6 +176,9 @@ class DreamSenseController(BedController):
         self._last_write: float | None = None
         self._receive = self._receive_type()
         self._expiry: asyncio.TimerHandle | None = None
+        # Set by this connection's music reply, which the music page waits for.
+        self._music_reply = asyncio.Event()
+        self._music_source_after = 0.0
         self._alarm_event = asyncio.Event()
         self._alarm_allocation: tuple[Session, int, int] | None = None
         self._selection = app_session(
@@ -462,8 +474,13 @@ class DreamSenseController(BedController):
             self._expiry.cancel()
             self._expiry = None
         revision = self._receive.alarm_revision
+        reports = self._receive.music_bluetooth_reports
         self._receive.feed(bytes(data))
+        if self._receive.music_bluetooth_reports != reports:
+            self._selection.music_bluetooth = self._receive.music_bluetooth
         self._known.update(self._receive.capabilities)
+        if "music" in self._receive.capabilities:
+            self._music_reply.set()
         if self._receive.pending:
             self._expiry = asyncio.get_running_loop().call_later(
                 self._expiry_ms / 1000, self._receive.expire
@@ -485,6 +502,7 @@ class DreamSenseController(BedController):
             self._expiry.cancel()
             self._expiry = None
         self._receive = self._receive_type()
+        self._music_reply.clear()
         self._alarm_allocation = None
         self._alarm_event.set()
         self.forward_controller_state_updates(
@@ -700,6 +718,13 @@ class DreamSenseController(BedController):
                     "dreamsense_vibration", "Vibration mode", _vibration, kind=Kind.MASSAGE
                 )
             )
+            result.extend(
+                catalog_button(
+                    key, label, partial(_music, key=key), kind=Kind.EXTRA,
+                    cancel_movement=False,
+                )
+                for key, (label, _) in MUSIC_PAGE.items()
+            )
         if self.profile.repeat:
             result.append(
                 catalog_button(
@@ -725,8 +750,13 @@ class DreamSenseController(BedController):
     def controller_button_available(self, key: str) -> bool:
         if key == "dreamsense_light_close":
             return self._has_light_close and self._gate("light") and self.command_side is None
-        if key == "dreamsense_vibration":
-            return self._gate("music") and self.command_side is None
+        if key == "dreamsense_vibration" or key in MUSIC_PAGE:
+            # The music page stays available once the bed has answered; a press
+            # waits for the current connection's answer.
+            return (
+                self.profile.vibration and "music" in self._known | self._receive.capabilities
+                and self.command_side is None
+            )
         return any(s.key == key for s in self.controller_button_specs)
 
     @property
@@ -925,14 +955,56 @@ class DreamSenseController(BedController):
                 self._coordinator.cancel_command,
             )
 
-    async def vibration(self) -> None:
-        self._physical()
+    async def _require_music(self) -> None:
+        if self.profile.vibration and not self._gate("music"):
+            with suppress(TimeoutError):
+                await asyncio.wait_for(self._music_reply.wait(), MUSIC_REPLY_WAIT_S)
         if not self._gate("music"):
             raise invalid("dreamsense_capability")
+
+    async def vibration(self) -> None:
+        self._physical()
+        await self._require_music()
         with self._transaction() as session:
             await self._send(
                 self.profile.frame(0xD6, single=session.single), self._coordinator.cancel_command
             )
+
+    async def music(self, key: str) -> None:
+        """Send one of the music page's speaker controls, as its callbacks do."""
+        self._physical()
+        if key not in MUSIC_PAGE:
+            raise invalid("dreamsense_capability")
+        await self._require_music()
+        opcode = MUSIC_PAGE[key][1]
+        loop = asyncio.get_running_loop()
+        with self._transaction() as session:
+            cancel = self._coordinator.cancel_command
+            if opcode == MUSIC_SOURCE:
+                now = loop.time()
+                if now < self._music_source_after:
+                    return
+                self._music_source_after = now + MUSIC_SOURCE_GUARD_S
+                if self._selection.music_bluetooth:
+                    with delivered(self._music_bluetooth_sent(False)):
+                        await self._send(self.profile.frame(MUSIC_BLUETOOTH, single=session.single), cancel)
+                await asyncio.sleep(max(0.0, now + MUSIC_SOURCE_DELAY_S - loop.time()))
+            elif opcode == MUSIC_BLUETOOTH:
+                with delivered(self._music_bluetooth_sent(not self._selection.music_bluetooth)):
+                    await self._send(self.profile.frame(opcode, single=session.single), cancel)
+                return
+            await self._send(self.profile.frame(opcode, single=session.single), cancel)
+
+    def _music_bluetooth_sent(self, enabled: bool) -> Callable[[Delivery], None]:
+        receive = self._receive
+        reports = receive.music_bluetooth_reports
+
+        def show(delivery: Delivery) -> None:
+            # A report that arrived while the write was pending wins.
+            if delivery is Delivery.SENT and receive.music_bluetooth_reports == reports:
+                self._selection.music_bluetooth = enabled
+
+        return show
 
     @property
     def supports_clock_sync(self) -> bool:
@@ -1218,6 +1290,10 @@ async def _close_light(controller: BedController) -> None:
 
 async def _vibration(controller: BedController) -> None:
     await require_controller(controller, DreamSenseController).vibration()
+
+
+async def _music(controller: BedController, key: str) -> None:
+    await require_controller(controller, DreamSenseController).music(key)
 
 
 async def _sync(controller: BedController, enabled: bool) -> None:
