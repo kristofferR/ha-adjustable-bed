@@ -73,6 +73,12 @@ SYNC_MODES = ("wireless", "wired")
 MTU_LOOKUP_TIMEOUT_S: Final = 3.0
 
 
+def _consume_lookup(lookup: asyncio.Future[None]) -> None:
+    """Retrieve a late lookup's outcome so its failure is not reported as unhandled."""
+    if not lookup.cancelled():
+        lookup.exception()
+
+
 class MoodBaseController(BedgearController):
     profile: MoodBaseProfile
 
@@ -438,10 +444,14 @@ class MoodBaseController(BedgearController):
         """The largest write without response the connection reports."""
         capacity = link.write.max_write_without_response_size
         if capacity == 20 and (bluez := native_bluez_backend(link.client)) is not None:
-            # BlueZ before 5.62 reports 20 whatever the connection negotiated.
+            # BlueZ before 5.62 reports 20 whatever the connection negotiated. The
+            # lookup is shielded, so a reply after the timeout still completes and
+            # releases what it acquired instead of being dropped mid-call.
+            lookup = asyncio.ensure_future(bluez._acquire_mtu())
+            lookup.add_done_callback(_consume_lookup)
             with suppress(AssertionError, BleakError, OSError, TimeoutError):
                 async with asyncio.timeout(MTU_LOOKUP_TIMEOUT_S):
-                    await bluez._acquire_mtu()
+                    await asyncio.shield(lookup)
                 capacity = bluez.mtu_size - 3
         return capacity
 
