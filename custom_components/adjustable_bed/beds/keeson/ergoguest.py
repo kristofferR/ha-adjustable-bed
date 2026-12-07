@@ -82,8 +82,8 @@ class _Link:
     response: bool
 
 
-def select_link(client: BleakClient, address: str) -> _Link:
-    """Resolve the selected receiver's write and optional status roles."""
+def select_link(client: BleakClient, address: str, *, sleep: bool = False) -> _Link:
+    """Resolve the selected receiver's write and status roles; the sleep page needs status."""
     address = address.upper()
     if not client.is_connected or client.address.upper() != address:
         raise BedNotConnectedError("ergoguest_gatt")
@@ -94,6 +94,8 @@ def select_link(client: BleakClient, address: str) -> _Link:
         raise BedNotConnectedError("ergoguest_gatt")
     if notify is not None and "notify" not in notify.properties:
         notify = None
+    if sleep and notify is None:
+        raise BedNotConnectedError("ergoguest_sleep_gatt")
     # FastBle uses Android's property-derived default write type.
     return _Link(client, address, write, notify, "write-without-response" not in write.properties)
 
@@ -154,6 +156,11 @@ class ErgoGuestController(BedController):
     @property
     def requires_notification_channel(self) -> bool:
         return True
+
+    @property
+    def requires_persistent_connection(self) -> bool:
+        # The app's sleep page holds the link while it shows live readings.
+        return super().requires_persistent_connection or bool(self._layout.channels)
 
     @property
     def startup_verifies_control_access(self) -> bool:

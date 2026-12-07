@@ -385,7 +385,8 @@ and supplies no separate programming command.
 
 The sensor stream publishes signed heart and breathing rates, bed presence
 and movement counts per selected sleeper. Absence clears the rates and resets
-that sleeper's count.
+that sleeper's count. A selected sleeper layout keeps the connection open, as
+the app's sleep page does, so the readings stay live.
 
 #### Commands
 
@@ -1053,19 +1054,22 @@ Home Assistant answers `88` and `8E` clock requests on the connection that
 sent them. **Set bed clock** sends the same local time on demand.
 
 `8A` notifications are the live sleep page. The app picks its page from the
-guest account's bed, so setup asks for it under **App product, model or
-layout**: **No sleep sensor** (the default), **One sleeper** or **Two
-sleepers**. One sleeper is the app's single page, used for a single bed and for
-a guest's own side: with byte 1 = `0E`, heart rate is byte 9, breathing byte 11
-and a nonzero byte 13 counts a movement. Two sleepers is the double page: byte
-15 names the side (`01` left, `00` right), byte 14 = `00` means in bed, heart
-rate is byte 9, breathing byte 10 and a nonzero byte 12 counts a movement. On
-either page byte 14 = `01` means out of bed and clears the readings. They show
+guest account's bed, so setup and Reconfigure ask for it under **App product,
+model or layout**: **No sleep sensor** (the default), **One sleeper** or **Two
+sleepers**. Each receiver of a pair keeps its own answer. One sleeper is the
+app's single page, used for a single bed and for a guest's own side: a frame
+with byte 1 = `0E` carries heart rate in byte 9, breathing in byte 11, and a
+nonzero byte 13 counts a movement; any other frame with byte 14 = `01` means
+out of bed and clears the readings. Two sleepers is the double page: byte 15
+names the side (`01` left, `00` right), byte 14 = `00` means in bed with heart
+rate in byte 9, breathing in byte 10 and a nonzero byte 12 counting a movement,
+and byte 14 = `01` means out of bed and clears that side's readings. They show
 as heart rate, breathing rate, movement count and bed presence, per side for two
-sleepers, and clear when the connection ends. Live samples are health data: logs
-and support captures keep only their length. Body measurement writes stay out:
-the app sends a factor its backend computes from the account's weight and
-thickness.
+sleepers. A sleeper page needs the receiver's status channel, which setup
+checks, and keeps the connection open like the app's page does; the readings
+clear when the connection ends. Live samples are health data: logs and support
+captures keep only their length. Body measurement writes stay out: the app
+sends a factor its backend computes from the account's weight and thickness.
 
 #### Evidence
 

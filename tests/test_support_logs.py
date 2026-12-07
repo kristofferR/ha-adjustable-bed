@@ -383,3 +383,32 @@ def test_logged_notification_payloads_are_removed() -> None:
     for prefix in ("GATT notify from AA:BB:CC:DD:EE:FF (uuid): ", "Notification on uuid: "):
         for payload in ("1e01", "00112233445566778899aabbccddeeff"):
             assert sanitize_log_message(prefix + payload) == prefix + "**REDACTED**"
+
+
+@pytest.mark.parametrize(
+    "value", [bytes.fromhex("8a0e0000000000000048101300040000"), b"'\"\\>)", b""]
+)
+def test_dbus_gatt_values_are_removed(value: bytes) -> None:
+    """Bleak's BlueZ debug lines carry each GATT value inside the D-Bus body."""
+    from dbus_fast.signature import Variant
+
+    path = "/org/bluez/hci0/dev_AA_BB_CC_DD_EE_FF/service000c/char000d"
+    props = {
+        "UUID": Variant("s", "0000ffe4-0000-1000-8000-00805f9b34fb"),
+        "Value": Variant("ay", value),
+        "Notifying": Variant("b", True),
+    }
+    # Bleak's own format strings, from its D-Bus manager.
+    for fmt, args in (
+        (
+            "received D-Bus signal: %s.%s (%s): %s",
+            ("org.freedesktop.DBus.Properties", "PropertiesChanged", path,
+             ["org.bluez.GattCharacteristic1", props, []]),
+        ),
+        ("initial properties: %s", ({path: {"org.bluez.GattCharacteristic1": props}},)),
+    ):
+        record = logging.LogRecord("bleak", logging.DEBUG, __file__, 0, fmt, args, None)
+        sanitized = sanitize_log_message(record.getMessage())
+        assert "'Value': **REDACTED**" in sanitized
+        assert repr(value) not in sanitized
+        assert "0000ffe4" in sanitized and "'Notifying'" in sanitized

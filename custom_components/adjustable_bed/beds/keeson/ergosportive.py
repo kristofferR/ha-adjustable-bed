@@ -174,6 +174,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._brightness_pending = False
 
     @property
+    def requires_persistent_connection(self) -> bool:
+        # The app's sleep page holds the link while it shows live readings.
+        return super().requires_persistent_connection or bool(self.profile.sensor_layout.channels)
+
+    @property
     def control_characteristic_uuid(self) -> str:
         return codec.WRITE
 

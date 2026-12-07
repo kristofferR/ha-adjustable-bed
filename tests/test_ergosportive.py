@@ -91,6 +91,17 @@ async def test_native_setup_requires_explicit_release_and_optional_sensor(hass, 
     assert resolve_profile_id(saved) == f"ergosportive:{variant}"
 
 
+@pytest.mark.parametrize("sensor", app.SENSORS)
+def test_only_a_sleep_sensor_keeps_the_connection(sensor):
+    # The app's sleep page holds the link while it shows live readings.
+    from unittest.mock import MagicMock
+
+    controller = bed.ErgoSportiveController(
+        MagicMock(address=ADDRESS), app.selected(data(sensor=sensor))
+    )
+    assert controller.requires_persistent_connection is (sensor != "remote_only")
+
+
 @pytest.mark.parametrize("variant", app.VARIANTS)
 async def test_all_selected_actions_and_sensor_entities(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, variant

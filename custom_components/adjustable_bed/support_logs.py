@@ -49,6 +49,10 @@ _BLE_NOTIFICATION_PAYLOAD = re.compile(
 _GATT_NOTIFY_PAYLOAD = re.compile(
     r"(\b(?:GATT notify from \S+ \([^)\r\n]*\)|Notification on \S+): )[0-9a-fA-F]+"
 )
+# Bleak's BlueZ backend logs D-Bus signals and cached properties, GATT values included.
+_DBUS_GATT_VALUE = re.compile(
+    r"('Value': )<[\w.]*Variant \('ay', b(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\)>"
+)
 _FAILED_BLE_WRITE_PAYLOAD = re.compile(
     r"(?i)(\b(?:could not|failed to)\s+write\s+value\s+).+?"
     r"(\s+to\s+(?:characteristic|descriptor)\b)"
@@ -63,6 +67,7 @@ def sanitize_log_message(message: str) -> str:
     message = _BLE_NOTIFICATION_PAYLOAD.sub(r"\1**REDACTED**", message)
     message = _GATT_NOTIFY_PAYLOAD.sub(r"\1**REDACTED**", message)
     message = _FAILED_BLE_WRITE_PAYLOAD.sub(r"\1**REDACTED**\2", message)
+    message = _DBUS_GATT_VALUE.sub(r"\1**REDACTED**", message)
     return message[:MAX_LOG_MESSAGE_LENGTH]
 
 

@@ -419,14 +419,19 @@ async def test_manual_profile_selection(hass):
     await flow.async_step_select_app()
     await flow.async_step_select_app({const.CONF_BED_TYPE: BED_TYPE_DISPLAY_NAMES["ergoguest"]})
     result = await flow.async_step_manual_entry({"address": ADDRESS})
+    assert result["step_id"] == "profile_questions"
+    result = await flow.async_step_profile_questions({const.CONF_PRODUCT_TYPE: "old_dsp_double"})
     assert "you have permission to control it" in result["description_placeholders"]["setup_note"]
     await finish_new_bed(flow, result)
     saved = flow._finish_with_verify.await_args.args[0]
     assert saved[const.CONF_BED_TYPE] == "ergoguest"
+    assert saved[const.CONF_PRODUCT_TYPE] == "old_dsp_double"
     assert resolve_profile_id(saved) == "ergoguest"
 
 
-@pytest.mark.parametrize("problem", [None, "wrong_service", "wrong_address"])
+@pytest.mark.parametrize(
+    "problem", [None, "write_only", "no_status", "wrong_service", "wrong_address"]
+)
 @pytest.mark.parametrize("reconfigure", [False, True], ids=["setup", "reconfigure"])
 async def test_live_probe_checks_selected_receiver(
     hass, enable_custom_integrations, monkeypatch, mock_bleak_client, problem, reconfigure
@@ -438,9 +443,16 @@ async def test_live_probe_checks_selected_receiver(
     client = mock_bleak_client
     client.address = "AA:BB:CC:DD:01:43" if problem == "wrong_address" else ADDRESS
     service = "0000180a-0000-1000-8000-00805f9b34fb" if problem == "wrong_service" else codec.SERVICE
+    # Controls need only the command channel; the sleep page also needs status.
+    roles = [codec.WRITE] if problem else [codec.WRITE, codec.NOTIFY]
+    layout = "new_dsp_single" if problem in (None, "no_status") else "remote_only"
     client.services = _tool().FakeServices(
-        {"services": {service: [codec.WRITE]}, "properties": {codec.WRITE: ["write"]}}
+        {
+            "services": {service: roles},
+            "properties": {codec.WRITE: ["write"], codec.NOTIFY: ["notify"]},
+        }
     )
+    passes = problem in (None, "write_only")
     monkeypatch.setattr(
         "bleak_retry_connector.establish_connection", AsyncMock(return_value=client)
     )
@@ -459,28 +471,41 @@ async def test_live_probe_checks_selected_receiver(
             result = await manager.async_configure(
                 result["flow_id"], {const.CONF_BED_TYPE: const.BED_TYPE_ERGOGUEST}
             )
+            assert result["step_id"] == "profile_questions"
+            result = await manager.async_configure(
+                result["flow_id"], {const.CONF_PRODUCT_TYPE: layout}
+            )
+            if result.get("step_id") == "finish_settings":
+                result = await manager.async_configure(result["flow_id"], {})
             assert result["step_id"] == "migration_check"
             result = await _advance_only_progress(hass, result)
             assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_LINAK
-            if problem is None:
+            if passes:
                 assert result["step_id"] == "migration_confirm"
                 assert "you have permission" in result["description_placeholders"]["summary"]
             else:
                 assert result["step_id"] == "migration_check_failed"
-                assert "Bluetooth command channel" in result["description_placeholders"]["detail"]
+                assert (
+                    "no status channel" if problem == "no_status" else "Bluetooth command channel"
+                ) in result["description_placeholders"]["detail"]
             manager.async_abort(result["flow_id"])
         else:
             flow = config_flow.AdjustableBedConfigFlow()
             flow.hass, flow.context = hass, {}
             progress = await flow._finish_with_verify(
-                {"address": ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_ERGOGUEST}, "ErgoGuest"
+                {
+                    "address": ADDRESS,
+                    const.CONF_BED_TYPE: const.BED_TYPE_ERGOGUEST,
+                    const.CONF_PRODUCT_TYPE: layout,
+                },
+                "ErgoGuest",
             )
             task = progress["progress_task"]
             assert task is not None
             await task
             await flow.async_step_setup_progress()
             result = await flow.async_step_verify_connection()
-            if problem is None:
+            if passes:
                 assert result["step_id"] == "verify_connection"
                 assert (await flow.async_step_verify_connection({}))["type"] == "create_entry"
             else:
@@ -917,6 +942,8 @@ async def test_live_sleep_page_reaches_the_sleep_sensors(
         assert entity_id is not None, key
         return hass.states.get(entity_id).state
 
+    # Like the app's sleep page, a sleep sensor keeps the connection open.
+    assert coordinator._uses_persistent_connection()
     for suffix, (heart, breathing, presence) in expected.items():
         assert state("sensor", f"ergoguest_heart_rate{suffix}") == heart
         assert state("sensor", f"ergoguest_breathing_rate{suffix}") == breathing
@@ -931,11 +958,15 @@ async def test_no_sleep_sensor_by_default(hass, bed):
     coordinator, _ = bed
     assert not any("heart" in spec.key for spec in coordinator.controller.controller_state_sensor_specs)
     assert not coordinator.controller.controller_state_binary_sensor_specs
+    assert not coordinator._uses_persistent_connection()
 
 
 async def test_setup_asks_for_the_sleep_page():
+    from custom_components.adjustable_bed.app_profiles import per_side_profile
     from custom_components.adjustable_bed.setup_questions import setup_profile
 
     question, = setup_profile(const.BED_TYPE_ERGOGUEST, None).questions
     assert question.key == const.CONF_PRODUCT_TYPE and question.default == "remote_only"
     assert set(question.choices) == {"remote_only", "new_dsp_single", "old_dsp_double"}
+    # Each receiver of a two-address pair keeps its own answer.
+    assert const.CONF_PRODUCT_TYPE in per_side_profile(const.BED_TYPE_ERGOGUEST, None).keys
