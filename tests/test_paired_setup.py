@@ -280,7 +280,9 @@ class TestPairedSetup:
             if child.address == LEFT_ADDR and attempts[child.address] == 1:
                 return False
             child._client = MagicMock(is_connected=True)
-            child._controller = SimpleNamespace(controller_entity_discovery_complete=True)
+            child._controller = SimpleNamespace(
+                controller_entity_discovery_complete=True, newly_enabled_entities=frozenset()
+            )
             return True
 
         with (
