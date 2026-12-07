@@ -25012,6 +25012,7 @@ actual service. No PIN, account or Wi-Fi setup is required.
 | Lighting | Layout toggle; RGB and timeout after a current lighting reply |
 | Alarm | The selected layout's wake choices and supported massage combinations |
 | Synchronization and lock | Where the layout provides these bed controls |
+| Audio | The bed speaker's keys on CWRM, F4RM, FGRM, FMRM, FNRM and G7RM |
 | Physical side routing | No; numbered app modes do not establish Left and Right |
 
 Every movement the layout shows is a button; continuous ones move while held.
@@ -25022,8 +25023,19 @@ from layout to layout. Head, foot, numbered-motor and zero gravity buttons sit
 on the card's motor rows. Side, tilt and one-touch moves such as Raise head are
 available but start disabled. U3RM's Selected motor buttons move the motor
 picked in its Selected motor select. There is no cover, angle sensor or
-position slider. Bluetooth, audio, fragrance and factory controls do not
-appear as bed controls.
+position slider. Fragrance, phone flashlight, voice and factory controls do
+not appear as bed controls.
+
+The bed speaker's keys are buttons that send once and start disabled. F4RM,
+FGRM, FMRM and FNRM offer Previous track, Next track, Volume down, Play or
+pause and Toggle Bluetooth audio, which the app's Bluetooth on/off icon
+suggests switches the speaker's Bluetooth audio; FGRM, FMRM and FNRM add
+Volume up. F4RM's volume up key sends
+nothing in the app and has no button. CWRM offers Adjust volume, Switch music
+and Music off, and G7RM offers Toggle Bluetooth audio. The lock key on FGRM,
+FMRM and FNRM is two buttons: Music lock sends its short press, and Lock asks
+for confirmation and sends its five-second long press, never followed by the
+music lock.
 
 YFRM, YGRM and BRRM retain their Release/Hold selection and dedicated save
 buttons. Saves require confirmation and never offer renewable card holds.
@@ -25041,8 +25053,6 @@ and user settings carry over to the select. The remaining duration buttons are
 removed; Repairs identifies automations that still use them. Replace
 `button.press` with `select.select_option` on Massage timer, using an option
 such as `15 min` or `120 min`. Independent massage-mode and on/off actions remain.
-FGRM, FMRM and FNRM expose their long-press bed lock; the
-short audio action on the same widget is unavailable.
 
 On/off pairs use one switch, including DXRM synchronization and APRM massage.
 Their long-press choices keep their delay and release behavior. APRM's massage
@@ -25066,6 +25076,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 
 | Control | Selection | Route | Frame | Gesture | Nominal threshold (ms) | END delay (ms) | Layouts |
 |---|---|---|---|---|---|---|---|
+| Adjust volume | Layout binding | FRAMED | `6E 01 00 B7 26` | Once | 0 | 150 | CWRM |
+| Adjust volume | Layout binding | RAW | `B7` | Once | 0 | 150 | CWRM |
 | Anti-snore | Hold | FRAMED | `6E 01 00 46 B5` | Repeat | 0 | 50 | BRRM, YGRM |
 | Anti-snore | Hold | RAW | `46` | Repeat | 0 | 50 | BRRM, YGRM |
 | Anti-snore | Layout binding | FRAMED | `6E 01 00 46 B5` | Once | 0 | 150 | 6DRM, 6ERM, A0RM, A9RM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AURM, AWRM, AXRM, AYRM, B4RM, BDRM, BFRM, BGRM, BHRM, BIRM, BNRM, BORM, BVRM, C3RM, C4RM, C5RM, CBRM, CERM, CGRM, CIRM, CJRM, CLRM, CORM, CSRM, CTRM, CURM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D3RM, D4RM, D7RM, D9RM, DARM, DBRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DTRM, DURM, DVRM, DWRM, DZRM, E1RM, E5RM, E6RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EMRM, ENRM, EORM, EPRM, EQRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, F0RM, F1RM, F3RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FHRM, FKRM, FMRM, FNRM, FPRM, FQRM, FSRM, FTRM, FURM, FXRM, FYRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IBRM, ICRM, IERM, IFRM, IGRM, IHRM, IRRM, M6RM, MLRM, O0RM, O1RM, O4RM, O7RM, O8RM, OARM, OPRM, OQRM, OTRM, OYRM, OZRM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, S9RM, SARM, T3RM, T5RM, T7RM, T9RM, TBRM, TCRM, TDRM, TERM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, UARM, UBRM, UCRM, UDRM, UGRM, UIRM, UJRM, UKRM, ULRM, UNRM, UORM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, V1RM, V4RM, V6RM, V7RM, V9RM, VARM, VBRM, VERM, VGRM, VHRM, VIRM, VKRM, VLRM, VMRM, VNRM, VORM, VSRM, VVRM, VWRM, WDRM, WERM, WIRM, WJRM, WKRM, WLRM, WNRM, WURM, WVRM, WWRM, WXRM, WYRM, X1RM, X4RM, X5RM, X7RM, X9RM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XLRM, XMRM, XPRM, XSRM, XTRM, XURM, XVRM, XYRM, Y1RM, Y4RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YDRM, YERM, YHRM, YIRM, YJRM, YORM, YPRM, YQRM, YYRM, YZRM, Z2RM, Z3RM, Z4RM, Z6RM, Z8RM, Z9RM, ZARM, ZDRM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZMRM, ZORM, ZR40, ZR50, ZR51, ZRA0, ZRA2, ZRI0, ZSRM, ZTRM, ZURM, ZWRM, ZYRM |
@@ -25349,14 +25361,22 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Motor 7 down | Layout binding | RAW | `D1` | Repeat | 0 | 50 | EURM |
 | Motor 7 up | Layout binding | FRAMED | `6E 01 00 D0 3F` | Repeat | 0 | 50 | EURM |
 | Motor 7 up | Layout binding | RAW | `D0` | Repeat | 0 | 50 | EURM |
+| Music lock | Layout binding | FRAMED | `6E 01 00 D9 48` | Once | 0 | 150 | FGRM, FMRM, FNRM |
+| Music lock | Layout binding | RAW | `D9` | Once | 0 | 150 | FGRM, FMRM, FNRM |
+| Music off | Layout binding | FRAMED | `6E 01 00 B9 28` | Once | 0 | 150 | CWRM |
+| Music off | Layout binding | RAW | `B9` | Once | 0 | 150 | CWRM |
 | Neck down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck down | Layout binding | RAW | `40` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
+| Next track | Layout binding | FRAMED | `6E 01 00 D3 42` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Next track | Layout binding | RAW | `D3` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Pillow down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
 | Pillow down | Layout binding | RAW | `40` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
 | Pillow up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
 | Pillow up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
+| Play or pause | Layout binding | FRAMED | `6E 01 00 D7 46` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Play or pause | Layout binding | RAW | `D7` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 21 90` | Once | 0 | 150 | OORM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 2E 9D` | Once | 0 | 150 | R6RM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 31 A0` | Once | 0 | 150 | ONRM, THRM |
@@ -25369,6 +25389,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Position 2 | Layout binding | RAW | `22` | Once | 0 | 150 | OORM |
 | Position 3 | Layout binding | FRAMED | `6E 01 00 23 92` | Once | 0 | 150 | OORM |
 | Position 3 | Layout binding | RAW | `23` | Once | 0 | 150 | OORM |
+| Previous track | Layout binding | FRAMED | `6E 01 00 D2 41` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Previous track | Layout binding | RAW | `D2` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Program | Layout binding | RAW | `35` | Once | 0 | 150 | ONRM, THRM |
 | Raise foot | Layout binding | FRAMED | `6E 01 00 3E AD` | Once | 0 | 150 | OWRM |
 | Raise foot | Layout binding | RAW | `3E` | Once | 0 | 150 | OWRM |
@@ -25521,6 +25543,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Spine guard massage 15 minutes | Layout binding | FRAMED | `6E 01 00 76 E5` | Once | 0 | 150 | E5RM |
 | Spine guard massage 15 minutes | Layout binding | RAW | `76` | Once | 0 | 150 | E5RM |
 | Start massage | Layout binding | FRAMED | `6E 01 00 5F CE` | Once | 0 | 150 | A3RM |
+| Switch music | Layout binding | FRAMED | `6E 01 00 B8 27` | Once | 0 | 150 | CWRM |
+| Switch music | Layout binding | RAW | `B8` | Once | 0 | 150 | CWRM |
 | Synchronization off | Layout binding | FRAMED | `6E 01 00 BD 2C` | Long press | 3000 | 50 | DXRM |
 | Synchronization off | Layout binding | FRAMED | `6E 01 00 BD 2C` | Once | 0 | 150 | E3RM |
 | Synchronization off | Layout binding | RAW | `BD` | Long press | 3000 | None | DXRM |
@@ -25549,6 +25573,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Tilt down | Layout binding | RAW | `40` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
 | Tilt up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
 | Tilt up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
+| Toggle Bluetooth audio | Layout binding | FRAMED | `6E 01 00 D8 47` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
+| Toggle Bluetooth audio | Layout binding | RAW | `D8` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
 | Toggle foot massage | Layout binding | FRAMED | `6E 01 00 33 A2` | Once | 0 | 150 | B1RM, O6RM, OMRM, OORM, R6RM |
 | Toggle foot massage | Layout binding | RAW | `33` | Once | 0 | 150 | B1RM, O6RM, OMRM, OORM, R6RM |
 | Toggle foot massage | Layout binding | RAW | `44` | Once | 0 | 150 | ONRM, THRM |
@@ -25571,6 +25597,10 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Unwind | Layout binding | RAW | `8C` | Once | 0 | 150 | ZHRM, ZIRM |
 | Vibration | Layout binding | FRAMED | `6E 01 00 D6 45` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Vibration | Layout binding | RAW | `D6` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Volume down | Layout binding | FRAMED | `6E 01 00 D5 44` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Volume down | Layout binding | RAW | `D5` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Volume up | Layout binding | FRAMED | `6E 01 00 D4 43` | Once | 0 | 150 | FGRM, FMRM, FNRM |
+| Volume up | Layout binding | RAW | `D4` | Once | 0 | 150 | FGRM, FMRM, FNRM |
 | Wakeup | Layout binding | FRAMED | `6E 01 00 93 02` | Once | 0 | 150 | ZHRM, ZIRM |
 | Wakeup | Layout binding | RAW | `93` | Once | 0 | 150 | ZHRM, ZIRM |
 | Yoga | Layout binding | FRAMED | `6E 01 00 F0 5F` | Once | 0 | 150 | DNRM, G5RM, G6RM, Y4RM |
