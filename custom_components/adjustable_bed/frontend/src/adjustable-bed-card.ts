@@ -1719,7 +1719,9 @@ export class AdjustableBedCard extends LitElement {
     const power = has(PLAYER.TURN_ON) || has(PLAYER.TURN_OFF);
     const known = ["off", "on", "playing", "paused"].includes(state);
     const level = st?.attributes.volume_level;
-    const slider = has(PLAYER.VOLUME_SET) && typeof level === "number" && Number.isFinite(level);
+    // A volume the bed has not reported yet can still be set.
+    const slider = has(PLAYER.VOLUME_SET);
+    const percent = typeof level === "number" && Number.isFinite(level) ? Math.round(level * 100) : undefined;
     const playback = has(PLAYER.PREVIOUS_TRACK) || has(PLAYER.PLAY) || has(PLAYER.PAUSE) ||
       has(PLAYER.NEXT_TRACK);
     const steps = !slider && has(PLAYER.VOLUME_STEP);
@@ -1738,10 +1740,10 @@ export class AdjustableBedCard extends LitElement {
         ${slider ? html`<label class="audio-volume">
           <span class="audio-volume-label">
             <span>${name}</span>
-            <span aria-hidden="true">${Math.round((level as number) * 100)}%</span>
+            <span aria-hidden="true">${percent === undefined ? "–" : `${percent}%`}</span>
           </span>
           <input type="range" aria-label=${name} min="0" max="100" step="1"
-            .value=${String(Math.round((level as number) * 100))} ?disabled=${disabled}
+            .value=${String(percent ?? 0)} ?disabled=${disabled}
             @change=${(e: Event) => this._call("media_player", "volume_set", entityId, {
               volume_level: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
             })} />

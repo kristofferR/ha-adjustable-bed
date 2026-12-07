@@ -251,3 +251,12 @@ test("the playback key shows only an action the speaker supports", () => {
   hass.states["media_player.speaker"].state = "playing";
   expect(labels()).toEqual(["Pause"]);
 });
+
+test("a settable volume the bed has not reported yet still gets its slider", () => {
+  const { hass, calls, add } = fixture();
+  add("media_player.speaker", "Speaker", { supported_features: 4 });
+  const slider = render(hass).find((template) => hasMarkup(template, 'type="range"'))!;
+  expect(binding(slider, ".value")).toBe("0");
+  (binding(slider, "@change") as (event: unknown) => void)({ currentTarget: { valueAsNumber: 50 } });
+  expect(calls).toEqual([["media_player", "volume_set", { entity_id: "media_player.speaker", volume_level: 0.5 }]]);
+});
