@@ -13,7 +13,14 @@ from custom_components.adjustable_bed.beds.thrivesleep import controller as bed
 from custom_components.adjustable_bed.beds.thrivesleep.receive import Receiver, decode
 from custom_components.adjustable_bed.beds.thrivesleep.services import Request, execute, validate
 from custom_components.adjustable_bed.codec import richmat as codec
-from custom_components.adjustable_bed.profiles.thrivesleep import ACTIONS, PROFILES, ROUTES, THERAPY
+from custom_components.adjustable_bed.profiles.thrivesleep import (
+    ACTIONS,
+    MUSIC_PAGE,
+    PROFILES,
+    ROUTES,
+    THERAPY,
+)
+from tests.error_helpers import raises_key
 from tests.test_casper_base import char, frames
 from tests.test_controller_contract import _FactoryCoordinator
 from tests.test_thrivesleep_vectors import FIXTURES, VECTORS
@@ -78,9 +85,12 @@ async def test_current_profiles_every_generic_literal_and_release(clock, route, 
     assert frames(c)[:3] == (
         ["00", "01", "01"] if raw else ["6e02010071", "6e08010178", "6e0a000179"]
     )
-    assert len(frames(c)) == (5 if product == "level5" else 4)
+    assert len(frames(c)) == (6 if product == "level5" else 5)
+    assert frames(c)[3] == ("01" if raw else "6e15010185")
     capabilities(c)
     for key in ctrl.profile.actions:
+        if key.startswith("music"):
+            continue
         for alternate, code in ((False, ACTIONS[key].code), (True, ACTIONS[key].alternate)):
             if code is None:
                 continue
@@ -104,6 +114,150 @@ async def test_current_profiles_every_generic_literal_and_release(clock, route, 
                 await ctrl.action(key, alternate=alternate)
                 assert frames(c) == [expected]
     assert all(call.kwargs["response"] is False for call in c.client.write_gatt_char.call_args_list)
+    ctrl.on_disconnect()
+
+
+def published(c, key):
+    """The last value the controller published under ``key``."""
+    calls = c.handle_controller_state_updates.call_args_list
+    values = [update.value for call in calls for update in call.args if update.key is key]
+    return values[-1] if values else "unpublished"
+
+
+async def test_the_toggle_flips_the_state_reported_before_it_is_sent(clock):
+    ctrl, c = make()
+    await ctrl.start_notify()
+    notify(c, "6e90b120cf")
+    async with ctrl._ble_lock:
+        task = asyncio.create_task(ctrl.action("music_blue_tooth_switch"))
+        await asyncio.sleep(0)
+        notify(c, "6e90b000ae")  # Off, reported while the toggle waits to be sent.
+    await task
+    assert published(c, bed.MUSIC_BLUETOOTH) is True
+    ctrl.on_disconnect()
+
+
+async def test_a_cancelled_toggle_keeps_sensor_and_page_state_together(clock):
+    ctrl, c = make()
+    await ctrl.start_notify()
+
+    async def cancel_while_writing(*args, **kwargs):
+        task.cancel()
+
+    c.client.write_gatt_char.side_effect = cancel_while_writing
+    task = asyncio.create_task(ctrl.action("music_blue_tooth_switch"))
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    shown = published(c, bed.MUSIC_BLUETOOTH)
+    c.client.write_gatt_char.side_effect = None
+    await ctrl.action("music_blue_tooth_switch")
+    # Whatever the cancelled toggle showed, the next one shows the opposite.
+    assert published(c, bed.MUSIC_BLUETOOTH) is (shown is not True)
+    ctrl.on_disconnect()
+
+
+@pytest.mark.parametrize("route", ["w1", "n1"])
+async def test_level5_music_page_sends_each_control(clock, route):
+    ctrl, c = make("level5", route)
+    await ctrl.start_notify()
+    raw = route == "n1"
+    for key in MUSIC_PAGE:
+        c.client.write_gatt_char.reset_mock()
+        await ctrl.action(key)
+        assert frames(c) == [codec.function(ACTIONS[key].code, single=raw).hex()]
+    expected = {
+        "music_previous_song": "6e0100d241",
+        "music_pause_play": "6e0100d746",
+        "music_next_song": "6e0100d342",
+        "music_volumu_up": "6e0100d443",
+        "music_volumu_down": "6e0100d544",
+        "music_shake_mode": "6e0100d645",
+        "music_blue_tooth_switch": "6e0100d847",
+    }
+    assert {key: codec.function(ACTIONS[key].code).hex() for key in MUSIC_PAGE} == expected
+    # The Bluetooth toggle above flipped the page's state on.
+    assert published(c, bed.MUSIC_BLUETOOTH) is True
+    ctrl.on_disconnect()
+
+
+@pytest.mark.parametrize(
+    ("packet", "on"),
+    [
+        ("6e90b120cf", True),
+        ("6e90b000ae", False),
+        ("6e20090903020001a6", True),
+        ("6e20090903020000a5", False),
+    ],
+)
+async def test_level5_shows_the_reported_bluetooth_music_state(clock, packet, on):
+    ctrl, c = make()
+    await ctrl.start_notify()
+    notify(c, packet)
+    assert published(c, bed.MUSIC_BLUETOOTH) is on
+    ctrl.on_disconnect()
+    assert published(c, bed.MUSIC_BLUETOOTH) is None
+
+
+def test_a_category_9_reply_needs_a_value_byte_before_its_checksum():
+    assert decode(bytes.fromhex("6e200809030200a4")) == {}
+    assert decode(bytes.fromhex("6e20090904020001a7")) == {"musicUsb": True}
+
+
+async def test_a_bed_report_during_the_bluetooth_toggle_wins(clock):
+    ctrl, c = make()
+    await ctrl.start_notify()
+
+    async def report_while_writing(*args, **kwargs):
+        notify(c, "6e90b000ae")  # Off, against the toggle's optimistic on.
+
+    c.client.write_gatt_char.side_effect = report_while_writing
+    await ctrl.action("music_blue_tooth_switch")
+    assert published(c, bed.MUSIC_BLUETOOTH) is False
+    c.client.write_gatt_char.side_effect = None
+    await ctrl.action("music_blue_tooth_switch")
+    assert published(c, bed.MUSIC_BLUETOOTH) is True
+    ctrl.on_disconnect()
+
+
+async def test_eco_sound_therapy_and_volume_wait_for_the_light_reply(clock):
+    ctrl, c = make("eco_comfort")
+    await ctrl.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    with raises_key("thrivesleep_light_therapy"):
+        await ctrl.sound_therapy("white")
+    with raises_key("thrivesleep_light_therapy"):
+        await ctrl.action("music_volumu_up")
+    # The motor list's Bluetooth key needs no reply.
+    await ctrl.action("music_blue_tooth_switch")
+    assert frames(c) == ["6e0100d847"]
+    capabilities(c)
+    c.client.write_gatt_char.reset_mock()
+    for option in ("close", "white", "pink", "brown"):
+        await ctrl.sound_therapy(option)
+    await ctrl.action("music_volumu_up")
+    await ctrl.action("music_volumu_down")
+    assert frames(c) == [
+        "6e20090904010000a5",
+        "6e200a090401000201a9",
+        "6e200a090401000202aa",
+        "6e200a090401000203ab",
+        "6e0100d443",
+        "6e0100d544",
+    ]
+    assert not ctrl.controller_state_binary_sensor_specs
+    ctrl.on_disconnect()
+
+
+@pytest.mark.parametrize("product", ["level5", "cool_flow"])
+async def test_only_eco_comfort_offers_sound_therapy(clock, product):
+    ctrl, c = make(product)
+    await ctrl.start_notify()
+    capabilities(c)
+    with raises_key("option_unavailable"):
+        await ctrl.sound_therapy("white")
+    keys = {spec.key for spec in ctrl.controller_button_specs}
+    assert not any(key.startswith("thrivesleep_sound_") for key in keys)
+    assert any(key.startswith("thrivesleep_music_") for key in keys) is (product == "level5")
     ctrl.on_disconnect()
 
 

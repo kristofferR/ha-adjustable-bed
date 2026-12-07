@@ -21,6 +21,9 @@ def decode(b: bytes) -> dict[str, object]:
             return {"protocolVersion": value, **({"bedMode": 1} if low == 1 else {})}
         if high == 3:
             return {"no": b[2] >> 2 & 3, "status": b[2] & 3, "angle": value}
+        if high == 11:
+            # The music status bits; the music page shows only Bluetooth.
+            return {"musicBluetooth": bool(value & 0x20)}
         if high == 10:
             bits = low << 8 | value
             return dict(
@@ -45,6 +48,9 @@ def decode(b: bytes) -> dict[str, object]:
         return {"sleepAdvName": b[7:-1].decode("latin-1")}
     if b[3:5] == b"\x0e\x01" and len(b) > 8:
         return {"fanGear": b[7]}
+    if b[3:5] in (b"\x09\x03", b"\x09\x04") and len(b) > 8:
+        # Level 5's music page shows Bluetooth; its USB widget is hidden there.
+        return {"musicBluetooth" if b[4] == 3 else "musicUsb": b[7] == 1}
     return {}
 
 
