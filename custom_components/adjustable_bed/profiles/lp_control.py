@@ -130,9 +130,9 @@ UNDER_BED_LIGHT: Final = 0x0100
 RGB_LIGHT: Final = 0x0080
 SLEEP_METRIC_A: Final = 0x0040
 SLEEP_METRIC_B: Final = 0x0020
-# The model's Frame7 bit (00001) decides nothing in the app; the box's reported
-# Frame7 state (0B 03) does.
-
+# The model's Frame7 bit; the app goes by the box's reported Frame7 state
+# (0B 03), and this decides the Sleep positions only until a first report.
+FRAME7: Final = 0x0001
 # An app setup tile is held: the home widget streams it for 3 s at 200 ms.
 ENHANCED_RECALL_REPEATS: Final = 15
 # The three sleep positions a base reporting Frame7 offers instead of the saved ones.

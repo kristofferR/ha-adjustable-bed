@@ -167,8 +167,9 @@ async def build_controller(ctx: BuildContext) -> BedController:
         enhanced = stored.get("enhanced") is True
         mask = saved_mask
     # The box reports Frame7 after connecting; until then the last report
-    # stands, as the app's saved state does.
-    frame7 = stored.get("frame7") is True
+    # stands, as the app's saved state does. None: no report yet.
+    reported = stored.get("frame7")
+    frame7 = reported if isinstance(reported, bool) else None
     # An enhanced receiver's model decides its massage and light, as the app's
     # tabs do, so its profile carries every key and the controller shows those
     # the model has; the setup answers decide them on a plain receiver.

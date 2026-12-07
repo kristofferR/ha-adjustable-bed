@@ -142,7 +142,7 @@ class LpControlRichmatController(RichmatProfileController):
         light: bool,
         enhanced: bool = False,
         capabilities: int = 0,
-        frame7: bool = False,
+        frame7: bool | None = None,
     ) -> None:
         super().__init__(
             coordinator,
@@ -152,14 +152,24 @@ class LpControlRichmatController(RichmatProfileController):
         self._motors = lp_control.motors(motors)
         self._enhanced = enhanced
         self._caps = capabilities if enhanced else 0
-        # The last Frame7 state the box reported, kept as the app keeps it.
-        self._frame7 = enhanced and frame7
+        # The last Frame7 state the box reported, kept as the app keeps it;
+        # None until a first report, when the model's Frame7 bit still decides.
+        self._frame7 = frame7 if enhanced else None
         self._rx_client: BleakClient | None = None
         # The link whose reports may store a changed Frame7.
         self._session: ControllerSession | None = None
 
     def _has(self, capability: int) -> bool:
         return bool(self._caps & capability)
+
+    @property
+    def _sleep_positions(self) -> bool:
+        """Sleep 1 to 3: the reported Frame7 state, else the model's Frame7 bit.
+
+        A link that ends before the box reports Frame7 (release mode) keeps the
+        buttons the model's bit gave before any report.
+        """
+        return self._frame7 if self._frame7 is not None else self._has(lp_control.FRAME7)
 
     def _offers(self, button: str, capability: int) -> bool:
         """A legacy key the user's pages, or an enhanced receiver's model, offer.
@@ -219,7 +229,7 @@ class LpControlRichmatController(RichmatProfileController):
 
     async def recall_sleep_position(self, number: int) -> None:
         """A Frame7 base's Sleep 1 to 3, streamed like the other positions."""
-        if not self._frame7 or not 1 <= number <= 3:
+        if not self._sleep_positions or not 1 <= number <= 3:
             raise self.not_supported(f"Sleep {number}")
         side, code = lp_control.SLEEP_POSITIONS[number - 1]
         recall = self.profile.recall
@@ -390,8 +400,8 @@ class LpControlRichmatController(RichmatProfileController):
         """Keep a reported Frame7 state, which decides the saved positions.
 
         The app shows Sleep 1 to 3 while the box reports Frame7 and keeps the
-        last report for later; the model's Frame7 bit decides nothing. A change
-        is stored like a model learned on the link, so the buttons follow.
+        last report for later. A change is stored like a model learned on the
+        link, so the buttons follow.
         """
         if on == self._frame7:
             return
@@ -742,7 +752,7 @@ class LpControlRichmatController(RichmatProfileController):
                 )
                 if spec is not None:
                     specs.append(spec)
-        if self._frame7:
+        if self._sleep_positions:
             for number in (1, 2, 3):
                 spec = catalog_button(
                     f"lp_control_sleep_{number}",

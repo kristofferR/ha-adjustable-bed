@@ -153,8 +153,8 @@ async def test_the_capabilities_decide_the_entities(
     assert _keys(hass, entry, "number") == {
         "massage_head_intensity", "massage_foot_intensity", "light_level"
     }
-    # Sleep 1 to 3 wait for the box to report Frame7.
-    assert not SLEEP_BUTTONS & _keys(hass, entry, "button")
+    # Until the box reports Frame7, the model's Frame7 bit decides, as before.
+    assert _keys(hass, entry, "button") >= SLEEP_BUTTONS
     assert _keys(hass, entry, "light") == {"under_bed_lights"}
 
 
@@ -164,7 +164,7 @@ async def test_a_plain_receiver_has_none_of_them(
     entry = _entry(hass, capabilities={})
     controller = await _setup(hass, entry)
     assert controller.capability_snapshot() == {
-        "enhanced": False, "capabilities": 0, "frame7": False
+        "enhanced": False, "capabilities": 0, "frame7": None
     }
     assert not {key for key in _keys(hass, entry, "switch") if "lp_control" in key}
     assert not _keys(hass, entry, "select")
@@ -267,7 +267,7 @@ async def test_an_enhanced_model_without_light_or_massage_has_neither(
     controller = await _setup(hass, entry)
     # A live zero is zero: the saved mask does not come back.
     assert controller.capability_snapshot() == {
-        "enhanced": True, "capabilities": 0, "frame7": False
+        "enhanced": True, "capabilities": 0, "frame7": None
     }
     buttons = _keys(hass, entry, "button")
     assert not {key for key in buttons if "massage" in key or "light" in key}
@@ -651,9 +651,9 @@ async def test_the_reported_frame7_decides_the_sleep_positions(
 ):
     """The app offers Sleep 1 to 3 while the box reports Frame7, and keeps the last report."""
     entry = _entry(hass)
-    controller = await _setup(hass, entry)
-    with pytest.raises(ServiceValidationError):
-        await controller.recall_sleep_position(1)
+    await _setup(hass, entry)
+    # Before any report the model's Frame7 bit gives the buttons, as before.
+    assert _keys(hass, entry, "button") >= SLEEP_BUTTONS
 
     _receiver(enhanced_ble)(_report(0x0B, 0x03, 0x00, 0x01))
     await hass.async_block_till_done()
@@ -674,12 +674,15 @@ async def test_the_reported_frame7_decides_the_sleep_positions(
             bytes.fromhex(frame)
         ] * lp_control.ENHANCED_RECALL_REPEATS, number
 
-    # A base reporting Frame7 off loses them again.
+    # A base reporting Frame7 off loses them, even though its model has the bit.
     _receiver(enhanced_ble)(_report(0x0B, 0x03, 0x00, 0x00))
     await hass.async_block_till_done()
     assert entry.data["capabilities"][const.BED_TYPE_LEGGETT_WILINKE]["frame7"] is False
     await _release(hass, entry)
     assert not SLEEP_BUTTONS & _keys(hass, entry, "button")
+    controller = hass.data[const.DOMAIN][entry.entry_id].capability_controller
+    with pytest.raises(ServiceValidationError):
+        await controller.recall_sleep_position(1)
 
 
 async def test_the_last_frame7_report_stands_until_the_next(

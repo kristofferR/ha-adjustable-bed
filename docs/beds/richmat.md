@@ -2119,9 +2119,10 @@ A base that reports Frame7 (`0B 03 00 01`) gets **Sleep 1**, **Sleep 2** and
 **Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`), which replace
 Zero-G, Anti-Snore and the memories on the app's saved-positions page; here
 those stay too. As in the app, the last report stands until the next, across
-restarts, and the model's Frame7 bit (`00001`) decides nothing. A changed
-report adds or removes the buttons once the link is released, as a changed
-model does.
+restarts. Until a base has reported Frame7 once, for example when the link
+is released before the read, the model's Frame7 bit (`00001`) decides, as it
+did before. A changed report adds or removes the buttons once the link is
+released, as a changed model does.
 
 An alarm (`05 01 slot 00 hour minute key repeats`) wakes to Zero-G, Flat,
 Anti-Snore, TV, Memory 1 to 4, massage or the light; its repeat byte turns it on
