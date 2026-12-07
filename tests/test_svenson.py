@@ -242,7 +242,8 @@ def test_code_entry_needs_the_concrete_saved_layout():
 def test_once_only_and_hidden_lock_nodes_do_not_publish_controls(layout):
     controller, _ = controller_for(client_for(route(0)), layout=layout, name=layout)
     assert controller.motor_control_specs
-    assert all("lock" not in button.key and "volume" not in button.key
+    # F4RM's volume up key is a long press of a once-only key: the app sends nothing.
+    assert all("lock" not in button.key and button.key != "svenson_music_volume_up"
                for button in controller.controller_button_specs)
 
 
@@ -1104,6 +1105,67 @@ def _button(key):
 )
 async def test_catalog_extras_send_their_node_gesture(layout, key, index, expected):
     assert await _timed_writes(layout, index, _button(key)) == expected
+
+
+# APK 198 audit-corrections CATALOG.tsv speaker keys of the music remotes, with
+# their strings.xml operands: key -> name, framed frame, Nordic frame.
+_MUSIC = {
+    "svenson_bluetooth_music": ("Bluetooth music on/off", "6e0100d847", "d8"),
+    "svenson_music_volume_up": ("Music volume up", "6e0100d443", "d4"),
+    "svenson_music_volume_down": ("Music volume down", "6e0100d544", "d5"),
+    "svenson_music_play_pause": ("Music play/pause", "6e0100d746", "d7"),
+    "svenson_previous_music_track": ("Previous music track", "6e0100d241", "d2"),
+    "svenson_next_music_track": ("Next music track", "6e0100d342", "d3"),
+    "svenson_music_lock": ("Music lock", "6e0100d948", "d9"),
+    "svenson_music_volume": ("Music volume", "6e0100b726", "b7"),
+    "svenson_music_switch": ("Music switch", "6e0100b827", "b8"),
+    "svenson_music_off": ("Turn off music", "6e0100b928", "b9"),
+}
+_PANEL = ("svenson_bluetooth_music", "svenson_music_volume_up", "svenson_music_volume_down",
+          "svenson_music_play_pause", "svenson_previous_music_track", "svenson_next_music_track", "svenson_music_lock")
+
+
+@pytest.mark.parametrize(
+    ("layout", "keys"),
+    [
+        ("CWRM", ("svenson_music_volume", "svenson_music_switch", "svenson_music_off")),
+        # F4RM's volume up key sends nothing, and it has no lock key.
+        ("F4RM", ("svenson_bluetooth_music", "svenson_music_volume_down", "svenson_music_play_pause",
+                  "svenson_previous_music_track", "svenson_next_music_track")),
+        ("FGRM", _PANEL),
+        ("FMRM", _PANEL),
+        ("FNRM", _PANEL),
+        ("GDRM", _PANEL),
+        ("G7RM", ("svenson_bluetooth_music",)),
+        ("GARM", ("svenson_bluetooth_music", "svenson_music_volume_up", "svenson_music_volume_down")),
+        ("GKRM", ("svenson_bluetooth_music", "svenson_music_volume_up", "svenson_music_volume_down")),
+    ],
+)
+async def test_music_remote_keys_reach_the_bed_speaker(layout, keys):
+    controller, _ = controller_for(client_for(route(0)), layout=layout, name=layout)
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    assert {key for key in specs if key in _MUSIC} == set(keys)
+    for key in keys:
+        name, framed, nordic = _MUSIC[key]
+        spec = specs[key]
+        assert spec.translation_placeholders == {"action": name}
+        assert not spec.entity_registry_enabled_default and spec.hold is None
+        assert await _timed_writes(layout, 0, _button(key)) == [(0, framed), (150, "6e01006edd")]
+        assert await _timed_writes(layout, 2, _button(key)) == [(0, nordic), (150, "6e")]
+
+
+async def test_music_keys_carry_the_selected_mode():
+    client = client_for(route(0))
+    controller, session = controller_for(client, layout="FNRM", name="FNRM")
+    with virtual_clock():
+        await controller.async_on_connect(session)
+        (mode,) = (spec for spec in controller.controller_select_specs if spec.key == "svenson_mode")
+        await mode.select_fn(controller, "1")
+        client.write_gatt_char.reset_mock()
+        await _button("svenson_bluetooth_music")(controller)
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+        "6e0101d848", "6e01016ede",
+    ]
 
 
 async def test_registered_catalog_extras(hass, load_svenson):

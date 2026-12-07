@@ -25,7 +25,11 @@ def render() -> str:
     commands = sorted(
         {
             (
-                resource_label(c.label),
+                # Named as the button is: from the string resource, not its spaced label.
+                resource_label(
+                    (c.resource_keys.get("press_short") or c.resource_keys.get("press_long") or c.label)
+                    .removeprefix("@string/")
+                ),
                 c.status,
                 c.short or "",
                 c.short_old or "",

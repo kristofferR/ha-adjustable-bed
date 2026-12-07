@@ -280,9 +280,6 @@ def test_all_layout_names_are_unique_with_no_placeholders_or_screen_state():
             display_label((s.translation_placeholders or {}).get("action", s.name)) for s in specs
         ]
         assert len(names) == len(set(names)), layout
-        assert not any(word in name.lower() for name in names for word in ("music", "volume")), (
-            layout
-        )
         assert all(not s.local_select_fn for s in ctrl.controller_select_specs)
         assert all(
             s.hold is None for s in specs if s.requires_confirmation or s.card.role == "save"
