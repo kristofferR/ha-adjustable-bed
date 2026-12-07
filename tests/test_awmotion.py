@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -14,11 +15,16 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import const, services
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.dreamsense import protocol
-from custom_components.adjustable_bed.beds.dreamsense.awmotion import REPORTS, AwMotionController
+from custom_components.adjustable_bed.beds.dreamsense.awmotion import (
+    REPORTS,
+    ZEN_MODE,
+    AwMotionController,
+)
 from custom_components.adjustable_bed.beds.dreamsense.awmotion_receive import (
     AwMotionReceive,
     common,
     extra,
+    music_zen,
 )
 from custom_components.adjustable_bed.beds.dreamsense.transport import select
 from custom_components.adjustable_bed.codec import richmat as codec
@@ -354,7 +360,224 @@ async def test_hc800_audio_tab_is_the_music_page(hass, model):
     if model == "SN500":
         assert not set(MUSIC_PAGE) & specs.keys()
         return
-    assert set(MUSIC_PAGE) <= specs.keys() and "dreamsense_vibration" in specs
+    # The source switch is the Zen mode switch, not a button.
+    assert set(MUSIC_PAGE) - specs.keys() == {"music_source"} and "dreamsense_vibration" in specs
     c.client.write_gatt_char.reset_mock()
     await specs["music_next"].press_fn(ctrl)
     assert written(c) == [ctrl.profile.frame(0xD3, single=session.single).hex()]
+
+
+def test_music_status_report_carries_the_zen_switch_in_bit_0():
+    assert music_zen(bytes.fromhex("6e90b12000")) is True
+    assert music_zen(bytes.fromhex("6e90b02000")) is False
+    # Only the 5-byte music status report, selector 0xBx.
+    assert music_zen(bytes.fromhex("6e90a12000")) is None
+    assert music_zen(bytes.fromhex("6e90b120")) is None
+    # A report whose checksum equals the header byte is still read whole.
+    state = AwMotionReceive()
+    state.feed(bytes.fromhex("6e90b1bf6e") + bytes.fromhex("6e16010186"))
+    assert (state.zen, state.zen_reports) == (True, 1)
+    assert "music" in state.capabilities
+    # A report split across notifications waits for its last bytes.
+    state = AwMotionReceive()
+    state.feed(bytes.fromhex("6e90b0"))
+    state.feed(bytes.fromhex("c06e"))
+    assert (state.zen, state.zen_reports) == (False, 1)
+    # A short report followed by another frame keeps that frame, also when the
+    # short report's sum equals that frame's header.
+    for short in ("6e90b120", "6e90b1bf"):
+        state = AwMotionReceive()
+        state.feed(bytes.fromhex(short) + bytes.fromhex("6e16010186"))
+        assert (state.zen, state.zen_reports) == (None, 0)
+        assert "music" in state.capabilities
+
+
+@pytest.fixture
+def zen_page(monkeypatch):
+    from custom_components.adjustable_bed.beds.dreamsense import awmotion
+    from custom_components.adjustable_bed.beds.dreamsense import controller as module
+
+    monkeypatch.setattr(module, "MUSIC_REPLY_WAIT_S", 0.01)
+    monkeypatch.setattr(awmotion, "MUSIC_SOURCE_DELAY_S", 0)
+    monkeypatch.setattr(awmotion, "ZEN_REPORT_WAIT_S", 0.01)
+
+
+async def test_hc800_zen_mode_switch_toggles_the_source_from_the_reported_state(hass, zen_page):
+    c, ctrl = await runtime(hass, "HC800")
+    session = ctrl._session
+
+    def notify(frame):
+        ctrl._notification(session, session.notify, bytearray.fromhex(frame))
+
+    def frames(*codes):
+        return [ctrl.profile.frame(code, single=session.single).hex() for code in codes]
+
+    async def switch(on):
+        c.client.write_gatt_char.reset_mock()
+        await spec.set_fn(ctrl, on)
+        return written(c)
+
+    assert "awmotion_zen_mode" not in {s.key for s in ctrl.controller_switch_specs}
+    notify("6e16010186")
+    # The page's source switch is a switch here, not the shared button.
+    assert "music_source" not in {s.key for s in ctrl.controller_button_specs}
+    (spec,) = (s for s in ctrl.controller_switch_specs if s.key == "awmotion_zen_mode")
+    assert spec.entity_registry_enabled_default is False
+    # Offered with the page, but C4 only toggles: a change needs the bed's report.
+    assert spec.available_fn is not None and spec.available_fn(ctrl)
+    c.client.write_gatt_char.reset_mock()
+    with raises_key("motionflex_music_source_unknown"):
+        await spec.set_fn(ctrl, True)
+    assert written(c) == []
+    # Zen off, Bluetooth audio off.
+    notify("6e90b00000")
+    assert spec.available_fn(ctrl) and c.controller_state.get(ZEN_MODE) is False
+    assert await switch(False) == []
+    # Bluetooth audio goes on first, then the source toggle.
+    assert await switch(True) == frames(0xD8, 0xC4)
+    assert c.controller_state.get(ZEN_MODE) is True
+    # Within the page's 2 s guard nothing is sent and the switch stays.
+    assert await switch(False) == []
+    assert c.controller_state.get(ZEN_MODE) is True
+    ctrl._music_source_after = 0.0
+    assert await switch(False) == frames(0xC4)
+    assert c.controller_state.get(ZEN_MODE) is False
+    # The bed's report wins.
+    notify("6e90b12000")
+    assert c.controller_state.get(ZEN_MODE) is True
+    ctrl.on_disconnect()
+    assert c.controller_state.get(ZEN_MODE) is None
+    # Still offered while idle, showing unknown, once the bed has answered.
+    assert spec.available_fn(ctrl)
+
+
+async def test_zen_mode_change_waits_for_a_fresh_links_report(hass, zen_page):
+    c, ctrl = await runtime(hass, "HC800")
+    session = ctrl._session
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
+    (spec,) = (s for s in ctrl.controller_switch_specs if s.key == "awmotion_zen_mode")
+    c.client.write_gatt_char.reset_mock()
+    # The report trails the press: Zen off, Bluetooth audio on.
+    asyncio.get_running_loop().call_soon(
+        ctrl._notification, session, session.notify, bytearray.fromhex("6e90b02000")
+    )
+    await spec.set_fn(ctrl, True)
+    assert written(c) == [ctrl.profile.frame(0xC4, single=session.single).hex()]
+    assert c.controller_state.get(ZEN_MODE) is True
+
+
+async def test_zen_mode_toggle_is_held_back_by_a_report_or_a_stop_during_the_delay(hass, zen_page):
+    c, ctrl = await runtime(hass, "HC800")
+    session = ctrl._session
+
+    def notify(frame):
+        ctrl._notification(session, session.notify, bytearray.fromhex(frame))
+
+    d8 = ctrl.profile.frame(0xD8, single=session.single).hex()
+    notify("6e16010186")
+    (spec,) = (s for s in ctrl.controller_switch_specs if s.key == "awmotion_zen_mode")
+    # Zen off, Bluetooth audio off.
+    notify("6e90b00000")
+
+    def during_bluetooth_step(action):
+        def write(_char, frame, **_kwargs):
+            if frame.hex() == d8:
+                action()
+
+        return write
+
+    # The bed reports Zen mode on before the toggle: sending it would turn it off.
+    c.client.write_gatt_char.reset_mock()
+    c.client.write_gatt_char.side_effect = during_bluetooth_step(lambda: notify("6e90b12000"))
+    await spec.set_fn(ctrl, True)
+    assert written(c) == [d8]
+    assert c.controller_state.get(ZEN_MODE) is True
+    # A stop during the delay holds the toggle back and changes nothing.
+    ctrl._music_source_after = 0.0
+    notify("6e90b00000")
+    c.client.write_gatt_char.reset_mock()
+    c.client.write_gatt_char.side_effect = during_bluetooth_step(c.cancel_command.set)
+    try:
+        await spec.set_fn(ctrl, True)
+    finally:
+        c.cancel_command.clear()
+    assert written(c) == [d8]
+    assert c.controller_state.get(ZEN_MODE) is False
+
+
+async def test_a_stop_while_the_bluetooth_step_is_in_flight_holds_the_toggle_back(hass, zen_page):
+    from custom_components.adjustable_bed.command_scheduler import (
+        _CURRENT_COMMAND_CONTEXT,
+        CommandContext,
+        CommandKind,
+    )
+
+    c, ctrl = await runtime(hass, "HC800")
+    session = ctrl._session
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00000"))
+    (spec,) = (s for s in ctrl.controller_switch_specs if s.key == "awmotion_zen_mode")
+    in_flight, finish = asyncio.Event(), asyncio.Event()
+
+    async def write(_char, _frame, **_kwargs):
+        in_flight.set()
+        await finish.wait()
+
+    c.client.write_gatt_char.reset_mock()
+    c.client.write_gatt_char.side_effect = write
+    context = CommandContext(
+        object(), c.cancel_command, 0, "zen", CommandKind.COMMAND, None, frozenset({"music"})
+    )
+
+    async def run():
+        token = _CURRENT_COMMAND_CONTEXT.set(context)
+        try:
+            await spec.set_fn(ctrl, True)
+        finally:
+            _CURRENT_COMMAND_CONTEXT.reset(token)
+
+    task = asyncio.create_task(run())
+    await in_flight.wait()
+    task.cancel()
+    finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    # D8 went out; C4 was held back, so the command was delivered in part.
+    assert written(c) == [ctrl.profile.frame(0xD8, single=session.single).hex()]
+    assert (context.frames_written, context.frames_skipped) == (1, 1)
+    assert c.controller_state.get(ZEN_MODE) is False
+
+
+async def test_the_bluetooth_step_is_skipped_when_the_bed_reports_it_on_before_dispatch(hass, zen_page):
+    c, ctrl = await runtime(hass, "HC800")
+    session = ctrl._session
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00000"))
+    (spec,) = (s for s in ctrl.controller_switch_specs if s.key == "awmotion_zen_mode")
+    send = ctrl._send
+
+    async def report_while_waiting(packet, *args, **kwargs):
+        # Bluetooth audio reported on while the step waits for the writer.
+        ctrl._notification(session, session.notify, bytearray.fromhex("6e90b02000"))
+        return await send(packet, *args, **kwargs)
+
+    c.client.write_gatt_char.reset_mock()
+    ctrl._send = report_while_waiting
+    await spec.set_fn(ctrl, True)
+    assert written(c) == [ctrl.profile.frame(0xC4, single=session.single).hex()]
+    assert ctrl._selection.music_bluetooth is True
+    assert c.controller_state.get(ZEN_MODE) is True
+
+    async def zen_reported_while_waiting(packet, *args, **kwargs):
+        # The requested state reported while the Bluetooth step waits: nothing is needed.
+        ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00000"))
+        return await send(packet, *args, **kwargs)
+
+    ctrl._music_source_after = 0.0
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b10000"))
+    assert ctrl._selection.music_bluetooth is False
+    c.client.write_gatt_char.reset_mock()
+    ctrl._send = zen_reported_while_waiting
+    await spec.set_fn(ctrl, False)
+    assert written(c) == []
+    assert c.controller_state.get(ZEN_MODE) is False

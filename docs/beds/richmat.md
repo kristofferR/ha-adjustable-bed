@@ -23418,7 +23418,15 @@ clock and light queries, as in the app.
 Clock, light and music availability and alarm acknowledgements gate optional
 controls. HC800's audio tab is Dream Sense's music page: its speaker controls
 and vibration mode follow the [Dream Sense](#dream-sense-bed) rules, including
-the Bluetooth audio reports.
+the Bluetooth audio reports. The source toggle (`C4`) is the page's **Zen mode**
+switch rather than a button, disabled by default. Its state comes from bit 0 of
+the selector in the music status report (`6E 90 Bx VV`), and is unknown while
+the bed is disconnected. The switch is offered with the rest of the page, but
+because `C4` toggles the source rather than setting it, a change waits up to 1 s
+for that report on the current connection and is refused without it. A change sends the same Bluetooth step,
+900 ms delay and 2 s guard as the Dream Sense source button. Asking for the state
+the bed already reports sends nothing, and so does a report of that state during
+the delay. What Zen mode does physically is not verified on a bed.
 The diagnostic Bed report sensor retains raw motor identifiers, version, mode,
 massage and extended light/detection reports. Those identifiers are not mapped to
 physical axes, and no position slider or angle cover is exposed. Common replies

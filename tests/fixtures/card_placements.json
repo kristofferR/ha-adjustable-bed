@@ -8663,6 +8663,9 @@
  "switch:automatic_light": {
   "card_section": "utility"
  },
+ "switch:awmotion_zen_mode": {
+  "card_section": "utility"
+ },
  "switch:baseremote_switch": {
   "card_section": "utility"
  },
