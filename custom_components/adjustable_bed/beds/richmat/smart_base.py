@@ -87,6 +87,18 @@ _BUTTON_LABELS: Final = {
     "movement_timer_15": "Set motor timer to 15 minutes",
     "movement_timer_30": "Set motor timer to 30 minutes",
     "aroma_mode": "Change aroma mode",
+    # The bed speaker's keys.
+    "audio_volume_cycle": "Change speaker volume",
+    "audio_track_cycle": "Change music track",
+    "audio_off": "Turn off music",
+    "audio_lock": "Music lock",
+    "audio_previous_track": "Previous track",
+    "audio_next_track": "Next track",
+    "audio_toggle": "Turn speaker on or off",
+    "audio_play_pause": "Play or pause music",
+    "audio_volume_down": "Speaker volume down",
+    "audio_volume_up": "Speaker volume up",
+    "audio_vibration": "Music vibration",
     **{
         f"motor_{axes}_{direction}": f"{label} {direction}"
         for axes, label in {"1_2": "Motor 1+2", "2_3": "Motor 2+3", "3_4": "Motor 3+4", "3_4_tilt": "Tilt"}.items()

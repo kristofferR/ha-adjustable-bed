@@ -502,6 +502,27 @@ async def test_release_hold_selector_sends_its_own_key(panel, route, hold, relea
     assert [packet.hex() for packet in frames(client)] == [*startup, hold, end, release, end]
 
 
+# Smart Base 1.3.1 followup-20261205 LAYOUT-CONTROLS.tsv: the bed speaker's keys.
+@pytest.mark.parametrize(("panel", "key", "framed", "raw"), [
+    ("CWRM", "audio_off", "6e0100b928", "b9"),
+    ("F4RM", "audio_previous_track", "6e0100d241", "d2"),
+    ("FGRM", "audio_lock", "6e0100d948", "d9"),
+    ("GDRM", "audio_next_track", "6e0100d342", "d3"),
+    ("GARM", "audio_volume_up", "6e0100d443", "d4"),
+    ("HXRM", "audio_play_pause", "6e0100d746", "d7"),
+    ("HYRM", "audio_toggle", "6e0100d847", "d8"),
+])
+@pytest.mark.parametrize("route", ["w1", "n1"])
+async def test_speaker_keys_send_their_own_key(panel, key, framed, raw, route):
+    c, client = controller(client_on(route_service(route)), product=panel)
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        (spec,) = (spec for spec in c.controller_button_specs if spec.key == f"smart_base_{key}")
+        await spec.press_fn(c)
+    expected = ["6e02010071", framed, "6e01006edd"] if route == "w1" else [raw, "6e"]
+    assert [packet.hex() for packet in frames(client)] == expected
+
+
 async def test_hold_style_still_turns_flat_into_a_held_preset():
     c, client = controller(product="YFRM")
     with virtual_clock():
