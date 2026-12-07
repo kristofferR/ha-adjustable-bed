@@ -650,7 +650,7 @@ async def test_timer_cut_off_after_the_lowest_intensity_leaves_intensity_unknown
     from custom_components.adjustable_bed.state_keys import massage_intensity
 
     client, _ = receiver()
-    controller = await bind(runtime, client)
+    await bind(runtime, client)
     await runtime.async_execute_controller_command(lambda c: c.set_massage_intensity("all", 3))
     assert runtime.controller_state[massage_intensity("all")] == 3
     task = asyncio.create_task(
