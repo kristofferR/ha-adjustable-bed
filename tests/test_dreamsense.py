@@ -15,10 +15,14 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed import const, services
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.dreamsense import protocol as p
-from custom_components.adjustable_bed.beds.dreamsense.controller import DreamSenseController
+from custom_components.adjustable_bed.beds.dreamsense.controller import (
+    BLUETOOTH_MUSIC,
+    DreamSenseController,
+)
 from custom_components.adjustable_bed.beds.dreamsense.receive import Receive
 from custom_components.adjustable_bed.beds.dreamsense.transport import select
 from custom_components.adjustable_bed.button import _button_entities_for
+from custom_components.adjustable_bed.card import CARD_AUDIO
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
@@ -1163,7 +1167,8 @@ async def test_music_page_sends_the_speaker_controls_without_a_side(hass, monkey
     session = ctrl._session
     ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
     specs = {spec.key: spec for spec in ctrl.controller_button_specs}
-    assert specs.keys() >= MUSIC_KEYS
+    # The bed reports Bluetooth audio, so its key is the switch rather than a button.
+    assert specs.keys() >= MUSIC_KEYS - {"music_bluetooth"} and "music_bluetooth" not in specs
     assert all(ctrl.controller_button_available(key) for key in MUSIC_KEYS)
 
     async def press(key):
@@ -1189,7 +1194,9 @@ async def test_music_page_sends_the_speaker_controls_without_a_side(hass, monkey
     ctrl._music_source_after = 0.0
     # With Bluetooth audio on, only the source switch goes out.
     assert await press("music_source") == frames(0xC4)
-    assert await press("music_bluetooth") == frames(0xD8)
+    c.client.write_gatt_char.reset_mock()
+    await bluetooth_switch(ctrl).set_fn(ctrl, False)
+    assert written(c) == frames(0xD8)
     assert ctrl._selection.music_bluetooth is False
 
 
@@ -1221,17 +1228,90 @@ async def test_products_without_the_music_flag_have_no_music_page(hass):
     assert not MUSIC_KEYS & {spec.key for spec in ctrl.controller_button_specs}
 
 
+def bluetooth_switch(ctrl):
+    return next(s for s in ctrl.controller_switch_specs if s.key == "dreamsense_music_bluetooth")
+
+
+async def test_bluetooth_music_switch_sends_the_toggle_only_to_change_it(hass, monkeypatch):
+    from custom_components.adjustable_bed.beds.dreamsense import controller as module
+
+    monkeypatch.setattr(module, "MUSIC_REPLY_WAIT_S", 0.01)
+    c, ctrl = await runtime(hass, "blue")
+    assert not any(s.key == "dreamsense_music_bluetooth" for s in ctrl.controller_switch_specs)
+    session = ctrl._session
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
+    switch = bluetooth_switch(ctrl)
+    assert switch.state_key is BLUETOOTH_MUSIC and switch.card is CARD_AUDIO
+    assert not switch.cancel_running and not switch.entity_registry_enabled_default
+    # The key toggles, so nothing is sent before the bed reports the state.
+    assert switch.available_fn is not None and not switch.available_fn(ctrl)
+    c.client.write_gatt_char.reset_mock()
+    with raises_key("dreamsense_music_bluetooth_unknown"):
+        await switch.set_fn(ctrl, True)
+    ctrl._notification(session, session.notify, bytearray(music_record(3, 0)))
+    assert switch.available_fn(ctrl) and c.controller_state[BLUETOOTH_MUSIC] is False
+    await switch.set_fn(ctrl, False)
+    assert written(c) == []
+    toggle = [ctrl.profile.frame(0xD8, single=session.single).hex()]
+    await switch.set_fn(ctrl, True)
+    assert written(c) == toggle
+    assert c.controller_state[BLUETOOTH_MUSIC] is True
+    c.client.write_gatt_char.reset_mock()
+    await switch.set_fn(ctrl, False)
+    assert written(c) == toggle
+    assert c.controller_state[BLUETOOTH_MUSIC] is False
+
+
+@pytest.mark.parametrize(
+    ("report", "sent"), [(1, False), (0, True)], ids=("now-on", "still-off")
+)
+async def test_a_report_while_the_bluetooth_switch_waits_decides_the_toggle(hass, report, sent):
+    c, ctrl = await runtime(hass, "blue")
+    session = ctrl._session
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
+    ctrl._notification(session, session.notify, bytearray(music_record(3, 0)))
+    c.client.write_gatt_char.reset_mock()
+    async with ctrl.ble_lock:
+        task = asyncio.create_task(ctrl.set_music_bluetooth(True))
+        await asyncio.sleep(0)
+        ctrl._notification(session, session.notify, bytearray(music_record(3, report)))
+    await task
+    assert written(c) == ([ctrl.profile.frame(0xD8, single=session.single).hex()] if sent else [])
+    assert c.controller_state[BLUETOOTH_MUSIC] is True
+
+
+async def test_the_source_button_skips_bluetooth_once_a_report_shows_it_on(hass, monkeypatch):
+    from custom_components.adjustable_bed.beds.dreamsense import controller as module
+
+    monkeypatch.setattr(module, "MUSIC_SOURCE_DELAY_S", 0)
+    c, ctrl = await runtime(hass, "blue")
+    session = ctrl._session
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
+    ctrl._notification(session, session.notify, bytearray(music_record(3, 0)))
+    c.client.write_gatt_char.reset_mock()
+    async with ctrl.ble_lock:
+        task = asyncio.create_task(ctrl.music("music_source"))
+        await asyncio.sleep(0)
+        ctrl._notification(session, session.notify, bytearray(music_record(3, 1)))
+    await task
+    # Bluetooth audio is on, so only the source switch goes out.
+    assert written(c) == [ctrl.profile.frame(0xC4, single=session.single).hex()]
+    assert c.controller_state[BLUETOOTH_MUSIC] is True
+
+
 async def test_a_bluetooth_report_during_the_switch_write_wins(hass):
     c, ctrl = await runtime(hass, "blue")
     session = ctrl._session
     ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
+    ctrl._notification(session, session.notify, bytearray(music_record(3, 0)))
 
     async def write(*_args, **_kwargs):
         ctrl._notification(session, session.notify, bytearray(music_record(3, 0)))
 
     c.client.write_gatt_char.side_effect = write
-    await ctrl.music("music_bluetooth")
+    await ctrl.set_music_bluetooth(True)
     assert ctrl._selection.music_bluetooth is False
+    assert c.controller_state[BLUETOOTH_MUSIC] is False
 
 
 async def test_bluetooth_audio_state_survives_controller_replacement(hass, monkeypatch):
@@ -1253,8 +1333,11 @@ async def test_bluetooth_audio_state_survives_controller_replacement(hass, monke
     ctrl._notification(session, session.notify, bytearray.fromhex("6e90b02000"))
     ctrl.on_disconnect()
     c._controller = None
+    c.controller_state.clear()
     replacement = await create_controller(c, "dreamsense", "blue", c._client)
     assert isinstance(replacement, DreamSenseController)
+    # The switch shows the state kept between connections.
+    assert c.controller_state[BLUETOOTH_MUSIC] is True
     c._controller = replacement
     with patch.object(replacement, "_wait", AsyncMock()):
         await replacement.start_notify()
@@ -1273,4 +1356,5 @@ def test_music_buttons_do_not_require_a_live_connection():
     ctrl = DreamSenseController(MagicMock(), product="blue")
     ctrl._known.add("music")
     specs = {spec.key: spec for spec in ctrl.controller_button_specs}
-    assert all(not specs[key].requires_live_connection for key in MUSIC_PAGE)
+    keys = [key for key in MUSIC_PAGE if key != "music_bluetooth"]
+    assert all(not specs[key].requires_live_connection for key in keys)

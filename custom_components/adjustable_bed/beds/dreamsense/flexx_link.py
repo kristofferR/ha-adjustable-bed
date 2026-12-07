@@ -153,6 +153,8 @@ class FlexxLinkController(DreamSenseController):
     _receive_type = LinkReceive
     _routes = ROUTES
     _music_page = MUSIC_PAGE
+    # No QSRN report of Bluetooth audio is documented, so its key stays a button.
+    _reports_music_bluetooth = False
     _cleanup_after_attempt = True
     _pace_all_writes = False
     _held_release_button_key = "richmat_classic_release"

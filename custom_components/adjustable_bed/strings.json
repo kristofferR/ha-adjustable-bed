@@ -9313,6 +9313,9 @@
       "dreamsense_split": {
         "name": "Split control"
       },
+      "dreamsense_music_bluetooth": {
+        "name": "Bluetooth music"
+      },
       "superior_sleep_motion": {
         "name": "Under-bed motion activation"
       },
@@ -19806,6 +19809,9 @@
     },
     "dreamsense_alarm_record": {
       "message": "Refresh the bed alarm list and choose a current alarm number."
+    },
+    "dreamsense_music_bluetooth_unknown": {
+      "message": "The bed has not reported its Bluetooth music state yet."
     },
     "richmat_repeat_alarm_full": {
       "message": "All seven repeating alarm numbers are in use. Delete an alarm before adding another."
