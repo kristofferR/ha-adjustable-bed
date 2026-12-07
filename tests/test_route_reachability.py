@@ -1,0 +1,371 @@
+"""Every frame a model's command table says it has must reach the wire for that model.
+
+A command table keyed by model, product, selector or layout lists what the app
+sends for each one. A row only counts as implemented when a user can send it:
+this builds each model's controller the way setup does, operates every entity
+it creates (``tests/entity_sends.py``) and fails for each row whose frame never
+reaches the wire. A frame in a table with a vector test, but no entity or action
+that sends it, is the gap this catches.
+
+Rows the tables leave out (excluded, diagnostic or value-dependent) are left out
+by the tables' own data, never by a list here. A family whose committed table
+lists rows no app screen reaches, with that reachability recorded only outside
+the repository, stays out: Sleepy's Elite's frozen route table holds every app
+builder per selector, including builders no screen calls (#1526).
+
+    uv run --no-sync python -m tests.test_route_reachability   # print every gap
+"""
+
+from __future__ import annotations
+
+import asyncio
+import functools
+import json
+from collections.abc import Callable, Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.entity_sends import Operation, entity_sends, layouts, scenario, scenario_ids
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+Frames = bytes | tuple[bytes, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Case:
+    """One model's table rows and the setup that reaches that model."""
+
+    family: str
+    model: str
+    scenario: Any
+    # Row label -> the frame the table says this model sends for it, or the
+    # frames of each route the model's receiver may use (any one reaches it).
+    # A callable reads them from the controller setup built, for a family whose
+    # profile setup resolves from the receiver.
+    rows: Mapping[str, Frames] | Callable[[Any], Mapping[str, Frames]] = field(default_factory=dict)
+    # Reports the bed sends before each operation, where the controller needs one.
+    before: tuple[bytes, ...] = ()
+    # The controller calls the family's own actions make.
+    family_actions: Callable[[Any], Iterable[Operation]] | None = None
+    # A GATT layout in place of the scenario's stored one.
+    layout: dict[str, Any] | None = None
+
+    @property
+    def id(self) -> str:
+        return f"{self.family}:{self.model}"
+
+
+def bedtech_cases() -> Iterator[Case]:
+    """BedTech: every model's reachable UI routes, each command a frozen frame."""
+    from tests.bedtech_vectors import ROUTES, VECTORS
+
+    frames = {row["command"]: bytes.fromhex(row["hex"]) for row in VECTORS if row["hex"] != "NO_WRITE"}
+    for model in sorted({row["model"] for row in ROUTES}):
+        yield Case(
+            "bedtech",
+            model,
+            scenario(f"bedtech:{model.lower()}"),
+            {
+                f"{row['ui_action']}[{command!r}]": frames[command]
+                for row in ROUTES
+                if row["model"] == model and row["disposition"] == "REACHABLE"
+                for command in row["commands"]
+                if command in frames
+            },
+            family_actions=_bedtech_app_commands,
+        )
+
+
+def _bedtech_app_commands(controller: Any) -> Iterator[Operation]:
+    """``bedtech_app_command`` for every app action and sleeper, as its handler runs it."""
+    from custom_components.adjustable_bed.beds.bedtech.routing import APP_ACTION_CHOICES, app_side
+
+    if not controller.app_model:
+        return
+    for action in APP_ACTION_CHOICES:
+        if action == "stop":
+            continue  # The handler sends STOP through the coordinator, as Stop does.
+        for sleeper in range(1, 6):
+            side = app_side(controller.model, sleeper, action)
+
+            async def run(action: str = action, side: str = side) -> None:
+                with controller.side_scope(side):
+                    await controller.app_action(action)
+
+            yield f"action:bedtech_app_command={action}:{sleeper}", run
+
+
+def keeson_layout_app_cases() -> Iterator[Case]:
+    """Keeson layout apps: the accepted reports' actions for each app and layout.
+
+    A receipt's first frame is the action's own; the rest are its refresh and release.
+    """
+    from custom_components.adjustable_bed.const import CONF_PRODUCT_TYPE
+
+    receipts = json.loads((FIXTURES / "keeson_layout_app/action_receipts.json").read_text())
+    by_layout: dict[tuple[str, str], dict[str, bytes]] = {}
+    for receipt in receipts["receipts"]:
+        frames = receipt["attempted_frames_300ms_adapter"]
+        by_layout.setdefault((receipt["app"], receipt["layout"]), {})[receipt["key"]] = (
+            bytes.fromhex(frames[0])
+        )
+    for (app, layout), rows in sorted(by_layout.items()):
+        yield Case(
+            app,
+            layout,
+            scenario(app, id=f"{app}:{layout}", entry_data={CONF_PRODUCT_TYPE: layout}, layout_id=app),
+            rows,
+        )
+
+
+def flexispot_cases() -> Iterator[Case]:
+    """Flexispot: each model's motors, memories and light from its profile, as frozen literals.
+
+    The controller reads the bed's settings report before each write, so the
+    source-derived report the wire snapshot replays precedes every operation.
+    """
+    from custom_components.adjustable_bed.profiles.flexispot import PROFILES
+
+    vectors = {
+        row["id"]: bytes.fromhex(row["expected_bytes"])
+        for row in json.loads((FIXTURES / "flexispot_vectors.json").read_text())
+    }
+    report = bytes.fromhex("9b002701651e02061eff01072d8002239500009d")
+    for model, profile in PROFILES.items():
+        ids = [f"motor-{key}-{action}" for _, key in profile.motors for action in ("up", "down", "stop")]
+        ids += [f"{action}-{slot}" for _, slot in profile.memories for action in ("recall", "save")]
+        ids += ["light-1", "light-2"] if profile.light else []
+        yield Case(
+            "flexispot",
+            model,
+            scenario(
+                "flexispot", id=f"flexispot:{model}", entry_data={"product_type": model},
+                layout_id="flexispot",
+            ),
+            {name: vectors[name] for name in ids},
+            before=(report,),
+        )
+
+
+def alya_cases() -> Iterator[Case]:
+    """Alya: each layout's command table, which the reachability fixture checks against the report.
+
+    Massage settings need a reported running massage; the layout's own frozen
+    parser vector with a head or foot level reports it before each operation.
+    """
+    from custom_components.adjustable_bed.beds.alya.protocol import parse
+    from custom_components.adjustable_bed.profiles.alya import PROFILES
+
+    reports = [bytes(row["inputs"]["data"]) for row in json.loads((FIXTURES / "alya_parsers.json").read_text())]
+    for key, profile in PROFILES.items():
+        running = next(
+            (data for data in reports if any(parse(profile, data).get(z, 0) > 0 for z in ("head", "foot"))),
+            None,
+        )
+        yield Case(
+            "alya",
+            key,
+            scenario(f"alya:{key}"),
+            {name: command.encode(profile.protocol) for name, command in profile.commands.items()},
+            before=() if running is None else (running,),
+        )
+
+
+def axisdrive_cases() -> Iterator[Case]:
+    """AxisDrive: each remote layout's qualified catalog operands, raw or framed by route."""
+    from tests.richmat_axisdrive_vectors import CATALOG
+
+    for scenario_id in sorted(scenario_ids("richmat_classic_apps:axisdrive:")):
+        _, _, layout, route = scenario_id.split(":")
+        framed = not route.startswith("n")
+        rows: dict[str, bytes] = {}
+        for node, _status, raw_short, raw_long, framed_short, framed_long in CATALOG[layout]:
+            short, long = (framed_short, framed_long) if framed else (raw_short, raw_long)
+            if short is not None:
+                rows[f"node{node}"] = bytes.fromhex(short)
+            if long is not None:
+                rows[f"node{node}:long"] = bytes.fromhex(long)
+        yield Case("axisdrive", f"{layout}:{route}", scenario(scenario_id), rows)
+
+
+def _richmat_product_rows(
+    actions: tuple[tuple[str, int, int | None], ...],
+    indices: Iterable[int],
+    raw: bool | None = None,
+) -> dict[str, tuple[bytes, ...]]:
+    """A Richmat app product's actions: each tap and long-press save.
+
+    ``raw`` picks the route's encoding: the single-byte Nordic one or the framed
+    one. ``None`` accepts either, for a product whose stored route is not named.
+    """
+    from custom_components.adjustable_bed.codec import richmat as codec
+
+    encodings = (False, True) if raw is None else (raw,)
+    rows: dict[str, tuple[bytes, ...]] = {}
+    for index in indices:
+        name, short, long = actions[index]
+        action = f"deviceFunctionItem{name}"
+        for label, code in ((name, short), (f"{name}:save", long)):
+            if code is not None:
+                rows[label] = tuple(
+                    codec.function(code, action=action, single=single) for single in encodings
+                )
+    return rows
+
+
+def casper_hush_cases() -> Iterator[Case]:
+    """Casper Base and Hush Base: each product's motor, massage, preset and fan actions.
+
+    Clock (alarm wake) actions are left out. The base scenario's reply to the
+    framed light query is kept for every product.
+    """
+    from custom_components.adjustable_bed.beds.casper_base import catalog as casper
+    from custom_components.adjustable_bed.beds.hush_base import catalog as hush
+
+    for family, base, catalog in (
+        ("casper_base", "casper_base:caspermax", casper),
+        ("hush_base", "hush_base", hush),
+    ):
+        for product, row in catalog.PRODUCTS.items():
+            groups = (row[1], row[2], row[3], row[5])
+            yield Case(
+                family,
+                product,
+                scenario(base, id=f"{family}:{product}", protocol_variant=product,
+                         layout_id=scenario(base).layout_id or base),
+                _richmat_product_rows(catalog.ACTIONS, (i for g in groups for i in g)),
+            )
+
+
+def keeson_cases() -> Iterator[Case]:
+    """Keeson receivers: each variant's preset, memory and held-control words.
+
+    Presets the profile marks unlisted are left out, and so are JSON-carrier
+    routes, whose frames embed the device's own identifier.
+    """
+    from custom_components.adjustable_bed.codec import keeson as codec
+    from custom_components.adjustable_bed.profiles.keeson import PROFILES
+
+    for scenario_id in sorted(scenario_ids("keeson:")):
+        variant = scenario_id.removeprefix("keeson:")
+        if ":" in variant or variant not in PROFILES:
+            continue
+        if PROFILES[variant].carrier == "json":
+            continue
+        yield Case("keeson", variant, scenario(scenario_id), _keeson_rows)
+    # Purple's stored receiver resolves Premium Plus by its KSBT service; the
+    # same receiver without that service is the Premium, with its own words.
+    stored = layouts()["keeson:purple"]
+    premium = {
+        **stored,
+        "services": {
+            uuid: chars for uuid, chars in stored["services"].items()
+            if uuid != codec.TRANSPORTS["ksbt"].service_uuid
+        },
+    }
+    yield Case(
+        "keeson",
+        "purple_premium",
+        scenario("keeson:purple", id="keeson:purple_premium"),
+        functools.partial(_keeson_rows, expected="purple"),
+        layout=premium,
+    )
+
+
+def _keeson_rows(controller: Any, expected: str | None = None) -> dict[str, bytes]:
+    """The words of the profile the controller resolved from the receiver."""
+    from custom_components.adjustable_bed.profiles.keeson import encode
+
+    profile = controller.profile
+    assert expected in (None, profile.key), f"resolved {profile.key}, not {expected}"
+    saves = profile.memory_save.words if profile.memory_save is not None else {}
+    words = {
+        **{f"preset:{name}": word for name, word in profile.presets.items()
+           if name not in profile.unlisted_presets},
+        **{f"memory:{slot}": word for slot, word in profile.memory.items()
+           if slot <= profile.memory_slots},
+        **{f"save:{slot}": word for slot, word in saves.items() if slot <= profile.memory_slots},
+        **{f"control:{name}": word for name, (word, _held) in profile.held_controls.items()},
+    }
+    return {label: encode(profile, word) for label, word in words.items()}
+
+
+def mlily_remote_cases() -> Iterator[Case]:
+    """MLILY Remote: each product's manual, massage and preset actions, on every transport.
+
+    Alarm wake choices are left out.
+    """
+    from custom_components.adjustable_bed.profiles.mlily_remote import ACTIONS, PROFILES
+
+    for scenario_id in sorted(scenario_ids("mlily_remote:")):
+        _, product, transport = scenario_id.split(":")
+        row = PROFILES[product].row
+        yield Case(
+            "mlily_remote",
+            f"{product}:{transport}",
+            scenario(scenario_id),
+            _richmat_product_rows(ACTIONS, (*row[1], *row[2], *row[3]), raw=transport == "n1"),
+        )
+
+
+FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    bedtech_cases,
+    keeson_layout_app_cases,
+    flexispot_cases,
+    alya_cases,
+    axisdrive_cases,
+    mlily_remote_cases,
+    casper_hush_cases,
+    keeson_cases,
+)
+
+
+def cases() -> list[Case]:
+    return [case for family in FAMILIES for case in family()]
+
+
+async def unreached(case: Case) -> tuple[list[str], list[str]]:
+    """The case's rows whose frame no entity, action or connection step writes.
+
+    Also returns the operations that failed, which may explain a missing row.
+    """
+    drive = await entity_sends(
+        case.scenario, case.layout, before=case.before,
+        family_actions=case.family_actions,
+    )
+    sent = {send.payload for send in drive.sends}
+    rows = case.rows(drive.controller) if callable(case.rows) else case.rows
+    missing = sorted(
+        label
+        for label, frames in rows.items()
+        if sent.isdisjoint(frames if isinstance(frames, tuple) else (frames,))
+    )
+    return missing, drive.failures
+
+
+@pytest.mark.parametrize("case", cases(), ids=lambda case: case.id)
+def test_every_table_row_reaches_the_wire(case: Case) -> None:
+    missing, failures = asyncio.run(unreached(case))
+    assert not missing, (
+        f"{case.id}: no entity or action sends these rows the table gives this model: "
+        f"{', '.join(missing)}. Operations that failed: {', '.join(failures) or 'none'}"
+    )
+
+
+def main() -> None:
+    async def run() -> None:
+        for case in cases():
+            missing, _failures = await unreached(case)
+            if missing:
+                print(f"{case.id}\t{len(missing)}\t{' '.join(missing)}")
+
+    asyncio.run(run())
+
+
+if __name__ == "__main__":
+    main()
