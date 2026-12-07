@@ -1,6 +1,6 @@
 # Richmat
 
-**Status:** Partly tested (the Richmat remotes and legacy BedTech controls are tested; the app profiles need testing). Each profile states its own status.
+**Status:** Partly tested (the Richmat remotes and legacy BedTech controls are tested; each profile states its own status)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), getrav, [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt) and [Josh Pearce](https://github.com/joshpearce) (L&P MlRM)
 
@@ -612,7 +612,7 @@ every product's catalog codes are frozen.
 
 **App:** Thomas Cole Sleep 1.0.1 (2), `com.richmat.thomas`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1646,7 +1646,7 @@ its 120 ms delay); the other frames are the pre-v5 controller's.
 
 **App:** Bedtech Bed Control 2.2.11 (24), `com.richmat.bedtech3`
 
-**Status:** Hardware unverified.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1754,9 +1754,9 @@ mode remain unverified.
 
 **App:** Easy Rest 1.1.1 (3), `com.richmat.easyrest`
 
-**Status:** Hardware unverified. This app covers A8RM, A0RM, A1RM and 545
-other remote layouts. The Okin Easy Rest ER-800 A30 uses a different
-protocol.
+**Status:** Not yet tested
+
+This app covers A8RM, A0RM, A1RM and 545 other remote layouts. The Okin Easy Rest ER-800 A30 uses a different protocol.
 
 #### Setup
 
@@ -1965,8 +1965,8 @@ Foot movement remains shared. Every FH command replaces the single physical
 refresh timer, and STOP from either head ends activity on both banks. These
 are model gates, not inferred hardware features.
 
-The legacy route still offers its old Lounge, light off and pillow controls.
-Their codes were previously exposed in response to hardware reports. Explicit
+The legacy route still offers its old Lounge, light off and pillow controls,
+whose codes come from hardware reports. Explicit
 7.1.3 models do not expose those unused catalog actions. In particular `)`/`*`
 mean **both heads** in this app, and BT6500 pillow uses `?`/`@`, lumbar `A`/`B`.
 The old integration labels stay confined to Legacy. Unused head/foot massage-down,
@@ -3246,8 +3246,8 @@ lock, music, mode and component checks.
 - Common frames keep the app's delimiter and notification-boundary behavior,
   including loss of partial common frames and splitting at an embedded `6e`;
   they have no generic checksum rule.
-- Malformed lengths and short fields are rejected safely. The accepted audit
-  corrections show that `6e2007060302a0`, `6e2007060303a1`, `6e200806050200a3`
+- Malformed lengths and short fields are rejected safely. The frames
+  `6e2007060302a0`, `6e2007060303a1`, `6e200806050200a3`
   and `6e200806050300a4` cannot emit parsed anti-snore state; HA drops them
   rather than reproducing Dart range errors.
 - The receive buffer has a 65535-byte safety bound; that is not a bed
@@ -3338,9 +3338,7 @@ Native buttons carry each node's app label. `GVRM`'s buttons send only a
 legacy operand, so they carry the app's name for it (**Motor 2 up**, **M1**,
 **Save M1**, **Flat**, **Lounge**, **Massage pulse** and so on). A key whose
 operand the connection or the head/foot choice leaves out is unavailable, and
-its saves ask for confirmation. Earlier releases created these buttons, and
-U3RM's arrows, disabled as **Button N**; the next start enables them unless you
-disabled them yourself. A node's tag, selector,
+its saves ask for confirmation. A node's tag, selector,
 visibility, current mode and short or long gesture decide what it sends. Local
 mode, head/foot, memory-arm and Hold/Release selectors appear where the layout
 has them.
@@ -5244,7 +5242,7 @@ MTU remain for owners to validate.
 
 **App:** MLILY 1.0.3 (4), `com.richmat.mily`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -5605,8 +5603,9 @@ cover both formats and the faceplate bindings.
 
 **App:** MLILY 3.1.1 (31100), `com.richmat.mlily0`
 
-**Status:** Not yet tested. Bed controls and selected readbacks are supported;
-additional library commands and notification formats remain unsupported.
+**Status:** Not yet tested
+
+Bed controls and selected readbacks are supported; additional library commands and notification formats remain unsupported.
 
 #### Setup
 
@@ -7291,7 +7290,7 @@ physical effects, over-air delivery, alarm accuracy or persistence.
 **App:** [Garvee](https://play.google.com/store/apps/details?id=com.richmat.garvee)
 1.0.2 (10200), `com.richmat.garvee`
 
-**Status:** Not yet tested on a physical receiver.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -12914,7 +12913,7 @@ Based on Okimiki 1.0.1 (`com.richmat.okimiki`).
 
 **App:** [Posh+ Lavish](https://play.google.com/store/apps/details?id=com.richmat.posh_lavish) 2.8.4, `com.richmat.posh_lavish`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -14177,7 +14176,7 @@ Based on MLILY Supreme 1.3.1 (5).
 
 **App:** [ZERO G](https://play.google.com/store/apps/details?id=com.remfit.kk) 1.1, `com.remfit.kk`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -16653,7 +16652,7 @@ Based on SleepEvolution 3.5.5 (13) and W.Silver Products 3.3.7 (9).
 
 **App:** [SleepFunction Bed Control](https://play.google.com/store/apps/details?id=com.richmat.sleepfunction) 1.3.0, `com.richmat.sleepfunction`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -18235,7 +18234,7 @@ Based on Bed Tech 2.8.3 (`com.richmat.bed_tech`). Hardware is not yet tested.
 
 **App:** Jerome's Adjustable Base 1.0.3, `com.richmat.jeromesadjustablebase`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -18866,7 +18865,7 @@ tested.
 
 **App:** [Saatva](https://play.google.com/store/apps/details?id=com.saatva) 1.1.0, `com.saatva`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -18972,7 +18971,7 @@ Physical behavior and firmware compatibility need real-user testing.
 
 **App:** [Super Colchones](https://play.google.com/store/apps/details?id=com.richmat.supercolchones) 1.0.2, `com.richmat.supercolchones`
 
-**Status:** Not yet tested (app-derived support)
+**Status:** Not yet tested
 
 #### Setup
 
@@ -19103,7 +19102,7 @@ exposed here. Microphone/audio detection is outside this integration.
 
 **App:** ENSO Sleep Control (Enso 2) 1.0.7 (8), `com.richmat.enso2`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -19463,7 +19462,7 @@ and release independently.
 
 **App:** [Dream Sense Bed](https://play.google.com/store/apps/details?id=com.richmat.dreamsense) 1.0.4, `com.richmat.dreamsense`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -19733,7 +19732,7 @@ Google Play on November 18, 2026. Not yet tested on hardware.
 
 **App:** Likimio 1.0.2, `com.richmat.likomio`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -20412,7 +20411,7 @@ Based on ROOMI bed 1.0.3 as delivered by Google Play on November 18, 2026.
 
 **App:** [Atlas Lift](https://play.google.com/store/apps/details?id=com.richmat.atlaslift) 1.0.2, `com.richmat.atlaslift`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -20492,7 +20491,7 @@ service assignment and physical response await validation.
 
 **App:** [Ronco Motion](https://play.google.com/store/apps/details?id=com.richmat.ronco_motion) 1.2, `com.richmat.ronco_motion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -20609,7 +20608,9 @@ verified on hardware.
 
 **App:** Aeroflex 1.1.0 (14), `com.aeroflex.aeroflex`
 
-**Status:** Not yet tested on physical hardware. The six motion frames were verified against the Android app.
+**Status:** Not yet tested
+
+The six motion frames match the Android app.
 
 #### Setup
 
@@ -21071,7 +21072,7 @@ Based on Base Remote 1.0.1 (`com.richmat.baseremote`).
 
 **App:** [Maxprime](https://play.google.com/store/apps/details?id=com.richmat.maxprime) 1.0.7, `com.richmat.maxprime`
 
-**Status:** Not yet tested on a physical bed.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -21201,7 +21202,7 @@ Based on Maxprime 1.0.7 (11), `com.richmat.maxprime`.
 
 **App:** [Dreamlab Control](https://play.google.com/store/apps/details?id=com.richmat.dreamlab2) 5.1.8 (14), `com.richmat.dreamlab2`
 
-**Status:** Not yet tested on physical hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -21803,7 +21804,7 @@ The tested Android artifact is the standalone APKPure selection from July 14,
 
 **App:** [S&S Base](https://play.google.com/store/apps/details?id=com.richmat.silksnow) 1.0.3, `com.richmat.silksnow`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -22054,7 +22055,7 @@ Based on S&S Base 1.0.3. Hardware behavior remains unverified.
 
 **App:** [Home Zone Adjustable](https://play.google.com/store/apps/details?id=com.richmat.remedy) 1.0.3, `com.richmat.remedy`
 
-**Status:** Not yet tested with hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -22351,7 +22352,7 @@ Based on Home Zone Adjustable 1.0.3 (4), `com.richmat.remedy`.
 
 **App:** [Innova Control](https://play.google.com/store/apps/details?id=com.richmat.innova2) 1.1.0 (10), `com.richmat.innova2`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Features
 
@@ -22692,7 +22693,7 @@ Based on Innova Control 1.1.0 (10), `com.richmat.innova2`.
 
 **App:** [Purely Sleep](https://play.google.com/store/apps/details?id=com.richmat.purely_sleep) 2.0.1, `com.richmat.purely_sleep`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23103,7 +23104,7 @@ Based on Purely Sleep 2.0.1 (20103).
 
 **App:** [MotionFlex](https://play.google.com/store/apps/details?id=com.richmat.motionflex) 1.0.2 (10200), `com.richmat.motionflex`
 
-**Status:** Not yet tested.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23389,7 +23390,7 @@ completed two-frame write. A partial write leaves alarm state unknown.
 
 **App:** [AW MOTION](https://play.google.com/store/apps/details?id=com.richmat.awmotion) 1.0.1, `com.richmat.awmotion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23557,7 +23558,7 @@ validation after release.
 
 **App:** Aminach Control 1.0.1 (`com.richmat.aminachcontrol`)
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23621,7 +23622,7 @@ cannot move to its replacement connection.
 
 **App:** [My Side](https://play.google.com/store/apps/details?id=com.richmat.myside) 1.0.6, `com.richmat.myside`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23764,7 +23765,9 @@ delivery through disconnection, still needs testing.
 
 **App:** [Comfort Bed](https://play.google.com/store/apps/details?id=com.richmat.comfortbed) 1.0.2, `com.richmat.comfortbed`
 
-**Status:** Not yet tested on hardware. Covers the current ComfortCareBed product only.
+**Status:** Not yet tested
+
+Covers the current ComfortCareBed product only.
 
 #### Setup
 
@@ -24169,7 +24172,7 @@ are outside this integration's scope. Hardware behavior remains untested.
 
 **App:** [Thrive Sleep](https://play.google.com/store/apps/details?id=com.richmat.thrivesleep) 1.1.2, `com.richmat.thrivesleep`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -24390,7 +24393,7 @@ Other stored product choices and separate sleep receivers are not offered.
 
 **App:** TOP CARE 1.0.0, `com.richmat.topcare`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -24490,7 +24493,7 @@ those reports. Physical behavior has not been verified.
 
 **App:** [Flexx Motion](https://play.google.com/store/apps/details?id=com.richmat.flexx_motion) 2.0.1, `com.richmat.flexx_motion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -24782,7 +24785,7 @@ still need verification.
 
 **App:** [FLEXX LINK](https://play.google.com/store/apps/details?id=com.richmat.flexxlink) 1.0.0, `com.richmat.flexxlink`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -24952,7 +24955,7 @@ and the captured literals under `tests/fixtures/flexx_link/`.
 
 ## Smart Base
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 ### Known Models
 
@@ -25084,7 +25087,7 @@ D1RM and D9RM timers use their own sliders and commands.
 
 ## AI Bed HJ001 and QRRM
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 ### Setup
 
@@ -25154,7 +25157,7 @@ AI Bed 5.7.9 (128), `com.bedding.flutter_ai_bed`; hardware UNVERIFIED.
 
 **App:** SVEN & SON 2.0.1, `com.richmat.svenson`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -25780,9 +25783,9 @@ Fixed massage durations use the shared Massage timer select. ZWRM offers
 minutes. Other layouts retain their own durations. No Off option is added
 unless that layout has a separate supported timer-off command.
 
-When upgrading from the separate duration buttons, one existing button's name
-and user settings carry over to the select. The remaining duration buttons are
-removed; Repairs identifies automations that still use them. Replace
+An older entry's separate duration buttons became this select: one button's
+name and user settings carried over, and Repairs names the automations that
+still press the others. Replace
 `button.press` with `select.select_option` on Massage timer, using an option
 such as `15 min` or `120 min`. Independent massage-mode and on/off actions remain.
 
@@ -26451,8 +26454,7 @@ Based on TSS Remote 1.0.4 (5). Hardware operation remains unverified.
 
 ### Aeroflex Bed
 
-**Status:** Tested with a simulated Bluetooth receiver in Home Assistant.
-Physical bed compatibility and movement remain unverified.
+**Status:** Not yet tested (checked only against a simulated receiver)
 
 #### Setup
 
@@ -26733,7 +26735,7 @@ the signed app's layout and GATT tables.
 
 **App:** AxisDrive Bed Control 3.3.6 (8), `com.hettich.hettich`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -26822,7 +26824,7 @@ Based on AxisDrive Bed Control 3.3.6.
 
 **App:** [Nordic-Ergo](https://play.google.com/store/apps/details?id=com.richmat.nordicergo) 1.0.0, `com.richmat.nordicergo`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
