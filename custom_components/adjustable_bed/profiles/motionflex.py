@@ -45,7 +45,7 @@ LUMBAR: Final[dict[Button, int]] = {"lumbar_up": 0x3F, "lumbar_down": 0x40}
 PILLOW: Final[dict[Button, int]] = {"pillow_up": 0x41, "pillow_down": 0x42}
 # The music page a music-flagged product shows once the bed reports music
 # support: its playback row and menu, one frame each. The Zen/USB switch
-# (MUSIC_SOURCE) is a switch of its own.
+# (MUSIC_SOURCE) is the speaker's source.
 MUSIC_PAGE: Final = {
     key: (MUSIC_KEYS[code], code)
     for key, code in (

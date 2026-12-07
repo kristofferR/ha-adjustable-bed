@@ -23137,18 +23137,20 @@ Massage includes head and foot intensity steps, mode steps, all-off and a
 10, 20 or 30 minute timer. Series 3's RGB control appears after the connected bed
 reports its light capability.
 
-Series 3's music page appears after the connected bed reports music support:
-**Previous track**, **Play or pause music**, **Next track**, **Music volume
-up**, **Music volume down**, **Music vibration mode** and **Toggle Bluetooth
-music** each send one frame. The **USB music** switch is the page's Zen/USB
-switch: it first turns Bluetooth music on when the page shows it off, sends the
-source change (`C4`) 0.9 s later and ignores taps for 2 s, as the app does; it
-sends nothing when the requested source is already shown, including when the bed
-reports it while the switch waits. It needs the bed's reported source first and
-does not interrupt a running movement. **Bluetooth music**
-shows the bed's report. The Bluetooth toggle and the USB switch show their new
-state once sent, as the app does, and a later bed report wins. Music buttons are
-off by default and do not stop a running movement. RGB accepts integer byte channels and its timer
+Series 3's music page appears after the connected bed reports music support.
+The **Speaker** media player is on while the bed reports Bluetooth music on.
+Turning it on or off sends the Bluetooth key (`D8`), which toggles, only when
+the request differs from the reported state. Next and previous track send `D3`
+and `D2`, and volume up and down send `D4` and `D5`. Its source is **Bluetooth**
+or **USB**, the page's Zen/USB switch: choosing one first turns Bluetooth music
+on when the page shows it off, sends the source change (`C4`) 0.9 s later and
+ignores taps for 2 s, as the app does. Power and source need the bed's reported
+state first and send nothing when the requested state is already shown,
+including when the bed reports it while the request waits. They show their new
+state once sent, as the app does, and a later bed report wins. **Play or pause
+music** (`D7`) stays a button, since the bed reports no playback, and **Music
+massage mode** (`D6`) sends one frame. The speaker and music buttons are off by
+default and do not stop a running movement. RGB accepts integer byte channels and its timer
 offers one-minute steps up to 15 minutes or Always On. Turning the light on
 sends the selected color, or the shared Richmat RGB default when no color has
 been chosen. Turning it off sends the dedicated close command. Home Assistant
@@ -23337,8 +23339,8 @@ Protocol diagnostics retain the current connection's capabilities, alarm
 acknowledgments, reported box mode and direct-bed feedback such as massage,
 light, numbered motors and receiver checks. MotionFlex reports the Series box
 mode as standard or head split. The Series movement commands always address
-the same side. Numbered motor observations remain in diagnostics. Series 3's
-music sensors follow the music status reply (`6E 90 Bx`: USB in bit 0 of byte 2,
+the same side. Numbered motor observations remain in diagnostics. The Series 3
+speaker's power and source follow the music status reply (`6E 90 Bx`: USB in bit 0 of byte 2,
 Bluetooth in bit 5 of byte 3) and the category 9 Bluetooth record.
 Malformed extra frames are rejected. Common-frame fragmentation retains the
 app's limited delimiter-based behavior. Raw notifications remain available in

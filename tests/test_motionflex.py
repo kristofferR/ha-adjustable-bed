@@ -16,11 +16,12 @@ from custom_components.adjustable_bed.app_profiles import per_side_profile
 from custom_components.adjustable_bed.beds.motionflex.controller import (
     ALARM,
     MUSIC_BLUETOOTH,
-    MUSIC_USB,
+    MUSIC_SOURCE_SHOWN,
     MotionFlexController,
     select_link,
 )
 from custom_components.adjustable_bed.beds.motionflex.receive import Stream, parse
+from custom_components.adjustable_bed.card import CARD_AUDIO
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles.motionflex import (
@@ -273,14 +274,18 @@ async def test_series_3_music_page_opens_on_the_music_reply(route):
     assert error.value.translation_key == "motionflex_music_not_reported"
     notify(c, "6e16010186")
     specs = {s.key: s for s in controller.controller_button_specs}
-    for name, (_label, code) in MUSIC_PAGE.items():
-        if name == "bluetooth":
-            continue
+    # The speaker covers the rest; play/pause only toggles and the bed reports
+    # no playback, and the vibration mode belongs with massage.
+    buttons = ("pause_play", "shake_mode")
+    assert {k for k in specs if k.startswith("motionflex_music_")} == {
+        "motionflex_music_" + n for n in buttons
+    }
+    for name in buttons:
         c.client.write_gatt_char.reset_mock()
         await specs["motionflex_music_" + name].press_fn(controller)
-        assert frames(c) == [codec.function(code, single=route == "n1").hex()]
-    assert all(not specs["motionflex_music_" + n].cancel_movement for n in MUSIC_PAGE)
-    assert ("button", "motionflex_music_next_song") in controller.retained_entity_keys
+        assert frames(c) == [codec.function(MUSIC_PAGE[name][1], single=route == "n1").hex()]
+    assert all(not specs["motionflex_music_" + n].cancel_movement for n in buttons)
+    assert controller.retained_entity_keys >= {("button", "motionflex_music_" + n) for n in buttons}
 
 
 @pytest.mark.parametrize("model", ("series_1", "series_2", "sn300", "hc800"))
@@ -289,66 +294,71 @@ async def test_only_series_3_has_the_music_page(model):
     notify(c, "6e16010186")
     assert not any(s.key.startswith("motionflex_music_") for s in controller.controller_button_specs)
     assert not controller.controller_state_binary_sensor_specs
+    assert not controller.controller_media_player_specs
 
 
 @pytest.mark.parametrize(
-    ("packet", "bluetooth", "usb"),
-    [("6e90b120cf", True, True), ("6e90b000ae", False, False), ("6e90b020ce", True, False)],
+    ("packet", "bluetooth", "source"),
+    [("6e90b120cf", True, "USB"), ("6e90b000ae", False, "Bluetooth"), ("6e90b020ce", True, "Bluetooth")],
 )
-async def test_series_3_shows_the_reported_music_state(packet, bluetooth, usb):
+async def test_series_3_shows_the_reported_music_state(packet, bluetooth, source):
     controller, c = await ready("series_3")
     notify(c, packet)
     assert published(c, MUSIC_BLUETOOTH) is bluetooth
-    assert published(c, MUSIC_USB) is usb
+    assert published(c, MUSIC_SOURCE_SHOWN) == source
     notify(c, "6e20090904020001a7")  # The app has no category 9 USB record.
-    assert published(c, MUSIC_USB) is usb
+    assert published(c, MUSIC_SOURCE_SHOWN) == source
     notify(c, "6e20090903020001a6" if not bluetooth else "6e20090903020000a5")
     assert published(c, MUSIC_BLUETOOTH) is (not bluetooth)
     controller.on_disconnect()
     assert published(c, MUSIC_BLUETOOTH) is None
+    assert published(c, MUSIC_SOURCE_SHOWN) is None
 
 
-async def test_usb_music_switch_turns_bluetooth_music_on_first():
+def speaker(controller):
+    (spec,) = controller.controller_media_player_specs
+    return spec
+
+
+async def test_usb_source_turns_bluetooth_music_on_first():
     controller, c = await ready("series_3")
     notify(c, "6e16010186")
     notify(c, "6e90b000ae")  # Bluetooth and USB music off.
-    switch = next(s for s in controller.controller_switch_specs if s.key == "motionflex_music_usb")
-    assert switch.available_fn is not None and switch.available_fn(controller)
-    assert not switch.cancel_running  # A source change leaves a running movement alone.
-    assert not switch.entity_registry_enabled_default
+    spec = speaker(controller)
+    assert spec.available_fn is not None and spec.available_fn(controller)
+    assert spec.select_source_fn is not None
+    assert not spec.entity_registry_enabled_default
     start = asyncio.get_running_loop().time()
-    await switch.set_fn(controller, True)
+    await spec.select_source_fn(controller, "USB")
     assert frames(c) == ["6e0100d847", "6e0100c433"]
     assert asyncio.get_running_loop().time() - start >= 0.9
     assert published(c, MUSIC_BLUETOOTH) is True
-    assert published(c, MUSIC_USB) is True  # The requested source, as the app shows it.
+    assert published(c, MUSIC_SOURCE_SHOWN) == "USB"  # The requested source, as the app shows it.
     c.client.write_gatt_char.reset_mock()
-    await switch.set_fn(controller, False)  # Within 2 s: ignored.
-    await switch.set_fn(controller, True)  # Already on: nothing to change.
+    await spec.select_source_fn(controller, "Bluetooth")  # Within 2 s: ignored.
+    await spec.select_source_fn(controller, "USB")  # Already USB: nothing to change.
     assert frames(c) == []
     await asyncio.sleep(2)
-    await switch.set_fn(controller, False)  # Bluetooth is on now: source only.
+    await spec.select_source_fn(controller, "Bluetooth")  # Bluetooth is on now: source only.
     assert frames(c) == ["6e0100c433"]
-    assert published(c, MUSIC_USB) is False
+    assert published(c, MUSIC_SOURCE_SHOWN) == "Bluetooth"
 
 
-async def test_usb_switch_skips_the_bluetooth_toggle_once_the_bed_reports_it_on():
+async def test_usb_source_skips_the_bluetooth_toggle_once_the_bed_reports_it_on():
     controller, c = await ready("series_3")
     notify(c, "6e16010186")
     notify(c, "6e90b000ae")
     async with controller._ble_lock:
         task = asyncio.create_task(controller.set_music_usb(True))
         await asyncio.sleep(0)
-        notify(c, "6e90b020ce")  # Bluetooth on, reported while the switch waits.
+        notify(c, "6e90b020ce")  # Bluetooth on, reported while the source change waits.
     await task
     assert frames(c) == ["6e0100c433"]
 
 
-async def test_usb_switch_needs_the_reported_source():
+async def test_usb_source_needs_the_reported_source():
     controller, c = await ready("series_3")
     notify(c, "6e16010186")
-    switch = next(s for s in controller.controller_switch_specs if s.key == "motionflex_music_usb")
-    assert switch.available_fn is not None and not switch.available_fn(controller)
     with pytest.raises(ServiceValidationError) as error:
         await controller.set_music_usb(True)
     assert error.value.translation_key == "motionflex_music_source_unknown"
@@ -398,7 +408,7 @@ async def test_a_bluetooth_report_does_not_hold_back_the_usb_state():
     c.client.write_gatt_char.side_effect = bluetooth_report_while_writing
     await controller.set_music_usb(True)
     assert frames(c) == ["6e0100c433"]
-    assert published(c, MUSIC_USB) is True
+    assert published(c, MUSIC_SOURCE_SHOWN) == "USB"
 
 
 @pytest.mark.parametrize(("stage", "skipped", "sent"), [
@@ -406,7 +416,7 @@ async def test_a_bluetooth_report_does_not_hold_back_the_usb_state():
     ("before_source", 1, ["6e0100d847"]),
     ("during_source", 0, ["6e0100d847", "6e0100c433"]),
 ])
-async def test_usb_switch_counts_each_held_back_frame(monkeypatch, stage, skipped, sent):
+async def test_usb_source_counts_each_held_back_frame(monkeypatch, stage, skipped, sent):
     from custom_components.adjustable_bed.beds.motionflex import controller as module
 
     controller, c = await ready("series_3")
@@ -437,17 +447,63 @@ async def test_usb_switch_counts_each_held_back_frame(monkeypatch, stage, skippe
     assert len(count) == skipped
 
 
-async def test_the_bluetooth_toggle_flips_the_shown_state_unless_the_bed_reports():
+@pytest.mark.parametrize("route", ("w1", "n1"))
+async def test_speaker_power_sends_the_bluetooth_toggle_only_to_change_it(route):
+    controller, c = await ready("series_3", route=route)
+    spec = speaker(controller)
+    assert spec.power_key is MUSIC_BLUETOOTH and spec.card is CARD_AUDIO
+    assert spec.set_power_fn is not None and spec.available_fn is not None
+    # Available once the bed answers the music query.
+    assert not spec.available_fn(controller)
+    notify(c, "6e16010186")
+    assert spec.available_fn(controller)
+    # D8 toggles, so nothing is sent before the bed reports the state.
+    with pytest.raises(ServiceValidationError) as error:
+        await spec.set_power_fn(controller, True)
+    assert error.value.translation_key == "motionflex_music_bluetooth_unknown"
+    notify(c, "6e20090903020000a5")  # Off, in the category 9 record.
+    await spec.set_power_fn(controller, False)
+    assert frames(c) == []
+    toggle = codec.function(0xD8, single=route == "n1").hex()
+    await spec.set_power_fn(controller, True)
+    assert frames(c) == [toggle]
+    assert published(c, MUSIC_BLUETOOTH) is True
+    c.client.write_gatt_char.reset_mock()
+    await spec.set_power_fn(controller, False)
+    assert frames(c) == [toggle]
+    assert published(c, MUSIC_BLUETOOTH) is False
+    controller.on_disconnect()
+    assert not spec.available_fn(controller)
+
+
+@pytest.mark.parametrize(
+    ("report", "sent"),
+    [("6e90b020ce", []), ("6e90b000ae", ["6e0100d847"])],
+    ids=("now-on", "still-off"),
+)
+async def test_a_report_while_the_bluetooth_toggle_waits_decides_the_toggle(report, sent):
     controller, c = await ready("series_3")
     notify(c, "6e16010186")
-    await controller.music("bluetooth")
+    notify(c, "6e90b000ae")
+    async with controller._ble_lock:
+        task = asyncio.create_task(controller.set_music_bluetooth(True))
+        await asyncio.sleep(0)
+        notify(c, report)
+    await task
+    assert frames(c) == sent
     assert published(c, MUSIC_BLUETOOTH) is True
 
+
+async def test_a_bed_report_during_the_bluetooth_toggle_wins():
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    notify(c, "6e90b000ae")
+
     async def report_off(*args, **kwargs):
-        notify(c, "6e90b000ae")
+        notify(c, "6e90b000ae")  # Still off, after the toggle was submitted.
 
     c.client.write_gatt_char.side_effect = report_off
-    await controller.music("bluetooth")
+    await controller.set_music_bluetooth(True)
     assert published(c, MUSIC_BLUETOOTH) is False
 
 
@@ -989,9 +1045,13 @@ async def native_session(hass, mock_coordinator_connected, mock_bleak_client, re
 
 
 @pytest.mark.parametrize("native_session", ("series_3",), indirect=True)
-async def test_native_music_button_and_sensor_follow_the_bed(hass, native_session):
+async def test_native_speaker_follows_the_bed(hass, native_session):
+    from homeassistant.components.media_player import MediaPlayerState
+
     from custom_components.adjustable_bed.binary_sensor import _binary_sensor_entities_for
     from custom_components.adjustable_bed.button import _button_entities_for
+    from custom_components.adjustable_bed.media_player import _media_player_entities_for
+    from custom_components.adjustable_bed.switch import _switch_entities_for
 
     coordinator, client = native_session
     callback = client.start_notify.call_args.args[1]
@@ -999,20 +1059,48 @@ async def test_native_music_button_and_sensor_follow_the_bed(hass, native_sessio
     def reply(data):
         callback(client.start_notify.call_args.args[0], bytearray.fromhex(data))
 
+    def written():
+        sent = [call.args[1].hex() for call in client.write_gatt_char.await_args_list]
+        client.write_gatt_char.reset_mock()
+        return sent
+
+    (player,) = _media_player_entities_for(hass, coordinator)
+    assert not player.available  # Until the bed answers the music query.
     reply("6e16010186")
-    reply("6e90b120cf")
-    button = next(
-        e for e in _button_entities_for(hass, coordinator)
-        if e.unique_id.endswith("motionflex_music_pause_play")
-    )
-    sensor = next(
-        e for e in _binary_sensor_entities_for(hass, coordinator)
-        if e.unique_id.endswith("motionflex_music_bluetooth")
-    )
-    assert sensor.is_on is True
-    client.write_gatt_char.reset_mock()
-    await button.async_press()
-    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == ["6e0100d746"]
+    assert player.available and player.state is None and player.source is None
+    reply("6e90b120cf")  # Bluetooth music on, USB source.
+    assert (player.state, player.source) == (MediaPlayerState.ON, "USB")
+    assert player.source_list == ["Bluetooth", "USB"]
+    # The speaker replaces the music page's switches and keys it covers.
+    music = [
+        e.unique_id
+        for e in (
+            *_button_entities_for(hass, coordinator),
+            *_switch_entities_for(hass, coordinator),
+            *_binary_sensor_entities_for(hass, coordinator),
+        )
+        if "motionflex_music_" in e.unique_id
+    ]
+    assert sorted(u.rsplit("motionflex_music_", 1)[1] for u in music) == [
+        "pause_play", "shake_mode"
+    ]
+    written()
+    await player.async_media_next_track()
+    await player.async_media_previous_track()
+    await player.async_volume_up()
+    await player.async_volume_down()
+    assert written() == ["6e0100d342", "6e0100d241", "6e0100d443", "6e0100d544"]
+    await player.async_turn_on()  # Already on.
+    assert written() == []
+    await player.async_turn_off()
+    assert written() == ["6e0100d847"]
+    assert player.state is MediaPlayerState.OFF
+    # Bluetooth music on first, then the source change.
+    await player.async_select_source("Bluetooth")
+    assert written() == ["6e0100d847", "6e0100c433"]
+    assert (player.state, player.source) == (MediaPlayerState.ON, "Bluetooth")
+    reply("6e90b120cf")  # A later bed report wins.
+    assert player.source == "USB"
 
 
 @pytest.mark.parametrize("confirmation", ({}, {"confirmed": False}), ids=("missing", "false"))
