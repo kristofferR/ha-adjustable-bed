@@ -58,46 +58,12 @@ fit that bed's setup:
 Opening **Reconfigure** or the guided change does not answer the repair. It
 stays open until you save a change or choose to keep the current setup.
 
-Upgrading to v5 shows it for these setups, even if you kept the current setup
-in 4.x:
-
-- Solace on Automatic (the HomeKobo, Sealy MotionFlex and Sweet Night route):
-  Woosa Sleep and Sophie, which share these beds' names, so only the app tells
-  them apart.
-- Keeson on Automatic, Base or Sino: ComfortFurniture, Ultramatic and
-  BetterLiving / BetterLiving2.
-- Richmat: Lunio Smart+, SleepEvolution, W.Silver Products (older),
-  MLILY Control, MLILY Remote, Okimiki and Majestic Home, whose names 4.x set
-  up as a Richmat bed.
-
 The repair reads **"... matches the ... profile"** instead when the bed's
 advertisement now identifies another bed type than the one it was set up
 with. So far this applies to Keeson beds whose name contains, but does not
 start with, `base-i5`; they are Cool Base beds.
 
-Beds set up before 4.1.0 that have not answered it yet are offered these apps:
-
-| Bed type | Apps offered |
-|------------------------------|--------------|
-| Keeson (Auto or Base variant) | Adjustable Lite (Auto only), Simon Li, Heal Every Night, OKIN-Seating, Avanti Bases, INNOVA, AMERICANSTAR, MaxCoil Una, Dynasty Bases, Bedsense Bases, Restonic BT A/B, SIMMONS, BetterLiving / BetterLiving2 |
-| Keeson (KSBT variant) | Adjustable Lite |
-| Keeson (Sino variant) | Simon Li, Heal Every Night, OKIN-Seating, Avanti Bases, INNOVA, AMERICANSTAR, MaxCoil Una, Dynasty Bases, Bedsense Bases |
-| Okin ORE | INNOVA, Dynasty Bases |
-| Cool Base | Restonic BT A/B |
-| Okimat / Okin UUID | Jordan's Serenity, Jordan's Tranquil, Customatic Z-Series (Z-230, Z-280), Adjustable bed (Lumbar) |
-| Okin CST | Jordan's Serenity, Jordan's Tranquil, Customatic Z-Series (Z-230, Z-280) |
-| DewertOkin | SIMMONS, Jordan's Tranquil, Customatic Z-Series (Z-230, Z-280) |
-| Okin 64-Bit | Adjustable bed (Lumbar) |
-| Okin CB35, Sleepy's BOX25 | Adjustable bed (Lumbar); with a `Star` name also AdjustableM5X4, and with a `STAR25` name AdjustableM5X5 |
-| Okin FFE, SmartBed app | SIMMONS |
-| Richmat | Revive Control, Best Mattress, Blvd Home, HARMONY, Idealbed, SIMMONS |
-| Limoss | Limoss Remote, FSM Relax |
-| Vibradorm | Caresse / Werkmeister / VMAT apps, V-MAT Basic |
-| Comfort Motion | LOGICDATA Sleep Smart (LOGICDATA app profile) |
-| Remacro (Slumberland) | The Brick, Jerome's |
-| Solace, Octo | Motion Bed, only when the bed's Bluetooth name is one the Motion Bed app accepts |
-
-FurniMove is not listed: older RF ECO BT entries get their own
+Older RF ECO BT entries get their own
 [FurniMove repair](beds/furnimove.md#repairing-existing-configurations).
 
 ### Going back to 4.x
@@ -149,9 +115,9 @@ The integration automatically registers this **JavaScript module** resource:
 ```
 
 This permanent URL is a small, uncached loader for the current versioned bundle.
-It stays the same across integration updates. Previously registered versioned
-URLs also load the current bundle if the old version is no longer installed.
-Storage-mode setup consolidates old card resources into the permanent URL.
+It stays the same across integration updates. Older versioned card URLs also
+load the current bundle, and in storage mode older card resources are replaced
+by this URL automatically.
 If you manage resources in YAML, you can explicitly add it under your existing
 `lovelace:` configuration:
 
@@ -162,9 +128,7 @@ lovelace:
       type: module
 ```
 
-Older Home Assistant versions sometimes reported the card as missing until the
-next page load. Home Assistant 2026.11, the minimum this version needs, fixed
-that. Remove any manually added duplicate or relative
+Remove any manually added duplicate or relative
 `adjustable_bed_frontend/...` resource; it is not needed.
 
 After updating the integration and restarting Home Assistant, reload the page
@@ -305,8 +269,8 @@ Configure the PIN in the integration's options.
 4. **Inspect connection diagnostics:** Repeated failures on the strongest proxy can delay access to a working alternative. Multiple paths receive a bounded extra retry budget; this cannot repair an unusable proxy or an unreachable bed. A Linak bed refuses a proxy it has not paired with: the first command after Home Assistant or the proxy restarts can then spend a few attempts on it (two in the tested setup) before another proxy is used. See [Bed is discovered but won't connect](#bed-is-discovered-but-wont-connect).
 
 Timed Move uses the requested elapsed movement limit. Connection preparation and
-STOP cleanup can add to the service's total duration, but slow writes no longer
-multiply the movement duration. A controller may finish earlier. Failed writes
+STOP cleanup can add to the service's total duration, and Bluetooth delays can
+change when the bed stops. A controller may finish earlier. Failed writes
 and failed cleanup are still reported.
 
 ### Long held moves stop and restart over a WiFi proxy
@@ -339,7 +303,7 @@ up. **Movement per tap** cannot bridge that gap.
 **Solutions:**
 1. **Check settings:** **Read bed position** is on by default for beds that report a position, and shown only for them.
 2. **Turn on Read bed position:** If you want position data, turn it on in **Configure**
-3. **Check the controller:** Feedback is available on supported Linak, Okimat, Reverie, Keeson/Ergomotion, Jensen, Limoss, Vibradorm, Sleep Number, BOX25, and SleepSpa profiles. Availability and units depend on the actual controller; see its [guide](README.md#bed-guides).
+3. **Check the controller:** Only beds that report their position have feedback. The bed's [guide](README.md#bed-guides) says whether your app or model does.
 
 ### Position values seem incorrect
 
@@ -378,7 +342,7 @@ Home Assistant command reconnects automatically.
   attribute) while it's intentionally disconnected, and the Lovelace card shows
   an "Idle, reconnects when needed" Bluetooth icon rather than an error.
 - Routine idle disconnects and on-demand reconnects are logged at debug level,
-  so they no longer fill the log. Enable debug logging if you need to see them.
+  so they do not fill the log. Enable debug logging if you need to see them.
 
 ### Remote works but bed doesn't respond to HA afterward
 
@@ -442,11 +406,28 @@ If motors stop too soon, increase **Movement per tap** in **Configure**. If one
 tap moves in several short bursts, decrease it. See
 [Movement per tap](CONFIGURATION.md#movement-per-tap) for each bed's default.
 
+### RF ECO BT bed shows only a Stair control or fails pairing
+
+RF ECO BT and P1103 receivers are used in both beds and staircases. An RF ECO
+BT entry without a confirmed staircase, or a FurniMove entry without a valid
+handset, gets a repair under **Settings > System > Repairs**: **Confirm the
+control layout**. Choose FurniMove with its exact handset ID or the
+single-actuator staircase. An RF ECO BT entry can also keep the current setup if
+the bed already works; see
+[repairing existing configurations](beds/furnimove.md#repairing-existing-configurations).
+The repair works while the bed is offline and keeps the same entry, device and
+matching entity IDs. For a full OKIMAT bed, choose its printed handset code in
+**Reconfigure** from the entry's three-dots menu, under **No app: Okimat or OKIN
+handset code (requires pairing)**. Another Okin app is chosen through the same question, and an app
+of another family through its **Another app or remote** answer. The receiver
+label and the motor count do not tell the layout. See
+[FurniMove](beds/furnimove.md) and [Okin setup](beds/okin-nframe.md#home-assistant-setup).
+
 ---
 
 ## Pairing Required Beds
 
-Some beds require an OS-level Bluetooth **bond** before they can be controlled: Okimat / OKIN, the OKIN Smart Remote / RF ECO BT stair lift, Okin CST (except the explicit Nectar Move app profile), the Resident Adjustable Base app and the Okin 64-Bit Custom OKIN variant (Nectar Premier), the Leggett & Platt Okin and Gen2 (LP Comfort Connect) routes, Logicdata SimplicityFrame, Vibradorm (legacy setup and the VMAT, Caresse Diamant and Werkmeister apps) and Sleep Number Climate 360 / FlexFit Fuzion. The [connection guide](CONNECTION_GUIDE.md#beds-requiring-bluetooth-pairing) lists the beds that do not. The integration requests pairing automatically; the steps below are for putting the bed into pairing mode and recovering when a bond fails.
+Some beds require an OS-level Bluetooth **bond** before they can be controlled: Okimat / OKIN, the OKIN Smart Remote / RF ECO BT stair lift, Okin CST (except the explicit Nectar Move app profile), the Resident Adjustable Base app and the Okin 64-Bit Custom OKIN variant (Nectar Premier), the Leggett & Platt Okin and Gen2 (LP Comfort Connect) routes, Logicdata SimplicityFrame, Vibradorm (legacy setup and the VMAT, Caresse Diamant and Werkmeister apps), Linak beds on the iloom bed control app, AR Connect beds and Sleep Number Climate 360 / FlexFit Fuzion. The [connection guide](CONNECTION_GUIDE.md#beds-requiring-bluetooth-pairing) lists the beds that do not. The integration requests pairing automatically; the steps below are for putting the bed into pairing mode and recovering when a bond fails.
 
 ### Putting the bed in pairing mode
 
@@ -634,15 +615,6 @@ There are two ways to gather diagnostic information:
 
 ---
 
-## Still Need Help?
-
-If you've tried the troubleshooting steps above and still have issues, see the **[Getting Help Guide](GETTING_HELP.md)** for:
-
-- How to generate a support bundle with all the info we need
-- Filing a bug report on GitHub
-- Requesting support for a new bed
-- Capturing BLE protocol data for debugging
-
 ## Support bundle download links
 
 A generated support bundle's download link can be retried for **one hour**.
@@ -670,17 +642,11 @@ reports, it needs a fresh report from the bed. If the bed stops reporting while
 it moves, the integration stops the motors and reports a
 failure; the last known position stays visible but is never used to move again.
 
-### RF ECO BT bed shows only a Stair control or fails pairing
+## Still Need Help?
 
-RF ECO BT and P1103 are receiver identities shared by beds and staircases.
-After upgrading, open **Settings > System > Repairs** and use **Confirm the
-control layout**. Choose FurniMove with its exact handset ID, the
-single-actuator staircase, or keep the current configuration if the bed already
-works. The repair works while the bed is offline and preserves the same entry,
-device and matching entity IDs. A full OKIMAT bed is promoted at runtime;
-choose its printed handset code through **Reconfigure** in the entry's
-three-dots menu, under **No app: Okimat or OKIN handset code**. Another Okin
-app is chosen through the same **Reconfigure** question; an app of another
-family through its **Another app or remote** answer. Do not infer the layout from
-the receiver label or configured motor count. See [FurniMove](beds/furnimove.md)
-and [Okin setup](beds/okin-nframe.md#home-assistant-setup).
+If you've tried the troubleshooting steps above and still have issues, see the **[Getting Help Guide](GETTING_HELP.md)** for:
+
+- How to generate a support bundle with all the info we need
+- Filing a bug report on GitHub
+- Requesting support for a new bed
+- Capturing BLE protocol data for debugging

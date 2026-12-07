@@ -2174,7 +2174,7 @@ action keeps the alarm's action. Saving a repeating alarm needs `alarm_id` (1 to
 complete, so Home Assistant cannot pick a free number. Saving and deleting
 refresh the list. See the [MLILY Control guide](beds/richmat.md#mlily-control).
 
-MLILY 3.1.1 (`com.richmat.mlily0`) uses **Set alarm** for its product-specific
+MLILY 3.1.1 uses **Set alarm** for its product-specific
 wake actions and once/daily repeat, and **Set bed clock** for local time. See
 [MLILY 3.1.1](beds/richmat.md#mlily-311).
 
@@ -3144,13 +3144,14 @@ alarms use the weekday.
 
 ## Solace
 
-`solace_audio`, added in 5.1.0, is gone; calling it raises a repair. Choose a
-MotionFlex or FlexiRest track with the **Music track** select and set the volume
-on the **Speaker** media player, which shows the volume the bed reports. The
-`query` operation has no replacement because the Speaker asks the bed for its
-volume itself after connecting and after every change (with the **Release**
-Bluetooth connection, only after a change), and `preview` (the alarm sound preview) has none. See
-[MotionFlex audio](beds/ff_frame.md#audio).
+Choose a MotionFlex or FlexiRest track with the **Music track** select and set
+the volume on the **Speaker** media player, which shows the volume the bed
+reports and asks the bed for it by itself. There is no `solace_audio` action, so
+a call to it fails as an unknown action. Once Home Assistant has started, a
+repair lists the automations and scripts that call `adjustable_bed.solace_audio`
+by name (templated action names are not checked), with the replacement where
+there is one. Remove its `query` and `preview` calls; they have
+no replacement. See [MotionFlex audio](beds/ff_frame.md#audio).
 
 ## Somos
 

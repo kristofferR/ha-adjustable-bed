@@ -1,6 +1,6 @@
 # Taly Sleep
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR)
 
@@ -161,7 +161,7 @@ encoders, reply matching and Home Assistant actions.
 
 **App:** Taly Sleep 0.2.84 (2084), `net.trimix.taly`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

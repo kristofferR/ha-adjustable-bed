@@ -7,16 +7,16 @@ newer.
 ## Table of Contents
 
 - [Accessing Configuration](#accessing-configuration)
+- [Profile recommendations](#profile-recommendations)
 - [Basic Settings](#basic-settings)
 - [Toggle-Only Under-Bed Lights](#toggle-only-under-bed-lights)
 - [Advanced Settings](#advanced-settings)
 - [Movement per tap](#movement-per-tap)
 - [Bed Model or Remote](#bed-model-or-remote)
 - [Bed-Specific Settings](#bed-specific-settings)
+- [Troubleshooting Tips](#troubleshooting-tips)
 - [Single-Address Left / Right Controls](#single-address-left--right-controls)
 - [Split-King / Controller sync](#split-king--controller-sync)
-- [Dashboard Card Graphics and Dialog](#dashboard-card-graphics-and-dialog)
-- [Troubleshooting Tips](#troubleshooting-tips)
 
 ---
 
@@ -231,7 +231,7 @@ updates. Only a materially different profile or candidate set may ask again.
 Notices for a combined bed name the physical bed and say whether you need to
 separate the beds or remove the Left, Right and Both controls first; neither
 side changes automatically. See the
-[matching evidence and limits](design/profile-recommendations.md).
+[how the matching works and its limits](design/profile-recommendations.md).
 
 ## Basic Settings
 
@@ -250,9 +250,6 @@ label wherever it appears:
 | **App product, model or layout** (`product_type`) | FSM Relax, Limoss Remote | The product chosen in the app |
 | **Reverse motor 1** to **Reverse motor 4** (`reverse_motor_1` to `reverse_motor_4`) | FSM Relax, Limoss Remote | The app's per-channel direction flags, sent with every movement |
 | **Exact Bluetooth name** (`ble_device_name`) | Motion Bed, MotoMotion, AdjustableM5X5, Adjustable Comfort M1X12 | The unchanged advertised name that identifies the app profile |
-
-Entries that stored `logicdata_app_has_light` or `jiecang_app_has_light` are
-migrated to `has_light` when the integration loads.
 
 The adapter choice is a preference. Home Assistant can select another path when
 connecting; diagnostics record the actual adapter or proxy used.
@@ -628,7 +625,7 @@ type.
 | [Leggett Okin](beds/okin-nframe.md#leggett-okin-family), needs Bluetooth pairing | Prodigy CE, Prodigy 2, Prodigy 2L or U Series app, or LP Control with an LP BED receiver |
 | [MlRM](beds/leggett-platt.md#mlrm-variant) | L&P Adjustable Base app with an MlRM base |
 
-A bed that 4.x set up on **Automatic** keeps that setup, shown as **Gen2 or
+An older bed set up on **Automatic** keeps that setup, shown as **Gen2 or
 MlRM, found automatically (Leggett & Platt)**: each time it connects it uses MlRM
 when the bed has the WiLinke service and Gen2 otherwise. To fix its model, open
 **Reconfigure** and answer the L&P question.
@@ -668,7 +665,7 @@ handset code (requires pairing)**, then the code printed on the handset. The tab
 common examples; the setup selector contains the complete handset list. For
 beds controlled by the FurniMove app, including RF ECO BT receivers, answer
 **FurniMove / OKIN Smart Remote app** for the separate
-[FurniMove profile](beds/furnimove.md) with its exact handset selector. Other OKIN app profiles retain their own evidence and options. For example, RF-TOPLINE `82620` exposes Back, Legs, Flat, and the
+[FurniMove profile](beds/furnimove.md) with its exact handset selector. For example, RF-TOPLINE `82620` exposes Back, Legs, Flat, and the
 receiver's under-bed light toggle.
 
 | Handset code | Remote model | Motors |
@@ -712,7 +709,7 @@ its bed guide.
 
 Existing entries keep their selection until you change it. A bed on a generic
 route that has since gained app profiles can be asked once, through a repair,
-which app it uses; see [the upgrade prompt](TROUBLESHOOTING.md#new-app-profiles-are-available-repair).
+which app it uses; see [the app profiles repair](TROUBLESHOOTING.md#new-app-profiles-are-available-repair).
 For a combined bed with two addresses, settings belong to each physical bed.
 Each receiver's own app settings, such as its motor count, massage or light
 settings, are under **Configure > Change left side settings** or **Change
@@ -759,7 +756,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | HILDING ANDERS | [Choose the app and confirm the Bluetooth address](beds/okin-nframe.md#hilding-anders). Home Assistant checks the selected receiver before saving. |
 | HJBed | [The exact app product](beds/richmat.md#hjbed). |
 | Home Zone Adjustable | Choose the app and an explicit four-character bed layout (layout picker destinations are in the same field). Its exact Bluetooth name controls the refresh interval. See [Home Zone Adjustable](beds/richmat.md#home-zone-adjustable). |
-| Innova Control | Choose **Innova Control app** (`com.richmat.innova2`), then the remote layout or concrete model-picker choice (distinct from INNOVA `com.ore.sfm`). Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
+| Innova Control | Choose **Innova Control app**, then the remote layout or concrete model-picker choice. It is a different app from INNOVA. Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
 | Instant Comfort | Select **Instant Comfort app** and the [air-unit or base route](beds/personal-comfort.md#instant-comfort). Air units and bases are separate devices. Base setup asks for its model; ANM V5 asks for its two- or four-channel pressure layout. Combine only two Instant Comfort base entries, each with its own model and route; the air unit stays separate. |
 | JD Jingzao | [JD Jingzao](beds/keeson.md#jd-jingzao): Confirm the selected stock app Bluetooth receiver and choose the Normal or Plus layout shown in the app. Change the selection in **Reconfigure**. |
 | Jensen / Svane | Answer the [Jensen / Svane question](beds/jensen.md#home-assistant-setup) with your app and bed: the Jensen Adjustable Sleep app with a [JMC400](beds/jensen.md) bed (then its PIN) or a [LinOn](beds/jensen.md#linon) bed, or the [Svane Remote](beds/svane.md) app with a Svane Bed or a JMC400 bed. Change an existing bed's app or bed with **Reconfigure**. |
@@ -992,9 +989,9 @@ Use Home Assistant's paired-bed controls for two independently controlled frames
 ### State and Availability
 
 The switch is exposed only when the selected controller supports it and is
-**disabled by default**. Its displayed state is not confirmation that both frames
-are synchronized: the current switch has no sync-state feedback subscription.
-It starts off after setup or reload and records successful on/off requests.
+**disabled by default**. Where the bed reports its sync setting, the switch shows
+it; otherwise it shows the last successful on or off request, and it can be
+unknown after a reload. Neither state confirms that both frames move together.
 Physical-remote changes may not be reflected, and a toggle-only controller cannot
 reliably enforce a requested on/off state. Do not assume that reloading Home
 Assistant resets the bed's own sync setting.
@@ -1084,12 +1081,6 @@ continuous or synchronize positions. To stop, call `cover.stop_cover` targeting
 both covers. Unlike the paired-bed controls, this simple script does not stop
 the other side automatically if one side fails.
 
-## Dashboard Card Graphics and Dialog
-
-The card's percentage and lumbar graphics, graphic labels and the full card in
-a dialog are described in the
-[Dashboard Card guide](DASHBOARD_CARD.md#graphics-and-dialog).
-
 ---
 
 ## Next Steps
@@ -1097,3 +1088,4 @@ a dialog are described in the
 - **Having connection issues?** See [Troubleshooting](TROUBLESHOOTING.md)
 - **Want to know more about your bed?** Find its guide in the [documentation index](README.md#bed-guides)
 - **Setting up Bluetooth?** See [Connection Guide](CONNECTION_GUIDE.md)
+- **Changing the card's graphics or opening it in a dialog?** See [Graphics and dialog](DASHBOARD_CARD.md#graphics-and-dialog)

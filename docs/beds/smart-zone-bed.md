@@ -1,6 +1,6 @@
 # Smart Zone Bed
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR)
 
@@ -156,7 +156,7 @@ the codec, receiver selection, notification handling and release.
 
 **App:** Smart Zone Bed 1.0.3 (4), `my.smart_bed`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -184,7 +184,7 @@ the reply. Complete pressure replies outside an open ID remain visible.
 
 ### 2ZONE
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 Behaves as the [Smart Zone Bed family](#smart-zone-bed-family).
 
@@ -194,7 +194,7 @@ Two pressure readings, one per side.
 
 ### iZONE
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 Behaves as the [Smart Zone Bed family](#smart-zone-bed-family).
 
@@ -204,7 +204,7 @@ Two pressure readings, one for each lumbar chamber.
 
 ### 6ZONE
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 Behaves as the [Smart Zone Bed family](#smart-zone-bed-family).
 

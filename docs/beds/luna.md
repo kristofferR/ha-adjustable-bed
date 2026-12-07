@@ -1,6 +1,6 @@
 # 智眠Luna
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 

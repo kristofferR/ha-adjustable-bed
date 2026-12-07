@@ -820,7 +820,7 @@ Based on FSM Relax 1.9 (20).
 
 **App:** [Caresse](https://play.google.com/store/apps/details?id=com.limoss.caresse) 1.3, `com.limoss.caresse`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -891,7 +891,7 @@ are settings of that profile, not separate routes.
 
 ## AI Bed Limos
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 ### Setup
 

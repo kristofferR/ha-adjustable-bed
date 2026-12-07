@@ -1,6 +1,6 @@
 # BANVILLE SMART CONTROL
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -175,7 +175,7 @@ cover setup, GATT subscription, startup, release and accessory queries.
 
 **App:** [BANVILLE SMART CONTROL](https://play.google.com/store/apps/details?id=com.okin.banvilleco) 0.0.1, `com.okin.banvilleco`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

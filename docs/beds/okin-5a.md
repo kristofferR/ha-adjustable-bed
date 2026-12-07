@@ -1,6 +1,6 @@
 # Nectar, Mattress Firm 900, Sealy Posturematic and DewertOkin ELEVATE (Okin)
 
-**Status:** Tested on the Sealy Posturematic CB35 profile; the other profiles need testing
+**Status:** Partly tested (the Sealy Posturematic CB35 profile; the other profiles need testing)
 
 **Credit:** Reverse engineering by [MaximumWorf](https://github.com/MaximumWorf) ([homeassistant-nectar](https://github.com/MaximumWorf/homeassistant-nectar)), [David Delahoz](https://github.com/daviddelahoz) ([BLEAdjustableBase](https://github.com/daviddelahoz/BLEAdjustableBase)) and [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -513,8 +513,9 @@ See [Responses](#responses).
 
 #### Evidence
 
-The profile sends the frames the pre-v5 controller sent, from the `com.okin.sealy` v1.1.1 analysis in
-[#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310).
+Based on Sealy Posturematic 1.1.1
+([#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310)); the profile
+sends the frames the pre-v5 controller sent.
 
 ### Sealy Posturematic app
 
@@ -851,7 +852,7 @@ direction and multi-device fan-out await real-hardware checks.
 
 **App** M-Firm 900 2.2 (16), `com.customatic.mf900`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1068,7 +1069,7 @@ commands, and two-receiver behavior still need hardware verification.
 
 **App** Rize Clarity II 2.2 (7), `com.customatic.rize.clarity2`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1159,7 +1160,7 @@ Bluetooth write mode and two-receiver operation still need hardware testing.
 
 **App:** Jerome's C3 1.8 (7), `com.customatic.jeromesContempo3`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1255,7 +1256,7 @@ mode and tandem operation still need hardware testing.
 
 **App** Power Bob Ultra 1.1 (5), `com.customatic.milea`
 
-**Status:** Not yet tested (derived from the Android app)
+**Status:** Not yet tested
 
 #### Setup
 

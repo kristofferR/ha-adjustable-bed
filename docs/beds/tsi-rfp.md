@@ -1,6 +1,6 @@
 # TSI RFP
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR)
 
@@ -145,7 +145,7 @@ The signed transmit vectors and synthetic receive fixtures are in
 
 **App:** TSI RFP 1.0.3 (16), `com.keeson.tsi`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

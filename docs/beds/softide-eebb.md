@@ -1,6 +1,6 @@
 # Softide BLE remotes
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR)
 
@@ -140,7 +140,7 @@ control, Bluetooth-name and timer literals from all three apps.
 
 ### Softide BLE family
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -160,7 +160,7 @@ The massage timer select displays the last recognized status from the receiver.
 
 **App:** Luxury 2.0 Remote 1.0, `com.sfd.flexirest`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -172,7 +172,7 @@ selector.
 
 **App:** Softide BLE H 1.4, `com.sfd.ble_h`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -188,7 +188,7 @@ printable ASCII name. The app's single-byte copy can truncate multibyte names.
 
 **App:** Softide BLE M 1.3, `com.sfd.ble_m`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

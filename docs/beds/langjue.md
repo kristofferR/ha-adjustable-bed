@@ -435,7 +435,7 @@ this bed profile.
 
 **App:** [Rest Assist](https://play.google.com/store/apps/details?id=com.sleepthing.restassist) 1.0.0, `com.sleepthing.restassist`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

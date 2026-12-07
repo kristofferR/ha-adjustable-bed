@@ -1,8 +1,10 @@
 # FurniMove / OKIN Smart Remote
 
-**Status:** Partly tested (back and legs work on an RF ECO BT receiver with handset 12234 in [#556](https://github.com/kristofferR/ha-adjustable-bed/issues/556); the receiver in [#633](https://github.com/kristofferR/ha-adjustable-bed/issues/633) does not move yet; other handsets and features need testing)
+**Status:** Partly tested (back and legs on one RF ECO BT receiver; other handsets and features need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
+
+**Testing:** Back and legs work on an RF ECO BT receiver with handset 12234 in [#556](https://github.com/kristofferR/ha-adjustable-bed/issues/556); the receiver in [#633](https://github.com/kristofferR/ha-adjustable-bed/issues/633) does not move yet.
 
 ## Known Models
 
@@ -223,8 +225,8 @@ FurniMove handset. For a bed using another app, choose that app through
 
 ## Repairing existing configurations
 
-After upgrading, every legacy **RF ECO BT single actuator** entry without an
-explicit staircase confirmation receives a fixable warning under **Settings →
+Every **OKIN RF ECO BT stair lift** entry without an explicit staircase
+confirmation receives a fixable warning under **Settings →
 System → Repairs**, even if connection fails. A saved count of one motor does
 not identify the product. The repair offers these choices:
 
@@ -240,8 +242,7 @@ A FurniMove entry without a captured handset gets the first two choices.
 
 An **Okin CST** entry whose drive reports an `OKIMAT` Device Information model
 (for example `OKIMAT 4 IPS`, #555) receives a fixable warning after it connects.
-Older versions chose CST for these drives from shared CSS and Nordic DFU
-services. The repair offers **Switch to Okimat** (the route a new setup uses),
+The repair offers **Switch to Okimat** (the route a new setup uses),
 **Switch to FurniMove** with a captured handset, or **Keep the current setup**. A remote
 code missing from DewertOkin's catalog, such as #555's `90569`, cannot be
 selected; the handset list ends with **Switch to Okimat** for that case.

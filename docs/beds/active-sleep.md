@@ -1,8 +1,10 @@
 # Active Sleep
 
-**Status:** Not yet tested on hardware. Requires an existing authentication ID.
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
+
+Requires an existing authentication ID.
 
 ## Known Models
 
