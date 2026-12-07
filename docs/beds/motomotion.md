@@ -723,8 +723,8 @@ that provide them. Buttons expose light toggle and the layout's massage controls
 SixZG has a Zero-G preset without an guessed Flat action. There are no measured
 motor positions or absolute seeks.
 
-Names with `M` at index 11 also get the app's music page: **Volume**,
-**Treble**, **Bass** and **Vibration** (0–22) and a **Sound mode** select
+Names with `M` at index 11 also get the app's music page: **Music volume**,
+**Music treble**, **Music bass** and **Music massage strength** (0–22) and a **Sound mode** select
 (Custom, Vocal, Cinema, Entertainment). Treble and bass change only in Custom.
 Choosing a mode sends the current volume and that mode's treble, bass and
 vibration in one write. Vibration changed in a mode stays with that mode for
@@ -1123,13 +1123,13 @@ available when the receiver reports bound bases. To change wired or wireless
 mode, wait for an unbound report on the current connection. There is no
 motor-position feedback.
 
-An `M` in position 12 also opens the music page: **Volume**, **Treble**,
-**Bass** and **Vibration** (0–22) and a **Sound mode** select (Custom, Vocal,
+An `M` in position 12 also opens the music page: **Music volume**, **Music
+treble**, **Music bass** and **Music massage strength** (0–22) and a **Sound mode** select (Custom, Vocal,
 Cinema, Entertainment). Treble and bass change only in Custom. Choosing a mode
 sends the current volume and that mode's treble, bass and vibration in one
 write. Vibration changed in a mode stays with that mode for the session. The
 values are what Home Assistant sent, not readback. Without the `M`, a `B` in
-position 11 keeps the **Vibration** slider earlier releases offered, sent
+position 11 keeps the **Music massage strength** slider earlier releases offered, sent
 without the envelope.
 
 <!-- generated:moodbase-controls -->
@@ -1725,8 +1725,8 @@ unknown. Turning it off retains a valid time freshly reported by this receiver,
 or requires an explicit time. There are no weekday, current-clock, sound or
 inferred wake-position commands.
 
-Names with `M` at index 11 also get the app's music page: **Volume**,
-**Treble**, **Bass** and **Vibration** (0–22) and a **Sound mode** select
+Names with `M` at index 11 also get the app's music page: **Music volume**,
+**Music treble**, **Music bass** and **Music massage strength** (0–22) and a **Sound mode** select
 (Custom, Vocal, Cinema, Entertainment). Treble and bass change only in Custom.
 Choosing a mode sends the current volume and that mode's treble, bass and
 vibration in one write. Vibration changed in a mode stays with that mode for

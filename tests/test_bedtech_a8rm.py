@@ -341,7 +341,8 @@ def test_each_panel_offers_exactly_its_speaker_keys(verified_app, product):
 
 @pytest.mark.parametrize(
     ("product", "key"),
-    [(product, key) for product, keys in SPEAKER_PANELS.items() for key in sorted(keys)],
+    # The music lock key's tap is not offered.
+    [(product, key) for product, keys in SPEAKER_PANELS.items() for key in sorted(keys - {"audio_lock"})],
 )
 async def test_speaker_keys_reach_both_transports(hass, verified_app, product, key):
     operand = SPEAKER_OPERANDS[key]

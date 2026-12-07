@@ -1842,7 +1842,9 @@ test("MotoMotion controls retain device ownership and held metadata", () => {
   };
   const chair = bedEntitiesForDevice(hass, "chair");
   expect(chair.utility).toEqual(["button.mm_head"]);
-  expect(chair.utilityNumbers).toEqual(["number.mm_volume"]);
+  // The music volume is the audio row's slider; the sound mode stays a setting.
+  expect(chair.audio.volume).toBe("number.mm_volume");
+  expect(chair.utilityNumbers ?? []).toEqual([]);
   expect(chair.utilitySelects).toEqual(["select.mm_mode"]);
   // The status sensor is hidden diagnostics.
   expect(chair.utilityStates ?? []).toEqual([]);

@@ -17,14 +17,12 @@ from ...codec import richmat as codec
 from ...const import CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.muuegm import PALETTE, PRODUCT_LABELS, PROFILES, MuuegmProfile
+from ...profiles.muuegm import PALETTE, PROFILES, MuuegmProfile
 from ...state_keys import UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable
-from ..catalog_buttons import catalog_button
 from ..entity_specs import (
-    ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
@@ -104,17 +102,6 @@ class MuuegmController(DreamSenseController):
         self._simple_pending = None
         super().on_disconnect()
         self.forward_controller_state_updates(COLOR(None), DIAGNOSTICS(None), ACTIVE(None))
-
-    @property
-    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        specs = super().controller_button_specs
-        labels = PRODUCT_LABELS.get(self.profile.product, {})
-        return tuple(
-            (catalog_button(spec.key, labels[spec.key], spec.press_fn) or spec)
-            if spec.key in labels
-            else spec
-            for spec in specs
-        )
 
     @property
     def _has_light_close(self) -> bool:

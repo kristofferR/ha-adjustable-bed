@@ -139,8 +139,7 @@ async def test_the_capabilities_decide_the_entities(
     assert _keys(hass, entry, "switch") == {
         f"controller_switch_lp_control_{key}"
         for key in (
-            "massage", "speaker_pairing", "motion_light", "bed_detection", "press_and_hold",
-            "special_memory",
+            "massage", "motion_light", "bed_detection", "press_and_hold", "special_memory",
         )
     }
     assert _keys(hass, entry, "select") == {
@@ -309,8 +308,10 @@ async def test_the_massage_page_audio_tab_drives_the_bed_speaker(
     """Speaker pairing, play/pause, volume and track: function 09 records."""
     entry = _entry(hass)
     controller = await _setup(hass, entry)
-    assert "controller_switch_lp_control_speaker_pairing" in _keys(hass, entry, "switch")
     buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    pairing = buttons["lp_control_speaker_pairing"]
+    # Pairing is a setting: a configuration button, off until enabled.
+    assert pairing.config and not pairing.entity_registry_enabled_default
     coordinator = hass.data[const.DOMAIN][entry.entry_id]
     for key, frame in (
         ("lp_control_audio_play", "6e20090901010001" ),
@@ -326,7 +327,7 @@ async def test_the_massage_page_audio_tab_drives_the_bed_speaker(
         assert written[:-1].hex() == frame, key
         assert written[-1] == sum(written[:-1]) & 0xFF
     enhanced_ble.write_gatt_char.reset_mock()
-    await coordinator.async_execute_controller_command(lambda c: c.set_speaker_pairing(True))
+    await coordinator.async_execute_controller_command(pairing.press_fn)
     assert _writes(enhanced_ble) == [lp_control.speaker_pairing(True)]
     assert lp_control.speaker_pairing(True)[:-1].hex() == "6e20090903010001"
 
@@ -558,7 +559,7 @@ async def test_reports_show_the_bed_state(
         _report(0x04, 0x01, 0x00, 0x10, 0x20, 0x30),
     )
     await hass.async_block_till_done()
-    for key in ("bed_detection", "press_and_hold", "special_memory", "motion_light", "speaker_pairing"):
+    for key in ("bed_detection", "press_and_hold", "special_memory", "motion_light"):
         assert _state(hass, "switch", f"controller_switch_lp_control_{key}").state == "on", key
     assert float(_state(hass, "number", "massage_head_intensity").state) == 3
     assert float(_state(hass, "number", "massage_foot_intensity").state) == 1

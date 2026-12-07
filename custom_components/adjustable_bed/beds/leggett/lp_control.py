@@ -31,7 +31,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles import lp_control
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB, massage_intensity
 from ..base import BedController, require_controller
-from ..catalog_buttons import Kind, catalog_button, massage_button
+from ..catalog_buttons import MUSIC_KEYS, Kind, catalog_button, massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerSelectSpec,
@@ -70,13 +70,11 @@ _MOTION_LIGHT: Final = StateKey[bool | None]("lp_control_motion_light")
 _BED_DETECTION: Final = StateKey[bool | None]("lp_control_bed_detection")
 _PRESS_AND_HOLD: Final = StateKey[bool | None]("lp_control_press_and_hold")
 _SPECIAL_MEMORY: Final = StateKey[bool | None]("lp_control_special_memory")
-_SPEAKER_PAIRING: Final = StateKey[bool | None]("lp_control_speaker_pairing")
 _AUDIO_PLAYING: Final = StateKey[bool | None]("lp_control_audio_playing")
 # The settings each reported switch shows; the app shows no anti-snore or
 # Frame7 state, so neither has one.
 _SETTINGS: Final[dict[lp_control.Setting, StateKey[bool | None]]] = {
     "audio_playing": _AUDIO_PLAYING,
-    "speaker_pairing": _SPEAKER_PAIRING,
     "motion_light": _MOTION_LIGHT,
     "bed_detection": _BED_DETECTION,
     "press_and_hold": _PRESS_AND_HOLD,
@@ -114,12 +112,12 @@ _ALARMS: Final = {
 }
 # The massage page's Audio tab: (key, name, frame).
 _AUDIO_BUTTONS: Final = (
-    ("lp_control_audio_play", "Play audio", lp_control.audio_play(True)),
-    ("lp_control_audio_pause", "Pause audio", lp_control.audio_play(False)),
-    ("lp_control_audio_volume_up", "Audio volume up", lp_control.audio_volume(True)),
-    ("lp_control_audio_volume_down", "Audio volume down", lp_control.audio_volume(False)),
-    ("lp_control_audio_next", "Next audio track", lp_control.audio_track(True)),
-    ("lp_control_audio_previous", "Previous audio track", lp_control.audio_track(False)),
+    ("lp_control_audio_play", "Play music", lp_control.audio_play(True)),
+    ("lp_control_audio_pause", "Pause music", lp_control.audio_play(False)),
+    ("lp_control_audio_volume_up", MUSIC_KEYS[0xD4], lp_control.audio_volume(True)),
+    ("lp_control_audio_volume_down", MUSIC_KEYS[0xD5], lp_control.audio_volume(False)),
+    ("lp_control_audio_next", MUSIC_KEYS[0xD3], lp_control.audio_track(True)),
+    ("lp_control_audio_previous", MUSIC_KEYS[0xD2], lp_control.audio_track(False)),
 )
 _ANY_MASSAGE: Final = (
     lp_control.HEAD_MASSAGE
@@ -629,11 +627,9 @@ class LpControlRichmatController(RichmatProfileController):
             raise self.not_supported("the bed's speaker")
         await self.write_command(frame)
 
-    async def set_speaker_pairing(self, on: bool) -> None:
-        if not self._has_audio:
-            raise self.not_supported("the bed's speaker")
-        with self.sent_state(_SPEAKER_PAIRING(on)):
-            await self.write_command(lp_control.speaker_pairing(on))
+    async def start_speaker_pairing(self) -> None:
+        """Put the bed's Bluetooth speaker into pairing."""
+        await self.send_audio(lp_control.speaker_pairing(True))
 
     async def set_setting(self, key: StateKey[bool | None], on: bool) -> None:
         frames = {
@@ -714,6 +710,17 @@ class LpControlRichmatController(RichmatProfileController):
                 )
                 if spec is not None:
                     specs.append(spec)
+            specs.append(
+                ControllerButtonSpec(
+                    "lp_control_speaker_pairing",
+                    "Speaker pairing",
+                    lambda ctrl: _lp_control(ctrl).start_speaker_pairing(),
+                    "mdi:speaker-bluetooth",
+                    translation_key="lp_control_speaker_pairing",
+                    config=True,
+                    entity_registry_enabled_default=False,
+                )
+            )
         if self._has(lp_control.FRAME7):
             for number in (1, 2, 3):
                 spec = catalog_button(
@@ -732,7 +739,7 @@ class LpControlRichmatController(RichmatProfileController):
             return ()
         specs: list[ControllerSwitchSpec] = []
         if self._has(_ANY_MASSAGE):
-            specs += (_MASSAGE_SWITCH, _SPEAKER_PAIRING_SWITCH)
+            specs.append(_MASSAGE_SWITCH)
         if self._has(lp_control.RGB_LIGHT):
             specs.append(_MOTION_LIGHT_SWITCH)
         if self._has(lp_control.SLEEP_METRIC_A | lp_control.SLEEP_METRIC_B):
@@ -823,17 +830,6 @@ _MASSAGE_SWITCH: Final = ControllerSwitchSpec(
     set_fn=_set_massage,
     state_key=_MASSAGE_ON,
     card=CARD_MASSAGE,
-)
-async def _set_speaker_pairing(controller: BedController, on: bool) -> None:
-    await _lp_control(controller).set_speaker_pairing(on)
-
-
-_SPEAKER_PAIRING_SWITCH: Final = ControllerSwitchSpec(
-    key="lp_control_speaker_pairing",
-    translation_key="lp_control_speaker_pairing",
-    set_fn=_set_speaker_pairing,
-    state_key=_SPEAKER_PAIRING,
-    icon="mdi:speaker-bluetooth",
 )
 _MOTION_LIGHT_SWITCH: Final = ControllerSwitchSpec(
     key="lp_control_motion_light",

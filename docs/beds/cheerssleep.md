@@ -446,13 +446,14 @@ within the integration's hold limits. Presets and memory use the app's command
 paths; saves ask for confirmation. Massage buttons, sonic level, RGB light and
 massage state sensors appear where the model has them.
 
-The bed speaker's controls are utility buttons, disabled until enabled:
-**Previous track**, **Play or pause music** and **Next track** on AS and I/HI
-models, and on AS models also **Music on/off**, **Bass on/off**, and
-**Volume up**, **Volume down**, **Bass up** and **Bass down**, which repeat
+The bed speaker's controls are buttons in the card's Audio section, disabled
+until enabled: **Previous music track**, **Play or pause music** and **Next
+music track** on AS and I/HI models, and on AS models also **Music on/off**,
+**Music bass on/off**, and **Music volume up**, **Music volume down**, **Music
+bass up** and **Music bass down**, which repeat
 while held and also work with [Hold control](../SERVICES.md#hold_control)
 (`volume_increase`, `volume_decrease`, `bass_increase`, `bass_decrease`).
-I/HI models get **Volume** and **Bass** sliders from 0 to 100. They show the
+I/HI models get **Music volume** and **Music bass** sliders from 0 to 100. They show the
 value last sent until a D0 reply reports the bed's own, as **Sonic massage
 level** does. The app offers the I/HI music page only while the bed reports
 its music control mode (D0 byte 8, bit 0), which **Switch sonic control mode**

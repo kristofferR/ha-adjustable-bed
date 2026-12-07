@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_AUDIO_VOLUME, CARD_MASSAGE
 from ...codec import richmat as codec
 from ...controller_state import StateKey
 from ...errors import invalid
@@ -241,6 +242,7 @@ class MlilyController(MlilyRemoteController):
                 cancel_running=False,
                 assumed_state=True,
                 entity_registry_enabled_default=False,
+                card=CARD_AUDIO_VOLUME,
             ),
         )
 
@@ -259,6 +261,7 @@ class MlilyController(MlilyRemoteController):
                 ).set_music_sync(option),
                 cancel_running=False,
                 entity_registry_enabled_default=False,
+                card=CARD_MASSAGE,
             ),
         )
 

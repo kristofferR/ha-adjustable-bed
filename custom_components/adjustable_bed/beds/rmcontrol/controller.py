@@ -142,7 +142,8 @@ _ALARM_ACTIONS: Final = {
 
 
 def _is_transport_action(action: RichmatAction) -> bool:
-    return action.action not in _LOCAL_ACTIONS and not action.action.startswith(
+    # The speaker's music lock key is not offered: what its tap does is unknown.
+    return action.action not in (*_LOCAL_ACTIONS, _PREFIX + "MusicLock") and not action.action.startswith(
         (_PREFIX + "Title", "deviceFunctionSofa")
     )
 

@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from homeassistant.util import dt as dt_util
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
-from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING
+from ...card import CARD_AUDIO, CARD_LIGHT_TOGGLE, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
@@ -711,6 +711,7 @@ class MotionFlexController(RichmatProfileController):
                     and c._music_usb is not None
                 ),
                 cancel_running=False,
+                card=CARD_AUDIO,
                 # Off by default, like the page's other music controls.
                 entity_registry_enabled_default=False,
             ),

@@ -451,14 +451,13 @@ async def test_actual_empty_name_does_not_reuse_cached_timing(monkeypatch):
             "Next music track": "6e0100d342",
             "Music volume up": "6e0100d443",
             "Music volume down": "6e0100d544",
-            "Music play/pause": "6e0100d746",
+            "Play or pause music": "6e0100d746",
             "Bluetooth music on/off": "6e0100d847",
-            "Music lock": "6e0100d948",
         }),
         ("CWRM", {
-            "Adjust volume": "6e0100b726",
-            "Switch music": "6e0100b827",
-            "Turn off music": "6e0100b928",
+            "Cycle music volume": "6e0100b726",
+            "Cycle music track": "6e0100b827",
+            "Music off": "6e0100b928",
         }),
         ("G7RM", {"Bluetooth music on/off": "6e0100d847"}),
     ],
@@ -650,12 +649,10 @@ async def test_native_platform_discovers_hold_saves_and_raw_routes(hass, clock, 
 
 
 @pytest.mark.parametrize("layout,node", [("FGRM", 1), ("FMRM", 2), ("FNRM", 5)])
-async def test_music_lock_tap_and_its_long_press_lock_stay_separate(clock, layout, node):
+async def test_music_lock_tap_is_not_offered_and_its_long_press_locks(clock, layout, node):
     ctrl, target = controller(layout)
     specs = {s.key: s for s in ctrl.controller_button_specs}
-    await specs[f"sleepfunction_{node}_0_53"].press_fn(ctrl)
-    assert packets(target)[0] == "6e0100d948"
-    target.client.write_gatt_char.reset_mock()
+    assert f"sleepfunction_{node}_0_53" not in specs
     await specs[f"sleepfunction_{node}_0_53_long"].press_fn(ctrl)
     assert "6e010084f3" in packets(target)
     assert not any(p[6:8] == "d9" for p in packets(target))

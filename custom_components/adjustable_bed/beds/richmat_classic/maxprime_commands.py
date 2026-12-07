@@ -8,7 +8,7 @@ from typing import Final
 from ...alarm import AlarmRequest
 from ...errors import invalid
 from ..catalog_buttons import Kind, classify
-from ..richmat.labels import resource_label
+from ..richmat.labels import MUSIC_RESOURCE_NAMES, resource_label
 from .caller import Selection, effective_status, selected_operand, short_operand, transition
 from .profiles import Control
 from .protocol import ALARM_WAKE_ACTIONS, HELD_RELEASE_MS, TAP_RELEASE_MS, Wire
@@ -34,18 +34,8 @@ _LABELS: Final = {
     "k_sync_on": "Enable synchronization",
     "k_sync_off": "Disable synchronization",
     "m4_set_pos": "Save M4",
-    # The bed's own speaker module (codes B7-B9, D2-D9).
-    "adjust_volume": "Music volume",
-    "swtch_music": "Music switch",
-    "turn_off_music": "Music on/off",
-    "k_previous": "Previous music track",
-    "k_next": "Next music track",
-    "k_volume_up": "Music volume up",
-    "k_volume_down": "Music volume down",
-    "k_vibration": "Music vibration mode",
-    "k_start_pause": "Music play/pause",
-    "k_on_off": "Bluetooth music on/off",
-    "k_music_lock": "Music lock",
+    # The bed's own speaker module (codes B7-B9, D2-D8).
+    **MUSIC_RESOURCE_NAMES,
 }
 
 

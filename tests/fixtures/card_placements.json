@@ -572,10 +572,12 @@
   "card_section": "presets"
  },
  "button:ai_bed_music_next": {
-  "card_section": "utility"
+  "card_section": "audio",
+  "card_role": "next"
  },
  "button:ai_bed_music_previous": {
-  "card_section": "utility"
+  "card_section": "audio",
+  "card_role": "previous"
  },
  "button:ai_bed_program_decomp": {
   "card_section": "presets",
@@ -1012,6 +1014,29 @@
  },
  "button:catalog_action": {
   "card_section": "utility"
+ },
+ "button:catalog_audio": {
+  "card_section": "audio"
+ },
+ "button:catalog_audio_next": {
+  "card_section": "audio",
+  "card_role": "next"
+ },
+ "button:catalog_audio_play_pause": {
+  "card_section": "audio",
+  "card_role": "play_pause"
+ },
+ "button:catalog_audio_previous": {
+  "card_section": "audio",
+  "card_role": "previous"
+ },
+ "button:catalog_audio_volume_down": {
+  "card_section": "audio",
+  "card_role": "volume_down"
+ },
+ "button:catalog_audio_volume_up": {
+  "card_section": "audio",
+  "card_role": "volume_up"
  },
  "button:catalog_climate": {
   "card_section": "climate"
@@ -2338,6 +2363,9 @@
   "card_role": "up",
   "card_motor": "lp_control_second_head"
  },
+ "button:lp_control_speaker_pairing": {
+  "card_section": "utility"
+ },
  "button:lumbar_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3638,6 +3666,29 @@
  },
  "button:sleepfunction_scoped_catalog_action": {
   "card_section": "utility"
+ },
+ "button:sleepfunction_scoped_catalog_audio": {
+  "card_section": "audio"
+ },
+ "button:sleepfunction_scoped_catalog_audio_next": {
+  "card_section": "audio",
+  "card_role": "next"
+ },
+ "button:sleepfunction_scoped_catalog_audio_play_pause": {
+  "card_section": "audio",
+  "card_role": "play_pause"
+ },
+ "button:sleepfunction_scoped_catalog_audio_previous": {
+  "card_section": "audio",
+  "card_role": "previous"
+ },
+ "button:sleepfunction_scoped_catalog_audio_volume_down": {
+  "card_section": "audio",
+  "card_role": "volume_down"
+ },
+ "button:sleepfunction_scoped_catalog_audio_volume_up": {
+  "card_section": "audio",
+  "card_role": "volume_up"
  },
  "button:sleepfunction_scoped_catalog_light": {
   "card_section": "lighting"
@@ -5538,7 +5589,8 @@
   "card_section": "climate"
  },
  "number:ai_bed_music_volume": {
-  "card_section": "utility"
+  "card_section": "audio",
+  "card_role": "volume"
  },
  "number:ai_bed_waist_left": {
   "card_section": "utility"
@@ -5674,7 +5726,8 @@
   "card_section": "massage"
  },
  "number:cheerssleep_volume": {
-  "card_section": "utility"
+  "card_section": "audio",
+  "card_role": "volume"
  },
  "number:comfortbase_ore_intensity": {
   "card_section": "massage"
@@ -5695,7 +5748,7 @@
   "card_section": "massage"
  },
  "number:dreamotion_smart_white_noise_volume": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "number:dreamsense_light_seconds": {
   "card_section": "lighting"
@@ -5835,10 +5888,11 @@
   "card_section": "utility"
  },
  "number:l2motion_vibration": {
-  "card_section": "utility"
+  "card_section": "massage"
  },
  "number:l2motion_volume": {
-  "card_section": "utility"
+  "card_section": "audio",
+  "card_role": "volume"
  },
  "number:lattoflex_heating_level": {
   "card_section": "climate"
@@ -5988,7 +6042,8 @@
   "card_section": "lighting"
  },
  "number:mlily0_music_volume": {
-  "card_section": "utility"
+  "card_section": "audio",
+  "card_role": "volume"
  },
  "number:moodbase_light_timer": {
   "card_section": "lighting",
@@ -6044,10 +6099,11 @@
   "card_section": "utility"
  },
  "number:motomotion_vibration": {
-  "card_section": "utility"
+  "card_section": "massage"
  },
  "number:motomotion_volume": {
-  "card_section": "utility"
+  "card_section": "audio",
+  "card_role": "volume"
  },
  "number:mpe_left_back_firmness": {
   "card_section": "utility"
@@ -6226,7 +6282,7 @@
   "card_section": "utility"
  },
  "number:sleepstar_noise_volume": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "number:sleeptracker_left_level": {
   "card_section": "climate"
@@ -6268,7 +6324,8 @@
   "card_section": "massage"
  },
  "number:smartbed_sonic_volume": {
-  "card_section": "utility"
+  "card_section": "audio",
+  "card_role": "volume"
  },
  "number:smartbed_sonic_wave": {
   "card_section": "massage"
@@ -6393,10 +6450,10 @@
   "card_section": "massage"
  },
  "select:ai_bed_music_repeat": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "select:ai_bed_music_track": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "select:ar_headboard_mood_delay": {
   "card_section": "lighting"
@@ -6441,7 +6498,7 @@
   "card_section": "lighting"
  },
  "select:dreamotion_smart_white_noise_sound": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "select:dreamsense_selected_side": {
   "card_section": "utility"
@@ -6646,7 +6703,7 @@
   "card_section": "motors"
  },
  "select:mlily0_music_sync": {
-  "card_section": "utility"
+  "card_section": "massage"
  },
  "select:mlily_classic_mode": {
   "card_section": "utility"
@@ -6829,7 +6886,7 @@
   "card_section": "massage"
  },
  "select:sleepstar_noise_sound": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "select:sleepstar_sound_preset": {
   "card_section": "utility"
@@ -8667,10 +8724,10 @@
   "card_section": "massage"
  },
  "switch:ai_bed_music": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "switch:ai_bed_music_auto_stop": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "switch:aireloom_outlet": {
   "card_section": "utility"
@@ -8721,7 +8778,7 @@
   "card_section": "utility"
  },
  "switch:dreamotion_smart_white_noise": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "switch:dreamsense_split": {
   "card_section": "utility"
@@ -8831,9 +8888,6 @@
  "switch:lp_control_press_and_hold": {
   "card_section": "utility"
  },
- "switch:lp_control_speaker_pairing": {
-  "card_section": "utility"
- },
  "switch:lp_control_special_memory": {
   "card_section": "utility"
  },
@@ -8875,7 +8929,7 @@
   "card_section": "lighting"
  },
  "switch:motionflex_music_usb": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "switch:mpe_left_auto": {
   "card_section": "utility"
@@ -9022,7 +9076,7 @@
   "card_section": "massage"
  },
  "switch:smartbed_sonic_usb": {
-  "card_section": "utility"
+  "card_section": "audio"
  },
  "switch:stareep_back_massage": {
   "card_section": "massage"

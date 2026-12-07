@@ -2442,9 +2442,9 @@ def render_mlily0() -> str:
                " then ".join(f"`{c:02X}`" for c in (code, codec.STOP)[:1 + releases]))
               for label, code, releases in mlily156.MUSIC_KEYS.values()),
             *((name, frame, frame) for name, frame in (
-                ("Volume 8 (0 to 15)", _hex(codec.frame(
+                ("Music volume 8 (0 to 15)", _hex(codec.frame(
                     codec.BED, mlily156.MUSIC_SETTING, mlily156.MUSIC_VOLUME, 8))),
-                *((f"Music vibration: {option.capitalize()}", _hex(codec.frame(
+                *((f"Music massage: {option.capitalize()}", _hex(codec.frame(
                     codec.BED, mlily156.MUSIC_SETTING, mlily156.MUSIC_SYNC, level)))
                   for level, option in enumerate(mlily156.MUSIC_SYNC_LEVELS)),
             )),
@@ -2499,8 +2499,10 @@ def render_mlily_classic() -> str:
             **{f"{key}_save": f"Save {label.lower()}" for key, (label, _kind) in mlily_classic.EXTRA_LABELS.items()},
             **_MLILY_CLASSIC_SHARED,
         }
+        # A key without a name (the music lock) is not offered.
         for key, action in extras.items():
-            actions[names[key]] = action
+            if key in names:
+                actions[names[key]] = action
         for label, action in actions.items():
             if action is None:
                 continue

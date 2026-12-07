@@ -58,6 +58,8 @@ class ControllerButtonSpec:
     # A maintenance action (e.g. a refresh for a bed that never pushes state):
     # a diagnostic entity, disabled by default.
     diagnostic: bool = field(default=False, kw_only=True)
+    # A setting rather than a control (e.g. speaker pairing): shown under Configuration.
+    config: bool = field(default=False, kw_only=True)
     # Only movement, presets, memory, massage and light are on by default.
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
     # Fills a translated name template, e.g. ``{action}``, with an app label.

@@ -24,7 +24,7 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
-from ..card import CARD_LIGHT_MOOD, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
+from ..card import CARD_AUDIO, CARD_LIGHT_MOOD, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ..codec import okin_5a as star
 from ..codec.ff_frame import with_crc
 from ..command_scheduler import Delivery, delivered
@@ -655,11 +655,11 @@ class SleepStarController(BedController):
             )
             for key, label, method in (
                 ("music", "Switch to music", SleepStarController.switch_to_music),
-                ("previous_track", "Previous track", SleepStarController.media_previous),
+                ("previous_track", "Previous music track", SleepStarController.media_previous),
                 ("play_pause", "Play or pause music", SleepStarController.media_play_pause),
-                ("next_track", "Next track", SleepStarController.media_next),
-                ("volume_up", "Speaker volume up", SleepStarController.media_volume_up),
-                ("volume_down", "Speaker volume down", SleepStarController.media_volume_down),
+                ("next_track", "Next music track", SleepStarController.media_next),
+                ("volume_up", "Music volume up", SleepStarController.media_volume_up),
+                ("volume_down", "Music volume down", SleepStarController.media_volume_down),
                 ("usb_play", "Play USB music", SleepStarController.usb_play),
                 ("usb_exit", "Leave USB music", SleepStarController.usb_exit),
                 ("reset_sound", "Reset sound settings", SleepStarController.reset_sound),
@@ -690,6 +690,7 @@ class SleepStarController(BedController):
                 NOISE_SOUND,
                 tuple(NOISE_SOUNDS),
                 noise,
+                card=CARD_AUDIO,
             ),
             ControllerSelectSpec(
                 "sleepstar_sound_preset",
@@ -733,6 +734,7 @@ class SleepStarController(BedController):
                 NOISE_VOLUME_MAX,
                 1,
                 volume,
+                card=CARD_AUDIO,
             ),
         )
 

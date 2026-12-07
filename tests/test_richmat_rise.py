@@ -167,7 +167,8 @@ async def test_music_keys_and_the_lock_long_press_are_separate(app, instant):
     await ctrl.execute_action(1, long=True)
     assert packets(coord) == ["6e010084f3", "6e01006edd"]
     keys = {s.key for s in ctrl.controller_button_specs}
-    assert {"richmat_classic_1", "richmat_classic_1_long"} <= keys
+    # The music lock tap still routes, but only its long press, the bed lock, is offered.
+    assert "richmat_classic_1_long" in keys and "richmat_classic_1" not in keys
     music = {
         c.short.lower(): c.node
         for c in ctrl._controls
@@ -530,7 +531,7 @@ def _music_layouts() -> list[tuple[str, str]]:
 async def test_every_music_layout_offers_its_music_keys_as_disabled_taps(app, layout, instant):
     ctrl, coord = controller(app, layout)
     specs = {s.key: s for s in ctrl.controller_button_specs}
-    music = [c for c in ctrl._controls if c.short and c.short.lower() in _MUSIC_CODES]
+    music = [c for c in ctrl._controls if c.short and c.short.lower() in _MUSIC_CODES - {"d9"}]
     assert music
     for button in music:
         assert not button.excluded_short, button

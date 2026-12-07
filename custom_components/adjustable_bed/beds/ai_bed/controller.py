@@ -7,13 +7,24 @@ from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field
 from functools import partial
 from time import monotonic
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_CLIMATE, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_PRESETS, CARD_UTILITY
+from ...card import (
+    CARD_AUDIO,
+    CARD_AUDIO_VOLUME,
+    CARD_CLIMATE,
+    CARD_MASSAGE,
+    CARD_PRESET_SAVE,
+    CARD_PRESETS,
+    CARD_UTILITY,
+    CardPlacement,
+    CardRole,
+    CardSection,
+)
 from ...codec import ai_bed as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
 from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE
@@ -278,7 +289,7 @@ class AiBedController(BedController):
                 key.replace("_", " ").capitalize(),
                 partial(press_audio, key=key),
                 translation_key=f"ai_bed_{key}",
-                card=CARD_UTILITY,
+                card=_AUDIO_CARDS.get(key, CARD_UTILITY),
             )
             for key in audio
         )
@@ -289,7 +300,7 @@ class AiBedController(BedController):
         music = (
             ControllerNumberSpec(
                 "ai_bed_music_volume", "ai_bed_music_volume", MUSIC_VOLUME, 0, 31, 1,
-                set_music_volume, assumed_state=True,
+                set_music_volume, assumed_state=True, card=CARD_AUDIO_VOLUME,
             ),
         ) if self.profile.music_page else ()
         if self.profile.key != "305":
@@ -356,14 +367,14 @@ class AiBedController(BedController):
         if self.profile.music_page:
             specs.append(ControllerSwitchSpec(
                 "ai_bed_music", "ai_bed_music", partial(set_music, playing=True),
-                state_key=MUSIC_PLAYING, assumed_state=True,
+                state_key=MUSIC_PLAYING, assumed_state=True, card=CARD_AUDIO,
             ))
             # Only names without M1-M3 show the music screen's stop switch.
             if not self._m_name:
                 specs.append(ControllerSwitchSpec(
                     "ai_bed_music_auto_stop", "ai_bed_music_auto_stop",
                     partial(set_music, playing=False), state_key=MUSIC_AUTO_STOP,
-                    assumed_state=True,
+                    assumed_state=True, card=CARD_AUDIO,
                 ))
         if self._has_bone_conduction:
             specs.extend(
@@ -406,11 +417,11 @@ class AiBedController(BedController):
                 ControllerSelectSpec(
                     "ai_bed_music_track", "ai_bed_music_track", MUSIC_TRACK,
                     tuple(str(track) for track in range(1, self.music_track_count + 1)),
-                    select_music_track,
+                    select_music_track, card=CARD_AUDIO,
                 ),
                 ControllerSelectSpec(
                     "ai_bed_music_repeat", "ai_bed_music_repeat", MUSIC_REPEAT,
-                    tuple(MUSIC_REPEATS), select_music_repeat,
+                    tuple(MUSIC_REPEATS), select_music_repeat, card=CARD_AUDIO,
                 ),
             ]
         return tuple(specs)
@@ -1350,6 +1361,10 @@ FIXED = {
 FIXED_LABELS = {key: key.replace("_", " ").capitalize() for key in FIXED}
 DIAGNOSTICS = {"status", "capabilities", "firmware", "build_target"}
 MUSIC_BUTTONS = ("music_previous", "music_next")
+_AUDIO_CARDS: Final = {
+    "music_previous": CardPlacement(CardSection.AUDIO, CardRole.PREVIOUS),
+    "music_next": CardPlacement(CardSection.AUDIO, CardRole.NEXT),
+}
 VOICE_BUTTONS = ("voice_volume_up", "voice_volume_down")
 
 

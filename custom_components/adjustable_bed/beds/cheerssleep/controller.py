@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, Final, Literal, cast
 from homeassistant.const import EntityCategory
 
 from ...app_session import app_session
-from ...card import CARD_MASSAGE, CARD_UTILITY
+from ...card import CARD_AUDIO_VOLUME, CARD_MASSAGE, CARD_UTILITY
 from ...codec import cheerssleep as codec
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey, sided
@@ -20,7 +20,7 @@ from ...profiles import cheerssleep as app
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import ProfileExecution, require_controller
 from ..builder import BuildContext
-from ..catalog_buttons import Kind, catalog_button
+from ..catalog_buttons import MUSIC_KEYS, Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -48,15 +48,15 @@ STANDALONE_SIDE: Final = 1
 
 # The bed speaker's controls, named for the person at the bed.
 _MUSIC_LABELS: Final = {
-    "previous_track": "Previous track",
-    "play_pause": "Play or pause music",
-    "next_track": "Next track",
+    "previous_track": MUSIC_KEYS[0xD2],
+    "play_pause": MUSIC_KEYS[0xD7],
+    "next_track": MUSIC_KEYS[0xD3],
     "music_toggle": "Music on/off",
-    "bass_toggle": "Bass on/off",
-    "volume_increase": "Volume up",
-    "volume_decrease": "Volume down",
-    "bass_increase": "Bass up",
-    "bass_decrease": "Bass down",
+    "bass_toggle": "Music bass on/off",
+    "volume_increase": MUSIC_KEYS[0xD4],
+    "volume_decrease": MUSIC_KEYS[0xD5],
+    "bass_increase": "Music bass up",
+    "bass_decrease": "Music bass down",
 }
 # I/HI sliders and their state; the state's name is the number's key.
 _LEVELS: Final = {"sonic": keys.SONIC_LEVEL, "volume": keys.VOLUME, "bass": keys.BASS}
@@ -769,7 +769,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 lambda ctrl, value, name=name: require_controller(
                     ctrl, CheersSleepController
                 ).set_level(name, int(value)),
-                card=CARD_MASSAGE if name == "sonic" else CARD_UTILITY,
+                card={"sonic": CARD_MASSAGE, "volume": CARD_AUDIO_VOLUME}.get(name, CARD_UTILITY),
             )
             for name, state in _LEVELS.items()
         )

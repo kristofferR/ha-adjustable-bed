@@ -682,28 +682,28 @@ def test_a_long_press_light_off_stays_a_button_beside_the_light():
 
 
 # The audio receiver keys each of these remotes shows, with the code it sends.
+# The music lock key's tap is not offered.
 _RECEIVER = {
-    "Previous track": "d2",
-    "Next track": "d3",
+    "Previous music track": "d2",
+    "Next music track": "d3",
     "Music volume up": "d4",
     "Music volume down": "d5",
-    "Music vibration": "d6",
+    "Music massage mode": "d6",
     "Play or pause music": "d7",
-    "Toggle Bluetooth speaker": "d8",
-    "Music lock": "d9",
+    "Bluetooth music on/off": "d8",
 }
 # Every layout's audio buttons: name -> (key, side byte).
 _AUDIO = {
     "CWRM": {
         name: (code, 0)
         for name, code in (
-            ("Change music volume", "b7"), ("Change music", "b8"), ("Turn off music", "b9"),
+            ("Cycle music volume", "b7"), ("Cycle music track", "b8"), ("Music off", "b9"),
         )
     },
     "F4RM": {
         name: (code, 0)
         for name, code in _RECEIVER.items()
-        if name not in ("Music volume up", "Music lock")
+        if name != "Music volume up"
     },
     "FGRM": {name: (code, 0) for name, code in _RECEIVER.items()},
     "FMRM": {name: (code, 0) for name, code in _RECEIVER.items()},
@@ -712,7 +712,7 @@ _AUDIO = {
         for side_name, side in (("Left", 0), ("Right", 1))
         for name, code in _RECEIVER.items()
     },
-    "G7RM": {"Toggle Bluetooth speaker": ("d8", 0)},
+    "G7RM": {"Bluetooth music on/off": ("d8", 0)},
 }
 
 

@@ -336,11 +336,12 @@ def test_dead_once_long_binding_is_not_a_command():
 
 # Every speaker key the report binds (P1-C158..C163, C166, C167 / P2-C128..C133,
 # C136, C137), by layout and node. F4RM:4 has no payload and G7RM:17 is the torch.
+# The music lock key's tap (FGRM:1, FMRM:2, FNRM:5) is not offered.
 SPEAKER_KEYS = {
     "F4RM": {1: 0xD2, 3: 0xD3, 6: 0xD5, 7: 0xD6, 8: 0xD8, 9: 0xD7},
-    "FGRM": {1: 0xD9, 3: 0xD8, 4: 0xD4, 5: 0xD5, 6: 0xD6, 7: 0xD7, 8: 0xD2, 9: 0xD3},
-    "FMRM": {2: 0xD9, 4: 0xD8, 5: 0xD4, 6: 0xD5, 7: 0xD6, 8: 0xD7, 9: 0xD2, 10: 0xD3},
-    "FNRM": {5: 0xD9, 7: 0xD8, 8: 0xD4, 9: 0xD5, 10: 0xD6, 11: 0xD7, 12: 0xD2, 13: 0xD3},
+    "FGRM": {3: 0xD8, 4: 0xD4, 5: 0xD5, 6: 0xD6, 7: 0xD7, 8: 0xD2, 9: 0xD3},
+    "FMRM": {4: 0xD8, 5: 0xD4, 6: 0xD5, 7: 0xD6, 8: 0xD7, 9: 0xD2, 10: 0xD3},
+    "FNRM": {7: 0xD8, 8: 0xD4, 9: 0xD5, 10: 0xD6, 11: 0xD7, 12: 0xD2, 13: 0xD3},
     "G7RM": {6: 0xD8},
 }
 
@@ -351,8 +352,7 @@ SPEAKER_KEYS = {
     [(layout, node, operand) for layout, keys in SPEAKER_KEYS.items() for node, operand in keys.items()],
 )
 async def test_speaker_and_music_keys_send_their_operands(layout, node, operand, wire, instant):
-    # D2-D8 send once on touch down; the music-lock D9 sends on release before
-    # its long press fires.
+    # D2-D8 send once on touch down.
     ctrl, coord = controller(layout, wire)
     spec = next(s for s in ctrl.controller_button_specs if s.key == f"richmat_classic_{node}")
     await spec.press_fn(ctrl)
@@ -361,16 +361,18 @@ async def test_speaker_and_music_keys_send_their_operands(layout, node, operand,
 
 @pytest.mark.parametrize(
     ("layout", "node", "name"),
-    [("F4RM", 1, "Previous"), ("F4RM", 9, "Start pause"), ("FGRM", 4, "Volume up"),
-     ("FGRM", 1, "Music lock"), ("FNRM", 13, "Next"), ("G7RM", 6, "On/off")],
+    [("F4RM", 1, "Previous music track"), ("F4RM", 9, "Play or pause music"),
+     ("FGRM", 4, "Music volume up"), ("FNRM", 13, "Next music track"),
+     ("G7RM", 6, "Bluetooth music on/off")],
 )
-def test_speaker_keys_keep_their_app_names(layout, node, name):
+def test_speaker_keys_take_the_shared_music_names(layout, node, name):
     ctrl, _ = controller(layout)
     assert next(s for s in ctrl.controller_button_specs if s.key == f"richmat_classic_{node}").name == name
 
 
 async def test_music_lock_long_press_still_locks(instant):
     ctrl, coord = controller("FGRM")
+    assert "richmat_classic_1" not in {s.key for s in ctrl.controller_button_specs}
     spec = next(s for s in ctrl.controller_button_specs if s.key == "richmat_classic_1_long")
     await spec.press_fn(ctrl)
     assert bytes.fromhex(packets(coord)[0]) == p.control(b"\x84", "FRAMED")

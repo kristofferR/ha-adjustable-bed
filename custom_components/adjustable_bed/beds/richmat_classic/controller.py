@@ -43,7 +43,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
-from ..richmat.labels import resource_label
+from ..richmat.labels import remote_music_name, resource_label
 from . import rise
 from .caller import RETAIN, Selection, effective_status, nordic_label, transition
 from .profiles import RISE_APPS, Control, controls, load_catalog
@@ -227,7 +227,12 @@ class RichmatClassicController(BedController):
         return self._nordic_label(self._button(node)) is not None
 
     def _control_label(self, button: Control) -> str:
-        return self._app_name(button) or self._nordic_label(button) or resource_label(button.label)
+        return (
+            self._app_name(button)
+            or self._nordic_label(button)
+            or remote_music_name(button.short)
+            or resource_label(button.label)
+        )
 
     def _app_name(self, button: Control) -> str | None:
         """The app's name for a control the catalog leaves as "Control N"."""

@@ -326,7 +326,7 @@ for it. The ES500 Split-Head and ES500KGD-SHQ/SHK pages use their own
 sided helpers instead and have no such switch.
 
 Selectors 8 and 9 also have the app's Audio Control tab for the bed's own
-speaker. **Previous track**, **Play or pause** and **Next track** send its keys;
+speaker. **Previous music track**, **Play or pause music** and **Next music track** send its keys;
 like the other catalog extras they start disabled.
 **Speaker volume** (0-15) sends the volume, then queries the sonic state, whose
 reply carries the volume in the high nibble of byte 7. **Reset speaker**

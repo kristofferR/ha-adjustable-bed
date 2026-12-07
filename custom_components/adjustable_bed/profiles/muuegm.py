@@ -47,8 +47,6 @@ def _profiles() -> dict[str, MuuegmProfile]:
 
 
 PROFILES: Final = _profiles()
-# ABF07 titles its all-off key as the music Bluetooth switch (music_ble_title).
-PRODUCT_LABELS: Final = {"ABF07": {"MassageModeAllOff": "Bluetooth music on/off"}}
 CHOICES: Final = {key: key for key in PROFILES}
 PALETTE: Final = {
     "yellow": (255, 255, 0),
