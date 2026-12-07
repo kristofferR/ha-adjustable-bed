@@ -8,17 +8,11 @@ from typing import TYPE_CHECKING, cast
 
 from bleak import BleakClient
 from bleak.exc import BleakError
-from bleak_retry_connector import establish_connection
 
-from ..address_lock import ReentrantAddressLock, async_get_connect_lock
-from ..bluetooth_freshness import async_wait_for_advertisement
+from ..address_lock import async_get_connect_lock
 from ..bluetooth_transport import (
-    async_path_for_source,
-    async_prepare_fresh_proxy_gatt,
-    client_source,
     client_uses_hci_management,
     esphome_backend,
-    require_fresh_proxy_reconnect,
 )
 from ..card import CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ..codec import okin_nframe as codec
@@ -26,17 +20,14 @@ from ..command_scheduler import (
     capture_caller_cancellation,
     current_command_context,
     note_frame_skipped,
-    note_frame_written,
     note_write_not_counted,
 )
 from ..const import (
-    ADAPTER_AUTO,
     CONF_OKIN_REMOTE_BTS_RECEIVER,
-    CONF_PREFERRED_ADAPTER,
     CONF_PROTOCOL_VARIANT,
     DEVICE_INFO_READ_TIMEOUT,
 )
-from ..errors import BedNotConnectedError, failed, invalid
+from ..errors import BedNotConnectedError, invalid
 from ..execution import HOLD_CEILING_MS, STREAM_HOLD, ExecutionCapabilities
 from ..profiles import okin_remote_bts as app
 from .base import BedController, require_controller
@@ -49,7 +40,8 @@ from .entity_specs import (
     MotorControlSpec,
 )
 from .gatt_write import GattWriteDeadlineExpired
-from .proxy_write import proxy_disconnect_confirmation, write_proxy_response
+from .proxy_write import write_proxy_response
+from .settings_link import SettingsErrors, Writer, async_write_settings, verify_peer
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -76,12 +68,6 @@ _ROLES_ERROR = "okin_remote_bts_gatt"
 
 
 @dataclass(frozen=True, slots=True)
-class Writer:
-    characteristic: BleakGATTCharacteristic
-    response: bool
-
-
-@dataclass(frozen=True, slots=True)
 class Roles:
     control: Writer
     led: BleakGATTCharacteristic
@@ -92,17 +78,7 @@ class Roles:
 
 def require_peer(client: BleakClient, address: str) -> None:
     """Verify the actual receiver before inspecting or changing its GATT cache."""
-    if not client.is_connected or client.address.casefold() != address.casefold():
-        raise BedNotConnectedError(_RECEIVER_ERROR)
-    for peer in (getattr(client, "_connected_device", None), getattr(client, "_backend", None)):
-        actual = getattr(peer, "address", None)
-        if isinstance(actual, str) and actual.casefold() != address.casefold():
-            raise BedNotConnectedError(_RECEIVER_ERROR)
-    if (proxy := esphome_backend(client)) is not None and (
-        proxy._address_as_int != int(address.replace(":", ""), 16)
-        or not proxy._source or client_source(client) not in (None, proxy._source)
-    ):
-        raise BedNotConnectedError(_RECEIVER_ERROR)
+    verify_peer(client, address, _RECEIVER_ERROR)
 
 
 @dataclass(frozen=True, slots=True)
@@ -872,96 +848,22 @@ async def async_rename_settings(
     settings page skips a name the receiver already advertises.
     """
     address = coordinator.address
-    data = coordinator.entry.data
-    source = data.get(CONF_PREFERRED_ADAPTER)
-    try:
-        async with coordinator.async_transport_operation("okin_smart_remote_rename"):
-            _, device = await async_wait_for_advertisement(
-                coordinator.hass, address, source=source if source != ADAPTER_AUTO else None,
-            )
-            if device is None or device.address.casefold() != address.casefold():
-                raise BedNotConnectedError(receiver_error)
-            if skip_advertised and device.name == name:
-                return
-            lock = async_get_connect_lock(coordinator.hass, address)
 
-            async def connect() -> BleakClient:
-                return await establish_connection(
-                    BleakClient, device, address, max_attempts=1, use_services_cache=False,
-                )
+    def select(client: BleakClient) -> tuple[Writer, bytes]:
+        if (role := payload_for(client, address)) is None:
+            raise invalid("device_rename_not_supported", device_name=coordinator.name)
+        return role
 
-            client = await connect()
-            proxy = esphome_backend(client)
-            close_pending = True
-            try:
-                require_peer(client, address)
-                path_source = client_source(client)
-                path = async_path_for_source(coordinator.hass, path_source) if path_source else None
-                if (proxy_source := await async_prepare_fresh_proxy_gatt(client, path)) is not None:
-                    previous = client
-                    close_pending = False
-                    await _close_settings(previous, lock, proxy)
-                    client = await connect()
-                    proxy = esphome_backend(client)
-                    close_pending = True
-                    require_peer(client, address)
-                    require_fresh_proxy_reconnect(client, previous, proxy_source)
-                if (role := payload_for(client, address)) is None:
-                    raise invalid("device_rename_not_supported", device_name=coordinator.name)
-                writer, payload = role
-                char, table = writer.characteristic, client.services
-
-                def admit() -> None:
-                    require_peer(client, address)
-                    if client.services is not table or table.get_characteristic(char.handle) is not char:
-                        raise BedNotConnectedError(_ROLES_ERROR)
-
-                # The private settings write stays out of command traces.
-                if writer.response and proxy is not None:
-                    await write_proxy_response(
-                        client, proxy, lock, char, payload, asyncio.get_running_loop().time() + _WRITE_TIMEOUT,
-                        admit=admit, on_submit=None, owner=asyncio.current_task(),
-                        error_key=_WRITE_UNCONFIRMED, disconnect_timeout=_WRITE_TIMEOUT,
-                    )
-                else:
-                    admit()
-                    async with asyncio.timeout(_WRITE_TIMEOUT):
-                        await client.write_gatt_char(char, payload, response=writer.response)
-                note_frame_written(None)
-            finally:
-                if close_pending:
-                    await _close_settings(client, lock, proxy)
-    except BedNotConnectedError:
-        raise
-    except (BleakError, TimeoutError, OSError) as error:
-        raise failed("okin_remote_bts_rename_failed") from error
-
-
-async def _close_settings(
-    client: BleakClient, lock: ReentrantAddressLock, proxy: ESPHomeClient | None,
-) -> None:
-    if proxy is not None:
-        if not lock.proxy_disconnect_pending:
-            confirm = proxy_disconnect_confirmation(
-                client, proxy, error_key=_WRITE_UNCONFIRMED, timeout=_WRITE_TIMEOUT,
-            )
-            if not lock.reserve_proxy_write(confirm, caller=asyncio.current_task()):
-                raise BedNotConnectedError(_WRITE_UNCONFIRMED)
-            # Even a completed write keeps the address until physical teardown.
-            lock.finish_proxy_write(confirm, settled=False)
-        await lock.async_confirm_proxy_disconnect()
-        return
-    if not client.is_connected:
-        return
-
-    async def disconnect() -> None:
-        async with asyncio.timeout(_WRITE_TIMEOUT):
-            await client.disconnect()
-        if client.is_connected:
-            raise failed("okin_remote_bts_rename_failed")
-
-    try:
-        await settled(disconnect())
-    finally:
-        if client.is_connected:
-            lock.retain_setup_client(client)
+    await async_write_settings(
+        coordinator,
+        "okin_smart_remote_rename",
+        select,
+        SettingsErrors(
+            "okin_remote_bts_rename_failed",
+            _WRITE_UNCONFIRMED,
+            advertised=receiver_error,
+            peer=_RECEIVER_ERROR,
+            roles=_ROLES_ERROR,
+        ),
+        skip=(lambda device: device.name == name) if skip_advertised else None,
+    )

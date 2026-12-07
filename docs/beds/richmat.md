@@ -18445,11 +18445,18 @@ are diagnostic events and do not prove a stored alarm time or selected action.
 Receivers with the FFE0 service, FFE2 write and FFE1 notification
 characteristics can join a local Bluetooth group. Use `action: join_group` with
 a four-digit `group`, or `action: leave_group`, on
-[`jerome_bed`](../SERVICES.md#jerome_bed), with `confirm: true`. One ASCII
-command goes to FFE2 without a subscription or reply, and the connection closes
-500 ms later. Selected beds change one at a time. This is receiver-local setup,
-independent of combining beds in Home Assistant, and like the other whole-bed
-settings it needs a standalone or two-address entry.
+[`jerome_bed`](../SERVICES.md#jerome_bed), with `confirm: true`. As in the app,
+the change has a connection of its own: Home Assistant releases the bed's
+control connection, connects again without its startup, subscriptions or
+queries, writes one ASCII command to FFE2 and closes the connection 500 ms
+later. The write goes without response when FFE2 offers it, and the receiver
+sends no reply. Selected beds change one at a time, and a STOP accepted before a
+bed's write cancels the rest. A combined bed that shares one Bluetooth
+connection releases its other side first and keeps that connection until the
+group change has closed. If a group connection fails to close, the other side's
+next connection can fail until the receiver drops it. This is receiver-local setup, independent of combining
+beds in Home Assistant, and like the other whole-bed settings it needs a
+standalone or two-address entry.
 
 #### Timing
 

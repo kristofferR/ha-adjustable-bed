@@ -314,7 +314,7 @@ async def test_discovered_okin_family_requires_app_handset_and_confirmation(hass
     (False, app.NAME_WRITE, "536fc3b861626564"),
 ])
 async def test_ha_rename_uses_only_a_fresh_settings_connection(hass, monkeypatch, css, target, frame):
-    from custom_components.adjustable_bed.beds import okin_remote_bts
+    from custom_components.adjustable_bed.beds import settings_link
 
     entry = entry_for(hass, selection("bedding-all"))
     coordinator = AdjustableBedCoordinator(hass, entry)
@@ -337,9 +337,9 @@ async def test_ha_rename_uses_only_a_fresh_settings_connection(hass, monkeypatch
         assert kwargs["use_services_cache"] is False
         return settings
 
-    monkeypatch.setattr(okin_remote_bts, "establish_connection", connect)
+    monkeypatch.setattr(settings_link, "establish_connection", connect)
     monkeypatch.setattr(
-        okin_remote_bts, "async_wait_for_advertisement",
+        settings_link, "async_wait_for_advertisement",
         AsyncMock(return_value=(None, SimpleNamespace(address=ADDRESS, name="Receiver"))),
     )
     hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator
@@ -741,7 +741,7 @@ async def test_ha_admits_peer_before_proxy_refresh_and_checks_fresh_route(
     hass, monkeypatch, enable_custom_integrations, phase, route, mock_coordinator_connected,
     mock_async_ble_device_from_address, mock_establish_connection,
 ):
-    from custom_components.adjustable_bed.beds import okin_remote_bts
+    from custom_components.adjustable_bed.beds import settings_link
 
     address = SETUP_ADDRESS if phase == "setup" else ADDRESS
     settings = phase == "rename"
@@ -767,8 +767,8 @@ async def test_ha_admits_peer_before_proxy_refresh_and_checks_fresh_route(
     mock_establish_connection.side_effect = [initial, fresh]
     monkeypatch.setattr(config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
     monkeypatch.setattr("bleak_retry_connector.establish_connection", mock_establish_connection)
-    monkeypatch.setattr(okin_remote_bts, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
-    monkeypatch.setattr(okin_remote_bts, "establish_connection", mock_establish_connection)
+    monkeypatch.setattr(settings_link, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device)))
+    monkeypatch.setattr(settings_link, "establish_connection", mock_establish_connection)
 
     if phase == "setup":
         manager = hass.config_entries.flow
@@ -826,7 +826,7 @@ async def test_ha_rename_reports_unclosed_settings_link_and_never_falls_back_fro
     hass, monkeypatch, invalid_css,
 ):
     from custom_components.adjustable_bed.address_lock import async_get_connect_lock
-    from custom_components.adjustable_bed.beds import okin_remote_bts
+    from custom_components.adjustable_bed.beds import settings_link
 
     entry = entry_for(hass, selection("bedding-all"))
     coordinator = AdjustableBedCoordinator(hass, entry)
@@ -835,9 +835,9 @@ async def test_ha_rename_reports_unclosed_settings_link_and_never_falls_back_fro
     client.disconnect = AsyncMock()
     if invalid_css:
         client.services.get_characteristic(codec.SETTINGS_WRITE_UUID).properties = ["read"]
-    monkeypatch.setattr(okin_remote_bts, "establish_connection", AsyncMock(return_value=client))
+    monkeypatch.setattr(settings_link, "establish_connection", AsyncMock(return_value=client))
     monkeypatch.setattr(
-        okin_remote_bts, "async_wait_for_advertisement",
+        settings_link, "async_wait_for_advertisement",
         AsyncMock(return_value=(None, SimpleNamespace(address=ADDRESS, name="Receiver"))),
     )
     lock = async_get_connect_lock(hass, ADDRESS)
@@ -857,7 +857,7 @@ async def test_ha_rename_fences_proxy_until_the_original_peer_confirms_disconnec
     from habluetooth import HaBleakClientWrapper
 
     from custom_components.adjustable_bed.address_lock import async_get_connect_lock
-    from custom_components.adjustable_bed.beds import okin_remote_bts
+    from custom_components.adjustable_bed.beds import settings_link
     from tests.test_rize_aviada import ProxyClient, ProxyWire
 
     entry = entry_for(hass, selection("bedding-all"))
@@ -881,9 +881,9 @@ async def test_ha_rename_fences_proxy_until_the_original_peer_confirms_disconnec
         wrappers.append(wrapper)
 
     connect = AsyncMock(side_effect=wrappers)
-    monkeypatch.setattr(okin_remote_bts, "establish_connection", connect)
+    monkeypatch.setattr(settings_link, "establish_connection", connect)
     monkeypatch.setattr(
-        okin_remote_bts, "async_wait_for_advertisement",
+        settings_link, "async_wait_for_advertisement",
         AsyncMock(return_value=(None, SimpleNamespace(address=ADDRESS, name="Receiver"))),
     )
     address_lock = async_get_connect_lock(hass, ADDRESS)
