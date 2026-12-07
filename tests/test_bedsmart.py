@@ -357,7 +357,12 @@ def test_all_layouts_expose_only_supported_source_gestures():
         assert c.alarm_capability is not None or not c._alarm_actions()
         assert all(not (s.requires_confirmation and s.hold) for s in c.controller_button_specs)
         assert not c.supports_single_address_pairing
-        assert not any("reset" in s.name.lower() for s in c.controller_button_specs)
+        # Reset (62) is offered where the layout has it, behind a confirmation.
+        assert all(
+            s.requires_confirmation and s.enforce_confirmation
+            for s in c.controller_button_specs
+            if s.name == "Reset"
+        )
     for layout in EXCLUDED_LAYOUTS - REMOVED_LAYOUTS:
         with pytest.raises(HomeAssistantError):
             controller(layout)
@@ -453,6 +458,16 @@ def test_f4rm_volume_up_stays_out_because_the_app_sends_nothing():
     assert not {"richmat_classic_4", "richmat_classic_4_long"} & {
         s.key for s in c.controller_button_specs
     }
+
+
+@pytest.mark.parametrize(("wire", "frame"), [("FRAMED", "6e010062d1"), ("RAW", "62")])
+async def test_reset_is_offered_behind_a_confirmation(clock, wire, frame):
+    # The app shows Reset (62) on 40 layouts such as ABRM.
+    c, co = controller("ABRM", wire)
+    spec = next(s for s in c.controller_button_specs if s.name == "Reset")
+    assert spec.requires_confirmation and spec.enforce_confirmation
+    await c.execute_action(int(spec.key.removesuffix("_raw").rsplit("_", 1)[1]))
+    assert packets(co)[0] == frame
 
 
 def test_discovery_alias_precedence_and_manual_reachability():

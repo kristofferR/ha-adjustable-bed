@@ -1885,8 +1885,8 @@ def render_resource_apps() -> str:
         long_frame = _hex(codec.command(int(long, 16))) if long != "none" else "none"
         rows.append((label, raw, framed, long_frame, status, tag, ", ".join(sorted(layouts))))
     return _block(
-        _table(("App", "Stored key", "Catalog layouts", "Outside bed setup", "Shared 3B BED action"), (
-            (profile.name, app, str(len(resource_profiles.LAYOUTS)), ", ".join(sorted(profile.excluded_layouts)), str(profile.accessory_button))
+        _table(("App", "Stored key", "Catalog layouts", "Outside bed setup"), (
+            (profile.name, app, str(len(resource_profiles.LAYOUTS)), ", ".join(sorted(profile.excluded_layouts)))
             for app, profile in resource_profiles.APPS.items()
         )),
         _table(("Input alias", "Layout"), resource_profiles.ALIASES.items()),

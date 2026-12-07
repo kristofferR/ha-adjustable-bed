@@ -164,6 +164,26 @@ async def test_u3rm_selects_each_tagged_motor_on_the_current_link():
     ]
 
 
+def test_offline_light_follows_what_the_legacy_operand_does():
+    # Before the wire is known, offer the light only where Nordic UART keeps it a light.
+    for layout, expected in (("ONRM", True), ("THRM", True), ("A3RM", False), ("R2RM", False)):
+        controller, _ = _controller(_client(_route(0)), layout=layout)
+        assert controller.supports_lights is expected, layout
+
+
+@pytest.mark.parametrize("layout", ["ONRM", "THRM"])
+@pytest.mark.parametrize(("route", "frames"), [(0, ["6e02010071", "6e01003cab", "6e01006edd"]), (2, ["43", "6e"])])
+async def test_legacy_light_toggle_reaches_the_light_on_both_wires(layout, route, frames):
+    # The app's Nordic route sends the light node's legacy operand (com_msg_ubl_on_off_old).
+    client = _client(_route(route))
+    controller, _ = _controller(client, layout=layout)
+    with virtual_clock():
+        await controller.start_notify()
+        assert controller.supports_lights and controller.supports_light_toggle_control
+        await controller.lights_toggle()
+    assert _writes(client) == frames
+
+
 @pytest.mark.parametrize(("route", "frames"), [(0, ["6e02010071", "6e010037a6", "6e01006edd"]), (2, ["37", "6e"])])
 async def test_gvrm_head_sends_legacy_operand_and_foot_leaves_it_unassigned(route, frames):
     client = _client(_route(route))
@@ -584,8 +604,8 @@ async def _hold(hass, device_id, duration, control="richmat_classic_4"):
 async def linked_entry(
     hass, mock_coordinator_connected, mock_establish_connection, enable_custom_integrations
 ):
-    async def setup(layout):
-        client = _client(_route(0))
+    async def setup(layout, route=0):
+        client = _client(_route(route))
         client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
         mock_establish_connection.side_effect = None
         mock_establish_connection.return_value = client
@@ -634,6 +654,20 @@ async def test_ygrm_native_light_toggle_works_with_unknown_power(hass, linked_en
         await hass.services.async_call("light", "toggle", target, blocking=True)
     assert _writes(client) == ["6e01003cab", END]
     assert hass.states.get(row.entity_id).state == "unknown"
+
+
+async def test_onrm_nordic_light_toggles_without_a_power_report(hass, linked_entry):
+    _, client, entry = await linked_entry("ONRM", route=2)
+    light = _entity(hass, entry, "under_bed_lights")
+    assert hass.states.get(light.entity_id).state == "unknown"
+    toggle = _entity(hass, entry, "toggle_light")
+    assert hass.states.get(toggle.entity_id).attributes["light_toggle_fallback"] is True
+    client.write_gatt_char.reset_mock()
+    with virtual_clock():
+        await hass.services.async_call(
+            "button", "press", {"entity_id": toggle.entity_id}, blocking=True
+        )
+    assert _writes(client) == ["43", "6e"]
 
 
 @pytest.mark.parametrize("service", ["turn_on", "toggle"])

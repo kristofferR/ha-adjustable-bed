@@ -31,7 +31,7 @@ from ..catalog_buttons import massage_button
 from ..entity_specs import ControllerButtonSpec, ControllerSelectSpec
 from . import protocol as p
 from . import rise
-from .caller import Selection, effective_status, transition
+from .caller import Selection, effective_status, nordic_label, transition
 from .controller import BEFORE_SETTINGS_WRITE, control_node
 from .profiles import Control
 from .receive import MalformedFrame, ReceiveState
@@ -325,7 +325,13 @@ class AxisDriveController(SessionController):
                 button
                 for button in self._controls
                 if button.resource_keys.get("press_short") == _LIGHT_RESOURCE
-                and (button.short_old is None or self._resolved_wire == "FRAMED")
+                # On Nordic UART the legacy operand is still the light unless the
+                # layout gives it another function (A3RM, BERM, MMRM, R2RM).
+                and (
+                    button.short_old is None
+                    or self._resolved_wire == "FRAMED"
+                    or nordic_label(button) is None
+                )
             ),
             None,
         )
@@ -345,6 +351,13 @@ class AxisDriveController(SessionController):
     @property
     def supports_light_state_feedback(self) -> bool:
         return self.supports_lights
+
+    @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        # ONRM/THRM's Nordic light is a legacy toggle (43): until the bed reports
+        # power, the native toggle is the only action the card can offer.
+        button = self._light_button()
+        return button is not None and button.short_old is not None and nordic_label(button) is None
 
     @property
     def supports_light_color_control(self) -> bool:

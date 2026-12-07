@@ -84,10 +84,10 @@ def test_complete_member_layout_scope_and_controls(app):
             controller(app, layout)
     for layout in ("UYRM", "VYRM"):
         ctrl, _ = controller(app, layout)
+        # Every app shows the same aroma button; none of them is an accessory route.
         action = next(c for c in ctrl._controls if c.short == "3B")
-        assert action.excluded_short is (app in ("lady_americana", "sta2"))
-        keys = {s.key for s in ctrl.controller_button_specs}
-        assert (f"richmat_classic_{action.node}" in keys) is (app in ("acaa", "zerogravity"))
+        assert not action.excluded_short
+        assert f"richmat_classic_{action.node}" in {s.key for s in ctrl.controller_button_specs}
     if app != "zerogravity":
         for layout in ("BBRM", "OVRM", "W8RM"):
             assert controller(app, layout)[0].held_control_options

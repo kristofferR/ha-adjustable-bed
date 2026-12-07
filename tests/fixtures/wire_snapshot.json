@@ -107791,6 +107791,7 @@
 "button:richmat_classic_15": {"status":"ok","writes":[[0,"0000fff2",true,"6e01002f9e",1,0],[157,"0000fff2",true,"6e01006edd",1,0]]},
 "button:richmat_classic_15_long": {"status":"ok","writes":[[3000,"0000fff2",true,"6e01002c9b",1,0],[3157,"0000fff2",true,"6e01006edd",1,0]]},
 "button:richmat_classic_16": {"status":"ok","writes":[[0,"0000fff2",true,"6e010031a0",1,0],[157,"0000fff2",true,"6e01006edd",1,0]]},
+"button:richmat_classic_19": {"status":"ok","writes":[[0,"0000fff2",true,"6e010062d1",1,0],[157,"0000fff2",true,"6e01006edd",1,0]]},
 "button:richmat_classic_20": {"status":"ok","writes":[[0,"0000fff2",true,"6e01004cbb",1,0],[157,"0000fff2",true,"6e01006edd",1,0]]},
 "button:richmat_classic_22": {"status":"ok","writes":[[0,"0000fff2",true,"6e01004ebd",1,0],[157,"0000fff2",true,"6e01006edd",1,0]]},
 "button:richmat_classic_23": {"status":"ok","writes":[[0,"0000fff2",true,"6e01005ecd",1,0],[157,"0000fff2",true,"6e01006edd",1,0]]},

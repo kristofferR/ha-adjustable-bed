@@ -65,7 +65,8 @@ def test_every_frozen_resource_event_uses_its_member_getter_and_wire(app, total)
             button = next(c for c in catalog.models[row["variant"].upper()].controls if c.node == row["node"])
             raw = row["protocol"] == "P1"
             resource = row["resource"]
-            if row["scope"] != "EXCLUDED_NON_BED_DESK":
+            # The aroma button (3B), once an excluded accessory, is a bed control.
+            if row["scope"] != "EXCLUDED_NON_BED_DESK" and row["command_hex"] != "3b":
                 excluded = button.excluded_long if "long" in row["event"] else button.excluded_short
                 assert excluded == (row["scope"] == "EXCLUDED_ACCESSORY"), row
             # Every ordinary frozen event remains bound to this app's exact
@@ -136,6 +137,17 @@ async def test_e3rm_held_recall_and_next_poll_save_use_50ms_cleanup(app, wire, i
     await ctrl.execute_action(1)
     assert packets(coord) == (["2b", "6e"] if wire == "RAW" else ["6e01002b9a", "6e01006edd"])
     assert not ctrl._selection.armed
+
+
+@pytest.mark.parametrize("app", ["luunarise2", "powercool"])
+@pytest.mark.parametrize("layout", ["UYRM", "VYRM"])
+@pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
+async def test_aroma_button_is_a_bed_control(app, layout, wire, instant):
+    ctrl, coord = controller(app, layout, wire)
+    aroma = next(c for c in ctrl._controls if c.short == "3B")
+    assert f"richmat_classic_{aroma.node}" in {s.key for s in ctrl.controller_button_specs}
+    await ctrl.execute_action(aroma.node)
+    assert packets(coord) == (["3b", "6e"] if wire == "RAW" else ["6e01003baa", "6e01006edd"])
 
 
 @pytest.mark.parametrize("app", ["luunarise2", "powercool"])
