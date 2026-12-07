@@ -229,6 +229,10 @@ class RichmatClassicController(BedController):
     def _control_label(self, button: Control) -> str:
         return self._nordic_label(button) or resource_label(button.label)
 
+    def _long_press_label(self, button: Control, label: str) -> str:
+        """The name of a key's distinct long press; ``label`` names its tap."""
+        return f"{label} (long press)"
+
     def _validate_saved_alarm_selection(self, selected: object) -> None:
         available = self._alarm_actions()
         if self.app in RISE_APPS and isinstance(selected, str):
@@ -729,7 +733,7 @@ class RichmatClassicController(BedController):
                     result.append(catalog_button(key + "_long", "Save " + label, long, kind=Kind.SAVE))
                 elif button.long != button.short:
                     # Another long operand's effect is unnamed: there to enable.
-                    result.append(catalog_button(key + "_long", f"{label} (long press)", long, enabled=False))
+                    result.append(catalog_button(key + "_long", self._long_press_label(button, label), long, enabled=False))
         result.append(ControllerButtonSpec(
             "richmat_classic_release", "Release", lambda c: c.stop_all(),
             translation_key="richmat_classic_release", release_only=True, card=CARD_HIDDEN,

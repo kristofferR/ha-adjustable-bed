@@ -617,20 +617,5 @@ ALARM_COMBINATIONS: Final = {
     0x30: (0xA9, 0xAA, 0xAB),
 }
 
-EXCLUDED_MEDIA_RESOURCES = frozenset(
-    {
-        "@string/adjust_volume",
-        "@string/k_music_lock",
-        "@string/k_next",
-        "@string/k_on_off",
-        "@string/k_previous",
-        "@string/k_start_pause",
-        "@string/k_volume_down",
-        "@string/k_volume_up",
-        "@string/swtch_music",
-        "@string/turn_off_music",
-    }
-)
-
 # These screens only choose a child layout; the child is configured directly.
 PICKER_LAYOUTS: Final = frozenset({"ZRS0", "ZRS1", "ZRS2", "ZRS3"})
