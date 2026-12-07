@@ -1744,9 +1744,13 @@ export class AdjustableBedCard extends LitElement {
           </span>
           <input type="range" aria-label=${name} min="0" max="100" step="1"
             .value=${String(percent ?? 0)} ?disabled=${disabled}
-            @change=${(e: Event) => this._call("media_player", "volume_set", entityId, {
-              volume_level: (e.currentTarget as HTMLInputElement).valueAsNumber / 100,
-            })} />
+            @change=${(e: Event) => {
+              const input = e.currentTarget as HTMLInputElement;
+              const requested = input.valueAsNumber / 100;
+              // The thumb shows the reported level; the bed's reply moves it.
+              input.value = String(percent ?? 0);
+              this._call("media_player", "volume_set", entityId, { volume_level: requested });
+            }} />
         </label>` : nothing}
         ${steps ? html`<div class="audio-buttons">
           ${key("volume_down", "mdi:minus", "audio.volume_down")}

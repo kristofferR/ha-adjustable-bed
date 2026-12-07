@@ -457,8 +457,9 @@ playback, and on AS models **Music on/off**, **Music bass on/off**, and
 down**, which repeat while held and also work with
 [Hold control](../SERVICES.md#hold_control) (`volume_increase`,
 `volume_decrease`, `bass_increase`, `bass_decrease`). I/HI models also get a
-**Music bass** slider from 0 to 100. The volume and bass show the value last
-sent until a D0 reply reports the bed's own, as **Sonic massage level** does. The app offers the I/HI music page only while the bed reports
+**Music bass** slider from 0 to 100. The bass shows the value last sent until a
+D0 reply reports the bed's own, as **Sonic massage level** does; the Speaker's
+volume comes only from the D0 reply. The app offers the I/HI music page only while the bed reports
 its music control mode (D0 byte 8, bit 0), which **Switch sonic control mode**
 changes; the integration does not hold these controls back.
 

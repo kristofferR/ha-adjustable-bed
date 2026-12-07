@@ -212,7 +212,10 @@ test("the player row offers only the speaker's features and calls media_player a
   (binding(buttons[1], "@click") as () => void)();
   const slider = templates(row).find((template) => hasMarkup(template, 'type="range"'))!;
   expect(binding(slider, ".value")).toBe("40");
-  (binding(slider, "@change") as (event: unknown) => void)({ currentTarget: { valueAsNumber: 75 } });
+  const input = { valueAsNumber: 75, value: "75" };
+  (binding(slider, "@change") as (event: unknown) => void)({ currentTarget: input });
+  // The thumb returns to the reported level until the bed reports the new one.
+  expect(input.value).toBe("40");
   expect(calls).toEqual([
     ["media_player", "media_pause", { entity_id: "media_player.speaker" }],
     ["media_player", "volume_set", { entity_id: "media_player.speaker", volume_level: 0.75 }],

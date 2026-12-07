@@ -13,6 +13,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Final
 
+from awesomeversion import AwesomeVersion
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
@@ -21,6 +22,8 @@ from homeassistant.loader import async_get_integration
 from .automation_references import automation_configs
 from .beta_feedback import REPOSITORY, breaking_changes_url
 from .const import DOMAIN
+
+_DOCS_SINCE: Final = AwesomeVersion("5.1.0")
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,7 +67,10 @@ class Removal:
         if self.use is not None:
             call += f" → `{self.use}`"
         if self.docs is not None and version is not None:
-            call += f" ([how]({REPOSITORY}/blob/v{version}/{self.docs}))"
+            # A release after 5.1.0 ships these docs under its tag; a build from
+            # main still says 5.1.0, whose tag predates them.
+            ref = f"v{version}" if AwesomeVersion(version) > _DOCS_SINCE else "main"
+            call += f" ([how]({REPOSITORY}/blob/{ref}/{self.docs}))"
         return call
 
 

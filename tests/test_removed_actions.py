@@ -165,3 +165,9 @@ def test_solace_audio_repair_names_the_replacement_for_each_operation() -> None:
         "`adjustable_bed.solace_audio` → `select.select_option or media_player.volume_set`"
         + how
     ]
+
+
+def test_solace_audio_repair_links_docs_a_5_1_0_build_has() -> None:
+    (removal,) = [r for r in REMOVALS if r.action == "solace_audio" and r.value == "query"]
+    # The 5.1.0 tag predates these docs, and a build from main still says 5.1.0.
+    assert "/blob/main/docs/SERVICES.md#solace" in removal.line("5.1.0")
