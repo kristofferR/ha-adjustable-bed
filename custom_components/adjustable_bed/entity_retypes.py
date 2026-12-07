@@ -35,12 +35,11 @@ from .const import (
     BED_TYPE_SCOTT_LIVING,
     DOMAIN,
 )
-from .paired_coordinator import entity_runtimes
+from .paired_coordinator import PairedBedCoordinator, entity_runtimes
 
 if TYPE_CHECKING:
     from .beds.base import BedController
     from .coordinator import AdjustableBedCoordinator
-    from .paired_coordinator import PairedBedCoordinator
 
 
 @dataclass(frozen=True, slots=True)
@@ -326,7 +325,7 @@ def async_carry_over_retyped_entities(
         sides_enabled.append(newly_enabled)
         for domain, key in (*NOW_ENABLED, *newly_enabled):
             enable(runtime.entity_unique_id(key), domain)
-    if len(runtimes) > 1 and sides_enabled:
+    if isinstance(coordinator, PairedBedCoordinator) and sides_enabled:
         # A pair's parent offers a button both sides have as one "<key>_both" button.
         for domain, key in frozenset.intersection(*sides_enabled):
             if domain == "button":

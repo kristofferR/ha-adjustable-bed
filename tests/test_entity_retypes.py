@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
@@ -24,6 +24,7 @@ from custom_components.adjustable_bed.entity_retypes import (
     async_retyped_entities_built,
 )
 from custom_components.adjustable_bed.entity_sweep import EntityLedger
+from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 
 ADDRESS = "AA:BB:CC:DD:EE:01"
 # What the platforms build: the light and the shared massage timer.
@@ -644,7 +645,8 @@ async def test_a_newly_enabled_button_is_enabled_on_both_sides_and_the_pair(
         )
         for side in ("left", "right")
     )
-    pair = SimpleNamespace(entity_unique_id=lambda key: f"{ADDRESS}_{key}")
+    pair = MagicMock(spec=PairedBedCoordinator)
+    pair.entity_unique_id.side_effect = lambda key: f"{ADDRESS}_{key}"
     rows = {
         key: registry.async_get_or_create(
             "button", DOMAIN, f"{ADDRESS}_{key}", config_entry=entry,
