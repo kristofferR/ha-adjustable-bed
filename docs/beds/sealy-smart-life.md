@@ -1,6 +1,6 @@
 # Sealy Smart Life China
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR)
 

@@ -1,6 +1,6 @@
 # Casper Base app
 
-**Status:** Confirmed working on Casper Base MAX
+**Status:** Partly tested (the Casper Base MAX works; other products need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 

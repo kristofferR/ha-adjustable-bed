@@ -450,8 +450,10 @@ under `custom_components/adjustable_bed/frontend/`.
     (`card.py`): each spec type has a default (controller buttons, selects and
     numbers go to utility, controller state stays hidden), so **when you add an
     entity that belongs elsewhere in the card, set `card=` on its spec or
-    description**; never add key lists to the card. Then regenerate the card's
-    test fixture with `uv run --no-sync python -m tests.card_placements`.
+    description**; never add key lists to the card. The placement attributes are
+    capability attributes, so the card still finds an entity while it is
+    unavailable. Then regenerate the card's test fixture with
+    `uv run --no-sync python -m tests.card_placements`.
   - `adjustable-bed-card.ts` — the card element (renders only sections that have
     entities; all colour comes from HA theme CSS variables).
   - `editor.ts` — visual editor (`ha-form` + device picker + section toggles).
@@ -466,7 +468,10 @@ under `custom_components/adjustable_bed/frontend/`.
   bun install --frozen-lockfile
   bun run check   # tsc (TypeScript 7) typecheck + esbuild bundle
   bun test        # discovery, paired-state and hold behavior
+  bun run test:browser  # compact card in Chromium; set CHROMIUM_PATH if needed
   ```
+  The browser check uses synthetic Home Assistant state and recorded service
+  calls.
   The bundle is written to `frontend/dist/adjustable-bed-card.js` and is
   **committed** (it ships with the integration). Rebuild and commit it whenever
   you change `frontend/src`.

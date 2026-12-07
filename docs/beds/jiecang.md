@@ -1526,7 +1526,7 @@ Based on Dreamotion Smart 1.1.8. Hardware behavior remains unverified.
 
 **App:** [Progressive Sleep](https://play.google.com/store/apps/details?id=progressive.app) 1.4.8 (148), `progressive.app`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1633,7 +1633,7 @@ remain unverified on both routes.
 
 **App:** Beyosa 1.0.0 (1), `com.beyosa.bed`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1748,7 +1748,7 @@ unverified on hardware.
 
 **App:** Duroflex Wave 1.0.2 (3), `com.droflex.app.android.bed`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1868,7 +1868,7 @@ remains open.
 
 **App:** NeomotionF 1.0.1 (3), `com.neomotion.app.android`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

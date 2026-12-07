@@ -1,6 +1,6 @@
 # Vibradorm
 
-**Status:** Tested (generic controller); the Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex app profiles need testing
+**Status:** Partly tested (the generic controller; the Caresse, Werkmeister, VMAT, Froli Control, V-MAT Basic and Lattoflex app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -1291,7 +1291,7 @@ or that a particular controller reports positions.
 
 **App:** [Froli Control](https://play.google.com/store/apps/details?id=de.vibradorm.froli) 0.23 (20), `de.vibradorm.froli`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1734,7 +1734,7 @@ Based on `com.vibradorm.vmatbasic` 2.4.3 (14) (`basic`, `cbi` and `xtbox` in
 
 **App:** Lattoflex 1.3.1 (11), `de.fuse.lattoflex.lattoflex`
 
-**Status:** Not yet tested on a physical receiver
+**Status:** Not yet tested
 
 #### Setup
 

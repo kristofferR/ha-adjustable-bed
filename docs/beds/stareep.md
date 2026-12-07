@@ -1,6 +1,6 @@
 # Stareep R3, S3 and MI 70
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -406,7 +406,7 @@ Based on the MI 70 temperature screen in Stareep 1.1.0.
 
 **App:** Stareep 1.0.6 (12), `com.dreames.yuexsleep`
 
-**Status:** Not yet tested (hardware unverified)
+**Status:** Not yet tested
 
 #### Setup
 

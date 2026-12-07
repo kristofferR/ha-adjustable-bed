@@ -1,8 +1,10 @@
 # OCTO Smart Control
 
-**Status:** Partly tested (Standard 2-4 motor receivers work in [#73](https://github.com/kristofferR/ha-adjustable-bed/issues/73), [#440](https://github.com/kristofferR/ha-adjustable-bed/issues/440) and [#499](https://github.com/kristofferR/ha-adjustable-bed/issues/499), and a Star2 DA1458X in [#510](https://github.com/kristofferR/ha-adjustable-bed/issues/510); an RTV TV lift was reported working in [#440](https://github.com/kristofferR/ha-adjustable-bed/issues/440); the other OCTO Smart Control app features need testing)
+**Status:** Partly tested (Standard 2-4 motor receivers, a Star2 DA1458X and an RTV TV lift; the other app features need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), [_pm](https://community.home-assistant.io/t/how-to-setup-esphome-to-control-my-bluetooth-controlled-octocontrol-bed/540790), [goedh452](https://community.home-assistant.io/t/how-to-setup-esphome-to-control-my-bluetooth-controlled-octocontrol-bed/540790/10), Murp, and [Brokkert](https://github.com/Brokkert)
+
+**Testing:** Standard receivers work in [#73](https://github.com/kristofferR/ha-adjustable-bed/issues/73), [#440](https://github.com/kristofferR/ha-adjustable-bed/issues/440) and [#499](https://github.com/kristofferR/ha-adjustable-bed/issues/499), a Star2 DA1458X in [#510](https://github.com/kristofferR/ha-adjustable-bed/issues/510), and an RTV TV lift was reported working in [#440](https://github.com/kristofferR/ha-adjustable-bed/issues/440). The other OCTO Smart Control app features need testing.
 
 **Setup:** choose OCTO for beds controlled by OCTO Smart Control. Octo Remote Star2 receivers are a separate variant.
 
@@ -840,7 +842,7 @@ The current app confirms these lifecycle details:
 
 **App:** [Cosyworld Smart Control](https://play.google.com/store/apps/details?id=de.cosyworld.cosysmartcontrolapp) 1.0.09, `de.cosyworld.cosysmartcontrolapp`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

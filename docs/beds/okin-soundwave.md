@@ -363,7 +363,7 @@ responds.
 
 **App:** [Secret Motion Bed (시크릿 모션베드)](https://play.google.com/store/apps/details?id=com.secret.motionbed) 1.0.2 (7), `com.secret.motionbed`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

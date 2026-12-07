@@ -327,8 +327,9 @@ Based on Sleep Assist 2.5.5 (`com.keeson.sleepassistant`).
 
 ### ErgoSportive subset
 
-**Status:** Not yet tested. Select the controls and release mode that match
-your receiver. Reported firmware determines the alarm format.
+**Status:** Not yet tested
+
+Select the controls and release mode that match your receiver. Reported firmware determines the alarm format.
 
 #### Setup
 
@@ -782,7 +783,7 @@ Frozen vectors and native Home Assistant paths are covered in
 
 **App:** Softide (舒福德) 3.3.5 (130), `com.sfd.smartbedpro`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1082,7 +1083,7 @@ physical movement and behavior on disconnect still need hardware testing.
 
 **App:** Wellness Retreat 1.0.5, `com.keeson.wellness`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1158,7 +1159,7 @@ identity, clock and alarm frames and the timer and hardware-version decoders.
 
 **App:** Smart Life Base 1.0.0, `com.keeson.smartbase`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

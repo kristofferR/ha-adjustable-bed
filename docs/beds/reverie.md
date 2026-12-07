@@ -104,7 +104,7 @@ integration does not create a Pillow control.
 
 **App:** Mattress1st Remote 1.3 (3), `com.reverie.Mattress1st_Remote`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -238,7 +238,7 @@ Based on Mattress1st Remote 1.3 (3).
 
 **App:** Reverie Remote 1.2 (3), `com.reverie.Reverie_Remote`.
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

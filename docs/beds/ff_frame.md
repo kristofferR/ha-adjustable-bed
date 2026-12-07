@@ -1,8 +1,10 @@
 # Solace, Woosa Sleep, BedSense, Adjustable bed, Motion Bed and ELECTROBED
 
-**Status:** Partly tested (the Solace S4-Y layout and Woosa Sleep controls are user-confirmed, Woosa in [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606); the other profiles need testing)
+**Status:** Partly tested (the Solace S4-Y layout and Woosa Sleep work; the other profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), Bonopaws and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
+
+**Testing:** Woosa Sleep was confirmed in [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606).
 
 One wire codec (`FF FF FF FF ...` frames on one FFE1 characteristic) serves the
 **Solace** routes, **Woosa Sleep**, **BedSense**, **Adjustable bed**, **Motion Bed**, **Sophie**,
@@ -607,7 +609,9 @@ short press.
 
 **App:** [Woosa Sleep](https://play.google.com/store/apps/details?id=com.sn.woosa) 1.1.9 (13), `com.sn.woosa`
 
-**Status:** Tested ([working controls](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-5982450770), [all but the unused alarm](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-6610197925))
+**Status:** Tested (everything but the alarm, which the reporter does not use)
+
+Reported in [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-5982450770) and a [later comment](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-6610197925).
 
 Behaves as the [Solace name routes](#solace-name-routes), except as below.
 
@@ -859,8 +863,9 @@ replies, lift hold versus click, background taps, massage and light durations.
 
 **App:** Adjustable bed 8.0 (8), `com.wnhz.shidaodianqi`
 
-**Status:** Not yet tested on a physical bed. Signed app commands and app
-indicators were verified with Bluetooth mocks.
+**Status:** Not yet tested
+
+Signed app commands and app indicators were verified with Bluetooth mocks.
 
 #### Setup
 
@@ -1409,7 +1414,7 @@ updates after a report or a successful command.
 
 **App:** Sleep Sophie 4.0 (4), `com.sddq.sophie`
 
-**Status:** Not yet tested (hardware unverified)
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1491,7 +1496,7 @@ receiver.
 
 **App:** Sealy FlexiRest 1.0.4 (4), `com.sealy.flexirest`.
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1650,7 +1655,7 @@ onboard alarm/light behavior still need external user validation.
 
 **App:** [ELECTROBED](https://apkpure.net/electrobed/com.sn.b4u) 1.6 (6), `com.sn.b4u`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

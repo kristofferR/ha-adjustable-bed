@@ -1,8 +1,10 @@
 # Okin and DewertOkin
 
-**Status:** Partly tested: Okimat, Prodigy CE / CU170 and the RF ECO BT stair lift are tested; Okin CST and Adjustable bed (Lumbar) are partly tested; DewertOkin, Customatic, the other Leggett profiles and the other 40-bit profiles need testing. Each profile states its own status.
+**Status:** Partly tested (Okimat, Prodigy CE / CU170 and the RF ECO BT stair lift; each profile states its own status)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), david_nagy, corne, PT, MarcusW and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
+
+**Testing:** Okin CST and Adjustable bed (Lumbar) are partly tested; DewertOkin, Customatic, the other Leggett profiles and the other 40-bit profiles need testing.
 
 This guide covers every bed that sends Okin N-frame command words. The 32-bit
 profiles are Okimat handset tables, DewertOkin, the OKIN Smart Remote stair lift,
@@ -1374,7 +1376,9 @@ The 79 apps use one of these protocols:
 
 **App:** [OKIN Smart Remote / FurniMove](https://play.google.com/store/apps/details?id=com.okin.okinsmartcomfort) 2.2.0 (19), `com.okin.okinsmartcomfort`
 
-**Status:** Tested (reporter hardware in [#344](https://github.com/kristofferR/ha-adjustable-bed/issues/344))
+**Status:** Tested (on a reporter's hardware)
+
+Reported in [#344](https://github.com/kristofferR/ha-adjustable-bed/issues/344).
 
 > [!WARNING]
 > This controls a moving staircase, not a bed. It exposes one cover entity named
@@ -1675,7 +1679,9 @@ Adds the lumbar motor. Flat sends the Flat word once.
 
 ### Leggett Okin family
 
-**Status:** Partly tested (Prodigy CE / CU170 tested in [#368](https://github.com/kristofferR/ha-adjustable-bed/issues/368); the other app profiles need testing)
+**Status:** Partly tested (Prodigy CE / CU170; the other app profiles need testing)
+
+Prodigy CE / CU170 was tested in [#368](https://github.com/kristofferR/ha-adjustable-bed/issues/368).
 
 #### Setup
 
@@ -1896,7 +1902,9 @@ instead of lumbar.
 
 **App:** [Prodigy CE / Prodigy 4](https://play.google.com/store/apps/details?id=com.leggett.prodigy4) 1.2.0 (18), `com.leggett.prodigy4`
 
-**Status:** Tested on two CU170 controllers in [#368](https://github.com/kristofferR/ha-adjustable-bed/issues/368) (movement, Flat, presets and the light); recall of saved favorites is not yet confirmed
+**Status:** Partly tested (movement, Flat, presets and the light on two CU170 controllers; recall of saved favorites needs testing)
+
+Tested in [#368](https://github.com/kristofferR/ha-adjustable-bed/issues/368).
 
 Behaves as [Prodigy 2L](#prodigy-2l), with head, feet, pillow and lumbar, except
 as below.
@@ -1990,7 +1998,7 @@ Behaves as the [Leggett Okin family](#leggett-okin-family), except as below.
 
 **App:** Minamoto Bed 1.1.4 (build 40), `com.okin.minamotobed.release`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -2406,7 +2414,7 @@ Based on SIMMONS 1.12.9 (`com.okin.simmons`).
 
 **App:** [Harlequin adjustable mattress](https://play.google.com/store/apps/details?id=com.okin.oai) 0.0.12, `com.okin.oai`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -3670,7 +3678,9 @@ Based on eShine 1.1.8 (`com.okin.eshine`).
 
 **Apps:** the Rize, MFirm 900, Support and Nectar Motion apps in [Apps](#apps)
 
-**Status:** Partly tested (the MFirm 900 - O profile works on a CB3633A in [#501](https://github.com/kristofferR/ha-adjustable-bed/issues/501); Okin CST movement worked on an MFirm 900-O, a Jordan's Serenity bed and a Nectar Premium in [#365](https://github.com/kristofferR/ha-adjustable-bed/issues/365), [#573](https://github.com/kristofferR/ha-adjustable-bed/issues/573) and [#605](https://github.com/kristofferR/ha-adjustable-bed/issues/605); the other app profiles need testing)
+**Status:** Partly tested (the MFirm 900 - O profile and Okin CST movement; the other app profiles need testing)
+
+The MFirm 900 - O profile works on a CB3633A in [#501](https://github.com/kristofferR/ha-adjustable-bed/issues/501). Okin CST movement worked on an MFirm 900-O, a Jordan's Serenity bed and a Nectar Premium in [#365](https://github.com/kristofferR/ha-adjustable-bed/issues/365), [#573](https://github.com/kristofferR/ha-adjustable-bed/issues/573) and [#605](https://github.com/kristofferR/ha-adjustable-bed/issues/605).
 
 **Android:** all ten analyzed packages are Android apps, listed under
 [Analysis provenance](#cst-analysis-provenance).
@@ -3992,7 +4002,7 @@ Nectar Motion apps.
 
 **App:** Independence 1.1.0 (5), `com.okin.bedding.customaticdemo`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -4589,7 +4599,7 @@ Based on Jordan's Tranquil 1.0.2 (`com.okin.bedding.tranquil`).
 
 **App:** [Jordan's Restful](https://play.google.com/store/apps/details?id=com.okin.bedding.restful) 1.0.2 (3), `com.okin.bedding.restful`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -5172,7 +5182,9 @@ Hardware effects, watchdogs, retail compatibility, real replies and preset stora
 
 **App:** [Adjustable bed(Lumbar)](https://play.google.com/store/apps/details?id=com.okin.bedding.adjustablelumbar) 1.2.2 (code 33), `com.okin.bedding.adjustablelumbar`
 
-**Status:** Partly tested (a BOX25 Star control box ran this profile's controls, memory included, before 4.1.0 in [#670](https://github.com/kristofferR/ha-adjustable-bed/issues/670); the current profile needs testing)
+**Status:** Partly tested (an earlier version ran on a BOX25 Star control box; the current profile needs testing)
+
+Its controls, memory included, worked on a BOX25 Star control box in [#670](https://github.com/kristofferR/ha-adjustable-bed/issues/670).
 
 Select **Adjustable bed (Lumbar) app** manually when the bed uses the Android
 app `com.okin.bedding.adjustablelumbar` (shown as "Adjustable bed(Lumbar)").
@@ -5614,7 +5626,7 @@ properties, reconnect ordering and what the notifications mean.
 
 **App:** [Simmons Blue](https://play.google.com/store/apps/details?id=com.okin.simmonsBlue) 1.0.0 (30), `com.okin.simmonsBlue`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -5955,7 +5967,7 @@ This profile's own startup and controls have not yet run on that hardware.
 
 **App:** DANDY HOME for Android 1.0.50 (55), `com.dandyhome.app`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -6310,7 +6322,7 @@ Hardware behavior remains unverified.
 
 **App:** Sleeptime Australia 1.0.1 (2), `com.okin.sleeptime`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -6612,7 +6624,7 @@ the corrected unequal wake-type/side alarm cases. Hardware still needs testing.
 
 **App:** [Morpheus Bed](https://play.google.com/store/apps/details?id=com.okin.morpheus) 1.0.0 (1), `com.okin.morpheus`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -6764,7 +6776,9 @@ offline vectors in `tests/test_morpheus_vectors.py`.
 
 **App:** [마이저모벨](https://play.google.com/store/apps/details?id=com.okin.meisemobell) 1.2.8 (30), `com.okin.meisemobell`
 
-**Status:** Not yet tested. Hardware effects, save persistence and reset behavior need confirmation.
+**Status:** Not yet tested
+
+Hardware effects, save persistence and reset behavior need confirmation.
 
 #### Setup
 
@@ -7033,7 +7047,7 @@ notification scaling have not been tested.
 
 **App:** [Leva Smart App](https://play.google.com/store/apps/details?id=com.levasleep.bedremote) 1.0.3, `com.levasleep.bedremote`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7166,7 +7180,7 @@ Based on Leva Smart App 1.0.3.
 
 **App:** Shuda 1.0.6 (19), `com.okin.shuda`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7733,7 +7747,7 @@ outside the direct-bed controls.
 
 ### MattressPoint
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 **App:** MattressPoint 1.0.3 (5), `com.okin.MattressPoint`.
 
@@ -7870,10 +7884,9 @@ Based on MattressPoint 1.0.3 (5). The command and notification examples are in
 
 ### Amada Smart
 
-**Status:** Not yet tested on hardware. Select **Amada Smart app** and explicitly
-choose the app's **A**, **AB** or **B** target. These target names do not establish
-physical Left/Right sides. A single address cannot be converted to a paired HA
-bed. Separate physical addresses retain their own selector settings.
+**Status:** Not yet tested
+
+Select **Amada Smart app** and explicitly choose the app's **A**, **AB** or **B** target. These target names do not establish physical Left/Right sides. A single address cannot be converted to a paired HA bed. Separate physical addresses retain their own selector settings.
 
 #### Known Models
 
@@ -8022,7 +8035,7 @@ production encoders and parsers.
 
 **App:** Flex Remote 2.1 (19), `de.dewertokin.flex.remote`
 
-**Status:** Not yet tested (derived from the Android app)
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8110,7 +8123,7 @@ with static fixtures.
 
 **App:** [Aireloom Remote](https://play.google.com/store/apps/details?id=de.dewertokin.aireloom.remote) 2.1 (19), `de.dewertokin.aireloom.remote`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8150,7 +8163,7 @@ Based on Aireloom Remote 2.1 (19).
 
 **App:** OKIN smart remote 2.0 (202), `de.dewertokin.BicoFlexRemote`
 
-**Status:** Not yet tested on a physical receiver.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8260,7 +8273,7 @@ Based on OKIN smart remote 2.0 (202) for BicoFlex.
 
 **App:** Vispring Remote 2.1 (19), `de.dewertokin.vispring.remote`
 
-**Status:** Not yet tested on a physical bed.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8560,7 +8573,7 @@ memory behavior and accessory effects still need validation.
 
 **App:** Hästens remote 2.0 (200), `de.okin.hastens.remote`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8828,7 +8841,7 @@ especially after link loss, remain hardware unverified.
 
 **App:** [RÖWA Fernbedienung](https://play.google.com/store/apps/details?id=de.dewertokin.roewaremote) 1.1.0, `de.dewertokin.roewaremote`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8964,7 +8977,7 @@ Based on RÖWA Fernbedienung 1.1.0.
 
 ### Legacy Okin remotes family
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -9010,7 +9023,7 @@ in protocol diagnostics for the current connection.
 
 **App:** Froli remote 1.0 (10), `de.dewertokin.froliremote`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 Uses the [Legacy Okin remotes family](#legacy-okin-remotes-family) transport.
 
@@ -9092,7 +9105,7 @@ still need hardware verification.
 
 **App:** RÖWA remote 1.0 (4), `de.dewertokin.rowa.de.dewertokin.rowa.remote`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 Uses the [Legacy Okin remotes family](#legacy-okin-remotes-family) transport.
 
@@ -9168,7 +9181,7 @@ Based on RÖWA remote 1.0 (4).
 
 **App:** OKIN smart remote 2.1 (23), `de.dewertokin.okinremote.bts`
 
-**Status:** Not yet tested on a physical receiver.
+**Status:** Not yet tested
 
 #### Setup
 

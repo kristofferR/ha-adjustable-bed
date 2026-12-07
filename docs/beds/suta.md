@@ -1543,7 +1543,7 @@ on these panels still needs hardware testing.
 
 **App:** [trueMotion](https://play.google.com/store/apps/details?id=com.trueBlue.trueMotion) 2.7.9, `com.trueBlue.trueMotion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

@@ -1,8 +1,10 @@
 # MotoMotion, MotoSleep, Power Bob and HHC apps
 
-**Status:** Partly tested (existing MotoSleep HHC support user tested in [#51](https://github.com/kristofferR/ha-adjustable-bed/issues/51) and [#445](https://github.com/kristofferR/ha-adjustable-bed/issues/445); MotoMotion, Power Bob and the other MotoSleep models need testing)
+**Status:** Partly tested (the MotoSleep HHC models; MotoMotion, Power Bob and the other MotoSleep models need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), waynebowie99 and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
+
+**Testing:** MotoSleep HHC support was user tested in [#51](https://github.com/kristofferR/ha-adjustable-bed/issues/51) and [#445](https://github.com/kristofferR/ha-adjustable-bed/issues/445).
 
 ## Known Models
 
@@ -1052,7 +1054,7 @@ Based on Leon's L2Motion 2.0.2 (`com.leon.l2motion`).
 
 **App:** [MoodBase](https://play.google.com/store/apps/details?id=com.BobMills.MoodBase) 1.0.5, `com.BobMills.MoodBase`
 
-**Status:** Not yet tested on a physical bed.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1267,7 +1269,7 @@ MotoMotion codec. See [the MoodBase literal vectors](../../tests/test_moodbase_v
 
 **App:** [ErgoBed Control](https://play.google.com/store/apps/details?id=com.FOA.ergobed) 1.0.3, `com.FOA.ergobed`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1434,7 +1436,7 @@ cover its short letters, decimal settings and clock records.
 
 **App:** [Adjustable Lift Bed](https://play.google.com/store/apps/details?id=com.MotoPalliser.AjustableBeds) 1.0.4, `com.MotoPalliser.AjustableBeds`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1594,7 +1596,7 @@ table. Physical motion, timing and receiver compatibility need hardware validati
 
 **App:** [VivaSleep](https://play.google.com/store/apps/details?id=com.vivasleep.bed) 1.0.4, `com.vivasleep.bed`
 
-**Status:** Not yet tested (hardware verification pending)
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1871,7 +1873,7 @@ Based on Bedgear 2.0.1 (`2024031901`).
 
 **App:** [Intellibed Sleep Genius](https://play.google.com/store/apps/details?id=com.mobile.intellibed) 2.1.67, `com.mobile.intellibed`
 
-**Status:** Not yet tested.
+**Status:** Not yet tested
 
 #### Setup
 

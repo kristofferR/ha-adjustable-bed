@@ -1,6 +1,6 @@
 # AVEK Ergo System and MOTECK Bluetooth adapters
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -124,7 +124,7 @@ request matching.
 
 **App:** [AVEK Ergo System](https://play.google.com/store/apps/details?id=com.moteck.TBA4AK) 2.0.2, `com.moteck.TBA4AK`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -181,7 +181,7 @@ Based on AVEK Ergo System 2.0.2 (210722202).
 
 **App:** [MOTECK TBA5](https://play.google.com/store/apps/details?id=com.moteck.TBA5MTK) 1.0.2, `com.moteck.TBA5MTK`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -250,7 +250,7 @@ Based on MOTECK TBA5 1.0.2 (171123102).
 
 **Apps:** [BLE Adapter](https://play.google.com/store/apps/details?id=com.moteck.MoteckTBA3) 1.2.3, `com.moteck.MoteckTBA3` and [UMEC BLE Adapter](https://play.google.com/store/apps/details?id=com.moteck.UmecTBA3) 1.21, `com.moteck.UmecTBA3`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
