@@ -72,13 +72,19 @@ from ...profiles.keeson import (
 from ...profiles.keeson import (
     is_ksbt03c_name as is_ksbt03c_name,
 )
-from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, massage_intensity
+from ...state_keys import (
+    AUTOMATIC_LIGHT,
+    MASSAGE_TIMER_MINUTES,
+    UNDER_BED_LIGHTS_ON,
+    massage_intensity,
+)
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..entity_specs import (
     POSITION_UNIT_PERCENT,
     ControllerButtonSpec,
     ControllerStateSensorSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
     PositionNumberSpec,
     build_position_number_spec,
@@ -87,6 +93,7 @@ from ..entity_specs import (
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+    from ..lifecycle import ControllerSession
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -104,6 +111,9 @@ STATE_ADJUSTABLE_LITE_MASSAGE_TIMER_RAW: Final = StateKey[int | None](
     "adjustable_lite_massage_timer_raw"
 )
 RESTONIC_ZZZ_BUTTON_KEY = "restonic_zzz"
+# Purple Premium Plus firmware version from its ``A5 0C`` reply. It outlives the
+# connection, so the motion light stays offered between commands.
+PURPLE_FIRMWARE_VERSION: Final = StateKey[int | None]("purple_firmware_version")
 
 
 async def _wait_unless_cancelled(event: asyncio.Event, seconds: float) -> None:
@@ -567,7 +577,7 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
 
     @property
     def requires_notification_channel(self) -> bool:
-        return self.profile.status_poll_ms is not None
+        return self.profile.status_poll_ms is not None or self.profile.motion_light
 
     @property
     def diagnostic_poll_interval(self) -> float | None:
@@ -602,10 +612,15 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             ),
         )
 
+    @property
+    def _subscribes(self) -> bool:
+        profile = self.profile
+        return profile.position_feedback or bool(profile.status_poll_ms) or profile.motion_light
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        """Start position (Ergomotion) or status (Adjustable Lite) notifications."""
+        """Start position (Ergomotion) or status (Adjustable Lite, Purple Plus) notifications."""
         self._notify_callback = callback
-        if not (self.profile.position_feedback or self.profile.status_poll_ms):
+        if not self._subscribes:
             return
         if self.client is None or not self.client.is_connected:
             _LOGGER.warning("Cannot start notifications: not connected")
@@ -617,8 +632,11 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             _LOGGER.warning("Failed to start notifications")
 
     def _on_notification(self, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
-        """Handle Ergomotion position and Adjustable Lite status notifications."""
+        """Handle Ergomotion position, Adjustable Lite and Purple Plus status notifications."""
         self.forward_raw_notification(self._notify_char_uuid, bytes(data))
+        if self.profile.motion_light:
+            self._parse_purple_status(bytes(data))
+            return
         if self.profile.status_poll_ms:
             state = parse_adjustable_lite_status(
                 bytes(data), massage_timer=self.profile.status_timer
@@ -656,7 +674,7 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
 
     async def stop_notify(self) -> None:
         """Stop listening for notifications."""
-        if not (self.profile.position_feedback or self.profile.status_poll_ms):
+        if not self._subscribes:
             return
         if self.client is None or not self.client.is_connected:
             return
@@ -664,6 +682,52 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             await self.client.stop_notify(self._notify_char_uuid)
         except BleakError:
             _LOGGER.debug("Failed to stop notifications")
+
+    # Purple Premium Plus motion light: the app's settings switch.
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        await super().async_on_connect(session)
+        if self.profile.motion_light:
+            # The app asks for the firmware version once notifications are on.
+            # The motion light state arrives when the bed reports it.
+            await self.write_command(codec.PURPLE_VERSION_QUERY, cancel_event=asyncio.Event())
+
+    def _parse_purple_status(self, data: bytes) -> None:
+        if (version := codec.parse_purple_version(data)) is not None:
+            self.forward_controller_state_updates(PURPLE_FIRMWARE_VERSION(version))
+        elif (on := codec.parse_purple_motion_light(data)) is not None:
+            self.forward_controller_state_updates(AUTOMATIC_LIGHT(on))
+
+    def _motion_light_offered(self) -> bool:
+        """The app shows the motion light only on firmware it reports as new enough."""
+        version = self._coordinator.controller_state.get(PURPLE_FIRMWARE_VERSION)
+        return (
+            self.profile.motion_light
+            and version is not None
+            and version >= profiles.MOTION_LIGHT_MIN_VERSION
+        )
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self.profile.motion_light:
+            return ()
+        return (
+            ControllerSwitchSpec(
+                "purple_motion_light",
+                "automatic_light",
+                lambda c, on: cast(KeesonController, c).set_motion_light(on),
+                AUTOMATIC_LIGHT,
+                icon="mdi:lightbulb-auto",
+                available_fn=lambda c: (
+                    isinstance(c, KeesonController) and c._motion_light_offered()
+                ),
+            ),
+        )
+
+    async def set_motion_light(self, enabled: bool) -> None:
+        if not self._motion_light_offered():
+            raise self.not_supported("the motion light")
+        with self.sent_state(AUTOMATIC_LIGHT(enabled)):
+            await self.write_command(codec.purple_motion_light(enabled))
 
     async def read_positions(self, motor_count: int = 2) -> None:
         """Ergomotion reports positions through notifications, not reads."""
@@ -1131,6 +1195,8 @@ class KeesonController(ProfileExecution[KeesonProfile], BedController):
             # Dynasty-family apps stop massage by setting both zones to zero.
             await self._write_sino_levels(0, 0)
             self._head_massage = self._foot_massage = 0
+        elif self.profile.massage_off is not None and not self.profile.massage_off_release:
+            await self.write_command(self._build_command(self.profile.massage_off))
         elif self.profile.massage_off is not None:
             await self._step(self.profile.massage_off)
         else:

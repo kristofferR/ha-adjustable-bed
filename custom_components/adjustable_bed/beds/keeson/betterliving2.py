@@ -62,6 +62,9 @@ LEVELS: Final = {
     zone: StateKey[int | None](f"betterliving2_massage_{zone}")
     for zone in ("head", "feet", "wave", "timer")
 }
+# The P1 massage page's timer level. It outlives the connection, as the app page
+# outlives a reconnect, and starts at -1 as the page does.
+TIMER_CYCLE: Final = StateKey[int | None]("betterliving2_massage_timer_cycle")
 # HA safety deadlines, not claimed Android timings or hardware measurements.
 WRITE_TIMEOUT: Final = 3.0
 LOCK_TIMEOUT: Final = 3.0
@@ -238,6 +241,11 @@ class BetterLiving2Controller(KeesonController):
                         "betterliving2_massage_off",
                         "Stop massage",
                         lambda c: require(c).massage_pair(0, 0),
+                    ),
+                    massage_button(
+                        "betterliving2_massage_timer",
+                        "Massage timer",
+                        lambda c: require(c).cycle_massage_timer(),
                     ),
                 )
             )
@@ -778,18 +786,47 @@ class BetterLiving2Controller(KeesonController):
     async def massage_pair(self, head: int, feet: int) -> None:
         if self.wire != "P1" or any(type(v) is not int or not 0 <= v <= 3 for v in (head, feet)):
             raise ValueError("Choose head and feet massage levels from 0 to 3")
+        await self._zone_levels((("head", head), ("feet", feet)))
+
+    async def cycle_massage_timer(self) -> None:
+        """Tap the P1 massage page's timer: three timer levels, then massage off.
+
+        As in the app, a tap sends the level before the one it shows, starting
+        at -1, and the tap after the third level closes massage instead.
+        """
+        if self.wire != "P1":
+            raise ValueError("Only BetterLiving2 P1 cycles the massage timer")
+        level = self._coordinator.controller_state.get(TIMER_CYCLE)
+        if level is None:
+            level = app.P1_TIMER_INPUTS[0]
+        closing = level > app.P1_TIMER_INPUTS[-1]
+
+        def advance(delivery: Delivery) -> None:
+            # A step that did not fully reach the bed is tried again next tap.
+            if delivery is Delivery.SENT:
+                self.forward_controller_state_updates(TIMER_CYCLE(0 if closing else level + 1))
+
+        with delivered(advance):
+            if closing:
+                await self._zone_levels((("feet", 0), ("head", 0), ("wave", 0)))
+            else:
+                await self.set_level("timer", level)
+
+    async def _zone_levels(self, levels: tuple[tuple[str, int], ...]) -> None:
+        """Write each zone's level twice, the app's gap apart."""
         link = self._live()
-        for index, (zone, value) in enumerate((("head", head), ("feet", feet))):
+        last = len(levels) - 1
+        for index, (zone, value) in enumerate(levels):
             self._live(link)
             frame = app.command(self.wire, app.P1_MASSAGE_BASES[zone] + value)
             try:
                 with self.sent_state(LEVELS[zone](value)):
                     await self._run((frame, frame), expected=link)
-                if index == 0 and await pause(app.MASSAGE_ZONE_GAP_MS / 1000, self._cancel):
-                    note_frame_skipped()  # The foot value has not been sent.
+                if index < last and await pause(app.MASSAGE_ZONE_GAP_MS / 1000, self._cancel):
+                    note_frame_skipped()  # The next zone has not been sent.
                     return
             except asyncio.CancelledError:
-                if index == 0:
+                if index < last:
                     note_frame_skipped()
                 raise
 

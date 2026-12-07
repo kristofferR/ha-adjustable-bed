@@ -212,6 +212,29 @@ STATUS_QUERY: Final = b"\x00\xb0"
 # Somos Ultra Split Head (E); a query, never a movement release.
 SOMOS_SPLIT_STATUS_QUERY: Final = b"\x01\xb0\x00"
 
+# Purple Premium Plus (com.keeson.purpleBase 1.0.8, DataUtilSec): raw frames on
+# the KSBT write role. The firmware query is answered by an ``A5 0C`` reply.
+PURPLE_VERSION_QUERY: Final = b"\x01\xc0\x00"
+
+
+def purple_motion_light(on: bool) -> bytes:
+    """Turn the motion-detection light on or off: ``01 05 01`` / ``01 05 00``."""
+    return bytes((0x01, 0x05, int(on)))
+
+
+def parse_purple_motion_light(data: bytes) -> bool | None:
+    """Read whether an ``A5 0B`` status notification reports the motion light on."""
+    if len(data) < 16 or data[0] != 0xA5 or data[1] != 0x0B:
+        return None
+    return data[14] == 1
+
+
+def parse_purple_version(data: bytes) -> int | None:
+    """Read the firmware version at offset 11 of an ``A5 0C`` reply."""
+    if len(data) < 12 or data[0] != 0xA5 or data[1] != 0x0C:
+        return None
+    return data[11]
+
 
 def custom_massage(program: int) -> bytes:
     """Encode Ergomotion 4.0's nine-byte ``07 D0`` custom massage frame.

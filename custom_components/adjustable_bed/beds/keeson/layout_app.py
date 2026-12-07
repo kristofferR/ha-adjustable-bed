@@ -611,6 +611,12 @@ class AppController(ProfileExecution[AppProfile], BedController):
     async def rename_device(self, name: str) -> None:
         await self.write_command(self._device_name_frame(name))
 
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
+        if command.startswith(b"\xef\x02"):
+            # The whole record holds the typed name, including its checksum.
+            return {"redacted": True, "length": len(command), "command": "rename"}
+        return super()._format_command_trace_payload(command)
+
     async def sync_clock(self) -> None:
         if not self.profile.clock:
             raise ValueError("This bed has no clock")

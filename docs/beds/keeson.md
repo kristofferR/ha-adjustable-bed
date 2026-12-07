@@ -1005,6 +1005,13 @@ has pillow and lumbar motors, anti-snore, three memory slots, massage, underbed
 and motion lighting, and no lounge action. Memory words differ per product; see
 [Presets and memory](#presets-and-memory).
 
+Premium Plus also has the massage page's **Massage off**, which writes
+`04 02 02 00 00 00 00` alone, with no zero-mask frame after it. Its motion
+light is the **Automatic under-bed light** switch, as in the app's settings. It
+writes `01 05 01` / `01 05 00` to the KSBT write role and is offered once the
+firmware reply reports version 121 or later. The app's motion-light duration
+picker is not offered yet.
+
 #### Timing
 
 Both repeat movement on a fixed-delay scheduler. On release, and after every
@@ -1016,8 +1023,19 @@ dedicated save flow waits before each write; see
 #### Notifications
 
 The app's notifications report massage time/strength, light state, motion-light
-state/duration and version; it contains no bed-position feedback parser. The
-profile does not subscribe.
+state/duration and version; it contains no bed-position feedback parser.
+Premium does not subscribe. Premium Plus subscribes to the KSBT notify role,
+also with position reads off, and then sends the app's firmware query
+`01 C0 00`:
+
+| Notification | Field | Use |
+|---|---|---|
+| `A5 0C …`, at least 12 bytes | byte 11, firmware version | the motion light is offered from 121 |
+| `A5 0B …`, at least 16 bytes | byte 14 is 1 when the motion light is on | the switch state |
+
+The firmware version is kept between connections, so the switch stays
+available while the link is released. Massage and under-bed light state are not
+read.
 
 ### JD Jingzao
 
@@ -5866,7 +5884,11 @@ field with 0x11; P3 compares the signed -128 sentinel before truncation.
 
 `betterliving2_massage` sets explicit P1 `head` and `feet` levels from 0 to 3,
 including zero to stop either zone. P1 exposes head/foot intensity and wave
-numbers. P2/P3 expose named step/toggle actions
+numbers, and the massage page's **Massage timer** button. Like the app's timer
+button, it sends timer input -1 on its first press after Home Assistant starts,
+then 0, 1 and 2; the press after input 2 stops massage instead, writing foot,
+head and wave level 0 twice each, 100 ms apart, and the cycle restarts at 0.
+P2/P3 expose named step/toggle actions
 and head/foot intensity state. Both services accept native child
 device targets and optional `side`, reject conflicts and validate every target
 before the first change.
@@ -5874,9 +5896,7 @@ before the first change.
 `betterliving2_diagnostic_action` replaces the ordinary status-refresh buttons.
 Its fixed `action` choices are `refresh_alarm` and `refresh_massage` (P2/P3 only).
 These call the existing query methods with the same owner, STOP and session checks.
-The four raw P1 timer inputs are in the codec; their physical duration is
-unknown, so they have no Home Assistant action. There is no
-arbitrary packet action. The **Set bed clock** action
+There is no arbitrary packet action. The **Set bed clock** action
 ([`sync_clock`](../SERVICES.md#sync_clock)) sets the clock, as the connection
 startup does.
 
