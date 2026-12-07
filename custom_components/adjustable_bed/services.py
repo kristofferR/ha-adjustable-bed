@@ -916,6 +916,29 @@ async def _release_preflighted(preflighted: PreflightedSides) -> None:
                 await target.async_ensure_connected(reset_timer=True)
 
 
+def _operation_marks(
+    preflighted: PreflightedSides,
+) -> list[tuple[AdjustableBedCoordinator, int]]:
+    """Each preflight bed's link with its operation count, taken before the writes."""
+    links = (
+        target.inner if isinstance(target, SingleAddressSideCoordinator) else target
+        for _, target in preflighted
+    )
+    return [(link, link.command_scheduler.operation_generation) for link in links]
+
+
+def _resume_unwritten(marks: list[tuple[AdjustableBedCoordinator, int]]) -> None:
+    """Start the idle timer again on a preflight link whose write never ran.
+
+    A write skipped, for example after STOP, leaves the link with no timer.
+    Any operation that did run on the bed started its own timer, and a newer
+    batch may have paused it since, so such a bed is left alone.
+    """
+    for target, generation in marks:
+        if target.command_scheduler.operation_generation == generation:
+            target.resume_disconnect_timer()
+
+
 @contextlib.asynccontextmanager
 async def _side_validation(
     parent: BedTarget,
@@ -2077,16 +2100,16 @@ async def _preflight_each(
 
     A ``ValueError`` from ``check`` becomes a ``ServiceValidationError``; any
     failure releases the sides connected only for validation. ``require_live``
-    runs that check through the side's scheduler, connecting when needed.
+    runs that check through the side's scheduler, connecting when needed, and
+    keeps the checked link up until its write or ``_release_preflighted``.
     """
     preflighted: PreflightedSides = []
     try:
         for coordinator, side in targets:
             for target in _command_targets(coordinator, side):
                 controller = await _validation_controller(coordinator, target, preflighted)
-                if controller.requires_connection_reset is True or (
-                    require_live is not None and require_live(controller)
-                ):
+                live = require_live is not None and require_live(controller)
+                if controller.requires_connection_reset is True or live:
                     checked = False
 
                     async def check_live(
@@ -2105,6 +2128,12 @@ async def _preflight_each(
                     )
                     if not checked:
                         raise _bed_changed()
+                    if live:
+                        # The check started the bed's release timer. In Release mode
+                        # the link would drop while the next bed is checked or
+                        # written, and a failed reconnect would leave the batch
+                        # half-done. The bed's own write starts the timer again.
+                        target.pause_disconnect_timer()
                     continue
                 with controller_side_scope(target):
                     if (pending := check(target, controller)) is not None:
@@ -2251,10 +2280,11 @@ async def _execute_preflighted(
 ) -> None:
     """Run a preflighted command on each target in turn.
 
-    Any failure or cancellation hands the links opened only for validation
-    back to their idle timer.
+    Afterwards, or on any failure or cancellation, the links preflight opened
+    or checked get their idle timer back, including one whose write never ran.
     """
     execute = _execute_sided_translated if translate_side_errors else _execute_sided
+    marks = _operation_marks(preflighted)
     try:
         for index, (coordinator, side) in enumerate(targets):
             await execute(
@@ -2270,6 +2300,7 @@ async def _execute_preflighted(
     except BaseException:
         await _release_preflighted(preflighted)
         raise
+    _resume_unwritten(marks)
 
 
 def _call_targets(call: ServiceCall) -> list[tuple[BedTarget, str]]:
@@ -2389,7 +2420,7 @@ async def handle_rename(call: ServiceCall) -> None:
         await controller.rename_device(name)
 
     rename = live.command(targets, write_name)
-
+    marks = _operation_marks(preflighted)
     try:
         for parent, side in targets:
             for target in _command_targets(parent, side):
@@ -2406,6 +2437,7 @@ async def handle_rename(call: ServiceCall) -> None:
     except Exception, asyncio.CancelledError:
         await _release_preflighted(preflighted)
         raise
+    _resume_unwritten(marks)
 
 
 def _leggett_integer(value: object) -> int:
