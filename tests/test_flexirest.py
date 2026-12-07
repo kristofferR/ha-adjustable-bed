@@ -611,3 +611,20 @@ async def test_a_changed_audio_flag_is_stored_from_the_reply(controller):
     session.is_current.return_value = False
     controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
     assert session.persist_capability_snapshot.call_count == 2
+
+
+async def test_audio_writes_recheck_the_reported_flag(controller):
+    from homeassistant.exceptions import HomeAssistantError
+
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # audio
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B000B04"))  # then none
+    for write in (
+        controller.solace_music_toggle(),
+        controller.solace_music_off(),
+        controller.solace_select_music(1),
+        controller.solace_set_audio_volume(3),
+        controller.solace_query_audio_volume(),
+    ):
+        with pytest.raises(HomeAssistantError):
+            await write
+    controller.client.write_gatt_char.assert_not_awaited()

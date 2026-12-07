@@ -302,6 +302,30 @@ class FlexirestController(SophieController):
         """The K1 music panel and its volume dialog appear once a reply reports audio."""
         return self._audio is True
 
+    def _require_audio(self) -> None:
+        if self._audio is not True:
+            raise self.not_supported("music on a bed that reports no audio")
+
+    async def solace_music_toggle(self) -> None:
+        self._require_audio()
+        await super().solace_music_toggle()
+
+    async def solace_music_off(self) -> None:
+        self._require_audio()
+        await super().solace_music_off()
+
+    async def solace_select_music(self, track: int, *, preview: bool = False) -> None:
+        self._require_audio()
+        await super().solace_select_music(track, preview=preview)
+
+    async def solace_set_audio_volume(self, level: int) -> None:
+        self._require_audio()
+        await super().solace_set_audio_volume(level)
+
+    async def solace_query_audio_volume(self) -> None:
+        self._require_audio()
+        await super().solace_query_audio_volume()
+
     @property
     def has_dynamic_controller_entities(self) -> bool:
         # A reported audio flag adds the music controls on the open link.
