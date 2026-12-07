@@ -522,7 +522,9 @@ async def test_native_setup_entities_and_actions(hass, connected_flexirest):
     ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
     await hass.async_block_till_done()
     assert ctrl.supports_solace_audio
-    assert hass.states.get(entity("sensor", "solace_audio_volume")) is not None
+    # Audio volume is registered, and disabled by default like other state sensors.
+    volume = er.async_get(hass).async_get(entity("sensor", "solace_audio_volume"))
+    assert volume is not None and volume.disabled_by is er.RegistryEntryDisabler.INTEGRATION
     for key, expected in (
         ("solace_music_toggle", "FFFFFFFF0100130BFF1A05"),  # C061
         ("solace_music_off", "FFFFFFFF0100130B001B04"),  # C062
