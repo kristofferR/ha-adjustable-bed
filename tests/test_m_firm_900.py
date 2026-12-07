@@ -27,7 +27,6 @@ from tests.m_firm_900_vectors import VECTORS
 from tests.test_config_flow import _fresh_gate
 from tests.test_rize_contempo_iii import (
     ADDRESS,
-    BED,
     MFIRM,
     MFIRM_FRAMES,
     RIGHT,
