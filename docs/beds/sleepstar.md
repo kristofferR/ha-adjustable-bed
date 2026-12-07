@@ -202,16 +202,19 @@ date/time calibration, then the alarm frame twice:
 | Duration (`duration`) | 10 min `01` (default), 20 min `02`, 30 min `03` |
 
 Turning an alarm off sends the same frame with `on` 0, carrying the fields the
-bed last reported for it, or the app's default alarm (`00 63 63 63 63 63 01
-00 00`) when none was reported. Like the app, Home Assistant refuses to turn an
-alarm on at the time the other alarm is on at. The page's acoustic massage
-levels and its light colors other than white have no field in the shared
-action, so they are not offered.
+bed last reported or was last sent for it, or the app's default alarm (`00 63
+63 63 63 63 01 00 00`) when it has none. Like the app, Home Assistant refuses
+to turn an alarm on at the time the other alarm is on at. The page's acoustic
+massage levels and its light colors other than white have no field in the
+shared action, so they are not offered.
 
-The alarm query is wrapped `5A C0 00 A5`. Its `0x0C` report carries both
-alarms, each as the nine fields above starting at bytes 3 and 14, with the on
-flag ten bytes later. **Sleep alarm** and **Wake-up alarm** show whether each
-is on, with its time and position as attributes.
+The alarm query is wrapped `5A C0 00 A5`, sent with the session's other state
+queries. If this connection has no alarm report yet, a change sends the query
+twice first, as the alarm page does, and waits up to 2 seconds for the report.
+Its `0x0C` report carries both alarms, each as the nine fields above starting at
+bytes 3 and 14, with the on flag ten bytes later. **Sleep alarm** and **Wake-up
+alarm** show whether each is on, with its time and position as attributes, and
+follow the alarms Home Assistant sends.
 
 ### Audio
 

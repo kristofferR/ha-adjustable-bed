@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, Any, Final
 from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
-from ..alarm import AlarmCapability, AlarmRequest
+from ..alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ..card import CARD_LIGHT_MOOD, CARD_MASSAGE, CARD_PRESET_SAVE, CARD_UTILITY
 from ..codec import okin_5a as star
 from ..codec.ff_frame import with_crc
@@ -92,6 +92,8 @@ _ALARM_LIGHT_OFF: Final = 0
 # The alarm report's nine fields per slot start here; the on flag is ten later.
 _ALARM_REPORT_STARTS: Final = (3, 14)
 _ALARM_REPORT_LENGTH: Final = 25
+# Home Assistant's wait for the alarm report before changing an alarm.
+_ALARM_REPORT_WAIT_SECONDS: Final = 2.0
 
 
 def build_advanced_alarm(slot: int, *, enabled: bool, fields: bytes) -> bytes:
@@ -383,6 +385,8 @@ class SleepStarController(BedController):
         self._massage_mode = -1
         # Each slot's reported fields, for its off frame, and whether it is on.
         self._alarms: dict[int, tuple[bytes, bool]] = {}
+        # Set once this session's bed reported its alarms.
+        self._alarm_report = asyncio.Event()
         # Sonic levels and timer are tracked from this session's commands.
         self.forward_controller_state_updates(
             *(massage_intensity(zone)(0) for zone in ("head", "foot", "all")),
@@ -744,6 +748,8 @@ class SleepStarController(BedController):
                 await client.stop_notify(NORDIC_UART_READ_CHAR_UUID)
         self._notify_started = False
         self._session_initialized = False
+        self._alarms.clear()
+        self._alarm_report.clear()
 
     async def stop_keepalive(self) -> None:
         """Cancel session-owned tasks during an unexpected disconnect."""
@@ -960,7 +966,16 @@ class SleepStarController(BedController):
                 ALARM_TIME[slot](f"{raw[7]:02d}:{raw[8]:02d}"),
                 ALARM_WAKE_ACTION[slot](actions.get(raw[1])),
             )
+        self._alarm_report.set()
         self.forward_controller_state_updates(*updates)
+
+    def _alarm_state(self, slot: int, fields: bytes, enabled: bool) -> tuple[StateUpdate, ...]:
+        actions = {code: name for name, code in ALARM_WAKE_ACTION_CODES.items()}
+        return (
+            ALARM_ON[slot](enabled),
+            ALARM_TIME[slot](f"{fields[7]:02d}:{fields[8]:02d}"),
+            ALARM_WAKE_ACTION[slot](actions.get(fields[1])),
+        )
 
     @property
     def alarm_capability(self) -> AlarmCapability:
@@ -976,13 +991,14 @@ class SleepStarController(BedController):
         )
 
     def validate_alarm(self, alarm: AlarmRequest) -> None:
+        if not alarm.enabled:
+            return
         if alarm.light and alarm.light_effect == "turn_off":
             raise ValueError("Choose either the light on or turning it off")
         other = self._alarms.get(3 - alarm.slot)
         # The app refuses two alarms that are on at the same time.
-        if alarm.enabled and other is not None and other[1]:
-            if (other[0][7], other[0][8]) == (alarm.hour, alarm.minute):
-                raise invalid("sleepstar_alarm_same_time")
+        if other is not None and other[1] and (other[0][7], other[0][8]) == (alarm.hour, alarm.minute):
+            raise invalid("sleepstar_alarm_same_time")
 
     def _alarm_fields(self, alarm: AlarmRequest) -> bytes:
         """The nine field bytes turnOnAdvancedAlarm sends from the S9000 page."""
@@ -1007,8 +1023,20 @@ class SleepStarController(BedController):
             )
         )
 
+    async def _await_alarm_report(self) -> None:
+        """Ask for the alarms as queryAdvancedAlarmState does unless this session has them."""
+        if self._alarm_report.is_set():
+            return
+        await self.write_command(SleepStarCommands.QUERY_ALARMS, repeat_count=2, repeat_delay_ms=100)
+        with contextlib.suppress(TimeoutError):
+            async with asyncio.timeout(_ALARM_REPORT_WAIT_SECONDS):
+                await self._alarm_report.wait()
+
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         """Turn an alarm on after a clock calibration, or off from its last report."""
+        # The conflict check and the off frame read the bed's current alarms.
+        await self._await_alarm_report()
+        self.validate_alarm(alarm)
         if alarm.enabled:
             await self.write_command(build_wrapped_star_time(dt_util.now()))
             await asyncio.sleep(_SENDER_CADENCE_SECONDS)
@@ -1017,7 +1045,11 @@ class SleepStarController(BedController):
             reported = self._alarms.get(alarm.slot)
             fields = _reported_alarm_fields(reported[0]) if reported else _DEFAULT_ALARM_FIELDS
         frame = build_advanced_alarm(alarm.slot, enabled=alarm.enabled, fields=fields)
-        await self.write_command(wrap_control_box(frame), repeat_count=2, repeat_delay_ms=100)
+        if (admission := ALARM_WRITE_ADMISSION.get()) is not None:
+            admission()
+        with self.sent_state(*self._alarm_state(alarm.slot, fields, alarm.enabled)):
+            await self.write_command(wrap_control_box(frame), repeat_count=2, repeat_delay_ms=100)
+        self._alarms[alarm.slot] = (fields, alarm.enabled)
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:

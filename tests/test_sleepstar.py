@@ -590,6 +590,9 @@ def _alarm_report(sleep_on: int, wake_up_on: int) -> bytearray:
 def alarm_controller(sleepstar_controller):
     controller, coordinator, client = sleepstar_controller
     controller._session_initialized = controller._notify_started = True
+    # The session's alarm query was answered with both alarms off.
+    controller._on_notification(MagicMock(), _alarm_report(sleep_on=0, wake_up_on=0))
+    coordinator.handle_controller_state_updates.reset_mock()
     return controller, coordinator, client
 
 
@@ -658,6 +661,8 @@ async def test_set_alarm_defaults_and_the_sleep_slot(hass, alarm_controller) -> 
             controller,
             {"enabled": True, "time": "22:15:00", "slot": 1, "light": True, "light_effect": "turn_off"},
         )
+    # The sent alarm becomes the state a later off frame and conflict check use.
+    assert controller._alarms[1] == (bytes.fromhex("FF040063630003160F"), True)
 
 
 async def test_turning_an_alarm_off_sends_its_reported_fields(hass, alarm_controller) -> None:
@@ -666,13 +671,44 @@ async def test_turning_an_alarm_off_sends_its_reported_fields(hass, alarm_contro
     from tests.alarm_helpers import call_set_alarm
 
     controller, _coordinator, client = alarm_controller
-    await call_set_alarm(hass, controller, {"enabled": False, "slot": 1})
-    default_off = "AA000009020F5A150B0063636363630100000000A5"
     controller._on_notification(MagicMock(), _alarm_report(sleep_on=1, wake_up_on=1))
     await call_set_alarm(hass, controller, {"enabled": False, "slot": 2})
     reported_off = "AA000009020F5A160BFF00630363000307" + "1E" + "0000A5"
     writes = [bytes(call.args[1]).hex().upper() for call in client.write_gatt_char.await_args_list]
-    assert writes == [default_off, default_off, reported_off, reported_off]
+    assert writes == [reported_off, reported_off]
+
+
+async def test_an_unreported_alarm_asks_first_then_turns_off_the_default(
+    hass, sleepstar_controller
+) -> None:
+    """Without this session's report the action queries it, as the alarm page does,
+    and with no answer turns off the app's default alarm."""
+    from tests.alarm_helpers import call_set_alarm
+
+    controller, _coordinator, client = sleepstar_controller
+    controller._session_initialized = controller._notify_started = True
+    with patch("custom_components.adjustable_bed.beds.sleepstar._ALARM_REPORT_WAIT_SECONDS", 0):
+        await call_set_alarm(hass, controller, {"enabled": False, "slot": 1})
+    query = SleepStarCommands.QUERY_ALARMS.hex().upper()
+    default_off = "AA000009020F5A150B0063636363630100000000A5"
+    writes = [bytes(call.args[1]).hex().upper() for call in client.write_gatt_char.await_args_list]
+    assert writes == [query, query, default_off, default_off]
+
+
+async def test_a_late_report_still_refuses_a_conflicting_time(hass, sleepstar_controller) -> None:
+    from tests.alarm_helpers import call_set_alarm
+
+    controller, _coordinator, client = sleepstar_controller
+    controller._session_initialized = controller._notify_started = True
+
+    async def answer(*_args, **_kwargs) -> None:
+        controller._on_notification(MagicMock(), _alarm_report(sleep_on=0, wake_up_on=1))
+
+    client.write_gatt_char.side_effect = answer
+    with pytest.raises(ServiceValidationError) as err:
+        await call_set_alarm(hass, controller, {"enabled": True, "time": "07:30:00", "slot": 1})
+    assert err.value.translation_key == "sleepstar_alarm_same_time"
+    assert client.write_gatt_char.await_count == 2  # Only the alarm query was sent.
 
 
 async def test_alarm_report_shows_both_alarms(alarm_controller) -> None:
