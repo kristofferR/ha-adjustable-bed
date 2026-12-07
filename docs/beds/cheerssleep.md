@@ -67,7 +67,7 @@ Pick your model in setup. Some models appear under more than one key; each key g
 | Memory | Two slots, recall and save, on models that have them |
 | Presets | ZZ (anti-snore), TV and zero gravity on some models |
 | Massage | Vibration; sonic massage up and down on AS models; sonic zones, modes and level on I/HI models |
-| Speaker | The bed's own speaker: track, play or pause, volume and bass, on the AS and I/HI models |
+| Speaker | The bed's own speaker on the AS and I/HI models: tracks, play and pause (AS, with reported playback), volume (I/HI, reported) and bass |
 | Lighting | On/off on P1, toggle on P2, RGB and brightness on RGB layouts |
 | Split sides | Five models, from one receiver; on P1 models both sides share the foot motor |
 | Bed sensors | Per side: in bed, asleep, heart rate, breathing and snoring (as the bed reports them, without units) |
@@ -342,12 +342,11 @@ The bed speaker uses the same music pages and always side 0. AS models send
 setting 11 for every key: channel 0 is previous (0), next (1), play (2) and
 pause (3), channel 1 the volume and channel 3 the bass. Value 3 turns the
 music or bass on or off, and volume and bass step up (1) or down (0) every
-100 ms while held, released by the zero key. Play or pause sends pause when
-the last D0 reply showed the speaker playing, otherwise play, and then
-assumes the other state until the next reply, as the app does. Unlike the
-app, it keeps the state when an interrupted tap's burst sends only releases.
-The integration keeps that state across connections, because a press can run
-before the reply to the connect query arrives. I/HI models send previous,
+100 ms while held, released by the zero key. The app's play/pause key sends
+pause when the last D0 reply showed the speaker playing, otherwise play; the
+integration sends the one asked for, and like the app shows the new state
+until the next reply, unless an interrupted tap's burst sends only releases.
+I/HI models send previous,
 play/pause and next as normal keys `0F`, `C3` and `33`, and set the volume
 (channel 1) and bass (channel 2) from 0 to 100. Every tap ends with the
 setting release (`AA`).
@@ -382,8 +381,7 @@ A D0 reply needs seventeen bytes:
 
 AS models keep their position and colour lights and get no I/HI mode or level.
 No positions or other capabilities are read. Disconnecting clears these
-values, except the AS playing flag that **Play or pause music** keeps, and a
-late reply cannot update the next connection.
+values, and a late reply cannot update the next connection.
 
 ### STOP and release behavior
 
@@ -446,16 +444,19 @@ within the integration's hold limits. Presets and memory use the app's command
 paths; saves ask for confirmation. Massage buttons, sonic level, RGB light and
 massage state sensors appear where the model has them.
 
-The bed speaker's controls are buttons in the card's Audio section, disabled
-until enabled: **Previous music track**, **Play or pause music** and **Next
-music track** on AS and I/HI models, and on AS models also **Music on/off**,
-**Music bass on/off**, and **Music volume up**, **Music volume down**, **Music
-bass up** and **Music bass down**, which repeat
-while held and also work with [Hold control](../SERVICES.md#hold_control)
-(`volume_increase`, `volume_decrease`, `bass_increase`, `bass_decrease`).
-I/HI models get **Music volume** and **Music bass** sliders from 0 to 100. They show the
-value last sent until a D0 reply reports the bed's own, as **Sonic massage
-level** does. The app offers the I/HI music page only while the bed reports
+AS and I/HI models get a **Speaker** media player in the card's Audio
+section, with next and previous track. On AS models it plays and pauses and
+shows whether the speaker plays (D0 byte 9); it is disabled until enabled,
+like the AS buttons. On I/HI models it sets the volume from 0 to 100 (D0
+byte 9) and is enabled. The other speaker controls are buttons, disabled until
+enabled: **Play or pause music** on I/HI models, whose bed never reports
+playback, and on AS models **Music on/off**, **Music bass on/off**, and
+**Music volume up**, **Music volume down**, **Music bass up** and **Music bass
+down**, which repeat while held and also work with
+[Hold control](../SERVICES.md#hold_control) (`volume_increase`,
+`volume_decrease`, `bass_increase`, `bass_decrease`). I/HI models also get a
+**Music bass** slider from 0 to 100. The volume and bass show the value last
+sent until a D0 reply reports the bed's own, as **Sonic massage level** does. The app offers the I/HI music page only while the bed reports
 its music control mode (D0 byte 8, bit 0), which **Switch sonic control mode**
 changes; the integration does not hold these controls back.
 
