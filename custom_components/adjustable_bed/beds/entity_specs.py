@@ -201,7 +201,8 @@ class ControllerMediaPlayerSpec:
         default=None, kw_only=True
     )
     toggle_power_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
-    # Discrete play and pause, or one key that toggles playback.
+    # Discrete play and pause, or one key that toggles playback. Without
+    # ``playing_key`` that key is sent for both, as the bed's own button.
     play_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     pause_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
     play_pause_fn: MotorCommandCallable | None = field(default=None, kw_only=True)

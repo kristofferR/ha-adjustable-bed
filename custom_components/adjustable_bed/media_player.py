@@ -132,6 +132,8 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         # One of the bed's own steps, for Home Assistant's volume up and down.
         self._attr_volume_step = 1 / (spec.volume_max - spec.volume_min)
         self._unregister_callbacks: list[Callable[[], None]] = []
+        # The state a toggle key was sent for, until the bed reports that key.
+        self._toggled: dict[StateKey[bool | None], bool] = {}
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -150,6 +152,8 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
         spec = self._spec
+        for key in [key for key in self._toggled if key in state]:
+            del self._toggled[key]
         keys = (
             spec.power_key,
             spec.playing_key,
@@ -185,6 +189,9 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         power = self._reported(self._spec.power_key, bool)
         if power is False:
             return MediaPlayerState.OFF
+        if power is None and self._spec.power_key is not None:
+            # Playback says nothing until the bed reports whether it is on.
+            return None
         playing = self._reported(self._spec.playing_key, bool)
         if playing is not None:
             return MediaPlayerState.PLAYING if playing else MediaPlayerState.PAUSED
@@ -240,14 +247,26 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         """A toggle key, sent only when the bed reports the opposite state.
 
         Read inside the queued command, after earlier commands and the
-        connection, so two requests in a row never toggle twice.
+        connection, so two requests in a row never toggle twice, even before
+        the bed reports the first.
         """
         if toggle is None:
             return None
-        reported = self._reported(key, bool)
-        if reported is None:
+        if key is None:
+            # The bed never reports it: the key is its own play/pause button.
+            return toggle
+        # A toggle the bed has not reported yet already changed the state.
+        current = self._toggled.get(key, self._reported(key, bool))
+        if current is None:
             raise invalid("speaker_state_unknown")
-        return _unchanged if reported is target else toggle
+        if current is target:
+            return _unchanged
+
+        async def send(ctrl: BedController) -> None:
+            await toggle(ctrl)
+            self._toggled[key] = target
+
+        return send
 
     async def _async_set_power(self, on: bool) -> None:
         await self._async_run(
