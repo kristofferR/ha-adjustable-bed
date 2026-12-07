@@ -333,6 +333,17 @@ async def test_binary_or_feedback_routes_through_real_connect(hass, runtime):
         assert ctrl.observations == {"back": 10, "extra_1_raw": -2, "foot": 20, "extra_2_raw": -1}
 
 
+@pytest.mark.parametrize("runtime", ["SUTA-RBHC", "SUTA-N520"], indirect=True)
+async def test_angle_reports_switch_sends_the_app_buttons(hass, runtime):
+    target, client, _ = runtime
+    assert await target.async_connect()
+    (spec,) = target.controller.controller_switch_specs
+    for enabled, text in ((True, "AT+ANGLE_ON"), (False, "AT+ANGLE_OFF")):
+        client.write_gatt_char.reset_mock()
+        await target.async_execute_controller_command(lambda c, on=enabled: spec.set_fn(c, on))
+        assert written(client) == [codec.text(text)]
+
+
 async def test_text_alarm_and_active_zone_level_use_proven_schedules(hass, runtime):
     target, client, _ = runtime
     assert await target.async_connect()
