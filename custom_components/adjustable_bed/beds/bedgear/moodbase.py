@@ -71,6 +71,11 @@ SYNC_MODE = StateKey[str | None]("moodbase_sync_mode")
 SYNC_MODES = ("wireless", "wired")
 
 
+def _failed(lookup: asyncio.Future[None]) -> bool:
+    """A settled lookup that did not succeed; the next sound mode tries again."""
+    return lookup.done() and (lookup.cancelled() or lookup.exception() is not None)
+
+
 def _consume_lookup(lookup: asyncio.Future[None]) -> None:
     """Retrieve a late lookup's outcome so its failure is not reported as unhandled."""
     if not lookup.cancelled():
@@ -448,7 +453,7 @@ class MoodBaseController(BedgearController):
             # lookup per connection is shared and waited for in full: the command
             # holds the link until it settles, and a cancelled press leaves it to
             # finish and release what it acquired.
-            if self._mtu_lookup is None or self._mtu_lookup[0] is not link:
+            if self._mtu_lookup is None or self._mtu_lookup[0] is not link or _failed(self._mtu_lookup[1]):
                 lookup = asyncio.ensure_future(bluez._acquire_mtu())
                 lookup.add_done_callback(_consume_lookup)
                 self._mtu_lookup = (link, lookup)

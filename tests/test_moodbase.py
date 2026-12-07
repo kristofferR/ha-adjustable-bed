@@ -550,6 +550,25 @@ async def test_one_bluez_lookup_per_connection_is_waited_for(runtime, monkeypatc
     assert writes(co) == [b"$#M00\r$#T18\r$#B16\r$#V15\r", b"$#M00\r$#T10\r$#B05\r$#V05\r"]
 
 
+async def test_a_failed_bluez_lookup_is_tried_again(runtime, monkeypatch):
+    _hass, co = runtime
+    results = [BleakError("busy"), None]
+
+    class _FlakyBlueZ(_BlueZ):
+        async def _acquire_mtu(self) -> None:
+            if (error := results.pop(0)) is not None:
+                raise error
+            self.mtu_size = 247
+
+    monkeypatch.setattr(moodbase_module, "native_bluez_backend", lambda _client: _FlakyBlueZ(247))
+    bed = await install(co, name(light="B"))
+    co.client.services[0].characteristics[0].max_write_without_response_size = 20
+    with pytest.raises(HomeAssistantError, match="reports a 20-byte write limit"):
+        await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
+    await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
+    assert writes(co) == [b"$#M00\r$#T18\r$#B16\r$#V15\r"]
+
+
 async def test_new_connection_reopens_custom_with_the_saved_custom_levels(runtime, clock):
     _hass, co = runtime
     bed = await install(co, name(light="B"))
