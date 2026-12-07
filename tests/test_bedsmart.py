@@ -357,16 +357,102 @@ def test_all_layouts_expose_only_supported_source_gestures():
         assert c.alarm_capability is not None or not c._alarm_actions()
         assert all(not (s.requires_confirmation and s.hold) for s in c.controller_button_specs)
         assert not c.supports_single_address_pairing
-        assert not any(
-            "reset" in s.name.lower() or "music" in s.name.lower()
-            for s in c.controller_button_specs
-        )
+        assert not any("reset" in s.name.lower() for s in c.controller_button_specs)
     for layout in EXCLUDED_LAYOUTS - REMOVED_LAYOUTS:
         with pytest.raises(HomeAssistantError):
             controller(layout)
     for layout in REMOVED_LAYOUTS:
         with pytest.raises(ValueError, match="factory test"):
             controller(layout)
+
+
+# The music remotes' speaker keys (ff4rm, ffgrm, ffmrm, ffnrm, fg7rm and fcwrm):
+# node -> name, raw frame, framed frame. Each is one press, then the release.
+_SPEAKER_KEYS = {
+    "F4RM": {
+        1: ("Previous music track", "d2", "6e0100d241"),
+        3: ("Next music track", "d3", "6e0100d342"),
+        6: ("Music volume down", "d5", "6e0100d544"),
+        7: ("Music vibration mode", "d6", "6e0100d645"),
+        8: ("Bluetooth music on/off", "d8", "6e0100d847"),
+        9: ("Music play/pause", "d7", "6e0100d746"),
+    },
+    "FGRM": {
+        1: ("Music lock", "d9", "6e0100d948"),
+        3: ("Bluetooth music on/off", "d8", "6e0100d847"),
+        4: ("Music volume up", "d4", "6e0100d443"),
+        5: ("Music volume down", "d5", "6e0100d544"),
+        6: ("Music vibration mode", "d6", "6e0100d645"),
+        7: ("Music play/pause", "d7", "6e0100d746"),
+        8: ("Previous music track", "d2", "6e0100d241"),
+        9: ("Next music track", "d3", "6e0100d342"),
+    },
+    "FMRM": {
+        2: ("Music lock", "d9", "6e0100d948"),
+        4: ("Bluetooth music on/off", "d8", "6e0100d847"),
+        5: ("Music volume up", "d4", "6e0100d443"),
+        6: ("Music volume down", "d5", "6e0100d544"),
+        7: ("Music vibration mode", "d6", "6e0100d645"),
+        8: ("Music play/pause", "d7", "6e0100d746"),
+        9: ("Previous music track", "d2", "6e0100d241"),
+        10: ("Next music track", "d3", "6e0100d342"),
+    },
+    "FNRM": {
+        5: ("Music lock", "d9", "6e0100d948"),
+        7: ("Bluetooth music on/off", "d8", "6e0100d847"),
+        8: ("Music volume up", "d4", "6e0100d443"),
+        9: ("Music volume down", "d5", "6e0100d544"),
+        10: ("Music vibration mode", "d6", "6e0100d645"),
+        11: ("Music play/pause", "d7", "6e0100d746"),
+        12: ("Previous music track", "d2", "6e0100d241"),
+        13: ("Next music track", "d3", "6e0100d342"),
+    },
+    "G7RM": {6: ("Bluetooth music on/off", "d8", "6e0100d847")},
+    "CWRM": {
+        2: ("Music volume", "b7", "6e0100b726"),
+        5: ("Music switch", "b8", "6e0100b827"),
+        17: ("Turn off music", "b9", "6e0100b928"),
+    },
+}
+
+
+@pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
+@pytest.mark.parametrize("layout", _SPEAKER_KEYS)
+async def test_music_remote_keys_reach_the_bed_speaker(clock, layout, wire):
+    c, co = controller(layout, wire)
+    specs = {s.key: s for s in c.controller_button_specs}
+    for node, (name, raw, framed) in _SPEAKER_KEYS[layout].items():
+        spec = specs[f"richmat_classic_{node}"]
+        assert spec.translation_placeholders == {"action": name}
+        assert spec.hold is None and not spec.requires_confirmation
+        assert not spec.entity_registry_enabled_default
+        co.client.write_gatt_char.reset_mock()
+        await spec.press_fn(c)
+        assert packets(co) == ([raw, "6e"] if wire == "RAW" else [framed, "6e01006edd"])
+
+
+async def test_music_lock_tap_and_bed_lock_long_press_stay_separate(clock):
+    c, co = controller("FGRM")
+    specs = {s.key: s for s in c.controller_button_specs}
+    await specs["richmat_classic_1_long"].press_fn(c)
+    assert packets(co) == ["6e010084f3", "6e01006edd"]
+    assert sum(clock) >= 5000
+
+
+async def test_speaker_keys_carry_the_selected_side(clock):
+    c, co = controller("FNRM")
+    (side,) = c.controller_select_specs
+    assert side.local_select_fn is not None
+    side.local_select_fn("right")
+    await next(s for s in c.controller_button_specs if s.key == "richmat_classic_7").press_fn(c)
+    assert packets(co) == ["6e0101d848", "6e01016ede"]
+
+
+def test_f4rm_volume_up_stays_out_because_the_app_sends_nothing():
+    c, _ = controller("F4RM")
+    assert not {"richmat_classic_4", "richmat_classic_4_long"} & {
+        s.key for s in c.controller_button_specs
+    }
 
 
 def test_discovery_alias_precedence_and_manual_reachability():

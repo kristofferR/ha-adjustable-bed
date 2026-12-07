@@ -1,6 +1,9 @@
 """BedSmart tables from its package-local profile and wire encoders."""
 
-from custom_components.adjustable_bed.beds.richmat.labels import resource_label
+from custom_components.adjustable_bed.beds.richmat.labels import (
+    MUSIC_RESOURCE_NAMES,
+    resource_label,
+)
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
 from custom_components.adjustable_bed.beds.richmat_classic.protocol import (
     ALARM_QUERY,
@@ -25,7 +28,11 @@ def render() -> str:
     commands = sorted(
         {
             (
-                resource_label(c.label),
+                # Named as the button is (lp2.Gesture.label).
+                MUSIC_RESOURCE_NAMES.get(
+                    (c.resource_keys.get("press_short") or "").removeprefix("@string/")
+                )
+                or resource_label(c.label),
                 c.status,
                 c.short or "",
                 c.short_old or "",
