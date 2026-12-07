@@ -72,6 +72,8 @@ def commands() -> str:
                     _hex(okin_soundwave.record(6, operation, (0, int(enabled)))),
                 )
             )
+    for name in ("massage_on", "massage_off"):
+        rows.append(("bed page " + name.replace("_", " "), "P2", _hex(app.encode_word("P2", app.WORDS[name]))))
     rows.append(
         ("opaque bed diagnostic query", "P3", _hex(okin_nframe.parameter_record(0xB4, (1,))))
     )

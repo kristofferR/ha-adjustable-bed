@@ -8848,6 +8848,9 @@
  "switch:suta_right_automatic_adjustment": {
   "card_section": "utility"
  },
+ "switch:symphony_bed_massage": {
+  "card_section": "massage"
+ },
  "switch:symphony_child_mode": {
   "card_section": "utility"
  },

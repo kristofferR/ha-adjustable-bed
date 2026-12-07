@@ -8697,6 +8697,9 @@
       }
     },
     "switch": {
+      "symphony_bed_massage": {
+        "name": "Bed massage"
+      },
       "purely_sleep_detection": {
         "name": "Detection"
       },
