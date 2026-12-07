@@ -4,6 +4,8 @@ Input analysis.json SHA-256: 987804d4a528d1d1f7cf7ec14b1682f4fcee60190a39ccd55dd
 Each character is a separate Nordic UART write. Android-only controls have no
 user-facing action. T2 and T3 name their head-section, foot-section and
 flashlight icons after the pictures, since their screens say nothing else.
+Their SET key recalls a position on a tap and stores the current one on a long
+hold, as their M1 and M2 keys do, so it is a third memory rather than zero gravity.
 """
 
 from typing import Final, NamedTuple
@@ -235,7 +237,7 @@ _SCREENS: Final[dict[str, tuple[int, int, tuple[Gesture, ...]]]] = {
     'T2': (0, 300, (
         Gesture('h26_lounge', 'Memory 2', 'm', 'e', 'n', False, 'YYY', 20, 15),
         Gesture('h26_tv', 'Memory 1', 'm', 'd', 'n', False, 'XXX', 20, 15),
-        Gesture('h26_zg', 'Zero gravity', 'm', 'f', 'n', False, 'EEE', 20, 15),
+        Gesture('h26_zg', 'Memory 3', 'm', 'f', 'n', False, 'EEE', 20, 15),
         Gesture('h26_hdup', 'Head up', 'm', '$', 'n', True),
         Gesture('h26_ftup', 'Head down', 'm', '&', 'n', True),
         Gesture('h26_mfinc', 'Foot up', 'm', 'L', 'n', True),
@@ -248,7 +250,7 @@ _SCREENS: Final[dict[str, tuple[int, int, tuple[Gesture, ...]]]] = {
     'T3': (0, 300, (
         Gesture('h26_lounge', 'Memory 2', 'm', 'e', 'n', False, 'YYY', 20, 15),
         Gesture('h26_tv', 'Memory 1', 'm', 'd', 'n', False, 'XXX', 20, 15),
-        Gesture('h26_zg', 'Zero gravity', 'm', 'f', 'n', False, 'EEE', 20, 15),
+        Gesture('h26_zg', 'Memory 3', 'm', 'f', 'n', False, 'EEE', 20, 15),
         Gesture('h26_hdup', 'Head up', 'm', '$', 'n', True),
         Gesture('h26_ftup', 'Head down', 'm', '&', 'n', True),
         Gesture('h26_mfinc', 'Foot up', 'm', 'L', 'n', True),

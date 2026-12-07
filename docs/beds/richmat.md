@@ -13793,6 +13793,10 @@ Save buttons ask for confirmation. V1 additionally offers a confirmed
 **Run bed positioning sequence** button that sends Flat, Head up and Foot up
 in order. Stop cancels the sequence.
 
+On T2 and T3, the key the app labels SET works like their M1 and M2 keys: a
+tap recalls its position and a long hold stores the current one, so it is
+**Memory 3** there. Other layouts keep it as zero gravity.
+
 T2 and T3 show three picture-only keys whose bed effect the app does not
 name. **Head section** and **Foot section** are the bed pictures between each
 row's arrows, and **Flashlight** is the flashlight key. Each sends one function
@@ -16028,7 +16032,7 @@ Exact name gates: `T2*`. Schedules (screen, initial/period ms): T2: 0/300.
 |---|---|---|---|---|---|---|---|
 | `h26_lounge` | Memory 2 | T2 | `6D` | tick: `65` from event 21 (threshold 20) | `59` / `59` / `59` if counter <15 | `6E` | reset screen counter on release |
 | `h26_tv` | Memory 1 | T2 | `6D` | tick: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
-| `h26_zg` | Zero gravity | T2 | `6D` | tick: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | Memory 3 | T2 | `6D` | tick: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | Head up | T2 | `6D` | tick: `24` | none | `6E` | none |
 | `h26_ftup` | Head down | T2 | `6D` | tick: `26` | none | `6E` | none |
 | `h26_mfinc` | Foot up | T2 | `6D` | tick: `4C` | none | `6E` | none |
@@ -16046,7 +16050,7 @@ Exact name gates: `T3*`. Schedules (screen, initial/period ms): T3: 0/300.
 |---|---|---|---|---|---|---|---|
 | `h26_lounge` | Memory 2 | T3 | `6D` | tick: `65` from event 21 (threshold 20) | `59` / `59` / `59` if counter <15 | `6E` | reset screen counter on release |
 | `h26_tv` | Memory 1 | T3 | `6D` | tick: `64` from event 21 (threshold 20) | `58` / `58` / `58` if counter <15 | `6E` | reset screen counter on release |
-| `h26_zg` | Zero gravity | T3 | `6D` | tick: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
+| `h26_zg` | Memory 3 | T3 | `6D` | tick: `66` from event 21 (threshold 20) | `45` / `45` / `45` if counter <15 | `6E` | reset screen counter on release |
 | `h26_hdup` | Head up | T3 | `6D` | tick: `24` | none | `6E` | none |
 | `h26_ftup` | Head down | T3 | `6D` | tick: `26` | none | `6E` | none |
 | `h26_mfinc` | Foot up | T3 | `6D` | tick: `4C` | none | `6E` | none |
