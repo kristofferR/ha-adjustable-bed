@@ -34,6 +34,18 @@ _LABELS: Final = {
     "k_sync_on": "Enable synchronization",
     "k_sync_off": "Disable synchronization",
     "m4_set_pos": "Save M4",
+    # The bed's own speaker module (codes B7-B9, D2-D9).
+    "adjust_volume": "Music volume",
+    "swtch_music": "Music switch",
+    "turn_off_music": "Music on/off",
+    "k_previous": "Previous music track",
+    "k_next": "Next music track",
+    "k_volume_up": "Music volume up",
+    "k_volume_down": "Music volume down",
+    "k_vibration": "Music vibration mode",
+    "k_start_pause": "Music play/pause",
+    "k_on_off": "Bluetooth music on/off",
+    "k_music_lock": "Music lock",
 }
 
 

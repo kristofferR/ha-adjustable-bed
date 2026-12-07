@@ -712,3 +712,38 @@ async def test_two_mode_layouts_are_the_apps_left_and_right(layout, translation)
     with virtual_clock():
         await ctrl.start_notify()
     assert ctrl.controller_select_specs[0].translation_key == translation
+
+
+_MUSIC_KEYS = {
+    "CWRM": {"Music volume": "b7", "Music switch": "b8", "Music on/off": "b9"},
+    "F4RM": {
+        "Previous music track": "d2", "Next music track": "d3", "Music volume down": "d5",
+        "Music vibration mode": "d6", "Music play/pause": "d7", "Bluetooth music on/off": "d8",
+    },
+    **dict.fromkeys(("FGRM", "FMRM", "FNRM"), {
+        "Previous music track": "d2", "Next music track": "d3", "Music volume up": "d4",
+        "Music volume down": "d5", "Music vibration mode": "d6", "Music play/pause": "d7",
+        "Bluetooth music on/off": "d8", "Music lock": "d9",
+    }),
+    "G7RM": {"Bluetooth music on/off": "d8"},
+}
+
+
+@pytest.mark.parametrize("wire", ["FRAMED", "RAW"])
+@pytest.mark.parametrize("layout", sorted(_MUSIC_KEYS))
+async def test_the_beds_own_music_keys_are_taps(layout, wire):
+    """The bed's speaker module keys: one operand, then the tap release."""
+    ctrl, coordinator = controller(layout, wire=wire)
+    sent = {}
+    with virtual_clock():
+        await ctrl.start_notify()
+        for spec in ctrl.controller_button_specs:
+            if spec.name in _MUSIC_KEYS[layout] and not spec.key.endswith("_long"):
+                coordinator.client.write_gatt_char.reset_mock()
+                await spec.press_fn(ctrl)
+                sent[spec.name] = packets(coordinator)
+
+    def frame(op):
+        return [op, "6e"] if wire == "RAW" else [f"6e0100{op}{(0x6F + int(op, 16)) & 0xFF:02x}", "6e01006edd"]
+
+    assert sent == {name: frame(op) for name, op in _MUSIC_KEYS[layout].items()}
