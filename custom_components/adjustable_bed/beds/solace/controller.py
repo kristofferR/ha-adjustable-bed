@@ -166,6 +166,8 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 MUSIC_TRACK,
                 MUSIC_TRACKS,
                 track,
+                # Like the music buttons, a track waits for a movement instead of stopping it.
+                cancel_running=False,
                 card=CARD_AUDIO,
             ),
         )
@@ -177,7 +179,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
             return ()
 
         async def volume(c: BedController, value: float) -> None:
-            await require_controller(c, SolaceController).solace_set_audio_volume(int(value))
+            await require_controller(c, SolaceController).solace_set_audio_volume(round(value))
 
         return (
             ControllerNumberSpec(
@@ -188,6 +190,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 AUDIO_VOLUME_MAX,
                 1,
                 volume,
+                cancel_running=False,
                 card=CARD_AUDIO_VOLUME,
             ),
         )
