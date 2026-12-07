@@ -2428,6 +2428,22 @@ def render_mlily0() -> str:
             ("Clock, 12:34:56", " / ".join(_hex(b) for b in (
                 codec.frame(codec.BED, 0x13, 12, 34), codec.frame(codec.BED, 0x14, 56, 0xFF)))),
         )),
+        "Music card ("
+        + ", ".join(p.row[0] for p in mlily156.PROFILES.values() if p.music)
+        + "), with no side:",
+        _table(("Control", "Framed", "Nordic"), (
+            *((label,
+               " then ".join(_hex(codec.function(c)) for c in (code, codec.STOP)[:1 + releases]),
+               " then ".join(f"`{c:02X}`" for c in (code, codec.STOP)[:1 + releases]))
+              for label, code, releases in mlily156.MUSIC_KEYS.values()),
+            *((name, frame, frame) for name, frame in (
+                ("Volume 8 (0 to 15)", _hex(codec.frame(
+                    codec.BED, mlily156.MUSIC_SETTING, mlily156.MUSIC_VOLUME, 8))),
+                *((f"Music vibration: {option.capitalize()}", _hex(codec.frame(
+                    codec.BED, mlily156.MUSIC_SETTING, mlily156.MUSIC_SYNC, level)))
+                  for level, option in enumerate(mlily156.MUSIC_SYNC_LEVELS)),
+            )),
+        )),
     )
 
 

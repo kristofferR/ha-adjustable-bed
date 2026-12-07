@@ -5937,6 +5937,9 @@
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
  },
+ "number:mlily0_music_volume": {
+  "card_section": "utility"
+ },
  "number:moodbase_light_timer": {
   "card_section": "lighting",
   "card_role": "timer_minutes"
@@ -6564,6 +6567,9 @@
  },
  "select:maxprime_side": {
   "card_section": "motors"
+ },
+ "select:mlily0_music_sync": {
+  "card_section": "utility"
  },
  "select:mlily_classic_mode": {
   "card_section": "utility"

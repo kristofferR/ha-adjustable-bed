@@ -28,15 +28,43 @@ ALARM_PRESETS: Final = {
     "memory_2": ("MemoryPosition2", 0x2F),
 }
 
+# The music card's speaker keys: name, code, and whether the key sends STOP
+# when released. The track keys are the remote page's tap-and-release
+# control, which sends STOP on release; the others send once. They go out as
+# product actions do: bare on Nordic, framed with no side elsewhere.
+MUSIC_KEYS: Final[dict[str, tuple[str, int, bool]]] = {
+    "music_bluetooth": ("Bluetooth audio on/off", 0xD8, False),
+    "music_source": ("Switch audio source", 0xC4, False),
+    "music_previous": ("Previous track", 0xD2, True),
+    "music_play_pause": ("Play or pause", 0xD7, True),
+    "music_next": ("Next track", 0xD3, True),
+    "music_volume_down": ("Volume down", 0xD5, False),
+    "music_volume_up": ("Volume up", 0xD4, False),
+}
+# The card's settings, ``6E 88 selector value sum8`` on every route: the
+# volume slider (0-15, sent on release) and music sync with its strength,
+# where off is 0 and switching it on sends Low.
+MUSIC_SETTING: Final = 0x88
+MUSIC_VOLUME: Final = 0xD1
+MUSIC_VOLUME_MAX: Final = 15
+MUSIC_SYNC: Final = 0xD2
+MUSIC_SYNC_LEVELS: Final = ("off", "low", "medium", "high")
+
+
 @dataclass(frozen=True)
 class MlilyProfile:
     key: str
     row: ProductRow
-    # Preserved offsets have no inferred UI meaning.
+    # The product flags at offsets 0x3c, 0x40 and 0x44. Only 0x40 has a UI
+    # meaning here: it shows the music card.
     raw_flags: tuple[bool, bool, bool]
     cooling: bool = False
     phone_snore: bool = False
     execution: ExecutionCapabilities = STREAM_HOLD
+
+    @property
+    def music(self) -> bool:
+        return self.raw_flags[1]
 
 ACTIONS: Final[tuple[Action, ...]] = (
     ('ExitLimit', 0, None),
