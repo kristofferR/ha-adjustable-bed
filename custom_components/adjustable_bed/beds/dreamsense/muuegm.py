@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import asdict, replace
 from functools import partial
-from typing import ClassVar, Final
+from typing import Final
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
@@ -17,12 +17,14 @@ from ...codec import richmat as codec
 from ...const import CONF_BED_TYPE, CONF_PROTOCOL_VARIANT
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.muuegm import PALETTE, PROFILES, MuuegmProfile
+from ...profiles.muuegm import PALETTE, PRODUCT_LABELS, PROFILES, MuuegmProfile
 from ...state_keys import UNDER_BED_LIGHTS_RGB
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable
+from ..catalog_buttons import catalog_button
 from ..entity_specs import (
+    ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
@@ -33,13 +35,15 @@ from .muuegm_receive import Alarm, MuuegmReceive
 from .transport import GattRoute, Session
 
 # Independent app declaration: first qualifying handles, last recognized format.
+# The sender sends the bare code when the route is Nordic UART and the framed
+# command on the other five (DeviceFunctionInstructUtil.getFunctionHexadecimalInstruct).
 ROUTES: Final[tuple[GattRoute, ...]] = (
-    ("6e400001-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e", False),
-    ("0000fee9-0000-1000-8000-00805f9b34fb", "d44bc439-abfd-45a2-b575-925416129600", True),
-    ("0000fee9-0000-1000-8000-00805f9b34bb", "d44bc439-abfd-45a2-b575-925416129622", True),
-    ("0000ffe0-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb", True),
-    ("0000fff0-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb", True),
-    ("0000e0ff-3c17-d293-8e48-14fe2e4da212", "00000002-3c17-d293-8e48-14fe2e4da212", True),
+    ("6e400001-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e", True),
+    ("0000fee9-0000-1000-8000-00805f9b34fb", "d44bc439-abfd-45a2-b575-925416129600", False),
+    ("0000fee9-0000-1000-8000-00805f9b34bb", "d44bc439-abfd-45a2-b575-925416129622", False),
+    ("0000ffe0-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb", False),
+    ("0000fff0-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb", False),
+    ("0000e0ff-3c17-d293-8e48-14fe2e4da212", "00000002-3c17-d293-8e48-14fe2e4da212", False),
 )
 COLOR: Final = StateKey[str | None]("muuegm_color")
 DIAGNOSTICS: Final = StateKey[dict[str, object] | None]("muuegm_notifications")
@@ -53,7 +57,6 @@ class MuuegmController(DreamSenseController):
     _receive_type = MuuegmReceive
     _routes = ROUTES
     _requires_notify = False
-    _menu_queries: ClassVar[tuple[str, ...]] = ("CheckClock", "CheckLight")
 
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
@@ -101,6 +104,17 @@ class MuuegmController(DreamSenseController):
         self._simple_pending = None
         super().on_disconnect()
         self.forward_controller_state_updates(COLOR(None), DIAGNOSTICS(None), ACTIVE(None))
+
+    @property
+    def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        specs = super().controller_button_specs
+        labels = PRODUCT_LABELS.get(self.profile.product, {})
+        return tuple(
+            (catalog_button(spec.key, labels[spec.key], spec.press_fn) or spec)
+            if spec.key in labels
+            else spec
+            for spec in specs
+        )
 
     @property
     def _has_light_close(self) -> bool:
