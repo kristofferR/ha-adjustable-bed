@@ -6,12 +6,14 @@ import asyncio
 import contextlib
 import logging
 from collections.abc import Callable, Mapping, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, ClassVar, Final, Protocol
 
 from homeassistant.util import dt as dt_util
 
+from ...card import CARD_AUDIO
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
@@ -42,10 +44,15 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_ON,
     UNDER_BED_LIGHTS_RGB,
 )
-from ..base import BedController, ProfileExecution
+from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
 from ..catalog_buttons import Kind, catalog_button, massage_timer_minutes, unique_buttons
-from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec, MotorControlSpec
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerStateSensorSpec,
+    ControllerSwitchSpec,
+    MotorControlSpec,
+)
 from ..richmat.labels import function_label
 from .protocol import (
     RGB_TIMERS,
@@ -69,7 +76,15 @@ CASPER_BASE_MODEL: Final = StateKey[str]("casper_base_model")
 CASPER_BASE_EVENTS: Final = StateKey[dict[str, object]]("casper_base_events")
 CASPER_BASE_ALARMS: Final = StateKey[list[dict[str, object]]]("casper_base_alarms")
 CASPER_BASE_ERROR: Final = StateKey[str]("casper_base_error")
-CASPER_BASE_MUSIC_BLUETOOTH: Final = StateKey[bool]("casper_base_music_bluetooth")
+CASPER_BASE_MUSIC_BLUETOOTH: Final = StateKey[bool | None]("casper_base_music_bluetooth")
+# The state the Bluetooth music switch asks for, through the music page's action.
+_BLUETOOTH_REQUEST: ContextVar[bool | None] = ContextVar(
+    "casper_music_bluetooth_request", default=None
+)
+
+
+class _Unneeded(Exception):
+    """A report before submission already shows the state a toggle would set."""
 # Service -> (write characteristic, bare opcodes), in the library's lookup order.
 GATT = {
     transport.service_uuid: (transport.write_uuid, transport.single)
@@ -216,8 +231,11 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         self._music_previously_confirmed = previous is not None and (
             previous._music_previously_confirmed or "music_available" in previous.events
         )
-        # The last Bluetooth audio state carries over until the bed reports again.
-        self._music_bluetooth = previous is not None and previous._music_bluetooth
+        # The last Bluetooth audio state carries over until the bed reports again;
+        # None until the bed reports it or the page switches it.
+        self._music_bluetooth: bool | None = (
+            previous._music_bluetooth if previous is not None else None
+        )
         # Bluetooth audio reports, so a later one wins over a pending write's own update.
         self._music_bluetooth_reports = 0
         self._startup_deferred = False
@@ -267,7 +285,11 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         return super().requires_persistent_connection or self._snore_poll is not None
 
     def controller_button_available(self, key: str) -> bool:
-        return not key.startswith("casper_music_page_") or bool(self.product[8]) and (
+        return not key.startswith("casper_music_page_") or self._music_page_offered
+
+    @property
+    def _music_page_offered(self) -> bool:
+        return bool(self.product[8]) and (
             "music_available" in self.events or self._music_previously_confirmed
         )
 
@@ -649,7 +671,13 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             raise ValueError("This bed has no sides. Leave out the side")
         return (0, 1) if side == "both" else (1,) if side == "right" else (0,)
 
-    async def _send(self, packet: bytes, *, cleanup: bool = False) -> None:
+    async def _send(
+        self,
+        packet: bytes,
+        *,
+        cleanup: bool = False,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
         await asyncio.sleep(TICK_S)
         await self._write_gatt_with_retry(
             self.control_characteristic_uuid,
@@ -659,6 +687,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             cancel_event=asyncio.Event() if cleanup else None,
             expected_client=self._link_client,
             track_command_write=not cleanup,
+            on_submit=on_submit,
         )
 
     async def _opcode(self, opcode: int, *, cleanup: bool = False) -> None:
@@ -700,9 +729,29 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 delay = now + SOUNDTRACK_DELAY_S - asyncio.get_running_loop().time()
                 await asyncio.sleep(max(0, delay))
             elif action == "MusicBlueToothSwitch":
-                # The switch flips the bed's Bluetooth audio once its frame went out.
-                with delivered(self._music_bluetooth_sent(not self._music_bluetooth)):
-                    await self._send(codec.function(opcode, single=self._single))
+                # D8 flips the bed's Bluetooth audio, so it goes out only to change
+                # the state the bed reports, also as the frame is submitted.
+                requested = _BLUETOOTH_REQUEST.get()
+                if requested is None or self._music_bluetooth is None:
+                    raise invalid("casper_music_bluetooth_unknown")
+                if requested == self._music_bluetooth:
+                    return
+                reports: int | None = None
+
+                def submit() -> None:
+                    nonlocal reports
+                    if self._music_bluetooth == requested:
+                        raise _Unneeded
+                    reports = self._music_bluetooth_reports
+
+                def show(delivery: Delivery) -> None:
+                    # A report after submission wins.
+                    if delivery is Delivery.SENT and reports == self._music_bluetooth_reports:
+                        self._music_bluetooth = requested
+                        self._publish()
+
+                with contextlib.suppress(_Unneeded), delivered(show):
+                    await self._send(codec.function(opcode, single=self._single), on_submit=submit)
                 return
             await self._send(codec.function(opcode, single=self._single))
             return
@@ -819,7 +868,8 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 )
         if self.product[8]:
             for name, _, _ in self.action_catalog:
-                if name.startswith("Music"):
+                # The page's Bluetooth switch is the Bluetooth music switch.
+                if name.startswith("Music") and name != "MusicBlueToothSwitch":
                     specs.append(
                         catalog_button(
                             "casper_music_page_" + name.lower(),
@@ -846,6 +896,38 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 entity_registry_enabled_default=False,
             ),
         )
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self.product[8]:
+            return ()
+        return (
+            ControllerSwitchSpec(
+                "casper_music_bluetooth",
+                "casper_music_bluetooth",
+                lambda c, on: require_controller(c, CasperBaseController).set_music_bluetooth(on),
+                CASPER_BASE_MUSIC_BLUETOOTH,
+                icon="mdi:bluetooth-audio",
+                # D8 toggles, so a request needs the reported state.
+                available_fn=lambda c: (
+                    isinstance(c, CasperBaseController)
+                    and c._music_page_offered
+                    and c._music_bluetooth is not None
+                ),
+                cancel_running=False,
+                card=CARD_AUDIO,
+                # Off by default, like the page's other music controls.
+                entity_registry_enabled_default=False,
+            ),
+        )
+
+    async def set_music_bluetooth(self, on: bool) -> None:
+        """The music page's Bluetooth switch, through the page's own action."""
+        token = _BLUETOOTH_REQUEST.set(on)
+        try:
+            await self.async_perform_casper_base_action("MusicBlueToothSwitch", music_page=True)
+        finally:
+            _BLUETOOTH_REQUEST.reset(token)
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         client = self.client

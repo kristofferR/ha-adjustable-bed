@@ -8902,6 +8902,9 @@
       "bedtech_usb_music": {
         "name": "USB music"
       },
+      "casper_music_bluetooth": {
+        "name": "Bluetooth music"
+      },
       "awmotion_zen_mode": {
         "name": "Zen mode"
       },
@@ -17395,6 +17398,9 @@
   "exceptions": {
     "bedtech_usb_music_unknown": {
       "message": "The bed has not reported its USB music mode on this connection yet."
+    },
+    "casper_music_bluetooth_unknown": {
+      "message": "The bed has not reported whether its Bluetooth music is on yet."
     },
     "emons_alarm_weekdays": {
       "message": "Choose at least one weekday for an enabled Emons alarm."

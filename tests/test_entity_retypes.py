@@ -7,6 +7,7 @@ import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -180,6 +181,27 @@ async def test_ergobq_timer_selects_keep_number_users_settings(hass: HomeAssista
         assert new is not None and new.unique_id == f"{ADDRESS}_{new_key}"
         assert new.name == f"My {zone} timer"
         assert new.disabled_by is er.RegistryEntryDisabler.USER
+
+
+@pytest.mark.parametrize(
+    "disabled_by",
+    [er.RegistryEntryDisabler.INTEGRATION, er.RegistryEntryDisabler.USER, None],
+)
+async def test_a_switch_disabled_by_default_keeps_its_buttons_disabled_default(
+    hass: HomeAssistant, disabled_by: er.RegistryEntryDisabler | None
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = _row(
+        registry, entry, "button", "casper_music_page_musicbluetoothswitch", "bed_bluetooth_music"
+    )
+    registry.async_update_entity(old.entity_id, disabled_by=disabled_by)
+    async_carry_over_retyped_entities(hass, entry, _runtime("casper_base"))
+    new = registry.async_get("switch.bed_bluetooth_music")
+    assert new is not None
+    assert new.unique_id == f"{ADDRESS}_controller_switch_casper_music_bluetooth"
+    # A button the user never enabled stays off; an enabled one stays on.
+    assert new.disabled_by is disabled_by
 
 
 async def test_text_sleep_sensor_becomes_a_binary_sensor(hass: HomeAssistant) -> None:

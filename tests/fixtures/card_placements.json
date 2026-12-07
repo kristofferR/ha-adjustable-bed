@@ -8744,6 +8744,9 @@
  "switch:bedtech_usb_music": {
   "card_section": "audio"
  },
+ "switch:casper_music_bluetooth": {
+  "card_section": "audio"
+ },
  "switch:comfortfurniture_massage": {
   "card_section": "massage"
  },

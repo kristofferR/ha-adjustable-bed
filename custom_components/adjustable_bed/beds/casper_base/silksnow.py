@@ -28,6 +28,7 @@ from .controller import (
     CASPER_BASE_ALARMS,
     CASPER_BASE_EVENTS,
     CASPER_BASE_MODEL,
+    CASPER_BASE_MUSIC_BLUETOOTH,
     GATT,
     CasperBaseController,
 )
@@ -405,6 +406,7 @@ class SilkSnowController(CasperBaseController):
             CASPER_BASE_MODEL(self.product[0]),
             CASPER_BASE_EVENTS(dict(self.events)),
             CASPER_BASE_ALARMS(list(self.alarms)),
+            CASPER_BASE_MUSIC_BLUETOOTH(self._music_bluetooth),
         )
 
     def _decode_notification(self, packet: bytes) -> Event | None:

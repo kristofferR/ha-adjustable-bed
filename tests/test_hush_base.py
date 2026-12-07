@@ -168,10 +168,12 @@ async def test_dedicated_music_descriptors_and_phone_only_exclusion():
                 if s.key.startswith("casper_music_page_")
             ]
         )
-        == 8
+        == 7
     )
     await controller.async_perform_casper_base_action("MusicSwitchSoundTrack", music_page=True)
     assert frames(c) == ["6e0100d847", "6e0100c433"]
+    # The page shows Bluetooth audio on once its switch went out.
+    assert controller._music_bluetooth
     for key in PRODUCTS:
         other, _ = hush(key)
         assert "PhoneLight" not in other.actions

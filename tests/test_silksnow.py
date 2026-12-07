@@ -11,11 +11,17 @@ import pytest
 from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.casper_base.controller import (
+    CASPER_BASE_MUSIC_BLUETOOTH,
+    CasperBaseController,
+)
 from custom_components.adjustable_bed.beds.casper_base.silksnow import (
     Receive,
     SilkSnowController,
     decode,
 )
+from custom_components.adjustable_bed.beds.hush_base.controller import HushBaseController
+from custom_components.adjustable_bed.card import CARD_AUDIO
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.pairing import supports_single_address_pairing
 from custom_components.adjustable_bed.profiles.silksnow import (
@@ -754,8 +760,9 @@ async def test_music_page_follows_the_bed_music_reply(transport, monkeypatch):
         for spec in ctrl.controller_button_specs
         if spec.key.startswith("casper_music_page_")
     }
+    # The page's Bluetooth switch is the Bluetooth music switch.
     assert set(page) == {
-        "musicbluetoothswitch", "musicnextsong", "musicpauseplay", "musicprevioussong",
+        "musicnextsong", "musicpauseplay", "musicprevioussong",
         "musicshakemode", "musicswitchsoundtrack", "musicvolumudown", "musicvolumuup",
     }
     assert not any(ctrl.controller_button_available(spec.key) for spec in page.values())
@@ -777,9 +784,7 @@ async def test_music_page_follows_the_bed_music_reply(transport, monkeypatch):
     assert await press("musicvolumuup") == sent(0xD4)
     # With Bluetooth audio off, switching the sound track turns it on first, as the page does.
     assert await press("musicswitchsoundtrack") == sent(0xD8, 0xC4)
-    assert ctrl._music_bluetooth
-    assert await press("musicbluetoothswitch") == sent(0xD8)
-    assert not ctrl._music_bluetooth
+    assert c.controller_state[CASPER_BASE_MUSIC_BLUETOOTH] is True
 
 
 def test_products_without_the_music_flag_have_no_music_page():
@@ -829,22 +834,102 @@ async def test_music_page_survives_a_reconnect_and_waits_for_its_reply(monkeypat
     assert not frames(c)
 
 
+def bluetooth_switch(ctrl, c):
+    from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
+
+    spec = next(s for s in ctrl.controller_switch_specs if s.key == "casper_music_bluetooth")
+    switch = AdjustableBedControllerSwitch(c, spec)
+    switch.async_write_ha_state = MagicMock()
+    return spec, switch
+
+
+@pytest.mark.parametrize(
+    ("controller", "model"),
+    [
+        (SilkSnowController, "nisconxc455b"),
+        (CasperBaseController, "nisconup355b"),
+        (HushBaseController, "thrivesleeplevel5"),
+    ],
+)
+async def test_bluetooth_music_is_one_switch_the_bed_reports(controller, model, monkeypatch):
+    from custom_components.adjustable_bed.beds.casper_base import controller as casper
+
+    monkeypatch.setattr(casper, "MUSIC_PAGE_WAIT_S", 0.01)
+    _, c = make()
+    ctrl = controller(c, product=model)
+    c.controller = ctrl
+    native_runtime(ctrl, c)
+    await ctrl.start_notify()
+    receive = c.client.start_notify.call_args.args[1]
+    spec, switch = bluetooth_switch(ctrl, c)
+    assert spec.card == CARD_AUDIO and spec.translation_key == "casper_music_bluetooth"
+    assert not spec.entity_registry_enabled_default and not spec.cancel_running
+    assert not any("musicbluetoothswitch" in b.key for b in ctrl.controller_button_specs)
+    c.client.write_gatt_char.reset_mock()
+    # D8 toggles, so the switch waits for the music page and the bed's state.
+    assert not switch.available
+    receive(None, bytearray.fromhex("6e16010186"))
+    assert not switch.available and switch.is_on is None
+    with raises_key("casper_music_bluetooth_unknown"):
+        await switch.async_turn_on()
+    receive(None, bytearray.fromhex("6e90b00000"))  # Bluetooth audio off.
+    assert switch.available and switch.is_on is False
+    await switch.async_turn_off()
+    assert frames(c) == []
+    await switch.async_turn_on()
+    assert frames(c) == ["6e0100d847"]
+    assert switch.is_on is True
+    await switch.async_turn_on()
+    assert frames(c) == ["6e0100d847"]
+    # The bed's next report wins.
+    receive(None, bytearray(codec.record_20_len(9, 3, 2, (0, 0))))
+    assert switch.is_on is False
+
+
+def test_products_without_the_music_page_keep_the_listed_bluetooth_key():
+    ctrl, _ = bed("nisconxc303")
+    assert not ctrl.controller_switch_specs
+    assert "casper_musicbluetoothswitch" in {b.key for b in ctrl.controller_button_specs}
+
+
+@pytest.mark.parametrize("controller", [SilkSnowController, CasperBaseController, HushBaseController])
+async def test_a_bluetooth_report_before_the_write_makes_the_toggle_unneeded(controller):
+    _, c = make()
+    ctrl = controller(c, product="nisconup355b")
+    c.controller = ctrl
+    native_runtime(ctrl, c)
+    await ctrl.start_notify()
+    receive = c.client.start_notify.call_args.args[1]
+    receive(None, bytearray.fromhex("6e16010186"))
+    receive(None, bytearray.fromhex("6e90b00000"))  # Bluetooth audio off.
+    spec, _ = bluetooth_switch(ctrl, c)
+    c.client.write_gatt_char.reset_mock()
+    async with ctrl._ble_lock:
+        task = asyncio.create_task(spec.set_fn(ctrl, True))
+        for _ in range(5):
+            await asyncio.sleep(0)
+        receive(None, bytearray.fromhex("6e90b02000"))  # On, before D8 is submitted.
+    await task
+    # D8 would have turned it off again.
+    assert frames(c) == []
+    assert c.controller_state[CASPER_BASE_MUSIC_BLUETOOTH] is True
+
+
 async def test_music_bluetooth_changes_only_when_its_frame_went_out():
     ctrl, c = bed("nisconxc455b")
     native_runtime(ctrl, c)
     await ctrl.start_notify()
-    c.client.start_notify.call_args.args[1](None, bytearray.fromhex("6e16010186"))
-    switch = next(
-        spec for spec in ctrl.controller_button_specs
-        if spec.key == "casper_music_page_musicbluetoothswitch"
-    )
+    receive = c.client.start_notify.call_args.args[1]
+    receive(None, bytearray.fromhex("6e16010186"))
+    receive(None, bytearray.fromhex("6e90b00000"))
+    spec, _ = bluetooth_switch(ctrl, c)
     c.client.write_gatt_char.side_effect = asyncio.CancelledError
     with pytest.raises(asyncio.CancelledError):
-        await switch.press_fn(ctrl)
-    assert not ctrl._music_bluetooth
+        await spec.set_fn(ctrl, True)
+    assert c.controller_state[CASPER_BASE_MUSIC_BLUETOOTH] is False
     c.client.write_gatt_char.side_effect = None
-    await switch.press_fn(ctrl)
-    assert ctrl._music_bluetooth
+    await spec.set_fn(ctrl, True)
+    assert c.controller_state[CASPER_BASE_MUSIC_BLUETOOTH] is True
 
 
 async def test_a_bluetooth_report_during_the_switch_write_wins():
@@ -853,15 +938,13 @@ async def test_a_bluetooth_report_during_the_switch_write_wins():
     await ctrl.start_notify()
     receive = c.client.start_notify.call_args.args[1]
     receive(None, bytearray.fromhex("6e16010186"))
-    switch = next(
-        spec for spec in ctrl.controller_button_specs
-        if spec.key == "casper_music_page_musicbluetoothswitch"
-    )
+    receive(None, bytearray.fromhex("6e90b00000"))
+    spec, _ = bluetooth_switch(ctrl, c)
 
     async def write(*_args, **_kwargs):
         # The bed reports Bluetooth audio still off while the switch is pending.
         receive(None, bytearray.fromhex("6e90b00000"))
 
     c.client.write_gatt_char.side_effect = write
-    await switch.press_fn(ctrl)
-    assert not ctrl._music_bluetooth
+    await spec.set_fn(ctrl, True)
+    assert c.controller_state[CASPER_BASE_MUSIC_BLUETOOTH] is False

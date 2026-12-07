@@ -27,7 +27,7 @@
 | Lights | ✅ RGB strip on products with one; otherwise color and timer |
 | Alarms | ✅ One alarm; repeating alarms on products that have them |
 | Fan and heating | ✅ On products that have them |
-| Music | ✅ On products that have it, once the bed reports music support |
+| Music | ✅ On products that have it, once the bed reports music support; **Bluetooth music** is a switch showing the state the bed reports |
 | Sleep sensor | ✅ Live data, reports, device information and SXB settings from the separate sleep module |
 | Split sides | ✅ On products with two sides, except on Nordic UART receivers |
 
