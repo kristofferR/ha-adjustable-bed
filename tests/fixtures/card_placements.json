@@ -4271,19 +4271,7 @@
   "card_role": "up",
   "card_motor": "symphony_neck"
  },
- "button:symphony_next_track": {
-  "card_section": "utility"
- },
- "button:symphony_play_pause": {
-  "card_section": "utility"
- },
- "button:symphony_previous_track": {
-  "card_section": "utility"
- },
  "button:symphony_query_alarm": {
-  "card_section": "utility"
- },
- "button:symphony_reset_speaker": {
   "card_section": "utility"
  },
  "button:sync_positions": {

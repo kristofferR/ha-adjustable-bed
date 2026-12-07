@@ -326,10 +326,11 @@ for it. The ES500 Split-Head and ES500KGD-SHQ/SHK pages use their own
 sided helpers instead and have no such switch.
 
 Selectors 8 and 9 also have the app's Audio Control tab for the bed's own
-speaker. **Previous track**, **Play or pause** and **Next track** send its keys.
+speaker. **Previous track**, **Play or pause** and **Next track** send its keys;
+like the other catalog extras they start disabled.
 **Speaker volume** (0-15) sends the volume, then queries the sonic state, whose
 reply carries the volume in the high nibble of byte 7. **Reset speaker**
-(confirmed, disabled by default) resets the sound source. **Prompt sound
+(confirmed, also disabled by default) resets the sound source. **Prompt sound
 volume** (0-15) is the Settings row: the reply carries it in the high nibble of
 byte 8 and its mute in byte 12 (high nibble 0 is muted). Setting 0 also mutes
 the prompt sound, as the app's last step down does; any other value unmutes a

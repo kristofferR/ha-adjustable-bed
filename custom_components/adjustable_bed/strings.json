@@ -2676,18 +2676,6 @@
   },
   "entity": {
     "button": {
-      "symphony_previous_track": {
-        "name": "Previous track"
-      },
-      "symphony_play_pause": {
-        "name": "Play or pause"
-      },
-      "symphony_next_track": {
-        "name": "Next track"
-      },
-      "symphony_reset_speaker": {
-        "name": "Reset speaker"
-      },
       "mlily_classic_selected_section_up": {
         "name": "Raise selected section"
       },

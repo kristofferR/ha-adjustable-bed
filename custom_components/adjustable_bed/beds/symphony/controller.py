@@ -30,6 +30,7 @@ from ...const import (
     CONF_SYMPHONY_SIDE,
 )
 from ...controller_state import StateKey, sided, sided_updates
+from ...errors import BedNotConnectedError, invalid
 from ...profiles import symphony as app
 from ..base import BedController, require_controller
 from ..builder import BuildContext
@@ -698,7 +699,7 @@ class SymphonyController(KeesonController):
     def _require_audio(self) -> None:
         self._admit()
         if not self.app.sonic:
-            raise ValueError("The selected product has no audio control")
+            raise invalid("not_supported_by_bed", feature="audio")
 
     async def audio_key(self, key: str) -> None:
         """Previous track, play or pause, or next track on the bed's speaker."""
@@ -728,7 +729,7 @@ class SymphonyController(KeesonController):
             self._admit()
             current = self._sonic_state
             if generation != self._generation or current is None:
-                raise ValueError("The prompt sound request belongs to an earlier session")
+                raise BedNotConnectedError
         await self.write_command(app.prompt_volume(volume))
         # 0 mutes; the app's step up unmutes a muted prompt sound.
         mute = (
@@ -887,34 +888,29 @@ class SymphonyController(KeesonController):
                 )
             )
         if self.app.sonic:
-            buttons.extend(
-                ControllerButtonSpec(
+            for key, label in (
+                ("previous_track", "Previous track"),
+                ("play_pause", "Play or pause"),
+                ("next_track", "Next track"),
+            ):
+                spec = catalog_button(
                     "symphony_" + key,
                     label,
                     lambda c, key=key: selected(c).audio_key(key),
-                    icon,
-                    translation_key="symphony_" + key,
                     cancel_movement=False,
                 )
-                for key, label, icon in (
-                    ("previous_track", "Previous track", "mdi:skip-previous"),
-                    ("play_pause", "Play or pause", "mdi:play-pause"),
-                    ("next_track", "Next track", "mdi:skip-next"),
-                )
+                assert spec is not None
+                buttons.append(spec)
+            spec = catalog_button(
+                "symphony_reset_speaker",
+                "Reset speaker",
+                lambda c: selected(c).reset_speaker(),
+                cancel_movement=False,
+                requires_confirmation=True,
+                enforce_confirmation=True,
             )
-            buttons.append(
-                ControllerButtonSpec(
-                    "symphony_reset_speaker",
-                    "Reset speaker",
-                    lambda c: selected(c).reset_speaker(),
-                    "mdi:speaker-off",
-                    translation_key="symphony_reset_speaker",
-                    cancel_movement=False,
-                    requires_confirmation=True,
-                    enforce_confirmation=True,
-                    entity_registry_enabled_default=False,
-                )
-            )
+            assert spec is not None
+            buttons.append(spec)
         return tuple(buttons)
 
     @property
