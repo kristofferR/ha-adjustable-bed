@@ -160,7 +160,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`shus_set_inflation`](#shus_set_inflation) | SHUS: set automatic inflation | Set or turn off the receiver's repeating inflation schedule. |
 | [`shus_run_firmness_gauge`](#shus_run_firmness_gauge) | SHUS: run firmness gauge | Run the feedback-driven ONE layout sequence on one mattress side. |
 | [`shus_cancel_firmness_gauge`](#shus_cancel_firmness_gauge) | SHUS: cancel firmness gauge | End the active gauge before it sends any remaining steps. |
-| [`solace_audio`](#solace_audio) | Solace: audio | Chooses or previews a MotionFlex music track, reads the volume, or sets it. |
+| [`solace_audio`](#solace_audio) | Solace: audio | Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it. |
 | [`somos_action`](#somos_action) | Somos: press button | Press one of the selected Somos product's buttons. Every bed is checked before any is changed. |
 | [`sonicsleep`](#sonicsleep) | SonicSleep: settings | Read the alarms, create or edit an alarm, turn an alarm on or off without changing it, delete an alarm, or read the bed's link name. |
 | [`superior_sleep_speech`](#superior_sleep_speech) | Superior Sleep: press button | Sends one bed control: move a motor, move to a preset, stop, turn massage or under-bed motion activation on or off, or toggle the under-bed light. Motor controls run for the duration. |
@@ -3103,7 +3103,7 @@ alarms use the weekday.
 ## Solace
 
 <a id="solace_audio"></a>
-**`solace_audio`**: Chooses or previews a MotionFlex music track, reads the volume, or sets it.
+**`solace_audio`**: Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it.
 
 | Field | Name | Meaning |
 |-------|------|---------|

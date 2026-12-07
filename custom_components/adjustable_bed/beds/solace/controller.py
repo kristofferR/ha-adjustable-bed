@@ -920,7 +920,9 @@ async def build_controller(ctx: BuildContext) -> BedController:
         await ctx.preload("solace.flexirest")
         from .flexirest import FlexirestController
 
-        return FlexirestController(ctx.coordinator)
+        return FlexirestController(
+            ctx.coordinator, capability_snapshot=ctx.stored_capabilities("solace")
+        )
     if ctx.variant == SOLACE_VARIANT_SLEEP_SOPHIE:
         await ctx.preload("solace.sleep_sophie")
         from .sleep_sophie import SleepSophieController

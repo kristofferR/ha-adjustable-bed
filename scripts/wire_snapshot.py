@@ -5903,7 +5903,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             if controller._coordinator.bed_type == "ai_bed" and controller.profile.key == "201":
                 await asyncio.sleep(0.5 + WRITE_DURATION_S * 2)
         if controller._coordinator.bed_type == "solace" and controller.profile.key in ("sophie", "flexirest", "sleep_sophie"):
-            session = SimpleNamespace(is_current=lambda: True)
+            session = SimpleNamespace(is_current=lambda: True, persist_capability_snapshot=lambda: None)
             await controller.async_after_connect(session)
             solace_startup = controller._startup_task
             assert solace_startup is not None, "Solace startup task was not scheduled"
