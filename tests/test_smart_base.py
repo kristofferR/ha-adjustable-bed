@@ -502,6 +502,63 @@ async def test_release_hold_selector_sends_its_own_key(panel, route, hold, relea
     assert [packet.hex() for packet in frames(client)] == [*startup, hold, end, release, end]
 
 
+# The bed speaker's keys, shared by Smart Base, Bedtech and Easy Rest
+# (the music-lock tap is the D9 short of the lock key).
+SPEAKER_OPERANDS = {
+    "audio_volume_cycle": 0xB7, "audio_track_cycle": 0xB8, "audio_off": 0xB9,
+    "audio_previous_track": 0xD2, "audio_next_track": 0xD3, "audio_volume_up": 0xD4,
+    "audio_volume_down": 0xD5, "audio_vibration": 0xD6, "audio_play_pause": 0xD7,
+    "audio_toggle": 0xD8, "audio_lock": 0xD9,
+}
+_MUSIC_PANEL = frozenset(SPEAKER_OPERANDS) - {"audio_volume_cycle", "audio_track_cycle", "audio_off"}
+SPEAKER_PANELS = {
+    "CWRM": frozenset({"audio_volume_cycle", "audio_track_cycle", "audio_off"}),
+    "F4RM": _MUSIC_PANEL - {"audio_volume_up", "audio_lock"},
+    "FGRM": _MUSIC_PANEL,
+    "FMRM": _MUSIC_PANEL,
+    "FNRM": _MUSIC_PANEL,
+    "G7RM": frozenset({"audio_toggle"}),
+}
+
+# Smart Base 1.3.1 followup-20261205 LAYOUT-CONTROLS.tsv: the bed speaker's keys.
+
+_SPEAKER_BASIC = frozenset({"audio_toggle", "audio_vibration", "audio_volume_down", "audio_volume_up"})
+SMART_BASE_SPEAKER_PANELS = {
+    **SPEAKER_PANELS,
+    "GARM": _SPEAKER_BASIC,
+    "GDRM": SPEAKER_PANELS["FGRM"],
+    "GKRM": _SPEAKER_BASIC,
+    "HWRM": _SPEAKER_BASIC,
+    "HXRM": _SPEAKER_BASIC | {"audio_play_pause"},
+    "HYRM": _SPEAKER_BASIC,
+}
+
+
+@pytest.mark.parametrize("panel", sorted(SMART_BASE_SPEAKER_PANELS))
+def test_each_panel_offers_exactly_its_speaker_keys(panel):
+    from custom_components.adjustable_bed.profiles.smart_base_layouts import SMART_BASE_LAYOUTS
+
+    bindings = SMART_BASE_LAYOUTS[panel].bindings
+    assert {key for key in bindings if key.startswith("audio_")} == SMART_BASE_SPEAKER_PANELS[panel]
+
+
+@pytest.mark.parametrize(
+    ("panel", "key"),
+    [(panel, key) for panel, keys in SMART_BASE_SPEAKER_PANELS.items() for key in sorted(keys)],
+)
+@pytest.mark.parametrize("route", ["w1", "n1"])
+async def test_speaker_keys_send_their_own_key(panel, key, route):
+    operand = SPEAKER_OPERANDS[key]
+    c, client = controller(client_on(route_service(route)), product=panel)
+    with virtual_clock():
+        await c.async_on_connect(session_for(c, client))
+        (spec,) = (spec for spec in c.controller_button_specs if spec.key == f"smart_base_{key}")
+        await spec.press_fn(c)
+    framed = bytes((0x6E, 0x01, 0x00, operand, (0x6F + operand) & 0xFF)).hex()
+    expected = ["6e02010071", framed, "6e01006edd"] if route == "w1" else [f"{operand:02x}", "6e"]
+    assert [packet.hex() for packet in frames(client)] == expected
+
+
 async def test_hold_style_still_turns_flat_into_a_held_preset():
     c, client = controller(product="YFRM")
     with virtual_clock():

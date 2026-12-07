@@ -34,7 +34,7 @@ from tests.hold_lease_wire import virtual_clock
 from tests.test_atlas_lift import client_on, frames, packet_info, session_for
 from tests.test_config_flow import _advance_progress, _patch_gate
 from tests.test_richmat_family_flow import ADDRESS, setup_flow
-from tests.test_smart_base import report, service
+from tests.test_smart_base import SPEAKER_OPERANDS, SPEAKER_PANELS, report, service
 
 BED_TYPE = const.BED_TYPE_BEDTECH_BED_CONTROL
 UNPROVEN_NAMES = ("bluez_rssi_only", "shortened_name")
@@ -320,6 +320,36 @@ async def test_bedtech_layout_controls_reach_both_transports(hass, product, key,
         "6e02010071", framed, "6e01006edd",
     ]
     assert await press_layout_control(hass, app.BEDTECH, product, "n1", key) == [raw, "6e"]
+
+
+# The bed speaker's keys: Bedtech control-matrix.tsv and Easy Rest layout-catalog.json
+# rows (once on touch; the music-lock tap is the D9 short of the lock key).
+def app_layouts(verified_app):
+    from custom_components.adjustable_bed.profiles.smart_base_layouts import (
+        EASY_REST_SETTINGS_LAYOUTS,
+        LAYOUTS,
+    )
+
+    return LAYOUTS if verified_app is app.BEDTECH else EASY_REST_SETTINGS_LAYOUTS
+
+
+@pytest.mark.parametrize("product", sorted(SPEAKER_PANELS))
+def test_each_panel_offers_exactly_its_speaker_keys(verified_app, product):
+    catalog = app_layouts(verified_app)[product].bindings
+    assert {key for key in catalog if key.startswith("audio_")} == SPEAKER_PANELS[product]
+
+
+@pytest.mark.parametrize(
+    ("product", "key"),
+    [(product, key) for product, keys in SPEAKER_PANELS.items() for key in sorted(keys)],
+)
+async def test_speaker_keys_reach_both_transports(hass, verified_app, product, key):
+    operand = SPEAKER_OPERANDS[key]
+    framed = bytes((0x6E, 0x01, 0x00, operand, (0x6F + operand) & 0xFF)).hex()
+    assert await press_layout_control(hass, verified_app, product, "w1", key) == [
+        "6e02010071", framed, "6e01006edd",
+    ]
+    assert await press_layout_control(hass, verified_app, product, "n1", key) == [f"{operand:02x}", "6e"]
 
 
 # Easy Rest 1.1.1 report/layout-catalog.json writes, across the panel shapes.

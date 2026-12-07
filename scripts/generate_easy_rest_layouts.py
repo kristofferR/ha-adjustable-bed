@@ -4,8 +4,9 @@ Pass the report's layout-catalog.json, followed by the output path
 profiles/data/smart_base_easy_rest.json.gz. Every binding comes from the
 catalog's own WI_LINKE and NORDIC writes, and alarm choices from the buttons'
 alarm tags (134 layouts, as the 2026-12-05 follow-up lists). The 136 layouts
-the first catalog shipped keep their keys. Desks, audio, factory screens, the
-three A8RM panels Bedtech's catalog serves and phone-only controls are omitted.
+the first catalog shipped keep their keys. Desks, factory screens, the three
+A8RM panels Bedtech's catalog serves and phone-only controls are omitted; the bed
+speaker's keys are bed controls and are kept.
 """
 
 from __future__ import annotations
@@ -55,10 +56,6 @@ ACTIONS = {
     "k_side_sleeper_back": "side_sleeper",
     "k_side_sleeper_set": "save_side_sleeper",
 }
-AUDIO = frozenset({
-    "adjust_volume", "swtch_music", "turn_off_music", "k_music_lock", "k_previous",
-    "k_next", "k_on_off", "k_start_pause", "k_volume_down", "k_volume_up", "k_vibration",
-})
 # Desks, diagnostics and the A8RM panels served from Bedtech's catalog.
 SKIPPED = frozenset({"FWRM", "WFRM", "RMCS", "TEST", "A8RM", "A0RM", "A1RM"})
 MOTOR = re.compile(r"(?:k|com)_motor(\d(?:_\d)?(?:_tilt)?)_(up|down)")
@@ -79,7 +76,7 @@ def resource(button: dict, attribute: str) -> str | None:
 
 def short_key(button: dict, selectors: bool) -> str | None:
     name = resource(button, "press_short") or resource(button, "press_short_old")
-    if name is None or name in AUDIO:
+    if name is None:
         return None
     if selectors and name in ("com_first_up_second_down", "com_second_up_first_down"):
         return "style_release" if name.startswith("com_first") else "style_hold"
@@ -119,8 +116,6 @@ def layout_bindings(layout: str, item: dict) -> dict[str, Binding]:
         actions = button["wire_actions"]
         if not actions:
             continue
-        # FGRM, FMRM and FNRM's lock key plays audio on a tap and locks on a hold.
-        audio = resource(button, "press_short") in AUDIO
         has_short = "press_short" in button["attributes"] or "press_short_old" in button["attributes"]
         hidden = button["attributes"].get("visibility") == "invisible"
         if hidden and not selectors:
@@ -154,8 +149,6 @@ def layout_bindings(layout: str, item: dict) -> dict[str, Binding]:
                 # E3RM's armed Mem toggle saves at once; HA keeps a one-tick wait.
                 delay = 1 if armed else int(button["attributes"].get("press_long_time", 3000))
                 binding = (framed, raw, delay, False, has_short)
-            elif audio:
-                continue
             else:
                 key = motor or short
                 assert key is not None, button

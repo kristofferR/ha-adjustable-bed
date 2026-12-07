@@ -2,7 +2,8 @@
 
 Pass the directory containing LAYOUTS.tsv and LAYOUT-CONTROLS.tsv, followed by
 the output path profiles/data/smart_base.json.gz. Unsupported navigation grids,
-desks, factory controls and audio are omitted from the bed catalog.
+desks and factory controls are omitted from the bed catalog. The bed speaker's
+keys are bed controls and are kept.
 """
 
 from __future__ import annotations
@@ -195,8 +196,6 @@ def main() -> None:
                 key = "massage_off"
         elif row["layout"] == "ONRM" and row["XML line"] == "9":
             key = "position_1"
-        if key.startswith("audio_"):
-            continue
         if case.startswith(("Hold /", "Hold only")):
             key = f"hold:{key}"
         bindings = result[row["layout"]][2]
