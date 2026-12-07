@@ -8742,6 +8742,9 @@
       }
     },
     "switch": {
+      "motionflex_music_usb": {
+        "name": "USB music"
+      },
       "symphony_bed_massage": {
         "name": "Bed massage"
       },
@@ -9675,6 +9678,9 @@
         "name": "Bed alarm enabled"
       },
       "thrivesleep_music_bluetooth": {
+        "name": "Bluetooth music"
+      },
+      "motionflex_music_bluetooth": {
         "name": "Bluetooth music"
       }
     },
@@ -19174,6 +19180,12 @@
     },
     "jerome_light_not_reported": {
       "message": "The bed has not reported the Wave light capability."
+    },
+    "motionflex_music_source_unknown": {
+      "message": "The bed has not reported its music source on this connection yet."
+    },
+    "motionflex_music_not_reported": {
+      "message": "The bed has not reported music support on this connection yet."
     },
     "motionflex_light_not_reported": {
       "message": "The connected bed has not reported support for advanced lighting."

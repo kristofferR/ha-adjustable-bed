@@ -429,7 +429,9 @@ class AdjustableBedControllerSwitch(AdjustableBedEntity, SwitchEntity):
 
         admission = self._spec.command_admission
         with admission() if admission is not None else nullcontext():
-            await self._coordinator.async_execute_controller_command(apply)
+            await self._coordinator.async_execute_controller_command(
+                apply, cancel_running=self._spec.cancel_running
+            )
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         await self._async_set(True)

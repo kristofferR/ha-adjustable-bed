@@ -3688,7 +3688,8 @@ def route_scenarios() -> list[Scenario]:
             for route in ("n1", "w1", "w2", "w3", "w4", "w5"):
                 replies = {"write:6e0a000179": "6e0e00037f", "write:6e08010178": "6e09010078", "write:01": "6e0e00037f"}
                 if product == "series_3":
-                    replies["write:01"] = "6e09010078,6e0e00037f"
+                    replies["write:01"] = "6e09010078,6e0e00037f,6e16010186,6e90b000ae"
+                    replies["write:6e15010185"] = "6e16010186,6e90b000ae"
                     replies["write:6e200501000094"] = "6e200d0501020300071e81014d"
                 scenarios.append(Scenario(
                     id=f"motionflex:{product}:{route}", bed_type="motionflex",

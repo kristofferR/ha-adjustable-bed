@@ -5,6 +5,8 @@ from custom_components.adjustable_bed.profiles.motionflex import (
     CHOICES,
     LIGHT_DELAY_S,
     MENU_DELAY_S,
+    MUSIC_PAGE,
+    MUSIC_SOURCE,
     PRODUCTS,
     REFRESH_MS,
 )
@@ -68,7 +70,17 @@ def render() -> str:
                         ("deviceFunctionItemExitLimit", 0),
                         ("deviceFunctionItemCheckClock", 1),
                         ("deviceFunctionItemCheckLight", 1),
+                        ("deviceFunctionItemCheckMusic", 1),
                     )
+                ),
+                *(
+                    (
+                        "Series 3 " + label,
+                        _hex(codec.function(code))
+                        + " / "
+                        + _hex(codec.function(code, single=True)),
+                    )
+                    for label, code in (*MUSIC_PAGE.values(), ("USB music switch", MUSIC_SOURCE))
                 ),
                 (
                     "Light timer, always on / maximum",
