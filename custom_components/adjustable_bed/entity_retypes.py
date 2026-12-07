@@ -119,6 +119,8 @@ RETYPES: Final[tuple[Retype, ...]] = (
         )
         for zone in ("head", "legs")
     ),
+    # The reported music volume is now the speaker that sets it.
+    Retype("sensor", "solace_audio_volume", "media_player", "controller_media_player_speaker"),
     # Octo's on/off light stays a switch.
     Retype("switch", "under_bed_lights", "light", "under_bed_lights", frozenset({BED_TYPE_OCTO})),
     # Sleep readings that were text sensors.

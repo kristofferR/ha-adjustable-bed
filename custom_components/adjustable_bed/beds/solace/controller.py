@@ -17,6 +17,7 @@ from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_AUDIO
 from ...codec import ff_frame as codec
 from ...const import (
     SOLACE_CHAR_UUID,
@@ -32,11 +33,12 @@ from ...profiles.ff_frame import (
     solace_query_family,
 )
 from ...state_keys import LIGHT_LEVEL
-from ..base import BedController, ProfileExecution
+from ..base import BedController, ProfileExecution, require_controller
 from ..builder import BuildContext
 from ..entity_specs import (
+    ControllerMediaPlayerSpec,
+    ControllerSelectSpec,
     ControllerStateBinarySensorSpec,
-    ControllerStateSensorSpec,
     MotorControlSpec,
 )
 from ..family_actions import SolaceAudioActions
@@ -46,7 +48,12 @@ if TYPE_CHECKING:
 
 _LOGGER = logging.getLogger(__name__)
 
-AUDIO_VOLUME: Final = StateKey[int]("solace_audio_volume")
+# The music volume the bed reports, 1 to 5, and the track last sent.
+AUDIO_VOLUME: Final = StateKey[int | None]("solace_audio_volume")
+MUSIC_TRACK: Final = StateKey[str | None]("solace_music_track")
+# The music panel's five tracks and volume levels.
+MUSIC_TRACKS: Final = tuple(str(track) for track in range(1, 6))
+AUDIO_VOLUME_MAX: Final = 5
 AUDIO_AVAILABLE: Final = StateKey[bool]("solace_audio_available")
 ALARM_ENABLED: Final = StateKey[bool]("solace_alarm_enabled")
 ALARM_TIME: Final = StateKey[str]("solace_alarm_time")
@@ -59,6 +66,12 @@ ALARM_SOUND: Final = StateKey[str]("solace_alarm_sound")
 def preset_selected(key: str) -> StateKey[bool]:
     """Whether the app last proved preset ``key`` selected."""
     return StateKey[bool](f"solace_{key}_selected")
+
+
+def reported_volume(value: int) -> int | None:
+    """The level in a volume reply's low nibble, which the app reads as the set level."""
+    level = value & 0x0F
+    return level if 1 <= level <= AUDIO_VOLUME_MAX else None
 
 
 _SOLACE_ALARM_MODES = {"zero_g": 0x01, "memory_1": 0x02, "no_action": 0x03}
@@ -144,17 +157,43 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         }
 
     @property
-    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        """Expose the result returned by MotionFlex audio-volume queries."""
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        """The music panel's track picker."""
         if not self.supports_solace_audio:
             return ()
+
+        async def track(c: BedController, option: str) -> None:
+            await require_controller(c, SolaceController).solace_select_music(int(option))
+
         return (
-            ControllerStateSensorSpec(
-                key="solace_audio_volume",
-                translation_key="solace_audio_volume",
-                state_key=AUDIO_VOLUME,
-                icon="mdi:volume-high",
-                entity_registry_enabled_default=True,
+            ControllerSelectSpec(
+                "solace_music_track",
+                "solace_music_track",
+                MUSIC_TRACK,
+                MUSIC_TRACKS,
+                track,
+                # Like the music buttons, a track waits for a movement instead of stopping it.
+                cancel_running=False,
+                card=CARD_AUDIO,
+            ),
+        )
+
+    @property
+    def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
+        """The bed speaker, at the volume the bed reports."""
+        if not self.supports_solace_audio:
+            return ()
+
+        async def volume(c: BedController, level: int) -> None:
+            await require_controller(c, SolaceController).solace_set_audio_volume(level)
+
+        return (
+            ControllerMediaPlayerSpec(
+                "speaker",
+                volume_key=AUDIO_VOLUME,
+                volume_min=1,
+                volume_max=AUDIO_VOLUME_MAX,
+                set_volume_fn=volume,
             ),
         )
 
@@ -246,6 +285,11 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 queries_with_accessories = (*queries, SolaceCommands.LIGHT_STATUS_QUERY)
             else:
                 queries_with_accessories = queries
+            if self.supports_solace_audio:
+                queries_with_accessories = (
+                    *queries_with_accessories,
+                    SolaceCommands.AUDIO_VOLUME_QUERY,
+                )
             for index, command in enumerate(queries_with_accessories):
                 await controller.write_command(command, cancel_event=asyncio.Event())
                 if index < len(queries_with_accessories) - 1:
@@ -321,7 +365,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
         volume_prefix = bytes.fromhex("FF FF FF FF 01 00 15 0B")
         if (volume_index := data.find(volume_prefix)) >= 0 and len(data) > volume_index + 8:
-            updates.append(AUDIO_VOLUME(data[volume_index + 8] & 0x0F))
+            updates.append(AUDIO_VOLUME(reported_volume(data[volume_index + 8])))
 
         light_prefix = bytes.fromhex("FF FF FF FF 05 00 01")
         if (light_index := data.find(light_prefix)) >= 0 and len(data) > light_index + 7:
@@ -590,22 +634,26 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """Send the MotionFlex long-press/dialog-save music action."""
         await self.write_command(SolaceCommands.MUSIC_OFF, cancel_event=asyncio.Event())
 
-    async def solace_select_music(self, track: int, *, preview: bool = False) -> None:
-        """Select one of the five MotionFlex tracks, optionally as an alarm preview."""
-        value = track | (0x80 if preview else 0)
-        await self.write_command(codec.summed(0x01, 0x13, bytes((value,))), cancel_event=asyncio.Event())
+    async def solace_select_music(self, track: int) -> None:
+        """Play one of the music panel's five tracks."""
+        if not 1 <= track <= len(MUSIC_TRACKS):
+            raise ValueError("Choose a track from 1 to 5")
+        with self.sent_state(MUSIC_TRACK(str(track))):
+            await self.write_command(
+                codec.summed(0x01, 0x13, bytes((track,))), cancel_event=asyncio.Event()
+            )
 
     async def solace_set_audio_volume(self, level: int) -> None:
-        """Set the MotionFlex audio volume to an app-supported level (1-5)."""
-        await self.write_command(codec.summed(0x01, 0x14, bytes((level,))), cancel_event=asyncio.Event())
-        self.forward_controller_state_updates(AUDIO_VOLUME(level))
+        """Set the music volume to one of the app's levels, 1 to 5.
 
-    async def solace_query_audio_volume(self) -> None:
-        """Request the MotionFlex audio volume notification."""
+        The bed reports its volume only when asked, so the query follows the set.
+        """
+        if not 1 <= level <= AUDIO_VOLUME_MAX:
+            raise ValueError("Choose a volume from 1 to 5")
         await self.write_command(
-            SolaceCommands.AUDIO_VOLUME_QUERY,
-            cancel_event=asyncio.Event(),
+            codec.summed(0x01, 0x14, bytes((level,))), cancel_event=asyncio.Event()
         )
+        await self.write_command(SolaceCommands.AUDIO_VOLUME_QUERY, cancel_event=asyncio.Event())
 
     @property
     def alarm_capability(self) -> AlarmCapability | None:

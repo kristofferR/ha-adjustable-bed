@@ -6936,6 +6936,9 @@
  "select:softide_335_massage_mode": {
   "card_section": "massage"
  },
+ "select:solace_music_track": {
+  "card_section": "audio"
+ },
  "select:starcode_color": {
   "card_section": "lighting",
   "card_role": "mood"
@@ -8351,9 +8354,6 @@
  "sensor:softide_timer": {
   "card_section": "massage",
   "card_role": "timer"
- },
- "sensor:solace_audio_volume": {
-  "card_section": "hidden"
  },
  "sensor:somos_timer": {
   "card_section": "massage",

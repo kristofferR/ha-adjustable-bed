@@ -30,7 +30,6 @@ from custom_components.adjustable_bed import (
 )
 from custom_components.adjustable_bed.bed_traits import reads_positions
 from custom_components.adjustable_bed.beds.linak.services import SERVICE_LINAK_MOVE_SIMULTANEOUS
-from custom_components.adjustable_bed.beds.solace.services import SERVICE_SOLACE_AUDIO
 from custom_components.adjustable_bed.bluetooth_freshness import (
     AdvertisementEvidence,
     FreshnessStatus,
@@ -217,7 +216,6 @@ class TestIntegrationSetup:
         assert hass.services.has_service(DOMAIN, SERVICE_LINAK_MOVE_SIMULTANEOUS)
         assert hass.services.has_service(DOMAIN, SERVICE_RENAME)
         assert hass.services.has_service(DOMAIN, SERVICE_SET_ALARM)
-        assert hass.services.has_service(DOMAIN, SERVICE_SOLACE_AUDIO)
 
     async def test_setup_entry_connection_timeout(
         self,

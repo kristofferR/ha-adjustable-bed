@@ -26,7 +26,7 @@ def render() -> str:
         ("Fault query", app.FAULT_QUERY),
         ("Music (beds with audio)", C.MUSIC_TOGGLE),
         ("Music off (beds with audio)", C.MUSIC_OFF),
-        ("Audio volume query (beds with audio)", C.AUDIO_VOLUME_QUERY),
+        ("Music volume query (beds with audio)", C.AUDIO_VOLUME_QUERY),
         *(
             (f"Saved {key} query", frame)
             for key, frame in zip(
@@ -35,9 +35,8 @@ def render() -> str:
         ),
     )
     audio = (
-        ("Music track (`select`)", 0x13, 0),
-        ("Alarm sound preview (`preview`)", 0x13, 0x80),
-        ("Audio volume (`set_volume`)", 0x14, 0),
+        ("Music track (beds with audio)", 0x13),
+        ("Music volume (beds with audio)", 0x14),
     )
     timing = (
         ("Local clock", app.CLOCK_DELAY_MS),
@@ -45,6 +44,7 @@ def render() -> str:
         ("Controller sync query", app.SYNC_DELAY_MS),
         ("First saved preset query", app.PRESET_QUERY_DELAY_MS),
         ("Between saved preset queries", app.PRESET_QUERY_SPACING_MS),
+        ("Music volume query (beds with audio)", app.VOLUME_QUERY_DELAY_MS),
         ("Android long-press save / clear threshold", app.PRESET_HOLD_MS),
     )
     return _block(
@@ -54,11 +54,8 @@ def render() -> str:
         ),
         _table(("Action", "Frame"), ((label, _hex(frame)) for label, frame in single)),
         _table(
-            ("`solace_audio` action", "Value 1", "Value 5"),
-            (
-                (label, *(_hex(summed(1, op, bytes((base + n,)))) for n in (1, 5)))
-                for label, op, base in audio
-            ),
+            ("Control", "Value 1", "Value 5"),
+            ((label, *(_hex(summed(1, op, bytes((n,)))) for n in (1, 5))) for label, op in audio),
         ),
         _table(
             ("Startup / gesture", "Milliseconds"), ((label, str(value)) for label, value in timing)
