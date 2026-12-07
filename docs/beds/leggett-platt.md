@@ -379,10 +379,11 @@ from 1 to 60 minutes.
 
 Every catalog has the app's Bed Info as diagnostic entities, disabled by
 default: **Serial number**, **Software version** (ESP firmware), **Firmware
-version** (STM firmware) and **Error codes**. Error codes shows the codes the
-receiver reports, or `none`. Home Assistant reads them once after the first
-connection. **Refresh bed information** reads them again, as opening Bed Info
-does in the app. A split-king second bed's serial and versions appear as
+version** (STM firmware) and **Reported errors**. Reported errors shows the
+error codes the receiver reports, or `none`. Home Assistant reads them once
+after the first connection, and again on the next state report when a command
+cut that read short. **Refresh bed information** reads them again, as opening
+Bed Info does in the app. A split-king second bed's serial and versions appear as
 attributes of the same sensors and follow the same rule. Serial numbers stay out of diagnostics
 downloads and support bundles.
 

@@ -376,8 +376,15 @@ class LPComfortController(BedController):
                 await self._read_secondary()
 
         async def run() -> None:
-            with contextlib.suppress(BedNotConnectedError, BleakError):
-                await self._coordinator.async_execute_controller_inspection(inspect)
+            try:
+                with contextlib.suppress(BedNotConnectedError, BleakError):
+                    await self._coordinator.async_execute_controller_inspection(inspect)
+            finally:
+                # A read a command cut short is asked for again on the next state report.
+                if primary and not state.get(_BED_INFO_READ):
+                    self._info_requested = False
+                if secondary and not state.get(_SECOND_BED_READ):
+                    self._secondary_requested = False
 
         # Started inside the connecting command; queue as its own inspection.
         task = copy_context_without_command().run(
@@ -562,7 +569,7 @@ class LPComfortController(BedController):
             self._moving = False
         self.forward_controller_state_updates(*updates)
         self._lock_report.set()
-        if self._startup_complete and self._has_secondary:
+        if self._startup_complete:
             self._queue_info(link)
 
     @property

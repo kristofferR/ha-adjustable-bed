@@ -8073,7 +8073,7 @@
         }
       },
       "lp_comfort_error_codes": {
-        "name": "Error codes"
+        "name": "Reported errors"
       },
       "smart_comfort_model": {
         "name": "Model"

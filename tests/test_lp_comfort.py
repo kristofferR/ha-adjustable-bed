@@ -565,6 +565,40 @@ async def test_bed_info_reads_once_per_entry_load_with_the_app_spacing(hass):
     assert reconnected.protocol_diagnostics["serial_reported"] is True
 
 
+async def test_bed_info_a_command_cuts_short_is_read_on_the_next_state_report(hass):
+    receiver = Receiver()
+    with virtual_clock():
+        coordinator, controller = await connected(hass, receiver)
+
+        async def cut_short(command):
+            coordinator.cancel_command.set()  # A movement cancels the queued read.
+            try:
+                await command(controller)
+            finally:
+                coordinator.cancel_command.clear()
+
+        async def inspect(command):
+            await command(controller)
+
+        coordinator.async_execute_controller_inspection.side_effect = cut_short
+        session = SimpleNamespace(
+            async_start_notify=controller.start_notify, persist_capability_snapshot=Mock(),
+        )
+        await controller.async_after_connect(session)
+        await asyncio.gather(*controller._info_tasks, return_exceptions=True)
+        assert _bed_info(coordinator) == {}
+
+        coordinator.async_execute_controller_inspection.side_effect = inspect
+        receiver.notify(profile.STATE, OFF_STATE)
+        await asyncio.gather(*controller._info_tasks)
+    assert _bed_info(coordinator) == {
+        "serial_number": SERIAL.decode(),
+        "software_version": "1.3.0",
+        "firmware_version": "0.3.0",
+        "error_codes": "none",
+    }
+
+
 @pytest.mark.parametrize(
     ("lookup", "report", "frames", "codes"),
     [
