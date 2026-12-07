@@ -67,6 +67,7 @@ Pick your model in setup. Some models appear under more than one key; each key g
 | Memory | Two slots, recall and save, on models that have them |
 | Presets | ZZ (anti-snore), TV and zero gravity on some models |
 | Massage | Vibration; sonic massage up and down on AS models; sonic zones, modes and level on I/HI models |
+| Speaker | The bed's own speaker: track, play or pause, volume and bass, on the AS and I/HI models |
 | Lighting | On/off on P1, toggle on P2, RGB and brightness on RGB layouts |
 | Split sides | Five models, from one receiver; on P1 models both sides share the foot motor |
 | Bed sensors | Per side: in bed, asleep, heart rate, breathing and snoring (as the bed reports them, without units) |
@@ -290,6 +291,21 @@ motor-stop action once.
 | P2 AS sonic decrease | `EE 02 05 0B 02 00 00 00 C0` |
 | P2 AS sonic increase | `EE 02 05 0B 02 01 00 00 C0` |
 | P2 AS sonic toggle | `EE 02 05 0B 02 03 00 00 C0` |
+| P2 AS previous track | `EE 02 05 0B 00 00 00 00 C0` |
+| P2 AS next track | `EE 02 05 0B 00 01 00 00 C0` |
+| P2 AS music toggle | `EE 02 05 0B 01 03 00 00 C0` |
+| P2 AS bass toggle | `EE 02 05 0B 03 03 00 00 C0` |
+| P2 AS play | `EE 02 05 0B 00 02 00 00 C0` |
+| P2 AS pause | `EE 02 05 0B 00 03 00 00 C0` |
+| P2 AS volume decrease | `EE 02 05 0B 01 00 00 00 C0` |
+| P2 AS volume increase | `EE 02 05 0B 01 01 00 00 C0` |
+| P2 AS bass decrease | `EE 02 05 0B 03 00 00 00 C0` |
+| P2 AS bass increase | `EE 02 05 0B 03 01 00 00 C0` |
+| P2 I/HI previous track | `EE 01 05 00 00 00 0F 00 C0` |
+| P2 I/HI play/pause | `EE 01 05 00 00 00 C3 00 C0` |
+| P2 I/HI next track | `EE 01 05 00 00 00 33 00 C0` |
+| P2 I/HI volume0..100, example60 | `EE 02 05 0B 01 3C 00 00 C0` |
+| P2 I/HI bass0..100, example60 | `EE 02 05 0B 02 3C 00 00 C0` |
 | P2 setting release | `EE 02 05 AA 00 00 00 00 C0` |
 | P1 sleep MAC query (current serial1) | `01 07 00 00 00 00 00 00` |
 | P2 B0 query | `EE B0 01 00 C0` |
@@ -322,6 +338,20 @@ sonic level with channel 2 (down and up) and a normal held release to both
 sides; their sonic toggle uses parameter 3. I/HI models set an absolute sonic
 level with channel 3.
 
+The bed speaker uses the same music pages and always side 0. AS models send
+setting 11 for every key: channel 0 is previous (0), next (1), play (2) and
+pause (3), channel 1 the volume and channel 3 the bass. Value 3 turns the
+music or bass on or off, and volume and bass step up (1) or down (0) every
+100 ms while held, released by the zero key. Play or pause sends pause when
+the last D0 reply showed the speaker playing, otherwise play, and then
+assumes the other state until the next reply, as the app does. Unlike the
+app, it keeps the state when an interrupted tap's burst sends only releases.
+The integration keeps that state across connections, because a press can run
+before the reply to the connect query arrives. I/HI models send previous,
+play/pause and next as normal keys `0F`, `C3` and `33`, and set the volume
+(channel 1) and bass (channel 2) from 0 to 100. Every tap ends with the
+setting release (`AA`).
+
 ### Responses
 
 | P1 reply | Meaning |
@@ -344,13 +374,16 @@ A D0 reply needs seventeen bytes:
 | 4 to 6 | RGB colour (unsigned) |
 | 7 | Brightness (signed) |
 | 8 | Position-page light on AS models; bit 0 is the shared control mode |
+| 9 | Speaker volume on I/HI models (signed, clamped to 0 to 100); on AS models, 1 while the speaker plays |
+| 10 | Speaker bass on I/HI models (signed, clamped to 0 to 100) |
 | 11 | Sonic level on I/HI models (signed, clamped to 0 to 100) |
 | 12 | Mode (Position500i: the side's low or high nibble) |
 | 16 | Light on I/HI models, and the colour-page light the RGB light shows |
 
 AS models keep their position and colour lights and get no I/HI mode or level.
-No audio fields, positions or other capabilities are read. Disconnecting clears
-these values, and a late reply cannot update the next connection.
+No positions or other capabilities are read. Disconnecting clears these
+values, except the AS playing flag that **Play or pause music** keeps, and a
+late reply cannot update the next connection.
 
 ### STOP and release behavior
 
@@ -413,6 +446,18 @@ within the integration's hold limits. Presets and memory use the app's command
 paths; saves ask for confirmation. Massage buttons, sonic level, RGB light and
 massage state sensors appear where the model has them.
 
+The bed speaker's controls are utility buttons, disabled until enabled:
+**Previous track**, **Play or pause music** and **Next track** on AS and I/HI
+models, and on AS models also **Music on/off**, **Bass on/off**, and
+**Volume up**, **Volume down**, **Bass up** and **Bass down**, which repeat
+while held and also work with [Hold control](../SERVICES.md#hold_control)
+(`volume_increase`, `volume_decrease`, `bass_increase`, `bass_decrease`).
+I/HI models get **Volume** and **Bass** sliders from 0 to 100. They show the
+value last sent until a D0 reply reports the bed's own, as **Sonic massage
+level** does. The app offers the I/HI music page only while the bed reports
+its music control mode (D0 byte 8, bit 0), which **Switch sonic control mode**
+changes; the integration does not hold these controls back.
+
 | Axis | Cover | Buttons |
 |------|-------|---------|
 | Storage model `all` | Storage lift | Storage lift up / down |
@@ -452,8 +497,9 @@ Colour and brightness are cleared when the connection ends.
 
 #### Limitations
 
-Wi-Fi and network setup, cloud services, accounts, firmware updates and the
-app's audio, phone, desk and seating features are outside this Bluetooth bed
+Wi-Fi and network setup, cloud services, accounts, firmware updates, audio the
+phone itself plays, and the app's phone, desk and seating features are outside
+this Bluetooth bed
 integration. Massage that the bed itself reports is supported.
 
 ### EasyCtrl

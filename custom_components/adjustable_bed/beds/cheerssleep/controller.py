@@ -46,12 +46,30 @@ if TYPE_CHECKING:
 # Native Left/Right side devices target each side.
 STANDALONE_SIDE: Final = 1
 
+# The bed speaker's controls, named for the person at the bed.
+_MUSIC_LABELS: Final = {
+    "previous_track": "Previous track",
+    "play_pause": "Play or pause music",
+    "next_track": "Next track",
+    "music_toggle": "Music on/off",
+    "bass_toggle": "Bass on/off",
+    "volume_increase": "Volume up",
+    "volume_decrease": "Volume down",
+    "bass_increase": "Bass up",
+    "bass_decrease": "Bass down",
+}
+# I/HI sliders and their state; the state's name is the number's key.
+_LEVELS: Final = {"sonic": keys.SONIC_LEVEL, "volume": keys.VOLUME, "bass": keys.BASS}
+
 
 @dataclass(slots=True)
 class LocalState:
     counters: codec.Counters = field(default_factory=codec.Counters)
     burst: codec.Burst = field(default_factory=codec.Burst)
     light: bool = False
+    # The AS music page's play/pause choice: D0 byte 9, flipped on each press.
+    # Kept across connections, since a press can run before the connect query's reply.
+    playing: bool = False
     presets: dict[int, str | None] = field(default_factory=dict)
     massage: dict[int, list[int]] = field(default_factory=lambda: {1: [0, 0, 0], 2: [0, 0, 0]})
 
@@ -574,7 +592,13 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 for direction in ("up", "down")
             )
             + (("sonic_switch",) if self.model.sonic else ())
-            + (("sonic_increase", "sonic_decrease") if self.model.as_layout else ())
+            + (
+                tuple(
+                    f"{name}_{step}" for name in app.AS_STEPS for step in ("increase", "decrease")
+                )
+                if self.model.as_layout
+                else ()
+            )
         )
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
@@ -587,6 +611,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
 
     async def hold_control(self, control: str, duration_ms: int) -> None:
         self.validate_hold_control(control, duration_ms)
+        name, direction = control.rsplit("_", 1)
         if control == "sonic_switch":
             link = self._live()
             try:
@@ -596,13 +621,14 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             finally:
                 if self.model.key != 172:  # OBS-098-02: split handler omits follow-up.
                     await self._release(link, codec.query(True), 200)
-        elif control in ("sonic_increase", "sonic_decrease"):
+        elif name in app.AS_STEPS:
             await self._hold(
-                codec.setting(11, 2, int(control == "sonic_increase")), codec.normal(0), duration_ms
+                codec.setting(11, app.AS_STEPS[name], int(direction == "increase")),
+                codec.normal(0),
+                duration_ms,
             )
         else:
-            axis, direction = control.rsplit("_", 1)
-            await self.move_axis(axis, direction == "up", duration_ms)
+            await self.move_axis(name, direction == "up", duration_ms)
 
     async def sonic_action(self, action: str) -> None:
         if self.model.sonic and action in app.SONIC and action != "sonic_switch":
@@ -613,6 +639,23 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             await self._tap(codec.setting(11, 2, 3), codec.setting(0xAA))
         else:
             raise ValueError("This sonic control is unavailable on the chosen model")
+
+    async def music_action(self, action: str) -> None:
+        """Tap a bed speaker key with side 0, as both music pages do."""
+        if self.model.as_layout and (action == "play_pause" or action in app.AS_MUSIC):
+            if action == "play_pause":
+                channel, value = app.AS_PAUSE if self.local.playing else app.AS_PLAY
+                # The app flips even when an interrupted burst sends only releases.
+                if self._burst.sends_command:
+                    self.local.playing = not self.local.playing
+            else:
+                channel, value = app.AS_MUSIC[action]
+            command = codec.setting(11, channel, value)
+        elif self.model.sonic and action in app.I_MUSIC:
+            command = codec.normal(app.I_MUSIC[action])
+        else:
+            raise ValueError("This bed model's speaker has no such control")
+        await self._tap(command, codec.setting(0xAA))
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -679,35 +722,69 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                     card=CARD_MASSAGE,
                 )
             )
+        if self.model.as_layout:
+            music: tuple[str, ...] = (
+                "previous_track",
+                "play_pause",
+                "next_track",
+                "music_toggle",
+                "bass_toggle",
+                *(
+                    f"{name}_{step}"
+                    for name in ("volume", "bass")
+                    for step in ("increase", "decrease")
+                ),
+            )
+        else:
+            music = ("previous_track", "play_pause", "next_track") if self.model.sonic else ()
+        for action in music:
+            held = action in self.held_control_options
+            spec = catalog_button(
+                f"cheerssleep_{action}",
+                _MUSIC_LABELS[action],
+                lambda ctrl, action=action, held=held: (
+                    require_controller(ctrl, CheersSleepController).hold_control(action, 1000)
+                    if held
+                    else require_controller(ctrl, CheersSleepController).music_action(action)
+                ),
+                kind=Kind.EXTRA,
+                hold=ControllerHoldSpec(action) if held else None,
+            )
+            assert spec is not None
+            result.append(spec)
         return tuple(result)
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        return (
-            (
-                ControllerNumberSpec(
-                    "cheerssleep_sonic_level",
-                    "cheerssleep_sonic_level",
-                    keys.SONIC_LEVEL,
-                    0,
-                    100,
-                    1,
-                    lambda ctrl, value: require_controller(
-                        ctrl, CheersSleepController
-                    ).set_sonic_level(int(value)),
-                    card=CARD_MASSAGE,
-                ),
+        if not self.model.sonic:
+            return ()
+        return tuple(
+            ControllerNumberSpec(
+                str(state),
+                str(state),
+                state,
+                0,
+                100,
+                1,
+                lambda ctrl, value, name=name: require_controller(
+                    ctrl, CheersSleepController
+                ).set_level(name, int(value)),
+                card=CARD_MASSAGE if name == "sonic" else CARD_UTILITY,
             )
-            if self.model.sonic
-            else ()
+            for name, state in _LEVELS.items()
         )
 
-    async def set_sonic_level(self, value: int) -> None:
-        if not self.model.sonic or not 0 <= value <= 100:
+    async def set_level(self, name: str, value: int) -> None:
+        """Set an I/HI slider: sonic massage, speaker volume or bass, 0 to 100."""
+        if not self.model.sonic or name not in app.I_LEVELS or not 0 <= value <= 100:
             raise ValueError(
-                "Choose a sound level from 0 to 100. Only the I and HI models have sound"
+                "Only the I and HI models have this slider. Choose a level from 0 to 100"
             )
-        await self._tap(codec.setting(11, 3, value), codec.setting(0xAA))
+        link = self._live()
+        # The bed reports the level only when queried, so show what was sent.
+        shown = (_LEVELS[name](value),) if self._burst.sends_command else ()
+        with self.sent_state(*shown, is_current=lambda: self._link is link):
+            await self._tap(codec.setting(11, app.I_LEVELS[name], value), codec.setting(0xAA))
 
     def validate_request(self, request: Request) -> None:
         op = request.operation
@@ -805,7 +882,7 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         elif op.startswith("massage_"):
             await self.massage_action(op[8:], request.value)
         elif op == "sonic_level":
-            await self.set_sonic_level(request.value)
+            await self.set_level("sonic", request.value)
         elif op in ("sonic_switch", "sonic_increase", "sonic_decrease"):
             await self.hold_control(op, request.duration_ms)
         elif op in app.SONIC:
@@ -968,8 +1045,14 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 selected = {0xAA: 1, 0xBB: 2}.get(raw[3]) if self.model.split else 0
                 if selected is not None:
                     self._observe_light(selected, shared.light)
+            if self.model.as_layout:
+                self.local.playing = shared.playing
             if self.model.sonic:
-                self.forward_controller_state_updates(keys.SONIC_LEVEL(shared.level))
+                self.forward_controller_state_updates(
+                    keys.SONIC_LEVEL(shared.level),
+                    keys.VOLUME(shared.volume),
+                    keys.BASS(shared.bass),
+                )
                 for selected in (1, 2) if self.model.split else (0,):
                     state = codec.shared_state(raw, selected=selected)
                     if state:
@@ -996,6 +1079,8 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             UNDER_BED_LIGHTS_RGB(None),
             LIGHT_LEVEL(None),
             keys.SONIC_LEVEL(None),
+            keys.VOLUME(None),
+            keys.BASS(None),
         )
         for side in (None, "left", "right"):
             self.forward_controller_state_updates(

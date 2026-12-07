@@ -61,6 +61,16 @@ def test_d0_offsets_nibbles_and_signed_clamp():
     assert codec.shared_state(frame[:16]) is None
 
 
+def test_d0_music_page_volume_bass_and_playing():
+    frame = bytearray.fromhex("eed00000112233ff01017f3c2100000001")
+    state = codec.shared_state(bytes(frame))
+    assert (state.volume, state.bass, state.playing) == (1, 100, True)
+    frame[9:11] = b"\x80\x65"
+    state = codec.shared_state(bytes(frame))
+    # Music2Fragment clamps signed bytes to its 0..100 sliders.
+    assert (state.volume, state.bass, state.playing) == (0, 100, False)
+
+
 def test_fresh_and_interrupted_burst_callback_count():
     burst = codec.Burst()
     assert [burst.step() for _ in range(6)] == [(True, False)] * 3 + [(False, False)] * 2 + [
@@ -98,6 +108,9 @@ def test_original_constructed_parser_and_burst_fixtures():
         row["music"],
         row["left_mode"],
         row["level"],
+        row["volume"],
+        row["bass"],
+        row["playing"],
     )
     assert codec.shared_state(bytes.fromhex(row["frame"]), selected=2).mode == row["right_mode"]
     row = fixtures["sleep"]

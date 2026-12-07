@@ -334,7 +334,7 @@ async def test_shared_settings_do_not_inherit_split_side(clock):
     with ctrl.side_scope("right"):
         await ctrl.set_light_color((17, 34, 51))
         await ctrl.set_light_level(100)
-        await ctrl.set_sonic_level(60)
+        await ctrl.set_level("sonic", 60)
     assert (
         frames(c)
         == ["ee02050511223300c0"] * 3
@@ -1365,3 +1365,165 @@ def test_identical_models_show_once_and_a_saved_twin_stays():
     saved = {CONF_PRODUCT_TYPE: "16"}
     assert _cheerssleep_models(saved)["16"] == "BS200C/BS200P"
     assert _cheerssleep_errors(saved) == {}
+
+
+AS_MODELS = (153, 154, 169)
+I_MODELS = (145, 170, 171, 172, 173, 174, 179)
+RELEASE = "ee0205aa00000000c0"
+
+
+def music_buttons(ctrl, c):
+    from custom_components.adjustable_bed.button import ControllerActionButton
+
+    runtime = entity_runtime(ctrl, c)
+    return {
+        spec.key.removeprefix("cheerssleep_"): ControllerActionButton(runtime, spec)
+        for spec in ctrl.controller_button_specs
+        if spec.translation_key == "catalog_action"
+    }
+
+
+@pytest.mark.parametrize("key", AS_MODELS)
+async def test_as_music_page_buttons_send_its_keys(hass, clock, key):
+    ctrl, c = make(key)
+    await ctrl.start_notify()
+    buttons = music_buttons(ctrl, c)
+    assert set(buttons) == {
+        "previous_track",
+        "play_pause",
+        "next_track",
+        "music_toggle",
+        "bass_toggle",
+        "volume_increase",
+        "volume_decrease",
+        "bass_increase",
+        "bass_decrease",
+    }
+    assert not any(b.entity_registry_enabled_default for b in buttons.values())
+    for action, frame in (
+        ("previous_track", "ee02050b00000000c0"),
+        ("next_track", "ee02050b00010000c0"),
+        ("music_toggle", "ee02050b01030000c0"),
+        ("bass_toggle", "ee02050b03030000c0"),
+    ):
+        c.client.write_gatt_char.reset_mock()
+        await buttons[action].async_press()
+        assert frames(c) == [frame] * 3 + [RELEASE] * 4
+
+
+@pytest.mark.parametrize("key", AS_MODELS)
+async def test_as_play_pause_follows_the_bed_playing_flag(hass, clock, key):
+    ctrl, c = make(key)
+    await ctrl.start_notify()
+    button = music_buttons(ctrl, c)["play_pause"]
+    callback = c.client.start_notify.call_args.args[1]
+    sent = []
+    for reply in (None, None, 1, 0):
+        if reply is not None:
+            callback(None, bytearray.fromhex(f"eed000001122333201{reply:02x}003c0100000001"))
+        c.client.write_gatt_char.reset_mock()
+        await button.async_press()
+        sent.append(frames(c)[0])
+    # Play, then the page's own flip to pause, then what the bed reports.
+    assert sent == [
+        "ee02050b00020000c0",
+        "ee02050b00030000c0",
+        "ee02050b00030000c0",
+        "ee02050b00020000c0",
+    ]
+    # A press right after reconnecting can beat the connect query's reply.
+    ctrl.on_disconnect()
+    replacement = bed.CheersSleepController(c, app.MODELS[key])
+    c.controller = replacement
+    await replacement.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    await replacement.music_action("play_pause")
+    assert frames(c)[0] == "ee02050b00030000c0"
+    # A release-only burst after an interrupted tap leaves the flag alone.
+    replacement._burst.count = 3
+    await replacement.music_action("play_pause")
+    c.client.write_gatt_char.reset_mock()
+    await replacement.music_action("play_pause")
+    assert frames(c)[0] == "ee02050b00020000c0"
+
+
+@pytest.mark.parametrize("key", AS_MODELS)
+@pytest.mark.parametrize(
+    "control,frame",
+    [
+        ("volume_increase", "ee02050b01010000c0"),
+        ("volume_decrease", "ee02050b01000000c0"),
+        ("bass_increase", "ee02050b03010000c0"),
+        ("bass_decrease", "ee02050b03000000c0"),
+    ],
+)
+async def test_as_volume_and_bass_step_while_held(clock, key, control, frame):
+    ctrl, c = make(key)
+    await ctrl.start_notify()
+    spec = next(s for s in ctrl.controller_button_specs if s.key == f"cheerssleep_{control}")
+    assert spec.hold is not None and spec.hold.control == control
+    await ctrl.hold_control(control, 250)
+    # Repeats every 100 ms while held; release is the zero key.
+    assert frames(c) == [frame] * 3 + ["ee01050000000000c0"]
+
+
+@pytest.mark.parametrize("key", I_MODELS)
+async def test_i_music_page_playback_keys_use_side_zero(hass, clock, key):
+    ctrl, c = make(key)
+    await ctrl.start_notify()
+    buttons = music_buttons(ctrl, c)
+    assert set(buttons) == {"previous_track", "play_pause", "next_track"}
+    for action, frame in (
+        ("previous_track", "ee01050000000f00c0"),
+        ("play_pause", "ee0105000000c300c0"),
+        ("next_track", "ee01050000003300c0"),
+    ):
+        c.client.write_gatt_char.reset_mock()
+        with ctrl.side_scope("right" if ctrl.model.split else None):
+            await buttons[action].async_press()
+        assert frames(c) == [frame] * 3 + [RELEASE] * 4
+
+
+@pytest.mark.parametrize("key", I_MODELS)
+async def test_i_volume_and_bass_sliders_set_and_show_the_bed_levels(hass, clock, key):
+    from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
+
+    ctrl, c = make(key)
+    await ctrl.start_notify()
+    runtime = entity_runtime(ctrl, c)
+    numbers = {
+        spec.key: AdjustableBedControllerNumber(runtime, spec)
+        for spec in ctrl.controller_number_specs
+    }
+    assert set(numbers) == {"cheerssleep_sonic_level", "cheerssleep_volume", "cheerssleep_bass"}
+    for name, frame in (
+        ("cheerssleep_volume", "ee02050b01280000c0"),
+        ("cheerssleep_bass", "ee02050b02280000c0"),
+    ):
+        c.client.write_gatt_char.reset_mock()
+        await numbers[name].async_set_native_value(40)
+        assert frames(c) == [frame] * 3 + [RELEASE] * 4
+        # The bed reports levels only when queried; the slider keeps what was sent.
+        assert numbers[name].native_value == 40
+    # After an interrupted tap the app's burst sends only releases: nothing to show.
+    ctrl._burst.count = 3
+    c.client.write_gatt_char.reset_mock()
+    await numbers["cheerssleep_volume"].async_set_native_value(70)
+    assert frames(c) == [RELEASE] * 4
+    assert numbers["cheerssleep_volume"].native_value == 40
+    callback = c.client.start_notify.call_args.args[1]
+    callback(None, bytearray.fromhex("eed00000112233320132463c0000000001"))
+    assert numbers["cheerssleep_volume"].native_value == 50
+    assert numbers["cheerssleep_bass"].native_value == 70
+    assert numbers["cheerssleep_sonic_level"].native_value == 60
+    ctrl.on_disconnect()
+    assert numbers["cheerssleep_volume"].native_value is None
+    assert numbers["cheerssleep_bass"].native_value is None
+
+
+@pytest.mark.parametrize("key", [45, 134, 136, 141, 176])
+def test_models_without_a_music_page_get_no_speaker_controls(key):
+    ctrl, _ = make(key)
+    assert not any(s.translation_key == "catalog_action" for s in ctrl.controller_button_specs)
+    assert not ctrl.controller_number_specs
+    assert not any(o.startswith(("volume", "bass")) for o in ctrl.held_control_options)

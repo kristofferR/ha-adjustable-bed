@@ -10156,6 +10156,12 @@
       "cheerssleep_sonic_level": {
         "name": "Sonic massage level"
       },
+      "cheerssleep_volume": {
+        "name": "Volume"
+      },
+      "cheerssleep_bass": {
+        "name": "Bass"
+      },
       "okimiki_light_seconds": {
         "name": "Light duration"
       },
