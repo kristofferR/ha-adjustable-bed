@@ -150,6 +150,22 @@ async def _press(controller: BedController, gesture: Gesture) -> None:
     await controller.async_gesture(gesture)
 
 
+# The audio receiver keys of the CWRM, F4RM, FGRM, FMRM, FNRM and G7RM remotes,
+# named for what they do: the app's own labels are bare ("Previous", "On/off").
+_AUDIO_LABELS: Final[Mapping[str, str]] = {
+    "adjust_volume": "Change music volume",
+    "swtch_music": "Change music",
+    "turn_off_music": "Turn off music",
+    "k_previous": "Previous track",
+    "k_next": "Next track",
+    "k_volume_up": "Music volume up",
+    "k_volume_down": "Music volume down",
+    "k_vibration": "Music vibration",
+    "k_on_off": "Toggle Bluetooth speaker",
+    "k_start_pause": "Play or pause music",
+    "k_music_lock": "Music lock",
+}
+
 class BaseRemoteController(SessionController):
     """Reuse the classic getters and the resource controller's drained ATT writes.
 
@@ -481,14 +497,13 @@ class BaseRemoteController(SessionController):
                     selections = tuple(Selection(press_flag=flag) for flag in ("53", "54", "55"))
                 for selection in selections:
                     legacy = self._nordic_label(button)
-                    label = legacy or resource_label(
-                        (
-                            button.resource_keys.get("press_short")
-                            or button.resource_keys.get("press_short_old")
-                            or button.resource_keys.get("press_long")
-                            or ""
-                        ).removeprefix("@string/")
-                    )
+                    key = (
+                        button.resource_keys.get("press_short")
+                        or button.resource_keys.get("press_short_old")
+                        or button.resource_keys.get("press_long")
+                        or ""
+                    ).removeprefix("@string/")
+                    label = legacy or _AUDIO_LABELS.get(key) or resource_label(key)
                     if button.tag in ("51", "52"):
                         label = f"Motor {int(selection.press_flag) - 50} {'up' if button.tag == '51' else 'down'}"
                     if button.tag == "63":

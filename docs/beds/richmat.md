@@ -20422,6 +20422,19 @@ buttons. GVRM's unloaded alternate getter does not become a foot command.
 Hold-mode recall actions have their own Move to buttons rather than an app UI
 mode selector.
 
+The audio receiver keys of CWRM, F4RM, FGRM, FMRM, FNRM and G7RM are buttons,
+off by default, each sending its key once and then END:
+
+| Key | Button | Layouts |
+|---|---|---|
+| `B7`, `B8`, `B9` | **Change music volume**, **Change music**, **Turn off music** | CWRM |
+| `D2`, `D3` | **Previous track**, **Next track** | F4RM, FGRM, FMRM, FNRM |
+| `D4`, `D5` | **Music volume up**, **Music volume down** | FGRM, FMRM, FNRM; F4RM has only volume down, because its volume up key is a long press the app never sends |
+| `D6` | **Music vibration** | F4RM, FGRM, FMRM, FNRM |
+| `D7` | **Play or pause music** | F4RM, FGRM, FMRM, FNRM |
+| `D8` | **Toggle Bluetooth speaker** | F4RM, FGRM, FMRM, FNRM, G7RM |
+| `D9` | **Music lock**; its long press stays the bed **Lock** | FGRM, FMRM, FNRM |
+
 The **Massage timer** select offers the slider's four stops on D1RM and D9RM (off, 10, 20 and 30 minutes: the same three commands the popup shows as 10, 20 and 30 minutes, although the slider's own stop labels read 0, 2H, 3H and 5H; the real duration is not verified on a bed),
 and 10, 20 or 30 minutes on layouts with the timer popup, which has no
 idempotent off. Aroma times are configuration entities, disabled by default.
@@ -20513,7 +20526,7 @@ idempotent off. Aroma times are configuration entities, disabled by default.
 | Motor 1+2 once up | `23` | `23` | none | once | AERM, AFRM, AGRM, ALRM, AMRM, ANRM, APRM, AQRM, BRRM, C2RM, C9RM, OORM, Y1RM, YFRM, YGRM, YQRM |
 | Lumbar | `91` | `91` | `92` | state 3; 3000 ms threshold | AERM, ALRM |
 | Massage on | `5D` | `5D` | none | once | AHRM, APRM, BVRM, C2RM, CORM, FCRM, I2RM, I7RM, I8RM, ICRM, IERM, IFRM, IHRM, IIRM, IRRM, O5RM, T3RM, V9RM, VIRM, VNRM, WIRM, X9RM, XVRM, YGRM |
-| Lock | none | none | `84` | state 3; 5000 ms threshold | AORM, E9RM, FGRM, FMRM, FNRM |
+| Lock | none | none | `84` | state 3; 5000 ms threshold | AORM, E9RM |
 | Motor 1 up 2 down | `21` | `21` | none | once | APRM, AQRM, BRRM, C2RM, C9RM, DYRM, OORM, OURM, OWRM, WYRM, YFRM, YGRM |
 | Motor 2 up 1 down | `22` | `22` | none | once | APRM, AQRM, BRRM, C2RM, C9RM, DYRM, OORM, OURM, OWRM, YFRM, YGRM |
 | Zero Gravity | `45` | `45` | none | held | APRM, C2RM, C9RM, T4RM |
@@ -20571,6 +20584,9 @@ idempotent off. Aroma times are configuration entities, disabled by default.
 | M1 | `2E` | `2E` | `2B` | state 3; 5000 ms threshold | CMRM |
 | M2 | `2F` | `2F` | `2C` | state 3; 5000 ms threshold | CMRM, DDRM, F8RM, WLRM |
 | M3 | `30` | `30` | `2D` | state 3; 5000 ms threshold | CMRM, DDRM, F8RM, WLRM |
+| Adjust volume | `B7` | `B7` | none | once | CWRM |
+| Switch music | `B8` | `B8` | none | once | CWRM |
+| Turn off music | `B9` | `B9` | none | once | CWRM |
 | Underbed light on/off | `3C` | `3C` | `75` | state 3; 3000 ms threshold | CZRM, FGRM, W3RM, W9RM, WARM, WDRM, WERM |
 | Massage wave | `39` | `39` | `47` | state 3; 3000 ms threshold | D7RM, EURM, I0RM, I4RM, I5RM, MLRM, O0RM, OTRM, OYRM, U9RM, UARM, UBRM, UJRM, V7RM, ZHRM, ZIRM, ZKRM, ZLRM, ZRI0 |
 | Lounge | `59` | `59` | `65` | state 3; 5000 ms threshold | DDRM, F8RM, WLRM |
@@ -20590,7 +20606,15 @@ idempotent off. Aroma times are configuration entities, disabled by default.
 | Motor 7 up | `D0` | `D0` | none | held | EURM |
 | Motor 7 down | `D1` | `D1` | none | held | EURM |
 | Read | `F2` | `F2` | `F3` | state 3; 3000 ms threshold | EZRM, Y4RM |
+| Previous | `D2` | `D2` | none | once | F4RM, FGRM, FMRM, FNRM |
+| Next | `D3` | `D3` | none | once | F4RM, FGRM, FMRM, FNRM |
+| Volume down | `D5` | `D5` | none | once | F4RM, FGRM, FMRM, FNRM |
+| Vibration | `D6` | `D6` | none | once | F4RM, FGRM, FMRM, FNRM |
+| On/off | `D8` | `D8` | none | once | F4RM, FGRM, FMRM, FNRM, G7RM |
+| Start pause | `D7` | `D7` | none | once | F4RM, FGRM, FMRM, FNRM |
 | Flat sleep | `F6` | `F6` | `F7` | state 3; 3000 ms threshold | FERM, FFRM |
+| Music lock | `D9` | `D9` | `84` | state 3; 5000 ms threshold | FGRM, FMRM, FNRM |
+| Volume up | `D4` | `D4` | none | once | FGRM, FMRM, FNRM |
 | Save read | `F3` | `F3` | `F2` | state 3; 3000 ms threshold | FIRM, FRRM |
 | Save flat sleep | `F7` | `F7` | `F6` | state 3; 3000 ms threshold | FIRM, FRRM |
 | Underbed light on/off | `3C` | `3C` | `75` | state 3; 5000 ms threshold | FMRM, FNRM |
@@ -20726,7 +20750,7 @@ Cleanup cannot reach a replacement link, mode or owner.
 #### Limits
 
 Physical movement, firmware effects and local group behavior remain unverified.
-Phone flashlight, speech, audio, media, Wi-Fi, cloud, firmware updates, manufacturing
+Phone flashlight, speech, phone audio, Wi-Fi, cloud, firmware updates, manufacturing
 and stress-test tools are outside the integration. Desk layouts are outside the
 bed product boundary.
 
