@@ -154,7 +154,8 @@ async def test_v3_uses_its_own_proven_actions_and_no_ai_bed_only_controls(model,
             for key, action in controller.profile.actions.items()} == expected
     assert not controller.supports_lights
     assert not controller.supports_clock_sync
-    assert not controller.controller_switch_specs
+    # Only the music screen's switches (an -M2 name has its smart switch), none of AI Bed's own.
+    assert [spec.key for spec in controller.controller_switch_specs] == ["mpe_music", "mpe_music_smart_switch"]
     assert controller.alarm_capability is None
     try:
         await controller.start_notify()
@@ -228,12 +229,12 @@ async def test_selected_comfort_features_send_app_frames(model, name):
         assert controller.supports_discrete_light_control
         await controller.lights_on()
         await controller.lights_off()
-        switches = controller.controller_switch_specs
+        switches = [s for s in controller.controller_switch_specs if not s.key.startswith("mpe_")]
         assert [spec.key for spec in switches] == ["ai_bed_massage_head", "ai_bed_massage_foot"]
         for spec in switches:
             await spec.set_fn(controller, True)
             await spec.set_fn(controller, False)
-        (mode,) = controller.controller_select_specs
+        (mode,) = [s for s in controller.controller_select_specs if not s.key.startswith("mpe_")]
         for option in mode.options:
             await mode.select_fn(controller, option)
         for minutes in controller.massage_timer_options:
@@ -705,3 +706,140 @@ async def test_cached_proxy_roles_cannot_admit_mpe_v2(
     for client in (cached, fresh):
         client.start_notify.assert_not_awaited()
         client.write_gatt_char.assert_not_awaited()
+
+
+def _xor_reply(*values: int) -> bytearray:
+    body = bytes(values)
+    check = 0
+    for value in body:
+        check ^= value
+    return bytearray(body + bytes((check,)))
+
+
+def _music_reply(*, playing=0, single=0, track=1, volume=10, smart=0, total=12) -> bytearray:
+    return _xor_reply(0xBB, 0x0F, 0x23, 0x04, playing, single, track, volume, 0, 0, 0, smart, 0, total)
+
+
+@pytest.mark.parametrize(("model", "name", "ask"), [("202", "MpeV2B-2-M1", "aa04228c"), ("309", "MpeV3B-9", "aa054104ea")])
+async def test_music_screen_asks_first_then_sends_the_app_frames(model, name, ask):
+    client, control = receiver(name=name, model=model)
+    coordinator, controller = await live_controller(client, model, name)
+    try:
+        await controller.start_notify()
+        notify = client.start_notify.await_args.args[1]
+        client.write_gatt_char.reset_mock()
+        music = next(s for s in controller.controller_switch_specs if s.key == "mpe_music")
+        # No music reported: the app asks, waits, and opens nothing.
+        with virtual_clock(), pytest.raises(Exception, match="no music"):
+            await music.set_fn(controller, True)
+        assert client.write_gatt_char.await_args_list == [call(control, bytes.fromhex(ask), response=False)]
+        notify(0, _music_reply(playing=0, single=1, track=3, volume=12, total=8))
+        updates = coordinator.handle_controller_state_updates.call_args.args
+        assert {(str(u.key), u.value) for u in updates} >= {
+            ("mpe_music_playing", False), ("mpe_music_repeat", "one"), ("mpe_music_track", 3),
+            ("mpe_music_volume", 12),
+        }
+        client.write_gatt_char.reset_mock()
+        specs = {s.key: s for s in (*controller.controller_button_specs, *controller.controller_number_specs)}
+        await music.set_fn(controller, True)
+        await music.set_fn(controller, False)
+        await specs["mpe_music_previous"].press_fn(controller)
+        await specs["mpe_music_next"].press_fn(controller)
+        (repeat,) = [s for s in controller.controller_select_specs if s.key == "mpe_music_repeat"]
+        await repeat.select_fn(controller, "all")
+        await specs["mpe_music_volume"].set_fn(controller, 31)
+        # Eight tracks reported: the app's six-name list.
+        await specs["mpe_music_track"].set_fn(controller, 6)
+        with pytest.raises(Exception, match="1 to 6"):
+            await specs["mpe_music_track"].set_fn(controller, 7)
+        assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == [
+            "aa055901f7", "aa055902f4", "aa056201cc", "aa056202cf", "aa055802f5", "aa05601fd0",
+            "aa056306ca",
+        ]
+        smart = {s.key for s in controller.controller_switch_specs}
+        assert ("mpe_music_smart_switch" in smart) is (name.endswith("M1"))
+    finally:
+        await controller.stop_keepalive()
+
+
+async def test_bone_conduction_switches_send_both_sides():
+    name = "MpeV3B-5E"
+    client, control = receiver(name=name, model="305")
+    _, controller = await live_controller(client, "305", name)
+    try:
+        await controller.start_notify()
+        notify = client.start_notify.await_args.args[1]
+        left = next(s for s in controller.controller_switch_specs if s.key == "mpe_bone_conduction_left")
+        right = next(s for s in controller.controller_switch_specs if s.key == "mpe_bone_conduction_right")
+        client.write_gatt_char.reset_mock()
+
+        async def answer(_char, data, **_kwargs):
+            # A fresh link: the capabilities and the bone state come only when asked.
+            if data == bytes.fromhex("aa04a30d"):
+                notify(0, bytearray(bytes.fromhex("bb f5 a4 03 01 04 ec")))
+            if data == bytes.fromhex("aa06a9ffff05"):
+                notify(0, _xor_reply(0xBB, 0x07, 0xA9, 0x01, 0x01, 0x02))
+
+        client.write_gatt_char.side_effect = answer
+        with virtual_clock():
+            # The right byte is 2: shown off, sent back unchanged with the left side.
+            await left.set_fn(controller, False)
+            await right.set_fn(controller, True)
+        assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == [
+            "aa04a30d", "aa06a9ffff05", "aa06a9000207", "aa06a9000104",
+        ]
+    finally:
+        await controller.stop_keepalive()
+
+
+async def test_309_refresh_asks_for_its_music_package():
+    name = "MpeV3B-9E"
+    client, control = receiver(name=name, model="309")
+    _, controller = await live_controller(client, "309", name)
+    try:
+        await controller.start_notify()
+        client.write_gatt_char.reset_mock()
+        button = next(s for s in controller.controller_button_specs if s.key == "mpe_read_settings")
+        await button.press_fn(controller)
+        assert [c.args[1].hex() for c in client.write_gatt_char.await_args_list] == [
+            "aa04228c", "aa04a30d", "aa054104ea",
+        ]
+    finally:
+        await controller.stop_keepalive()
+
+
+def test_music_state_follows_the_app_screen():
+    updates = {
+        str(u.key): u.value
+        for u in bed._music_state_updates(
+            {"playing": True, "single": False, "track": 0, "volume": 40, "smart": True, "total": 12}
+        )
+    }
+    # The app highlights the first row for zero and caps the slider at 31.
+    assert updates["mpe_music_track"] == 1 and updates["mpe_music_volume"] == 31
+    assert updates["mpe_music_repeat"] == "all" and updates["mpe_music_playing"] is True
+
+
+async def test_a_bone_report_during_the_write_wins():
+    name = "MpeV3B-5E"
+    client, control = receiver(name=name, model="305")
+    _, controller = await live_controller(client, "305", name)
+    try:
+        await controller.start_notify()
+        notify = client.start_notify.await_args.args[1]
+        notify(0, bytearray(bytes.fromhex("bb f5 a4 03 01 04 ec")))
+        notify(0, _xor_reply(0xBB, 0x07, 0xA9, 0x01, 0x00, 0x00))
+        left = next(s for s in controller.controller_switch_specs if s.key == "mpe_bone_conduction_left")
+
+        async def unplug(_char, data, **_kwargs):
+            if data == bytes.fromhex("aa06a9010004"):
+                notify(0, _xor_reply(0xBB, 0x07, 0xA9, 0x00, 0x00, 0x00))
+
+        client.write_gatt_char.side_effect = unplug
+        with virtual_clock():
+            await left.set_fn(controller, True)
+            # The bed reported the speaker unplugged meanwhile: nothing more is sent.
+            with pytest.raises(Exception, match="bone conduction"):
+                await left.set_fn(controller, False)
+    finally:
+        await controller.stop_keepalive()

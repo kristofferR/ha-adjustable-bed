@@ -258,6 +258,27 @@ def parse_state(d: bytes) -> dict[str, int] | None:
     return result
 
 
+def parse_mpe_music(data: bytes) -> dict[str, int | bool] | None:
+    """MPE's music screen state (``BB .. 23 04``): only the bed reports it."""
+    # Byte 13 is the track count, before the checksum.
+    if not valid(data, 0x23, 15) or data[3] != 4:
+        return None
+    return {
+        "playing": data[4] == 1, "single": data[5] == 1, "track": data[6],
+        "volume": data[7], "smart": data[11] == 1, "total": data[13],
+    }
+
+
+def parse_mpe_bone(data: bytes) -> dict[str, int | bool] | None:
+    """MPE's bone-conduction reply (``BB .. A9``): plugged in, then the left and right bytes.
+
+    The app shows a side on only when its byte is 1, and sends the other side's byte unchanged.
+    """
+    if not valid(data, 0xA9, 7):
+        return None
+    return {"plugged": data[3] == 1, "left": data[4], "right": data[5]}
+
+
 def parse_mpe_settings(data: bytes) -> tuple[str, dict[str, int | bool]] | None:
     """Decode MPE's XOR-checked dispatcher replies, independent of byte 1."""
     if valid(data, 0xA4, 6) and data[3] == 3 and len(data) >= data[4] + 6:

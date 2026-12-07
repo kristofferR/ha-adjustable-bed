@@ -81,6 +81,13 @@ MODEL_PROFILES: Final = {
 # These models use the capability-aware shared bed controls.
 COMFORT_MODELS: Final = ("202", "207", "209", "305", "307", "309")
 SETTINGS_MODELS: Final = ("201", "203", *COMFORT_MODELS, "hj001")
+# The music screen: the bed keeps the tracks, the app bundles their names (12, 10
+# or six of them, chosen by the count the bed reports).
+MUSIC_ROWS: Final = {12: 12, 10: 10}
+MUSIC_OTHER_ROWS: Final = 6
+MUSIC_VOLUME_MAX: Final = 31
+# Only these names show the music screen's smart switch.
+MUSIC_SMART_NAMES: Final = ("M1", "M2", "M3")
 COMFORT_COMMANDS: Final = {
     "lamp_on": (0x1C, (1,)),
     "lamp_off": (0x1C, (0,)),

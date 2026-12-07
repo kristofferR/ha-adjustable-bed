@@ -5999,6 +5999,12 @@
  "number:mpe_left_waist_firmness": {
   "card_section": "utility"
  },
+ "number:mpe_music_track": {
+  "card_section": "utility"
+ },
+ "number:mpe_music_volume": {
+  "card_section": "utility"
+ },
  "number:mpe_right_back_firmness": {
   "card_section": "utility"
  },
@@ -6563,6 +6569,9 @@
   "card_section": "massage"
  },
  "select:mpe_adjustment_mode": {
+  "card_section": "utility"
+ },
+ "select:mpe_music_repeat": {
   "card_section": "utility"
  },
  "select:muuegm_color": {
@@ -8675,6 +8684,12 @@
   "card_section": "utility"
  },
  "switch:mpe_left_sleep_aid": {
+  "card_section": "utility"
+ },
+ "switch:mpe_music": {
+  "card_section": "utility"
+ },
+ "switch:mpe_music_smart_switch": {
   "card_section": "utility"
  },
  "switch:mpe_right_auto": {

@@ -91252,7 +91252,7 @@
 "button:ai_bed_decomp_program": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06141000a8",1,0]]}
 }},
 "mpe_v2:202": {
-"info": {"bed_type": "mpe_v2", "controller": "MpeV2Controller", "module": "ai_bed.controller", "pulse": [10, 100]},
+"info": {"bed_type": "mpe_v2", "controller": "MpeV2Controller", "gaps": ["button:mpe_music_previous", "button:mpe_music_next", "select:mpe_music_repeat=one", "select:mpe_music_repeat=all", "switch:mpe_music=on", "switch:mpe_music=off", "number:mpe_music_volume=0", "number:mpe_music_volume=31", "number:mpe_music_track=1", "number:mpe_music_track=12"], "module": "ai_bed.controller", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"0000ffe1","notify","",1,0]]},
 "head_stop": {"status":"no_writes"},
@@ -91290,13 +91290,24 @@
 "button:ai_bed_decomp_recall": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06141100a9",1,0]]},
 "button:ai_bed_decomp_program": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06141000a8",1,0]]},
 "button:mpe_read_settings": {"status":"ok","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"button:mpe_music_previous": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"button:mpe_music_next": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
 "select:ai_bed_massage_mode=1": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051800b7",1,0]]},
 "select:ai_bed_massage_mode=2": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051801b6",1,0]]},
 "select:ai_bed_massage_mode=3": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051802b5",1,0]]},
+"select:mpe_music_repeat=one": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"select:mpe_music_repeat=all": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
 "switch:ai_bed_massage_head=on": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06160100bb",1,0]]},
 "switch:ai_bed_massage_head=off": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06160200b8",1,0]]},
 "switch:ai_bed_massage_foot=on": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06160001bb",1,0]]},
-"switch:ai_bed_massage_foot=off": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06160002b8",1,0]]}
+"switch:ai_bed_massage_foot=off": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06160002b8",1,0]]},
+"switch:mpe_music=on": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"switch:mpe_music=off": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"number:mpe_music_volume=0": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"number:mpe_music_volume=31": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"number:mpe_music_track=1": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"number:mpe_music_track=12": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"background": {"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
 }},
 "mpe_v2:203": {
 "info": {"bed_type": "mpe_v2", "controller": "MpeV2Controller", "module": "ai_bed.controller", "pulse": [10, 100]},
@@ -91335,7 +91346,7 @@
 "button:ai_bed_decomp_program": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06141000a8",1,0]]}
 }},
 "mpe_v2:305": {
-"info": {"bed_type": "mpe_v2", "controller": "MpeV2Controller", "module": "ai_bed.controller", "pulse": [10, 100]},
+"info": {"bed_type": "mpe_v2", "controller": "MpeV2Controller", "gaps": ["button:mpe_music_previous", "button:mpe_music_next", "select:mpe_music_repeat=one", "select:mpe_music_repeat=all", "switch:mpe_music=on", "switch:mpe_music=off", "switch:mpe_bone_conduction_left=on", "switch:mpe_bone_conduction_left=off", "switch:mpe_bone_conduction_right=on", "switch:mpe_bone_conduction_right=off", "number:mpe_music_volume=0", "number:mpe_music_volume=31", "number:mpe_music_track=1", "number:mpe_music_track=12"], "module": "ai_bed.controller", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"0000ffe1","notify","",1,0]]},
 "head_stop": {"status":"no_writes"},
@@ -91368,7 +91379,22 @@
 "button:ai_bed_sleep_aid_recall": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06140f00b7",1,0]]},
 "button:ai_bed_sleep_aid_program": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06140e00b6",1,0]]},
 "button:ai_bed_wake_up_recall": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06140c00b4",1,0]]},
-"button:mpe_read_settings": {"status":"ok","writes":[[0,"0000ffe1",false,"aa04228c",1,0],[7,"0000ffe1",false,"aa04a30d",1,0]]}
+"button:mpe_read_settings": {"status":"ok","writes":[[0,"0000ffe1",false,"aa04228c",1,0],[7,"0000ffe1",false,"aa04a30d",1,0]]},
+"button:mpe_music_previous": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"button:mpe_music_next": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"select:mpe_music_repeat=one": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"select:mpe_music_repeat=all": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"switch:mpe_music=on": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"switch:mpe_music=off": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"switch:mpe_bone_conduction_left=on": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04a30d",1,0],[7,"0000ffe1",false,"aa06a9ffff05",1,0],[714,"0000ffe1",false,"aa04a30d",1,0],[721,"0000ffe1",false,"aa06a9ffff05",1,0],[1428,"0000ffe1",false,"aa04a30d",1,0],[1435,"0000ffe1",false,"aa06a9ffff05",1,0],[2142,"0000ffe1",false,"aa04a30d",1,0],[2149,"0000ffe1",false,"aa06a9ffff05",1,0],[2856,"0000ffe1",false,"aa04a30d",1,0],[2863,"0000ffe1",false,"aa06a9ffff05",1,0],[3570,"0000ffe1",false,"aa04a30d",1,0],[3577,"0000ffe1",false,"aa06a9ffff05",1,0]]},
+"switch:mpe_bone_conduction_left=off": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04a30d",1,0],[7,"0000ffe1",false,"aa06a9ffff05",1,0],[714,"0000ffe1",false,"aa04a30d",1,0],[721,"0000ffe1",false,"aa06a9ffff05",1,0],[1428,"0000ffe1",false,"aa04a30d",1,0],[1435,"0000ffe1",false,"aa06a9ffff05",1,0],[2142,"0000ffe1",false,"aa04a30d",1,0],[2149,"0000ffe1",false,"aa06a9ffff05",1,0],[2856,"0000ffe1",false,"aa04a30d",1,0],[2863,"0000ffe1",false,"aa06a9ffff05",1,0],[3570,"0000ffe1",false,"aa04a30d",1,0],[3577,"0000ffe1",false,"aa06a9ffff05",1,0]]},
+"switch:mpe_bone_conduction_right=on": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04a30d",1,0],[7,"0000ffe1",false,"aa06a9ffff05",1,0],[714,"0000ffe1",false,"aa04a30d",1,0],[721,"0000ffe1",false,"aa06a9ffff05",1,0],[1428,"0000ffe1",false,"aa04a30d",1,0],[1435,"0000ffe1",false,"aa06a9ffff05",1,0],[2142,"0000ffe1",false,"aa04a30d",1,0],[2149,"0000ffe1",false,"aa06a9ffff05",1,0],[2856,"0000ffe1",false,"aa04a30d",1,0],[2863,"0000ffe1",false,"aa06a9ffff05",1,0],[3570,"0000ffe1",false,"aa04a30d",1,0],[3577,"0000ffe1",false,"aa06a9ffff05",1,0]]},
+"switch:mpe_bone_conduction_right=off": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04a30d",1,0],[7,"0000ffe1",false,"aa06a9ffff05",1,0],[714,"0000ffe1",false,"aa04a30d",1,0],[721,"0000ffe1",false,"aa06a9ffff05",1,0],[1428,"0000ffe1",false,"aa04a30d",1,0],[1435,"0000ffe1",false,"aa06a9ffff05",1,0],[2142,"0000ffe1",false,"aa04a30d",1,0],[2149,"0000ffe1",false,"aa06a9ffff05",1,0],[2856,"0000ffe1",false,"aa04a30d",1,0],[2863,"0000ffe1",false,"aa06a9ffff05",1,0],[3570,"0000ffe1",false,"aa04a30d",1,0],[3577,"0000ffe1",false,"aa06a9ffff05",1,0]]},
+"number:mpe_music_volume=0": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"number:mpe_music_volume=31": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"number:mpe_music_track=1": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"number:mpe_music_track=12": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"background": {"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",2,15007]]}
 }},
 "mpe_v2:h122": {
 "info": {"bed_type": "mpe_v2", "controller": "MpeAdaptiveController", "module": "ai_bed.adaptive", "pulse": [10, 100]},

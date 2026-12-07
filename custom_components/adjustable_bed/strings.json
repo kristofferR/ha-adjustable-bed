@@ -9057,6 +9057,18 @@
       "dreamsense_split": {
         "name": "Split control"
       },
+      "mpe_music": {
+        "name": "Music"
+      },
+      "mpe_music_smart_switch": {
+        "name": "Music smart switch"
+      },
+      "mpe_bone_conduction_left": {
+        "name": "Bone conduction left"
+      },
+      "mpe_bone_conduction_right": {
+        "name": "Bone conduction right"
+      },
       "superior_sleep_motion": {
         "name": "Under-bed motion activation"
       },
@@ -9825,6 +9837,12 @@
       },
       "ai_bed_heat": {
         "name": "Heat level"
+      },
+      "mpe_music_volume": {
+        "name": "Music volume"
+      },
+      "mpe_music_track": {
+        "name": "Music track"
       },
       "ai_bed_waist_left": {
         "name": "Left waist pump level"
@@ -10732,6 +10750,13 @@
           "1": "Mode 1",
           "2": "Mode 2",
           "3": "Mode 3"
+        }
+      },
+      "mpe_music_repeat": {
+        "name": "Music repeat",
+        "state": {
+          "one": "One track",
+          "all": "All tracks"
         }
       },
       "comfort_bed_side": {
@@ -19187,6 +19212,15 @@
     },
     "axisdrive_gatt": {
       "message": "The receiver does not expose both command and receive characteristics on the selected AxisDrive Bluetooth route."
+    },
+    "mpe_music": {
+      "message": "The bed reports no music, so nothing was sent."
+    },
+    "mpe_music_track": {
+      "message": "Choose a music track from 1 to {tracks}."
+    },
+    "mpe_bone_conduction": {
+      "message": "The bed reports no bone conduction speaker plugged in, so nothing was sent."
     },
     "axisdrive_control": {
       "message": "Choose a control offered by this AxisDrive layout. For LED settings, read the bed settings first."

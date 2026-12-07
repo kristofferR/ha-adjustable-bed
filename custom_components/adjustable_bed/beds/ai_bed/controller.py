@@ -28,12 +28,22 @@ from ...profiles.ai_bed import (
     Profile,
     esp_name,
 )
-from ...profiles.mpe_v2 import ADAPTIVE_MODELS, COMFORT_COMMANDS, COMFORT_MODELS, SETTINGS_MODELS
+from ...profiles.mpe_v2 import (
+    ADAPTIVE_MODELS,
+    COMFORT_COMMANDS,
+    COMFORT_MODELS,
+    MUSIC_OTHER_ROWS,
+    MUSIC_ROWS,
+    MUSIC_SMART_NAMES,
+    MUSIC_VOLUME_MAX,
+    SETTINGS_MODELS,
+)
 from ...profiles.mpe_v2 import MODEL_PROFILES as MPE_MODEL_PROFILES
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON
 from ..base import BedController, require_controller
 from ..builder import BuildContext
-from ..cancellation import settled
+from ..cancellation import cancellable, settled
+from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -1075,6 +1085,65 @@ FIXED_LABELS = {key: key.replace("_", " ").capitalize() for key in FIXED}
 DIAGNOSTICS = {"status", "capabilities", "firmware", "build_target"}
 
 
+MUSIC_PLAYING = StateKey[bool | None]("mpe_music_playing")
+MUSIC_REPEAT = StateKey[str | None]("mpe_music_repeat")
+MUSIC_VOLUME = StateKey[int | None]("mpe_music_volume")
+MUSIC_TRACK = StateKey[int | None]("mpe_music_track")
+MUSIC_SMART = StateKey[bool | None]("mpe_music_smart_switch")
+BONE_LEFT = StateKey[bool | None]("mpe_bone_conduction_left")
+BONE_RIGHT = StateKey[bool | None]("mpe_bone_conduction_right")
+# The app opens its music screen 500 ms after asking, and asks for bone conduction
+# every 700 ms, up to six times, until the bed answers.
+MUSIC_REPLY_WAIT_S = 0.5
+BONE_REPLY_WAIT_S = 0.7
+BONE_QUERIES = 6
+
+
+def _music_state_updates(music: dict[str, int | bool] | None) -> tuple[StateUpdate, ...]:
+    if music is None:
+        return (
+            MUSIC_PLAYING(None), MUSIC_REPEAT(None), MUSIC_VOLUME(None), MUSIC_TRACK(None),
+            MUSIC_SMART(None),
+        )
+    return (
+        MUSIC_PLAYING(bool(music["playing"])),
+        MUSIC_REPEAT("one" if music["single"] else "all"),
+        # The app caps the slider at 31.
+        MUSIC_VOLUME(min(int(music["volume"]), MUSIC_VOLUME_MAX)),
+        # 1-based; the app highlights the first row for zero.
+        MUSIC_TRACK(max(int(music["track"]), 1) if music["total"] else None),
+        MUSIC_SMART(bool(music["smart"])),
+    )
+
+
+async def _set_music(controller: BedController, on: bool) -> None:
+    await require_controller(controller, MpeV2Controller).set_music(on)
+
+
+async def _music_step(controller: BedController, *, forward: bool) -> None:
+    await require_controller(controller, MpeV2Controller).music_step(forward)
+
+
+async def _music_repeat(controller: BedController, option: str) -> None:
+    await require_controller(controller, MpeV2Controller).set_music_repeat(option)
+
+
+async def _music_volume(controller: BedController, value: float) -> None:
+    await require_controller(controller, MpeV2Controller).set_music_volume(int(value))
+
+
+async def _music_track(controller: BedController, value: float) -> None:
+    await require_controller(controller, MpeV2Controller).play_music_track(int(value))
+
+
+async def _music_smart(controller: BedController, on: bool) -> None:
+    await require_controller(controller, MpeV2Controller).set_music_smart_switch(on)
+
+
+async def _bone(controller: BedController, on: bool, *, side: str) -> None:
+    await require_controller(controller, MpeV2Controller).set_bone_conduction(side, on)
+
+
 class MpeV2Controller(AiBedController):
     def __init__(self, ctx: BuildContext) -> None:
         model = ctx.variant or ""
@@ -1090,6 +1159,10 @@ class MpeV2Controller(AiBedController):
         self._has_massage = model in COMFORT_MODELS and ctx.data.get(CONF_HAS_MASSAGE) is True
         self._has_light = model in COMFORT_MODELS and ctx.data.get(CONF_HAS_LIGHT) is True
         self._settings: dict[str, dict[str, int | bool]] = {}
+        self._music: dict[str, int | bool] | None = None
+        self._bone: dict[str, int | bool] | None = None
+        # Counts the bed's bone conduction reports, so a write never undoes a newer one.
+        self._bone_reports = 0
 
     @property
     def supports_massage(self) -> bool:
@@ -1100,26 +1173,212 @@ class MpeV2Controller(AiBedController):
         return self._has_light
 
     @property
+    def _music_screen(self) -> bool:
+        """The app's music button and bone-conduction row: these six control screens."""
+        return self._is_mpe_app and self._model in COMFORT_MODELS
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs = super().controller_button_specs
-        if not self._is_mpe_app or self._model not in COMFORT_MODELS:
+        if not self._music_screen:
             return specs
+        music = tuple(
+            spec
+            for spec in (
+                catalog_button(
+                    "mpe_music_previous", "Previous music track",
+                    partial(_music_step, forward=False), kind=Kind.EXTRA, cancel_movement=False,
+                ),
+                catalog_button(
+                    "mpe_music_next", "Next music track",
+                    partial(_music_step, forward=True), kind=Kind.EXTRA, cancel_movement=False,
+                ),
+            )
+            if spec is not None
+        )
         return (*specs, ControllerButtonSpec(
             "mpe_read_settings", "Refresh bed settings", partial(press, action="mpe_read_settings"),
             translation_key="mpe_read_settings", diagnostic=True, inspection=True,
             cancel_movement=False, entity_registry_enabled_default=False,
+        ), *music)
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        specs = super().controller_switch_specs
+        if not self._music_screen:
+            return specs
+        extra = [
+            ControllerSwitchSpec(
+                "mpe_music", "mpe_music", _set_music, MUSIC_PLAYING,
+                entity_registry_enabled_default=False,
+            ),
+        ]
+        if any(word in self.name for word in MUSIC_SMART_NAMES):
+            extra.append(ControllerSwitchSpec(
+                "mpe_music_smart_switch", "mpe_music_smart_switch", _music_smart, MUSIC_SMART,
+                entity_registry_enabled_default=False,
+            ))
+        if esp_name(self.name):
+            extra.extend(
+                ControllerSwitchSpec(
+                    f"mpe_bone_conduction_{side}", f"mpe_bone_conduction_{side}",
+                    partial(_bone, side=side), key, entity_registry_enabled_default=False,
+                )
+                for side, key in (("left", BONE_LEFT), ("right", BONE_RIGHT))
+            )
+        return (*specs, *extra)
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        specs = super().controller_select_specs
+        if not self._music_screen:
+            return specs
+        return (*specs, ControllerSelectSpec(
+            "mpe_music_repeat", "mpe_music_repeat", MUSIC_REPEAT, ("one", "all"), _music_repeat,
+            entity_registry_enabled_default=False,
         ))
 
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        specs = super().controller_number_specs
+        if not self._music_screen:
+            return specs
+        return (
+            *specs,
+            ControllerNumberSpec(
+                "mpe_music_volume", "mpe_music_volume", MUSIC_VOLUME, 0, MUSIC_VOLUME_MAX, 1,
+                _music_volume, entity_registry_enabled_default=False,
+            ),
+            ControllerNumberSpec(
+                "mpe_music_track", "mpe_music_track", MUSIC_TRACK, 1, max(MUSIC_ROWS), 1,
+                _music_track, entity_registry_enabled_default=False,
+            ),
+        )
+
     async def action(self, key: str) -> None:
-        if not self._is_mpe_app or key != "mpe_read_settings" or self._model not in COMFORT_MODELS:
+        if not self._music_screen or key != "mpe_read_settings":
             await super().action(key)
             return
         link = self._live()
         cancel = self._coordinator.cancel_command
-        if await self._send(link, codec.frame(0x22), cancel) and esp_name(self.name):
-            await self._send(link, codec.frame(0xA3), cancel)
-        elif esp_name(self.name):
-            note_frame_skipped()
+        if not await self._send(link, codec.frame(0x22), cancel):
+            if esp_name(self.name) or self._model == "309":
+                note_frame_skipped()
+            return
+        if esp_name(self.name) and not await self._send(link, codec.frame(0xA3), cancel):
+            if self._model == "309":
+                note_frame_skipped()
+            return
+        if self._model == "309":
+            # MpeV3x-9's music screen asks for query package 4.
+            await self._send(link, codec.query((4,)), cancel)
+
+    async def _music_page(self) -> tuple[Link, dict[str, int | bool]] | None:
+        """Ask for the music state as the app's music button does; None if stopped."""
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        if self._music is None or not self._music["total"]:
+            # MpeV3x-9 asks for query package 4; the others the settings query.
+            ask = codec.query((4,)) if self._model == "309" else codec.frame(0x22)
+            if not await self._send(link, ask, cancel):
+                return None
+            try:
+                await cancellable(asyncio.sleep(MUSIC_REPLY_WAIT_S), cancel)
+            except asyncio.CancelledError:
+                note_frame_skipped()
+                raise
+        music = self._music
+        if music is None or not music["total"]:
+            # The app opens the screen only when the bed reports music on it.
+            raise invalid("mpe_music")
+        return link, music
+
+    async def _music_frame(
+        self, opcode: int, parameter: int, *updates: StateUpdate
+    ) -> None:
+        page = await self._music_page()
+        if page is None:
+            return
+        link, _ = page
+        with self.sent_state(*updates, is_current=lambda: self._current(link)):
+            await self._send(link, codec.frame(opcode, (parameter,)), self._coordinator.cancel_command)
+
+    async def set_music(self, on: bool) -> None:
+        await self._music_frame(0x59, 1 if on else 2, MUSIC_PLAYING(on))
+
+    async def music_step(self, forward: bool) -> None:
+        await self._music_frame(0x62, 2 if forward else 1)
+
+    async def set_music_repeat(self, option: str) -> None:
+        if option not in ("one", "all"):
+            raise ValueError("Choose one track or all tracks")
+        await self._music_frame(0x58, 1 if option == "one" else 2, MUSIC_REPEAT(option))
+
+    async def set_music_volume(self, volume: int) -> None:
+        if not 0 <= volume <= MUSIC_VOLUME_MAX:
+            raise ValueError("Choose a music volume from 0 to 31")
+        await self._music_frame(0x60, volume, MUSIC_VOLUME(volume))
+
+    async def play_music_track(self, track: int) -> None:
+        page = await self._music_page()
+        if page is None:
+            return
+        link, music = page
+        # The track list's length comes from the count the bed reports.
+        rows = MUSIC_ROWS.get(int(music["total"]), MUSIC_OTHER_ROWS)
+        if not 1 <= track <= rows:
+            raise invalid("mpe_music_track", tracks=str(rows))
+        with self.sent_state(MUSIC_TRACK(track), is_current=lambda: self._current(link)):
+            await self._send(link, codec.frame(0x63, (track,)), self._coordinator.cancel_command)
+
+    async def set_music_smart_switch(self, on: bool) -> None:
+        if not any(word in self.name for word in MUSIC_SMART_NAMES):
+            raise invalid("mpe_music")
+        await self._music_frame(0x61, 1 if on else 2, MUSIC_SMART(on))
+
+    async def set_bone_conduction(self, side: str, on: bool) -> None:
+        if side not in ("left", "right") or not esp_name(self.name):
+            raise invalid("mpe_bone_conduction")
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        for _ in range(BONE_QUERIES):
+            if self._bone is not None and "capabilities" in self._settings:
+                break
+            # The settings screen asks for the capabilities and, until the bed
+            # answers, the bone conduction state, up to six times.
+            if "capabilities" not in self._settings and not await self._send(
+                link, codec.frame(0xA3), cancel
+            ):
+                return
+            if self._bone is None and not await self._send(
+                link, codec.frame(0xA9, (0xFF, 0xFF)), cancel
+            ):
+                return
+            try:
+                await cancellable(asyncio.sleep(BONE_REPLY_WAIT_S), cancel)
+            except asyncio.CancelledError:
+                note_frame_skipped()
+                raise
+        bone, capability = self._bone, self._settings.get("capabilities", {}).get("capability_byte")
+        if bone is None or not bone["plugged"] or not isinstance(capability, int) or not capability & 4:
+            raise invalid("mpe_bone_conduction")
+        # Each switch sends its new value with the other side's byte unchanged.
+        left = int(on) if side == "left" else int(bone["left"])
+        right = int(on) if side == "right" else int(bone["right"])
+
+        reports = self._bone_reports
+
+        def written() -> None:
+            # Only a delivered change feeds the next switch's other side.
+            if self._bone_reports == reports:
+                self._bone = {**bone, "left": left, "right": right}
+
+        with self.sent_state(
+            BONE_LEFT(left == 1),
+            BONE_RIGHT(right == 1),
+            is_current=lambda: self._current(link) and self._bone_reports == reports,
+        ):
+            await self._send(link, codec.frame(0xA9, (left, right)), cancel, on_written=written)
 
     @property
     def protocol_diagnostics(self) -> dict[str, Any]:
@@ -1134,10 +1393,25 @@ class MpeV2Controller(AiBedController):
         ):
             kind, values = reply
             self._settings[kind] = values
+        if not self._music_screen:
+            return
+        if (music := codec.parse_mpe_music(data)) is not None:
+            self._music = music
+            self.forward_controller_state_updates(*_music_state_updates(music))
+        elif (bone := codec.parse_mpe_bone(data)) is not None:
+            self._bone = bone
+            self._bone_reports += 1
+            self.forward_controller_state_updates(
+                BONE_LEFT(bone["left"] == 1), BONE_RIGHT(bone["right"] == 1)
+            )
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
         self._settings.clear()
+        self._music = self._bone = None
+        self.forward_controller_state_updates(
+            *_music_state_updates(None), BONE_LEFT(None), BONE_RIGHT(None)
+        )
 
     def _gatt_roles(
         self, client: BleakClient

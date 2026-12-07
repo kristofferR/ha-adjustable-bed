@@ -378,9 +378,31 @@ zone settings in one write or save those values in a Home Assistant script.
 [Set adaptive sleep schedule](../SERVICES.md#mpe_set_sleep_schedule) sends a
 start and end time at minute precision.
 
+The 202, 207, 209, 305, 307 and 309 models also have the app's music screen,
+which plays the tracks stored in the bed. Its controls are disabled by default:
+**Music** (`AA 05 59 01 F7` on, `AA 05 59 02 F4` off), **Previous music track**
+and **Next music track** (`AA 05 62 01 CC` / `02 CF`), **Music repeat** (one
+track `AA 05 58 01 F6`, all tracks `AA 05 58 02 F5`), **Music volume** 0–31
+(`AA 05 60 v`) and **Music track** (`AA 05 63 n`). Names containing M1, M2 or M3
+add **Music smart switch** (`AA 05 61 01` / `02`). Before a control, the app asks
+for the music state (`AA 05 41 04 EA` on 309, `AA 04 22 8C` on the others) and
+waits 500 ms; when the bed reports no music, nothing is sent. The bed reports how
+many tracks it holds, and the app's bundled list gives 12, 10 or six of them, so
+**Music track** accepts that many (its range shows up to 12; a higher track is
+refused). On 309, **Refresh bed settings** also asks for the music state. What
+the smart switch does on the bed is not known.
+
+On a receiver whose name ends in E, **Bone conduction left** and **Bone
+conduction right** switch the bone conduction speaker (`AA 06 A9 L R`, with the
+other side's byte unchanged). The integration first asks for the capabilities
+(`AA 04 A3 0D`) and the speaker's state (`AA 06 A9 FF FF 05`), every 700 ms up to
+six times, as the app's settings screen does, and needs the bed to report it
+plugged in and its capability bit.
+
 ### Positions and state
 
-Adaptive mattress notifications update the firmness sliders, mode switches and
+Music and bone conduction replies set their controls' state. Adaptive mattress
+notifications update the firmness sliders, mode switches and
 reported countdowns. The diagnostic report keeps firmness values outside the
 slider range and additional H122 readback fields. Numbered models and HJ001
 decode capability, inflation, wake, sleep timer and heating replies into
