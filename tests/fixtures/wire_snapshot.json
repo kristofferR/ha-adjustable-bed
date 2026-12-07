@@ -106761,8 +106761,8 @@
 "stop:feet_close": {"status":"ok","writes":[[0,"6e400002",false,"6e01002796",3,100],[420,"6e400002",false,"6e01006edd",2,7]]},
 "button:richmat_mh_66": {"status":"ok","writes":[[0,"6e400002",false,"6e010066d5",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_mh_69": {"status":"ok","writes":[[0,"6e400002",false,"6e010069d8",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
-"select:ruf_richmat_legacy_command_mode=left": {"error":"ServiceValidationError","status":"error"},
-"select:ruf_richmat_legacy_command_mode=right": {"error":"ServiceValidationError","status":"error"}
+"select:ruf_richmat_legacy_command_mode=left": {"error":"ServiceValidationError","status":"error","writes":[]},
+"select:ruf_richmat_legacy_command_mode=right": {"error":"ServiceValidationError","status":"error","writes":[]}
 }},
 "richmat_app": {
 "info": {"bed_type": "richmat_app", "controller": "RichmatAppController", "module": "richmat_app.controller", "pulse": [10, 100]},
