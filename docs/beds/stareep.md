@@ -1,6 +1,6 @@
 # Stareep R3, S3 and MI 70
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -406,7 +406,7 @@ Based on the MI 70 temperature screen in Stareep 1.1.0.
 
 **App:** Stareep 1.0.6 (12), `com.dreames.yuexsleep`
 
-**Status:** Not yet tested (hardware unverified)
+**Status:** Not yet tested
 
 #### Setup
 
@@ -429,9 +429,8 @@ and motor parameters. Everything else follows the 1.1.0 timing.
 
 #### Evidence
 
-Based on the FI and MI home routes in Stareep 1.0.6. Apart from renamed
-obfuscated helpers, the FI and MI (motor base) smali of 1.0.6 and 1.1.0 is the
-same: scene catalog, scene execution, settings screens, capability gates and
+Based on the FI and MI home routes in Stareep 1.0.6. The FI and MI (motor base)
+routes of 1.0.6 and 1.1.0 are the same: scene catalog, scene execution, settings screens, capability gates and
 home screens. MI 70 exists only in 1.1.0. The existing FFFF and MI codecs
 reproduce all 67 frozen 1.0.6 builder vectors.
 

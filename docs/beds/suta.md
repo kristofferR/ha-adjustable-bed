@@ -1,6 +1,6 @@
 # SUTA
 
-**Status:** Partly tested (the bed frame controls from 4.x are tested; the newer app profiles need testing)
+**Status:** Partly tested (the original bed frame controls are tested; the app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed).
 
@@ -1543,7 +1543,7 @@ on these panels still needs hardware testing.
 
 **App:** [trueMotion](https://play.google.com/store/apps/details?id=com.trueBlue.trueMotion) 2.7.9, `com.trueBlue.trueMotion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

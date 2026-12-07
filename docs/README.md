@@ -118,6 +118,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 |-------------|----------|
 | [Protocol codecs and app profiles](design/protocol-codecs.md) | The codec, profile and controller layers, family registration, the app catalog convention, the vector harness and execution capabilities |
 | [Bluetooth discovery hints](design/discovery-hints.md) | Per-family hints, the generated manifest matchers and detection's first pass |
+| [Profile recommendations](design/profile-recommendations.md) | Which configured beds the integration suggests another profile for, and the limits of that matching |
 | [Profile ids and schema 5](design/profile-id.md) | The profile id each entry and paired side runs, its migration record and which aliases share one |
 | [Command lifecycle](COMMAND_LIFECYCLE.md) | Serialization, cancellation, STOP, timed movement and connection handoff |
 | [Paired runtimes and registry ownership](design/paired-runtime-and-registry.md) | Runtime interfaces and registry transfer and rollback |

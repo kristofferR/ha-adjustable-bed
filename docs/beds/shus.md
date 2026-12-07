@@ -1,6 +1,6 @@
 # SHUS
 
-**Status:** Not yet tested on hardware.  
+**Status:** Not yet tested
 **Credit:** Based on the SHUS Android app's direct Bluetooth controls.
 
 ## Known Models
@@ -161,7 +161,7 @@ split, coalesced and malformed notifications.
 ### SHUS comfort
 
 **App:** SHUS 1.0.1 (6), `com.jx.sleep_shus`  
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

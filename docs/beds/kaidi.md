@@ -1,8 +1,10 @@
 # Kaidi
 
-**Status:** Tested (a Rize Remedy III with a Mouselet controller in [#247](https://github.com/kristofferR/ha-adjustable-bed/issues/247)); other Kaidi product families, Floyd Home, ISleep, KomfyD and ComfyDS need testing
+**Status:** Partly tested (a Rize Remedy III with a Mouselet controller; other products need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
+
+**Testing:** A Rize Remedy III in [#247](https://github.com/kristofferR/ha-adjustable-bed/issues/247). Other Kaidi product families, Floyd Home, ISleep, KomfyD and ComfyDS need testing.
 
 > [!NOTE]
 > For **Rize Beds 1.4.2**, choose the [Rize Beds profile](#rize-beds). For the
@@ -217,7 +219,9 @@ Other incoming routes have no bed-state consumer; raw diagnostics retain them.
 
 **App:** [Rize](https://play.google.com/store/apps/details?id=com.kaidi_test4.rize) 1.3.0, `com.kaidi_test4.rize`; the same tables ship in ISleep 1.6.3 and Floyd 1.0.7
 
-**Status:** Tested on a Rize Remedy III ([#247](https://github.com/kristofferR/ha-adjustable-bed/issues/247)); other product families need testing
+**Status:** Partly tested (a Rize Remedy III; other product families need testing)
+
+Tested in [#247](https://github.com/kristofferR/ha-adjustable-bed/issues/247).
 
 #### Setup
 
@@ -842,8 +846,8 @@ Based on ISleep 1.6.3 (45). HA never resets an existing room.
    keeps its own product and room.
 
 The product decides which motors, massage and extra controls appear; the motor
-count does not add controls. An entry set up before v5 keeps its controls until
-you change it with **Reconfigure**.
+count does not add controls. An older entry keeps its controls until you change
+it with **Reconfigure**.
 
 Choose **Rize Beds app**. Setup asks the product, signed room ID
 and advertised actuator descriptor. Manufacturer records suggest those values;

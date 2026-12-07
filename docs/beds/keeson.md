@@ -1,8 +1,10 @@
 # Keeson
 
-**Status:** Tested (Base, KSBT, KSBT03C, Ergomotion, Sino / BetterLiving and Cool Base routes; Adjustable Lite partly; the other app profiles need testing)
+**Status:** Partly tested (several remote routes, and Adjustable Lite partly; the other app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), [alanbixby](https://github.com/alanbixby), [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt) and [MangoScango](https://github.com/MangoScango)
+
+**Testing:** The Base, KSBT, KSBT03C, Ergomotion, Sino / BetterLiving and Cool Base routes, and Adjustable Lite partly.
 
 One wire codec (the K1 `E5/E6 FE 16` frame and the other carriers of the Keeson
 32-bit key word) serves every `keeson` protocol variant, the Keeson, Okin and
@@ -636,7 +638,7 @@ profile.
 
 **App:** [Axis Adjustable Base](https://play.google.com/store/apps/details?id=com.keeson.corsicana) 1.0.0 (2), `com.keeson.corsicana`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -840,7 +842,9 @@ not listed as an entity. The three-motor screen uses its own cadence.
 
 ### Sino and BetterLiving
 
-**Status:** Tested (a BetterLiving bed in [#229](https://github.com/kristofferR/ha-adjustable-bed/issues/229); a Dynasty Bases DM9000 on the older `ore` alias in [#180](https://github.com/kristofferR/ha-adjustable-bed/issues/180))
+**Status:** Tested (a BetterLiving bed and a Dynasty Bases DM9000)
+
+Reported in [#229](https://github.com/kristofferR/ha-adjustable-bed/issues/229) (BetterLiving) and [#180](https://github.com/kristofferR/ha-adjustable-bed/issues/180) (Dynasty Bases DM9000, on the older `ore` alias).
 
 #### Setup
 
@@ -898,7 +902,9 @@ burst until an on-air capture provides a device-independent interval.
 
 ### KSBT family
 
-**Status:** Tested (KSBT on an Ergomotion Rio 6.0 in [#297](https://github.com/kristofferR/ha-adjustable-bed/issues/297); KSBT03C on an Ergomotion Rio 5.0 in [#408](https://github.com/kristofferR/ha-adjustable-bed/issues/408)); KSBT03CR and KSBT04C need testing
+**Status:** Partly tested (KSBT and KSBT03C on Ergomotion Rio beds; KSBT03CR and KSBT04C need testing)
+
+KSBT on an Ergomotion Rio 6.0 in [#297](https://github.com/kristofferR/ha-adjustable-bed/issues/297); KSBT03C on an Ergomotion Rio 5.0 in [#408](https://github.com/kristofferR/ha-adjustable-bed/issues/408).
 
 Profiles: KSBT, KSBT03C, KSBT03CR and KSBT04C.
 
@@ -1055,7 +1061,7 @@ read.
 
 **App:** JD Jingzao (京造智能床) 3.0.6 (20), `com.keeson.jd_smartbed`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1132,7 +1138,9 @@ Based on the Bluetooth layouts of JD Jingzao 3.0.6 (20).
 
 **App:** [Adjustable Lite](https://play.google.com/store/apps/details?id=com.keeson.adjustablelite) 1.0.2 (5), `com.keeson.adjustablelite`
 
-**Status:** Partly tested (two Keeson MC232SC / KSSF05C beds in [#669](https://github.com/kristofferR/ha-adjustable-bed/issues/669); their TV, Lounge and Anti-Snore presets are tracked in [#681](https://github.com/kristofferR/ha-adjustable-bed/issues/681))
+**Status:** Partly tested (two Keeson MC232SC / KSSF05C beds)
+
+Reported in [#669](https://github.com/kristofferR/ha-adjustable-bed/issues/669); their TV, Lounge and Anti-Snore presets are tracked in [#681](https://github.com/kristofferR/ha-adjustable-bed/issues/681).
 
 #### Setup
 
@@ -1673,7 +1681,7 @@ durations, and the actual write type.
 
 **App:** SIALIY 1.0 (1), `com.ore.sialiy`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -2186,41 +2194,10 @@ MX keys the sparse builder accepts (any other key is sent as zero): `0x1`, `0x2`
 `0x8000000`, `0x40000000`.
 <!-- /generated -->
 
-#### Beds set up as SBI/Q-Plus
-
-Earlier versions saved these beds as the SBI/Q-Plus bed type. Upgrading moves
-each one to this bed type:
-
-- **Bed selection** stays: Both, Side A or Side B. A bed shown as left and
-  right on one address keeps its sides, with left on A and right on B.
-- **Layout** becomes H, the app layout with the keys that bed type sent: four
-  motors, the light, the massage modes and TV. If the app shows another remote
-  for your bed, pick it in **Configure**.
-- **Back**, **Legs**, **Flat** and **Stop** are unchanged.
-- **Zero gravity**, **TV**, **Toggle light** (now **Light**) and the head and
-  foot massage up buttons send the same key and keep their entity IDs. TV is a
-  key the app holds: a press now repeats it for the pulse count, then releases.
-- **Tilt** and **Lumbar** were covers and are now up and down buttons, with the
-  same keys.
-- **Memory 2** is gone. Its key is the app's **Music** button on this layout,
-  and TV on the M2 layout. **Massage toggle** is gone too: its key is the app's
-  **Massage level** button.
-- **Memory 1** is gone: the app has that key only on the MX layout, in another
-  frame.
-- The **Head** and **Feet** covers of a three or four motor setup repeated Back
-  and Legs, the head and foot massage down buttons repeated the up buttons, and
-  the under-bed light entity repeated Toggle light. They are gone.
-- **Position feedback** stays, with **Read bed position** as it was saved. The
-  back and legs position sliders keep their entity IDs.
-- On a one-address pair, only Flat, Stop, the movement buttons and the position
-  sliders remain on the pair itself. Each side keeps its own presets, light and
-  massage buttons.
-- New from the app: **Reading**, **Reset**, **Massage level**, the massage
-  modes, **Lumbar massage**, **Dismiss wake vibration**, the massage timer
-  sensor, rename and the alarm.
-
-The bed now writes one zero key frame when it connects, as the app does, and
-needs both its write and its notify characteristic.
+The bed needs both its write and its notify characteristic; its Timing section
+below lists what each layout sends when it connects. An entry moved from the older
+SBI/Q-Plus bed type uses layout H; if the app shows another remote for your bed,
+pick it in **Configure**.
 
 #### Controls
 
@@ -2353,33 +2330,14 @@ also supports classic Bluetooth (SPP UUID
 `00001101-0000-1000-8000-00805F9B34FB`); this profile uses BLE only, and needs
 the app's write and notification characteristics (FFE9 and FFE4).
 
-#### Beds set up as Serta Motion Perfect
+A bed without the notification characteristic is not a Serta MP Remote bed and
+does not connect as one: pick its remote under **Keeson** in **Reconfigure**.
 
-Earlier versions saved these beds as the Serta Motion Perfect bed type, or as
-a Keeson bed with the Serta remote. Upgrading moves each one to this bed type:
-
-- **Back** and **Legs** replace the Head and Feet covers, with the same keys
-  and entity IDs. **Flat** and **Stop all** are unchanged.
-- **Zero gravity**, **Massage level** (was Massage toggle), **Massage timer**
-  and the head and foot massage up and down buttons send the same key and keep
-  their entity IDs.
-- **Memory 1** to **Memory 4** keep their entity IDs and now recall the app's
-  own memories: a head and a foot angle each, set in **Configure** if you
-  changed them in the app. Before, Memory 1, 2 and 3 sent the keys of the
-  app's **Lounge**, **TV** and **M4** buttons, which are buttons of their own
-  now. Memory 4 sent a key the app does not have.
-- **Tilt** and **Lumbar** were covers on a three or four motor setup and are
-  now up and down buttons, with the same keys.
-- **Toggle light** and the under-bed light entity are gone: the app has no
-  light key. The head and foot massage toggle buttons repeated the up buttons,
-  and **Massage intensity up** and **down** sent a head and a foot key each;
-  they are gone too.
-- **Position feedback** is new: the bed reports its back and legs angles, and
-  has position sliders. The app's session needs the bed's notification
-  characteristic, so a bed without it no longer connects. Such a bed is not a
-  Serta MP Remote bed: pick its remote under **Keeson** in **Reconfigure**.
-- New from the app: **Lounge**, **TV**, **M4**, the **Step head** and **Step
-  foot** buttons, **Reset**, the massage timer sensor and rename.
+**Memory 1** to **Memory 4** recall the app's own memories. In an entry moved
+from the older Serta Motion Perfect bed type, an automation that used Memory 1,
+2 or 3 for the Lounge, TV or M4 position should press **Lounge**, **TV** or
+**M4** instead. Copy any head and foot angles you changed in the phone app into
+**Configure**.
 
 #### Controls
 
@@ -2885,7 +2843,7 @@ with the same zero frame.
 
 **App:** [Scott Living](https://play.google.com/store/apps/details?id=com.keeson.scottlivingrelease) 1.0.2, `com.keeson.scottlivingrelease`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -3169,7 +3127,9 @@ For split-king beds, choose the side under **Bed model or remote**:
 
 ### Cool Base
 
-**Status:** Tested (a DewertOkin bed on this route in [discussion #341](https://github.com/kristofferR/ha-adjustable-bed/discussions/341))
+**Status:** Tested (a DewertOkin bed on this route)
+
+Reported in [discussion #341](https://github.com/kristofferR/ha-adjustable-bed/discussions/341).
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -5116,7 +5076,7 @@ whether the bed stores the position still needs testing by owners.
 
 **App:** [OkimattMotion](https://apkpure.com/okimattmotion/com.okin.jalon.okimatandroid) 1.1.1 (3), `com.okin.jalon.okimatandroid`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -6707,7 +6667,7 @@ and reply semantics still need testing on hardware.
 
 **App:** Ergo Wellness 1.0.0 (2), `com.keeson.ergohealth`.
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7243,7 +7203,7 @@ Select the explicit Alya BLE type and motor layout. The [Alya app guide](alya.md
 
 ## King Koil Bed
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 ### Known Models
 
@@ -7361,7 +7321,7 @@ replies.
 
 **App:** [Hestia Motion](https://play.google.com/store/apps/details?id=com.ore.yorkfeng.hestiamotion) 1.2 (3), `com.ore.yorkfeng.hestiamotion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7476,7 +7436,7 @@ covered in `tests/fixtures/hestia_vectors.json` and `tests/test_hestia.py`.
 
 **App:** ComfortBase 1.2.3 (6), `com.ore.yorkfeng.comfortbase`
 
-**Status:** Not yet tested (derived from the Android app)
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7602,7 +7562,7 @@ observed separately from phone behavior.
 
 **App:** [Dunlopillo Remote](https://play.google.com/store/apps/details?id=com.sfd.dunlopillo) 1.7 (11), `com.sfd.dunlopillo`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -7753,7 +7713,7 @@ callers are covered by `tests/test_dunlopillo.py`.
 
 **App:** [JunaSleep](https://play.google.com/store/apps/details?id=com.keeson.junasleep) 1.0.3 (20), `com.keeson.junasleep`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8026,7 +7986,7 @@ timing tolerance, STOP and disconnect behavior still need hardware validation.
 
 **App:** [PowersBedding](https://play.google.com/store/apps/details?id=com.ore.powersbedding) 1.1.0 (2), `com.ore.powersbedding`
 
-**Status:** Not yet tested with hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8312,7 +8272,7 @@ Based on `ru.askona.android` 5.4.3 (504003). Hardware behavior remains unverifie
 
 **App:** [Intellibed Sleep Genius](https://play.google.com/store/apps/details?id=com.mobile.intellibed) 2.1.67, `com.mobile.intellibed`
 
-**Status:** Not yet tested.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8390,7 +8350,7 @@ Based on Intellibed Sleep Genius 2.1.67 (`com.mobile.intellibed`). Frozen litera
 
 **App:** [Dynasty Base A](https://play.google.com/store/apps/details?id=com.ore.dynastybasea) 1.0, `com.ore.dynastybasea`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Features
 
@@ -8565,7 +8525,7 @@ unverified.
 
 **App:** 모비타 AI-1000 1.1.0 (8), `com.ore.bedding.movita2`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8672,7 +8632,7 @@ and timing remain unverified on hardware.
 **App:** Ortho Falcon 1.0 (1), `com.ore.jalon.otromattress`, and Ortho Falcon
 1.0.2 (3), `com.ore.otromattress.falcon`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8802,7 +8762,7 @@ confirmation on hardware.
 **Apps:** Ortho Titan 1.0 (1), `com.ore.jalon.otromattresss2motor`, and
 Ortho Titan 1.0.2 (4), `com.ore.titan.otromattresss`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8915,7 +8875,7 @@ control effects, preset persistence and alarm behavior remain unverified.
 
 **App:** Soflier 1.2.3 (23), `com.keeson.online_retailers_smartbed_ble`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -8995,7 +8955,7 @@ unverified.
 
 **App:** Tempur China 2.0.3 (9), `com.keeson.tempur_china`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -9096,7 +9056,7 @@ app's control, clock and alarm vectors.
 
 **App:** Gardaflex 1.0.7 (7), `com.keeson.gardaflex_smartbed_dongle` (巴贝格)
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -9291,7 +9251,7 @@ hardware testing.
 
 **App:** LUFFABENZPRO3 1.0 (1), `com.ore.jalon.lufudeandroid`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -9411,7 +9371,7 @@ boundaries.
 
 **App:** Smartrest Motion Bed 1.1.3 (12), `com.furnistem.smartrest_remote`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -9505,7 +9465,7 @@ and preset persistence await hardware confirmation.
 
 **App:** SHERWOOD BEDDING 1.0 (5), `com.ore.sherwood`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

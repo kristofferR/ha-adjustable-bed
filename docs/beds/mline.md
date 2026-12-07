@@ -291,7 +291,7 @@ integration. The ACK is sent only when you call `history_ack`.
 **App:** [The Comfort Bed App](https://play.google.com/store/apps/details?id=com.okin.bedding.sincacomfortbed)
 1.0.2, `com.okin.bedding.sincacomfortbed`.
 
-**Status:** Not yet tested on a bed.
+**Status:** Not yet tested
 
 #### Setup
 
