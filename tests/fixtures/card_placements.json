@@ -6330,9 +6330,6 @@
  "number:symphony_prompt_volume": {
   "card_section": "utility"
  },
- "number:symphony_speaker_volume": {
-  "card_section": "utility"
- },
  "number:thrivesleep_light_seconds": {
   "card_section": "lighting"
  },

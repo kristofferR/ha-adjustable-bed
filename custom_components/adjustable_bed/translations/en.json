@@ -9834,9 +9834,6 @@
       }
     },
     "number": {
-      "symphony_speaker_volume": {
-        "name": "Speaker volume"
-      },
       "symphony_prompt_volume": {
         "name": "Prompt sound volume"
       },
