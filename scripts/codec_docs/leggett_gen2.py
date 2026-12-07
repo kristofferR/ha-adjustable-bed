@@ -1,12 +1,15 @@
 """LP Comfort's receiver and ordinary commands from the Gen2 codec."""
 
 from custom_components.adjustable_bed.codec.leggett_gen2 import (
+    LP_ERROR_GET,
+    LP_ERROR_LOOKUP,
     LP_ESP_VERSION,
     LP_LIGHT_DEFAULT,
     LP_LIGHT_TIMEOUT,
     LP_SECONDARY_ESP_VERSION,
     LP_SECONDARY_SERIAL,
     LP_SECONDARY_STM_VERSION,
+    LP_SERIAL,
     LP_STM_VERSION,
     LP_SYNC_DATA,
     LP_SYNC_STATUS,
@@ -97,8 +100,11 @@ def lp_comfort() -> str:
                     ("Set a 15-minute massage timer", lp_comfort_timer("massage", 15)),
                     ("Set a 15-minute light timer", lp_comfort_timer("light", 15)),
                     ("Set a 15-minute anti-snore timer", lp_comfort_timer("snore", 15)),
+                    ("Read primary serial", LP_SERIAL),
                     ("Read primary ESP firmware", LP_ESP_VERSION),
                     ("Read primary STM firmware", LP_STM_VERSION),
+                    ("Look up reported errors", LP_ERROR_LOOKUP),
+                    ("Read reported error codes", LP_ERROR_GET),
                     ("Read light timeout", LP_LIGHT_TIMEOUT),
                     ("Read default color", LP_LIGHT_DEFAULT),
                     ("Check split-king status", LP_SYNC_STATUS),

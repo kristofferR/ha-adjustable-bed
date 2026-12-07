@@ -178,16 +178,25 @@ def catalog_id(product: int) -> int | None:
 
 
 def receiver_product(name: str | None, manufacturer: Mapping[int, bytes] | None) -> int | None:
-    """Read the first CP/XP product word without accepting conflicting blocks."""
+    """Read the product word the app reads, without accepting conflicting blocks.
+
+    The app admits a CP/XP marker anywhere in the hex text of the values,
+    joined as a list, and always reads the product from bytes 2-3 of the first.
+    A later value that starts with its own different product word could be the
+    app's first value, so it makes the product ambiguous.
+    """
     if name is None or NAME_PART not in name or not manufacturer:
         return None
     values = tuple(manufacturer.values())
+    rendered = ", ".join(data.hex() for data in values)
     prefixes = (b"CP", b"XP")
     first = values[0]
-    if len(first) < 4 or first[:2] not in prefixes:
+    if len(first) < 4 or not any(prefix.hex() in rendered for prefix in prefixes):
         return None
     word = first[2:4]
-    if any(data[:2] in prefixes and data[2:4] != word for data in values[1:]):
+    if any(
+        data[:2] in prefixes and len(data) >= 4 and data[2:4] != word for data in values[1:]
+    ):
         return None
     product = int.from_bytes(word, "little")
     return product if catalog_id(product) is not None else None

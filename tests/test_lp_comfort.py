@@ -12,13 +12,17 @@ from bleak.backends.device import BLEDevice
 from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import SOURCE_BLUETOOTH
-from homeassistant.const import CONF_DEVICE_ID, CONF_ENTITY_ID
+from homeassistant.const import CONF_DEVICE_ID, CONF_ENTITY_ID, EntityCategory
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.adjustable_bed import config_flow, services
-from custom_components.adjustable_bed.codec.leggett_gen2 import lp_comfort_version
+from custom_components.adjustable_bed.codec.leggett_gen2 import (
+    lp_comfort_error_codes,
+    lp_comfort_serial,
+    lp_comfort_version,
+)
 from custom_components.adjustable_bed.const import (
     BED_TYPE_LEGGETT_GEN2,
     BED_TYPE_LP_COMFORT,
@@ -55,6 +59,18 @@ UNKNOWN_PRODUCT = {0x1234: bytes.fromhex("43500600")}
 OFF_STATE = bytes.fromhex("000080820000a411223340000000")
 ON_STATE = bytes.fromhex("000080820000a311223380000000")
 LOCKED_STATE = OFF_STATE[:12] + b"\x80" + OFF_STATE[13:]
+SERIAL = b"0123456789ABCDEF"
+BED_INFO = {
+    b"ESP SERIAL": SERIAL,
+    b"ESP VER": b"1.3.0",
+    b"STM VER": b"0.3.0",
+    b"FLOOKUP": b"FLOOKUP ACK",
+    b"FGET": b"No Errors",
+}
+BED_INFO_FRAMES = [
+    (b"ESP SERIAL", True), (b"ESP VER", True), (b"STM VER", True),
+    (b"FLOOKUP", True), (b"FGET", True),
+]
 
 
 class Receiver:
@@ -71,7 +87,7 @@ class Receiver:
         self.write_times: list[float] = []
         self.receivers = {}
         self.state_report: bytes | None = OFF_STATE
-        self.info: dict[bytes, bytes] = {}
+        self.info: dict[bytes, bytes] = dict(BED_INFO)
         self.ack = SimpleNamespace(
             uuid=profile.ACK, handle=5, properties=["notify"], descriptors=[]
         )
@@ -171,6 +187,8 @@ async def connected(hass, receiver, *, after_connect=False, **kwargs):
     await controller.async_on_connect(session)
     if after_connect:
         await controller.async_after_connect(session)
+        # The Bed Info read queues behind startup on the command lane.
+        await asyncio.gather(*controller._info_tasks)
     return coordinator, controller
 
 
@@ -182,7 +200,14 @@ async def connected(hass, receiver, *, after_connect=False, **kwargs):
         ("Prodigy smart bed HF", PRODUCT, None),
         (NAME, OTHER_PRODUCT, 10002),
         (NAME, UNKNOWN_PRODUCT, None),
-        (NAME, {0: b"1234CP\x10\x27"}, None),
+        # The app finds the marker anywhere in the hex text and reads the
+        # product from bytes 2-3 of the first value.
+        (NAME, {0: bytes.fromhex("000010274350")}, 10000),
+        (NAME, {0: bytes.fromhex("00001227"), 1: b"CP"}, 10002),
+        (NAME, {0: bytes.fromhex("00001c27"), 1: bytes.fromhex("04350a")}, 10012),
+        (NAME, {0: bytes.fromhex("000006004350")}, None),
+        (NAME, {0: bytes.fromhex("00001027")}, None),
+        (NAME, {0: b"CP\x10", 1: b"CP\x10\x27"}, None),
         (NAME, {0: b"CP\x00\x00", 1: b"XP\x10\x27"}, None),
         (NAME, {0: b"CP\x10\x27", 1: b"XP\x12\x27"}, None),
     ],
@@ -319,7 +344,7 @@ async def test_advanced_flag_drives_preview_and_firmware_drives_save(
     hass, esp, stm, advanced,
 ):
     receiver = Receiver()
-    receiver.info = {
+    receiver.info |= {
         b"ESP VER": esp,
         b"STM VER": stm,
         b"UTG 0": b"UTG 0,15",
@@ -344,7 +369,8 @@ async def test_advanced_flag_drives_preview_and_firmware_drives_save(
     ]
     assert receiver.write_times[3] - receiver.write_times[2] >= 0.750
     assert receiver.write_times[5] - receiver.write_times[4] >= 0.250
-    assert receiver.frames()[6:] == (
+    assert receiver.frames()[6:9] == [(b"ESP SERIAL", True), (b"FLOOKUP", True), (b"FGET", True)]
+    assert receiver.frames()[9:] == (
         [(b"RGBSET 0:112233FF", False), (b"RGBSET 0:112233FF", False), (b"RGBSAVE 0:112233", True)]
         if advanced else [(b"RGBSET 0:DB143CFF", False), (b"RGBSAVE 0:DB143C40", True)]
     )
@@ -354,7 +380,6 @@ async def test_advanced_flag_drives_preview_and_firmware_drives_save(
 async def test_write_only_catalog_keeps_basic_light_controls_without_color_presets(hass, product):
     receiver = Receiver()
     receiver.writer.properties = ["write"]
-    receiver.info = {b"ESP VER": b"1.3.0", b"STM VER": b"0.3.0"}
     with virtual_clock():
         coordinator, controller = await connected(
             hass, receiver, product=_advertised(product), saved_product=product, after_connect=True,
@@ -399,28 +424,258 @@ async def test_10010_settings_timers_use_decimal_minutes(hass):
 @pytest.mark.parametrize("legacy", [False, True])
 async def test_split_king_queries_follow_the_state_flag_and_acknowledgements(hass, legacy):
     receiver = Receiver()
-    receiver.info = {
+    receiver.info |= {
         b"SYNC STATUS": b"SYNC STATUS ACK",
         b"S ESP VER": b"1.3.0",
         b"S STM VER": b"NACK" if legacy else b"0.3.0",
         b"S ESP SERIAL": b"0123456789ABCDEF",
         b"SYNC DATA": b"0123456789ABCDEF1042",
     }
-    _, controller = await connected(hass, receiver, after_connect=True)
-    assert receiver.frames() == [(b"HBEAT", True), (b"GET STATE", True)]
-    receiver.notify(profile.STATE, OFF_STATE[:11] + b"\x80" + OFF_STATE[12:])
-    await controller._secondary_task
-    assert receiver.frames()[2:] == [
+    receiver.info[b"ESP SERIAL"] = b"FEDCBA9876543210"
+    with virtual_clock():
+        coordinator, controller = await connected(hass, receiver, after_connect=True)
+        assert receiver.frames()[2:] == BED_INFO_FRAMES
+        receiver.notify(profile.STATE, OFF_STATE[:11] + b"\x80" + OFF_STATE[12:])
+        await asyncio.gather(*controller._info_tasks)
+    assert receiver.frames()[7:] == [
         (b"SYNC STATUS", True), (b"S ESP VER", True), (b"S STM VER", True),
         (b"SYNC DATA" if legacy else b"S ESP SERIAL", True),
     ]
     assert controller.protocol_diagnostics["has_secondary_bed"] is True
     assert controller.protocol_diagnostics["secondary_serial_reported"] is True
-    assert controller.protocol_diagnostics["firmware"] == (
+    primary = {"primary_esp": "1.3.0", "primary_stm": "0.3.0"}
+    assert controller.protocol_diagnostics["firmware"] == primary | (
         {"secondary_esp": "1.0.4"} if legacy
         else {"secondary_esp": "1.3.0", "secondary_stm": "0.3.0"}
     )
+    # Bed Info shows the second bed's serial from either reply.
+    second = {
+        key: value for key, value in coordinator.controller_state.items()
+        if key.startswith("lp_comfort_second_bed_")
+    }
+    assert second == {
+        "lp_comfort_second_bed_serial_number": "0123456789ABCDEF",
+        "lp_comfort_second_bed_software_version": "1.0.4" if legacy else "1.3.0",
+        "lp_comfort_second_bed_firmware_version": None if legacy else "0.3.0",
+    }
     assert "0123456789ABCDEF" not in repr(controller.protocol_diagnostics)
+    assert "FEDCBA9876543210" not in repr(controller.protocol_diagnostics)
+
+
+async def test_second_bed_is_read_once_per_entry_load_and_on_refresh(hass):
+    receiver = Receiver()
+    receiver.state_report = OFF_STATE[:11] + b"\x80" + OFF_STATE[12:]
+    receiver.info |= {
+        b"SYNC STATUS": b"SYNC STATUS ACK",
+        b"S ESP VER": b"1.3.0",
+        b"S STM VER": b"0.3.0",
+        b"S ESP SERIAL": b"0123456789ABCDEF",
+    }
+    second = [
+        (b"SYNC STATUS", True), (b"S ESP VER", True), (b"S STM VER", True),
+        (b"S ESP SERIAL", True),
+    ]
+    with virtual_clock():
+        coordinator, _ = await connected(hass, receiver, after_connect=True)
+        assert receiver.frames()[2:] == [*BED_INFO_FRAMES, *second]
+        controller = await reconnect(coordinator, receiver)
+        assert receiver.frames()[11:] == [(b"HBEAT", True), (b"GET STATE", True)]
+        assert controller.protocol_diagnostics["secondary_serial_reported"] is True
+        assert controller.protocol_diagnostics["firmware"]["secondary_stm"] == "0.3.0"
+        await controller.refresh_bed_info()
+    assert receiver.frames()[13:] == [*BED_INFO_FRAMES, *second]
+
+
+async def test_split_king_without_sync_acknowledgement_asks_nothing_more(hass):
+    receiver = Receiver()
+    receiver.state_report = OFF_STATE[:11] + b"\x80" + OFF_STATE[12:]
+    receiver.info[b"SYNC STATUS"] = b"NACK"
+    with virtual_clock():
+        _, controller = await connected(hass, receiver, after_connect=True)
+    assert receiver.frames()[2:] == [*BED_INFO_FRAMES, (b"SYNC STATUS", True)]
+    assert controller.protocol_diagnostics["secondary_serial_reported"] is False
+
+
+def _bed_info(coordinator):
+    return {
+        key.removeprefix("lp_comfort_"): value
+        for key, value in coordinator.controller_state.items()
+        if key in (
+            "lp_comfort_serial_number", "lp_comfort_software_version",
+            "lp_comfort_firmware_version", "lp_comfort_error_codes",
+        )
+    }
+
+
+async def reconnect(coordinator, receiver, product=PRODUCT):
+    """Build the controller a new connection gets; the coordinator keeps its state."""
+    controller = await create_controller(
+        coordinator, BED_TYPE_LP_COMFORT, None, receiver.client,
+        device_name=NAME, manufacturer_data=product,
+    )
+
+    async def inspect(command):
+        await command(controller)
+
+    coordinator.async_execute_controller_inspection.side_effect = inspect
+    session = SimpleNamespace(
+        async_start_notify=controller.start_notify, persist_capability_snapshot=Mock(),
+    )
+    await controller.async_on_connect(session)
+    await controller.async_after_connect(session)
+    await asyncio.gather(*controller._info_tasks)
+    return controller
+
+
+async def test_bed_info_reads_once_per_entry_load_with_the_app_spacing(hass):
+    # 10002 has no advanced light view, so Bed Info reads the versions itself.
+    receiver = Receiver()
+    receiver.info[b"FGET"] = b"E12,E40;"
+    with virtual_clock():
+        coordinator, controller = await connected(
+            hass, receiver, product=_advertised(10002), saved_product=10002, after_connect=True,
+        )
+        assert receiver.frames()[2:] == BED_INFO_FRAMES
+        times = receiver.write_times
+        assert times[4] - times[3] >= 0.750
+        assert times[5] - times[4] >= 0.750
+        assert _bed_info(coordinator) == {
+            "serial_number": "0123456789ABCDEF",
+            "software_version": "1.3.0",
+            "firmware_version": "0.3.0",
+            "error_codes": "E12,E40",
+        }
+        # The firmware never enables the advanced light view on a basic catalog.
+        assert not controller.supports_light_color_control
+        assert controller.supports_light_level_control
+
+        # A reconnect builds a new controller; the entry already has Bed Info.
+        reconnected = await reconnect(coordinator, receiver, _advertised(10002))
+        assert receiver.frames()[7:] == [(b"HBEAT", True), (b"GET STATE", True)]
+
+        captured = []
+        reconnected.set_raw_notify_callback(lambda _uuid, data: captured.append(data))
+        receiver.info[b"FGET"] = b"No Errors"
+        await reconnected.refresh_bed_info()
+    assert receiver.frames()[9:] == BED_INFO_FRAMES
+    assert _bed_info(coordinator)["error_codes"] == "none"
+    # The serial reaches neither raw captures nor protocol diagnostics.
+    assert not any(SERIAL in data for data in captured)
+    assert SERIAL.decode() not in repr(reconnected.protocol_diagnostics)
+    assert reconnected.protocol_diagnostics["serial_reported"] is True
+
+
+async def test_bed_info_a_command_cuts_short_is_read_on_the_next_state_report(hass):
+    receiver = Receiver()
+    with virtual_clock():
+        coordinator, controller = await connected(hass, receiver)
+
+        async def cut_short(command):
+            coordinator.cancel_command.set()  # A movement cancels the queued read.
+            try:
+                await command(controller)
+            finally:
+                coordinator.cancel_command.clear()
+
+        async def inspect(command):
+            await command(controller)
+
+        coordinator.async_execute_controller_inspection.side_effect = cut_short
+        session = SimpleNamespace(
+            async_start_notify=controller.start_notify, persist_capability_snapshot=Mock(),
+        )
+        await controller.async_after_connect(session)
+        await asyncio.gather(*controller._info_tasks, return_exceptions=True)
+        assert _bed_info(coordinator) == {}
+
+        coordinator.async_execute_controller_inspection.side_effect = inspect
+        receiver.notify(profile.STATE, OFF_STATE)
+        await asyncio.gather(*controller._info_tasks)
+    assert _bed_info(coordinator) == {
+        "serial_number": SERIAL.decode(),
+        "software_version": "1.3.0",
+        "firmware_version": "0.3.0",
+        "error_codes": "none",
+    }
+
+
+@pytest.mark.parametrize(
+    ("lookup", "report", "frames", "codes"),
+    [
+        (b"FLOOKUP ACK", b"E07\n", [b"FLOOKUP", b"FGET"], "E07"),
+        (b"FLOOKUP ACK", b"NACK", [b"FLOOKUP", b"FGET"], None),
+        (b"NACK", None, [b"FLOOKUP"], None),
+    ],
+)
+async def test_error_lookup_asks_for_codes_only_after_its_acknowledgement(
+    hass, lookup, report, frames, codes,
+):
+    receiver = Receiver()
+    receiver.info[b"FLOOKUP"] = lookup
+    if report is not None:
+        receiver.info[b"FGET"] = report
+    with virtual_clock():
+        coordinator, _ = await connected(hass, receiver, after_connect=True)
+    assert [frame for frame, _ in receiver.frames()[5:]] == frames
+    assert _bed_info(coordinator).get("error_codes") == codes
+
+
+async def test_late_light_default_is_not_the_serial_and_late_serials_stay_private(hass):
+    receiver = Receiver()
+    write = receiver.write
+
+    async def late_light_default(endpoint, data, *, response):
+        if data == b"ESP SERIAL":
+            receiver.notify(profile.ACK, b"RGD 0,4279312947")
+        await write(endpoint, data, response=response)
+
+    receiver.client.write_gatt_char.side_effect = late_light_default
+    with virtual_clock():
+        coordinator, controller = await connected(
+            hass, receiver, product=_advertised(7), saved_product=7, after_connect=True,
+        )
+    assert _bed_info(coordinator)["serial_number"] == SERIAL.decode()
+    assert controller.default_light_rgb_color == (255, 17, 34)
+    captured = []
+    controller.set_raw_notify_callback(lambda _uuid, data: captured.append(data))
+    for reply in (b"0123-4567-89AB-C", SERIAL, b"RGD 0,4279312947"):
+        receiver.notify(profile.ACK, reply)
+    assert captured == [b"RGD 0,4279312947"]
+
+
+# An all-digit serial arriving late would otherwise parse as a version.
+@pytest.mark.parametrize("esp", [b"NACK", b"0123456789012345"])
+async def test_stm_version_follows_an_unanswered_esp_request(hass, esp):
+    receiver = Receiver()
+    receiver.info[b"ESP VER"] = esp
+    with virtual_clock():
+        coordinator, controller = await connected(hass, receiver, after_connect=True)
+    assert receiver.frames()[2:] == BED_INFO_FRAMES
+    assert _bed_info(coordinator).get("software_version") is None
+    assert _bed_info(coordinator)["firmware_version"] == "0.3.0"
+    assert controller.protocol_diagnostics["firmware"] == {"primary_stm": "0.3.0"}
+
+
+@pytest.mark.parametrize(
+    ("reply", "codes"),
+    [
+        (b"No Errors", ""), (b"No Errors\n", ""), (b"E12,E40;", "E12,E40"),
+        (b"E1", "E"), (b"", ""),
+    ],
+)
+def test_error_codes_drop_the_last_character_as_the_app_does(reply, codes):
+    assert lp_comfort_error_codes(reply) == codes
+
+
+@pytest.mark.parametrize(
+    ("reply", "serial"),
+    [
+        (SERIAL, "0123456789ABCDEF"), (b"0123-4567-89AB-C", "0123-4567-89AB-C"),
+        (SERIAL[:15], None), (SERIAL + b"0", None), (b"NACK", None),
+    ],
+)
+def test_primary_serial_is_the_whole_sixteen_character_reply(reply, serial):
+    assert lp_comfort_serial(reply) == serial
 
 
 @pytest.mark.parametrize("mismatch", ["address", "name", "product", "duplicate", "wrong_property"])
@@ -748,10 +1003,13 @@ async def lp_comfort_entry(
             service_data={},
             device=mock_async_ble_device_from_address.return_value,
         ),
-    ):
+    ), patch.object(profile, "VERSION_INTERVAL", 0):
         assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-        assert receiver.frames() == [(b"HBEAT", True), (b"GET STATE", True)]
+        await hass.async_block_till_done(wait_background_tasks=True)
+        assert receiver.frames() == [(b"HBEAT", True), (b"GET STATE", True), *BED_INFO_FRAMES]
+        # Each test then sees the startup frames and its own.
+        del receiver.client.write_gatt_char.await_args_list[2:]
+        del receiver.write_times[2:]
         device = dr.async_get(hass).async_get_device_by_identifier(
             (DOMAIN, ADDRESS), entry.entry_id
         )
@@ -1196,3 +1454,43 @@ async def test_delayed_massage_frames_stay_with_the_originating_link(hass, wave_
         await task
     assert receiver.frames()[2:] == [(b"MMODE 0:0" if wave_start else b"MVI 1:0", True)]
     assert other.frames() == []
+
+
+async def test_ha_bed_info_is_diagnostic_and_the_refresh_button_reads_it_again(
+    hass, lp_comfort_entry,
+):
+    receiver, _ = lp_comfort_entry
+    registry = er.async_get(hass)
+    keys = (
+        ("sensor", "lp_comfort_serial_number"),
+        ("sensor", "lp_comfort_software_version"),
+        ("sensor", "lp_comfort_firmware_version"),
+        ("sensor", "lp_comfort_error_codes"),
+        ("button", "refresh_bed_info"),
+    )
+    entities = {key: registry.async_get(entity_id(hass, domain, key)) for domain, key in keys}
+    for entity in entities.values():
+        assert entity.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        assert entity.entity_category is EntityCategory.DIAGNOSTIC
+        registry.async_update_entity(entity.entity_id, disabled_by=None)
+    config_entry = hass.config_entries.async_entries(DOMAIN)[0]
+    with patch.object(profile, "VERSION_INTERVAL", 0):
+        await hass.config_entries.async_reload(config_entry.entry_id)
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+        def state(key):
+            return hass.states.get(entities[key].entity_id).state
+
+        assert state("lp_comfort_serial_number") == "0123456789ABCDEF"
+        assert state("lp_comfort_software_version") == "1.3.0"
+        assert state("lp_comfort_firmware_version") == "0.3.0"
+        assert state("lp_comfort_error_codes") == "none"
+        receiver.info[b"FGET"] = b"E12,E40;"
+        await hass.services.async_call(
+            "button",
+            "press",
+            {CONF_ENTITY_ID: entities["refresh_bed_info"].entity_id},
+            blocking=True,
+        )
+    assert receiver.frames()[-5:] == BED_INFO_FRAMES
+    assert state("lp_comfort_error_codes") == "E12,E40"

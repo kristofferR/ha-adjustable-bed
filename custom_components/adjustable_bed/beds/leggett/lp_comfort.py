@@ -13,21 +13,26 @@ from bleak.exc import BleakError
 
 from ...card import CARD_LIGHTING, CARD_MASSAGE
 from ...codec.leggett_gen2 import (
+    LP_ERROR_GET,
+    LP_ERROR_LOOKUP,
     LP_ESP_VERSION,
     LP_LIGHT_DEFAULT,
     LP_LIGHT_TIMEOUT,
     LP_SECONDARY_ESP_VERSION,
     LP_SECONDARY_SERIAL,
     LP_SECONDARY_STM_VERSION,
+    LP_SERIAL,
     LP_STM_VERSION,
     LP_SYNC_DATA,
     LP_SYNC_STATUS,
     control_lock,
+    lp_comfort_error_codes,
     lp_comfort_legacy_secondary,
     lp_comfort_light_default,
     lp_comfort_light_flags,
     lp_comfort_light_timeout,
     lp_comfort_massage_level,
+    lp_comfort_serial,
     lp_comfort_timer,
     lp_comfort_version,
     massage_wave_speed,
@@ -35,7 +40,11 @@ from ...codec.leggett_gen2 import (
     rgb_save,
 )
 from ...codec.leggett_gen2 import LeggettGen2Commands as Gen2
-from ...command_scheduler import current_command_context, note_frame_skipped
+from ...command_scheduler import (
+    copy_context_without_command,
+    current_command_context,
+    note_frame_skipped,
+)
 from ...const import BED_TYPE_LP_COMFORT, CONF_PRODUCT_TYPE
 from ...controller_state import StateKey
 from ...errors import BedNotConnectedError, invalid
@@ -57,6 +66,7 @@ from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
+    ControllerStateSensorSpec,
     ControllerSwitchSpec,
     MotorControlSpec,
 )
@@ -79,7 +89,26 @@ _MASSAGE_PATTERN_ON = StateKey[bool | None]("lp_comfort_massage_pattern_on")
 _LIGHT_PRESET = StateKey[str | None]("lp_comfort_light_preset")
 _LIGHT_DEFAULT = StateKey[tuple[int, int, int] | None]("lp_comfort_light_default")
 _SNORE_TIMER = StateKey[int | None]("lp_comfort_snore_timer")
+# Bed Info. Serial numbers stay out of protocol diagnostics and raw captures.
+_SERIAL = StateKey[str | None]("lp_comfort_serial_number")
+_SOFTWARE_VERSION = StateKey[str | None]("lp_comfort_software_version")
+_FIRMWARE_VERSION = StateKey[str | None]("lp_comfort_firmware_version")
+_ERROR_CODES = StateKey[str | None]("lp_comfort_error_codes")
+_SECOND_SERIAL = StateKey[str | None]("lp_comfort_second_bed_serial_number")
+_SECOND_SOFTWARE_VERSION = StateKey[str | None]("lp_comfort_second_bed_software_version")
+_SECOND_FIRMWARE_VERSION = StateKey[str | None]("lp_comfort_second_bed_firmware_version")
+# Set once Bed Info has been read, so a reconnect skips it. Refresh reads again.
+_BED_INFO_READ = StateKey[bool]("lp_comfort_bed_info_read")
+_SECOND_BED_READ = StateKey[bool]("lp_comfort_split_king_read")
+_FIRMWARE_STATE = {
+    "primary_esp": _SOFTWARE_VERSION,
+    "primary_stm": _FIRMWARE_VERSION,
+    "secondary_esp": _SECOND_SOFTWARE_VERSION,
+    "secondary_stm": _SECOND_FIRMWARE_VERSION,
+}
+_NO_ERRORS = "none"
 _TIMER_MINUTES = range(1, 61)
+type _Version = tuple[int, int, int, bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -163,14 +192,13 @@ class LPComfortController(BedController):
         self._light_preview = link.light_preview if link is not None else light_preview
         self._stored_advanced_lights = advanced_lights
         self._advanced_lights = link is None and advanced_lights and self._light_preview
-        self._firmware: dict[str, str] = {}
         self._versions_observed = False
         self._info_reply: tuple[Callable[[bytes], bool], asyncio.Future[bytes]] | None = None
         self._has_secondary = False
+        self._info_requested = False
         self._secondary_requested = False
         self._startup_complete = False
-        self._secondary_serial_reported = False
-        self._secondary_task: asyncio.Task[None] | None = None
+        self._info_tasks: set[asyncio.Task[None]] = set()
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -254,11 +282,21 @@ class LPComfortController(BedController):
         await self._send(Gen2.GET_STATE, cancel_event=asyncio.Event(), track=False)
         self._started = True
 
+    @property
+    def _advanced_catalog(self) -> bool:
+        return self._catalog.light is not None and self._catalog.light.advanced
+
     async def async_after_connect(self, session: ControllerSession) -> None:
         link = self._current_link()
-        if self._catalog.light and self._catalog.light.advanced:
+        if self._advanced_catalog:
             with contextlib.suppress(BedNotConnectedError, BleakError):
-                await self._read_primary_versions()
+                if (versions := await self._read_primary_versions()) is not None:
+                    esp, stm = versions
+                    self._versions_observed = True
+                    self._advanced_lights = (
+                        esp >= profile.ADVANCED_ESP_MIN and stm >= profile.ADVANCED_STM_MIN
+                        and self._light_preview
+                    )
                 await self._send(LP_LIGHT_TIMEOUT, track=False)
                 await asyncio.sleep(profile.ADVANCED_READ_INTERVAL)
                 if self._is_current(link):
@@ -266,12 +304,11 @@ class LPComfortController(BedController):
             if self._is_current(link):
                 session.persist_capability_snapshot()
         self._startup_complete = True
-        if self._has_secondary:
-            self._queue_secondary(link)
+        self._queue_info(link)
 
     @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy | None:
-        if self._catalog.light and self._catalog.light.advanced:
+        if self._advanced_catalog:
             return CapabilitySnapshotPolicy(deferred_reload=True)
         return None
 
@@ -299,49 +336,104 @@ class LPComfortController(BedController):
         finally:
             self._info_reply = None
 
-    async def _read_primary_versions(self) -> None:
+    async def _read_primary_versions(self) -> tuple[_Version, _Version] | None:
+        """Read ESP, then STM 750 ms later, keeping each reply whole as the app does."""
         clock = asyncio.get_running_loop()
         next_request = clock.time() + profile.VERSION_INTERVAL
+        # Both replies look alike, so ESP keeps its full reply timeout: STM goes
+        # out late rather than claim a late ESP reply when ESP VER goes unanswered.
         first = await self._request_info(LP_ESP_VERSION, _is_version)
-        if first is None or (esp := lp_comfort_version(first)) is None:
-            return
-        self._firmware["primary_esp"] = first.decode()
+        esp = lp_comfort_version(first) if first is not None else None
+        if first is not None and esp is not None:
+            self.forward_controller_state_updates(_SOFTWARE_VERSION(first.decode()))
         await asyncio.sleep(max(0, next_request - clock.time()))
         second = await self._request_info(LP_STM_VERSION, _is_version)
         if second is None or (stm := lp_comfort_version(second)) is None:
-            return
-        self._firmware["primary_stm"] = second.decode()
-        self._versions_observed = True
-        self._advanced_lights = (
-            esp >= profile.ADVANCED_ESP_MIN and stm >= profile.ADVANCED_STM_MIN
-            and self._light_preview
-        )
+            return None
+        self.forward_controller_state_updates(_FIRMWARE_VERSION(second.decode()))
+        return (esp, stm) if esp is not None else None
 
-    def _queue_secondary(self, link: Link) -> None:
-        if self._secondary_requested:
+    def _queue_info(self, link: Link) -> None:
+        """Read Bed Info, and a split king's second bed, once per entry load."""
+        state = self._coordinator.controller_state
+        primary = not self._info_requested and not state.get(_BED_INFO_READ)
+        secondary = (
+            self._has_secondary and not self._secondary_requested and not state.get(_SECOND_BED_READ)
+        )
+        if not (primary or secondary):
             return
-        self._secondary_requested = True
+        self._info_requested = True
+        self._secondary_requested |= secondary
 
         async def inspect(controller: BedController) -> None:
-            if controller is self and self._is_current(link):
+            if controller is not self or not self._is_current(link):
+                return
+            # A refresh that opened this link may have read them already.
+            if primary and not state.get(_BED_INFO_READ):
+                # The advanced light check already read the versions on this link.
+                await self._read_bed_info(link, versions=not self._advanced_catalog)
+            if secondary and not state.get(_SECOND_BED_READ):
                 await self._read_secondary()
 
         async def run() -> None:
-            with contextlib.suppress(BedNotConnectedError, BleakError):
-                await self._coordinator.async_execute_controller_inspection(inspect)
+            try:
+                with contextlib.suppress(BedNotConnectedError, BleakError):
+                    await self._coordinator.async_execute_controller_inspection(inspect)
+            finally:
+                # A read a command cut short is asked for again on the next state report.
+                if primary and not state.get(_BED_INFO_READ):
+                    self._info_requested = False
+                if secondary and not state.get(_SECOND_BED_READ):
+                    self._secondary_requested = False
 
-        self._secondary_task = self._coordinator.entry.async_create_background_task(
-            self._coordinator.hass, run(), "LP Comfort split-king information",
+        # Started inside the connecting command; queue as its own inspection.
+        task = copy_context_without_command().run(
+            lambda: self._coordinator.entry.async_create_background_task(
+                self._coordinator.hass, run(), "LP Comfort bed information",
+            )
         )
+        self._info_tasks.add(task)
+        task.add_done_callback(self._info_tasks.discard)
+
+    async def _read_bed_info(self, link: Link, *, versions: bool = True) -> None:
+        """Read the serial, versions and error codes the app's Bed Info shows."""
+        reply = await self._request_info(LP_SERIAL, _is_primary_serial)
+        if reply is not None and _is_primary_serial(reply) and (serial := lp_comfort_serial(reply)):
+            self.forward_controller_state_updates(_SERIAL(serial))
+        if versions:
+            # Bed Info sends FLOOKUP 750 ms after STM VER.
+            await self._read_primary_versions()
+            if not await self._command_delay(link, profile.VERSION_INTERVAL):
+                return
+        lookup = await self._request_info(LP_ERROR_LOOKUP, lambda data: b"FLOOKUP ACK" in data.upper())
+        if lookup is not None and b"NACK" not in lookup.upper():
+            report = await self._request_info(LP_ERROR_GET, lambda data: b"ACK" not in data.upper())
+            if report is not None and b"NACK" not in report.upper():
+                codes = lp_comfort_error_codes(report)
+                self.forward_controller_state_updates(_ERROR_CODES(codes or _NO_ERRORS))
+        self.forward_controller_state_updates(_BED_INFO_READ(True))
+
+    async def refresh_bed_info(self) -> None:
+        link = self._current_link()
+        await self._read_bed_info(link)
+        if self._has_secondary:
+            await self._read_secondary()
 
     async def _read_secondary(self) -> None:
+        await self._query_secondary()
+        self.forward_controller_state_updates(_SECOND_BED_READ(True))
+
+    async def _query_secondary(self) -> None:
+        sync = await self._request_info(LP_SYNC_STATUS, lambda data: b"SYNC STATUS ACK" in data.upper())
+        # Without the sync acknowledgement the app asks nothing more.
+        if sync is None or b"NACK" in sync.upper():
+            return
         queries = (
-            (LP_SYNC_STATUS, lambda data: b"SYNC STATUS ACK" in data.upper(), None),
-            (LP_SECONDARY_ESP_VERSION, _is_version, "secondary_esp"),
-            (LP_SECONDARY_STM_VERSION, _is_version, "secondary_stm"),
-            (LP_SECONDARY_SERIAL, _is_serial, None),
+            (LP_SECONDARY_ESP_VERSION, _is_version, _SECOND_SOFTWARE_VERSION),
+            (LP_SECONDARY_STM_VERSION, _is_version, _SECOND_FIRMWARE_VERSION),
+            (LP_SECONDARY_SERIAL, _is_serial, _SECOND_SERIAL),
         )
-        for frame, accepts, field in queries:
+        for frame, accepts, key in queries:
             reply = await self._request_info(frame, accepts)
             if reply is None:
                 break
@@ -350,24 +442,33 @@ class LPComfortController(BedController):
                     LP_SYNC_DATA, lambda data: lp_comfort_legacy_secondary(data) is not None,
                 )
                 if legacy and (info := lp_comfort_legacy_secondary(legacy)) is not None:
-                    self._secondary_serial_reported = True
-                    self._firmware["secondary_esp"] = info[1]
-                    self._firmware.pop("secondary_stm", None)
+                    self.forward_controller_state_updates(
+                        _SECOND_SERIAL(info[0]),
+                        _SECOND_SOFTWARE_VERSION(info[1]),
+                        _SECOND_FIRMWARE_VERSION(None),
+                    )
                 break
-            if field is not None:
-                self._firmware[field] = reply.decode()
-            elif frame == LP_SECONDARY_SERIAL:
-                self._secondary_serial_reported = True
+            self.forward_controller_state_updates(key(reply.decode()))
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
+        # Bed Info lives in the coordinator's state, so it outlasts this link.
+        state = self._coordinator.controller_state
         return {
             "catalog": self._catalog_id,
             "has_secondary_bed": self._has_secondary,
-            "secondary_serial_reported": self._secondary_serial_reported,
-            "firmware": dict(self._firmware),
+            "serial_reported": state.get(_SERIAL) is not None,
+            "secondary_serial_reported": state.get(_SECOND_SERIAL) is not None,
+            "firmware": {
+                field: version for field, key in _FIRMWARE_STATE.items()
+                if (version := state.get(key)) is not None
+            },
             "default_light_rgb": self.default_light_rgb_color,
         }
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        return _INFO_SENSORS
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._current_link()
@@ -404,9 +505,8 @@ class LPComfortController(BedController):
         self._lock_report.set()
         if self._info_reply is not None:
             self._info_reply[1].cancel()
-        if self._secondary_task is not None:
-            self._secondary_task.cancel()
-            self._secondary_task = None
+        for task in self._info_tasks:
+            task.cancel()
 
     def _receive_ack(self, link: Link, _sender: BleakGATTCharacteristic, data: bytearray) -> None:
         if not self._is_current(link):
@@ -419,7 +519,7 @@ class LPComfortController(BedController):
                 response.set_result(reply)
                 # Secondary replies can contain a device serial.
                 return
-        if not _is_serial(reply) and lp_comfort_legacy_secondary(reply) is None:
+        if not _may_hold_serial(reply):
             self.forward_raw_notification(profile.ACK, reply)
         if (minutes := lp_comfort_light_timeout(reply)) in _TIMER_MINUTES:
             self.forward_controller_state_updates(LIGHT_TIMER_OPTION(f"{minutes} min"))
@@ -469,8 +569,8 @@ class LPComfortController(BedController):
             self._moving = False
         self.forward_controller_state_updates(*updates)
         self._lock_report.set()
-        if self._startup_complete and self._has_secondary:
-            self._queue_secondary(link)
+        if self._startup_complete:
+            self._queue_info(link)
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
@@ -668,6 +768,7 @@ class LPComfortController(BedController):
         light = self._catalog.light
         if light is not None and light.saves_default and _SAVE_LIGHT_DEFAULT is not None:
             buttons.append(_SAVE_LIGHT_DEFAULT)
+        buttons.append(_REFRESH_INFO)
         return tuple(buttons)
 
     def _ensure_unlocked(self) -> None:
@@ -1020,11 +1121,24 @@ async def _timed_move(axis: str, controller: BedController, up: bool, duration_m
 
 
 def _is_version(reply: bytes) -> bool:
-    return lp_comfort_version(reply) is not None
+    # A late all-digit serial would parse as a version.
+    return lp_comfort_version(reply) is not None and not _is_primary_serial(reply)
 
 
 def _is_serial(reply: bytes) -> bool:
     return bool(reply) and reply.isascii() and reply.isalnum()
+
+
+def _is_primary_serial(reply: bytes) -> bool:
+    return lp_comfort_serial(reply) is not None and not reply.startswith(b"RGD 0,")
+
+
+def _may_hold_serial(reply: bytes) -> bool:
+    """Keep any serial-shaped reply, even a late one, out of raw captures."""
+    return (
+        _is_serial(reply) or _is_primary_serial(reply)
+        or lp_comfort_legacy_secondary(reply) is not None
+    )
 
 
 def _light_bucket(alpha: int) -> int | None:
@@ -1072,6 +1186,35 @@ async def _save_light_default(controller: BedController) -> None:
 _SAVE_LIGHT_DEFAULT = catalog_button(
     "save_light_default", "Save light default", _save_light_default,
     kind=Kind.LIGHT, cancel_movement=False,
+)
+
+
+async def _refresh_bed_info(controller: BedController) -> None:
+    await require_controller(controller, LPComfortController).refresh_bed_info()
+
+
+# Bed Info reads itself once per entry load. The button reads it again, as the
+# app does each time Bed Info opens.
+_REFRESH_INFO = ControllerButtonSpec(
+    "refresh_bed_info", "Refresh bed information", _refresh_bed_info, icon="mdi:refresh",
+    inspection=True, cancel_movement=False, diagnostic=True,
+)
+_INFO_SENSORS = (
+    ControllerStateSensorSpec(
+        "lp_comfort_serial_number", "lp_comfort_serial_number", _SERIAL, "mdi:identifier",
+        attribute_keys=(_SECOND_SERIAL,),
+    ),
+    ControllerStateSensorSpec(
+        "lp_comfort_software_version", "lp_comfort_software_version", _SOFTWARE_VERSION,
+        "mdi:information-outline", attribute_keys=(_SECOND_SOFTWARE_VERSION,),
+    ),
+    ControllerStateSensorSpec(
+        "lp_comfort_firmware_version", "lp_comfort_firmware_version", _FIRMWARE_VERSION,
+        "mdi:chip", attribute_keys=(_SECOND_FIRMWARE_VERSION,),
+    ),
+    ControllerStateSensorSpec(
+        "lp_comfort_error_codes", "lp_comfort_error_codes", _ERROR_CODES, "mdi:alert-circle-outline",
+    ),
 )
 
 

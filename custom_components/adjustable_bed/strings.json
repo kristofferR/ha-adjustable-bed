@@ -8048,6 +8048,33 @@
       "paramount_serial": {
         "name": "Serial number"
       },
+      "lp_comfort_serial_number": {
+        "name": "Serial number",
+        "state_attributes": {
+          "lp_comfort_second_bed_serial_number": {
+            "name": "Second bed serial number"
+          }
+        }
+      },
+      "lp_comfort_software_version": {
+        "name": "Software version",
+        "state_attributes": {
+          "lp_comfort_second_bed_software_version": {
+            "name": "Second bed software version"
+          }
+        }
+      },
+      "lp_comfort_firmware_version": {
+        "name": "Firmware version",
+        "state_attributes": {
+          "lp_comfort_second_bed_firmware_version": {
+            "name": "Second bed firmware version"
+          }
+        }
+      },
+      "lp_comfort_error_codes": {
+        "name": "Reported errors"
+      },
       "smart_comfort_model": {
         "name": "Model"
       },
