@@ -5233,7 +5233,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
-    if scenario.bed_type == "solace" and scenario.protocol_variant == "sleep_sophie":
+    if scenario.bed_type == "solace" and scenario.protocol_variant in {"sleep_sophie", "homekobo"}:
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
     if scenario.bed_type == "mpe_v2" or scenario.bed_type == "ai_bed" and scenario.layout_id == "mpe_v2":
         from bleak.backends.device import BLEDevice
