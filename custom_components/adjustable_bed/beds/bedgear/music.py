@@ -1,8 +1,9 @@
-"""Mutable, session-local sound mixer intent for the family's music page.
+"""Mutable sound mixer intent for the family's music page.
 
 L2 Motion, Bedgear, VivaSleep and MoodBase ship the same page: four 0-22
-sliders and four sound modes. Frames are unwrapped here; the controller applies
-its writer.
+sliders and four sound modes. The apps keep the Custom mode's treble, bass and
+vibration in phone storage; the rest of the mixer starts again with each
+session. Frames are unwrapped here; the controller applies its writer.
 """
 
 from dataclasses import dataclass, field
@@ -50,6 +51,20 @@ class Music:
             music_command(k, v)
             for k, v in zip("MTBV", (self.volume, *self.maps[mode]), strict=True)
         )
+
+    @property
+    def custom(self) -> list[int]:
+        """The Custom mode's treble, bass and vibration, which the apps store."""
+        return list(self.maps["custom"])
+
+    @custom.setter
+    def custom(self, levels: list[int]) -> None:
+        if len(levels) != 3 or not all(
+            isinstance(level, int) and not isinstance(level, bool) and 0 <= level <= 22
+            for level in levels
+        ):
+            raise ValueError("Custom sound levels are three whole numbers from 0 to 22")
+        self.maps["custom"] = list(levels)
 
     def commit_scalar(self, index: int, value: float) -> None:
         if index == 0:
