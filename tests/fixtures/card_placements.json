@@ -8780,6 +8780,9 @@
  "switch:dreamotion_smart_white_noise": {
   "card_section": "audio"
  },
+ "switch:dreamsense_music_bluetooth": {
+  "card_section": "audio"
+ },
  "switch:dreamsense_split": {
   "card_section": "utility"
  },

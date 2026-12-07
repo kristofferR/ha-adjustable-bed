@@ -115,7 +115,10 @@ def render() -> str:
         "Lighting settings and light off require a current light reply and the product’s lighting flag. "
         "Vibration mode and the music page’s speaker controls require the product’s music flag and a "
         "music-capability reply on the current connection. Once the bed has answered, they stay available "
-        "between connections and a press waits up to one second for the new reply. Switching the audio "
+        "between connections and a press waits up to one second for the new reply. The page's Bluetooth "
+        "audio key is the **Bluetooth music** switch: it shows the state the bed reports, kept between "
+        "connections, is unavailable until the bed has reported it, and sends the key, which toggles, "
+        "only when the request differs. A bed report after the key is sent wins. Switching the audio "
         "source is ignored for 2 s after a switch; when Bluetooth audio is off it turns it on first, "
         "then sends the switch 0.9 s after the press. "
         "Green, Orange and Blue offer split/standard control independently of GATT framing.",

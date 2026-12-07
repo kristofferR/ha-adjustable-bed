@@ -360,8 +360,11 @@ async def test_hc800_audio_tab_is_the_music_page(hass, model):
     if model == "SN500":
         assert not set(MUSIC_PAGE) & specs.keys()
         return
-    # The source switch is the Zen mode switch, not a button.
-    assert set(MUSIC_PAGE) - specs.keys() == {"music_source"} and "dreamsense_vibration" in specs
+    # The source and Bluetooth keys are the Zen mode and Bluetooth music switches.
+    assert set(MUSIC_PAGE) - specs.keys() == {"music_source", "music_bluetooth"}
+    assert "dreamsense_vibration" in specs
+    switches = {spec.key for spec in ctrl.controller_switch_specs}
+    assert {"awmotion_zen_mode", "dreamsense_music_bluetooth"} <= switches
     c.client.write_gatt_char.reset_mock()
     await specs["music_next"].press_fn(ctrl)
     assert written(c) == [ctrl.profile.frame(0xD3, single=session.single).hex()]
