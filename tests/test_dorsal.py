@@ -764,35 +764,61 @@ async def test_create_alarm_rejects_enabled_input_before_dispatch(hass, monkeypa
 
 
 
+MUSIC_KEYS = {
+    0xD2: "Previous track",
+    0xD3: "Next track",
+    0xD4: "Music volume up",
+    0xD5: "Music volume down",
+    0xD7: "Play or pause music",
+    0xD8: "Bluetooth music on/off",
+    0xC4: "Change music mode",
+    0xB7: "Change volume",
+    0xB8: "Change song",
+    0xB9: "Music off",
+}
+
+
+# Every saved project with music keys, from the frozen report's effective layouts.
 @pytest.mark.parametrize(
-    ("project", "frames"),
+    ("project", "opcodes"),
     [
-        # Each key's framed opcode, then the app's unconditional release STOP.
-        ("F4RM", {
-            "Previous track": "6e 01 00 d2 41",
-            "Next track": "6e 01 00 d3 42",
-            "Music volume up": "6e 01 00 d4 43",
-            "Music volume down": "6e 01 00 d5 44",
-            "Play or pause music": "6e 01 00 d7 46",
-            "Bluetooth music on/off": "6e 01 00 d8 47",
-        }),
-        ("CWRM", {
-            "Change volume": "6e 01 00 b7 26",
-            "Change song": "6e 01 00 b8 27",
-            "Music off": "6e 01 00 b9 28",
-        }),
-        ("FNRM", {"Change music mode": "6e 01 00 c4 33"}),
+        ("A5RN", "d4 d5 d8"),
+        ("CWRM", "b7 b8 b9"),
+        ("ETRN", "d4 d5 d8"),
+        ("F4RM", "d2 d3 d4 d5 d8 d7"),
+        ("FGRM", "d8 d4 d5 d7 d2 d3"),
+        ("FMRM", "d8 d4 d5 d7 d2 d3"),
+        ("FNRM", "d8 d4 d5 d7 d2 d3 c4"),
+        ("G7RM", "d8"),
+        ("GARM", "d4 d5 d8"),
+        ("GDRM", "d8 d4 d5 d7 d2 d3"),
+        ("GKRM", "d4 d5 d8"),
+        ("HWRM", "d8 d4 d5"),
+        ("HXRM", "d4 d7 d5 d8"),
+        ("HYRM", "d4 d8 d5"),
+        ("K5RM", "d2 d7 d3 d4 d8 d5"),
+        ("KBRM", "d8 d4 d5 d7 d2 d3"),
+        ("KCRM", "d8 d4 d5 d7 d2 d3"),
+        ("KGRM", "d4 d7 d5 d8"),
+        ("QKRN", "d8 d4 d7 d5"),
+        ("RNRN", "c4 d8 d4 d5 d7 d2 d3"),
     ],
 )
-async def test_music_keys_drive_the_bases_speaker(project, frames):
+async def test_music_keys_drive_the_bases_speaker(project, opcodes):
     transport = richmat.TRANSPORTS["w1"]
     client = _client(_gatt(transport.service_uuid, transport.write_uuid, transport.notify_uuid))
     controller = DorsalController(Coordinator(client), "restored", project)
     await controller.start_notify()
     buttons = {spec.name: spec for spec in controller.controller_button_specs}
-    for name, frame in frames.items():
-        button = buttons[name]
+    codes = [int(code, 16) for code in opcodes.split()]
+    assert {name for name in buttons if name in MUSIC_KEYS.values()} == {
+        MUSIC_KEYS[code] for code in codes
+    }
+    for code in codes:
+        button = buttons[MUSIC_KEYS[code]]
         assert button.card.section == "utility" and button.hold is None
         client.write_gatt_char.reset_mock()
         await button.press_fn(controller)
+        # The framed opcode, then the app's unconditional release STOP.
+        frame = bytes((0x6E, 0x01, 0x00, code, (0x6F + code) & 0xFF)).hex(" ")
         assert _wire(client) == [frame, "6e 01 00 6e dd"]
