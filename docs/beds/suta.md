@@ -1,6 +1,6 @@
 # SUTA
 
-**Status:** Partly tested (the bed frame controls from 4.x are tested; the newer app profiles need testing)
+**Status:** Partly tested (the original bed frame controls are tested; the app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed).
 

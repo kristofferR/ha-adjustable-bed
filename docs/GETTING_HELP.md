@@ -41,7 +41,7 @@ example CB3633 and RF52) cannot identify an app profile by themselves. Include:
 
 - The exact official app name, store link or Android package ID, and app version.
   If no app is known or used, say that explicitly, with the bed brand/model.
-- The selected integration bed type and variant, integration/HA versions, and
+- The app or remote you chose in setup, the integration and HA versions, and
   one current support bundle for each affected physical receiver.
 - A debug log from one connection attempt and one short head-up/light test,
   with the test time and which commands worked. Close phone apps first.
@@ -117,11 +117,8 @@ The support bundle includes everything we need in one file:
 
 A saved bundle or a successful action means the report was generated, even when
 the Bluetooth connection failed. The warnings distinguish missing services and
-failed notification subscriptions from a capture with no remote activity.
-Standalone capture waits for live GATT services. Individual reads and
-notification operations have a five-second timeout, and enumeration plus Device
-Information reads share a 30-second read budget. An unanswered read is recorded
-in the report so notification capture can still proceed.
+failed notification subscriptions from a capture with no remote activity. A
+read the bed does not answer is recorded in the report, and the capture goes on.
 
 For a **two-address combined bed**, select the affected Left or Right child
 device; the parent alone is ambiguous for a support capture. Generate one bundle
@@ -131,7 +128,7 @@ physical controller. The support action has no `side` field.
 The support bundle includes:
 - System info (HA version, Python version, platform)
 - Integration configuration and detected bed type
-- The profile id the entry and each paired side run, and the record of the schema 5 migration from 4.x
+- The app profile the entry and each paired side run
 - Connection status, BLE adapter/proxy health, and connection attempt details
 - ESPHome proxy firmware, API version, pairing capability, availability, and free BLE connection slots when Home Assistant exposes them
 - Live Bluetooth logs from ESPHome proxies that can see the bed, when their API and firmware logging settings allow capture, without lines about other nearby devices
@@ -225,7 +222,7 @@ You don't need to configure anything first: the support bundle action works dire
 6. Open the file, remove anything you do not want to share (see
    [what the files share](#what-the-files-share)), then attach it to your issue
 
-**Alternative: add the bed as a diagnostic device:** if you'd rather have a persistent entry (for example, to re-run captures easily), open the same wizard, choose **"Pick any Bluetooth device"**, select your bed, and choose **"Unsupported bed (diagnostics only)"** as its app or remote. You can then run `generate_support_bundle` with that device selected in the **Bed** field. "Unsupported bed (diagnostics only)" appears in the app question, which a discovered bed reaches through **"Another app or remote"**. The brand list, reached through **"My app isn't listed, or I don't know"**, does not offer it; its **"Not sure"** answer opens the diagnostics browser instead.
+**Alternative: add the bed as a diagnostic device:** if you'd rather have a persistent entry (for example, to re-run captures easily), open the same wizard, choose **"Pick any Bluetooth device"**, select your bed, and choose **"Unsupported bed (diagnostics only)"** as its app or remote. You can then run `generate_support_bundle` with that device selected in the **Bed** field. "Unsupported bed (diagnostics only)" appears in the app question, which a discovered bed reaches through **"Another app or remote"**. The brand list, reached through **"My app isn't listed, or I don't know"**, does not offer it; its **"Not sure, or not listed"** answer offers to treat the device as unsupported, or opens the diagnostics browser when nothing was detected.
 
 Then fill in the rest of the template with your bed manufacturer/model, remote model number, and any other details.
 
@@ -261,29 +258,10 @@ Let us know if you can:
 
 ## Capturing BLE Data for Troubleshooting
 
-For most troubleshooting, the **built-in diagnostics** provide everything needed:
-
-### Using generate_support_bundle Action
-
-The `generate_support_bundle` action captures GATT structure, device info, scanner state, and notifications from your bed:
-
-1. Go to **Developer Tools** → **Actions**
-2. Search for `adjustable_bed.generate_support_bundle`
-3. Try the failing Home Assistant control once if you are troubleshooting commands.
-4. Select that same bed device, or leave the device empty and enter `target_address` for an unconfigured device (provide exactly one of the two).
-5. Click **Perform action**.
-6. Optionally operate your physical remote during capture to record notifications.
-7. A notification will appear with a **download link**; the JSON report is also saved in your Home Assistant config folder as `adjustable_bed_support_bundle_*.json`.
-
-This captures:
-- All GATT services and characteristics
-- Device name and advertising data
-- Notifications sent BY the device (e.g., position updates)
-- Commands recently sent by this integration
-- Adapter and ESPHome Bluetooth proxy health
-- Pairing/authentication evidence and a completeness summary
-
-**Limitation:** The command trace contains commands sent by this integration, not commands sent by the official mobile app. For capturing outgoing commands from an app, see [Capturing App Traffic](#capturing-app-traffic-for-new-bed-support).
+For most troubleshooting, a [support bundle](#generating-a-support-bundle) has
+everything needed. It records what the bed sends and the commands this
+integration sent, not the commands the official mobile app sends. To capture an
+app's commands, see [Capturing App Traffic](#capturing-app-traffic-for-new-bed-support).
 
 ---
 

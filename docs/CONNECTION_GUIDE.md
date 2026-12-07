@@ -10,7 +10,7 @@ Most adjustable beds use Bluetooth Low Energy (BLE) to communicate with their re
 **Key Points:**
 - **BLE Range**: Typically 10-30 meters, but walls and interference reduce this
 - **Single Connection**: Most beds only accept ONE Bluetooth connection at a time - disconnect manufacturer apps first
-- **Remote handoff**: With **Bluetooth connection** set to "Release right after each command", rapid commands share a connection until one second after the last operation finishes. "Stay connected for a while" keeps it for its seconds (default 40). Controllers requiring persistent connections keep their existing lifecycle.
+- **Sharing with the remote**: With **Bluetooth connection** set to "Release right after each command", rapid commands share a connection until one second after the last operation finishes, then the remote or app can connect. "Stay connected for a while" keeps it for its seconds (default 40). Beds that must stay connected always keep the link.
 
 ### Multiple adapters and proxies
 
@@ -59,6 +59,8 @@ Some beds require OS-level Bluetooth pairing before the integration can communic
 | Nectar (DewertOkin protocol) | ❌ No |
 | DewertOkin | ❌ No |
 | Linak | ❌ No pairing step: the bed pairs by itself, but only during the first 3 minutes after power-on ([details](beds/linak.md#bonding-and-authentication)) |
+| Linak with the iloom bed control app | ✅ Yes |
+| AR Connect bed (not the headboard) | ✅ Yes |
 | Most other beds | ❌ No |
 
 *Note: the two Sleep Number entries are separate bed types, not variants of the same one: Sleep Number Fuzion always requires pairing, and Sleep Number BAM/MCR never does. Leggett & Platt requires pairing on its Okin and Gen2 routes, not on MlRM.*

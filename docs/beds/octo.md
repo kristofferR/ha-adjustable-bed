@@ -795,7 +795,7 @@ dual-proxy operation remain hardware-validation items.
   smooth, jerk-free movement on a DA1458x receiver during the hardware testing
   reported in [issue #510](https://github.com/kristofferR/ha-adjustable-bed/issues/510#issuecomment-5453581631).
   Standard OCTO keeps its separate 350 ms default. An older Star2 entry keeps
-  any repeat interval it saved, which Configure no longer shows. Set
+  any repeat interval it saved, which Configure does not show. Set
   **Movement per tap** to `3`. If the bed still moves jerkily, removing the
   entry and adding the bed again restores the 50 ms interval, but the new
   entry gets new entities.
@@ -808,9 +808,8 @@ Based on OCTO Smart Control 1.03.02 (`de.octoactuators.octosmartcontrolapp`).
 
 #### Official app recheck (1.03.01)
 
-The June 16, 2026 `OCTO Smart Control` 1.03.01 XAPK (version code 10301) was
-freshly decompiled and traced from its React UI through the Cordova BLE plugin.
-The relevant connection, movement, memory, STOP, and PIN paths match 1.03.00.
+OCTO Smart Control 1.03.01 (version code 10301) has the same connection,
+movement, memory, STOP and PIN paths as 1.03.00.
 
 The `1.1.57` label is not a separate app or a SemVer successor: it uses the same
 package ID and signing certificate, and its Android version code is 10157 versus
@@ -833,8 +832,7 @@ The current app confirms these lifecycle details:
   release/cancellation, followed by the same global STOP.
 - A pushed `SYSTEM_BLE_PIN_LOCK` notification immediately retransmits the saved
   four-digit PIN. `SYSTEM_BLE_PIN_STATE` reports whether the link is unlocked.
-  (The accepted 1.03.02 analysis places the PIN retry one second after the lock
-  challenge.)
+  (1.03.02 retries the PIN one second after the lock challenge.)
 
 ## App profiles
 

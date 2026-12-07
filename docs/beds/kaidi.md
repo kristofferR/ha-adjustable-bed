@@ -842,8 +842,8 @@ Based on ISleep 1.6.3 (45). HA never resets an existing room.
    keeps its own product and room.
 
 The product decides which motors, massage and extra controls appear; the motor
-count does not add controls. An entry set up before v5 keeps its controls until
-you change it with **Reconfigure**.
+count does not add controls. An older entry keeps its controls until you change
+it with **Reconfigure**.
 
 Choose **Rize Beds app**. Setup asks the product, signed room ID
 and advertised actuator descriptor. Manufacturer records suggest those values;

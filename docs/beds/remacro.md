@@ -32,7 +32,7 @@ screen, and therefore which codes, apply.
 
 - Nothing in the advertisement identifies the app, so setup asks which app you
   use (see [Home Assistant setup](#home-assistant-setup)). `auto` is the
-  Slumberland app, as in v4.0.2.
+  Slumberland app.
 - The apps differ in their frame counters, in one OneActivity timing, in
   massage wave cycling, in the models they list and in whether the LED light
   setting is shown.
@@ -147,8 +147,8 @@ unlisted bed to an app that lists it.
 
 ### Unrecognized models (fallback)
 
-A bed whose model the selected app does not recognize still loads, as every
-Remacro bed did up to v4.0.2, with the **fallback** controls described below:
+A bed whose model the selected app does not recognize still loads, with the
+**fallback** controls described below:
 
 - No model seen yet: the bed loads on the fallback controls without a Repairs
   issue, and reloads with its model's controls once it advertises a listed
@@ -172,12 +172,11 @@ Remacro bed did up to v4.0.2, with the **fallback** controls described below:
   Removing an entry clears its Repairs issues unless another entry still owns
   that bed.
 
-The fallback keeps only the v4.0.2 controls whose codes every listed screen
-agrees on: Head, Feet and Lumbar (each released with its own STOP), Flat
-(`0x0111`), TV (`0x0302`), Zero-G (`0x0303`), the light and Stop
-(`0x0001`). Some may do nothing on a bed without that motor or light. v4.0.2's
-tilt cover, color light and massage buttons sent codes no app uses, and its
-Flat, TV and Zero-G sent the wrong presets, so those are not kept.
+The fallback offers only the controls whose codes every listed screen agrees
+on: Head, Feet and Lumbar (each released with its own STOP), Flat (`0x0111`),
+TV (`0x0302`), Zero-G (`0x0303`), the light and Stop (`0x0001`). Some may do
+nothing on a bed without that motor or light. It has no tilt, color light or
+massage controls, because no app agrees on their codes.
 
 ## Commands
 

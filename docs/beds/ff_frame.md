@@ -102,10 +102,10 @@ The **Woosa Sleep app** row in the bed-type list answers the question itself and
 shows the same note. For an existing bed, open the entry's three-dot menu and
 **Reconfigure** (see
 [Changing the app or layout](../CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed));
-**Keep the detected or saved controls** leaves the entry as it is. A Solace entry from before v5 on the name
-routes is asked once, through a repair, whether it uses Woosa Sleep. A Solace
-route change has nothing to check:
-the controller never refuses a link, and Configure never checked one either. A
+**Keep the detected or saved controls** leaves the entry as it is. An older
+Solace entry on the name routes is asked once, through a repair, whether it uses
+Woosa Sleep. A Solace route change has nothing to check, because the controller
+never refuses a link. A
 review lists the added and removed controls before **Apply this change** saves
 it. **Configure** keeps routine settings; the app changes only through
 **Reconfigure**.
@@ -607,7 +607,7 @@ short press.
 
 **App:** [Woosa Sleep](https://play.google.com/store/apps/details?id=com.sn.woosa) 1.1.9 (13), `com.sn.woosa`
 
-**Status:** Tested ([the reporter confirmed working controls](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-5982450770) with v4.0.1 after selecting Woosa, and [everything but the unused alarm](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-6610197925) later)
+**Status:** Tested ([working controls](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-5982450770), [all but the unused alarm](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-6610197925))
 
 Behaves as the [Solace name routes](#solace-name-routes), except as below.
 

@@ -211,8 +211,8 @@ with `Insufficient authorization` ([#714](https://github.com/kristofferR/ha-adju
 
 - The read is bounded to two seconds.
 - When it fails, a mask read on an earlier connection stays authoritative.
-- Without one, the integration falls back to the configured motor count, as 3.x
-  did: Back and Legs, plus Head for three motors and Feet for four, limited to
+- Without one, the integration falls back to the configured motor count:
+  Back and Legs, plus Head for three motors and Feet for four, limited to
   reference outputs present in the GATT table.
 - Both TD3 and Advanced have four memories, so those stay available.
 - The snapshot is marked `actuator_mask_inferred`, and a later successful read

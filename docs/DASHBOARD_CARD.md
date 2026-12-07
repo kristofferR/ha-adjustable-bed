@@ -27,8 +27,8 @@ works for every supported bed.
 
 ## Movement and paired beds
 
-Hold an Up/Down control to move; release it to send STOP. On beds whose app is
-proven to stream a held key until release, the card holds the motor in one
+Hold an Up/Down control to move; release it to send STOP. On beds whose app
+keeps sending a held key until release, the card holds the motor in one
 continuous [renewable hold](SERVICES.md#renewable-holds), and the
 integration stops it when its short lease runs out if the browser goes away.
 A control the bed holds as its remote does is renewed the same way: if the
@@ -55,7 +55,7 @@ arrow or Stop stops it, and never starts another motor. Movement also stops:
   stops within one 750 ms lease; any other bed stops after its current finite
   movement.
 
-A control the bed holds as its remote does, without a proven continuous hold,
+A control the bed holds as its remote does, without a continuous hold,
 stays press-and-hold: it can run a gesture, such as a long press, that a tap
 would change. Presets and memory are unchanged.
 
@@ -141,11 +141,11 @@ dialog_config:                # optional, full-card options for the dialog only
 Omit `compact_actions` for Flat plus the first available memory recall (or another
 preset when no memory recall exists). On a paired bed, an action picked on one side
 uses the matching action on the other sides, and actions the selected side lacks are
-left out; entity names and icons are preserved. Cards saved by older versions list
-the integration's internal keys instead of entity IDs; these keep working, and the
-editor saves entity IDs the next time you change the quick actions. The exception
-is an app preset on a Richmat bed saved by a 4.x card: its key named all of the
-bed's app presets at once, so pick that quick action again. Compact controls are off by default
+left out; entity names and icons are preserved. Older cards that list internal
+keys instead of entity IDs keep working, and the editor saves entity IDs the next
+time you change the quick actions. An app preset quick action on a Richmat bed
+from a 4.x card names all of the bed's app presets at once, so pick it again.
+Compact controls are off by default
 except for these quick actions. The other `show_*` sections and `section_order`
 apply to the full layout. Memory saving and position synchronization stay there.
 
@@ -230,8 +230,8 @@ dialog_config:
 Everything is configurable from the card's **visual editor** (no YAML needed):
 
 - **Show or hide sections:** toggle Bed angle graphic, Position controls,
-  Firmness, Presets, Saved positions, Memory, Lighting, Massage, Utility, Climate
-  and Connection controls on or off. Only the sections your bed has are listed.
+  Firmness, Presets, Saved positions, Memory, Lighting, Massage, Audio, Utility,
+  Climate and Connection controls on or off. Only the sections your bed has are listed.
 - **Reorder sections:** use the up and down arrows next to each section to
   change the order they appear on the card.
 - **Choose which memory positions to show:** pick exactly the memory slots you
@@ -287,6 +287,7 @@ show_saved_positions: true
 show_memory: true
 show_lighting: true
 show_massage: true
+show_audio: true
 show_utility: true
 show_climate: true
 show_connection: true

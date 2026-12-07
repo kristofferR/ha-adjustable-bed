@@ -1260,6 +1260,6 @@ configuration switch controls local sleep storage.
 
 #### Evidence
 
-Based on the audited Smart Life Base 1.0.0 Android app.
+Based on Smart Life Base 1.0.0.
 `tests/test_smart_life_base_vectors.py` reproduces its command and status
 fixtures, including the corrected sleep-storage frames.

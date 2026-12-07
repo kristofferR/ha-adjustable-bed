@@ -44,8 +44,7 @@
 
 - The generic controller's protocol comes from the VIBRADORM Remote and
   VIBRADORM Remote for Beds apps.
-- Since [v4.1.0](https://github.com/kristofferR/ha-adjustable-bed/releases/tag/v4.1.0)
-  each app has its own profile, picked in setup. Follow the section for the app
+- Each app has its own profile, picked in setup. Follow the section for the app
   and remote you use.
 - VMAT, Froli Control, Caresse / Werkmeister and V-MAT Basic each have their own controls,
   remotes and setup; one never borrows another's behavior.
@@ -1267,9 +1266,7 @@ tested on hardware.
 
 The original [parity request](https://github.com/kristofferR/ha-adjustable-bed/issues/403)
 assumed that Caresse, Werkmeister, VMAT and V-MAT Basic share one
-interchangeable contract. Each app has its own profile instead. The VMAT
-profile shipped in
-[v4.1.0](https://github.com/kristofferR/ha-adjustable-bed/releases/tag/v4.1.0).
+interchangeable contract. Each app has its own profile instead.
 
 | Original request | Outcome |
 | --- | --- |

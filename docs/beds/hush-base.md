@@ -22,6 +22,7 @@
 |---------|-----------|
 | Motor Control | ✅ Back, legs, pillow, lumbar, both together and a third motor, as the product has them |
 | Position Feedback | ❌ The bed's position messages are not shown as bed positions |
+| Estimated positions | ✅ Back, legs and head tilt, as the product has them; not on products with an alarm (see [Estimated positions](../ESTIMATED_POSITIONS.md)) |
 | Memory Presets | ✅ Recall and save, as the product has them |
 | Massage | ✅ The product's zones, modes and timers |
 | Lights | ✅ RGB strip on products with one; otherwise color and timer |

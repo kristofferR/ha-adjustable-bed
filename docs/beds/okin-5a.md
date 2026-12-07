@@ -513,8 +513,8 @@ See [Responses](#responses).
 
 #### Evidence
 
-The profile sends the frames the pre-v5 controller sent, from the `com.okin.sealy` v1.1.1 analysis in
-[#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310).
+Based on Sealy Posturematic 1.1.1
+([#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310)).
 
 ### Sealy Posturematic app
 

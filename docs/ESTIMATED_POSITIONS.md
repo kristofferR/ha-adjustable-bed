@@ -28,7 +28,9 @@ example when the bed is flat at night.
 |-----|------------------|
 | [OCTO Smart Control](beds/octo.md) (Standard variant) | TV lift, back, legs, head and feet; the combined steps update every motor they move |
 | [OCTO Smart Control](beds/octo.md#star2-variant-octo-remote-star2) (Star2 variant, such as DA1458X) | Back and legs; **Back + legs** updates both, and a recall moves them one at a time |
+| [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) (Cosyworld Smart Control) | As Standard; on a four-motor receiver, Head, Back, Thighs and Lower legs, and the combined steps update every motor they move |
 | [Richmat](beds/richmat.md) remote-code profiles | Head and feet; the combined head and feet step updates both |
+| [Casper Base](beds/casper-base.md) and [Hush Base](beds/hush-base.md) | Back, legs and head tilt, as the product has them; the combined step updates both back and legs. Not on products with a hardware alarm, because the alarm can move the bed on its own |
 
 A motor qualifies only when its protocol has reliable directional movement and
 a defined end: its own STOP, or, where the motors run only while the movement
@@ -41,12 +43,9 @@ at different moments each get their own time. Beds with position feedback do
 not need it.
 
 A paired bed with two Bluetooth addresses is supported, and each side is
-calibrated on its own. No single-address paired bed (one controller with Left
-and Right sides behind one address) supports estimates yet. Only the OCTO
-Standard, OCTO Star2 and Richmat remote-code controllers declare estimated
-motors, and none of them forms a single-address pair. A single-address family
-becomes eligible only after accepted protocol audit evidence proves its STOP
-and release behavior.
+calibrated on its own. A single-address paired bed (one controller with Left
+and Right sides behind one address) does not support estimates, because each
+side's STOP and release behavior has not been confirmed.
 
 ## Setting Up
 
@@ -63,9 +62,9 @@ side, and each side is calibrated on its own.
 1. **Choose motors.** Tick the motors to estimate and confirm that you
    understand positions are estimated. Motors whose protocol has no proven stop
    are listed as not offered.
-2. **Bring the motor to flat.** Lower it with the card or the remote, or choose
-   **Lower it for me** and select **It is flat now** once it stops. Only you can
-   confirm flat.
+2. **Bring the motor to flat.** Lower it with the card or the remote and select
+   **It is fully lowered, raise it now**, or choose **Lower it for me** and
+   select **It is fully lowered now** once it stops. Only you can confirm flat.
 3. **Raise.** The motor moves up from flat. Select **Reached the top** the moment
    it stops moving.
 4. **Lower.** The motor moves down. Select **Reached the bottom** the moment it
@@ -86,18 +85,12 @@ To recalibrate, open **Estimated positions** again and keep **Measure travel
 times now** ticked. Saved positions keep their percentages. To turn the feature
 off, clear every motor.
 
-## Physical Validation
+## Testing Status
 
-Hardware status: unverified. Proven offline: tests cover the timing arithmetic
-in both directions, STOP and cancellation, failed writes and lost links,
-invalidation by presets and **I used the remote**, restoring after a restart or reload,
-saved positions, recall, lowering to flat, independent paired sides and every
-calibration step, including real OCTO Standard and Star2 entries. Needs
-real-bed reports on OCTO Standard, OCTO Star2 and Richmat beds: how close a
-recall lands to the saved position, how fast the estimate drifts over many
-short moves, and whether
-calibrating by tapping is accurate enough. Report the target, what the bed
-actually did and your calibrated times in
+Estimated positions are not yet tested on real beds. Reports are welcome on how
+close a recall lands to the saved position, how fast the estimate drifts over
+many short moves, and whether calibrating by tapping is accurate enough. Report
+the target, what the bed actually did and your calibrated times in
 [a new issue](https://github.com/kristofferR/ha-adjustable-bed/issues/new/choose).
 
 ## States
@@ -133,8 +126,8 @@ Flat is the only reference. To recover:
   tracking again. It is never trusted on its own.
 - **When the bed is flat**, press **Set back reference** (one button per
   motor), or use `estimate_set_reference`. The estimate starts again at 0%.
-- **When you are not sure**, use **Lower to flat, then I confirm**
-  (`lower_to_flat`). The motors lower for their full travel time plus a margin.
+- **When you are not sure**, use **Lower fully, then I confirm** on the card
+  (the `lower_to_flat` action). The motors lower for their full travel time plus a margin.
   Check that the bed is flat, then set the reference. The bed only lowers when
   you ask, and it never confirms flat by itself.
 
@@ -147,7 +140,7 @@ The Adjustable Bed card shows estimates in its **Position** rows as "≈ 42%", w
 an **Estimated** chip on the section heading. When you have set a maximum angle
 for the back or legs in the options, the bed graphic draws the estimate dashed
 and translucent, so it never looks like measured feedback. With the card's
-[percentage graphic](CONFIGURATION.md#dashboard-card-graphics-and-dialog) on,
+[percentage graphic](DASHBOARD_CARD.md#graphics-and-dialog) on,
 it draws every estimate as a percentage pose: "≈ 42%" while tracking, grey with
 "Was ≈ 42%" when unconfirmed, and faint, flat and "?" when unknown. A compact
 card's readouts label estimates the same way, with or without the graphic.
@@ -160,8 +153,8 @@ An alert at the top of the card explains when an estimate cannot be trusted:
   hasn't moved** and **Set reference…**.
 - **Position unknown**, with the reason and **Set reference…**.
 
-**Set reference…** opens a dialog: the bed is flat now, lower to flat and then
-confirm, or one motor only. The bed only moves when you choose to lower it, and
+**Set reference…** opens a dialog: **Fully lowered now**, **Lower fully, then I
+confirm**, or one motor only. The bed only moves when you choose to lower it, and
 you confirm flat afterwards.
 
 The **Saved positions** section lists your saved positions. Tap one to recall

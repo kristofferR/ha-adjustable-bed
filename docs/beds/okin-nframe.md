@@ -2104,9 +2104,9 @@ Alarm execution and retention have yet to be verified on hardware.
 
 #### Evidence
 
-Based on the signed Minamoto Bed 1.1.4 Android app. The
-[alarm vectors](../../tests/fixtures/minamoto/alarm-vectors.json) pin the
-artifact and the audit used to verify the slot frames and reply layout.
+Based on Minamoto Bed 1.1.4. The
+[alarm vectors](../../tests/fixtures/minamoto/alarm-vectors.json) pin its slot
+frames and reply layout.
 
 ### SIMMONS
 

@@ -68,7 +68,7 @@ For an existing bed, open the entry's three-dot menu and **Reconfigure** (see
 **Keep the detected or saved controls** leaves the entry as it is. An entry on the legacy app or on the L&P
 app's QRRM remote gets the same question. A change to the Okin or Gen2 route pairs the
 bed before the review, as setup does; the MlRM, LP Control Richmat, Richmat and
-legacy routes switch unchecked, as Configure did. A bed on the automatic setup of 4.x becomes the
+legacy routes switch unchecked. A bed on the older automatic setup becomes the
 route you choose. A
 review lists the added and removed controls before **Apply this change** saves
 it. **Configure** keeps routine settings; the app, layout and route change only
