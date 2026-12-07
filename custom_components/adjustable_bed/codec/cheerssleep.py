@@ -132,6 +132,14 @@ class SharedState:
     music: bool
     mode: int
     level: int
+    # I/HI music page: speaker volume and bass. AS music page: byte 9 is playing.
+    volume: int
+    bass: int
+    playing: bool
+
+
+def _percent(value: int) -> int:
+    return min(100, max(0, signed(value)))
 
 
 def shared_state(data: bytes, *, as_layout: bool = False, selected: int = 0) -> SharedState | None:
@@ -146,7 +154,10 @@ def shared_state(data: bytes, *, as_layout: bool = False, selected: int = 0) -> 
         data[8 if as_layout else 16] == 1,
         bool(data[8] & 1),
         mode,
-        min(100, max(0, signed(data[11]))),
+        _percent(data[11]),
+        _percent(data[9]),
+        _percent(data[10]),
+        data[9] == 1,
     )
 
 
@@ -165,6 +176,11 @@ class Burst:
             self.count = 0
             return False, True
         return False, False
+
+    @property
+    def sends_command(self) -> bool:
+        """Whether the next tap sends its command; one after an interrupted tap may not."""
+        return self.count < 3
 
 
 def rgb_parameter(red: int, green: int, blue: int, brightness: int) -> int:

@@ -5614,8 +5614,14 @@
  "number:bf_cherish_wave": {
   "card_section": "massage"
  },
+ "number:cheerssleep_bass": {
+  "card_section": "utility"
+ },
  "number:cheerssleep_sonic_level": {
   "card_section": "massage"
+ },
+ "number:cheerssleep_volume": {
+  "card_section": "utility"
  },
  "number:comfortbase_ore_intensity": {
   "card_section": "massage"

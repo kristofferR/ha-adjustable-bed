@@ -8,6 +8,8 @@ HEAD: Final = StateKey[int | None]("cheerssleep_head_massage")
 FOOT: Final = StateKey[int | None]("cheerssleep_foot_massage")
 MODE: Final = StateKey[int | None]("cheerssleep_massage_mode")
 SONIC_LEVEL: Final = StateKey[int | None]("cheerssleep_sonic_level")
+VOLUME: Final = StateKey[int | None]("cheerssleep_volume")
+BASS: Final = StateKey[int | None]("cheerssleep_bass")
 # Snore flags and the gatem/gateo fields have no proven meaning, so they stay unexposed.
 SLEEP_FIELDS: Final = ("on_bed", "asleep", "heart", "breath", "snore_count", "snore_power")
 SIDES: Final[tuple[Literal["left", "right"], ...]] = ("left", "right")

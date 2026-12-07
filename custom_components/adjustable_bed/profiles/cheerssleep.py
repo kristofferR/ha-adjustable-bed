@@ -70,6 +70,21 @@ SONIC: Final = {
     "sonic_mode_2": 0x30C,
     "sonic_switch": 0xC0C,
 }
+# Setting 11 channels the AS music page steps while held: value 1 up, 0 down.
+AS_STEPS: Final = {"sonic": 2, "volume": 1, "bass": 3}
+# The bed speaker's AS music page taps: setting 11 (channel, value). Play is
+# value 2 and pause 3; the page picks one from the playing flag in D0 byte 9.
+AS_MUSIC: Final = {
+    "previous_track": (0, 0),
+    "next_track": (0, 1),
+    "music_toggle": (1, 3),
+    "bass_toggle": (3, 3),
+}
+AS_PLAY: Final = (0, 2)
+AS_PAUSE: Final = (0, 3)
+# The I/HI music page: playback as normal keys, sliders 0..100 on setting 11 channels.
+I_MUSIC: Final = {"previous_track": 0x0F, "play_pause": 0xC3, "next_track": 0x33}
+I_LEVELS: Final = {"sonic": 3, "volume": 1, "bass": 2}
 AXIS_LABELS: Final = {
     "back": "back",
     "legs": "legs",

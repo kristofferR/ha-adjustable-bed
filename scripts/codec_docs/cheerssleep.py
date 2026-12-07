@@ -206,6 +206,33 @@ def massage_and_settings() -> str:
             ("P2 AS sonic decrease", _hex(codec.setting(11, 2, 0))),
             ("P2 AS sonic increase", _hex(codec.setting(11, 2, 1))),
             ("P2 AS sonic toggle", _hex(codec.setting(11, 2, 3))),
+            *(
+                (f"P2 AS {name.replace('_', ' ')}", _hex(codec.setting(11, *pair)))
+                for name, pair in (
+                    *app.AS_MUSIC.items(),
+                    ("play", app.AS_PLAY),
+                    ("pause", app.AS_PAUSE),
+                )
+            ),
+            *(
+                (f"P2 AS {name} {step}", _hex(codec.setting(11, channel, value)))
+                for name, channel in app.AS_STEPS.items()
+                if name != "sonic"
+                for step, value in (("decrease", 0), ("increase", 1))
+            ),
+            *(
+                (f"P2 I/HI {name}", _hex(codec.normal(key)))
+                for name, key in zip(
+                    ("previous track", "play/pause", "next track"),
+                    app.I_MUSIC.values(),
+                    strict=True,
+                )
+            ),
+            *(
+                (f"P2 I/HI {name}0..100, example60", _hex(codec.setting(11, channel, 60)))
+                for name, channel in app.I_LEVELS.items()
+                if name != "sonic"
+            ),
             ("P2 setting release", _hex(codec.setting(0xAA))),
             ("P1 sleep MAC query (current serial1)", _hex(codec.p1(1, 7, 0))),
             ("P2 B0 query", _hex(codec.query())),
