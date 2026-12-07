@@ -15,6 +15,7 @@ from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.leggett.lp_control import LpControlRichmatController
 from custom_components.adjustable_bed.codec.richmat import command
 from custom_components.adjustable_bed.profiles import lp_control
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 # Head, foot and sonic head massage, an RGB light, sleep metrics and Frame7.
@@ -332,3 +333,20 @@ async def test_a_black_colour_shows_the_light_off_and_stop_ends_the_massage_swit
     await coordinator.async_execute_controller_command(lambda c: c.massage_off())
     await hass.async_block_till_done()
     assert hass.states.get(switch_id).state == "off"
+
+
+async def test_turning_off_after_a_restart_shows_the_light_off(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    """With the power unknown, turn-off sends the toggle once and shows off."""
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    light_id = er.async_get(hass).async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
+    enhanced_ble.write_gatt_char.reset_mock()
+    await hass.services.async_call("light", "turn_off", {"entity_id": light_id}, blocking=True)
+    await hass.async_block_till_done()
+    assert _writes(enhanced_ble) == [command(lp_control.LIGHT_TOGGLE)]
+    assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
+    assert hass.states.get(light_id).state == "off"

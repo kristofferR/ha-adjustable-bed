@@ -220,6 +220,11 @@ class LpControlRichmatController(RichmatProfileController):
         return False
 
     @property
+    def supports_explicit_light_off_control(self) -> bool:
+        """Turn-off goes through lights_off, which publishes off even when power is unknown."""
+        return self.supports_light_color_control
+
+    @property
     def publishes_rgb_light_state(self) -> bool:
         """Power and colour of a colour light are published with each delivered command."""
         return self.supports_light_color_control
