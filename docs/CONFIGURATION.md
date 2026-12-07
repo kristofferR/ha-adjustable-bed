@@ -989,9 +989,9 @@ Use Home Assistant's paired-bed controls for two independently controlled frames
 ### State and Availability
 
 The switch is exposed only when the selected controller supports it and is
-**disabled by default**. Its displayed state is not confirmation that both frames
-are synchronized: the bed does not report its sync state.
-It starts off after setup or reload and records successful on/off requests.
+**disabled by default**. Where the bed reports its sync setting, the switch shows
+it; otherwise it shows the last successful on or off request, and it can be
+unknown after a reload. Neither state confirms that both frames move together.
 Physical-remote changes may not be reflected, and a toggle-only controller cannot
 reliably enforce a requested on/off state. Do not assume that reloading Home
 Assistant resets the bed's own sync setting.

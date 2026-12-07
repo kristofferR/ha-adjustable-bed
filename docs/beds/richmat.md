@@ -25783,10 +25783,10 @@ Fixed massage durations use the shared Massage timer select. ZWRM offers
 minutes. Other layouts retain their own durations. No Off option is added
 unless that layout has a separate supported timer-off command.
 
-An older entry's separate duration buttons became this select: one button's
-name and user settings carried over, and Repairs names the automations that
-still press the others. Replace
-`button.press` with `select.select_option` on Massage timer, using an option
+An older entry's separate duration buttons became this select, which kept one
+button's name and user settings. Update every automation and script that
+pressed a former duration button; Repairs names the ones that press a removed
+button. Replace `button.press` with `select.select_option` on Massage timer, using an option
 such as `15 min` or `120 min`. Independent massage-mode and on/off actions remain.
 
 On/off pairs use one switch, including DXRM synchronization and APRM massage.

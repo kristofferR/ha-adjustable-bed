@@ -514,7 +514,8 @@ See [Responses](#responses).
 #### Evidence
 
 Based on Sealy Posturematic 1.1.1
-([#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310)).
+([#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310)); the profile
+sends the frames the pre-v5 controller sent.
 
 ### Sealy Posturematic app
 
