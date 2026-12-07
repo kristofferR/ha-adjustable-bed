@@ -18146,7 +18146,6 @@ hint.
 | motor_7_up | `D0` | `6E 01 00 D0 3F` | continuous | 0 | EURM |
 | motor_keep_15 | `76` | `6E 01 00 76 E5` | tap | 0 | AURM, E5RM |
 | motor_keep_30 | `90` | `6E 01 00 90 FF` | tap | 0 | AURM, ILRM |
-| music_vibration_mode | `D6` | `6E 01 00 D6 45` | tap | 0 | F4RM |
 | position_1 | `21` | `6E 01 00 21 90` | tap | 0 | OORM |
 | position_1 | `2E` | `6E 01 00 2E 9D` | tap | 0 | R6RM |
 | position_1 | `31` | `6E 01 00 31 A0` | tap | 0 | ONRM, THRM |
@@ -18250,6 +18249,7 @@ hint.
 | underbed_light_off | `75` | `6E 01 00 75 E4` | long press (explicit gesture) | 3000 | CZRM, W3RM, W9RM, WARM, WDRM, WERM |
 | underbed_light_off | `75` | `6E 01 00 75 E4` | tap | 0 | P2RM, ZRA0 |
 | unwind | `8C` | `6E 01 00 8C FB` | tap | 0 | ZHRM, ZIRM |
+| vibration | `D6` | `6E 01 00 D6 45` | tap | 0 | F4RM |
 | wakeup | `93` | `6E 01 00 93 02` | tap | 0 | ZHRM, ZIRM |
 | yoga | `F0` | `6E 01 00 F0 5F` | tap | 0 | DNRM, Y4RM |
 | zero_gravity | `34` | `6E 01 00 45 B4` | tap | 0 | A3RM, A6RM, BERM, MMRM, R2RM |
@@ -25381,8 +25381,6 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Motor 7 down | Layout binding | RAW | `D1` | Repeat | 0 | 50 | EURM |
 | Motor 7 up | Layout binding | FRAMED | `6E 01 00 D0 3F` | Repeat | 0 | 50 | EURM |
 | Motor 7 up | Layout binding | RAW | `D0` | Repeat | 0 | 50 | EURM |
-| Music vibration mode | Layout binding | FRAMED | `6E 01 00 D6 45` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
-| Music vibration mode | Layout binding | RAW | `D6` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Neck down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck down | Layout binding | RAW | `40` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
@@ -25603,6 +25601,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Under-bed light off | Layout binding | RAW | `75` | Once | 0 | 150 | P2RM, ZRA0 |
 | Unwind | Layout binding | FRAMED | `6E 01 00 8C FB` | Once | 0 | 150 | ZHRM, ZIRM |
 | Unwind | Layout binding | RAW | `8C` | Once | 0 | 150 | ZHRM, ZIRM |
+| Vibration | Layout binding | FRAMED | `6E 01 00 D6 45` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Vibration | Layout binding | RAW | `D6` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Wakeup | Layout binding | FRAMED | `6E 01 00 93 02` | Once | 0 | 150 | ZHRM, ZIRM |
 | Wakeup | Layout binding | RAW | `93` | Once | 0 | 150 | ZHRM, ZIRM |
 | Yoga | Layout binding | FRAMED | `6E 01 00 F0 5F` | Once | 0 | 150 | DNRM, G5RM, G6RM, Y4RM |

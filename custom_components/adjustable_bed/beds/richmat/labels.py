@@ -174,12 +174,16 @@ _RESOURCE_WORDS: Final[dict[str, str]] = {
 
 # Resources whose words alone mislead: the remote's Set key arms programming and
 # saves nothing itself, and the light key of the massage remotes is the light.
-# The music keys drive the bed's own speaker and take the names of their
-# command codes (``MH_CODES``).
 _RESOURCE_NAMES: Final[dict[str, str]] = {
     "com_set_old": "Program",
     "k_set_old": "Program",
     "com_msg_ubl_on_off_old": "Underbed light on/off",
+}
+
+# The music keys drive the bed's own speaker: named as ``MH_CODES`` names their
+# command codes. Only for buttons keyed by node; Jerome keys its buttons by
+# name, so renaming them would change their unique IDs.
+MUSIC_RESOURCE_NAMES: Final[dict[str, str]] = {
     "k_previous": "Previous music track",
     "k_next": "Next music track",
     "k_volume_up": "Music volume up",

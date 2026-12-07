@@ -33,7 +33,7 @@ from ..entity_specs import (
     ControllerSelectSpec,
     ControllerSwitchSpec,
 )
-from ..richmat.labels import resource_label
+from ..richmat.labels import MUSIC_RESOURCE_NAMES, resource_label
 from .caller import Selection, effective_status, selected_operand, transition
 from .controller import RichmatClassicController
 from .profiles import Control
@@ -100,7 +100,8 @@ class Gesture:
 
     @property
     def label(self) -> str:
-        return resource_label(self.resource.removeprefix("@string/"))
+        name = self.resource.removeprefix("@string/")
+        return MUSIC_RESOURCE_NAMES.get(name) or resource_label(name)
 
     @property
     def saves(self) -> bool:
