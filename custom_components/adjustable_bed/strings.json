@@ -8727,6 +8727,9 @@
       "emons_massage": {
         "name": "Massage"
       },
+      "sleeptracker_sound_massage": {
+        "name": "Sound massage"
+      },
       "purely_sleep_detection": {
         "name": "Detection"
       },

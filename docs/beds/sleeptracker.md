@@ -261,9 +261,13 @@ written to the authentication characteristic. See
   without sending those countdown lengths as parameters.
 - Use massage off to stop wave or wind-down, and Stop all to stop the local
   motor/massage animation.
-- The local animation keeps the app's six motor/massage statements, order
-  and individual delays, omitting six speaker statements. It makes no claim to
-  reproduce media playback timing.
+- Premium layouts add the **Sound massage** switch, the app's SoundScape mode:
+  the base's vibroacoustic massage follows the audio it plays, which the phone
+  streams to the base's own Bluetooth speaker. The switch sends `speakerSync`
+  on or off and shows the processor's reported `speakerSync`.
+- The local animation is the app's video sequence: its six motor and massage
+  statements and its six SoundScape mode switches, in order and with their
+  delays. The video's audio itself plays from the phone.
 
 ### Wind-down state
 
@@ -373,8 +377,9 @@ hello challenge, then reads motor status.
 
 Wi-Fi/AP/SSID/password provisioning, network configuration and reboot,
 HTTP/WebSocket/cloud/account/sleep/alarm infrastructure, DFU/firmware updates,
-help/media, speaker/audio and synchronization controls are excluded. This
-includes speaker statements in the shipped animation and speaker state fields.
+help/media playback on the phone and synchronization controls are excluded.
+The audio the phone streams to the base is the phone's; SoundScape mode and its
+reported state are bed controls (see Massage).
 Dead enum mappings and unused UUID/read paths are excluded too.
 
 Owners can help confirm the selected processor address,

@@ -204,6 +204,13 @@ def massage(action: str, side: int, token: str | None, *, location: str | None =
     return envelope({"massage": {"action": action, "value": 1, "position": position}}, token)
 
 
+def speaker_sync(on: bool, side: int, token: str | None) -> bytes:
+    """SoundScape mode: the base's vibroacoustic massage follows the audio it plays."""
+    return envelope(
+        {"speakerSync": {"action": "on" if on else "off", "position": {"side": side}}}, token
+    )
+
+
 def stop(side: int, token: str | None, *, all_features: bool = True) -> bytes:
     return envelope(
         {"stop": {"action": "all" if all_features else "massage", "position": {"side": side}}},
@@ -285,11 +292,14 @@ def wave(request: Request, side: int, token: str | None) -> bytes:
 
 
 def local_animation(side: int, token: str | None) -> bytes:
-    """Shipped local bed statements, independently usable without media/audio."""
+    """The app's video sequence: bed statements and its SoundScape mode switches."""
     position: dict[str, Json] = {"side": side}
 
     def statement(command: dict[str, Json], delay: int) -> Json:
         return {"type": "command", "command": command, "startDelayMs": delay}
+
+    def action(feature: str, value: str, delay: int) -> Json:
+        return statement({feature: {"position": position, "action": value}}, delay)
 
     def counts(values: tuple[tuple[str, int], ...], delay: int) -> Json:
         return statement(
@@ -308,8 +318,14 @@ def local_animation(side: int, token: str | None) -> bytes:
         [
             statement({"preset": {"position": position, "name": "all_flat"}}, 0),
             counts((("head", 4000), ("foot", 5000)), 11000),
-            statement({"massage": {"position": position, "action": "toggle"}}, 0),
-            statement({"massage": {"position": position, "action": "toggle"}}, 0),
+            action("speakerSync", "off", 15000),
+            action("speakerSync", "on", 0),
+            action("massage", "toggle", 0),
+            action("speakerSync", "off", 13000),
+            action("speakerSync", "off", 20000),
+            action("speakerSync", "on", 0),
+            action("massage", "toggle", 0),
+            action("speakerSync", "off", 38000),
             counts((("head", 6000),), 7000),
             statement({"preset": {"position": position, "name": "all_flat"}}, 34000),
         ],
@@ -526,6 +542,7 @@ def status(
         updates["massage_pattern"] = pattern
         updates["massage_pattern_option"] = _pattern(pattern)
         updates["light_on"] = boolean(snapshot.get("safetyLightOn"))
+        updates["speaker_sync"] = boolean(snapshot.get("speakerSync"))
         for axis in ("head", "foot"):
             strength = integer(child(child(snapshot, axis), "massage").get("strength"))
             updates["massage_" + axis + "_strength"] = strength
