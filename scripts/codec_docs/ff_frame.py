@@ -23,6 +23,7 @@ C = ff_profiles.SolaceCommands
 SOLACE = ff_profiles.SOLACE_PROFILES
 _ROUTE_NAMES = {
     "common": "Common",
+    "home_w4": "Home W4",
     "home_k1": "Home K1",
     "home_k2": "Home K2",
     "motion_flex": "MotionFlex",
@@ -359,6 +360,8 @@ def render_ff_frame_massage() -> str:
     home = _routes(lambda profile: profile.massage)
     wave = _routes(lambda profile: profile.massage and profile.key != "woosa")
     circulation = _routes(_has("circulation"))
+    hip = _routes(lambda profile: profile.circulation and "hip" in profile.axes)
+    lumbar = _routes(lambda profile: profile.circulation and "lumbar" in profile.axes)
     rows = [(label, _hex(frame), home) for label, frame in shared]
     rows += [
         ("Wave +", _hex(C.MASSAGE_FREQUENCY_UP), wave),
@@ -366,7 +369,8 @@ def render_ff_frame_massage() -> str:
         ("Cycle full body", _hex(C.MASSAGE_CIRCULATION_FULL_BODY), circulation),
         ("Cycle head", _hex(C.MASSAGE_CIRCULATION_HEAD), circulation),
         ("Cycle leg", _hex(C.MASSAGE_CIRCULATION_LEG), circulation),
-        ("Cycle hip", _hex(C.MASSAGE_CIRCULATION_HIP), circulation),
+        ("Cycle hip", _hex(C.MASSAGE_CIRCULATION_HIP), hip),
+        ("Cycle lumbar", _hex(C.MASSAGE_CIRCULATION_HIP), lumbar),
     ]
     woosa = [
         *(

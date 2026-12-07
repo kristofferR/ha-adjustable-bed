@@ -31,8 +31,10 @@ from custom_components.adjustable_bed.const import (
     CONF_HAS_MASSAGE,
     CONF_MOTOR_COUNT,
     CONF_PREFERRED_ADAPTER,
+    CONF_PROTOCOL_VARIANT,
     DOMAIN,
     SOLACE_CHAR_UUID,
+    SOLACE_VARIANT_HOMEKOBO,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.number import _number_entities_for
@@ -527,6 +529,121 @@ class TestSolaceProfiles:
         assert registry.async_get(stale.entity_id) is None
         assert registry.async_get(stale_audio.entity_id) is None
         assert registry.async_get(stale_alarm.entity_id) is None
+
+    @pytest.mark.parametrize(
+        ("name", "expected"),
+        [
+            ("QMS2", "home_w4"),
+            ("QMS-MQ-123", "home_w4"),
+            ("My QMS2", "home_w4"),
+            ("QMS-IQ-123", "home_k1"),
+            ("QMS-JQ-D", "home_k2"),
+            ("QMS4-QMS2", "home_k2"),
+            ("Solace Smart Bed", "unverified"),
+        ],
+    )
+    def test_homekobo_app_adds_massage_only_to_common_names(self, name: str, expected: str) -> None:
+        assert resolve_solace_profile(name, homekobo=True) is SOLACE_PROFILES[expected]
+
+    @pytest.mark.parametrize(
+        ("name", "hip", "lumbar"),
+        [("QMS-IQ", True, False), ("QMS-JQ-D", False, True), ("QMS4-QMS3", False, True)],
+    )
+    def test_fourth_cycle_zone_follows_the_layout(self, name: str, hip: bool, lumbar: bool) -> None:
+        coordinator = MagicMock()
+        coordinator.ble_device_name = name
+        controller = SolaceController(coordinator)
+
+        assert controller.supports_circulation_massage
+        assert controller.supports_hip_circulation_massage is hip
+        assert controller.supports_lumbar_circulation_massage is lumbar
+
+    async def _press(self, hass: HomeAssistant, key: str) -> None:
+        entity_id = er.async_get(hass).async_get_entity_id(
+            "button", DOMAIN, f"AA:BB:CC:DD:EE:FF_{key}"
+        )
+        assert entity_id is not None, key
+        await hass.services.async_call(
+            "button", "press", {"entity_id": entity_id}, blocking=True
+        )
+
+    async def test_home_k2_cycle_buttons_send_homekobo_frames(
+        self,
+        hass: HomeAssistant,
+        mock_solace_config_entry,
+        mock_coordinator_connected,
+        mock_async_ble_device_from_address: MagicMock,
+        mock_bleak_client: MagicMock,
+        enable_custom_integrations,
+    ) -> None:
+        """HomeKobo 1.4 W2 offers four cycles (CMD-043..045, CMD-047)."""
+        del mock_coordinator_connected, enable_custom_integrations
+        mock_async_ble_device_from_address.return_value.name = "QMS-JQ-D-1520"
+        await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        registry = er.async_get(hass)
+        assert (
+            registry.async_get_entity_id(
+                "button", DOMAIN, "AA:BB:CC:DD:EE:FF_massage_circulation_hip"
+            )
+            is None
+        )
+        for key, frame in (
+            ("massage_circulation_full_body", "FFFFFFFF05000500E4C74A"),
+            ("massage_circulation_head", "FFFFFFFF05000500E38688"),
+            ("massage_circulation_leg", "FFFFFFFF05000500E5068A"),
+            ("massage_circulation_lumbar", "FFFFFFFF05000500E6468B"),
+        ):
+            mock_bleak_client.write_gatt_char.reset_mock()
+            await self._press(hass, key)
+            mock_bleak_client.write_gatt_char.assert_any_call(
+                SOLACE_CHAR_UUID, bytes.fromhex(frame), response=True
+            )
+
+    async def test_homekobo_app_exposes_massage_on_common_names(
+        self,
+        hass: HomeAssistant,
+        mock_solace_config_entry,
+        mock_coordinator_connected,
+        mock_async_ble_device_from_address: MagicMock,
+        mock_bleak_client: MagicMock,
+        enable_custom_integrations,
+    ) -> None:
+        """HomeKobo always instantiates massage (CMD-063..074), also for QMS-MQ and QMS2."""
+        del mock_coordinator_connected, enable_custom_integrations
+        mock_async_ble_device_from_address.return_value.name = "QMS-MQ-1520"
+        hass.config_entries.async_update_entry(
+            mock_solace_config_entry,
+            data={**mock_solace_config_entry.data, CONF_PROTOCOL_VARIANT: SOLACE_VARIANT_HOMEKOBO},
+        )
+        await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        for key, frame in (
+            ("massage_wave_frequency_down", "FFFFFFFF050000001516CF"),
+            ("massage_wave_frequency_up", "FFFFFFFF0500000014D70F"),
+            ("massage_head_down", "FFFFFFFF0500000011170C"),
+            ("massage_head_up", "FFFFFFFF0500000010D6CC"),
+            ("massage_foot_down", "FFFFFFFF050000001396CD"),
+            ("massage_foot_up", "FFFFFFFF0500000012570D"),
+        ):
+            mock_bleak_client.write_gatt_char.reset_mock()
+            await self._press(hass, key)
+            mock_bleak_client.write_gatt_char.assert_any_call(
+                SOLACE_CHAR_UUID, bytes.fromhex(frame), response=True
+            )
+        timer = er.async_get(hass).async_get_entity_id(
+            "select", DOMAIN, "AA:BB:CC:DD:EE:FF_massage_timer"
+        )
+        assert timer is not None
+        mock_bleak_client.write_gatt_char.reset_mock()
+        await hass.services.async_call(
+            "select", "select_option", {"entity_id": timer, "option": "20 min"}, blocking=True
+        )
+        mock_bleak_client.write_gatt_char.assert_any_call(
+            SOLACE_CHAR_UUID, bytes.fromhex("FFFFFFFF0500000017970E"), response=True
+        )
 
     async def test_query_sequence_is_serialized_with_app_pacing(self) -> None:
         coordinator = MagicMock()

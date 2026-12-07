@@ -3468,6 +3468,9 @@
       "massage_circulation_hip": {
         "name": "Massage hip loop"
       },
+      "massage_circulation_lumbar": {
+        "name": "Massage lumbar loop"
+      },
       "shuda_release": {
         "name": "Release held control"
       },
@@ -20238,7 +20241,8 @@
     },
     "solace_family_choice": {
       "options": {
-        "name_route": "HomeKobo, Sealy MotionFlex or Sweet Night app",
+        "name_route": "Sealy MotionFlex or Sweet Night app",
+        "homekobo": "HomeKobo app",
         "woosa": "Woosa Sleep app",
         "motion_bed": "Motion Bed app",
         "electrobed": "ELECTROBED app",

@@ -684,7 +684,16 @@ BUTTON_DESCRIPTIONS: tuple[AdjustableBedButtonEntityDescription, ...] = (
         requires_massage=True,
         cancel_movement=True,
         press_fn=lambda ctrl: ctrl.massage_circulation_hip(),
-        is_supported=lambda c: c.supports_circulation_massage,
+        is_supported=lambda c: c.supports_hip_circulation_massage,
+    ),
+    AdjustableBedButtonEntityDescription(
+        key="massage_circulation_lumbar",
+        translation_key="massage_circulation_lumbar",
+        icon="mdi:human-handsdown",
+        requires_massage=True,
+        cancel_movement=True,
+        press_fn=lambda ctrl: ctrl.massage_circulation_lumbar(),
+        is_supported=lambda c: c.supports_lumbar_circulation_massage,
     ),
     # Light buttons
     AdjustableBedButtonEntityDescription(
