@@ -997,7 +997,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     # Okin receivers without an app, named by the beds and remotes they came with
     BED_TYPE_OKIN_HANDLE: "DewertOkin or A H Beard bed",
     BED_TYPE_OKIN_UUID: "Okimat or Lucid remote",
-    BED_TYPE_OKIN_7BYTE: "Nectar bed",
+    BED_TYPE_OKIN_7BYTE: "Nectar bed (Nectar Adjustable app)",
     BED_TYPE_OKIN_NORDIC: "Mattress Firm 900 or iFlex bed",
     "smartbed": "SmartBed app",
     "mattresspoint": "MattressPoint app",
