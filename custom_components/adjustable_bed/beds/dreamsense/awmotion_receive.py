@@ -165,5 +165,6 @@ class AwMotionReceive(Receive):
         self._accept(common(frame))
 
     def _record(self, frame: bytes) -> None:
-        self._music_bluetooth(frame)
+        if codec.is_valid(frame):
+            self._music_bluetooth(frame)
         self._accept(extra(frame))

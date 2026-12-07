@@ -1165,15 +1165,18 @@ async def test_music_page_sends_the_speaker_controls_without_a_side(hass, monkey
         ("music_volume_up", 0xD4), ("music_volume_down", 0xD5),
     ):
         assert await press(key) == frames(code)
-    # The bed reports Bluetooth audio on; switching the source turns it off first.
-    ctrl._notification(session, session.notify, bytearray(music_record(3, 1)))
-    assert ctrl._selection.music_bluetooth
-    assert await press("music_source") == frames(0xD8, 0xC4)
+    # With Bluetooth audio off, switching the source turns it on first.
+    ctrl._notification(session, session.notify, bytearray(music_record(3, 0)))
     assert ctrl._selection.music_bluetooth is False
+    assert await press("music_source") == frames(0xD8, 0xC4)
+    assert ctrl._selection.music_bluetooth
     # A second switch within 2 s is ignored, as the page's timer does.
     assert await press("music_source") == []
+    ctrl._music_source_after = 0.0
+    # With Bluetooth audio on, only the source switch goes out.
+    assert await press("music_source") == frames(0xC4)
     assert await press("music_bluetooth") == frames(0xD8)
-    assert ctrl._selection.music_bluetooth
+    assert ctrl._selection.music_bluetooth is False
 
 
 async def test_music_page_stays_available_and_waits_for_a_new_reply(hass, monkeypatch):
@@ -1227,6 +1230,9 @@ async def test_bluetooth_audio_state_survives_controller_replacement(hass, monke
     # The packed status report carries Bluetooth audio in byte 3 bit 2.
     ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00400"))
     assert ctrl._selection.music_bluetooth
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00000"))
+    assert ctrl._selection.music_bluetooth is False
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b00400"))
     ctrl.on_disconnect()
     c._controller = None
     replacement = await create_controller(c, "dreamsense", "blue", c._client)
@@ -1239,9 +1245,8 @@ async def test_bluetooth_audio_state_survives_controller_replacement(hass, monke
     replacement._notification(session, session.notify, bytearray.fromhex("6e16010186"))
     c.client.write_gatt_char.reset_mock()
     await replacement.music("music_source")
-    assert written(c) == [
-        replacement.profile.frame(code, single=session.single).hex() for code in (0xD8, 0xC4)
-    ]
+    # Bluetooth audio is still known to be on, so only the source switch goes out.
+    assert written(c) == [replacement.profile.frame(0xC4, single=session.single).hex()]
 
 
 def test_music_buttons_do_not_require_a_live_connection():

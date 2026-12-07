@@ -28,8 +28,8 @@ MUSIC_PAGE: Final = {
 }
 MUSIC_BLUETOOTH: Final = 0xD8
 MUSIC_SOURCE: Final = 0xC4
-# Switching the source is refused for 2 s after a switch. It turns Bluetooth
-# audio off first, then sends the switch 0.9 s after the press.
+# Switching the source is refused for 2 s after a switch. When Bluetooth audio
+# is off it turns it on first, then sends the switch 0.9 s after the press.
 MUSIC_SOURCE_GUARD_S: Final = 2.0
 MUSIC_SOURCE_DELAY_S: Final = 0.9
 ALARM_REFRESH_MS: Final = 200

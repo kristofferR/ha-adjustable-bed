@@ -985,8 +985,9 @@ class DreamSenseController(BedController):
                 if now < self._music_source_after:
                     return
                 self._music_source_after = now + MUSIC_SOURCE_GUARD_S
-                if self._selection.music_bluetooth:
-                    with delivered(self._music_bluetooth_sent(False)):
+                # The page turns Bluetooth audio on before it switches the source.
+                if not self._selection.music_bluetooth:
+                    with delivered(self._music_bluetooth_sent(True)):
                         await self._send(self.profile.frame(MUSIC_BLUETOOTH, single=session.single), cancel)
                 await asyncio.sleep(max(0.0, now + MUSIC_SOURCE_DELAY_S - loop.time()))
             elif opcode == MUSIC_BLUETOOTH:

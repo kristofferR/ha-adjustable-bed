@@ -19153,9 +19153,9 @@ the product’s lighting flag. Vibration mode and the music page’s speaker con
 require the product’s music flag and a music-capability reply on the current
 connection. Once the bed has answered, they stay available between connections and
 a press waits up to one second for the new reply. Switching the audio source is
-ignored for 2 s after a switch; it turns Bluetooth audio off first when the bed
-reports it on, then sends the switch 0.9 s after the press. Green, Orange and Blue
-offer split/standard control independently of GATT framing.
+ignored for 2 s after a switch; when Bluetooth audio is off it turns it on first,
+then sends the switch 0.9 s after the press. Green, Orange and Blue offer
+split/standard control independently of GATT framing.
 <!-- /generated -->
 
 #### Timing
