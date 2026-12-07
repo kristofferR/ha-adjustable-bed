@@ -12906,6 +12906,16 @@ off. A model with more than
 one of `Massage 10Min`, `Massage 20Min` and `Massage 30Min` shows them as the
 **Massage timer** select (durations only); a model with one keeps its button.
 
+EERM and GARM also carry the bed's music module on the legacy route, as taps
+that are disabled by default: **Music volume**, **Music switch** and **Music
+on/off** (EERM, `B7`-`B9`), and **Music volume up**/**down**, **Music vibration
+mode** and **Bluetooth music on/off** (GARM, `D4`-`D6`, `D8`). A bed that
+answers version 1 hides them, as the app leaves the legacy page on that reply.
+MLILY Supreme
+lists the same functions on those models, but its massage page renders a
+massage-intensity card in their place whose buttons have no listener, so it
+sends none of them.
+
 Nisco's light timer preserves the high and low duration bytes. Normal and
 waist mattress controls are dormant, even though startup probes and shared
 checksum/parser effects exist. Parsed mattress frames remain controller state;
@@ -13155,12 +13165,18 @@ Based on MLILY Supreme 1.3.1 (5).
 | E6RM, M5RM | Legacy | Motor6 | down | 6E 01 00 74 E3 | 100 |
 | EARM, EBRM | Legacy | Zero gravity | recall | 6E 01 00 45 B4 | once |
 | EARM, EBRM | Legacy | Movie viewing | recall | 6E 01 00 58 C7 | once |
+| EERM | Legacy | Volume | press | 6E 01 00 B7 26 | once |
+| EERM | Legacy | Switch | press | 6E 01 00 B8 27 | once |
+| EERM | Legacy | On/Off | press | 6E 01 00 B9 28 | once |
 | FIRM, FRRM | Legacy | Read | recall | 6E 01 00 F2 61 | once |
 | FIRM, FRRM | Legacy | Read | save | 6E 01 00 F3 62 | once |
 | FIRM, FRRM | Legacy | Recline | recall | 6E 01 00 F6 65 | once |
 | FIRM, FRRM | Legacy | Flat Sleep | save | 6E 01 00 F7 66 | once |
 | FJRM | Legacy | Both massage off | press | 6E 01 00 34 A3 | once |
+| GARM | Legacy | Volume+ | press | 6E 01 00 D4 43 | once |
+| GARM | Legacy | Volume- | press | 6E 01 00 D5 44 | once |
 | GARM | Legacy | Music Vibration Mode | press | 6E 01 00 D6 45 | once |
+| GARM | Legacy | On/Off | press | 6E 01 00 D8 47 | once |
 | OORM, OURM, OWRM, YFRM, YGRM | Legacy | Head Up Foot Down | press | 6E 01 00 21 90 | once |
 | OURM, OWRM, YFRM, YGRM | Legacy | Head Down Foot Up | press | 6E 01 00 22 91 | once |
 | OWRM, XFRM, XGRM, XLRM, YIRM, YMRM, YNRM, YORM, YPRM | Legacy | Head Up Only | press | 6E 01 00 3D AC | once |

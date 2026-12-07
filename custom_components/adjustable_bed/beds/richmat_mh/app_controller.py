@@ -28,7 +28,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
-from ..richmat.labels import preset_name
+from ..richmat.labels import MH_CODES, MUSIC, preset_name
 from ..ruf_richmat.controller import RufRichmatController, waist_init
 from . import protocol
 from .app_catalog import catalog, details
@@ -117,6 +117,12 @@ class RichmatMHAppClassifier(protocol.Classifier):
         super()._mattress(buf)
 
 
+# The tap buttons of the music card's codes (named richmat_mh_<code>).
+_MUSIC_KEYS: Final = frozenset(
+    f"richmat_mh_{code:02x}" for code, (area, _) in MH_CODES.items() if area == MUSIC
+)
+
+
 class RichmatMHAppController(RufRichmatController):
     """Reuse family controls and mattress entities with two independent catalogs."""
 
@@ -155,6 +161,24 @@ class RichmatMHAppController(RufRichmatController):
     @property
     def route(self) -> str:
         return "C" if self._version == "0001" and self._call_page else "L"
+
+    @property
+    def _music_hidden(self) -> bool:
+        # Nisco shows its music card on the legacy page only: a version 1 reply
+        # moves it to the call page before any initialization reply, and no model
+        # there has music.
+        return self.app == "nisco" and self._version == "0001"
+
+    def _controls(self) -> tuple[Control, ...]:
+        controls = super()._controls()
+        if not self._music_hidden:
+            return controls
+        return tuple(c for c in controls if MH_CODES.get(c.code, ("",))[0] != MUSIC)
+
+    def controller_button_available(self, key: str) -> bool:
+        if self._music_hidden and key in _MUSIC_KEYS:
+            return False
+        return super().controller_button_available(key)
 
     @property
     def _features(self) -> Features | None:

@@ -487,3 +487,55 @@ async def test_a_stalled_angle_query_is_given_up_for_stop(monkeypatch: pytest.Mo
     controller._coordinator.cancel_command.set()
     async with asyncio.timeout(2):
         await follow
+
+
+@pytest.mark.parametrize(
+    ("model", "codes"), [("eerm", ("b7", "b8", "b9")), ("garm", ("d4", "d5", "d6", "d8"))]
+)
+@pytest.mark.parametrize("mode", [0, 2])
+async def test_nisco_music_keys_are_taps_on_the_legacy_route(
+    model: str, codes: tuple[str, ...], mode: int, sleeps: list[float]
+) -> None:
+    """The music cards Nisco renders on these models: one press, then TX_END 120 ms later."""
+    controller = make("nisco", model)
+    controller.set_transmit_mode(str(mode))
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    for code in codes:
+        controller.client.write_gatt_char.reset_mock()
+        sleeps.clear()
+        await specs[f"richmat_mh_{code}"].press_fn(controller)
+        press, end = (bytes((0x6E, 0x01, mode, op)) for op in (int(code, 16), 0x6E))
+        assert frames(controller) == [
+            (press + bytes((sum(press) & 0xFF,))).hex(),
+            (end + bytes((sum(end) & 0xFF,))).hex(),
+        ]
+        assert sleeps == [0.12]
+    # MLILY Supreme renders no listener for them.
+    mlily = make("mlily_supreme", model)
+    assert not {f"richmat_mh_{code}" for code in codes} & {s.key for s in mlily.controller_button_specs}
+
+
+async def test_a_version_one_reply_hides_the_music_card_before_initialization(sleeps) -> None:
+    """The app leaves the legacy page on the version reply itself; its call page has no music."""
+    controller = make("nisco", "garm")
+    original = controller._write_query
+    reply = True
+
+    async def query(frame):
+        await original(frame)
+        if frame == protocol.TX_VERSION and reply:
+            controller._apply(protocol.Event("version", "0001"))
+
+    controller._write_query = query
+    # The bed answers the version query but sends no initialization reply.
+    await controller._run_session_setup()
+    assert (controller._version, controller._call_page) == ("0001", False)
+    assert controller.route == "L"
+    assert not any(c.code in (0xD4, 0xD5, 0xD6, 0xD8) for c in controller._controls())
+    assert not controller.controller_button_available("richmat_mh_d4")
+    with pytest.raises(ValueError, match="name of its button"):
+        controller.control_named("Music volume up")
+    # A bed that leaves the version query unanswered keeps the legacy page's music.
+    reply = False
+    await controller._run_session_setup()
+    assert controller.controller_button_available("richmat_mh_d4")
