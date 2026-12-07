@@ -46,6 +46,7 @@ from custom_components.adjustable_bed.light import (
     ASSUMED_LIGHT_DESCRIPTION,
     LIGHT_DESCRIPTION,
 )
+from custom_components.adjustable_bed.media_player import SPEAKER_TRANSLATION_KEY
 from custom_components.adjustable_bed.number import (
     MASSAGE_NUMBER_DESCRIPTIONS,
     NUMBER_DESCRIPTIONS,
@@ -453,6 +454,7 @@ def required_keys(
             (SLEEP_NUMBER_SETTING_LEFT_DESCRIPTION, SLEEP_NUMBER_SETTING_RIGHT_DESCRIPTION)
         ),
         "switch": _description_keys(SWITCH_DESCRIPTIONS),
+        "media_player": {SPEAKER_TRANSLATION_KEY},
         "sensor": _description_keys((*SENSOR_DESCRIPTIONS, *MASSAGE_SENSOR_DESCRIPTIONS)),
         "binary_sensor": _description_keys(BINARY_SENSOR_DESCRIPTIONS)
         | _native_side_keys(map(_build_side_presence_description, sides)),

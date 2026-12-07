@@ -8905,6 +8905,11 @@
         "name": "Under-bed lights"
       }
     },
+    "media_player": {
+      "speaker": {
+        "name": "Speaker"
+      }
+    },
     "switch": {
       "awmotion_zen_mode": {
         "name": "Zen mode"

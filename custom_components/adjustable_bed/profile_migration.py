@@ -225,6 +225,7 @@ _PLATFORMS: Final = (
     "climate",
     "cover",
     "light",
+    "media_player",
     "number",
     "select",
     "sensor",

@@ -188,3 +188,54 @@ test("the Audio section and its editor toggle follow entity presence and configu
   expect(emitted[1].show_audio).toBeUndefined();
   expect(headings(emitted[1])).toEqual(["Massage", "Audio", "Utility"]);
 });
+
+// TURN_ON | TURN_OFF | PLAY | PAUSE | NEXT_TRACK | PREVIOUS_TRACK | VOLUME_SET | VOLUME_STEP
+const speakerFeatures = 128 | 256 | 16384 | 1 | 32 | 16 | 4 | 1024;
+
+test("the bed speaker is the Audio section's player and a second one is listed", () => {
+  const { hass, add } = fixture();
+  add("media_player.speaker", "Speaker", { supported_features: speakerFeatures }, "playing");
+  add("media_player.speaker_2", "Speaker", { supported_features: speakerFeatures }, "off");
+  const bed = bedEntitiesForDevice(hass, "bed");
+  expect(bed.audio.player).toBe("media_player.speaker");
+  expect(bed.audio.states).toEqual(["media_player.speaker_2"]);
+});
+
+test("the player row offers only the speaker's features and calls media_player actions", () => {
+  const { hass, calls, add } = fixture();
+  add("media_player.speaker", "Speaker", { supported_features: speakerFeatures, volume_level: 0.4 }, "playing");
+  const markup = render(hass);
+  const row = markup.find((template) => hasMarkup(template, 'class="audio-row"'))!;
+  const buttons = templates(row).filter((template) => hasMarkup(template, 'class="tile audio-button"'));
+  // Playing shows Pause; a volume level gives a slider instead of the volume keys.
+  expect(buttons.map((button) => binding(button, "aria-label"))).toEqual(["Previous track", "Pause", "Next track"]);
+  (binding(buttons[1], "@click") as () => void)();
+  const slider = templates(row).find((template) => hasMarkup(template, 'type="range"'))!;
+  expect(binding(slider, ".value")).toBe("40");
+  (binding(slider, "@change") as (event: unknown) => void)({ currentTarget: { valueAsNumber: 75 } });
+  expect(calls).toEqual([
+    ["media_player", "media_pause", { entity_id: "media_player.speaker" }],
+    ["media_player", "volume_set", { entity_id: "media_player.speaker", volume_level: 0.75 }],
+  ]);
+  // Power is a toggle while the state is known.
+  expect(markup.some((template) => hasMarkup(template, 'role="switch"'))).toBe(true);
+});
+
+test("a speaker with volume keys only and no power shows keys and its state row", () => {
+  const { hass, add } = fixture();
+  add("media_player.speaker", "Speaker", { supported_features: 1024 | 1 | 16384 }, "paused");
+  const markup = render(hass);
+  const buttons = markup.filter((template) => hasMarkup(template, 'class="tile audio-button"'));
+  expect(buttons.map((button) => binding(button, "aria-label"))).toEqual(["Play", "Volume down", "Volume up"]);
+  expect(markup.some((template) => hasMarkup(template, 'type="range"'))).toBe(false);
+  expect(markup.some((template) => hasMarkup(template, 'role="switch"'))).toBe(false);
+});
+
+test("an unknown speaker state offers explicit On and Off", () => {
+  const { hass, add } = fixture();
+  add("media_player.speaker", "Speaker", { supported_features: 128 | 256 });
+  const markup = render(hass);
+  expect(markup.some((template) => hasMarkup(template, 'role="switch"'))).toBe(false);
+  const row = markup.find((template) => hasMarkup(template, 'class="dialog-btn"'))!;
+  expect(row.strings.join("").split('class="dialog-btn"')).toHaveLength(3);
+});

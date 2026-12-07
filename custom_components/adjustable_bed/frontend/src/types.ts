@@ -194,6 +194,8 @@ export interface LightEntities {
 }
 
 export interface AudioEntities {
+  // The bed speaker as a media player, when the bed reports its state.
+  player?: string;
   previous?: string;
   play_pause?: string;
   next?: string;

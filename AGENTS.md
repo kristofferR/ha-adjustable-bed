@@ -110,7 +110,8 @@ custom_components/adjustable_bed/
 │   │                     # controller.py plus protocol, catalog, state, services, ...
 │   └── <protocol>.py     # A family with only a controller stays one module
 ├── cover.py / button.py / sensor.py / switch.py / light.py / climate.py /
-│       select.py / number.py / binary_sensor.py   # HA entity platforms
+│       select.py / number.py / binary_sensor.py /
+│       media_player.py   # HA entity platforms
 ├── diagnostics.py        # HA diagnostics download support
 ├── ble_diagnostics.py    # BLE protocol capture for new bed support
 ├── bluetooth_transport.py # Which path (host adapter vs proxy) reaches a bed
@@ -333,6 +334,8 @@ A new app is normally a profile plus its vectors, not a new controller.
 13. **Use the shared shapes and plumbing.**
     - A control takes its shared shape: an on/off light is a `light`, timers are
       the shared massage and light timer selects, a settable level is a number,
+      a bed speaker that reports its power, playback or volume is one
+      `ControllerMediaPlayerSpec` (blind speaker keys stay buttons),
       sleep readings use the shared sleep sensor builders, and app-catalog
       buttons go through `beds/catalog_buttons.py`. A type change of an existing
       entity needs a `Retype` row in `entity_retypes.py`.

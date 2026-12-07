@@ -5548,6 +5548,9 @@
  "light:under_bed_lights": {
   "card_section": "lighting"
  },
+ "media_player:speaker": {
+  "card_section": "audio"
+ },
  "number:active_sleep_firmness_head": {
   "card_section": "utility"
  },

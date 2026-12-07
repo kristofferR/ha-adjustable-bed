@@ -48,7 +48,7 @@ from .profile_review import carry_profile_review
 _LOGGER = logging.getLogger(__name__)
 
 _CONTROLLER_GATED_CONTROL_DOMAINS = frozenset(
-    {"button", "climate", "cover", "light", "number", "select", "switch"}
+    {"button", "climate", "cover", "light", "media_player", "number", "select", "switch"}
 )
 
 
