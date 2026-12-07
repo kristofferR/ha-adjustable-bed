@@ -30,7 +30,7 @@
 | Presets | ✅ Flat, TV, Zero-G, Anti-Snore, Lounge, back and legs up |
 | Memory Presets | ✅ Two slots, recall and save; TV, Zero-G and lounge saves; reset saved positions |
 | Lighting | ✅ On/off, brightness 0-6, seven colors |
-| Sonic Massage | ✅ Head, foot and combined intensity 0-6; five modes; 30/40/50 Hz frequency; 10/20/30-minute timer; switch from music to massage |
+| Sonic Massage | ✅ Head, foot and combined intensity 0-6; five modes; 30/40/50 Hz frequency; 10/20/30-minute timer; sonic mode, massage or music |
 | Alarms | ✅ Sleep and wake-up alarms through `set_alarm`: position, light, sonic massage and duration |
 | Sleep Monitor | ❌ Not available in Home Assistant |
 | Environment | ❌ Not available in Home Assistant |
@@ -177,7 +177,10 @@ the saved positions by holding Reading with ZG.
 | Combined intensity 0-6 | extended key `0x11`, value and value2 = level | The app's massage switch sends 3 (on) or 0 (off) |
 | Massage frequency 30 / 40 / 50 Hz | extended key `0x09`, value `5` / `9` / `13` | The slider's off stop sends timer `0` |
 | Timer off / 10 / 20 / 30 min | extended key `0x0B`, value `0` / `1` / `2` / `3` | Massage off selects timer `0` |
-| Switch to massage | key `0x03104012` | Leaves acoustic (music) playback, sonic type 0 |
+| Sonic mode Massage / Music | key `0x03104012` / `0x03104013` | Sonic type 0 leaves acoustic (music) playback, 1 switches to it |
+
+**Sonic mode** shows the mode last sent once its frames reached the bed. The
+bed's `0x0B` sonic report is kept as raw state only, so it starts unknown.
 
 ### Alarms
 
@@ -222,18 +225,18 @@ follow the alarms Home Assistant sends.
 
 The sonic massage page's acoustic (music), noise and equalizer screens drive
 the bed's speakers. Their keys are buttons, available but disabled by default;
-**White noise sound** and **Sound preset** are selects and **White noise volume** a number.
-The selects and the number show a value once its frames reached the bed. The
-bed's `0x0E` sound report is kept as raw state only, so they start unknown,
-and **Reset sound settings**, which asks for confirmation first, clears the preset shown.
+**USB music** is a switch, disabled by default too, **White noise sound** and
+**Sound preset** are selects and **White noise volume** a number. They show a
+value once its frames reached the bed. The bed's `0x0E` sound report is kept as
+raw state only, so they start unknown, and **Reset sound settings**, which asks
+for confirmation first, clears the preset shown.
 
 | Entity | Bytes | Sequence |
 |--------|-------|----------|
-| Switch to music | key `0x03104013` (sonic type 1) | Twice, then STOP |
 | Previous music track / Play or pause music / Next music track | key `0x03104018` / `0x0310401A` / `0x03104019` | Twice, then STOP |
 | Music volume up / down | key `0x03104016` / `0x03104017` | Once, then STOP; the app repeats the key while it is held |
-| Play USB music | key `0x03105003` | Twice, then STOP |
-| Leave USB music | key `0x03104031` | Twice |
+| USB music on | key `0x03105003` | Twice, then STOP |
+| USB music off | key `0x03104031` | Twice |
 | White noise sound Off / White / Pink / Brown noise | key `0x03104023` / `0x03104020` / `0x03104021` / `0x03104022` | Twice, then STOP |
 | White noise volume 1-5 | extended key `0x0A`, value = level | Twice, then STOP |
 | Sound preset Classic / Jazz / Pop / Rock / Relax / Game | key `0x03104033` / `0x0310403A` / `0x03104032` / `0x03104034` / `0x0310403B` / `0x0310403C` | Twice |
@@ -298,8 +301,8 @@ Both forms below are accepted:
 | Memory and preset store, reset saved positions | 55 writes at 100 ms, no STOP |
 | Brightness, color, sonic mode/intensity/frequency/timer/type | 2 writes at 100 ms, then STOP |
 | Alarm on / off | Date/time calibration (on only), then 2 writes at 100 ms, no STOP |
-| Music track and play, USB play, noise sound, noise volume | 2 writes at 100 ms, then STOP |
-| Leave USB, sound preset, reset sound | 2 writes at 100 ms, no STOP |
+| Music track and play, USB music on, noise sound, noise volume | 2 writes at 100 ms, then STOP |
+| USB music off, sound preset, reset sound | 2 writes at 100 ms, no STOP |
 | Music volume up / down | 1 write, then STOP |
 | Configuration recovery | One retry after 12 seconds |
 

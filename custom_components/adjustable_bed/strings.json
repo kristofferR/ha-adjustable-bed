@@ -3609,9 +3609,6 @@
       "sleepstar_reset_memory": {
         "name": "Reset saved positions"
       },
-      "sleepstar_massage_mode": {
-        "name": "Switch to massage"
-      },
       "sleeptime_release": {
         "name": "Release held control"
       },
@@ -8918,6 +8915,9 @@
       "emons_massage": {
         "name": "Massage"
       },
+      "sleepstar_usb_music": {
+        "name": "USB music"
+      },
       "sleeptracker_sound_massage": {
         "name": "Sound massage"
       },
@@ -11542,6 +11542,13 @@
           "30": "30 Hz",
           "40": "40 Hz",
           "50": "50 Hz"
+        }
+      },
+      "sleepstar_sonic_mode": {
+        "name": "Sonic mode",
+        "state": {
+          "massage": "Massage",
+          "music": "Music"
         }
       },
       "sleepstar_noise_sound": {
