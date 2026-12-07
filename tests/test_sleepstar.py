@@ -578,6 +578,121 @@ async def test_switch_to_massage_selects_the_normal_sonic_type(hass) -> None:
     assert _frames(coordinator) == [normal, normal, STOP_HEX]
 
 
+def _key(key: int) -> str:
+    return f"AA00000902075A01{key:08X}A5"
+
+
+@pytest.mark.parametrize(
+    ("key", "frames"),
+    [
+        # changeSonicMassageType(1), prev, play, next, playUSBMusic: twice, then STOP.
+        ("sleepstar_music", [_key(0x03104013)] * 2 + [STOP_HEX]),
+        ("sleepstar_previous_track", [_key(0x03104018)] * 2 + [STOP_HEX]),
+        ("sleepstar_play_pause", [_key(0x0310401A)] * 2 + [STOP_HEX]),
+        ("sleepstar_next_track", [_key(0x03104019)] * 2 + [STOP_HEX]),
+        ("sleepstar_usb_play", [_key(0x03105003)] * 2 + [STOP_HEX]),
+        # exitUSBMode and resetSoundEffect: twice, no STOP.
+        ("sleepstar_usb_exit", [_key(0x03104031)] * 2),
+        # The volume keys repeat while held; one press is one tap, then the
+        # button-up's STOP.
+        ("sleepstar_volume_up", [_key(0x03104016), STOP_HEX]),
+        ("sleepstar_volume_down", [_key(0x03104017), STOP_HEX]),
+    ],
+)
+async def test_acoustic_page_keys_send_the_app_sequence(hass, key, frames) -> None:
+    coordinator = await _runtime(hass)
+    button = _button(coordinator, key, hass)
+    with virtual_time(FakeClock()):
+        await button.async_press()
+    assert _frames(coordinator) == frames
+
+
+async def test_reset_sound_asks_first_then_sends_the_app_sequence(hass) -> None:
+    """resetSoundEffect discards the sound settings: confirmed, then twice, no STOP."""
+    coordinator = await _runtime(hass)
+    button = _button(coordinator, "sleepstar_reset_sound", hass)
+    with pytest.raises(ServiceValidationError):
+        await button.async_press()
+    assert _frames(coordinator) == []
+    with virtual_time(FakeClock()):
+        await button.async_press_confirmed(True)
+    assert _frames(coordinator) == [_key(0x03104035)] * 2
+
+
+@pytest.mark.parametrize(
+    ("key", "option", "frames"),
+    [
+        # playNoise: NoiseType none stops it, white/pink/brown play; twice, then STOP.
+        ("sleepstar_noise_sound", "off", [_key(0x03104023)] * 2 + [STOP_HEX]),
+        ("sleepstar_noise_sound", "white", [_key(0x03104020)] * 2 + [STOP_HEX]),
+        ("sleepstar_noise_sound", "brown", [_key(0x03104022)] * 2 + [STOP_HEX]),
+        # changeSoundEffectPresetMode: PresetEQMode classical (1) and game (6), twice.
+        ("sleepstar_sound_preset", "classical", [_key(0x03104033)] * 2),
+        ("sleepstar_sound_preset", "game", [_key(0x0310403C)] * 2),
+    ],
+)
+async def test_sound_selects_send_the_app_sequence(hass, key, option, frames) -> None:
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_select_specs if s.key == key)
+    select = AdjustableBedControllerSelect(coordinator, spec)
+    select.hass, select.async_write_ha_state = hass, MagicMock()
+    with virtual_time(FakeClock()):
+        await select.async_select_option(option)
+    assert _frames(coordinator) == frames
+    assert select.current_option == option
+
+
+async def test_a_sound_preset_held_back_keeps_the_last_one(hass) -> None:
+    """A preset whose frames never reached the bed does not show."""
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_select_specs if s.key == "sleepstar_sound_preset")
+    select = AdjustableBedControllerSelect(coordinator, spec)
+    select.hass, select.async_write_ha_state = hass, MagicMock()
+    with virtual_time(FakeClock()):
+        await select.async_select_option("jazz")
+        coordinator.client.write_gatt_char.side_effect = RuntimeError("link lost")
+        with pytest.raises(RuntimeError):
+            await select.async_select_option("relax")
+    assert select.current_option == "jazz"
+
+
+async def test_reset_sound_clears_the_preset(hass) -> None:
+    """resetSoundEffect returns the equalizer to its defaults."""
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_select_specs if s.key == "sleepstar_sound_preset")
+    select = AdjustableBedControllerSelect(coordinator, spec)
+    select.hass, select.async_write_ha_state = hass, MagicMock()
+    with virtual_time(FakeClock()):
+        await select.async_select_option("pop")
+        await _button(coordinator, "sleepstar_reset_sound", hass).async_press_confirmed(True)
+    assert select.current_option is None
+
+
+@pytest.mark.parametrize("level", [1, 5])
+async def test_noise_volume_sends_the_level_twice_then_stop(hass, level) -> None:
+    """noiseVolumeSet: the page's 1-5 level as extended key 0x0A, twice, then STOP."""
+    from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
+
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_number_specs if s.key == "sleepstar_noise_volume")
+    assert (spec.native_min_value, spec.native_max_value, spec.native_step) == (1, 5, 1)
+    number = AdjustableBedControllerNumber(coordinator, spec)
+    number.hass, number.async_write_ha_state = hass, MagicMock()
+    with virtual_time(FakeClock()):
+        await number.async_set_native_value(level)
+    frame = f"AA00000902085AE0040A{level:02X}0000A5"
+    assert _frames(coordinator) == [frame, frame, STOP_HEX]
+    assert number.native_value == level
+
+
 def _alarm_report(sleep_on: int, wake_up_on: int) -> bytearray:
     """A 0x0C report: the sleep alarm at 22:15 (anti-snore, white light), the
     wake-up alarm at 07:30 (flat, sonic massage 3, 30 minutes)."""

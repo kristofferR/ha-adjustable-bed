@@ -10111,6 +10111,9 @@
       "sleeptracker_wave_minutes": {
         "name": "Relaxation duration"
       },
+      "sleepstar_noise_volume": {
+        "name": "Noise volume"
+      },
       "sleeptracker_left_level": {
         "name": "Left ActiveBreeze level"
       },
@@ -11402,6 +11405,26 @@
           "30": "30 Hz",
           "40": "40 Hz",
           "50": "50 Hz"
+        }
+      },
+      "sleepstar_noise_sound": {
+        "name": "Noise sound",
+        "state": {
+          "off": "Off",
+          "white": "White noise",
+          "pink": "Pink noise",
+          "brown": "Brown noise"
+        }
+      },
+      "sleepstar_sound_preset": {
+        "name": "Sound preset",
+        "state": {
+          "classical": "Classic",
+          "jazz": "Jazz",
+          "pop": "Pop",
+          "rock": "Rock",
+          "relax": "Relax",
+          "game": "Game"
         }
       },
       "sleeptracker_wave_frequency": {

@@ -46,11 +46,12 @@ from ..state_keys import (
 )
 from .base import BedController, require_controller
 from .builder import BuildContext
-from .catalog_buttons import save_button
+from .catalog_buttons import Kind, catalog_button, save_button
 from .entity_specs import (
     POSITION_AXIS_ICONS,
     POSITION_UNIT_PERCENT,
     ControllerButtonSpec,
+    ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateBinarySensorSpec,
     MotorControlSpec,
@@ -76,6 +77,25 @@ LIGHT_COLORS: Final = tuple(str(index) for index in range(1, 8))
 # The sonic massage frequency slider's 30, 40 and 50 Hz stops and their values.
 # Its first stop sends the massage timer off, which the timer already offers.
 MASSAGE_FREQUENCIES: Final = {"30": 5, "40": 9, "50": 13}
+# The noise page's NoiseType: none stops it (playNoise index 0, key 0x4023),
+# then white, pink and brown noise (0x4020-0x4022).
+NOISE_SOUNDS: Final = {
+    "off": 0x03104023,
+    "white": 0x03104020,
+    "pink": 0x03104021,
+    "brown": 0x03104022,
+}
+# The noise page's minus and plus buttons step its volume from 1 to 5.
+NOISE_VOLUME_MAX: Final = 5
+# The equalizer page's PresetEQMode 1-6 and their keys.
+SOUND_PRESETS: Final = {
+    "classical": 0x03104033,
+    "jazz": 0x0310403A,
+    "pop": 0x03104032,
+    "rock": 0x03104034,
+    "relax": 0x0310403B,
+    "game": 0x0310403C,
+}
 
 
 # The alarm page's two advanced alarms: slot 1 is the sleep alarm (list index
@@ -258,6 +278,11 @@ POSITIONS: Final = StateKey[dict[str, int]]("sleepstar_positions")
 # The commanded light color and massage frequency; the bed reports neither here.
 LIGHT_COLOR: Final = StateKey[str | None]("sleepstar_light_color")
 MASSAGE_FREQUENCY: Final = StateKey[str | None]("sleepstar_massage_frequency")
+# The commanded noise sound, noise volume and sound preset. The bed's 0x0E
+# sound report is kept as raw state only.
+NOISE_SOUND: Final = StateKey[str | None]("sleepstar_noise_sound")
+NOISE_VOLUME: Final = StateKey[int | None]("sleepstar_noise_volume")
+SOUND_PRESET: Final = StateKey[str | None]("sleepstar_sound_preset")
 # The two advanced alarms the bed reported: on, time and wake position.
 _ALARM_NAMES: Final = {1: "sleep", 2: "wake_up"}
 ALARM_ON: Final = {
@@ -612,11 +637,39 @@ class SleepStarController(BedController):
                 translation_key="sleepstar_massage_mode",
                 card=CARD_MASSAGE,
             ),
+            *self._audio_button_specs(),
         )
+
+    @staticmethod
+    def _audio_button_specs() -> tuple[ControllerButtonSpec, ...]:
+        """The acoustic page's music, USB and sound keys."""
+        specs = (
+            catalog_button(
+                f"sleepstar_{key}",
+                label,
+                lambda c, method=method: method(require_controller(c, SleepStarController)),
+                kind=Kind.EXTRA,
+                # Resetting discards the bed's sound settings: it asks first.
+                requires_confirmation=key == "reset_sound",
+                enforce_confirmation=key == "reset_sound",
+            )
+            for key, label, method in (
+                ("music", "Switch to music", SleepStarController.switch_to_music),
+                ("previous_track", "Previous track", SleepStarController.media_previous),
+                ("play_pause", "Play or pause music", SleepStarController.media_play_pause),
+                ("next_track", "Next track", SleepStarController.media_next),
+                ("volume_up", "Speaker volume up", SleepStarController.media_volume_up),
+                ("volume_down", "Speaker volume down", SleepStarController.media_volume_down),
+                ("usb_play", "Play USB music", SleepStarController.usb_play),
+                ("usb_exit", "Leave USB music", SleepStarController.usb_exit),
+                ("reset_sound", "Reset sound settings", SleepStarController.reset_sound),
+            )
+        )
+        return tuple(spec for spec in specs if spec is not None)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        """The light page's color swatches and the sonic massage frequency."""
+        """The light colors, massage frequency, white noise and sound presets."""
 
         async def color(c: BedController, option: str) -> None:
             await require_controller(c, SleepStarController).set_light_swatch(option)
@@ -624,7 +677,27 @@ class SleepStarController(BedController):
         async def frequency(c: BedController, option: str) -> None:
             await require_controller(c, SleepStarController).set_massage_frequency(option)
 
+        async def noise(c: BedController, option: str) -> None:
+            await require_controller(c, SleepStarController).set_noise_sound(option)
+
+        async def preset(c: BedController, option: str) -> None:
+            await require_controller(c, SleepStarController).select_sound_preset(option)
+
         return (
+            ControllerSelectSpec(
+                "sleepstar_noise_sound",
+                "sleepstar_noise_sound",
+                NOISE_SOUND,
+                tuple(NOISE_SOUNDS),
+                noise,
+            ),
+            ControllerSelectSpec(
+                "sleepstar_sound_preset",
+                "sleepstar_sound_preset",
+                SOUND_PRESET,
+                tuple(SOUND_PRESETS),
+                preset,
+            ),
             ControllerSelectSpec(
                 "sleepstar_light_color",
                 # The same StarCode palette and swatch order as the StarCode boxes.
@@ -641,6 +714,25 @@ class SleepStarController(BedController):
                 tuple(MASSAGE_FREQUENCIES),
                 frequency,
                 card=CARD_MASSAGE,
+            ),
+        )
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        """The noise page's volume, stepped from 1 to 5."""
+
+        async def volume(c: BedController, value: float) -> None:
+            await require_controller(c, SleepStarController).set_noise_volume(int(value))
+
+        return (
+            ControllerNumberSpec(
+                "sleepstar_noise_volume",
+                "sleepstar_noise_volume",
+                NOISE_VOLUME,
+                1,
+                NOISE_VOLUME_MAX,
+                1,
+                volume,
             ),
         )
 
@@ -1465,46 +1557,66 @@ class SleepStarController(BedController):
         await self.write_command(build_environment_register_query(address))
 
     async def media_previous(self) -> None:
-        """Select the previous media track."""
-        await self.write_command(wrap_control_box(star.normal(0x03104018)))
+        """Select the previous track (``prev``: the key twice, then STOP)."""
+        await self._send_twice_then_stop(wrap_control_box(star.normal(0x03104018)))
 
     async def media_play_pause(self) -> None:
-        """Toggle media playback."""
-        await self.write_command(wrap_control_box(star.normal(0x0310401A)))
+        """Play or pause the bed's music (``play``: the key twice, then STOP)."""
+        await self._send_twice_then_stop(wrap_control_box(star.normal(0x0310401A)))
 
     async def media_next(self) -> None:
-        """Select the next media track."""
-        await self.write_command(wrap_control_box(star.normal(0x03104019)))
+        """Select the next track (``next``: the key twice, then STOP)."""
+        await self._send_twice_then_stop(wrap_control_box(star.normal(0x03104019)))
+
+    async def _volume_tap(self, key: int) -> None:
+        """One tap of a volume key, which the app repeats while it is held.
+
+        Releasing it stops the repeat and sends STOP, as the app's button-up does.
+        """
+        try:
+            await self.write_command(wrap_control_box(star.normal(key)))
+            await asyncio.sleep(_SENDER_CADENCE_SECONDS)
+        finally:
+            with contextlib.suppress(BleakError, ConnectionError):
+                await self._send_stop()
 
     async def media_volume_up(self) -> None:
-        """Increase media volume by one command step."""
-        await self.write_command(wrap_control_box(star.normal(0x03104016)))
+        """Raise the speaker volume by one tap."""
+        await self._volume_tap(0x03104016)
 
     async def media_volume_down(self) -> None:
-        """Decrease media volume by one command step."""
-        await self.write_command(wrap_control_box(star.normal(0x03104017)))
+        """Lower the speaker volume by one tap."""
+        await self._volume_tap(0x03104017)
 
     async def usb_play(self) -> None:
-        """Select USB playback."""
-        await self.write_command(wrap_control_box(star.normal(51400707)))
+        """Play the bed's USB music (``playUSBMusic``: the key twice, then STOP)."""
+        await self._send_twice_then_stop(wrap_control_box(star.normal(0x03105003)))
 
     async def usb_exit(self) -> None:
-        """Exit USB playback."""
-        await self.write_command(wrap_control_box(star.normal(51396657)))
+        """Leave USB playback (``exitUSBMode``: the key twice)."""
+        await self.write_command(
+            wrap_control_box(star.normal(0x03104031)), repeat_count=2, repeat_delay_ms=100
+        )
 
-    async def play_noise(self, index: int) -> None:
-        """Play one of the three app-visible noise tracks."""
-        if index not in (1, 2, 3):
-            raise ValueError("SLEEPSTAR noise index must be 1, 2, or 3")
-        await self.write_command(wrap_control_box(star.normal(0x0310401F + index)))
-
-    async def stop_noise(self) -> None:
-        """Stop the current noise track."""
-        await self.write_command(wrap_control_box(star.normal(0x03104023)))
+    async def set_noise_sound(self, option: str) -> None:
+        """Play white, pink or brown noise, or stop it (``playNoise``: twice, then STOP)."""
+        try:
+            key = NOISE_SOUNDS[option]
+        except KeyError as err:
+            raise ValueError("Choose off, white, pink or brown noise") from err
+        await self._send_twice_then_stop(wrap_control_box(star.normal(key)), NOISE_SOUND(option))
 
     async def set_noise_volume(self, level: int) -> None:
-        """Set the app's raw noise-volume value."""
-        await self.write_command(wrap_control_box(star.extended(10, max(0, min(255, int(level))))))
+        """Set the noise volume from 1 to 5 (``noiseVolumeSet``: twice, then STOP)."""
+        if not 1 <= int(level) <= NOISE_VOLUME_MAX:
+            raise ValueError("Choose a noise volume from 1 to 5")
+        await self._send_twice_then_stop(
+            wrap_control_box(star.extended(0x0A, int(level))), NOISE_VOLUME(int(level))
+        )
+
+    async def switch_to_music(self) -> None:
+        """Switch the sonic speakers to acoustic (music) playback."""
+        await self.set_sonic_type(1)
 
     async def set_sonic_type(self, sonic_type: int) -> None:
         """Select normal massage (0) or acoustic playback (1), twice then STOP."""
@@ -1513,15 +1625,25 @@ class SleepStarController(BedController):
         await self._send_twice_then_stop(SleepStarCommands.SONIC_TYPES[sonic_type])
 
     async def reset_sound(self) -> None:
-        """Reset sound settings with the app's dedicated key."""
-        await self.write_command(wrap_control_box(star.normal(51396661)))
+        """Reset the sound settings (``resetSoundEffect``: the key twice).
 
-    async def select_sound_preset(self, preset: int) -> None:
-        """Select one of the six EQ presets in app order."""
-        keys = (51396659, 51396666, 51396658, 51396660, 51396667, 51396668)
-        if not 0 <= preset < len(keys):
-            raise ValueError("Choose a sound preset from 0 to 5")
-        await self.write_command(wrap_control_box(star.normal(keys[preset])))
+        The chosen preset no longer applies once the reset reached the bed.
+        """
+        with self.sent_state(SOUND_PRESET(None)):
+            await self.write_command(
+                wrap_control_box(star.normal(0x03104035)), repeat_count=2, repeat_delay_ms=100
+            )
+
+    async def select_sound_preset(self, option: str) -> None:
+        """Select one of the six sound presets (``changeSoundEffectPresetMode``: twice)."""
+        try:
+            key = SOUND_PRESETS[option]
+        except KeyError as err:
+            raise ValueError("Choose classical, jazz, pop, rock, relax or game") from err
+        with self.sent_state(SOUND_PRESET(option)):
+            await self.write_command(
+                wrap_control_box(star.normal(key)), repeat_count=2, repeat_delay_ms=100
+            )
 
     async def set_sound_cutoff(self, value: int) -> None:
         """Set the raw sound-cutoff value."""

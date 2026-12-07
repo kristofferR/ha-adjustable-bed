@@ -6222,6 +6222,9 @@
  "number:sleepfunction_lamp_timeout": {
   "card_section": "utility"
  },
+ "number:sleepstar_noise_volume": {
+  "card_section": "utility"
+ },
  "number:sleeptracker_left_level": {
   "card_section": "climate"
  },
@@ -6821,6 +6824,12 @@
  },
  "select:sleepstar_massage_frequency": {
   "card_section": "massage"
+ },
+ "select:sleepstar_noise_sound": {
+  "card_section": "utility"
+ },
+ "select:sleepstar_sound_preset": {
+  "card_section": "utility"
  },
  "select:sleeptracker_left_curve": {
   "card_section": "climate"
