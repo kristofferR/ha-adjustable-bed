@@ -295,7 +295,16 @@ def async_carry_over_retyped_entities(
 ) -> None:
     """Give each retyped entity's new row the old row's ID and user settings."""
     registry = er.async_get(hass)
-    for runtime in entity_runtimes(coordinator):
+
+    def enable(unique_id: str, domain: str) -> None:
+        entity_id = registry.async_get_entity_id(domain, DOMAIN, unique_id)
+        row = registry.async_get(entity_id) if entity_id else None
+        if row is not None and row.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+            registry.async_update_entity(row.entity_id, disabled_by=None)
+
+    runtimes = entity_runtimes(coordinator)
+    sides_enabled: list[frozenset[tuple[str, str]]] = []
+    for runtime in runtimes:
         for retype in RETYPES:
             if runtime.bed_type in retype.keep_on or (
                 retype.only_on and runtime.bed_type not in retype.only_on
@@ -313,12 +322,15 @@ def async_carry_over_retyped_entities(
                 runtime.entity_unique_id(retype.new_key),
             )
         controller = runtime.capability_controller
-        newly_enabled = controller.newly_enabled_entities if controller is not None else ()
+        newly_enabled = controller.newly_enabled_entities if controller is not None else frozenset()
+        sides_enabled.append(newly_enabled)
         for domain, key in (*NOW_ENABLED, *newly_enabled):
-            entity_id = registry.async_get_entity_id(domain, DOMAIN, runtime.entity_unique_id(key))
-            row = registry.async_get(entity_id) if entity_id else None
-            if row is not None and row.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
-                registry.async_update_entity(row.entity_id, disabled_by=None)
+            enable(runtime.entity_unique_id(key), domain)
+    if len(runtimes) > 1 and sides_enabled:
+        # A pair's parent offers a button both sides have as one "<key>_both" button.
+        for domain, key in frozenset.intersection(*sides_enabled):
+            if domain == "button":
+                enable(coordinator.entity_unique_id(f"{key}_both"), domain)
 
     @callback
     def report(_hass: HomeAssistant) -> None:

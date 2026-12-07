@@ -274,6 +274,13 @@ class AppController(ProfileExecution[AppProfile], BedController):
             )
         return unique_buttons(specs)
 
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # Music was a disabled extra before it became the preset it is.
+        if any(action.key == "music" for action in self.profile.actions):
+            return frozenset({("button", "music")})
+        return frozenset()
+
     def controller_button_available(self, key: str) -> bool:
         """Old layout entities cannot keep a control admitted after reload."""
         return any(spec.key == key for spec in self.controller_button_specs)

@@ -923,6 +923,8 @@ async def test_music_key_is_a_stored_position_preset(app, layout):
     assert spec.translation_placeholders == {"action": "Music"}
     assert spec.card.section == "presets"
     assert spec.entity_registry_enabled_default
+    # An earlier release created it disabled; startup enables that row.
+    assert ctrl.newly_enabled_entities == {("button", "music")}
     await spec.press_fn(ctrl)
     mask = next(a.mask for a in ctrl.profile.actions if a.key == "music")
     assert packets(coord)[0] == ctrl._frame(mask)

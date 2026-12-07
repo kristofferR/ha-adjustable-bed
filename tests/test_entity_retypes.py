@@ -628,3 +628,40 @@ async def test_only_a_dreamsense_bed_with_the_light_timer_gets_it_for_its_number
     assert registry.async_get("number.bed_light") is None
     new = registry.async_get("select.bed_light")
     assert new is not None and new.unique_id == f"{ADDRESS}_light_timer"
+
+
+async def test_a_newly_enabled_button_is_enabled_on_both_sides_and_the_pair(
+    hass: HomeAssistant,
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    controller = SimpleNamespace(newly_enabled_entities=frozenset({("button", "music")}))
+    sides = tuple(
+        SimpleNamespace(
+            bed_type="keeson",
+            capability_controller=controller,
+            entity_unique_id=lambda key, side=side: f"{ADDRESS}_{key}_{side}",
+        )
+        for side in ("left", "right")
+    )
+    pair = SimpleNamespace(entity_unique_id=lambda key: f"{ADDRESS}_{key}")
+    rows = {
+        key: registry.async_get_or_create(
+            "button", DOMAIN, f"{ADDRESS}_{key}", config_entry=entry,
+            disabled_by=er.RegistryEntryDisabler.INTEGRATION,
+        )
+        for key in ("music_left", "music_right", "music_both")
+    }
+    registry.async_update_entity(
+        rows["music_right"].entity_id, disabled_by=er.RegistryEntryDisabler.USER
+    )
+    with patch(
+        "custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=sides
+    ):
+        async_carry_over_retyped_entities(hass, entry, pair)
+    state = {key: registry.async_get(row.entity_id).disabled_by for key, row in rows.items()}
+    assert state == {
+        "music_left": None,
+        "music_right": er.RegistryEntryDisabler.USER,  # The user's choice stays.
+        "music_both": None,
+    }
