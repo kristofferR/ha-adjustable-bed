@@ -491,6 +491,19 @@ async def test_a_stalled_read_gives_the_link_back(
     assert _writes(enhanced_ble) == [lp_control.massage_switch(True)]
 
 
+async def test_a_refused_subscription_leaves_the_controls_working(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    enhanced_ble.start_notify.side_effect = TimeoutError
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    # No reports can arrive, so no state is read.
+    assert not _writes(enhanced_ble)
+    await coordinator.async_execute_controller_command(lambda c: c.set_massage(True))
+    assert _writes(enhanced_ble) == [lp_control.massage_switch(True)]
+
+
 async def test_a_read_a_command_preempted_is_sent_after_it(
     hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
 ):

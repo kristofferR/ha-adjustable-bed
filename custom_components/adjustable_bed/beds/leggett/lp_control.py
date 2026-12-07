@@ -275,10 +275,10 @@ class LpControlRichmatController(RichmatProfileController):
             self._show(lp_control.decode(value))
 
         try:
-            async with self.ble_lock:
+            async with self.ble_lock, asyncio.timeout(DEVICE_INFO_READ_TIMEOUT):
                 await client.start_notify(lp_control.RX, receive)
-        except BleakError as err:
-            _LOGGER.debug("LP Control state reports unavailable on %s: %s", client.address, err)
+        except (BleakError, TimeoutError) as err:
+            _LOGGER.debug("LP Control state reports unavailable on %s: %r", client.address, err)
             return
         self._rx_client = client
 
