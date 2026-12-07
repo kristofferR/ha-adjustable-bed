@@ -22482,7 +22482,7 @@
 "dreamotion_smart": {
 "info": {"bed_type": "dreamotion_smart", "controller": "DreamotionSmartController", "module": "jiecang.dreamotion_smart", "pulse": [4, 300]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e40fe62","notify","",1,0],[0,"6e40fe61",true,"f1f100020000027e",1,0],[307,"6e40fe61",true,"f1f14302a200e77e",1,0],[607,"6e40fe61",true,"f1f14002a200e47e",1,0],[907,"6e40fe61",true,"f1f18002a200247e",1,0],[1207,"6e40fe61",true,"f1f18105a200000000287e",1,0],[1507,"6e40fe61",true,"f1f18202a200267e",1,0],[1514,"6e40fe61",true,"f1f14507a2000000000000ee7e",1,0],[1521,"6e40fe61",true,"f1f1440da2000000000000000000000000f37e",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e40fe62","notify","",1,0],[0,"6e40fe61",true,"f1f100020000027e",1,0],[307,"6e40fe61",true,"f1f14302a200e77e",1,0],[607,"6e40fe61",true,"f1f14002a200e47e",1,0],[907,"6e40fe61",true,"f1f18002a200247e",1,0],[1207,"6e40fe61",true,"f1f18105a200000000287e",1,0],[1507,"6e40fe61",true,"f1f18202a200267e",1,0],[1514,"6e40fe61",true,"f1f14507a2000000000000ee7e",1,0],[1521,"6e40fe61",true,"f1f1440da2000000000000000000000000f37e",1,0],[1528,"6e40fe61",true,"f1f18705a2000000002e7e",1,0],[1535,"6e40fe61",true,"f1f18603a200002b7e",1,0],[1542,"6e40fe61",true,"f1f15801a2fb7e",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f1190200001b7e",4,307],[1228,"6e40fe61",true,"f1f14e020000507e",1,0]]},
 "head_down": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f11a0200001c7e",4,307],[1228,"6e40fe61",true,"f1f14e020000507e",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f14e020000507e",1,0]]},
@@ -22545,7 +22545,7 @@
 "button:dreamotion_smart_pattern": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18105a1010202032f7e",1,0]]},
 "button:dreamotion_smart_save_light": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f14507a164ff8000012cfd7e",1,0]]},
 "button:dreamotion_smart_preview_light": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f14507a164ff8000012cfd7e",1,0],[307,"6e40fe61",true,"f1f14302a101e77e",1,0]]},
-"button:dreamotion_smart_refresh": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f100020000027e",1,0],[307,"6e40fe61",true,"f1f14302a200e77e",1,0],[607,"6e40fe61",true,"f1f14002a200e47e",1,0],[907,"6e40fe61",true,"f1f18002a200247e",1,0],[1207,"6e40fe61",true,"f1f18105a200000000287e",1,0],[1507,"6e40fe61",true,"f1f18202a200267e",1,0],[1514,"6e40fe61",true,"f1f14507a2000000000000ee7e",1,0],[1521,"6e40fe61",true,"f1f1440da2000000000000000000000000f37e",1,0]]},
+"button:dreamotion_smart_refresh": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f100020000027e",1,0],[307,"6e40fe61",true,"f1f14302a200e77e",1,0],[607,"6e40fe61",true,"f1f14002a200e47e",1,0],[907,"6e40fe61",true,"f1f18002a200247e",1,0],[1207,"6e40fe61",true,"f1f18105a200000000287e",1,0],[1507,"6e40fe61",true,"f1f18202a200267e",1,0],[1514,"6e40fe61",true,"f1f14507a2000000000000ee7e",1,0],[1521,"6e40fe61",true,"f1f1440da2000000000000000000000000f37e",1,0],[1528,"6e40fe61",true,"f1f18705a2000000002e7e",1,0],[1535,"6e40fe61",true,"f1f18603a200002b7e",1,0],[1542,"6e40fe61",true,"f1f15801a2fb7e",1,0]]},
 "select:dreamotion_smart_mode=inherent": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18002a132557e",1,0],[307,"6e40fe61",true,"f1f18105a1000001032b7e",1,0]]},
 "select:dreamotion_smart_mode=acoustic": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18002a100237e",1,0]]},
 "select:dreamotion_smart_page=timed": {"status":"no_writes"},
@@ -22553,6 +22553,12 @@
 "select:dreamotion_smart_slot=1": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f1440da164ff00003200ff00190000ff9e7e",1,0],[307,"6e40fe61",true,"f1f14c05a164ff0000557e",1,0]]},
 "select:dreamotion_smart_slot=2": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f1440da164ff00003200ff00190000ff9e7e",1,0],[307,"6e40fe61",true,"f1f14c05a13200ff00237e",1,0]]},
 "select:dreamotion_smart_slot=3": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f1440da164ff00003200ff00190000ff9e7e",1,0],[307,"6e40fe61",true,"f1f14c05a1190000ff0a7e",1,0]]},
+"select:dreamotion_smart_white_noise_sound=campfire": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18705a10105001e517e",1,0],[307,"6e40fe61",true,"f1f18603a10105307e",1,0]]},
+"select:dreamotion_smart_white_noise_sound=frogs": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18705a10205001e527e",1,0],[307,"6e40fe61",true,"f1f18603a10205317e",1,0]]},
+"select:dreamotion_smart_white_noise_sound=rain": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18705a10305001e537e",1,0],[307,"6e40fe61",true,"f1f18603a10305327e",1,0]]},
+"select:dreamotion_smart_white_noise_sound=running_water": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18705a10405001e547e",1,0],[307,"6e40fe61",true,"f1f18603a10405337e",1,0]]},
+"select:dreamotion_smart_white_noise_sound=waves": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18705a10505001e557e",1,0],[307,"6e40fe61",true,"f1f18603a10505347e",1,0]]},
+"select:dreamotion_smart_white_noise_sound=custom": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18705a1a005001ef07e",1,0],[307,"6e40fe61",true,"f1f18603a1a005cf7e",1,0]]},
 "select:dreamotion_smart_duration=0": {"status":"no_writes"},
 "select:dreamotion_smart_duration=60": {"status":"no_writes"},
 "select:dreamotion_smart_duration=120": {"status":"no_writes"},
@@ -22566,8 +22572,12 @@
 "select:dreamotion_smart_duration=1800": {"status":"no_writes"},
 "switch:dreamotion_smart_sensor=on": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f14002a101e47e",1,0]]},
 "switch:dreamotion_smart_sensor=off": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f14002a100e37e",1,0]]},
+"switch:dreamotion_smart_white_noise=on": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18603a1a105d07e",1,0]]},
+"switch:dreamotion_smart_white_noise=off": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18603a100052f7e",1,0]]},
 "number:dreamotion_smart_acoustic_volume=0": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18202a100257e",1,0]]},
-"number:dreamotion_smart_acoustic_volume=10": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18202a10a2f7e",1,0]]}
+"number:dreamotion_smart_acoustic_volume=10": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18202a10a2f7e",1,0]]},
+"number:dreamotion_smart_white_noise_volume=0": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18705a1a000001eeb7e",1,0]]},
+"number:dreamotion_smart_white_noise_volume=10": {"status":"ok","writes":[[0,"6e40fe61",true,"f1f18705a1a00a001ef57e",1,0]]}
 }},
 "dreamsense": {
 "info": {"bed_type": "dreamsense", "controller": "DreamSenseController", "module": "dreamsense.controller", "pulse": [10, 100]},

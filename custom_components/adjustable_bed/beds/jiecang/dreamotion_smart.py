@@ -50,6 +50,10 @@ PATTERN: Final = StateKey[int | None]("dreamotion_smart_pattern")
 TIMER: Final = StateKey[int | None]("dreamotion_smart_timer")
 SECONDS: Final = StateKey[int | None]("dreamotion_smart_seconds")
 ACOUSTIC_VOLUME: Final = StateKey[int | None]("dreamotion_smart_acoustic_volume")
+WHITE_NOISE: Final = StateKey[bool | None]("dreamotion_smart_white_noise")
+WHITE_NOISE_SOUND: Final = StateKey[str | None]("dreamotion_smart_white_noise_sound")
+WHITE_NOISE_VOLUME: Final = StateKey[int | None]("dreamotion_smart_white_noise_volume")
+WHITE_NOISE_TIMER: Final = StateKey[str | None]("dreamotion_smart_white_noise_timer")
 PAGE: Final = StateKey[str | None]("dreamotion_smart_page")
 SLOT: Final = StateKey[str | None]("dreamotion_smart_slot")
 # Explicit edits survive replacement of the connection-scoped controller.
@@ -79,6 +83,10 @@ class DreamotionSmartController(JiecangProfileController):
         self._mode_known = False
         self._timed: tuple[app.Color, int] | None = None
         self._colors: tuple[app.Color, app.Color, app.Color] | None = None
+        # The white noise the bed reports: sound code, volume and timer, and
+        # whether its custom sound slot holds a file.
+        self._white_noise: tuple[int, int, int] | None = None
+        self._custom_sound: bool | None = None
         page = coordinator.controller_state.get(PAGE)
         slot = coordinator.controller_state.get(SLOT)
         self._page = page if isinstance(page, str) and page in ("timed", "presets") else "timed"
@@ -205,6 +213,7 @@ class DreamotionSmartController(JiecangProfileController):
         self._massage = app.Massage()
         self._massage_known = self._mode_known = False
         self._timed = self._colors = None
+        self._white_noise = self._custom_sound = None
         self.forward_controller_state_updates(
             SENSOR_ENABLED(None),
             MODE(None),
@@ -217,6 +226,10 @@ class DreamotionSmartController(JiecangProfileController):
             UNDER_BED_LIGHTS_RGB(None),
             LIGHT_LEVEL(None),
             ACOUSTIC_VOLUME(None),
+            WHITE_NOISE(None),
+            WHITE_NOISE_SOUND(None),
+            WHITE_NOISE_VOLUME(None),
+            WHITE_NOISE_TIMER(None),
         )
         self._publish_duration()
 
@@ -318,6 +331,10 @@ class DreamotionSmartController(JiecangProfileController):
         # Android page happens to own its shared completion callback.
         await self._write(link, app.query(0x45), self._coordinator.cancel_command)
         await self._write(link, app.query(0x44), self._coordinator.cancel_command)
+        # The Relax page's white noise state, in the app's order.
+        await self._write(link, app.query(0x87), self._coordinator.cancel_command)
+        await self._write(link, app.query(0x86), self._coordinator.cancel_command)
+        await self._write(link, app.query(0x58), self._coordinator.cancel_command)
 
     async def _wait_light_settings(self, link: _Link, *, timed: bool) -> None:
         await self._wait_settings(
@@ -431,6 +448,14 @@ class DreamotionSmartController(JiecangProfileController):
             self.forward_controller_state_updates(
                 ACOUSTIC_VOLUME(level if level <= app.ACOUSTIC_VOLUME_MAX else None)
             )
+        elif op == 0x86:
+            self.forward_controller_state_updates(WHITE_NOISE(payload[0] != app.WHITE_NOISE_STOP))
+        elif op == 0x87:
+            sound, volume = payload[0], payload[1]
+            self._white_noise = sound, volume, int.from_bytes(payload[2:4], "big")
+            self._publish_white_noise()
+        elif op == 0x58:
+            self._custom_sound = payload[0] != 0
         elif op == 0x45:
             self._timed = app.Color(*payload[:4]), int.from_bytes(payload[4:], "big")
             self._publish_duration()
@@ -442,8 +467,30 @@ class DreamotionSmartController(JiecangProfileController):
                 app.Color(*payload[8:12]),
             )
             self._publish_color()
-        if op in (0x44, 0x45, 0x80, 0x81) and self._link is not None:
+        if op in (0x44, 0x45, 0x58, 0x80, 0x81, 0x87) and self._link is not None:
             self._link.readback_changed.set()
+
+    def _publish_white_noise(self) -> None:
+        if self._white_noise is None:
+            return
+        sound, volume, duration = self._white_noise
+        names = {code: name for name, code in app.WHITE_NOISE_SOUNDS.items()}
+        timer = (
+            "All night"
+            if duration == app.WHITE_NOISE_ALL_NIGHT
+            else "Keep playing"
+            if duration == app.WHITE_NOISE_KEEP_PLAYING
+            else f"{duration} min"
+            if duration < 60
+            else f"{duration // 60} h"
+            if duration % 60 == 0
+            else f"{duration // 60} h {duration % 60} min"
+        )
+        self.forward_controller_state_updates(
+            WHITE_NOISE_SOUND(names.get(sound)),
+            WHITE_NOISE_VOLUME(volume if volume <= app.WHITE_NOISE_VOLUME_MAX else None),
+            WHITE_NOISE_TIMER(timer),
+        )
 
     def _publish_massage(self) -> None:
         s = self._massage
@@ -598,6 +645,78 @@ class DreamotionSmartController(JiecangProfileController):
         link = self._live()
         with self._setting_state(link, 0x82, (ACOUSTIC_VOLUME(level),), lambda _sent: None):
             await self._write(link, app.setting(0x82, level), self._coordinator.cancel_command)
+
+    async def _white_noise_settings(self, link: _Link) -> tuple[int, int, int]:
+        await self._wait_settings(link, lambda: self._white_noise is not None, "white noise")
+        assert self._white_noise is not None
+        return self._white_noise
+
+    async def set_white_noise(self, on: bool) -> None:
+        """The Relax page's play and stop buttons, at the reported volume."""
+        link = self._live()
+        _sound, volume, _duration = await self._white_noise_settings(link)
+        command = app.WHITE_NOISE_RESUME if on else app.WHITE_NOISE_STOP
+        with self._setting_state(link, 0x86, (WHITE_NOISE(on),), lambda _sent: None):
+            await self._write(
+                link, app.white_noise_play(command, volume), self._coordinator.cancel_command
+            )
+
+    async def select_white_noise_sound(self, option: str) -> None:
+        """Choosing a sound sets it with the current volume and timer, then plays it."""
+        if option not in app.WHITE_NOISE_SOUNDS:
+            raise invalid("option_unavailable")
+        link, cancel = self._live(), self._coordinator.cancel_command
+        _sound, volume, duration = await self._white_noise_settings(link)
+        if option == "custom":
+            # The app offers the custom sound only once the bed holds one.
+            await self._wait_settings(link, lambda: self._custom_sound is not None, "white noise")
+            if not self._custom_sound:
+                raise invalid("dreamotion_smart_custom_sound")
+        sound = app.WHITE_NOISE_SOUNDS[option]
+
+        def remember(sent: bool) -> None:
+            if sent and self._white_noise is not None:
+                self._white_noise = (sound, *self._white_noise[1:])
+
+        # This method owns the play frame's accounting from the start: a play
+        # write that returns has counted itself (sent, or skipped on cancel);
+        # any other ending holds the play frame back.
+        play_sent = play_returned = False
+
+        def played() -> None:
+            nonlocal play_sent
+            play_sent = True
+
+        try:
+            with self._setting_state(link, 0x87, (WHITE_NOISE_SOUND(option),), remember):
+                await self._write(link, app.white_noise_settings(sound, volume, duration), cancel)
+            if await self._pause(app.WHITE_NOISE_PLAY_DELAY_MS, cancel):
+                return
+            with self._setting_state(link, 0x86, (WHITE_NOISE(True),), lambda _sent: None):
+                await self._write(
+                    link, app.white_noise_play(sound, volume), cancel, on_sent=played
+                )
+                play_returned = True
+        finally:
+            if not play_sent and not play_returned:
+                note_frame_skipped()
+
+    async def set_white_noise_volume(self, level: int) -> None:
+        if type(level) is not int or not 0 <= level <= app.WHITE_NOISE_VOLUME_MAX:
+            raise invalid("option_unavailable")
+        link = self._live()
+        sound, _volume, duration = await self._white_noise_settings(link)
+
+        def remember(sent: bool) -> None:
+            if sent and self._white_noise is not None:
+                self._white_noise = (self._white_noise[0], level, self._white_noise[2])
+
+        with self._setting_state(link, 0x87, (WHITE_NOISE_VOLUME(level),), remember):
+            await self._write(
+                link,
+                app.white_noise_settings(sound, level, duration),
+                self._coordinator.cancel_command,
+            )
 
     async def set_sensor(self, on: bool) -> None:
         await self.write_command(app.setting(0x40, int(on)))
@@ -903,6 +1022,15 @@ class DreamotionSmartController(JiecangProfileController):
                 card=CARD_LIGHTING,
             ),
             ControllerSelectSpec(
+                "dreamotion_smart_white_noise_sound",
+                "dreamotion_smart_white_noise_sound",
+                WHITE_NOISE_SOUND,
+                tuple(app.WHITE_NOISE_SOUNDS),
+                lambda c, o: require_controller(
+                    c, DreamotionSmartController
+                ).select_white_noise_sound(o),
+            ),
+            ControllerSelectSpec(
                 "dreamotion_smart_duration",
                 "dreamotion_smart_duration",
                 DURATION,
@@ -925,6 +1053,16 @@ class DreamotionSmartController(JiecangProfileController):
                 _set_acoustic_volume,
                 card=CARD_MASSAGE,
             ),
+            ControllerNumberSpec(
+                "dreamotion_smart_white_noise_volume",
+                "dreamotion_smart_white_noise_volume",
+                WHITE_NOISE_VOLUME,
+                0,
+                app.WHITE_NOISE_VOLUME_MAX,
+                1,
+                _set_white_noise_volume,
+                cancel_running=False,
+            ),
         )
 
     async def _duration_option(self, option: str) -> None:
@@ -938,6 +1076,13 @@ class DreamotionSmartController(JiecangProfileController):
                 "dreamotion_smart_sensor",
                 lambda c, on: require_controller(c, DreamotionSmartController).set_sensor(on),
                 state_key=SENSOR_ENABLED,
+                card=CARD_UTILITY,
+            ),
+            ControllerSwitchSpec(
+                "dreamotion_smart_white_noise",
+                "dreamotion_smart_white_noise",
+                lambda c, on: require_controller(c, DreamotionSmartController).set_white_noise(on),
+                state_key=WHITE_NOISE,
                 card=CARD_UTILITY,
             ),
         )
@@ -961,6 +1106,7 @@ class DreamotionSmartController(JiecangProfileController):
                 (PATTERN, "mdi:waveform", CARD_MASSAGE, None),
                 (TIMER, "mdi:timer", CARD_MASSAGE, "min"),
                 (SECONDS, "mdi:timer", CARD_LIGHTING, "s"),
+                (WHITE_NOISE_TIMER, "mdi:timer-music", CARD_UTILITY, None),
             )
         )
 
@@ -972,6 +1118,14 @@ async def _set_acoustic_volume(controller: BedController, value: float) -> None:
     if not float(value).is_integer():
         raise invalid("option_unavailable")
     await require_controller(controller, DreamotionSmartController).set_acoustic_volume(int(value))
+
+
+async def _set_white_noise_volume(controller: BedController, value: float) -> None:
+    if not float(value).is_integer():
+        raise invalid("option_unavailable")
+    await require_controller(controller, DreamotionSmartController).set_white_noise_volume(
+        int(value)
+    )
 
 
 async def _select_page(controller: BedController, option: str) -> None:

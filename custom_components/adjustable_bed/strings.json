@@ -8613,6 +8613,9 @@
       "dreamotion_smart_timer": {
         "name": "Massage timer"
       },
+      "dreamotion_smart_white_noise_timer": {
+        "name": "White noise timer"
+      },
       "dreamotion_smart_seconds": {
         "name": "Timed light duration"
       },
@@ -9132,6 +9135,9 @@
       "dreamotion_smart_sensor": {
         "name": "Human detection"
       },
+      "dreamotion_smart_white_noise": {
+        "name": "White noise"
+      },
       "ar_connect_silent": {
         "name": "Silent"
       },
@@ -9627,6 +9633,9 @@
       },
       "dreamotion_smart_acoustic_volume": {
         "name": "Acoustic massage volume"
+      },
+      "dreamotion_smart_white_noise_volume": {
+        "name": "White noise volume"
       },
       "softide_335_waist_heat_duration": {
         "name": "Waist heating timer"
@@ -11812,6 +11821,17 @@
           "pattern_2": "Pattern 2",
           "pattern_3": "Pattern 3",
           "pattern_4": "Pattern 4"
+        }
+      },
+      "dreamotion_smart_white_noise_sound": {
+        "name": "White noise sound",
+        "state": {
+          "campfire": "Campfire burning",
+          "frogs": "Frog croaking",
+          "rain": "Rain",
+          "running_water": "Running water",
+          "waves": "Waves",
+          "custom": "Custom sound"
         }
       },
       "dreamotion_smart_mode": {
@@ -19312,6 +19332,9 @@
     },
     "dreamsense_action": {
       "message": "Choose a control or setting offered by this bed product."
+    },
+    "dreamotion_smart_custom_sound": {
+      "message": "The bed has no custom sound yet. Add one in the Dreamotion app first."
     },
     "dreamsense_capability": {
       "message": "The bed must report support for this feature on the current connection first."

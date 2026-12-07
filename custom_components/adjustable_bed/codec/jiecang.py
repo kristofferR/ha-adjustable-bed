@@ -387,11 +387,13 @@ def parse_sendinfo_record(data: bytes) -> tuple[int, bytes] | None:
 
     The app dispatches a single notification by F2F2/opcode and fixed offsets.
     Short callbacks are ignored safely; no stream reassembly is implied.
-    82 is the acoustic massage volume.
+    82 is the acoustic massage volume; 86, 87 and 58 are the white noise state.
     """
     if data[:2] != b"\xf2\xf2" or len(data) < 3:
         return None
-    size = {0x40: 1, 0x43: 1, 0x80: 1, 0x81: 4, 0x82: 1, 0x45: 6, 0x44: 12}.get(data[2])
+    size = {0x40: 1, 0x43: 1, 0x80: 1, 0x81: 4, 0x82: 1, 0x86: 1, 0x87: 4, 0x58: 1, 0x45: 6, 0x44: 12}.get(
+        data[2]
+    )
     if size is None or len(data) < 5 + size:
         return None
     return data[2], data[5:5 + size]

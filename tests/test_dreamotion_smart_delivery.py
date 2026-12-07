@@ -198,6 +198,54 @@ async def test_composite_cut_between_frames_marks_value_and_cache_unknown(
     assert client.write_gatt_char.await_args_list[0].args[1][2] in (0x80, 0x44, 0x45)
 
 
+@pytest.mark.parametrize("window", ("settings_write", "play_lock"))
+async def test_a_sound_pick_cancelled_before_its_play_frame_is_partial(
+    settings, window, monkeypatch
+):
+    target, c, client = settings
+    paused, resume = asyncio.Event(), asyncio.Event()
+
+    async def pause(_ms, cancel):
+        paused.set()
+        await resume.wait()
+        return cancel.is_set()
+
+    monkeypatch.setattr(c, "_pause", pause)
+    c._receive(bytes.fromhex("f2f28705a10305001e"))
+    c._receive(bytes.fromhex("f2f28603a10005"))
+    entered, release = asyncio.Event(), asyncio.Event()
+    results, tasks = [], []
+
+    async def write(*args, **kwargs):
+        entered.set()
+        await release.wait()
+
+    async def operation(ctrl):
+        tasks.append(asyncio.current_task())
+        with delivered(results.append):
+            await ctrl.select_white_noise_sound("waves")
+
+    if window == "settings_write":
+        client.write_gatt_char.side_effect = write
+    task = asyncio.create_task(target.async_execute_controller_command(operation))
+    if window == "settings_write":
+        await entered.wait()  # The settings frame is in flight.
+        tasks[0].cancel()
+        release.set()
+    else:
+        await paused.wait()  # The settings frame went out.
+        async with c._ble_lock:  # The play frame waits for the lock.
+            resume.set()
+            for _ in range(5):
+                await asyncio.sleep(0)
+            tasks[0].cancel()
+    await task
+    assert tasks[0].cancelled()
+    assert results == [Delivery.PARTIAL]
+    assert [a.args[1][2] for a in client.write_gatt_char.await_args_list] == [0x87]
+    assert target.controller_state[bed.WHITE_NOISE] is False
+
+
 @pytest.mark.parametrize("kind", ("timer", "mode", "rgb", "saved"))
 @pytest.mark.parametrize("partial", (False, True))
 async def test_newer_notifications_win_over_command_echo_and_invalidation(settings, kind, partial):

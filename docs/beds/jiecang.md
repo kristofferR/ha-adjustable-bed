@@ -1383,6 +1383,15 @@ Off option. **Acoustic massage volume** (0 to 10) sets the sound level of the
 acoustic massage, as the massage page's sound buttons do, and shows the level the
 bed reports.
 
+The Relax page's white noise is available too. **White noise** plays or stops
+the current sound at the reported volume. **White noise sound** picks one of the
+bed's stored sounds (campfire, frogs, rain, running water, waves or the custom
+sound), sends it with the current volume and timer, then plays it 300 ms later.
+The custom sound is refused until the bed reports a file in its custom slot.
+**White noise volume** (0 to 10) keeps the sound and timer. **White noise timer**
+shows the timer the bed reports (minutes, all night or keep playing). These
+controls wait for the bed's white noise report on the current connection.
+
 One RGB light edits either timed settings or a selected saved entry. Choose the
 light settings page, then use the light's color/brightness controls. The three
 entries are saved presets, not physical zones. Choose a saved entry to save the
@@ -1429,6 +1438,10 @@ Refresh settings if a receiver has not reported the fields needed for an edit.
 | Inherent vibration mode | `F1 F1 80 02 A1 32 55 7E` |
 | Acoustic vibration mode | `F1 F1 80 02 A1 00 23 7E` |
 | Acoustic massage volume 5 | `F1 F1 82 02 A1 05 2A 7E` |
+| White noise play (resume) at volume 5 | `F1 F1 86 03 A1 A1 05 D0 7E` |
+| White noise stop at volume 5 | `F1 F1 86 03 A1 00 05 2F 7E` |
+| White noise rain at volume 5 | `F1 F1 86 03 A1 03 05 32 7E` |
+| White noise settings (rain, volume 5, 30 min) | `F1 F1 87 05 A1 03 05 00 1E 53 7E` |
 | Massage record (back=1, foot=2, pattern=1, timer=30 min) | `F1 F1 81 05 A1 01 02 01 03 2E 7E` |
 | Timed RGB (100%, red, 300 s) | `F1 F1 45 07 A1 64 FF 00 00 01 2C 7D 7E` |
 | Saved RGB entries (red/green/blue) | `F1 F1 44 0D A1 64 FF 00 00 32 00 FF 00 19 00 00 FF 9E 7E` |
@@ -1441,6 +1454,9 @@ Refresh settings if a receiver has not reported the fields needed for an edit.
 | Query 82 | `F1 F1 82 02 A2 00 26 7E` |
 | Query 45 | `F1 F1 45 07 A2 00 00 00 00 00 00 EE 7E` |
 | Query 44 | `F1 F1 44 0D A2 00 00 00 00 00 00 00 00 00 00 00 00 F3 7E` |
+| Query 87 | `F1 F1 87 05 A2 00 00 00 00 2E 7E` |
+| Query 86 | `F1 F1 86 03 A2 00 00 2B 7E` |
+| Query 58 | `F1 F1 58 01 A2 FB 7E` |
 
 | Action | Timing |
 |---|---|
@@ -1450,10 +1466,16 @@ Refresh settings if a receiver has not reported the fields needed for an edit.
 | Main queries | 43 at 300 ms, 40 at 600 ms, 80 at 900 ms, 81 at 1200 ms, 82 at 1500 ms |
 | Android massage page queries | 80 at 0 ms, 81 at 250 ms, 82 at 500 ms |
 | Light durations (seconds) | 0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800 |
+| White noise sound to play | 300 ms |
+| White noise sounds | campfire 01, frogs 02, rain 03, running_water 04, waves 05, custom A0 |
 <!-- /generated -->
 
 Record payloads start with `A1` for settings and `A2` for queries. `81` carries
-back, foot, pattern and timer index; `82` carries the acoustic massage volume. `45` carries brightness, red, green, blue and
+back, foot, pattern and timer index; `82` carries the acoustic massage volume.
+`87` carries the white noise sound, volume and a big-endian timer (`FE FE` all
+night, `FF FF` keep playing, otherwise minutes); `86` carries the sound to play,
+`A1` to resume or `00` to stop, then the volume. `58` reports whether the custom
+sound slot holds a file (`00` empty). `45` carries brightness, red, green, blue and
 a big-endian duration; `44` carries three brightness/R/G/B entries; `4C` previews
 one entry. Brightness is percent. Timer indices 0/1/2/3 mean off/10/20/30 minutes.
 
@@ -1468,7 +1490,7 @@ Acoustic mode waits 500 ms and sends no second frame.
 The Android Main query train is conditional on its callback owner and only
 addresses the first selected receiver. Home Assistant subscribes and queries
 all supported state on each receiver's own connection, including both light
-records, and the acoustic volume. Native cancellation sends release even where
+records, the acoustic volume and the white noise state. Native cancellation sends release even where
 the Android screen lacks a cancel/lifecycle handler. Explicit STOP releases
 immediately; it does not connect a replacement receiver to send stale cleanup.
 Writes are serialized by Home Assistant and have no app-protocol retry.
@@ -1479,8 +1501,9 @@ write-without-response. Ambiguous matching roles are rejected.
 
 The app dispatches individual `F2 F2` callbacks by opcode and fixed offset 5.
 `40` and `43` report sensor/light power, `80` vibration mode, `81` the four
-massage fields, `82` the acoustic massage volume, `45` six timed-color fields
-and `44` twelve saved-color fields.
+massage fields, `82` the acoustic massage volume, `86` whether white noise plays,
+`87` its sound, volume and timer, `58` whether a custom sound is stored, `45` six
+timed-color fields and `44` twelve saved-color fields.
 Replies need no valid trailer/checksum. Short callbacks are ignored safely;
 there is no inferred fragmented/coalesced stream protocol. No position or
 angle feedback is available. Old-session callbacks and delayed writes are
@@ -1491,7 +1514,9 @@ arrives, independent of Android page-initialization flags.
 
 Standard movement, memory and paired-side actions apply. There is no direct BLE
 alarm action: this app stores its alarm and automatic anti-snore schedule through
-HTTP. The local anti-snore position preset is available separately.
+HTTP. The local anti-snore position preset is available separately. The app also
+changes the white noise timer and its bedtime and wake-up sounds through HTTP, so
+those are not offered; uploading a custom sound is not offered either.
 
 #### Evidence
 

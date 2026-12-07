@@ -33,7 +33,9 @@ PROFILE: Final = JiecangProfile(
 
 
 def query(opcode: int) -> bytes:
-    size = {0: 2, 0x40: 2, 0x43: 2, 0x80: 2, 0x81: 5, 0x82: 2, 0x45: 7, 0x44: 13}[opcode]
+    size = {0: 2, 0x40: 2, 0x43: 2, 0x80: 2, 0x81: 5, 0x82: 2, 0x86: 3, 0x87: 5, 0x58: 1, 0x45: 7, 0x44: 13}[
+        opcode
+    ]
     return codec.frame(opcode, b"\x00\x00" if opcode == 0 else bytes((0xA2,)) + bytes(size - 1))
 
 
@@ -44,6 +46,33 @@ MAIN_QUERIES: Final = tuple(
 MASSAGE_QUERIES: Final = ((0, query(0x80)), (250, query(0x81)), (500, query(0x82)))
 # The massage page's sound +/- steps the acoustic massage volume from 0 to 10.
 ACOUSTIC_VOLUME_MAX: Final = 10
+# The Relax page's white noise: the bed's stored sounds, its 0-10 volume, the
+# timer the bed reports (minutes, or all night / keep playing) and the wait
+# between a new sound's settings and its play frame.
+WHITE_NOISE_SOUNDS: Final = {
+    "campfire": 0x01,
+    "frogs": 0x02,
+    "rain": 0x03,
+    "running_water": 0x04,
+    "waves": 0x05,
+    "custom": 0xA0,
+}
+WHITE_NOISE_VOLUME_MAX: Final = 10
+WHITE_NOISE_ALL_NIGHT: Final = 0xFEFE
+WHITE_NOISE_KEEP_PLAYING: Final = 0xFFFF
+WHITE_NOISE_PLAY_DELAY_MS: Final = 300
+WHITE_NOISE_RESUME: Final = 0xA1
+WHITE_NOISE_STOP: Final = 0x00
+
+
+def white_noise_settings(sound: int, volume: int, duration: int) -> bytes:
+    """``87``: the sound, volume and timer the bed plays white noise with."""
+    return codec.frame(0x87, bytes((0xA1, sound, volume)) + duration.to_bytes(2, "big"))
+
+
+def white_noise_play(sound: int, volume: int) -> bytes:
+    """``86``: play ``sound``, resume (``A1``) or stop (``00``) at ``volume``."""
+    return codec.frame(0x86, bytes((0xA1, sound, volume)))
 
 
 def setting(opcode: int, value: int) -> bytes:

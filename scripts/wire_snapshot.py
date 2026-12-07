@@ -2729,6 +2729,10 @@ def default_scenario(bed_type: str) -> Scenario:
             "write:f1f18105a200": "f2f28105a1010201032e7e",
             "write:f1f14507a200": "f2f24507a164ff0080012cfd7e",
             "write:f1f1440da200": "f2f2440da164ff00003200ff00190000ff9e7e",
+            "write:f1f18202a200": "f2f28202a1052a7e",
+            "write:f1f18705a200": "f2f28705a10305001e537e",
+            "write:f1f18603a200": "f2f28603a100052f7e",
+            "write:f1f15801a2": "f2f25801a101fd7e",
         })
     if bed_type == const.BED_TYPE_FLEXX_LINK:
         return Scenario(

@@ -5635,6 +5635,9 @@
  "number:dreamotion_smart_acoustic_volume": {
   "card_section": "massage"
  },
+ "number:dreamotion_smart_white_noise_volume": {
+  "card_section": "utility"
+ },
  "number:dreamsense_light_seconds": {
   "card_section": "lighting"
  },
@@ -6365,6 +6368,9 @@
  },
  "select:dreamotion_smart_slot": {
   "card_section": "lighting"
+ },
+ "select:dreamotion_smart_white_noise_sound": {
+  "card_section": "utility"
  },
  "select:dreamsense_selected_side": {
   "card_section": "utility"
@@ -7211,6 +7217,9 @@
  },
  "sensor:dreamotion_smart_timer": {
   "card_section": "massage"
+ },
+ "sensor:dreamotion_smart_white_noise_timer": {
+  "card_section": "utility"
  },
  "sensor:dreamsense_alarm_ack": {
   "card_section": "hidden"
@@ -8566,6 +8575,9 @@
   "card_section": "massage"
  },
  "switch:dreamotion_smart_sensor": {
+  "card_section": "utility"
+ },
+ "switch:dreamotion_smart_white_noise": {
   "card_section": "utility"
  },
  "switch:dreamsense_split": {
