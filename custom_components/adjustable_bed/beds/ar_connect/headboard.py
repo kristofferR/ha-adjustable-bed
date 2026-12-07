@@ -37,6 +37,12 @@ STATUS = StateKey[str | None]("ar_headboard_status")
 ROUTINE_COUNT = StateKey[int | None]("ar_headboard_routine_count")
 ROUTINE_LIST = StateKey[dict[str, object] | None]("ar_headboard_routines")
 LAST_CREATED_ROUTINE_ID = StateKey[str | None]("ar_headboard_last_created_routine_id")
+# The sounds a routine can play, as the headboard lists them (FA01).
+SOUNDTRACKS = StateKey[list[str] | None]("ar_headboard_soundtracks")
+# A new routine's volume in the app's editor.
+DEFAULT_ROUTINE_VOLUME = 50
+# How long a routine with a sound waits for the session's sound list.
+SOUNDTRACK_WAIT_S = 10
 
 
 class HeadboardController(ArSessionController):
@@ -50,6 +56,9 @@ class HeadboardController(ArSessionController):
         self.repeat: bool | None = None
         self.routines: dict[str, codec.Routine] = {}
         self.framer = codec.RoutineFramer()
+        self.soundtracks: tuple[str, ...] | None = None
+        self.soundtrack_framer = codec.SoundtrackFramer()
+        self._soundtracks_received = asyncio.Event()
         self._routine_list_received = asyncio.Event()
         self._rgbw: codec.RGBW | None = None
 
@@ -113,6 +122,11 @@ class HeadboardController(ArSessionController):
     def supports_clock_sync(self) -> bool:
         return True
 
+    @property
+    def supports_routine_sound(self) -> bool:
+        """The app hides a routine's sound and volume only on light-only headboards."""
+        return self.config is not None and self.config != 1
+
     async def async_discover_capabilities(self) -> None:
         link = self.bind()
         for key, (service, char) in app.TRANSPORTS.items():
@@ -172,7 +186,12 @@ class HeadboardController(ArSessionController):
             await self.subscribe(link, key, lambda data, key=key: self.receive(key, data))
         # FE02 has a parser and initial read, but no enable-notification call.
         for key in app.INITIAL_READS:
-            self.receive(key, await self.read(link, key))
+            data = await self.read(link, key)
+            # The sound list arrives by notification. Its read can bring a header,
+            # which may repeat harmlessly; read payload bytes are left to the
+            # notifications, since some backends also notify a read's value.
+            if key != "version" or "length" in (codec.whole_object(bytes(data)) or {}):
+                self.receive(key, data)
 
     def receive(self, key: str, data: bytes) -> None:
         try:
@@ -180,7 +199,9 @@ class HeadboardController(ArSessionController):
         except ValueError, KeyError, TypeError, UnicodeDecodeError:
             # Reject malformed input without fabricating state or letting a
             # backend callback escape. A future valid record can recover.
-            if key == "routine":
+            if key == "version":
+                self.soundtrack_framer.clear()
+            elif key == "routine":
                 self.framer.clear()
                 self._routine_list_received.clear()
                 self.forward_controller_state_updates(ROUTINE_COUNT(None), ROUTINE_LIST(None))
@@ -200,6 +221,14 @@ class HeadboardController(ArSessionController):
                 )
 
     def _receive(self, key: str, data: bytes) -> None:
+        if key == "version":
+            # The same characteristic answers the version read and lists the sounds.
+            tracks = self.soundtrack_framer.feed(data)
+            if tracks is not None:
+                self.soundtracks = tracks
+                self._soundtracks_received.set()
+                self.forward_controller_state_updates(SOUNDTRACKS(list(tracks)))
+            return
         if key == "live_values":
             channels = codec.parse_live(data)
             if channels is not None:
@@ -279,16 +308,7 @@ class HeadboardController(ArSessionController):
     def _publish_routines(self) -> None:
         self.forward_controller_state_updates(
             ROUTINE_COUNT(len(self.routines)),
-            ROUTINE_LIST(
-                {
-                    key: {
-                        name: value
-                        for name, value in row.payload().items()
-                        if name not in ("track", "volume")
-                    }
-                    for key, row in self.routines.items()
-                }
-            ),
+            ROUTINE_LIST({key: row.payload() for key, row in self.routines.items()}),
         )
 
     def _require_lights(self) -> Link:
@@ -361,14 +381,37 @@ class HeadboardController(ArSessionController):
     async def sync_clock(self) -> None:
         await self.frame(self.live(), "clock", codec.clock(dt_util.now()), response=True)
 
-    async def put_routine(self, routine: codec.Routine, identity: str | None = None) -> None:
+    async def put_routine(
+        self,
+        routine: codec.Routine,
+        identity: str | None = None,
+        *,
+        track: str | None = None,
+        volume: int | None = None,
+    ) -> None:
+        """Create or replace a routine; ``track`` and ``volume`` set its sound when given."""
         routine.validate()
         link = self.live()
+        if track is not None:
+            await self._await_soundtracks(link)
+        self.validate_routine_sound(track, volume)
+        if identity is None:
+            # The app starts every new routine at volume 50, with or without a sound.
+            routine = replace(
+                routine,
+                track=track,
+                volume=DEFAULT_ROUTINE_VOLUME if volume is None else volume,
+            )
         if identity is not None:
             if not await self._require_routine(link, identity):
                 return
+            # As in the app's editor, an edit keeps the sound it does not change.
             prior = self.routines[identity]
-            routine = replace(routine, track=prior.track, volume=prior.volume)
+            routine = replace(
+                routine,
+                track=prior.track if track is None else track,
+                volume=prior.volume if volume is None else volume,
+            )
 
             # Removal then creation is deliberately non-atomic. Never retry the
             # whole sequence or publish a guessed replacement identity.
@@ -386,6 +429,47 @@ class HeadboardController(ArSessionController):
             if self._coordinator.cancel_command.is_set():
                 return
         await self.frame(link, "routine", codec.routine(routine), response=True)
+
+    async def _await_soundtracks(self, link: Link) -> None:
+        """Wait, bounded, for this session's sound list; it can trail the connection."""
+        if self._soundtracks_received.is_set():
+            return
+        ready = asyncio.create_task(self._soundtracks_received.wait())
+        cancelled = asyncio.create_task(self._coordinator.cancel_command.wait())
+        try:
+            done, _ = await asyncio.wait(
+                (ready, cancelled), timeout=SOUNDTRACK_WAIT_S, return_when=asyncio.FIRST_COMPLETED
+            )
+        finally:
+            ready.cancel()
+            cancelled.cancel()
+            await asyncio.gather(ready, cancelled, return_exceptions=True)
+        self.live(link)
+        if not self._soundtracks_received.is_set() and not self._coordinator.cancel_command.is_set():
+            raise invalid("ar_connect_routine_sounds_unavailable")
+
+    async def check_routine_sound(self, track: str | None, volume: int | None) -> None:
+        """Validate a routine sound against this session's list, waiting for it if needed."""
+        link = self.live()
+        if track is not None:
+            await self._await_soundtracks(link)
+        self.validate_routine_sound(track, volume)
+
+    def validate_routine_sound(
+        self, track: str | None, volume: int | None, *, listed: bool = True
+    ) -> None:
+        """Reject a sound the headboard does not offer.
+
+        With ``listed=False`` (before the sound list may have arrived) only a refusal
+        already known is raised.
+        """
+        if track is None and volume is None:
+            return
+        if self.config == 1 or listed and not self.supports_routine_sound:
+            raise self.not_supported("routine sound")
+        known = self.soundtracks
+        if track is not None and (listed or known is not None) and track not in (known or ()):
+            raise invalid("ar_connect_routine_sound_unknown")
 
     async def refresh_routines(self) -> None:
         """Read a complete list on this link; identity events are not list data."""
@@ -509,7 +593,7 @@ class HeadboardController(ArSessionController):
                 "ar_headboard_routines",
                 ROUTINE_COUNT,
                 "mdi:alarm",
-                attribute_keys=(ROUTINE_LIST, LAST_CREATED_ROUTINE_ID),
+                attribute_keys=(ROUTINE_LIST, LAST_CREATED_ROUTINE_ID, SOUNDTRACKS),
                 card=CARD_UTILITY,
             ),
         )
@@ -558,6 +642,10 @@ class HeadboardController(ArSessionController):
         self.config = None
         self.colors = self.delay = self.repeat = None
         self._rgbw = None
+        if hasattr(self, "soundtrack_framer"):
+            self.soundtrack_framer.clear()
+            self.soundtracks = None
+            self._soundtracks_received.clear()
         if hasattr(self, "framer"):
             self.framer.clear()
             self.routines.clear()
@@ -575,6 +663,7 @@ class HeadboardController(ArSessionController):
             ROUTINE_COUNT(None),
             ROUTINE_LIST(None),
             LAST_CREATED_ROUTINE_ID(None),
+            SOUNDTRACKS(None),
         )
 
     async def stop_all(self) -> None:

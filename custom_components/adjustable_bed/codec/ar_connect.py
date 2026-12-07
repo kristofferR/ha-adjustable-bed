@@ -242,3 +242,55 @@ class RoutineFramer:
     def clear(self) -> None:
         self.length = None
         self.buffer.clear()
+
+
+@dataclass(slots=True)
+class SoundtrackFramer:
+    """The headboard's sound list: a length header, then a JSON object of file names.
+
+    As in the app, payload bytes count only after a header longer than five, and the
+    list is the object's string values in order. Headers, version and error replies
+    are recognized as whole records, so a file name such as "terror.mp3" or a
+    character split across notifications stays payload.
+    """
+
+    length: int | None = None
+    buffer: bytearray = field(default_factory=bytearray)
+
+    def feed(self, data: bytes) -> tuple[str, ...] | None:
+        record = whole_object(data)
+        if record is not None and ("error" in record or set(record) == {"version"}):
+            return None
+        if record is not None and "length" in record:
+            value = record["length"]
+            self.length = value if type(value) is int else None
+            if self.length is not None and not 0 <= self.length <= 65536:
+                self.clear()
+                raise ValueError("Sound list too large")
+            return None
+        if self.length is None or self.length <= 5:
+            return None
+        if len(self.buffer) < self.length:
+            self.buffer.extend(data)
+        if len(self.buffer) < self.length:
+            return None
+        try:
+            rows = json.loads(bytes(self.buffer).decode("utf-8"))
+            if not isinstance(rows, dict) or any(not isinstance(v, str) for v in rows.values()):
+                raise ValueError("Expected sound file names")
+            return tuple(rows.values())
+        finally:
+            self.clear()
+
+    def clear(self) -> None:
+        self.length = None
+        self.buffer.clear()
+
+
+def whole_object(data: bytes) -> dict[str, object] | None:
+    """The notification as one complete JSON object, or None for a payload fragment."""
+    try:
+        value = json.loads(data.decode("utf-8"))
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None

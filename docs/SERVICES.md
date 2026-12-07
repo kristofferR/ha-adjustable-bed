@@ -821,10 +821,14 @@ attribute retains a device-returned creation id independently of the list;
 readback must establish the stored record before editing or deleting it.
 Creation/update accept `enabled`,
 `mode` (`wake` or `sleep`), `hour`, `minute`, `duration` and `weekdays`. The same
-minute durations apply as mood delay. Update removes the old record before
-creating its replacement, so a failed creation can leave it removed. Its new id
-comes from the headboard, never from a local counter. Existing audio payload
-context is preserved without exposing audio controls.
+minute durations apply as mood delay. On headboards with sound, `track` picks one
+of the sounds listed in the routine sensor's `ar_headboard_soundtracks`
+attribute and `volume` sets 0–100. The headboard lists its sounds after it
+connects; a routine with a sound waits up to 10 seconds for that list. A new
+routine starts at volume 50, as in the app; without `track` it has no sound. An update keeps the sound and
+volume it does not set. Light-only headboards refuse both fields. Update removes
+the old record before creating its replacement, so a failed creation can leave
+it removed. Its new id comes from the headboard, never from a local counter.
 
 Use shared `set_alarm` to create a wake routine with `enabled: true`, time,
 duration and optional weekdays. To turn an existing routine off, update its real
