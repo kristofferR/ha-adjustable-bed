@@ -1108,11 +1108,10 @@ be changed only in Custom, as in the app, which opens each connection in
 Custom. Choosing a sound mode sends the volume and that mode's treble, bass and
 vibration in one write, which M names wrap once. That write is 24 bytes, or 26
 with M names. When the Bluetooth adapter reports a 20-byte write limit for the
-connection, sound modes are refused and nothing is sent; the limit comes from
-the MTU an ESPHome proxy reports for that connection, or from BlueZ, which is
-asked for the negotiated MTU when it reports 20. As in the app, that volume is
-0 until **Volume** is set on the current connection, so set the volume after
-choosing a mode. Changing treble, bass or vibration in Custom updates the
+connection, sound modes are refused and nothing is sent. BlueZ, which reports
+20 on versions before 5.62 whatever the link negotiated, is first asked for the
+negotiated MTU. As in the app, that volume is 0 until **Volume** is set on the
+current connection, so set the volume after choosing a mode. Changing treble, bass or vibration in Custom updates the
 saved Custom levels, which are kept across restarts as the app keeps them.
 Vibration changed in another mode lasts for the connection. The entities show
 what was last sent on the current connection; the bed reports none of these

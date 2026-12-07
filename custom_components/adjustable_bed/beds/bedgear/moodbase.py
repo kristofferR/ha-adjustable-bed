@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Final
 
 from bleak.exc import BleakError
 
-from ...bluetooth_transport import esphome_backend
 from ...card import CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ...codec import motomotion as codec
 from ...command_scheduler import Delivery, delivered, note_frame_skipped
@@ -96,13 +95,6 @@ class MoodBaseController(BedgearController):
     @property
     def control_characteristic_uuid(self) -> str:
         return self._link.write.uuid if self._link else CHARACTERISTIC_UUID
-
-    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
-        await super().start_notify(callback)
-        if self._link is not None and (proxy := esphome_backend(self._link.client)) is not None:
-            # bleak-esphome reuses a cached MTU from the previous connection.
-            # Forgetting it lets the next connection keep the MTU its proxy reports.
-            proxy._cache.clear_gatt_mtu_cache(proxy._address_as_int)
 
     def _select_transport(self, client: BleakClient) -> Link:
         services = [s for s in client.services if SERVICE_MARKER in s.uuid.lower()]
@@ -443,10 +435,7 @@ class MoodBaseController(BedgearController):
         )
 
     async def _write_capacity(self, link: Link) -> int:
-        """The largest write without response this connection carries."""
-        if (proxy := esphome_backend(link.client)) is not None:
-            # Cached services keep the limit of the connection that discovered them.
-            return proxy.mtu_size - 3
+        """The largest write without response the connection reports."""
         capacity = link.write.max_write_without_response_size
         if capacity == 20 and (bluez := native_bluez_backend(link.client)) is not None:
             # BlueZ before 5.62 reports 20 whatever the connection negotiated.
