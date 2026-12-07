@@ -43,6 +43,7 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import get_bed_type_options
+from custom_components.adjustable_bed.profiles import axisdrive as axisdrive_profile
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.hold_lease_wire import virtual_clock
@@ -976,3 +977,21 @@ async def test_runtime_requires_same_proxy_and_peer_after_gatt_refresh(
         call.args[0] is fresh.services[0].characteristics[0]
         for call in fresh.write_gatt_char.await_args_list
     )
+
+
+@pytest.mark.parametrize("layout", axisdrive_profile.LAYOUTS)
+async def test_every_layout_saves_aroma_after_the_accessory_report(layout):
+    """The aroma page is a settings screen on every layout, opened by the bed's report."""
+    client = _client(_route(0))
+    ctrl, _ = _controller(client, layout)
+
+    def reply(_, data, **kw):
+        if data.hex() == "6e1a000088":
+            _notify(client, "6e1a000189")
+
+    with virtual_clock():
+        await ctrl.start_notify()
+        client.write_gatt_char.reset_mock()
+        client.write_gatt_char.side_effect = reply
+        await ctrl.async_execute_richmat_classic_request(Request("aroma", aroma_values=(10, 20, 3)))
+    assert _writes(client) == ["6e1a000088", "6e1b000a93", "6e1c00149e", "6e1d00038e"]
