@@ -127,15 +127,26 @@ def voice_reply(volume: int) -> bytes:
     return body + bytes((reduce(xor, body, 0),))
 
 
-def answer_settings(ctrl, client, volume: int, queries: set[str], *, step: int = 1):
+def answer_settings(
+    ctrl, client, volume: int, queries: set[str], *, step: int = 1, stale: bool = False
+):
     """A bed that answers its Settings query with its voice volume, and steps it
-    by ``step`` within 1-10 for each plus or minus key."""
+    by ``step`` within 1-10 for each plus or minus key. ``stale`` puts the reply
+    to an earlier query, with the volume before the last key, ahead of each answer."""
     level = [volume]
+    before = [volume]
 
     async def write(_char, packet, response=False):
         frame = bytes(packet).hex()
         if frame in (UP, DOWN):
+            before[0] = level[0]
             level[0] = max(1, min(10, level[0] + (step if frame == UP else -step)))
+        elif frame in queries and stale:
+            ctrl._receive(ctrl._live(), voice_reply(before[0]))
+            # The answer comes after the query's own 40 ms write pause.
+            asyncio.get_running_loop().call_later(
+                0.1, ctrl._receive, ctrl._live(), voice_reply(level[0])
+            )
         elif frame in queries:
             ctrl._receive(ctrl._live(), voice_reply(level[0]))
 
@@ -184,7 +195,8 @@ async def test_voice_prompt_volume_steps_to_the_target_from_what_the_bed_reports
         await ctrl.stop_keepalive()
 
 
-async def test_voice_prompt_volume_stops_when_a_key_does_not_move_it_closer():
+async def test_voice_prompt_volume_waits_past_a_reply_to_an_earlier_query():
+    """A reply still on its way, with the volume before the key, is not the answer."""
     client, _ = receiver(name="MpeV3B-5", model="305")
     c, ctrl = await live_controller(client, "305", "MpeV3B-5")
     c.handle_controller_state_updates = lambda *updates: c.controller_state.update(
@@ -192,19 +204,38 @@ async def test_voice_prompt_volume_stops_when_a_key_does_not_move_it_closer():
     )
     try:
         await ctrl.start_notify()
-        number = specs(ctrl)["ai_bed_voice_volume"]
         status = "aa04228c"
-        # Already at the end the bed allows: the key changes nothing.
-        answer_settings(ctrl, client, 10, {status})
-        ctrl._receive(ctrl._live(), voice_reply(9))  # an older report
-        await number.set_fn(ctrl, 10)
-        assert written(c) == [status]
-        # A bed that steps by two stops past the target instead of turning back.
-        client.write_gatt_char.reset_mock()
-        level = answer_settings(ctrl, client, 4, {status}, step=2)
-        await number.set_fn(ctrl, 7)
+        level = answer_settings(ctrl, client, 4, {status}, stale=True)
+        await specs(ctrl)["ai_bed_voice_volume"].set_fn(ctrl, 6)
         assert written(c) == [status, UP, status, UP, status]
-        assert level[0] == c.controller_state[bed.VOICE_VOLUME] == 8
+        assert level[0] == c.controller_state[bed.VOICE_VOLUME] == 6
+    finally:
+        await ctrl.stop_keepalive()
+
+
+@pytest.mark.parametrize(
+    ("start", "step", "target", "keys", "end"),
+    [
+        (9, 0, 10, [UP], 9),  # the bed ignores the key, or is at its end
+        (4, 2, 7, [UP, UP], 8),  # a bed that steps by two stops past the target
+    ],
+)
+async def test_voice_prompt_volume_stops_when_a_key_does_not_move_it_closer(
+    start, step, target, keys, end
+):
+    client, _ = receiver(name="MpeV3B-5", model="305")
+    c, ctrl = await live_controller(client, "305", "MpeV3B-5")
+    c.handle_controller_state_updates = lambda *updates: c.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    try:
+        await ctrl.start_notify()
+        status = "aa04228c"
+        level = answer_settings(ctrl, client, start, {status}, step=step)
+        with patch.object(bed, "_VOICE_REPLY_SECONDS", 0.01):
+            await specs(ctrl)["ai_bed_voice_volume"].set_fn(ctrl, target)
+        assert written(c) == [status, *(item for key in keys for item in (key, status))]
+        assert level[0] == c.controller_state[bed.VOICE_VOLUME] == end
     finally:
         await ctrl.stop_keepalive()
 
@@ -215,14 +246,8 @@ async def test_voice_prompt_volume_refuses_without_a_reported_volume():
     try:
         await ctrl.start_notify()
         number = specs(ctrl)["ai_bed_voice_volume"]
-        real_pause = bed.pause
-
-        async def no_reply(seconds, *events):
-            # The 2-second wait for the voice volume ends without a reply.
-            return False if seconds == 2 else await real_pause(seconds, *events)
-
         with (
-            patch.object(bed, "pause", no_reply),
+            patch.object(bed, "_VOICE_REPLY_SECONDS", 0.01),
             pytest.raises(HomeAssistantError, match="voice prompt volume"),
         ):
             await number.set_fn(ctrl, 6)

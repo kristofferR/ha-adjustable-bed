@@ -95,6 +95,8 @@ MUSIC_TOTAL = StateKey[int | None]("ai_bed_music_total")
 BONE_CAPABLE = StateKey[bool | None]("ai_bed_bone_conduction_capable")
 BONE_PLUGGED = StateKey[bool | None]("ai_bed_bone_conduction_plugged")
 MUSIC_REPEATS = {"one": "music_repeat_one", "all": "music_repeat_all"}
+# How long a voice volume read waits for the bed's reply.
+_VOICE_REPLY_SECONDS: Final = 2.0
 
 
 def _massage_switch_states(
@@ -516,21 +518,36 @@ class AiBedController(BedController):
             key = "voice_volume_up" if up else "voice_volume_down"
             if not await self._send(link, codec.frame(*AUDIO_COMMANDS[key]), cancel):
                 return
-            reported = await self._voice_volume(link)
+            reported = await self._voice_volume(link, current)
             if reported is not None and not (
                 current < reported <= volume if up else volume <= reported < current
             ):
                 return  # At its end, or past it: the number shows what the bed reports.
             current = reported
 
-    async def _voice_volume(self, link: Link) -> int | None:
-        """Ask for Settings' state and wait up to 2 s for the voice volume reply."""
+    async def _voice_volume(self, link: Link, previous: int | None = None) -> int | None:
+        """Ask for Settings' state and wait for a voice volume other than ``previous``.
+
+        A reply still on its way from an earlier query repeats ``previous``, so
+        it does not end the wait. After ``_VOICE_REPLY_SECONDS`` this returns
+        the last volume the bed reported, or None without a report in range.
+        """
         cancel = self._coordinator.cancel_command
+        low, high = VOICE_VOLUME_RANGE
         link.voice = None
         link.voice_reply.clear()
         await self._query_settings(link, cancel)
-        await pause(2, link.dead, cancel, link.voice_reply)
-        return link.voice if self._current(link) and not cancel.is_set() else None
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _VOICE_REPLY_SECONDS
+        while (remaining := deadline - loop.time()) > 0 and (
+            link.voice is None or link.voice == previous
+        ):
+            link.voice_reply.clear()
+            await pause(remaining, link.dead, cancel, link.voice_reply)
+            if not self._current(link) or cancel.is_set():
+                return None
+        voice = link.voice
+        return voice if voice is not None and low <= voice <= high else None
 
     async def _query_settings(self, link: Link, cancel: asyncio.Event) -> None:
         """Send the route's Settings query, as opening Settings does."""
