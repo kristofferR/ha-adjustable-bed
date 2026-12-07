@@ -165,10 +165,12 @@ async def test_product_startup_and_controls(hass, product, layout):
     coord, ctrl = await runtime(hass, product, layout)
     await ctrl.start_notify()
     packets = written(coord)
-    single = layout != 0
+    # Nordic UART (layout 0) takes the bare code; the other routes the framed command.
+    single = layout == 0
     assert packets[0] == ("00" if single else "6e02010071")
-    assert packets[-2:] == (["01", "01"] if single else ["6e08010178", "6e0a000179"])
-    assert len(packets) == (3 if product == "NUPG400" else 5)
+    # The app asks for clock, light and music on every product.
+    assert packets[-3:] == (["01", "01", "01"] if single else ["6e08010178", "6e0a000179", "6e15010185"])
+    assert len(packets) == (4 if product == "NUPG400" else 6)
     assert not ctrl.supports_single_address_pairing and not ctrl.controller_select_specs
     assert ctrl.execution.hold_for("HeadUp") == "stream"
     assert not ctrl.position_number_specs
@@ -187,8 +189,11 @@ async def test_product_startup_and_controls(hass, product, layout):
             assert written(coord) == [c.function(action.save, single=single).hex()]
             coord.client.write_gatt_char.reset_mock()
     if product == "ABF07":
-        with raises_key("dreamsense_action"):
-            await ctrl.press("MassageModeAllOff")
+        # ABF07 titles its all-off key as the music Bluetooth switch.
+        music = next(s for s in ctrl.controller_button_specs if s.key == "MassageModeAllOff")
+        assert music.name == "Bluetooth music on/off"
+        # An extra on the utility card, disabled by default, not a massage control.
+        assert music.card.section.value == "utility" and not music.entity_registry_enabled_default
 
 
 @pytest.mark.parametrize("order", [(1, 0), (0, 1)])
@@ -198,8 +203,8 @@ def test_service_order_keeps_handles_independent(order):
     session = choose(client, 1, "ABF03", routes=ROUTES, requires_notify=False)
     assert session.write is client.services[0].characteristics[0]
     assert session.notify is client.services[0].characteristics[1]
-    assert session.single is (order[-1] != 0)
-    assert c.function(0x24, single=session.single).hex() == ("24" if order[-1] else "6e01002493")
+    assert session.single is (order[-1] == 0)
+    assert c.function(0x24, single=session.single).hex() == ("6e01002493" if order[-1] else "24")
     client.services[0].characteristics[0].properties = ["write-without-response"]
     assert choose(client, 1, "ABF03", routes=ROUTES).write is client.services[1].characteristics[0]
     client.services[0].uuid = "00000000-0000-0000-0000-000000000000"
@@ -239,8 +244,8 @@ async def test_native_lighting_gates_and_unknown_disconnect(hass):
 
 
 @pytest.mark.parametrize(("layout", "off", "toggle", "stop"), [
-    (0, "6e010075e4", "6e01003cab", "6e01006edd"),
-    (1, "75", "3c", "6e"),
+    (0, "75", "3c", "6e"),
+    (1, "6e010075e4", "6e01003cab", "6e01006edd"),
 ])
 async def test_abf03_off_and_motor_light_are_distinct(hass, layout, off, toggle, stop):
     coord, ctrl = await runtime(hass, layout=layout)
@@ -472,7 +477,7 @@ async def test_pending_light_cannot_cross_reconnect_or_product_change(hass):
 
 
 async def test_cancelled_motor_releases_original_writer_and_never_reconnects_stop(hass):
-    coord, ctrl = await runtime(hass)
+    coord, ctrl = await runtime(hass, layout=1)
     await ctrl.start_notify()
     coord.client.write_gatt_char.reset_mock()
     started, resume = asyncio.Event(), asyncio.Event()
