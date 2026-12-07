@@ -184,12 +184,6 @@ class InnovaControlController(HomeZoneController):
             return "Release mode" if button.view_id == "btnRelease" else "Hold mode"
         return super()._control_label(button)
 
-    def _long_press_label(self, button: Control, label: str) -> str:
-        # The music lock key's five-second press is the app's Lock (84), not music.
-        if button.resource_keys.get("press_short") == "@string/k_music_lock":
-            return "Lock"
-        return super()._long_press_label(button, label)
-
     async def execute_action(
         self, node: int, *, long: bool = False, hold_ms: int | None = None
     ) -> None:

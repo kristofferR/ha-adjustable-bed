@@ -438,6 +438,9 @@ def richmat_mh_name(code: int, label: str, *, massage_page: bool = False) -> tup
     ):
         number, unit = duration[1] or duration[4], duration[2] or duration[3]
         return _with_feature(_MH_TIMERS[code], ["timer", number, unit]), True
+    if code in MUSIC_KEYS:
+        # A speaker key has one name, whatever an app's label calls it.
+        return MUSIC_KEYS[code], True
     shown = _words(label, fillers=True)
     if code not in MH_CODES:
         # A massage page's plain on/off or off button says what it does even where
@@ -600,6 +603,8 @@ def richmat_app_name(enum: str, label: str) -> tuple[str, bool]:
         words = _words(label)
         duration = re.search(r"(\d+) (minutes|hours)", " ".join(words))
         return f"Massage timer {duration[0] if duration else f'{minutes[1]} minutes'}", True
+    if short in _MUSIC_ENUMS:
+        return _MUSIC_ENUMS[short], True
     name = _APP_NAMES.get(short) or function_label(enum)
     words = _words(label)
     own = _feature_of(_words(name))

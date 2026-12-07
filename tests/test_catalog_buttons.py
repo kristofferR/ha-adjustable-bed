@@ -56,6 +56,8 @@ async def _press(_controller: object) -> None:
         # Music-following vibration is a massage, still off until enabled.
         ("Music massage mode", "catalog_massage", CARD_MASSAGE, False),
         ("Reset speaker", "catalog_action", CARD_UTILITY, False),
+        # Tone settings stay with the other settings.
+        ("Music bass on/off", "catalog_action", CARD_UTILITY, False),
         ("Fan pulse mode", "catalog_action", CARD_UTILITY, False),
         ("Motor reset", "catalog_action", CARD_UTILITY, False),
     ],
@@ -187,3 +189,9 @@ def test_an_app_motor_button_tells_the_card_not_to_time_it() -> None:
     preset = catalog_button("zg", "Zero G", _press)
     assert preset is not None
     assert "timed_move" not in ControllerActionButton(runtime, preset).extra_state_attributes
+
+
+def test_a_screen_label_keeps_a_music_massage_key_off_by_default() -> None:
+    spec = catalog_button("key", "Vibration", _press, meaning="Music massage mode")
+    assert spec is not None and spec.card == CARD_MASSAGE
+    assert not spec.entity_registry_enabled_default

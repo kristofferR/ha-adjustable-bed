@@ -1668,9 +1668,10 @@ mode selection on framed transports. Child lock, synchronization and reset
 are offered where the panel binds them. Reset requires confirmation.
 The bed speaker's keys are buttons too:
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
-volume, vibration, play/pause, speaker on/off and music-lock tap keys
-(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
-has no volume-up or music-lock key, and G7RM only speaker on/off. They start disabled.
+volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
+F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
+tap, `D9`, is not offered): F4RM has no volume-up key, and G7RM only Bluetooth
+music on/off. They start disabled.
 
 **Refresh bed settings** reads the receiver's accessory flags. A light
 report enables RGB and a 0–300 second timeout. A qualifying layout with a
@@ -1780,9 +1781,10 @@ Every other layout shows the keys its app panel draws: numbered motors and
 grouped moves, presets and their saves, massage keys and timers, the light,
 child lock, reset and the bed speaker's keys. These include
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
-volume, vibration, play/pause, speaker on/off and music-lock tap keys
-(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
-has no volume-up or music-lock key, and G7RM only speaker on/off;
+volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
+F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
+tap, `D9`, is not offered): F4RM has no volume-up key, and G7RM only Bluetooth
+music on/off;
 they start disabled. A key's long press, such as turning massage off on
 D7RM's wave key or the light off on CZRM, is its own button and waits for the
 app's hold time. On
@@ -22295,9 +22297,9 @@ numbers retain their app names; their physical geometry is unverified.
 
 Remotes with music keys (CWRM, F4RM, FGRM, FMRM, FNRM and G7RM) drive the
 speaker built into the base: volume, play or pause, previous and next track,
-its Bluetooth input and the music lock. They are utility buttons, disabled by
-default. The music-lock key's five-second press is a separate **Lock** button
-(`84`). F4RM's volume-up key sends nothing in the app.
+its Bluetooth input. They are buttons in the card's Audio section, disabled by
+default. The music lock key's tap is not offered; its five-second press is a
+separate **Lock** button (`84`). F4RM's volume-up key sends nothing in the app.
 
 #### Detection / Setup
 
@@ -24913,9 +24915,10 @@ locally saved settings.
 
 The bed speaker's keys are buttons too:
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
-volume, vibration, play/pause, speaker on/off and music-lock tap keys
-(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
-has no volume-up or music-lock key, and G7RM only speaker on/off. Smart Base also offers them on GARM, GDRM,
+volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
+F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
+tap, `D9`, is not offered): F4RM has no volume-up key, and G7RM only Bluetooth
+music on/off. Smart Base also offers them on GARM, GDRM,
 GKRM, HWRM, HXRM and HYRM. They start disabled.
 
 ### Protocol Details
@@ -25124,10 +25127,10 @@ Zero gravity 2 have a recall button and, where the app can save them, a
 confirmed save. One-click moves, extra massage keys, the under-bed light off
 key and the control lock follow the app's tap, long press or hold. The music
 remotes' keys for the bed's own speaker (Bluetooth music on/off, music volume,
-play/pause, previous and next track, and CWRM's music volume, music switch and
-Turn off music keys) are taps that start disabled. A tap of the FGRM, FMRM,
-FNRM and GDRM lock key is **Music lock**; its five-second press stays the
-control lock. F4RM's volume up key sends nothing in the app and has no button.
+play/pause, previous and next track, and CWRM's cycle music volume, cycle music
+track and music off keys) are taps that start disabled. The tap of the FGRM,
+FMRM, FNRM and GDRM lock key, the music lock, is not offered; its five-second
+press stays the control lock. F4RM's volume up key sends nothing in the app and has no button.
 Each button
 sends the operand the app binds to it on the connected wire, so a layout whose
 key sends a different legacy operand on Nordic keeps that operand. U3RM's
@@ -25680,15 +25683,15 @@ position slider. Fragrance, phone flashlight, voice and factory controls do
 not appear as bed controls.
 
 The bed speaker's keys are buttons that send once and start disabled. F4RM,
-FGRM, FMRM and FNRM offer Previous track, Next track, Volume down, Play or
-pause and Toggle Bluetooth audio, which the app's Bluetooth on/off icon
-suggests switches the speaker's Bluetooth audio; FGRM, FMRM and FNRM add
-Volume up. F4RM's volume up key sends
-nothing in the app and has no button. CWRM offers Adjust volume, Switch music
-and Music off, and G7RM offers Toggle Bluetooth audio. The lock key on FGRM,
-FMRM and FNRM is two buttons: Music lock sends its short press, and Lock asks
-for confirmation and sends its five-second long press, never followed by the
-music lock.
+FGRM, FMRM and FNRM offer Previous music track, Next music track, Music volume
+down, Play or pause music and Bluetooth music on/off, which the app's Bluetooth
+on/off icon suggests switches the speaker's Bluetooth audio; FGRM, FMRM and
+FNRM add Music volume up. F4RM's volume up key sends
+nothing in the app and has no button. CWRM offers Cycle music volume, Cycle
+music track and Music off, and G7RM offers Bluetooth music on/off. The lock key
+on FGRM, FMRM and FNRM offers only **Lock**, which asks for confirmation and
+sends its five-second long press, never followed by the music lock; its tap is
+not offered.
 
 YFRM, YGRM and BRRM retain their Release/Hold selection and dedicated save
 buttons. Saves require confirmation and never offer renewable card holds.

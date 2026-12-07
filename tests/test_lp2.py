@@ -713,3 +713,10 @@ async def test_u3rm_moves_motors_3_4_and_5_from_their_own_buttons(clock, wire):
             await spec.press_fn(c)
             first = packets(co)[0]
             assert first == (code if wire == "RAW" else f"6e0100{code}{(0x6F + int(code, 16)) & 0xFF:02x}")
+
+
+def test_the_music_lock_tap_is_refused_and_the_lock_long_press_kept():
+    ctrl, _ = controller("FGRM")
+    with pytest.raises(ValueError):
+        ctrl.validate_action(1)
+    ctrl.validate_action(1, long=True)
