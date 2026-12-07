@@ -1268,7 +1268,7 @@
       "moteck_adapter_verification_required": "Verify the Bluetooth connection before saving this receiver.",
       "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
-      "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
+      "ergoguest_receiver_mismatch": "The Bluetooth device lacks a channel ErgoGuest needs. Check the selected device, the app and its sleep sensor choice.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
       "qms_trimix_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
       "softide_335_receiver_mismatch": "Home Assistant could not verify the connected Softide receiver's Bluetooth name and control channels.",
@@ -19066,6 +19066,9 @@
     },
     "ergoguest_gatt": {
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
+    },
+    "ergoguest_sleep_gatt": {
+      "message": "The selected ErgoGuest receiver has no status channel, so it cannot send live sleep data. Choose No sleep sensor, or check the selected device."
     },
     "hugel_native_bluez": {
       "message": "Hugel Motion Plus requires a BlueZ adapter or an active ESPHome Bluetooth proxy."

@@ -49,6 +49,14 @@ _BLE_NOTIFICATION_PAYLOAD = re.compile(
 _GATT_NOTIFY_PAYLOAD = re.compile(
     r"(\b(?:GATT notify from \S+ \([^)\r\n]*\)|Notification on \S+): )[0-9a-fA-F]+"
 )
+_BYTES_REPR = r"b(?:'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")"
+# Bleak's BlueZ backend logs D-Bus signals (values in Variants) and its cached
+# properties (values unpacked), GATT values included.
+_DBUS_GATT_VALUE = re.compile(
+    rf"('Value': )(?:<[\w.]*Variant \('ay', {_BYTES_REPR}\)>|bytearray\({_BYTES_REPR}\)|{_BYTES_REPR})"
+)
+# Bleak's CoreBluetooth backend warns about an update nothing waited for.
+_COREBLUETOOTH_VALUE = re.compile(r"(\bwith value: ).*?( and error: )")
 _FAILED_BLE_WRITE_PAYLOAD = re.compile(
     r"(?i)(\b(?:could not|failed to)\s+write\s+value\s+).+?"
     r"(\s+to\s+(?:characteristic|descriptor)\b)"
@@ -63,6 +71,8 @@ def sanitize_log_message(message: str) -> str:
     message = _BLE_NOTIFICATION_PAYLOAD.sub(r"\1**REDACTED**", message)
     message = _GATT_NOTIFY_PAYLOAD.sub(r"\1**REDACTED**", message)
     message = _FAILED_BLE_WRITE_PAYLOAD.sub(r"\1**REDACTED**\2", message)
+    message = _DBUS_GATT_VALUE.sub(r"\1**REDACTED**", message)
+    message = _COREBLUETOOTH_VALUE.sub(r"\1**REDACTED**\2", message)
     return message[:MAX_LOG_MESSAGE_LENGTH]
 
 

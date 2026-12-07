@@ -9,13 +9,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final, cast
 
 from bleak.exc import BleakDBusError, BleakError
+from homeassistant.components.sensor import SensorStateClass
 from homeassistant.util import dt as dt_util
 
 from ...ble_auth import is_ble_authentication_error
 from ...card import CARD_MASSAGE_TIMER
 from ...codec import sleep_assistant as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
-from ...const import CONF_BLE_DEVICE_NAME
+from ...const import CONF_BLE_DEVICE_NAME, CONF_PRODUCT_TYPE
 from ...detection import is_mac_like_name
 from ...errors import BedGattAccessDeniedError, BedNotConnectedError, invalid
 from ...execution import STREAM_HOLD, ExecutionCapabilities
@@ -27,10 +28,13 @@ from ..catalog_buttons import Kind, catalog_button, massage_button, unique_butto
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerMotorHoldSpec,
+    ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
     MotorCommandCallable,
     MotorControlSpec,
     massage_timer_sensor_spec,
+    sleep_flag_binary_sensor_spec,
+    sleep_rate_sensor_spec,
 )
 from .clock_reply import queue_clock_reply
 
@@ -46,6 +50,25 @@ _IO_TIMEOUT: Final = 1.0
 ANTI_SNORE_SENSITIVITY: Final = StateKey[str | None]("ergoguest_anti_snore_sensitivity")
 
 
+@dataclass(frozen=True, slots=True)
+class SleeperKeys:
+    heart: StateKey[int | None]
+    breathing: StateKey[int | None]
+    presence: StateKey[bool | None]
+    movement: StateKey[int | None]
+
+
+SLEEPER_KEYS: Final = {
+    side: SleeperKeys(
+        StateKey[int | None](f"ergoguest_heart_rate{suffix}"),
+        StateKey[int | None](f"ergoguest_breathing_rate{suffix}"),
+        StateKey[bool | None](f"ergoguest_presence{suffix}"),
+        StateKey[int | None](f"ergoguest_movement{suffix}"),
+    )
+    for side, suffix in ((None, ""), ("left", "_left"), ("right", "_right"))
+}
+
+
 class _ExpiredRefresh(Exception):
     """The motor refresh slot ended before transmission."""
 
@@ -59,8 +82,8 @@ class _Link:
     response: bool
 
 
-def select_link(client: BleakClient, address: str) -> _Link:
-    """Resolve the selected receiver's write and optional status roles."""
+def select_link(client: BleakClient, address: str, *, sleep: bool = False) -> _Link:
+    """Resolve the selected receiver's write and status roles; the sleep page needs status."""
     address = address.upper()
     if not client.is_connected or client.address.upper() != address:
         raise BedNotConnectedError("ergoguest_gatt")
@@ -71,6 +94,8 @@ def select_link(client: BleakClient, address: str) -> _Link:
         raise BedNotConnectedError("ergoguest_gatt")
     if notify is not None and "notify" not in notify.properties:
         notify = None
+    if sleep and notify is None:
+        raise BedNotConnectedError("ergoguest_sleep_gatt")
     # FastBle uses Android's property-derived default write type.
     return _Link(client, address, write, notify, "write-without-response" not in write.properties)
 
@@ -93,6 +118,24 @@ class ErgoGuestController(BedController):
         super().__init__(coordinator)
         self._notify_lock = asyncio.Lock()
         self._clock_reply: asyncio.Task[None] | None = None
+        self._layout = app.sensor_layout(coordinator.entry.data.get(CONF_PRODUCT_TYPE))
+        self._sleepers = {side: codec.ErgoSportiveSensor() for side, _ in self._layout.channels}
+
+    def _receive_sleep_sample(self, frame: bytes) -> None:
+        """The app's live page: each configured sleeper's rates, presence and movement."""
+        for side, tag in self._layout.channels:
+            if tag is not None and (len(frame) < 16 or frame[15] != tag):
+                continue
+            sample = self._sleepers[side]
+            single = len(self._layout.channels) == 1
+            if sample.feed(frame, new_dsp=self._layout.new_dsp, single=single):
+                keys = SLEEPER_KEYS[side]
+                self.forward_controller_state_updates(
+                    keys.heart(sample.heart),
+                    keys.breathing(sample.respiration),
+                    keys.presence(sample.presence),
+                    keys.movement(sample.twitch),
+                )
 
     def _current(self, link: _Link) -> bool:
         return (
@@ -113,6 +156,19 @@ class ErgoGuestController(BedController):
     @property
     def requires_notification_channel(self) -> bool:
         return True
+
+    @property
+    def requires_persistent_connection(self) -> bool:
+        # The app's sleep page holds the link while it shows live readings,
+        # which arrive only once the status channel is subscribed.
+        return super().requires_persistent_connection or (
+            bool(self._layout.channels) and self._subscription is not None
+        )
+
+    @property
+    def requests_connection_recovery(self) -> bool:
+        # Without recovery a dropped link ends the live readings until the next command.
+        return bool(self._layout.channels)
 
     @property
     def startup_verifies_control_access(self) -> bool:
@@ -178,7 +234,11 @@ class ErgoGuestController(BedController):
             return self._current(link) and generation == self._coordinator.connection_generation
 
         def publish(packet: bytes) -> None:
-            self.forward_raw_notification(notify.uuid, packet)
+            # Live sleep samples are health data: log their length only.
+            self.forward_raw_notification(
+                notify.uuid, packet, log_payload=not codec.private_notification(packet)
+            )
+            self._receive_sleep_sample(packet)
             timer, light = codec.ergoguest_remote_fields(packet)
             if timer is not None:
                 self.forward_controller_state_updates(MASSAGE_TIMER_MINUTES(timer))
@@ -234,10 +294,21 @@ class ErgoGuestController(BedController):
     def _clear_feedback(self) -> None:
         self._subscription = self._pending_subscription = None
         self._clock_reply = None
+        self._sleepers = {side: codec.ErgoSportiveSensor() for side in self._sleepers}
         self.forward_controller_state_updates(
             MASSAGE_TIMER_MINUTES(None),
             UNDER_BED_LIGHTS_ON(None),
             ANTI_SNORE_SENSITIVITY(None),
+            *(
+                key(None)
+                for side in self._sleepers
+                for key in (
+                    SLEEPER_KEYS[side].heart,
+                    SLEEPER_KEYS[side].breathing,
+                    SLEEPER_KEYS[side].presence,
+                    SLEEPER_KEYS[side].movement,
+                )
+            ),
         )
 
     async def stop_notify(self) -> None:
@@ -650,6 +721,7 @@ class ErgoGuestController(BedController):
             "massage_timer_minutes": self._coordinator.controller_state.get(MASSAGE_TIMER_MINUTES),
             "under_bed_light": self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON),
             "anti_snore_sensitivity": self._coordinator.controller_state.get(ANTI_SNORE_SENSITIVITY),
+            "sleep_sensor": self._coordinator.entry.data.get(CONF_PRODUCT_TYPE, "remote_only"),
         }
 
     @property
@@ -664,4 +736,33 @@ class ErgoGuestController(BedController):
                 ANTI_SNORE_SENSITIVITY,
                 "mdi:sleep",
             ),
+            *(
+                spec
+                for side in self._sleepers
+                for keys in (SLEEPER_KEYS[side],)
+                for spec in (
+                    sleep_rate_sensor_spec("heart_rate", str(keys.heart), keys.heart, side),
+                    sleep_rate_sensor_spec(
+                        "breathing_rate", str(keys.breathing), keys.breathing, side
+                    ),
+                    ControllerStateSensorSpec(
+                        str(keys.movement),
+                        "ergosportive_twitch" + (f"_{side}" if side else ""),
+                        keys.movement,
+                        "mdi:motion-sensor",
+                        state_class=SensorStateClass.MEASUREMENT,
+                        entity_registry_enabled_default=True,
+                        entity_category=None,
+                    ),
+                )
+            ),
+        )
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return tuple(
+            sleep_flag_binary_sensor_spec(
+                "bed_presence", str(SLEEPER_KEYS[side].presence), SLEEPER_KEYS[side].presence, side
+            )
+            for side in self._sleepers
         )
