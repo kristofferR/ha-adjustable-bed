@@ -767,6 +767,17 @@ CONTROL_LABELS: Final = {
     "sel_rec_msg_3hours": "Massage timer 3 hours",
     "sel_rec_msg_5h": "Massage timer 5 hours",
     "sel_rec_msg_5hours": "Massage timer 5 hours",
+    # The bed speaker's keys; its Bluetooth ON/OFF key switches Bluetooth audio.
+    "sel_cir_previous_song": "Previous track",
+    "sel_cir_next_song": "Next track",
+    "sel_cir_volume_up": "Volume up",
+    "sel_cir_volume_down": "Volume down",
+    "sel_cir_ble_start_stop": "Play or pause",
+    "sel_cir_ble_on_off": "Toggle Bluetooth audio",
+    "sel_cir_ble_on_off2": "Toggle Bluetooth audio",
+    "sel_cir_adjust_volume": "Adjust volume",
+    "sel_cir_switch_music": "Switch music",
+    "sel_cir_turn_off_music": "Music off",
 }
 SLIDER_MINUTES: Final = {0: 0, 120: 2, 180: 3, 300: 5}
 LIGHT_TOGGLE: Final = "3C"

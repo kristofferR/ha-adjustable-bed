@@ -113,8 +113,55 @@ def test_all_frozen_literals_select_the_existing_codec(vector):
     assert actual.hex() == vector["expected_bytes"]
 
 
+# The bed speaker's keys: the report's excluded audio, and the Bluetooth ON/OFF
+# key it filed as bed network. Each sends its operand once, then END. F4RM's
+# node 4 names only a long operand on a press-once key, so the app writes
+# nothing and it stays out.
+AUDIO_APPEARANCES = [
+    ("CWRM", 2, "Adjust volume", "b7"),
+    ("CWRM", 5, "Switch music", "b8"),
+    ("CWRM", 17, "Music off", "b9"),
+    ("F4RM", 1, "Previous track", "d2"),
+    ("F4RM", 3, "Next track", "d3"),
+    ("F4RM", 6, "Volume down", "d5"),
+    ("F4RM", 8, "Toggle Bluetooth audio", "d8"),
+    ("F4RM", 9, "Play or pause", "d7"),
+    ("FGRM", 1, "Music lock", "d9"),
+    ("FGRM", 3, "Toggle Bluetooth audio", "d8"),
+    ("FGRM", 4, "Volume up", "d4"),
+    ("FGRM", 5, "Volume down", "d5"),
+    ("FGRM", 7, "Play or pause", "d7"),
+    ("FGRM", 8, "Previous track", "d2"),
+    ("FGRM", 9, "Next track", "d3"),
+    ("FMRM", 2, "Music lock", "d9"),
+    ("FMRM", 4, "Toggle Bluetooth audio", "d8"),
+    ("FMRM", 5, "Volume up", "d4"),
+    ("FMRM", 6, "Volume down", "d5"),
+    ("FMRM", 8, "Play or pause", "d7"),
+    ("FMRM", 9, "Previous track", "d2"),
+    ("FMRM", 10, "Next track", "d3"),
+    ("FNRM", 5, "Music lock", "d9"),
+    ("FNRM", 7, "Toggle Bluetooth audio", "d8"),
+    ("FNRM", 8, "Volume up", "d4"),
+    ("FNRM", 9, "Volume down", "d5"),
+    ("FNRM", 11, "Play or pause", "d7"),
+    ("FNRM", 12, "Previous track", "d2"),
+    ("FNRM", 13, "Next track", "d3"),
+    ("G7RM", 6, "Toggle Bluetooth audio", "d8"),
+]
+
+
 def test_every_route_action_matches_the_frozen_membership_in_both_directions():
-    expected = set()
+    # The frozen in-scope table plus the speaker keys, and nothing else: every
+    # other excluded control (phone torch, voice, sports, desk, hidden) stays out.
+    expected = {
+        (layout, node, "initial", "normal", wire, False, operand, literal)
+        for layout, node, _, operand in AUDIO_APPEARANCES
+        for wire, literal in (
+            ("RAW", operand),
+            ("FRAMED", "6e0100" + operand + f"{(0x6F + int(operand, 16)) & 255:02x}"),
+        )
+    }
     for row in fixture("command-table"):
         wire = "RAW" if row["vendor"] == "NORDIC" else "FRAMED"
         for appearance in row["appearances"]:
@@ -202,16 +249,21 @@ async def test_real_named_gatt_route_startup_and_movement(index, clock):
 
 @pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
 @pytest.mark.parametrize(("layout", "node"), [("FGRM", 1), ("FMRM", 2), ("FNRM", 5)])
-async def test_mixed_lock_is_usable_without_ever_sending_short_audio(layout, node, wire, clock):
+async def test_mixed_lock_taps_music_lock_and_long_presses_bed_lock(layout, node, wire, clock):
     ctrl, coord = controller(layout, wire)
-    specs = [s for s in ctrl.controller_button_specs if s.key == f"tss_{node}_long"]
-    assert len(specs) == 1 and specs[0].hold is None and specs[0].requires_confirmation
-    assert not any(s.key == f"tss_{node}" for s in ctrl.controller_button_specs)
-    await specs[0].press_fn(ctrl)
-    assert packets(coord) == (["84", "6e"] if wire == "RAW" else ["6e010084f3", "6e01006edd"])
-    assert clock[0] == pytest.approx(4.95 + 0.15)
-    with pytest.raises(ServiceValidationError):
-        await ctrl.execute_action(node)
+    specs = {s.key: s for s in ctrl.controller_button_specs}
+    tap, long = specs[f"tss_{node}"], specs[f"tss_{node}_long"]
+    assert tap.name == "Music lock" and tap.hold is None and not tap.requires_confirmation
+    assert long.name == "Lock" and long.hold is None and long.requires_confirmation
+    end = "6e" if wire == "RAW" else "6e01006edd"
+    await tap.press_fn(ctrl)
+    assert packets(coord) == ["d9" if wire == "RAW" else "6e0100d948", end]
+    assert clock[0] == pytest.approx(0.15)
+    coord.client.write_gatt_char.reset_mock()
+    # Releasing after the long action only ends it: the music lock never follows.
+    await long.press_fn(ctrl)
+    assert packets(coord) == ["84" if wire == "RAW" else "6e010084f3", end]
+    assert clock[0] == pytest.approx(0.15 + 4.95 + 0.15)
 
 
 @pytest.mark.parametrize(
@@ -622,7 +674,9 @@ async def test_u3rm_selected_motor_follows_its_select(clock):
 @pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
 @pytest.mark.parametrize(
     ("layout", "node", "label", "operand", "held"),
-    fixture("public-appearances")["controls"] + MOVEMENT_APPEARANCES,
+    fixture("public-appearances")["controls"]
+    + MOVEMENT_APPEARANCES
+    + [(*row, False) for row in AUDIO_APPEARANCES],
 )
 async def test_proven_appearance_reaches_public_entity(
     hass, layout, node, label, operand, held, wire

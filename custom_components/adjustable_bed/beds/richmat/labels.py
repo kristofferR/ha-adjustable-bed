@@ -180,6 +180,21 @@ _RESOURCE_NAMES: Final[dict[str, str]] = {
     "com_msg_ubl_on_off_old": "Underbed light on/off",
 }
 
+# The music keys drive the bed's own speaker: named as ``MH_CODES`` names their
+# command codes. Only for buttons keyed by node; Jerome keys its buttons by
+# name, so renaming them would change their unique IDs.
+MUSIC_RESOURCE_NAMES: Final[dict[str, str]] = {
+    "k_previous": "Previous music track",
+    "k_next": "Next music track",
+    "k_volume_up": "Music volume up",
+    "k_volume_down": "Music volume down",
+    "k_vibration": "Music vibration mode",
+    "k_start_pause": "Music play/pause",
+    "k_on_off": "Bluetooth music on/off",
+    "adjust_volume": "Music volume",
+    "swtch_music": "Music switch",
+}
+
 
 def resource_label(name: str) -> str:
     """Name an app control from its Android string resource, e.g. ``com_m1_set``."""

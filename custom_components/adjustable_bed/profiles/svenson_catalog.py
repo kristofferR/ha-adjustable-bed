@@ -855,6 +855,24 @@ ALARM_OPERANDS: Final = {
 }
 ALARM_LAYOUTS: Final = frozenset(ALARM_OPERANDS)
 
+# The music remotes' keys for the bed's own speaker, one tap each on both wires,
+# named as labels.MH_CODES names their codes.
+# fmt: off
+_BLUETOOTH: Final[Extra] = ("svenson_bluetooth_music", "Bluetooth music on/off", "extra", "tap", 0xD8, 0xD8)
+_VOLUME: Final[tuple[Extra, ...]] = (
+    ("svenson_music_volume_up", "Music volume up", "extra", "tap", 0xD4, 0xD4),
+    ("svenson_music_volume_down", "Music volume down", "extra", "tap", 0xD5, 0xD5),
+)
+_PREVIOUS_NEXT: Final[tuple[Extra, ...]] = (
+    ("svenson_previous_music_track", "Previous music track", "extra", "tap", 0xD2, 0xD2),
+    ("svenson_next_music_track", "Next music track", "extra", "tap", 0xD3, 0xD3),
+)
+_PLAY_PAUSE: Final[Extra] = ("svenson_music_play_pause", "Music play/pause", "extra", "tap", 0xD7, 0xD7)
+# A tap of the lock key; its five-second press is the separate control lock.
+_MUSIC_LOCK: Final[Extra] = ("svenson_music_lock", "Music lock", "extra", "tap", 0xD9, 0xD9)
+_MUSIC_PANEL: Final = (_BLUETOOTH, *_VOLUME, _PLAY_PAUSE, *_PREVIOUS_NEXT, _MUSIC_LOCK)
+# fmt: on
+
 # Visible controls the panel fields cannot hold, from the frozen catalog nodes.
 # A save keeps the app's own gesture: FIRM and FRRM save on a tap and recall on a long press.
 # fmt: off
@@ -955,8 +973,19 @@ _EXTRA_LAYOUTS: Final[tuple[tuple[tuple[Extra, ...], str], ...]] = (
         ("svenson_save_reading", "Save reading", "save", "long", 0xF3, 0xF3),
     ), "EZRM"),
     ((
+        ("svenson_music_volume", "Music volume", "extra", "tap", 0xB7, 0xB7),
+        ("svenson_music_switch", "Music switch", "extra", "tap", 0xB8, 0xB8),
+        ("svenson_music_off", "Turn off music", "extra", "tap", 0xB9, 0xB9),
+    ), "CWRM"),
+    ((
         ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
-    ), "F4RM GKRM"),
+        # Its volume up key sends nothing.
+        *_PREVIOUS_NEXT, _VOLUME[1], _BLUETOOTH, _PLAY_PAUSE,
+    ), "F4RM"),
+    ((
+        ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+        *_VOLUME, _BLUETOOTH,
+    ), "GKRM"),
     ((
         ("svenson_flat_sleep", "Flat sleep", "preset", "tap", 0xF6, 0xF6),
         ("svenson_save_flat_sleep", "Save flat sleep", "save", "long", 0xF7, 0xF7),
@@ -972,6 +1001,7 @@ _EXTRA_LAYOUTS: Final[tuple[tuple[tuple[Extra, ...], str], ...]] = (
         ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
         ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75),
         ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+        *_MUSIC_PANEL,
     ), "FGRM"),
     ((
         ("svenson_reading", "Reading", "preset", "long", 0xF2, 0xF2),
@@ -983,10 +1013,12 @@ _EXTRA_LAYOUTS: Final[tuple[tuple[tuple[Extra, ...], str], ...]] = (
         ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
         ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75, 5000),
         ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+        *_MUSIC_PANEL,
     ), "FMRM"),
     ((
         ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
         ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75, 5000),
+        *_MUSIC_PANEL,
     ), "FNRM"),
     ((
         ("svenson_reading", "Reading", "preset", "long", 0xF2, 0xF2),
@@ -1000,14 +1032,17 @@ _EXTRA_LAYOUTS: Final[tuple[tuple[tuple[Extra, ...], str], ...]] = (
     ((
         ("svenson_yoga", "Yoga", "preset", "tap", 0x6B, 0x6B),
         ("svenson_save_yoga", "Save yoga", "save", "long", 0x6A, 0x6A),
+        _BLUETOOTH,
     ), "G7RM"),
     ((
         ("svenson_light_off", "Under-bed light off", "light", "long", 0x75, 0x75, 5000),
         ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+        *_VOLUME, _BLUETOOTH,
     ), "GARM"),
     ((
         ("svenson_control_lock", "Toggle control lock", "extra", "long", 0x84, 0x84, 5000),
         ("svenson_massage_vibration", "Massage vibration", "massage", "tap", 0xD6, 0xD6),
+        *_MUSIC_PANEL,
     ), "GDRM"),
     ((
         ("svenson_massage_head_toggle", "Toggle head massage", "massage", "tap", 0x32, 0x32),
