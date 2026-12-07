@@ -143,8 +143,12 @@ test("a volume key the bed repeats while held keeps its press-and-hold", () => {
     hold_start_delay_ms: 0, hold_release_delay_ms: 0,
   });
   const markup = render(hass);
-  const held = markup.filter((template) => hasMarkup(template, 'class="tile held"'));
-  expect(held.map((tile) => binding(tile, "aria-label"))).toEqual(["Volume up"]);
+  const held = markup.filter((template) => hasMarkup(template, "@pointerdown="));
+  expect(held.map((tile) => [binding(tile, "aria-label"), binding(tile, "class")])).toEqual([
+    ["Volume up", "tile audio-button held"],
+  ]);
+  // It keeps the media row's plus icon.
+  expect(templates(held[0]).some((part) => part.values.includes("mdi:plus"))).toBe(true);
   expect(markup.some((template) => hasMarkup(template, 'class="tile audio-button"'))).toBe(false);
 });
 

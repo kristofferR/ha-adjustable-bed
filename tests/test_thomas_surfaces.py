@@ -163,3 +163,14 @@ async def test_other_ver2_selectors_keep_the_first_typed_map():
         "6e881c0012", "6e01003fae", "6e01003fae", "6e01003fae", RELEASE,
         "6e0100f564", RELEASE,
     ]
+
+
+async def test_fgrm_music_massage_key_is_a_disabled_massage_control():
+    client = receiver()
+    _, controller = await build(client, model="fgrm")
+    await connect(controller)
+    buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    key = buttons["richmat_mh_d6"]
+    # The speaker key takes its shared name and the massage section, and starts disabled.
+    assert (key.name, key.card.section) == ("Music massage mode", "massage")
+    assert not key.entity_registry_enabled_default
