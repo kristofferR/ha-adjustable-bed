@@ -1517,7 +1517,7 @@ def group_links(monkeypatch):
 
 def sent(link):
     """What the receiver's group connection carried, with the write-to-close time."""
-    events = [event for event in link.log if event[0] == link.address and event[1] != "connect"]
+    events = [e for e in link.log if e[0] == link.address and e[1] in ("write", "disconnect")]
     writes = [(uuid, response, data) for _, kind, _, uuid, response, data in events[:-1]]
     assert [event[1] for event in events] == ["write"] * len(writes) + ["disconnect"]
     return writes, (events[-1][2] - events[-2][2] if writes else None)
@@ -1736,7 +1736,7 @@ async def test_group_on_a_pair_closes_each_receiver_before_the_next(
     ]
 
 
-async def test_opposite_group_changes_on_a_one_slot_pair_both_finish(
+async def test_one_slot_pair_changes_groups_one_link_at_a_time(
     hass,
     radios,  # noqa: F811
     group_links,
@@ -1751,22 +1751,24 @@ async def test_opposite_group_changes_on_a_one_slot_pair_both_finish(
     from tests.hold_lease_wire import virtual_clock
 
     make, _ = radios
-    left, _ = await make("6BRM", "jerome2")
+    left, left_control = await make("6BRM", "jerome2")
     right, _ = await make("6BRM", "jerome2")
     entry = MockConfigEntry(domain=DOMAIN, version=5, data={"pair_id": "jerome-group"})
     entry.add_to_hass(hass)
     pair = PairedBedCoordinator(
         hass, entry, {"left": left, "right": right}, connection_mode="sequential"
     )
+    # The left side still holds the one link when both sides change at once.
+    assert await left.async_connect()
+
+    async def slow_disconnect():
+        await asyncio.sleep(0.1)
+        group_links.log.append((left.address, "control closed"))
+        left_control.is_connected = False
+
+    left_control.disconnect = AsyncMock(side_effect=slow_disconnect)
     for coordinator in (left, right):
-        assert await coordinator.async_connect()
         group_links.add(coordinator.address, *GROUP_ROLES)
-
-        async def slow_disconnect(client=coordinator.client):
-            await asyncio.sleep(0.1)
-            client.is_connected = False
-
-        coordinator.client.disconnect = AsyncMock(side_effect=slow_disconnect)
 
     async def change(side):
         await hass.services.async_call(
@@ -1785,7 +1787,15 @@ async def test_opposite_group_changes_on_a_one_slot_pair_both_finish(
         virtual_clock(),
     ):
         async with asyncio.timeout(10):
-            await asyncio.gather(change("left"), change("right"))
+            await asyncio.gather(change("right"), change("left"))
+    live, most = {"left control"}, 1
+    for address, kind, *_ in group_links.log:
+        if kind == "control closed":
+            live.discard("left control")
+        elif kind in ("connect", "disconnect"):
+            (live.add if kind == "connect" else live.discard)(address)
+        most = max(most, len(live))
+    assert most == 1
     for coordinator in (left, right):
         link = group_links.by_address[coordinator.address]
         assert sent(link)[0] == [(FFE2, True, b"AT+REBIND\r\n")]

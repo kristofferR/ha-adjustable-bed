@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Callable
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
@@ -234,11 +234,18 @@ async def _change_groups(
             if not isinstance(controller, JeromeController):
                 raise invalid("action_for_other_beds", beds="Jerome's power base")
             controller.validate_group(group)
-            receivers.append(child)
-    for receiver in receivers:
+            receivers.append((parent, child))
+    for parent, receiver in receivers:
         admit()
-        # A STOP accepted while the link opens cancels the write as well.
-        await async_set_group(receiver, group, admit=admit)
+        # A one-link pair keeps its lane, its other side released, until the
+        # group connection has closed.
+        async with (
+            parent.async_own_link(receiver)
+            if isinstance(parent, PairedBedCoordinator)
+            else nullcontext()
+        ):
+            # A STOP accepted while the link opens cancels the write as well.
+            await async_set_group(receiver, group, admit=admit)
 
 
 def async_register_jerome_services(hass: HomeAssistant) -> None:
