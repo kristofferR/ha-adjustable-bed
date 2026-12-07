@@ -16973,6 +16973,12 @@
     }
   },
   "exceptions": {
+    "emons_alarm_weekdays": {
+      "message": "Choose at least one weekday for an enabled Emons alarm."
+    },
+    "emons_alarm_intensity": {
+      "message": "Choose a vibration intensity only for the vibration wake action."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },

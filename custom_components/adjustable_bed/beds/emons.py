@@ -29,7 +29,7 @@ from ..command_scheduler import (
     delivered,
     note_frame_skipped,
 )
-from ..controller_state import StateKey
+from ..controller_state import StateKey, StateUpdate
 from ..errors import BedNotConnectedError, EmonsManagementBackendError, invalid
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 from ..profiles import emons as app
@@ -378,7 +378,10 @@ class EmonsController(BedController):
 
     async def _set_massage(self, enabled: bool) -> None:
         if enabled:
-            with self.sent_state(MASSAGE_ACTIVE(True), MASSAGE_TIMER_MINUTES(10)):
+            # The sequence passes the lowest intensity before restoring the current one.
+            with self.sent_state(
+                MASSAGE_ACTIVE(True), MASSAGE_TIMER_MINUTES(10), self._intensity_shown()
+            ):
                 await self._write(codec.massage_on(self._vibration.wave, self._vibration.intensity))
         else:
             with self.sent_state(MASSAGE_ACTIVE(False), MASSAGE_TIMER_MINUTES(None)):
@@ -414,6 +417,10 @@ class EmonsController(BedController):
         del zone
         return 1
 
+    def _intensity_shown(self) -> StateUpdate:
+        """The intensity a restarting sequence ends on; unknown if it is cut short."""
+        return massage_intensity("all")(self._vibration.intensity + 1)
+
     async def set_massage_intensity(self, zone: str, level: int) -> None:
         if zone != "all" or not 1 <= level <= self.massage_intensity_max:
             raise self.not_supported("massage intensity")
@@ -447,7 +454,9 @@ class EmonsController(BedController):
     async def set_massage_timer(self, minutes: int) -> None:
         if minutes not in codec.MASSAGE_TIMER:
             raise self.not_supported("massage timer")
-        with self.sent_state(MASSAGE_ACTIVE(True), MASSAGE_TIMER_MINUTES(minutes)):
+        with self.sent_state(
+            MASSAGE_ACTIVE(True), MASSAGE_TIMER_MINUTES(minutes), self._intensity_shown()
+        ):
             await self._write(codec.massage_timer(minutes, self._vibration.wave, self._vibration.intensity))
 
     async def _set_sleep_timer(self, option: str) -> None:
@@ -478,10 +487,10 @@ class EmonsController(BedController):
     def validate_alarm(self, alarm: AlarmRequest) -> None:
         if alarm.enabled and not alarm.weekdays:
             # The app turns an alarm without a weekday off.
-            raise ValueError("Choose at least one weekday for the Emons alarm")
+            raise invalid("emons_alarm_weekdays")
         if alarm.wake_action != "massage" and alarm.massage_intensity != 1:
             # Moving to a memory vibrates at the bed's own strength.
-            raise ValueError("Choose a vibration intensity only for the vibration wake action")
+            raise invalid("emons_alarm_intensity")
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
         self.validate_alarm(alarm)

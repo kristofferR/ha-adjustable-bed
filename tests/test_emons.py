@@ -583,9 +583,11 @@ async def test_model_0_alarm_wakes_to_memory_b_with_vibration(runtime, monkeypat
     assert capability.confirm_actions == {"memory_1", "memory_2"}
     now = datetime(2026, 11, 29) + timedelta(days=6, seconds=40327)
     monkeypatch.setattr(emons.dt_util, "now", lambda: now)
-    with pytest.raises(ValueError, match="weekday"):
+    from homeassistant.exceptions import ServiceValidationError
+
+    with pytest.raises(ServiceValidationError, match="weekday"):
         controller.validate_alarm(AlarmRequest(enabled=True, hour=7, reference_time=now))
-    with pytest.raises(ValueError, match="intensity"):
+    with pytest.raises(ServiceValidationError, match="intensity"):
         controller.validate_alarm(AlarmRequest(
             enabled=True, weekdays=(0,), wake_action="memory_1", massage_intensity=2,
             reference_time=now,
@@ -642,6 +644,30 @@ async def test_stop_alarm_cut_off_after_its_first_frame_leaves_massage_unknown(r
     with pytest.raises(asyncio.CancelledError):
         await task
     assert runtime.controller_state[MASSAGE_ACTIVE] is None
+
+
+async def test_timer_cut_off_after_the_lowest_intensity_leaves_intensity_unknown(runtime):
+    from custom_components.adjustable_bed.state_keys import massage_intensity
+
+    client, _ = receiver()
+    controller = await bind(runtime, client)
+    await runtime.async_execute_controller_command(lambda c: c.set_massage_intensity("all", 3))
+    assert runtime.controller_state[massage_intensity("all")] == 3
+    task = asyncio.create_task(
+        runtime.async_execute_controller_command(lambda c: c.set_massage_timer(20))
+    )
+    written = 0
+
+    async def cancel_after_lowest(_writer, data, *, response):
+        nonlocal written
+        written += 1
+        if written == 3:  # Off, the timer, then the lowest intensity.
+            task.cancel()
+
+    client.write_gatt_char.side_effect = cancel_after_lowest
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert runtime.controller_state[massage_intensity("all")] is None
 
 
 async def test_alarm_is_admitted_after_the_clock(runtime):
