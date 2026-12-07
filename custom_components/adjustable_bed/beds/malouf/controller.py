@@ -430,8 +430,9 @@ class _MaloufOkinFeedbackController(BedController):
             async with self.ble_lock:
                 await client.start_notify(uuid, self._notification_handler)
         except BleakError as err:
-            if present is None:
-                self._feedback_channel_available = False
+            if present is True:
+                raise
+            self._feedback_channel_available = False
             _LOGGER.debug(
                 "Malouf %s notification characteristic %s unavailable: %s",
                 self._transport_key,

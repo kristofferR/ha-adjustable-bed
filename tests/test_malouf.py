@@ -827,6 +827,49 @@ class TestMaloufStateFeedback:
         assert coordinator.controller.supports_light_state_feedback is True
         assert coordinator.controller.capability_snapshot() == {"feedback_channel": True}
 
+    @pytest.mark.parametrize(
+        ("bed_type", "service_uuid", "notify_uuid"),
+        [
+            (
+                BED_TYPE_MALOUF_NEW_OKIN,
+                "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+            ),
+            (
+                BED_TYPE_MALOUF_LEGACY_OKIN,
+                "0000ffe0-0000-1000-8000-00805f9b34fb",
+                "0000ffe4-0000-1000-8000-00805f9b34fb",
+            ),
+        ],
+    )
+    async def test_present_notify_characteristic_failure_propagates_for_retry(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        bed_type: str,
+        service_uuid: str,
+        notify_uuid: str,
+    ):
+        """A subscription error on a known-present notify channel propagates for retry."""
+        hass.config_entries.async_update_entry(
+            mock_malouf_new_config_entry,
+            data={**mock_malouf_new_config_entry.data, CONF_BED_TYPE: bed_type},
+        )
+        service = MagicMock(uuid=service_uuid)
+        notify_char = MagicMock(uuid=notify_uuid, properties=["notify"])
+        service.get_characteristic.side_effect = (
+            lambda u: notify_char if u == notify_uuid else None
+        )
+        mock_bleak_client.services = [service]
+        mock_bleak_client.start_notify.side_effect = [BleakError("CCCD write failed"), None]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        assert await coordinator.async_connect() is True
+        assert mock_bleak_client.start_notify.await_count == 2
+        assert coordinator.controller._notify_uuid == notify_uuid
+
     async def test_serialized_light_commands_sync_state_before_next_notification(
         self,
         hass: HomeAssistant,
