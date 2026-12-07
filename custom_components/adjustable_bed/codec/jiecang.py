@@ -387,7 +387,7 @@ def parse_sendinfo_record(data: bytes) -> tuple[int, bytes] | None:
 
     The app dispatches a single notification by F2F2/opcode and fixed offsets.
     Short callbacks are ignored safely; no stream reassembly is implied.
-    82 is decoded only for frozen-vector comparison, never exposed as bed audio.
+    82 is the acoustic massage volume.
     """
     if data[:2] != b"\xf2\xf2" or len(data) < 3:
         return None

@@ -30,6 +30,7 @@ from ..base import BedController, require_controller
 from ..cancellation import cancellable, settled
 from ..entity_specs import (
     ControllerButtonSpec,
+    ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
     ControllerSwitchSpec,
@@ -48,6 +49,7 @@ FOOT: Final = StateKey[int | None]("dreamotion_smart_foot")
 PATTERN: Final = StateKey[int | None]("dreamotion_smart_pattern")
 TIMER: Final = StateKey[int | None]("dreamotion_smart_timer")
 SECONDS: Final = StateKey[int | None]("dreamotion_smart_seconds")
+ACOUSTIC_VOLUME: Final = StateKey[int | None]("dreamotion_smart_acoustic_volume")
 PAGE: Final = StateKey[str | None]("dreamotion_smart_page")
 SLOT: Final = StateKey[str | None]("dreamotion_smart_slot")
 # Explicit edits survive replacement of the connection-scoped controller.
@@ -214,6 +216,7 @@ class DreamotionSmartController(JiecangProfileController):
             UNDER_BED_LIGHTS_ON(None),
             UNDER_BED_LIGHTS_RGB(None),
             LIGHT_LEVEL(None),
+            ACOUSTIC_VOLUME(None),
         )
         self._publish_duration()
 
@@ -423,6 +426,11 @@ class DreamotionSmartController(JiecangProfileController):
             )
             self._massage_known = True
             self._publish_massage()
+        elif op == 0x82:
+            level = payload[0]
+            self.forward_controller_state_updates(
+                ACOUSTIC_VOLUME(level if level <= app.ACOUSTIC_VOLUME_MAX else None)
+            )
         elif op == 0x45:
             self._timed = app.Color(*payload[:4]), int.from_bytes(payload[4:], "big")
             self._publish_duration()
@@ -583,6 +591,13 @@ class DreamotionSmartController(JiecangProfileController):
             finally:
                 if not final_written:
                     note_frame_skipped()
+
+    async def set_acoustic_volume(self, level: int) -> None:
+        if type(level) is not int or not 0 <= level <= app.ACOUSTIC_VOLUME_MAX:
+            raise invalid("option_unavailable")
+        link = self._live()
+        with self._setting_state(link, 0x82, (ACOUSTIC_VOLUME(level),), lambda _sent: None):
+            await self._write(link, app.setting(0x82, level), self._coordinator.cancel_command)
 
     async def set_sensor(self, on: bool) -> None:
         await self.write_command(app.setting(0x40, int(on)))
@@ -897,6 +912,21 @@ class DreamotionSmartController(JiecangProfileController):
             ),
         )
 
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        return (
+            ControllerNumberSpec(
+                "dreamotion_smart_acoustic_volume",
+                "dreamotion_smart_acoustic_volume",
+                ACOUSTIC_VOLUME,
+                0,
+                app.ACOUSTIC_VOLUME_MAX,
+                1,
+                _set_acoustic_volume,
+                card=CARD_MASSAGE,
+            ),
+        )
+
     async def _duration_option(self, option: str) -> None:
         await self.set_duration(float(option))
 
@@ -936,6 +966,12 @@ class DreamotionSmartController(JiecangProfileController):
 
 
 DURATION: Final = StateKey[str | None]("dreamotion_smart_duration")
+
+
+async def _set_acoustic_volume(controller: BedController, value: float) -> None:
+    if not float(value).is_integer():
+        raise invalid("option_unavailable")
+    await require_controller(controller, DreamotionSmartController).set_acoustic_volume(int(value))
 
 
 async def _select_page(controller: BedController, option: str) -> None:

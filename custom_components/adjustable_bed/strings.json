@@ -9625,6 +9625,9 @@
       "symphony_prompt_volume": {
         "name": "Prompt sound volume"
       },
+      "dreamotion_smart_acoustic_volume": {
+        "name": "Acoustic massage volume"
+      },
       "softide_335_waist_heat_duration": {
         "name": "Waist heating timer"
       },

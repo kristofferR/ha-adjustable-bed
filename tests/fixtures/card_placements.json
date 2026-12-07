@@ -5632,6 +5632,9 @@
  "number:dreamlab_light_seconds": {
   "card_section": "lighting"
  },
+ "number:dreamotion_smart_acoustic_volume": {
+  "card_section": "massage"
+ },
  "number:dreamsense_light_seconds": {
   "card_section": "lighting"
  },

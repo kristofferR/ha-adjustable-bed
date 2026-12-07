@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from custom_components.adjustable_bed.beds.jiecang.dreamotion_smart import (
+    ACOUSTIC_VOLUME,
     BACK,
     DURATION,
     SENSOR_ENABLED,
@@ -199,9 +200,7 @@ async def test_primary_caller_cases(bed, row, monkeypatch):
         assert events == row["expected"]
     elif kind == "schedule":
         actual = app.MAIN_QUERIES if i["screen"] == "main" else app.MASSAGE_QUERIES
-        assert [[t, f.hex().upper()] for t, f in actual] == row["expected"][
-            :-1
-        ]  # Audio 82 is excluded.
+        assert [[t, f.hex().upper()] for t, f in actual] == row["expected"]
     elif kind == "route":
         assert (
             list(app.destinations(i["address"], "main" if i["origin"] == "main" else "control"))
@@ -224,7 +223,9 @@ async def test_primary_caller_cases(bed, row, monkeypatch):
         assert row["id"] == "PC-COUNTDOWN"
         with virtual_time(FakeClock()):
             await c.async_on_connect(SimpleNamespace(async_start_notify=AsyncMock()))
-        assert len(bed.frames()) == 7
+        assert bed.frames() == [
+            app.query(op).hex().upper() for op in (0, 0x43, 0x40, 0x80, 0x81, 0x82, 0x45, 0x44)
+        ]
         assert bed.client.start_notify.await_count == 1
 
 
@@ -277,6 +278,24 @@ async def test_notify_owned_state_and_failure_invalidates_admission(bed):
     assert bed.coordinator.controller_state[BACK] is None
     with pytest.raises(ConnectionError):
         await c.lights_on()
+
+
+async def test_acoustic_massage_volume_reads_back_and_sets_the_level(bed):
+    c = bed.c
+    await c.start_notify()
+    assert [s.key for s in c.controller_number_specs] == ["dreamotion_smart_acoustic_volume"]
+    spec = c.controller_number_specs[0]
+    assert (spec.native_min_value, spec.native_max_value, spec.native_step) == (0, 10, 1)
+    notify = bed.callbacks[0]
+    notify(c._link.notify, bytearray.fromhex("f2f28202a107"))
+    assert bed.coordinator.controller_state[ACOUSTIC_VOLUME] == 7
+    await spec.set_fn(c, 3)
+    assert bed.frames() == ["F1F18202A103287E"]
+    assert bed.coordinator.controller_state[ACOUSTIC_VOLUME] == 3
+    with raises_key("option_unavailable"):
+        await spec.set_fn(c, 11)
+    c.on_disconnect()
+    assert bed.coordinator.controller_state[ACOUSTIC_VOLUME] is None
 
 
 async def test_native_specs_and_gatt_admission(bed):

@@ -33,14 +33,17 @@ PROFILE: Final = JiecangProfile(
 
 
 def query(opcode: int) -> bytes:
-    size = {0: 2, 0x40: 2, 0x43: 2, 0x80: 2, 0x81: 5, 0x45: 7, 0x44: 13}[opcode]
+    size = {0: 2, 0x40: 2, 0x43: 2, 0x80: 2, 0x81: 5, 0x82: 2, 0x45: 7, 0x44: 13}[opcode]
     return codec.frame(opcode, b"\x00\x00" if opcode == 0 else bytes((0xA2,)) + bytes(size - 1))
 
 
 MAIN_QUERIES: Final = tuple(
-    (offset, query(op)) for offset, op in ((300, 0x43), (600, 0x40), (900, 0x80), (1200, 0x81))
+    (offset, query(op))
+    for offset, op in ((300, 0x43), (600, 0x40), (900, 0x80), (1200, 0x81), (1500, 0x82))
 )
-MASSAGE_QUERIES: Final = ((0, query(0x80)), (250, query(0x81)))
+MASSAGE_QUERIES: Final = ((0, query(0x80)), (250, query(0x81)), (500, query(0x82)))
+# The massage page's sound +/- steps the acoustic massage volume from 0 to 10.
+ACOUSTIC_VOLUME_MAX: Final = 10
 
 
 def setting(opcode: int, value: int) -> bytes:

@@ -1379,7 +1379,9 @@ memories are available. Massage exposes notification-backed back/foot intensity,
 pattern and timer, cycle buttons, a 10/20/30-minute timer select, and inherent or
 acoustic vibration mode. Zone/pattern adjustment requires inherent mode.
 Reselecting the active timer duration toggles it off. There is no unconditional
-Off option. Acoustic mode changes only vibration behavior; audio controls are absent.
+Off option. **Acoustic massage volume** (0 to 10) sets the sound level of the
+acoustic massage, as the massage page's sound buttons do, and shows the level the
+bed reports.
 
 One RGB light edits either timed settings or a selected saved entry. Choose the
 light settings page, then use the light's color/brightness controls. The three
@@ -1426,6 +1428,7 @@ Refresh settings if a receiver has not reported the fields needed for an edit.
 | Light on | `F1 F1 43 02 A1 01 E7 7E` |
 | Inherent vibration mode | `F1 F1 80 02 A1 32 55 7E` |
 | Acoustic vibration mode | `F1 F1 80 02 A1 00 23 7E` |
+| Acoustic massage volume 5 | `F1 F1 82 02 A1 05 2A 7E` |
 | Massage record (back=1, foot=2, pattern=1, timer=30 min) | `F1 F1 81 05 A1 01 02 01 03 2E 7E` |
 | Timed RGB (100%, red, 300 s) | `F1 F1 45 07 A1 64 FF 00 00 01 2C 7D 7E` |
 | Saved RGB entries (red/green/blue) | `F1 F1 44 0D A1 64 FF 00 00 32 00 FF 00 19 00 00 FF 9E 7E` |
@@ -1435,6 +1438,7 @@ Refresh settings if a receiver has not reported the fields needed for an edit.
 | Query 40 | `F1 F1 40 02 A2 00 E4 7E` |
 | Query 80 | `F1 F1 80 02 A2 00 24 7E` |
 | Query 81 | `F1 F1 81 05 A2 00 00 00 00 28 7E` |
+| Query 82 | `F1 F1 82 02 A2 00 26 7E` |
 | Query 45 | `F1 F1 45 07 A2 00 00 00 00 00 00 EE 7E` |
 | Query 44 | `F1 F1 44 0D A2 00 00 00 00 00 00 00 00 00 00 00 00 F3 7E` |
 
@@ -1443,13 +1447,13 @@ Refresh settings if a receiver has not reported the fields needed for an edit.
 | Movement refresh | 300 ms |
 | Movement release | 300 ms after refresh ends |
 | Presets and memory | One write, no release |
-| Main queries | 43 at 300 ms, 40 at 600 ms, 80 at 900 ms, 81 at 1200 ms |
-| Massage page queries | 80 at 0 ms, 81 at 250 ms |
+| Main queries | 43 at 300 ms, 40 at 600 ms, 80 at 900 ms, 81 at 1200 ms, 82 at 1500 ms |
+| Android massage page queries | 80 at 0 ms, 81 at 250 ms, 82 at 500 ms |
 | Light durations (seconds) | 0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800 |
 <!-- /generated -->
 
 Record payloads start with `A1` for settings and `A2` for queries. `81` carries
-back, foot, pattern and timer index. `45` carries brightness, red, green, blue and
+back, foot, pattern and timer index; `82` carries the acoustic massage volume. `45` carries brightness, red, green, blue and
 a big-endian duration; `44` carries three brightness/R/G/B entries; `4C` previews
 one entry. Brightness is percent. Timer indices 0/1/2/3 mean off/10/20/30 minutes.
 
@@ -1464,7 +1468,7 @@ Acoustic mode waits 500 ms and sends no second frame.
 The Android Main query train is conditional on its callback owner and only
 addresses the first selected receiver. Home Assistant subscribes and queries
 all supported state on each receiver's own connection, including both light
-records. It sends no audio query. Native cancellation sends release even where
+records, and the acoustic volume. Native cancellation sends release even where
 the Android screen lacks a cancel/lifecycle handler. Explicit STOP releases
 immediately; it does not connect a replacement receiver to send stale cleanup.
 Writes are serialized by Home Assistant and have no app-protocol retry.
@@ -1475,7 +1479,8 @@ write-without-response. Ambiguous matching roles are rejected.
 
 The app dispatches individual `F2 F2` callbacks by opcode and fixed offset 5.
 `40` and `43` report sensor/light power, `80` vibration mode, `81` the four
-massage fields, `45` six timed-color fields and `44` twelve saved-color fields.
+massage fields, `82` the acoustic massage volume, `45` six timed-color fields
+and `44` twelve saved-color fields.
 Replies need no valid trailer/checksum. Short callbacks are ignored safely;
 there is no inferred fragmented/coalesced stream protocol. No position or
 angle feedback is available. Old-session callbacks and delayed writes are
