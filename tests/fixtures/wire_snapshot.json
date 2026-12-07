@@ -125396,8 +125396,6 @@
 "button:smartbed_timer_down": {"status":"ok","writes":[[0,"6e400002",false,"05020010000000",1,0],[200,"6e400002",false,"2a0000028101ff",1,0]]},
 "button:smartbed_alarm_refresh": {"status":"ok","writes":[[0,"6e400002",false,"2a000003810101",1,0]]},
 "button:smartbed_music_play_pause": {"status":"ok","writes":[[0,"6e400002",false,"aa0000060a020007",1,0]]},
-"button:smartbed_music_previous": {"status":"ok","writes":[[0,"6e400002",false,"aa0000060a020005",1,0]]},
-"button:smartbed_music_next": {"status":"ok","writes":[[0,"6e400002",false,"aa0000060a020006",1,0]]},
 "select:smartbed_sonic_mode=normal": {"status":"ok","writes":[[0,"6e400002",false,"aa00000605020000",1,0],[200,"6e400002",false,"2a0000068100",1,0]]},
 "select:smartbed_sonic_mode=acoustic": {"status":"ok","writes":[[0,"6e400002",false,"aa00000605020001",1,0],[200,"6e400002",false,"2a0000068100",1,0]]},
 "select:smartbed_sonic_timer=10": {"status":"ok","writes":[[0,"6e400002",false,"aa0000060b0200ff58025802",1,0],[200,"6e400002",false,"2a0000068100",1,0]]},
@@ -125417,8 +125415,6 @@
 "number:smartbed_sonic_foot=3": {"status":"ok","writes":[[0,"6e400002",false,"aa000006020400030008",1,0],[200,"6e400002",false,"2a0000068100",1,0]]},
 "number:smartbed_sonic_wave=0": {"status":"ok","writes":[[0,"6e400002",false,"aa00000603020000",1,0],[200,"6e400002",false,"2a0000068100",1,0]]},
 "number:smartbed_sonic_wave=6": {"status":"ok","writes":[[0,"6e400002",false,"aa00000603020006",1,0],[200,"6e400002",false,"2a0000068100",1,0]]},
-"number:smartbed_sonic_volume=0": {"status":"ok","writes":[[0,"6e400002",false,"aa00000604020000",1,0]]},
-"number:smartbed_sonic_volume=15": {"status":"ok","writes":[[0,"6e400002",false,"aa0000060402000f",1,0]]},
 "preset_lounge": {"status":"ok","writes":[[0,"6e400002",false,"2a000001030102",1,0]]}
 }},
 "smartbed:standard": {
