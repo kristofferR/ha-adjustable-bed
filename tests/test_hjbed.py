@@ -1089,3 +1089,14 @@ async def test_massage_timer_controls_are_one_select(coordinator, instant, profi
         assert coordinator.controller_state["massage_timer"] == minutes
     with pytest.raises(ValueError):
         await c.set_massage_timer(15)
+
+
+async def test_motor_reset_is_the_flat_preset(coordinator, instant):
+    # The app's MotorReset image button shows its flat icon and sends 0x31.
+    c = controller(coordinator)
+    spec = next(s for s in c.controller_button_specs if s.key == "hjbed_motor_reset")
+    assert spec.translation_key == "preset_flat"
+    assert spec.card.section == "presets" and spec.entity_registry_enabled_default
+    assert ("button", "hjbed_motor_reset") in c.newly_enabled_entities
+    await spec.press_fn(c)
+    assert bytes.fromhex(written(c)[0])[3] == 0x31

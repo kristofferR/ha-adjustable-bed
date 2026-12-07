@@ -110,12 +110,15 @@ def action_key(action: Action) -> str:
 _KINDS: Final[dict[str, Kind]] = {
     "motor": Kind.MOTOR,
     "music": Kind.EXTRA,
-    "reset": Kind.EXTRA,
+    "reset": Kind.PRESET,
     "sofa_reset": Kind.PRESET,
 }
 
 
 def action_label(action: Action) -> str:
+    # The app's MotorReset button shows its flat icon and sends the Flat command.
+    if action.enum == "deviceFunctionItemMotorReset":
+        return "Flat"
     return function_label(action.enum)
 
 
@@ -608,6 +611,11 @@ class HJBedController(ProfileExecution[RichmatProfile], BedController):
         if self.command_side not in (None, "left", "right"):
             raise ValueError("Choose the left or right side")
         return 1 if self.command_side == "right" else 0
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # The Motor reset button was a disabled extra before it became Flat.
+        return frozenset({("button", "hjbed_motor_reset")})
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

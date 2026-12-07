@@ -77,6 +77,16 @@ def _label(action: Action) -> str:
     return function_label(_name(action).replace("VersionOne", ""))
 
 
+def _is_flat(action: Action) -> bool:
+    """A MotorReset button showing the app's flat icon that sends Flat (0x31) on both links."""
+    material = action.material
+    return (
+        material.name == "deviceFunctionItemMotorReset"
+        and action.gesture != 2
+        and material.code(single=False) == material.code(single=True) == 0x31
+    )
+
+
 def _long_saves(action: Action) -> bool | None:
     """Whether a long press saves the control's position; None if it sends nothing
     the short press does not.
@@ -255,6 +265,15 @@ class GmmotorController(BedController, GmmotorActions):
             await self.hold_control(control, 0)
 
     @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # The Motor reset button was a disabled extra before it became Flat.
+        return frozenset(
+            ("button", f"gm_{i}")
+            for i, action in enumerate(self.profile.controls)
+            if _is_flat(action)
+        )
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs: list[ControllerButtonSpec | None] = []
         timed = bool(self._massage_timer_controls)
@@ -277,7 +296,7 @@ class GmmotorController(BedController, GmmotorActions):
             specs.append(
                 catalog_button(
                     control,
-                    "Save " + label if saves else label,
+                    "Save " + label if saves else "Flat" if _is_flat(action) else label,
                     lambda ctrl, c=control, d=duration: ctrl.hold_control(c, d),
                     kind=Kind.SAVE if saves else None,
                     hold=ControllerHoldSpec(control, 100, 0) if action.gesture == 1 else None,
