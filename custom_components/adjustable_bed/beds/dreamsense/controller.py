@@ -17,7 +17,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...app_session import app_session
-from ...card import CARD_AUDIO, CARD_HIDDEN, CARD_LIGHTING
+from ...card import CARD_HIDDEN, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
@@ -62,6 +62,7 @@ from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
+    ControllerMediaPlayerSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
@@ -109,6 +110,12 @@ async def _press(controller: BedController, action: str, save: bool = False) -> 
     await require_controller(controller, DreamSenseController).press(action, save=save)
 
 
+# The music page keys the speaker sends when the bed reports Bluetooth audio.
+SPEAKER_KEYS: Final = frozenset(
+    ("music_bluetooth", "music_next", "music_previous", "music_volume_up", "music_volume_down")
+)
+
+
 class _AlreadyThere(Exception):
     """The bed reports the state a page toggle is for: sending it would undo it."""
 
@@ -119,6 +126,9 @@ class Selection:
     single: bool | None = None
     # The bed speaker's last known Bluetooth audio, kept between connections.
     music_bluetooth: bool | None = None
+    # Bed reports of it, from any connection. Without one the state is the
+    # page's assumption that unknown is off.
+    music_bluetooth_reports: int = 0
 
 
 class DreamSenseController(BedController):
@@ -134,7 +144,7 @@ class DreamSenseController(BedController):
     _held_release_button_key: ClassVar[str] = "dreamsense_release"
     # The app's music page buttons beside vibration mode: key -> (label, opcode).
     _music_page: ClassVar[Mapping[str, tuple[str, int]]] = MUSIC_PAGE
-    # The bed reports its Bluetooth audio, so the page's Bluetooth key is a switch.
+    # The bed reports its Bluetooth audio, so the page is a speaker that turns on and off.
     _reports_music_bluetooth: ClassVar[bool] = True
 
     @property
@@ -194,7 +204,7 @@ class DreamSenseController(BedController):
             coordinator.hass, coordinator.address, (self._selection_namespace, product), Selection
         )
         self.forward_controller_state_updates(
-            SELECTED_SIDE(self._selection.side), BLUETOOTH_MUSIC(self._selection.music_bluetooth)
+            SELECTED_SIDE(self._selection.side), BLUETOOTH_MUSIC(self._reported_music_bluetooth)
         )
         self._active_action = False
         self._local_stop = asyncio.Event()
@@ -504,6 +514,7 @@ class DreamSenseController(BedController):
         self._receive.feed(data)
         if self._receive.music_bluetooth_reports != reports:
             self._selection.music_bluetooth = self._receive.music_bluetooth
+            self._selection.music_bluetooth_reports += 1
             self.forward_controller_state_updates(BLUETOOTH_MUSIC(self._receive.music_bluetooth))
         self._known.update(self._receive.capabilities)
         if "music" in self._receive.capabilities:
@@ -740,7 +751,7 @@ class DreamSenseController(BedController):
                     cancel_movement=False,
                 )
                 for key, (label, _) in self._music_page.items()
-                if key != "music_bluetooth" or not self._reports_music_bluetooth
+                if key not in SPEAKER_KEYS or not self._reports_music_bluetooth
             )
         if self.profile.repeat:
             result.append(
@@ -802,33 +813,39 @@ class DreamSenseController(BedController):
         return {"SyncOn", "SyncOff"} <= {a.action for a in self.profile.controls}
 
     @property
-    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
-        result = []
-        if (
+    def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
+        if not (
             self._reports_music_bluetooth
             and self.profile.vibration
             and "music" in self._known | self._receive.capabilities
         ):
-            result.append(
-                ControllerSwitchSpec(
-                    "dreamsense_music_bluetooth",
-                    "dreamsense_music_bluetooth",
-                    _music_bluetooth,
-                    BLUETOOTH_MUSIC,
-                    icon="mdi:bluetooth-audio",
-                    # Offered with the rest of the page once the state is known:
-                    # the key toggles, so a change needs it.
-                    available_fn=lambda c: (
-                        isinstance(c, DreamSenseController)
-                        and c.controller_button_available("dreamsense_vibration")
-                        and c._selection.music_bluetooth is not None
-                    ),
-                    cancel_running=False,
-                    card=CARD_AUDIO,
-                    # Off by default, like the page's other music controls.
-                    entity_registry_enabled_default=False,
-                )
-            )
+            return ()
+        return (
+            ControllerMediaPlayerSpec(
+                "dreamsense_speaker",
+                # Bluetooth audio is the speaker's power. Play/pause and the
+                # source only toggle and are never reported, so they stay buttons.
+                power_key=BLUETOOTH_MUSIC,
+                set_power_fn=_music_bluetooth,
+                next_fn=partial(_music, key="music_next"),
+                previous_fn=partial(_music, key="music_previous"),
+                volume_up_fn=partial(_music, key="music_volume_up"),
+                volume_down_fn=partial(_music, key="music_volume_down"),
+                # Offered with the rest of the page once the bed has reported
+                # Bluetooth audio: the key toggles, so a change needs the state.
+                available_fn=lambda c: (
+                    isinstance(c, DreamSenseController)
+                    and c.controller_button_available("dreamsense_vibration")
+                    and c._reported_music_bluetooth is not None
+                ),
+                # Off by default, like the page's other music controls.
+                entity_registry_enabled_default=False,
+            ),
+        )
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        result = []
         if self._has_sync_pair:
             result.append(
                 ControllerSwitchSpec(
@@ -1057,7 +1074,7 @@ class DreamSenseController(BedController):
         """The page's Bluetooth audio key toggles, so it is sent only to change the state."""
         self._physical()
         await self._require_music()
-        if self._selection.music_bluetooth is None:
+        if self._reported_music_bluetooth is None:
             raise invalid("dreamsense_music_bluetooth_unknown")
         if self._selection.music_bluetooth is on:
             return
@@ -1076,6 +1093,12 @@ class DreamSenseController(BedController):
                 on_attempt=attempt,
             )
 
+    @property
+    def _reported_music_bluetooth(self) -> bool | None:
+        """Bluetooth audio as the bed reported it, or None before its first report."""
+        selection = self._selection
+        return selection.music_bluetooth if selection.music_bluetooth_reports else None
+
     def _music_bluetooth_sent(
         self, enabled: bool
     ) -> tuple[Callable[[], None], Callable[[Delivery], None]]:
@@ -1083,17 +1106,20 @@ class DreamSenseController(BedController):
 
         A report after the submission wins.
         """
-        receive = self._receive
+        # Shared with a replacement controller, so its reports count too.
+        selection = self._selection
         reports: int | None = None
 
         def attempt() -> None:
             nonlocal reports
-            reports = receive.music_bluetooth_reports
+            reports = selection.music_bluetooth_reports
 
         def show(delivery: Delivery) -> None:
-            if delivery is Delivery.SENT and reports == receive.music_bluetooth_reports:
-                self._selection.music_bluetooth = enabled
-                self.forward_controller_state_updates(BLUETOOTH_MUSIC(enabled))
+            if delivery is Delivery.SENT and reports == selection.music_bluetooth_reports:
+                selection.music_bluetooth = enabled
+                # A toggle from a reported state; one from an assumed state stays a guess.
+                if selection.music_bluetooth_reports:
+                    self.forward_controller_state_updates(BLUETOOTH_MUSIC(enabled))
 
         return attempt, show
 

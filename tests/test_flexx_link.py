@@ -308,8 +308,8 @@ async def test_music_page_buttons_are_one_default_side_write_after_the_reply(
 
     notify(coord, "6e16010186")
     assert "music_source" not in {s.key for s in ctrl.controller_button_specs}
-    # No QSRN Bluetooth audio report is documented, so its key stays a button.
-    assert not any(s.key == "dreamsense_music_bluetooth" for s in ctrl.controller_switch_specs)
+    # No QSRN Bluetooth audio report is documented, so it has no speaker and its key stays a button.
+    assert ctrl.controller_media_player_specs == ()
     buttons = {
         button.unique_id: button
         for button in _button_entities_for(hass, coord)

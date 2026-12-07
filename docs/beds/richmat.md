@@ -19638,14 +19638,17 @@ alarm choices. Lighting settings and light off require a current light reply and
 the product’s lighting flag. Vibration mode and the music page’s speaker controls
 require the product’s music flag and a music-capability reply on the current
 connection. Once the bed has answered, they stay available between connections and
-a press waits up to one second for the new reply. The page's Bluetooth audio key
-is the **Bluetooth music** switch: it shows the state the bed reports, kept
-between connections, is unavailable until the bed has reported it, and sends the
-key, which toggles, only when the request differs. A bed report after the key is
-sent wins. Switching the audio source is ignored for 2 s after a switch; when
-Bluetooth audio is off it turns it on first, then sends the switch 0.9 s after the
-press. Green, Orange and Blue offer split/standard control independently of GATT
-framing.
+a press waits up to one second for the new reply. The page is the **Speaker**
+media player, disabled by default: on and off is the bed's Bluetooth audio, plus
+next and previous track and volume up and down. Its state is the Bluetooth audio
+the bed reports, kept between connections as the app keeps it, and the speaker is
+unavailable until the bed has reported it. Turning it on or off sends the
+Bluetooth key, which toggles, only when the request differs; a bed report after
+the key is sent wins. **Play or pause music** and **USB music on/off** stay
+buttons: they toggle and the bed never reports them. Switching the audio source is
+ignored for 2 s after a switch; when Bluetooth audio is off it turns it on first,
+then sends the switch 0.9 s after the press. Green, Orange and Blue offer
+split/standard control independently of GATT framing.
 <!-- /generated -->
 
 #### Timing
@@ -23514,7 +23517,7 @@ clock and light queries, as in the app.
 Clock, light and music availability and alarm acknowledgements gate optional
 controls. HC800's audio tab is Dream Sense's music page: its speaker controls
 and vibration mode follow the [Dream Sense](#dream-sense-bed) rules, including
-the Bluetooth audio reports and the **Bluetooth music** switch. The source toggle (`C4`) is the page's **Zen mode**
+the Bluetooth audio reports and the **Speaker**. The source toggle (`C4`) is the page's **Zen mode**
 switch rather than a button, disabled by default. Its state comes from bit 0 of
 the selector in the music status report (`6E 90 Bx VV`), and is unknown while
 the bed is disconnected. The switch is offered with the rest of the page, but
@@ -24515,15 +24518,16 @@ setting (split is 0, standard is 2); changing it neither switches connection nor
 
 PB450, PB450-SH, HC800, Blue and Series 3 have the bed speaker's music page,
 the same page as Dream Sense. Once the bed answers the music query it offers
-**Vibration mode** (vibration follows the music), **Play or pause music**,
-**Previous music track**, **Next music track**, **Music volume up**, **Music
-volume down** and **USB music on/off**, plus the **Bluetooth music** switch.
-Writes go to the left/default side, even with Right selected, and each press is
-one write except the source switch: it is ignored for 2 s after a switch, and
-when Bluetooth audio is off it turns it on first, then sends the switch 0.9 s
-after the press. The Bluetooth music switch shows the bed's report and sends its
-key, which toggles, only when the request differs. Vibration mode is enabled by
-default; enable the other music controls in the device's entity list. Music played by the phone itself is not part of this
+**Vibration mode** (vibration follows the music), the **Play or pause music**
+and **USB music on/off** buttons, and the **Speaker** media player: on and off
+(the bed's Bluetooth audio), next and previous track, and volume up and down.
+Writes go to the left/default side, even with Right selected, and each command
+is one write except the source switch: it is ignored for 2 s after a switch,
+and when Bluetooth audio is off it turns it on first, then sends the switch
+0.9 s after the press. The Speaker shows the Bluetooth audio the bed reports,
+is unavailable until the bed has reported it, and sends the Bluetooth key, which
+toggles, only when the request differs. Vibration mode is enabled by default;
+enable the Speaker and the other music buttons in the device's entity list. Music played by the phone itself is not part of this
 integration.
 
 <!-- generated:flexx-motion -->
@@ -24722,8 +24726,8 @@ for a bed acknowledgement. Every model sends the three queries.
 Known replies update capability gates, alarm responses and supported box mode.
 Bluetooth audio comes from bit `0x20` of the byte after `Bx` in the common
 `6E 90 Bx yy` music report, or from byte 7 of an extended music record (group 9,
-selector 3); the **Bluetooth music** switch shows it. A report that arrives
-after the switch's key is sent wins.
+selector 3); the **Speaker** shows it as on or off. A report that arrives
+after the Speaker's key is sent wins.
 Repeating-alarm list records are deduplicated by their complete contents;
 unsolicited updates replace an existing matching alarm number. There is no
 list-complete marker. Refresh shows only records actually received. A mutation

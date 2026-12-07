@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from homeassistant.components.media_player import MediaPlayerState
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -26,10 +27,12 @@ from custom_components.adjustable_bed.beds.dreamsense.awmotion_receive import (
     extra,
     music_zen,
 )
+from custom_components.adjustable_bed.beds.dreamsense.controller import SPEAKER_KEYS
 from custom_components.adjustable_bed.beds.dreamsense.transport import select
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.media_player import _media_player_entities_for
 from custom_components.adjustable_bed.profiles.awmotion import CHOICES, PROFILES
 from tests.error_helpers import raises_key
 from tests.test_dreamsense import make_client, written
@@ -360,14 +363,24 @@ async def test_hc800_audio_tab_is_the_music_page(hass, model):
     if model == "SN500":
         assert not set(MUSIC_PAGE) & specs.keys()
         return
-    # The source and Bluetooth keys are the Zen mode and Bluetooth music switches.
-    assert set(MUSIC_PAGE) - specs.keys() == {"music_source", "music_bluetooth"}
-    assert "dreamsense_vibration" in specs
-    switches = {spec.key for spec in ctrl.controller_switch_specs}
-    assert {"awmotion_zen_mode", "dreamsense_music_bluetooth"} <= switches
+    # The source key is the Zen mode switch; the speaker sends the track,
+    # volume and Bluetooth keys. Play/pause stays a button.
+    assert set(MUSIC_PAGE) - specs.keys() == {"music_source", *SPEAKER_KEYS}
+    assert {"dreamsense_vibration", "music_play_pause"} <= specs.keys()
+    assert "awmotion_zen_mode" in {spec.key for spec in ctrl.controller_switch_specs}
+    (player,) = _media_player_entities_for(hass, c)
+    player.hass = hass
+    assert not player.available  # Until the bed reports Bluetooth audio.
+    # Music status with Bluetooth audio (bit 5) off.
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e90b000be"))
+    assert player.available and player.state is MediaPlayerState.OFF
     c.client.write_gatt_char.reset_mock()
-    await specs["music_next"].press_fn(ctrl)
+    await player.async_media_next_track()
     assert written(c) == [ctrl.profile.frame(0xD3, single=session.single).hex()]
+    c.client.write_gatt_char.reset_mock()
+    await player.async_turn_on()
+    assert written(c) == [ctrl.profile.frame(0xD8, single=session.single).hex()]
+    assert player.state is MediaPlayerState.ON
 
 
 def test_music_status_report_carries_the_zen_switch_in_bit_0():
