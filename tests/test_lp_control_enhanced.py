@@ -308,3 +308,27 @@ async def test_the_massage_page_audio_tab_drives_the_bed_speaker(
     await coordinator.async_execute_controller_command(lambda c: c.set_speaker_pairing(True))
     assert _writes(enhanced_ble) == [lp_control.speaker_pairing(True)]
     assert lp_control.speaker_pairing(True)[:-1].hex() == "6e20090903010001"
+
+
+async def test_a_black_colour_shows_the_light_off_and_stop_ends_the_massage_switch(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    registry = er.async_get(hass)
+    light_id = registry.async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": light_id, "rgb_color": (0, 0, 0)}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get(light_id).state == "off"
+    switch_id = registry.async_get_entity_id(
+        "switch", const.DOMAIN, f"{ADDRESS}_controller_switch_lp_control_massage"
+    )
+    await hass.services.async_call("switch", "turn_on", {"entity_id": switch_id}, blocking=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(switch_id).state == "on"
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    await coordinator.async_execute_controller_command(lambda c: c.massage_off())
+    await hass.async_block_till_done()
+    assert hass.states.get(switch_id).state == "off"

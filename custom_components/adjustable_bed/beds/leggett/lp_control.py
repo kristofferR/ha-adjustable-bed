@@ -220,6 +220,11 @@ class LpControlRichmatController(RichmatProfileController):
         return False
 
     @property
+    def publishes_rgb_light_state(self) -> bool:
+        """Power and colour of a colour light are published with each delivered command."""
+        return self.supports_light_color_control
+
+    @property
     def default_light_rgb_color(self) -> tuple[int, int, int] | None:
         return (255, 255, 255) if self.supports_light_color_control else None
 
@@ -245,7 +250,8 @@ class LpControlRichmatController(RichmatProfileController):
             raise self.not_supported("light colour")
         if not all(0 <= value <= 255 for value in rgb_color):
             raise invalid("invalid_rgb_color")
-        with self.sent_state(UNDER_BED_LIGHTS_RGB(rgb_color)):
+        # The receiver shows a black colour as off.
+        with self.sent_state(UNDER_BED_LIGHTS_RGB(rgb_color), UNDER_BED_LIGHTS_ON(any(rgb_color))):
             await self.write_command(lp_control.light_color(*rgb_color))
 
     # --- Massage --------------------------------------------------------------
@@ -308,8 +314,9 @@ class LpControlRichmatController(RichmatProfileController):
             await self.write_command(lp_control.massage_level(zone, level))
 
     async def massage_off(self) -> None:
-        """The app's Stop: the receiver's massage stop key."""
-        await self.write_command(self._build_command(lp_control.MASSAGE_STOP))
+        """The app's Stop: the receiver's massage stop key, which also ends the Massage switch."""
+        with self.sent_state(_MASSAGE_ON(False)):
+            await self.write_command(self._build_command(lp_control.MASSAGE_STOP))
 
     async def massage_head_up(self) -> None:
         await self._send("massage_head_up")
