@@ -336,6 +336,35 @@ def test_dead_once_long_binding_is_not_a_command():
 
 @pytest.mark.parametrize("wire", ["FRAMED", "RAW"])
 @pytest.mark.parametrize(
+    ("layout", "node", "name", "operand"),
+    [
+        ("F4RM", 1, "Previous", 0xD2),
+        ("F4RM", 9, "Start pause", 0xD7),
+        ("FGRM", 4, "Volume up", 0xD4),
+        ("FGRM", 1, "Music lock", 0xD9),
+        ("FNRM", 13, "Next", 0xD3),
+        ("G7RM", 6, "On/off", 0xD8),
+    ],
+)
+async def test_speaker_and_music_keys_send_their_operands(layout, node, name, operand, wire, instant):
+    # P1-C158..C163, C167 / P2-C128..C133, C137 (D2-D8) send once on touch down;
+    # the music-lock D9 (P1-C166 / P2-C136) sends on release before its long press fires.
+    ctrl, coord = controller(layout, wire)
+    spec = next(s for s in ctrl.controller_button_specs if s.key == f"richmat_classic_{node}")
+    assert spec.name == name
+    await spec.press_fn(ctrl)
+    assert packets(coord) == [p.control(bytes((operand,)), wire).hex(), p.release(wire).hex()]
+
+
+async def test_music_lock_long_press_still_locks(instant):
+    ctrl, coord = controller("FGRM")
+    spec = next(s for s in ctrl.controller_button_specs if s.key == "richmat_classic_1_long")
+    await spec.press_fn(ctrl)
+    assert bytes.fromhex(packets(coord)[0]) == p.control(b"\x84", "FRAMED")
+
+
+@pytest.mark.parametrize("wire", ["FRAMED", "RAW"])
+@pytest.mark.parametrize(
     ("layout", "nodes"),
     [("APRM", (1, 3)), ("AQRM", (2, 3)), ("BRRM", (1, 3)), ("C2RM", (2, 4)),
      ("C9RM", (1, 3)), ("YFRM", (2, 3)), ("YGRM", (1, 3))],
