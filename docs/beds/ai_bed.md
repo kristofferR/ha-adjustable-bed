@@ -615,8 +615,9 @@ neither.
 The **Speaker** shows only the playback and volume the bed reports, so only
 names the app asks for its music reply have one: a 309, with the music state
 query its music page sends, and an M1–M3 name, with the Settings query. The
-integration sends that query after connecting and after every Speaker command;
-until the bed replies, the Speaker's state is unknown. Other names keep the
+integration sends that query after connecting and after every Speaker command.
+The Speaker's state is unknown on each connection until the first reply, and
+then shows the last reply until the next one. Other names keep the
 music switch, volume and track keys, which show the last command sent.
 
 The music page has no pause key: pausing the Speaker sends Music stop, which
