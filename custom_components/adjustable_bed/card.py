@@ -29,6 +29,8 @@ class CardSection(StrEnum):
     SAVED_POSITIONS = "saved_positions"
     LIGHTING = "lighting"
     MASSAGE = "massage"
+    # The bed's own speaker: playback, volume, source and white noise.
+    AUDIO = "audio"
     UTILITY = "utility"
     CLIMATE = "climate"
     CONNECTION = "connection"
@@ -69,6 +71,13 @@ class CardRole(StrEnum):
     TIMER_TOGGLE = "timer_toggle"
     MOOD = "mood"
     MOOD_TOGGLE = "mood_toggle"
+    # Audio: the media row. Other audio controls take no role.
+    PREVIOUS = "previous"
+    PLAY_PAUSE = "play_pause"
+    NEXT = "next"
+    VOLUME_UP = "volume_up"
+    VOLUME_DOWN = "volume_down"
+    VOLUME = "volume"
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,6 +123,8 @@ CARD_PRESETS: Final = CardPlacement(CardSection.PRESETS)
 CARD_PRESET_SAVE: Final = CardPlacement(CardSection.PRESETS, CardRole.SAVE)
 CARD_MASSAGE: Final = CardPlacement(CardSection.MASSAGE)
 CARD_MASSAGE_TIMER: Final = CardPlacement(CardSection.MASSAGE, CardRole.TIMER)
+CARD_AUDIO: Final = CardPlacement(CardSection.AUDIO)
+CARD_AUDIO_VOLUME: Final = CardPlacement(CardSection.AUDIO, CardRole.VOLUME)
 CARD_LIGHTING: Final = CardPlacement(CardSection.LIGHTING)
 CARD_LIGHT_LEVEL: Final = CardPlacement(CardSection.LIGHTING, CardRole.LEVEL)
 CARD_LIGHT_TOGGLE: Final = CardPlacement(CardSection.LIGHTING, CardRole.TOGGLE)

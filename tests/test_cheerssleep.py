@@ -1379,7 +1379,7 @@ def music_buttons(ctrl, c):
     return {
         spec.key.removeprefix("cheerssleep_"): ControllerActionButton(runtime, spec)
         for spec in ctrl.controller_button_specs
-        if spec.translation_key == "catalog_action"
+        if (spec.translation_key or "").startswith("catalog_audio")
     }
 
 

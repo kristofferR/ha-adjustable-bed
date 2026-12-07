@@ -1496,7 +1496,7 @@ def _describe_controller_action(entity: ButtonEntity, spec: ControllerButtonSpec
     """Name and file a controller's action alike on a side and on a pair's parent."""
     if spec.diagnostic:
         entity._attr_entity_category = EntityCategory.DIAGNOSTIC
-    elif spec.card.role is CardRole.SAVE:
+    elif spec.config or spec.card.role is CardRole.SAVE:
         # Like the shared memory saves: it changes the bed's settings.
         entity._attr_entity_category = EntityCategory.CONFIG
     if spec.diagnostic or not spec.entity_registry_enabled_default:

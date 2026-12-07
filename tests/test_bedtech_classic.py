@@ -818,13 +818,13 @@ MUSIC_KEYS = {
     "d3": "Next music track",
     "d4": "Music volume up",
     "d5": "Music volume down",
-    "d6": "Music vibration mode",
-    "d7": "Music play/pause",
+    "d6": "Music massage mode",
+    "d7": "Play or pause music",
     "d8": "Bluetooth music on/off",
     "c4": "USB music on/off",
-    "b7": "Music volume",
-    "b8": "Music switch",
-    "b9": "Music on/off",
+    "b7": "Cycle music volume",
+    "b8": "Cycle music track",
+    "b9": "Music off",
 }
 
 

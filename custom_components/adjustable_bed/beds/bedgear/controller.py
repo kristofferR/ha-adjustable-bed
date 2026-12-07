@@ -15,9 +15,11 @@ from homeassistant.components.sensor import SensorDeviceClass
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...card import (
+    CARD_AUDIO_VOLUME,
     CARD_HIDDEN,
     CARD_LIGHT_TOGGLE,
     CARD_MASSAGE,
+    CARD_UTILITY,
     CardPlacement,
     CardRole,
     CardSection,
@@ -222,6 +224,7 @@ class BedgearController(
                 22,
                 1,
                 partial(set_music, index=index),
+                card={"volume": CARD_AUDIO_VOLUME, "vibration": CARD_MASSAGE}.get(channel, CARD_UTILITY),
             )
             for index, (channel, key) in enumerate(
                 zip(CHANNEL_NAMES, (*CHANNELS[:3], self._vibration_state), strict=True)

@@ -11,12 +11,15 @@ from custom_components.adjustable_bed.beds.catalog_buttons import (
     unique_buttons,
 )
 from custom_components.adjustable_bed.card import (
+    CARD_AUDIO,
     CARD_LIGHTING,
     CARD_MASSAGE,
     CARD_PRESET_SAVE,
     CARD_PRESETS,
     CARD_UTILITY,
+    CardPlacement,
     CardRole,
+    CardSection,
     memory_card,
     motor_card,
 )
@@ -46,7 +49,13 @@ async def _press(_controller: object) -> None:
         ("Massage mode all off", "massage_all_off", CARD_MASSAGE, True),
         ("Massage 10 minute timer", "catalog_massage", CARD_MASSAGE, True),
         ("Light board", "catalog_light", CARD_LIGHTING, True),
-        ("Music next song", "catalog_action", CARD_UTILITY, False),
+        ("Music next song", "catalog_audio", CARD_AUDIO, False),
+        ("Next music track", "catalog_audio_next", CardPlacement(CardSection.AUDIO, CardRole.NEXT), False),
+        ("Music volume up", "catalog_audio_volume_up", CardPlacement(CardSection.AUDIO, CardRole.VOLUME_UP), False),
+        ("Bluetooth music on/off", "catalog_audio", CARD_AUDIO, False),
+        # Music-following vibration is a massage, still off until enabled.
+        ("Music massage mode", "catalog_massage", CARD_MASSAGE, False),
+        ("Reset speaker", "catalog_action", CARD_UTILITY, False),
         ("Fan pulse mode", "catalog_action", CARD_UTILITY, False),
         ("Motor reset", "catalog_action", CARD_UTILITY, False),
     ],
@@ -63,7 +72,7 @@ def test_a_label_maps_onto_the_shape_of_what_it_is(
     )
 
 
-@pytest.mark.parametrize("label", ["No action", "Massage menu", "Logo"])
+@pytest.mark.parametrize("label", ["No action", "Massage menu", "Logo", "Music lock"])
 def test_an_empty_slot_or_menu_heading_is_not_a_control(label: str) -> None:
     assert classify(label) is None
     assert catalog_button("key", label, _press) is None
@@ -71,7 +80,7 @@ def test_an_empty_slot_or_menu_heading_is_not_a_control(label: str) -> None:
 
 def test_a_catalog_group_does_not_turn_music_into_massage() -> None:
     control = classify("Music next", kind=Kind.MASSAGE)
-    assert control is not None and control.kind is Kind.EXTRA
+    assert control is not None and control.kind is Kind.AUDIO
 
 
 def test_a_preset_save_asks_first_and_a_memory_save_uses_set_mode() -> None:

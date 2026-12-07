@@ -6,6 +6,7 @@
 import { heldReleaseButton, holdLeaseRoute } from "./hold";
 import { deviceName } from "./names";
 import type {
+  AudioEntities,
   BedSide,
   BedEntities,
   EntityRegistryDisplayEntry,
@@ -28,6 +29,7 @@ export const SECTION_ORDER = [
   "memory",
   "lighting",
   "massage",
+  "audio",
   "utility",
   "climate",
   "connection",
@@ -111,6 +113,7 @@ function emptyBed(): BedEntities {
     memory: [],
     lights: {},
     massage: { buttons: [], numbers: [] },
+    audio: { buttons: [], switches: [], selects: [], numbers: [], states: [] },
     climate: { entities: [], selects: [], numbers: [] },
     utility: [],
     utilityStates: [],
@@ -268,6 +271,14 @@ export function bedEntitiesForDevice(
     else if (domain === "switch") (bed.massage.switches ??= []).push(id);
     else (bed.massage.states ??= []).push(id);
   };
+  const audio = bed.audio;
+  const audioExtra = (id: string, domain: string): void => {
+    if (domain === "button") audio.buttons.push(id);
+    else if (domain === "switch") audio.switches.push(id);
+    else if (domain === "select") audio.selects.push(id);
+    else if (domain === "number") audio.numbers.push(id);
+    else if (domain === "sensor" || domain === "binary_sensor") audio.states.push(id);
+  };
   const utilityExtra = (id: string, domain: string): void => {
     if (domain === "number") (bed.utilityNumbers ??= []).push(id);
     else if (domain === "select") (bed.utilitySelects ??= []).push(id);
@@ -373,6 +384,16 @@ export function bedEntitiesForDevice(
         if (role === "timer" && domain !== "button") {
           bed.massage.timer = claim(bed.massage.timer, id, (extra) => massageExtra(extra, domainOf(extra)));
         } else massageExtra(id, domain);
+        break;
+
+      case "audio":
+        if (
+          (domain === "button" && (role === "previous" || role === "play_pause" || role === "next" ||
+            role === "volume_down" || role === "volume_up")) ||
+          (domain === "number" && role === "volume")
+        ) {
+          audio[role] = claim(audio[role], id, (extra) => audioExtra(extra, domain));
+        } else audioExtra(id, domain);
         break;
 
       case "climate":
@@ -510,6 +531,7 @@ export function bedIsEmpty(bed: BedEntities): boolean {
     !bed.massage.states?.length &&
     !bed.massage.switches?.length &&
     !bed.massage.timer &&
+    audioEntityIds(bed.audio).length === 0 &&
     bed.climate.entities.length === 0 &&
     bed.climate.selects.length === 0 &&
     bed.climate.numbers.length === 0 &&
@@ -520,6 +542,13 @@ export function bedIsEmpty(bed: BedEntities): boolean {
     !bed.utilitySwitches?.length &&
     !bed.savedPositions
   );
+}
+
+export function audioEntityIds(audio: AudioEntities): string[] {
+  return [
+    audio.previous, audio.play_pause, audio.next, audio.volume, audio.volume_down, audio.volume_up,
+    ...audio.buttons, ...audio.switches, ...audio.selects, ...audio.numbers, ...audio.states,
+  ].filter((id): id is string => id !== undefined);
 }
 
 export function hasLightingControls(lights: LightEntities): boolean {

@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from typing import Final
 
+from ..catalog_buttons import MUSIC_KEYS
+
 _PREFIXES: Final = ("deviceFunctionItem", "deviceFunctionSofa", "deviceFunction")
 
 # Whole names whose literal reading would mislead.
@@ -52,8 +54,8 @@ _PHRASES: Final[tuple[tuple[str, str], ...]] = (
     ("Help Sleep Mode", "Sleep aid"),
     ("Swing Help Sleep", "Swing sleep aid"),
     ("Help Get Up", "Get-up assist"),
-    ("Music Shake Close", "Music vibration off"),
-    ("Music Shake", "Music vibration"),
+    ("Music Shake Close", "Music massage off"),
+    ("Music Shake", "Music massage"),
     ("First Gear", "Level 1"),
     ("Second Gear", "Level 2"),
     ("Third Gear", "Level 3"),
@@ -87,12 +89,33 @@ def _sentence(words: list[str]) -> str:
     return " ".join(out)
 
 
+# The app's speaker enums, by the key code each sends.
+_MUSIC_ENUMS: Final[dict[str, str]] = {
+    enum: MUSIC_KEYS[code]
+    for enum, code in (
+        ("AdjustVolume", 0xB7),
+        ("MusicCut", 0xB8),
+        ("MusicClose", 0xB9),
+        ("MusicSwitchSoundTrack", 0xC4),
+        ("MusicPreviousSong", 0xD2),
+        ("MusicNextSong", 0xD3),
+        ("MusicVolumuUp", 0xD4),
+        ("MusicVolumuDown", 0xD5),
+        ("MusicShakeMode", 0xD6),
+        ("MusicPausePlay", 0xD7),
+        ("MusicBlueToothSwitch", 0xD8),
+    )
+}
+
+
 def function_label(enum: str) -> str:
     """Name a ``deviceFunction*`` action the way a person would."""
     for prefix in _PREFIXES:
         if enum.startswith(prefix):
             enum = enum.removeprefix(prefix)
             break
+    if (music := _MUSIC_ENUMS.get(enum)) is not None:
+        return music
     text = re.sub(r"(?<=[a-z])(?=[A-Z0-9])|(?<=[0-9])(?=[A-Za-z])", " ", enum)
     text = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", " ", text).strip()
     if text in _NAMES:
@@ -184,15 +207,19 @@ _RESOURCE_NAMES: Final[dict[str, str]] = {
 # command codes. Only for buttons keyed by node; Jerome keys its buttons by
 # name, so renaming them would change their unique IDs.
 MUSIC_RESOURCE_NAMES: Final[dict[str, str]] = {
-    "k_previous": "Previous music track",
-    "k_next": "Next music track",
-    "k_volume_up": "Music volume up",
-    "k_volume_down": "Music volume down",
-    "k_vibration": "Music vibration mode",
-    "k_start_pause": "Music play/pause",
-    "k_on_off": "Bluetooth music on/off",
-    "adjust_volume": "Music volume",
-    "swtch_music": "Music switch",
+    resource: MUSIC_KEYS[code]
+    for resource, code in (
+        ("k_previous", 0xD2),
+        ("k_next", 0xD3),
+        ("k_volume_up", 0xD4),
+        ("k_volume_down", 0xD5),
+        ("k_vibration", 0xD6),
+        ("k_start_pause", 0xD7),
+        ("k_on_off", 0xD8),
+        ("adjust_volume", 0xB7),
+        ("swtch_music", 0xB8),
+        ("turn_off_music", 0xB9),
+    )
 }
 
 
@@ -288,18 +315,18 @@ MH_CODES: Final[dict[int, tuple[str, str]]] = {
     0x9E: (HEAT, "Heat medium"),
     0x9F: (HEAT, "Heat high"),
     0xA0: (HEAT, "Heat on/off"),
-    0xB7: (MUSIC, "Music volume"),
-    0xB9: (MUSIC, "Music on/off"),
-    0xC4: (MUSIC, "USB music on/off"),
-    0xD2: (MUSIC, "Previous music track"),
-    0xD3: (MUSIC, "Next music track"),
-    0xD4: (MUSIC, "Music volume up"),
-    0xD5: (MUSIC, "Music volume down"),
-    0xD6: (MUSIC, "Music vibration mode"),
-    0xD7: (MUSIC, "Music play/pause"),
-    0xD8: (MUSIC, "Bluetooth music on/off"),
+    0xB7: (MUSIC, MUSIC_KEYS[0xB7]),
+    0xB9: (MUSIC, MUSIC_KEYS[0xB9]),
+    0xC4: (MUSIC, MUSIC_KEYS[0xC4]),
+    0xD2: (MUSIC, MUSIC_KEYS[0xD2]),
+    0xD3: (MUSIC, MUSIC_KEYS[0xD3]),
+    0xD4: (MUSIC, MUSIC_KEYS[0xD4]),
+    0xD5: (MUSIC, MUSIC_KEYS[0xD5]),
+    0xD6: (MUSIC, MUSIC_KEYS[0xD6]),
+    0xD7: (MUSIC, MUSIC_KEYS[0xD7]),
+    0xD8: (MUSIC, MUSIC_KEYS[0xD8]),
     0xE1: (FAN, "Fan 1 intensity up"),
-    0xB8: (MUSIC, "Music switch"),
+    0xB8: (MUSIC, MUSIC_KEYS[0xB8]),
     0x50: (LIGHT, "Light"),
     0x75: (LIGHT, "Under-bed light off"),
     # The motor page's lock key: the smart set lock (its dedicated switch sends it too).
@@ -309,9 +336,10 @@ MH_CODES: Final[dict[int, tuple[str, str]]] = {
 
 def remote_music_name(code: str | None) -> str | None:
     """A Richmat remote's music key by its operand: its resource ("Next", "On/off") is too terse."""
-    if code in ("D2", "D3", "D4", "D5", "D7", "D8"):
-        return MH_CODES[int(code, 16)][1]
-    return None
+    try:
+        return MUSIC_KEYS.get(int(code, 16)) if code else None
+    except ValueError:
+        return None
 
 
 # Words a label may add to its code's name without saying anything else: the
@@ -536,13 +564,6 @@ _APP_NAMES: Final[dict[str, str]] = {
     "MotorReset2": "Flat 2",
     "BedLight": "Light",
     "BedLightClose": "Light off",
-    "MusicBlueToothSwitch": "Bluetooth music on/off",
-    "MusicPausePlay": "Music play/pause",
-    "MusicNextSong": "Next music track",
-    "MusicPreviousSong": "Previous music track",
-    "AdjustVolume": "Music volume",
-    "MusicCut": "Music switch",
-    "MusicSwitchSoundTrack": "USB music mode",
     "MassageFanInstensityStrengthen": "Fan 1 intensity up",
     "Fan1InstensityStrengthen": "Head fan intensity up",
     "Fan2InstensityStrengthen": "Foot fan intensity up",

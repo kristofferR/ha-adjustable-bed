@@ -584,7 +584,13 @@ class RichmatAppController(ProfileExecution[RichmatProfile], BedController):
             | set(self.massage_actions)
             | set(self.auxiliary_actions)
         )
-        return {detail for detail in choices if "Desk" not in ACTIONS[detail]["enum"]}
+        # Desk actions and the speaker's music lock key are not offered.
+        return {
+            detail
+            for detail in choices
+            if "Desk" not in ACTIONS[detail]["enum"]
+            and ACTIONS[detail]["enum"] != "deviceFunctionItemMusicLock"
+        }
 
     @property
     def auxiliary_actions(self) -> tuple[str, ...]:

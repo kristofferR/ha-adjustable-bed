@@ -19,6 +19,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING, Any, Final
 
 from ..card import (
+    CARD_AUDIO,
     CARD_CLIMATE,
     CARD_LIGHTING,
     CARD_MASSAGE,
@@ -49,7 +50,9 @@ class Kind(StrEnum):
     LIGHT = "light"
     # Fans and cooling a catalog lists with the bed's controls.
     CLIMATE = "climate"
-    # Anything else (music, resets, Bluetooth): available, off by default.
+    # The bed's own speaker: available, off by default.
+    AUDIO = "audio"
+    # Anything else (resets, locks, sync): available, off by default.
     EXTRA = "extra"
 
 
@@ -60,6 +63,7 @@ SAVE_KEY: Final = "catalog_save"
 MASSAGE_KEY: Final = "catalog_massage"
 LIGHT_KEY: Final = "catalog_light"
 CLIMATE_KEY: Final = "catalog_climate"
+AUDIO_KEY: Final = "catalog_audio"
 
 _CARDS: Final[dict[str, CardPlacement]] = {
     EXTRA_KEY: CARD_UTILITY,
@@ -68,10 +72,40 @@ _CARDS: Final[dict[str, CardPlacement]] = {
     MASSAGE_KEY: CARD_MASSAGE,
     LIGHT_KEY: CARD_LIGHTING,
     CLIMATE_KEY: CARD_CLIMATE,
+    AUDIO_KEY: CARD_AUDIO,
+}
+
+# One name per key code of the Richmat speaker module, whatever an app calls it.
+# B7 and B8 step through volume and tracks; B9 only turns music off; D6 makes
+# the massage follow the music, so it is a massage control.
+MUSIC_KEYS: Final[Mapping[int, str]] = {
+    0xB7: "Cycle music volume",
+    0xB8: "Cycle music track",
+    0xB9: "Music off",
+    0xC4: "USB music on/off",
+    0xD2: "Previous music track",
+    0xD3: "Next music track",
+    0xD4: "Music volume up",
+    0xD5: "Music volume down",
+    0xD6: "Music massage mode",
+    0xD7: "Play or pause music",
+    0xD8: "Bluetooth music on/off",
+}
+# The audio controls the card's media row lays out.
+_MEDIA_ROLES: Final[Mapping[str, CardRole]] = {
+    MUSIC_KEYS[0xD2]: CardRole.PREVIOUS,
+    MUSIC_KEYS[0xD7]: CardRole.PLAY_PAUSE,
+    MUSIC_KEYS[0xD3]: CardRole.NEXT,
+    MUSIC_KEYS[0xD4]: CardRole.VOLUME_UP,
+    MUSIC_KEYS[0xD5]: CardRole.VOLUME_DOWN,
 }
 
 # Labels a catalog uses for an empty slot or a menu heading, not a control.
 _PLACEHOLDER: Final = re.compile(r"(?:no action|menu|.* menu|logo)", re.IGNORECASE)
+# The speaker's music lock key (D9): what its tap does is unknown, so no app's
+# copy of it is offered, whatever side or mode prefixes it. A long press the key
+# also carries keeps its own name.
+_MUSIC_LOCK: Final = re.compile(r"(?:.+ )?(?:toggle )?music lock", re.IGNORECASE)
 
 # The motor a "<part> up/down" label moves, as its shared cover key.
 _MOTORS: Final[dict[str, str]] = {
@@ -161,6 +195,9 @@ _MASSAGE_WORDS: Final = re.compile(
     r"\b(?:massage|massager|vibration mode|wave|pulse|kneading|circulation|airbag)\b",
     re.IGNORECASE,
 )
+# The bed's speaker, unless the label resets or pairs it.
+_AUDIO_WORDS: Final = re.compile(r"\b(?:music|song|track|speaker|white noise)\b", re.IGNORECASE)
+_NOT_AUDIO: Final = re.compile(r"\b(?:reset|pairing)\b", re.IGNORECASE)
 # Controls that are none of the shared kinds even when they name one.
 _EXTRA_WORDS: Final = re.compile(
     r"\b(?:fan|fans|music|heat|heating|bluetooth|volume|aromatherapy|lock|sync|reset|usb|"
@@ -186,14 +223,41 @@ class CatalogControl:
     card: CardPlacement
     name: str
     placeholders: Mapping[str, str] | None
+    # A speaker key that turned out to be massage keeps the speaker's disabled default.
+    optional: bool = False
 
     @property
     def enabled(self) -> bool:
-        return self.kind not in (Kind.EXTRA, Kind.CLIMATE)
+        return self.kind not in (Kind.EXTRA, Kind.CLIMATE, Kind.AUDIO) and not self.optional
 
 
 def _shaped(kind: Kind, key: str, name: str) -> CatalogControl:
     return CatalogControl(kind, key, _CARDS[key], name, {"action": name})
+
+
+def _is_audio(name: str, kind: Kind | None) -> bool:
+    if kind is Kind.AUDIO:
+        return True
+    return (
+        kind in (None, Kind.PRESET, Kind.MASSAGE, Kind.LIGHT, Kind.EXTRA)
+        and _AUDIO_WORDS.search(name) is not None
+        and _NOT_AUDIO.search(name) is None
+        and "massage" not in name.lower()
+    )
+
+
+def _audio(name: str) -> CatalogControl:
+    role = _MEDIA_ROLES.get(name)
+    if role is None:
+        return _shaped(Kind.AUDIO, AUDIO_KEY, name)
+    # A translation key has one placement, so each media role has its own.
+    return CatalogControl(
+        Kind.AUDIO,
+        f"{AUDIO_KEY}_{role}",
+        CardPlacement(CardSection.AUDIO, role),
+        name,
+        {"action": name},
+    )
 
 
 def _preset(name: str) -> CatalogControl:
@@ -265,6 +329,8 @@ def classify(label: str, *, kind: Kind | None = None) -> CatalogControl | None:
     if is_placeholder(label):
         return None
     name = display_label(label)
+    if _MUSIC_LOCK.fullmatch(name):
+        return None
     save = _SAVE.fullmatch(name) if kind in (None, Kind.SAVE) else None
     if kind is Kind.SAVE or save is not None:
         rest = display_label(save["rest"]) if save is not None else re.sub(r"^Save\s+", "", name)
@@ -274,7 +340,10 @@ def classify(label: str, *, kind: Kind | None = None) -> CatalogControl | None:
                 Kind.SAVE, f"program_memory_{slot}", memory_card(slot, save=True), name, None
             )
         return CatalogControl(Kind.SAVE, SAVE_KEY, CARD_PRESET_SAVE, name, {"preset": rest})
-    # A catalog's group can hold music, fans or resets: they stay extras.
+    # The bed's speaker goes to the card's audio section, whatever group lists it.
+    if _is_audio(name, kind):
+        return _audio(name)
+    # A catalog's group can hold fans or resets: they stay extras.
     if (
         kind in (None, Kind.PRESET, Kind.MASSAGE, Kind.LIGHT)
         and _EXTRA_WORDS.search(name)
@@ -296,12 +365,15 @@ def classify(label: str, *, kind: Kind | None = None) -> CatalogControl | None:
             )
     if kind is Kind.MOTOR:
         return _shaped(Kind.MOTOR, EXTRA_KEY, name)
-    if kind in (None, Kind.MASSAGE) and (
+    # Massage that follows the music is massage, whichever group lists it.
+    music_massage = _AUDIO_WORDS.search(name) is not None and "massage" in name.lower()
+    if (kind in (None, Kind.MASSAGE) or music_massage and kind in (Kind.EXTRA, Kind.AUDIO)) and (
         kind is Kind.MASSAGE or _MASSAGE_WORDS.search(name)
     ):
+        optional = music_massage and kind is not Kind.MASSAGE
         if (key := _massage_key(name)) is not None:
-            return CatalogControl(Kind.MASSAGE, key, CARD_MASSAGE, name, None)
-        return _shaped(Kind.MASSAGE, MASSAGE_KEY, name)
+            return CatalogControl(Kind.MASSAGE, key, CARD_MASSAGE, name, None, optional)
+        return replace(_shaped(Kind.MASSAGE, MASSAGE_KEY, name), optional=optional)
     if kind in (None, Kind.LIGHT) and (kind is Kind.LIGHT or _LIGHT_WORDS.search(name)):
         return _shaped(Kind.LIGHT, LIGHT_KEY, name)
     if kind in (None, Kind.PRESET) and (kind is Kind.PRESET or _PRESET_WORDS.search(name)):
@@ -330,10 +402,17 @@ def catalog_button(
     if (
         meaning is not None
         and control.kind is not Kind.SAVE
+        and _is_audio(display_label(label), None)
+    ):
+        # The shown label names the speaker, wherever the enum files it.
+        control = _audio(display_label(label))
+    elif (
+        meaning is not None
+        and control.kind is not Kind.SAVE
         and _EXTRA_WORDS.search(display_label(label))
         and "massage" not in label.lower()
     ):
-        # The shown label names a fan, music or reset control the enum files elsewhere.
+        # The shown label names a fan or reset control the enum files elsewhere.
         control = _shaped(Kind.EXTRA, EXTRA_KEY, display_label(label))
     elif meaning is not None and control.placeholders is not None:
         name = display_label(label)
@@ -439,6 +518,7 @@ def own_label(spec: ControllerButtonSpec) -> ControllerButtonSpec:
         CardSection.MEMORY: PRESET_KEY,
         CardSection.MASSAGE: MASSAGE_KEY,
         CardSection.LIGHTING: LIGHT_KEY,
+        CardSection.AUDIO: AUDIO_KEY,
     }.get(spec.card.section, EXTRA_KEY)
     if spec.card.role is CardRole.SAVE:
         return replace(
@@ -470,6 +550,7 @@ def kind_of(spec: ControllerButtonSpec) -> Kind | None:
         CardSection.MASSAGE: Kind.MASSAGE,
         CardSection.LIGHTING: Kind.LIGHT,
         CardSection.MOTORS: Kind.MOTOR,
+        CardSection.AUDIO: Kind.AUDIO,
     }.get(card.section)
 
 

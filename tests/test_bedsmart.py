@@ -373,50 +373,48 @@ def test_all_layouts_expose_only_supported_source_gestures():
 
 # The music remotes' speaker keys (ff4rm, ffgrm, ffmrm, ffnrm, fg7rm and fcwrm):
 # node -> name, raw frame, framed frame. Each is one press, then the release.
+# The music lock key's tap is not offered.
 _SPEAKER_KEYS = {
     "F4RM": {
         1: ("Previous music track", "d2", "6e0100d241"),
         3: ("Next music track", "d3", "6e0100d342"),
         6: ("Music volume down", "d5", "6e0100d544"),
-        7: ("Music vibration mode", "d6", "6e0100d645"),
+        7: ("Music massage mode", "d6", "6e0100d645"),
         8: ("Bluetooth music on/off", "d8", "6e0100d847"),
-        9: ("Music play/pause", "d7", "6e0100d746"),
+        9: ("Play or pause music", "d7", "6e0100d746"),
     },
     "FGRM": {
-        1: ("Music lock", "d9", "6e0100d948"),
         3: ("Bluetooth music on/off", "d8", "6e0100d847"),
         4: ("Music volume up", "d4", "6e0100d443"),
         5: ("Music volume down", "d5", "6e0100d544"),
-        6: ("Music vibration mode", "d6", "6e0100d645"),
-        7: ("Music play/pause", "d7", "6e0100d746"),
+        6: ("Music massage mode", "d6", "6e0100d645"),
+        7: ("Play or pause music", "d7", "6e0100d746"),
         8: ("Previous music track", "d2", "6e0100d241"),
         9: ("Next music track", "d3", "6e0100d342"),
     },
     "FMRM": {
-        2: ("Music lock", "d9", "6e0100d948"),
         4: ("Bluetooth music on/off", "d8", "6e0100d847"),
         5: ("Music volume up", "d4", "6e0100d443"),
         6: ("Music volume down", "d5", "6e0100d544"),
-        7: ("Music vibration mode", "d6", "6e0100d645"),
-        8: ("Music play/pause", "d7", "6e0100d746"),
+        7: ("Music massage mode", "d6", "6e0100d645"),
+        8: ("Play or pause music", "d7", "6e0100d746"),
         9: ("Previous music track", "d2", "6e0100d241"),
         10: ("Next music track", "d3", "6e0100d342"),
     },
     "FNRM": {
-        5: ("Music lock", "d9", "6e0100d948"),
         7: ("Bluetooth music on/off", "d8", "6e0100d847"),
         8: ("Music volume up", "d4", "6e0100d443"),
         9: ("Music volume down", "d5", "6e0100d544"),
-        10: ("Music vibration mode", "d6", "6e0100d645"),
-        11: ("Music play/pause", "d7", "6e0100d746"),
+        10: ("Music massage mode", "d6", "6e0100d645"),
+        11: ("Play or pause music", "d7", "6e0100d746"),
         12: ("Previous music track", "d2", "6e0100d241"),
         13: ("Next music track", "d3", "6e0100d342"),
     },
     "G7RM": {6: ("Bluetooth music on/off", "d8", "6e0100d847")},
     "CWRM": {
-        2: ("Music volume", "b7", "6e0100b726"),
-        5: ("Music switch", "b8", "6e0100b827"),
-        17: ("Turn off music", "b9", "6e0100b928"),
+        2: ("Cycle music volume", "b7", "6e0100b726"),
+        5: ("Cycle music track", "b8", "6e0100b827"),
+        17: ("Music off", "b9", "6e0100b928"),
     },
 }
 
@@ -436,9 +434,10 @@ async def test_music_remote_keys_reach_the_bed_speaker(clock, layout, wire):
         assert packets(co) == ([raw, "6e"] if wire == "RAW" else [framed, "6e01006edd"])
 
 
-async def test_music_lock_tap_and_bed_lock_long_press_stay_separate(clock):
+async def test_music_lock_tap_is_not_offered_and_bed_lock_long_press_is(clock):
     c, co = controller("FGRM")
     specs = {s.key: s for s in c.controller_button_specs}
+    assert "richmat_classic_1" not in specs
     await specs["richmat_classic_1_long"].press_fn(c)
     assert packets(co) == ["6e010084f3", "6e01006edd"]
     assert sum(clock) >= 5000

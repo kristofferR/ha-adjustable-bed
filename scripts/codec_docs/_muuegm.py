@@ -4,7 +4,7 @@ from custom_components.adjustable_bed.beds.dreamsense.muuegm import ROUTES
 from custom_components.adjustable_bed.beds.dreamsense.muuegm_receive import LITERALS, Alarm
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profiles.dreamsense import LIGHT_CLOSE_CODE
-from custom_components.adjustable_bed.profiles.muuegm import PALETTE, PRODUCT_LABELS, PROFILES
+from custom_components.adjustable_bed.profiles.muuegm import PALETTE, PROFILES
 from scripts.codec_docs._common import _block, _hex, _table
 
 
@@ -42,7 +42,7 @@ def render() -> str:
             (
                 (
                     key,
-                    PRODUCT_LABELS.get(key, {}).get(action.action, action.label),
+                    action.label,
                     _hex(codec.function(action.code, single=True)),
                     _hex(codec.function(action.code)),
                     _hex(codec.function(action.save)) if action.save is not None else "None",

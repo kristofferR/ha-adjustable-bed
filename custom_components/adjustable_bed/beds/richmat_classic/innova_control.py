@@ -22,7 +22,6 @@ from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import BedController
 from ..cancellation import settled
 from ..entity_specs import ControllerNumberSpec, ControllerSelectSpec
-from ..richmat.labels import remote_music_name
 from .controller import BEFORE_SETTINGS_WRITE, RichmatClassicController
 from .homezone import HomeZoneController, HomeZoneReceive
 from .protocol import INITIALIZE, SETTINGS_SPACING_MS, STARTUP_MS, aroma, worker_interval
@@ -183,8 +182,6 @@ class InnovaControlController(HomeZoneController):
     def _control_label(self, button: Control) -> str:
         if button.view_id in ("btnRelease", "btnHold"):
             return "Release mode" if button.view_id == "btnRelease" else "Hold mode"
-        if not self._nordic_label(button) and (name := remote_music_name(button.short)):
-            return name
         return super()._control_label(button)
 
     def _long_press_label(self, button: Control, label: str) -> str:
