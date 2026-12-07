@@ -9,7 +9,11 @@ from homeassistant.const import Platform
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.adjustable_bed.beds.thrivesleep.controller import ALARMS, LIGHT_SECONDS
+from custom_components.adjustable_bed.beds.thrivesleep.controller import (
+    ALARMS,
+    LIGHT_SECONDS,
+    MUSIC_BLUETOOTH,
+)
 from custom_components.adjustable_bed.command_scheduler import current_command_context
 from custom_components.adjustable_bed.select import _select_entities_for
 from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
@@ -72,7 +76,12 @@ async def test_light_timer_keeps_customized_registry_identity_across_disconnect_
 
 @pytest.mark.parametrize(
     "operation,frame",
-    [("light", "6e0b012ca6"), ("delete", "6e2008050201019f"), ("massage", "6e010063d2")],
+    [
+        ("light", "6e0b012ca6"),
+        ("delete", "6e2008050201019f"),
+        ("massage", "6e010063d2"),
+        ("bluetooth", "6e0100d847"),
+    ],
 )
 @pytest.mark.parametrize("cancel_kind", ("event", "task"))
 async def test_successful_inflight_frame_updates_state_even_when_operation_is_cancelled(
@@ -102,6 +111,8 @@ async def test_successful_inflight_frame_updates_state_even_when_operation_is_ca
                 await live.delete_alarm(1)
             case "massage":
                 await live.set_massage_timer(20)
+            case "bluetooth":
+                await live.action("music_blue_tooth_switch")
 
     client.write_gatt_char = AsyncMock(side_effect=write)
     task = asyncio.create_task(
@@ -128,6 +139,14 @@ async def test_successful_inflight_frame_updates_state_even_when_operation_is_ca
         assert target.controller_state[LIGHT_SECONDS] == 300
     elif operation == "delete":
         assert ctrl.alarms == [] and target.controller_state[ALARMS] == []
+    elif operation == "bluetooth":
+        # The completed write flipped the page; the next toggle flips it back.
+        assert target.controller_state[MUSIC_BLUETOOTH] is True
+        client.write_gatt_char = AsyncMock()
+        await target.async_execute_controller_command(
+            lambda live: live.action("music_blue_tooth_switch"), cancel_running=False
+        )
+        assert target.controller_state[MUSIC_BLUETOOTH] is False
     else:
         assert target.controller_state[MASSAGE_TIMER_MINUTES] == 20
 

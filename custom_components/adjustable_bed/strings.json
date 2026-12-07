@@ -9616,6 +9616,9 @@
       },
       "konfurt_alarm_on": {
         "name": "Bed alarm enabled"
+      },
+      "thrivesleep_music_bluetooth": {
+        "name": "Bluetooth music"
       }
     },
     "number": {
@@ -19312,6 +19315,9 @@
     },
     "dreamsense_capability": {
       "message": "The bed must report support for this feature on the current connection first."
+    },
+    "thrivesleep_light_therapy": {
+      "message": "The bed must confirm its light therapy page on this connection first."
     },
     "dreamsense_alarm_list": {
       "message": "The bed did not return its alarm list. Try again."

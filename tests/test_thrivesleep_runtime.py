@@ -12,6 +12,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.thrivesleep.controller import ThriveSleepController
+from custom_components.adjustable_bed.binary_sensor import _binary_sensor_entities_for
 from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.cover import AdjustableBedCover, _build_cover_description
@@ -170,6 +171,49 @@ async def test_native_product_entities_do_not_expose_other_product_controls(hass
         assert not any("fan" in key for key in keys)
         assert any("eco_sleep_soothing" in key for key in keys)
     assert not target.controller.controller_switch_specs
+
+
+async def test_level5_music_page_entities_send_and_show_the_reported_state(hass, runtime):
+    target, client = runtime
+    assert await target.async_connect()
+    entities = [*_button_entities_for(hass, target), *_binary_sensor_entities_for(hass, target)]
+
+    def entity(key):
+        return next(e for e in entities if e.unique_id.endswith(key))
+
+    client.write_gatt_char.reset_mock()
+    await entity("thrivesleep_music_next_song").async_press()
+    assert written(client) == ["6e0100d342"]
+    assert entity("thrivesleep_music_bluetooth").is_on is None
+    notify(SimpleNamespace(client=client), "6e90b120cf")
+    assert entity("thrivesleep_music_bluetooth").is_on is True
+    assert not any(e.unique_id.endswith("thrivesleep_music_usb") for e in entities)
+
+
+@pytest.mark.parametrize("runtime", ("eco_comfort",), indirect=True)
+async def test_eco_sound_therapy_button_reaches_the_bed_after_the_light_reply(hass, runtime):
+    target, client = runtime
+    assert await target.async_connect()
+    capabilities(SimpleNamespace(client=client))
+    buttons = _button_entities_for(hass, target)
+    button = next(e for e in buttons if e.unique_id.endswith("thrivesleep_sound_pink"))
+    client.write_gatt_char.reset_mock()
+    await button.async_press()
+    assert written(client) == ["6e200a090401000202aa"]
+
+    # After the link closes, a press reconnects; the new session's light reply
+    # opens the page again before the frame is sent.
+    await target.async_disconnect()
+    assert button.available
+
+    async def answer_light_query(char, data, **kwargs):
+        if bytes(data).hex() == "6e0a000179":
+            notify(SimpleNamespace(client=client), "6e0e00037f")
+
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = answer_light_query
+    await button.async_press()
+    assert written(client)[-1] == "6e200a090401000202aa"
 
 
 @pytest.mark.parametrize("mode", ("concurrent", "sequential"))

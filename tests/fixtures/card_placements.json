@@ -401,6 +401,9 @@
  "binary_sensor:taly_child_lock": {
   "card_section": "hidden"
  },
+ "binary_sensor:thrivesleep_music_bluetooth": {
+  "card_section": "hidden"
+ },
  "binary_sensor:tsi_rfp_music_massage": {
   "card_section": "massage"
  },

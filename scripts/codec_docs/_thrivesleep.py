@@ -78,6 +78,10 @@ def render() -> str:
                     ("ECO therapy " + name, _hex(codec.record_20_len(4, 1, 1, (0, *rgb))))
                     for name, rgb in app.THERAPY.items()
                 ),
+                *(
+                    ("ECO sound therapy " + name, _hex(app.sound_therapy_frame(name)))
+                    for name in app.SOUND_THERAPY
+                ),
             ),
         ),
         _table(

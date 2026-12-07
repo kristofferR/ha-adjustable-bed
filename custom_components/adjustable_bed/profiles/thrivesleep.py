@@ -56,13 +56,40 @@ ACTIONS: Final = {
     "eco_sleep_power": Action("ON/OFF", 135),
     "eco_sleep_soothing": Action("SLEEP SOOTHING", 134),
     "eco_sleep_sm": Action("SM", 137),
+    "music_previous_song": Action("Previous track", 210),
+    "music_pause_play": Action("Play or pause music", 215),
+    "music_next_song": Action("Next track", 211),
+    "music_volumu_up": Action("Music volume up", 212),
+    "music_volumu_down": Action("Music volume down", 213),
+    "music_shake_mode": Action("Music vibration mode", 214),
+    "music_blue_tooth_switch": Action("Toggle Bluetooth music", 216),
 }
+# Level 5's music page: menu and playback row. Its Zen/USB switch is hidden on Level 5.
+MUSIC_PAGE: Final = (
+    "music_blue_tooth_switch",
+    "music_shake_mode",
+    "music_previous_song",
+    "music_pause_play",
+    "music_next_song",
+    "music_volumu_up",
+    "music_volumu_down",
+)
+# Eco Comfort's light therapy page: sleep actions and volume.
+LIGHT_PAGE: Final = (
+    "eco_sleep_power",
+    "eco_sleep_soothing",
+    "eco_sleep_sm",
+    "music_volumu_up",
+    "music_volumu_down",
+)
 MASSAGE_TIMERS: Final = {
     10: "massage10_minute_timer",
     20: "massage20_minute_timer",
     30: "massage30_minute_timer",
 }
-DIRECTIONS: Final = tuple(key for key in ACTIONS if key.endswith(("_up", "_down")))
+DIRECTIONS: Final = tuple(
+    key for key in ACTIONS if key.endswith(("_up", "_down")) and not key.startswith("music")
+)
 ROUTES: Final[tuple[codec.TransportKey, ...]] = ("w1", "n1", "w5", "w4", "w3", "w2")
 TICK_S: Final = 0.1
 STARTUP_DELAY_S: Final = 1.0
@@ -72,8 +99,19 @@ STARTUP: Final = (
     ("deviceFunctionItemExitLimit", 0),
     ("deviceFunctionItemCheckClock", 1),
     ("deviceFunctionItemCheckLight", 1),
+    ("deviceFunctionItemCheckMusic", 1),
 )
 THERAPY: Final = {"warm": (255, 140, 20), "neutral": (255, 220, 120), "cool": (255, 255, 255)}
+# Eco Comfort sound therapy: (source, mode) of the music source record.
+SOUND_THERAPY: Final = {"close": (0, 0), "white": (2, 1), "pink": (2, 2), "brown": (2, 3)}
+
+
+def sound_therapy_frame(option: str) -> bytes:
+    """Music source record ``6E 20 len 09 04 01 00 source [mode] sum``; noise adds its mode."""
+    source, mode = SOUND_THERAPY[option]
+    return codec.record_20_len(9, 4, 1, (0, source, mode) if source in (2, 3) else (0, source))
+
+
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +120,8 @@ class ThriveSleepProfile:
     label: str
     actions: tuple[str, ...]
     alarms: tuple[str, ...]
+    # Actions on the light therapy page, which opens after the light reply.
+    light_page: tuple[str, ...] = ()
     execution: ExecutionCapabilities = STREAM_HOLD
 
     def frame(self, code: int, *, raw: bool, action: str = "") -> bytes:
@@ -122,6 +162,7 @@ PROFILES: Final = {
             "memory_position2",
             "memory_position3",
             "coaxing_sleep_mode",
+            *MUSIC_PAGE,
         ),
         (
             "anti_snoring",
@@ -154,11 +195,11 @@ PROFILES: Final = {
             "zero_gravity",
             "memory_position1",
             "anti_snoring",
-            "eco_sleep_power",
-            "eco_sleep_soothing",
-            "eco_sleep_sm",
+            "music_blue_tooth_switch",
+            *LIGHT_PAGE,
         ),
         ("zero_gravity", "memory_position1", "anti_snoring"),
+        LIGHT_PAGE,
     ),
     "cool_flow": ThriveSleepProfile(
         "cool_flow",
