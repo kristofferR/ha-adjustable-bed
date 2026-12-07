@@ -195,8 +195,12 @@ def label(action: Action) -> str:
 
 
 def _is_flat(action: Action) -> bool:
-    """MLILY Control's MotorReset button shows its flat icon and sends the Flat command."""
-    return action.label == "deviceFunctionItemMotorReset" and not action.force_long
+    """MLILY Control's MotorReset button showing its flat icon, sending Flat (0x31) on both links."""
+    return (
+        action.label == "deviceFunctionItemMotorReset"
+        and not action.force_long
+        and action.short == action.legacy_short == 0x31
+    )
 
 
 def select_link(

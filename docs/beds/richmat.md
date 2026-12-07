@@ -2783,8 +2783,9 @@ timer off. All eight independent
 MusicPage actions are available, including next/previous, even when the
 profile has no music tab. Music packets always use left 0, as configured.
 
-The app's **Motor reset** button shows its flat icon and sends the Flat command
-(`0x31`), so it is the **Flat** preset, enabled in the card's presets. An earlier
+The app's **Motor reset** button shows its flat icon; where it sends the Flat
+command (`0x31`) on both links, it is the **Flat** preset, enabled in the card's
+presets, and a Motor reset that sends another command keeps its name. An earlier
 release created it as a disabled "Motor reset" button; startup enables that row
 unless you disabled it yourself.
 
@@ -5989,8 +5990,9 @@ A normal None, title or logo descriptor can send zero and is not assumed to be a
 hardware no-op. Labels identify the app's controls without guessing
 physical axes to motor numbers.
 
-MLILY Control's **Motor reset** button shows its flat icon and sends the Flat command
-(`0x31`), so it is the **Flat** preset, enabled in the card's presets. An earlier
+MLILY Control's **Motor reset** button shows its flat icon; where it sends the Flat
+command (`0x31`) on both links, it is the **Flat** preset, enabled in the card's
+presets, and a Motor reset that sends another command keeps its name. An earlier
 release created it as a disabled "Motor reset" button; startup enables that row
 unless you disabled it yourself.
 

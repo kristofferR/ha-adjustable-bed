@@ -74,11 +74,17 @@ def _name(action: Action) -> str:
 
 
 def _label(action: Action) -> str:
-    name = _name(action)
-    # The app's MotorReset button shows its flat icon and sends the Flat command.
-    if name == "deviceFunctionItemMotorReset":
-        return "Flat"
-    return function_label(name.replace("VersionOne", ""))
+    return function_label(_name(action).replace("VersionOne", ""))
+
+
+def _is_flat(action: Action) -> bool:
+    """A MotorReset button showing the app's flat icon that sends Flat (0x31) on both links."""
+    material = action.material
+    return (
+        material.name == "deviceFunctionItemMotorReset"
+        and action.gesture != 2
+        and material.code(single=False) == material.code(single=True) == 0x31
+    )
 
 
 def _long_saves(action: Action) -> bool | None:
@@ -264,7 +270,7 @@ class GmmotorController(BedController, GmmotorActions):
         return frozenset(
             ("button", f"gm_{i}")
             for i, action in enumerate(self.profile.controls)
-            if _name(action) == "deviceFunctionItemMotorReset"
+            if _is_flat(action)
         )
 
     @property
@@ -290,7 +296,7 @@ class GmmotorController(BedController, GmmotorActions):
             specs.append(
                 catalog_button(
                     control,
-                    "Save " + label if saves else label,
+                    "Save " + label if saves else "Flat" if _is_flat(action) else label,
                     lambda ctrl, c=control, d=duration: ctrl.hold_control(c, d),
                     kind=Kind.SAVE if saves else None,
                     hold=ControllerHoldSpec(control, 100, 0) if action.gesture == 1 else None,

@@ -425,3 +425,14 @@ async def test_motor_reset_is_the_flat_preset(hass):
     assert ("button", spec.key) in ctrl.newly_enabled_entities
     await spec.press_fn(ctrl)
     assert c._client.write_gatt_char.await_args_list[0].args[1][3] == 0x31
+
+
+def test_a_motor_reset_that_sends_another_command_stays_motor_reset(hass):
+    # X0RM's Motor reset sends 0x30, not Flat: it keeps its name and default.
+    ctrl = runtime(hass, "x0rm")._controller
+    detail = next(
+        d for d in ctrl.control_actions if ctrl.actions[d].label == "deviceFunctionItemMotorReset"
+    )
+    spec = next(s for s in ctrl.controller_button_specs if s.key == "goodvibe_" + detail)
+    assert spec.translation_key != "preset_flat" and not spec.entity_registry_enabled_default
+    assert ("button", spec.key) not in ctrl.newly_enabled_entities

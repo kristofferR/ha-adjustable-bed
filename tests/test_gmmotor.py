@@ -367,3 +367,13 @@ async def test_motor_reset_is_the_flat_preset() -> None:
     ctrl._pause = AsyncMock(return_value=True)
     await spec.press_fn(ctrl)
     assert ctrl.write_command.call_args_list[0].args[0][3] == 0x31
+
+
+def test_a_motor_reset_that_sends_another_command_stays_motor_reset() -> None:
+    # K6RN's Motor reset sends 0x47, not Flat: it keeps its name and default.
+    ctrl = controller("K6RN")
+    key = named(ctrl, "deviceFunctionItemMotorReset")
+    spec = next(s for s in ctrl.controller_button_specs if s.key == key)
+    assert spec.translation_placeholders == {"action": "Motor reset"}
+    assert not spec.entity_registry_enabled_default
+    assert ("button", key) not in ctrl.newly_enabled_entities
