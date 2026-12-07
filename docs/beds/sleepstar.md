@@ -31,6 +31,7 @@
 | Memory Presets | ✅ Two slots, recall and save; TV, Zero-G and lounge saves; reset saved positions |
 | Lighting | ✅ On/off, brightness 0-6, seven colors |
 | Sonic Massage | ✅ Head, foot and combined intensity 0-6; five modes; 30/40/50 Hz frequency; 10/20/30-minute timer; switch from music to massage |
+| Alarms | ✅ Sleep and wake-up alarms through `set_alarm`: position, light, sonic massage and duration |
 | Sleep Monitor | ❌ Not available in Home Assistant |
 | Environment | ❌ Not available in Home Assistant |
 | Audio | ❌ Not available in Home Assistant |
@@ -93,8 +94,8 @@ The integration enables RX notifications before writing anything, then sends:
 2. Raw CB37 local date/time calibration
 3. Wrapped StarCode local date/time calibration
 4. Sleep-sensor firmware-version query
-5. Motor, light, sleep configuration, environment duration, and environment
-   address state queries
+5. Motor, light, sleep configuration, environment duration, environment
+   address and alarm state queries
 
 - Writes use the app's 100 ms sender cadence.
 - A single 12-second recovery timer clears and requests configuration page 1
@@ -178,6 +179,45 @@ the saved positions by holding Reading with ZG.
 | Timer off / 10 / 20 / 30 min | extended key `0x0B`, value `0` / `1` / `2` / `3` | Massage off selects timer `0` |
 | Switch to massage | key `0x03104012` | Leaves acoustic (music) playback, sonic type 0 |
 
+### Alarms
+
+The app's alarm page keeps two daily alarms, which the shared
+[`set_alarm`](../SERVICES.md#set_alarm) action sets: `slot` 1 is the sleep
+alarm and `slot` 2 the wake-up alarm. Turning one on first sends the wrapped
+date/time calibration, then the alarm frame twice:
+
+```text
+5A 15|16 0B repeat position light sonic sound massage duration hh mm 00 on A5
+```
+
+| Field | Values |
+|-------|--------|
+| Slot | `15` sleep alarm, `16` wake-up alarm |
+| Repeat | `FF` every day, as the S9000 page always sends |
+| Position (`wake_action`) | `none` `63`, `anti_snore` `04`, `flat` `00` |
+| Light | `light: true` white `01`, `light_effect: turn_off` off `00`, otherwise none `63` |
+| Sonic massage | `massage: true` normal level `massage_intensity` 1-3 (`01`-`03`), otherwise none `63` |
+| Sound | none `63`: the page's noise and music choices are audio |
+| Massage | off `00`, as the S9000 page always sends |
+| Duration (`duration`) | 10 min `01` (default), 20 min `02`, 30 min `03` |
+
+Turning an alarm off sends the same frame with `on` 0, carrying the fields the
+bed last reported or was last sent for it, or the app's default alarm (`00 63
+63 63 63 63 01 00 00`) when it has none. Like the app, Home Assistant refuses
+to turn an alarm on at the time the other alarm is on at. The page's acoustic
+massage levels and its light colors other than white have no field in the
+shared action, so they are not offered.
+
+The alarm query is wrapped `5A C0 00 A5`, sent with the session's other state
+queries. If this connection has no alarm report yet, a change sends the query
+twice first, as the alarm page does, and waits up to 2 seconds for the report.
+Turning an alarm on needs that report, so the other alarm's time can be
+checked; without one the action stops before writing anything.
+Its `0x0C` report carries both alarms, each as the nine fields above starting at
+bytes 3 and 14, with the on flag ten bytes later. **Sleep alarm** and **Wake-up
+alarm** show whether each is on, with its time and position as attributes, and
+follow the alarms Home Assistant sends.
+
 ### Audio
 
 | Command | Bytes |
@@ -202,7 +242,7 @@ the saved positions by holding Reading with ZG.
 | CB37 date/time | `AA 00 00 03 01 08 YY MM DD hh mm ss weekday tz` (year − 2000, ISO weekday, whole-hour offset) |
 | Wrapped StarCode date/time | control-box wrapper around `5A 14 07 YY MM DD hh mm ss weekday A5` |
 | Sleep-sensor firmware version | `2A 00 00 08 81 00` |
-| Motor / light status query | wrapped `5A D0 00 A5` / `5A B0 00 A5` |
+| Motor / light / alarm status query | wrapped `5A D0 00 A5` / `5A B0 00 A5` / `5A C0 00 A5` |
 | Sleep configuration query | `2A 00 00 07 81 00` |
 | Anti-snore configuration | `AA 00 00 07 01 08 sensitivity duration enabled motor 00 00 00 00` |
 | Sleep-zone configuration | `AA 00 00 07 04 03 right zone_type left` |
@@ -222,7 +262,8 @@ Both forms below are accepted:
 | Notification | Handling |
 |--------------|----------|
 | Motor status type `0x0D` | Bytes `4, 6, 8, 10, 5, 7` map to head, foot, lumbar, part 4, part 5, and feedback-only part 6. Values are clamped to 100. |
-| Sonic (`0x0B`), alarm (`0x0C`), EQ (`0x0E`) | Routed to diagnostic controller state |
+| Alarm (`0x0C`), at least 25 bytes | Both alarms' on flag, time and position (see [Alarms](#alarms)); also kept as hex |
+| Sonic (`0x0B`), EQ (`0x0E`) | Routed to diagnostic controller state |
 | CB37 configuration page (`2A … 05 81`) | Bitmap at byte 6, page at byte 7; page 1 also carries motor, motor-type and soft-start masks and peripheral info |
 | Sleep, environment, config and report responses | Retained in controller state as hex |
 
@@ -247,6 +288,7 @@ Both forms below are accepted:
 | Preset and memory recall | 3 writes at 100 ms, then STOP |
 | Memory and preset store, reset saved positions | 55 writes at 100 ms, no STOP |
 | Brightness, color, sonic mode/intensity/frequency/timer/type | 2 writes at 100 ms, then STOP |
+| Alarm on / off | Date/time calibration (on only), then 2 writes at 100 ms, no STOP |
 | Configuration recovery | One retry after 12 seconds |
 
 ## Notes

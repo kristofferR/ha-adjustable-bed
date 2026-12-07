@@ -120523,7 +120523,7 @@
 "sleepstar": {
 "info": {"bed_type": "sleepstar", "controller": "SleepStarController", "module": "sleepstar", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"2a000005810901ffff00002225124b",1,0],[107,"6e400002",false,"aa00000301081a01020304050500",1,0],[214,"6e400002",false,"aa000009020b5a14071a010203040505a5",1,0],[321,"6e400002",false,"2a0000088100",1,0],[428,"6e400002",false,"aa00000902045ad000a5",1,0],[535,"6e400002",false,"aa00000902045ab000a5",1,0],[642,"6e400002",false,"2a0000078100",1,0],[749,"6e400002",false,"2a000009810101",1,0],[856,"6e400002",false,"aa0000090308000200000001b81b",1,0]]},
+"connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"2a000005810901ffff00002225124b",1,0],[107,"6e400002",false,"aa00000301081a01020304050500",1,0],[214,"6e400002",false,"aa000009020b5a14071a010203040505a5",1,0],[321,"6e400002",false,"2a0000088100",1,0],[428,"6e400002",false,"aa00000902045ad000a5",1,0],[535,"6e400002",false,"aa00000902045ab000a5",1,0],[642,"6e400002",false,"2a0000078100",1,0],[749,"6e400002",false,"2a000009810101",1,0],[856,"6e400002",false,"aa0000090308000200000001b81b",1,0],[963,"6e400002",false,"aa00000902045ac000a5",1,0]]},
 "head_up": {"status":"ok","writes":[[0,"6e400002",false,"aa00000902075a0103103000a5",10,107],[970,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
 "head_down": {"status":"ok","writes":[[0,"6e400002",false,"aa00000902075a0103103001a5",10,107],[970,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
@@ -120638,7 +120638,7 @@
 "select:sleepstar_massage_frequency=40": {"status":"ok","writes":[[0,"6e400002",false,"aa00000902085ae00409090000a5",2,107],[214,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
 "select:sleepstar_massage_frequency=50": {"status":"ok","writes":[[0,"6e400002",false,"aa00000902085ae004090d0000a5",2,107],[214,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
 "preset_lounge": {"status":"ok","writes":[[0,"6e400002",false,"aa00000902075a0103103017a5",3,107],[321,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
-"background": {"status":"background","writes":[[12615,"6e400002",false,"2a000005810901ffff00002225124b",1,0]]}
+"background": {"status":"background","writes":[[12722,"6e400002",false,"2a000005810901ffff00002225124b",1,0]]}
 }},
 "sleeptime": {
 "info": {"bed_type": "sleeptime", "controller": "SleeptimeController", "module": "sleeptime.controller", "pulse": [4, 300]},

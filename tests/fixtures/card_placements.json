@@ -320,6 +320,12 @@
  "binary_sensor:sleep_assist_pro_sleep_routine": {
   "card_section": "hidden"
  },
+ "binary_sensor:sleepstar_sleep_alarm": {
+  "card_section": "utility"
+ },
+ "binary_sensor:sleepstar_wake_up_alarm": {
+  "card_section": "utility"
+ },
  "binary_sensor:sleeptracker_light_on": {
   "card_section": "lighting"
  },
