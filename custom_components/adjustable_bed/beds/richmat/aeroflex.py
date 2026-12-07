@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
@@ -17,6 +18,7 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...bluetooth_transport import async_last_advertised_local_name
+from ...card import CardRole, CardSection, motor_card
 from ...codec import richmat
 from ...command_scheduler import (
     Delivery,
@@ -77,6 +79,11 @@ _ALARMS: Final = {
     "none": {"both": 0x5D, "head": 0x4C, "feet": 0x4E},
 }
 
+
+# Held catalog moves with a shared motor row the shared description does not know.
+_MOTOR_ROWS: Final = {"motor 3+4 tilt": "motors_3_4_tilt"}
+# Catalog labels that move motors: "Motor 1 up 2 down", "Motor 2 up once".
+_MOTION_LABEL: Final = re.compile(r"^Motors? .*\b(?:up|down)\b", re.IGNORECASE)
 
 class _HoldElapsed(Exception):
     """The finite press expired while waiting for the writer."""
@@ -1025,12 +1032,26 @@ class AeroflexBedController(BedController):
         for key, action in self.layout.actions.items():
             if action.code is not None:
                 confirm = action.reset or action.label.lower().startswith("save ")
-                specs.append(catalog_button(
+                kind = Kind.PRESET if action.save is not None else None
+                if kind is None and _MOTION_LABEL.search(action.label):
+                    # A held motor move, or a one-touch move to a position.
+                    kind = Kind.MOTOR if action.held else Kind.PRESET
+                spec = catalog_button(
                     f"aeroflex_{key}", action.label, partial(self._layout_button, key=key),
-                    kind=Kind.PRESET if action.save is not None else None,
+                    kind=kind,
                     hold=ControllerHoldSpec(key) if action.held else None,
                     requires_confirmation=confirm, enforce_confirmation=confirm,
-                ))
+                )
+                if spec is not None and kind is Kind.MOTOR and spec.card.section is CardSection.UTILITY:
+                    part, _, direction = action.label.lower().rpartition(" ")
+                    if (motor := _MOTOR_ROWS.get(part)) is not None:
+                        # The app's tilt pair has the shared row its labels name.
+                        spec = replace(
+                            spec, translation_key=f"{motor}_{direction}",
+                            translation_placeholders=None,
+                            card=motor_card(motor, CardRole(direction)),
+                        )
+                specs.append(spec)
             if action.save is not None:
                 specs.append(save_button(
                     f"aeroflex_save_{key}", f"Save {display_label(action.label, mid_sentence=True)}",

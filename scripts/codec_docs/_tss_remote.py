@@ -61,10 +61,8 @@ def controls() -> str:
                         gesture = plan(button, layout, wire, selected, long=long)
                         if gesture is None:
                             continue
-                        label = name(button, layout, long=long, raw=wire == "RAW")
-                        label = label or "Diagnostic only: " + button.label
                         key = (
-                            label,
+                            name(button, layout, long=long, raw=wire == "RAW"),
                             condition or "Layout binding",
                             wire,
                             _hex(p.control(gesture.payload, wire)),

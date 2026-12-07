@@ -17,7 +17,6 @@ def render() -> str:
             if (
                 not c.rich_button
                 or c.status not in (1, 2, 3)
-                or c.view_id in ("btnRelease", "btnHold")
                 or c.tag in ("61", "62", "65")
             ):
                 continue

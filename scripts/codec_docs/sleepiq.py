@@ -54,7 +54,9 @@ def mcr_commands() -> str:
                     name,
                     ", ".join(f"`{field}`" for field in sorted(required)) or "None",
                     ", ".join(f"`{field}`" for field in sorted(optional)) or "None",
-                    "Not offered" if name in INTERNAL_COMMANDS else "Action",
+                    "Confirmed diagnostic button"
+                    if name == "preset_reset"
+                    else "Not offered" if name in INTERNAL_COMMANDS else "Action",
                 )
                 for name, (required, optional) in _COMMAND_FIELDS.items()
             ),

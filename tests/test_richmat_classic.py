@@ -636,3 +636,14 @@ def test_desk_height_is_the_cm_height_the_desk_screen_keeps():
     bed_ctrl, bed_coord = controller()
     assert [spec.key for spec in bed_ctrl.controller_state_sensor_specs] == ["richmat_classic_status"]
     assert height(bed_ctrl, bed_coord, "6e900000060408") is None
+
+
+@pytest.mark.parametrize("app", APP_NAMES)
+async def test_long_only_press_does_not_swallow_the_next_preset(app, instant):
+    # E9RM: Lock (node 3) is long-only, M1 (node 4) is a status-3 preset.
+    ctrl, coord = controller(app, "E9RM")
+    await ctrl.execute_action(3, long=True)
+    coord.client.write_gatt_char.reset_mock()
+    await ctrl.execute_action(4)
+    assert packets(coord) == ["6e01002e9d", "6e01006edd"]
+

@@ -357,6 +357,25 @@ async def test_hold_repeats_at_the_control_interval_then_stops_120ms_later(sleep
     assert sleeps[-1] == 0.12
 
 
+@pytest.mark.parametrize(
+    ("app", "model", "interval"), [("revive", "cerm", 3.0), ("idealbed", "elrm", 0.12)]
+)
+async def test_keep_flat_refreshes_at_its_interval_then_stops(sleeps, app, model, interval) -> None:
+    controller = make(app, f"{model.upper()}0001", snapshot=vers1(model))
+    await controller.async_discover_capabilities()
+    await controller.preset_flat()
+    assert frames(controller) == ["6e010031a0"] * 3 + ["6e01006edd"]
+    assert sleeps[:2] == [pytest.approx(interval, abs=0.05)] * 2 and sleeps[-1] == 0.12
+
+
+async def test_blvd_lprm_back_foot_both_button_refreshes_while_held(sleeps) -> None:
+    controller = make("blvd_home", "LPRM0001", snapshot=vers1("lprm"))
+    await controller.async_discover_capabilities()
+    spec = next(s for s in controller.controller_button_specs if s.key == "richmat_mh_29")
+    await spec.press_fn(controller)
+    assert frames(controller) == ["6e01002998"] * 3 + ["6e01006edd"]
+
+
 async def test_release_stop_is_sent_when_the_hold_is_cancelled() -> None:
     controller = make(snapshot=vers1("7irm"))
     await controller.async_discover_capabilities()

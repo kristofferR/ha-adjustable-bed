@@ -847,6 +847,29 @@ async def test_set_alarm_writes_a_named_calendar_alarm(hass):
     assert (request.family, request.slot, request.weekdays) == ("calendar", 2, (0,))
 
 
+@pytest.mark.parametrize(("model", "wake_action", "mode"), [("amrn", "light", 0xBF), ("drrn", "reading", 0xF2)])
+async def test_set_alarm_offers_the_calendar_light_and_reading_positions(hass, model, wake_action, mode):
+    from tests.alarm_helpers import call_set_alarm
+
+    c = make("bailey2", model)
+    c._dev = {}
+    capability = c.alarm_capability
+    assert capability is not None and wake_action in capability.wake_actions
+    c.ruf_richmat_alarm = AsyncMock()
+    await call_set_alarm(
+        hass, c, {"enabled": True, "time": "07:30:00", "slot": 1, "wake_action": wake_action},
+    )
+    assert c.ruf_richmat_alarm.await_args.args[0].mode == mode
+
+
+async def test_legacy_alarm_offers_the_reading_position():
+    c = make("bailey2", "b9rn")
+    c._dev = {"alarm": True}
+    assert "reading" in c.richmat_mh_alarm_positions
+    await c.richmat_mh_alarm(enabled=True, minutes=61, position="reading", massage=[], slot=None)
+    assert frames(c)[-1] == "6e0600f266"
+
+
 @pytest.mark.parametrize("app", MODEL_IDS)
 @pytest.mark.parametrize("gatt", GATT_MAPS)
 @pytest.mark.parametrize("without_response", [False, True])

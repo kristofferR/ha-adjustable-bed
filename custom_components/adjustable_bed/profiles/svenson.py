@@ -1,9 +1,10 @@
 """Ordinary handset layouts in SVEN & SON 2.0.1 (com.richmat.svenson)."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
-from typing import Final
+from dataclasses import dataclass, replace
+from typing import Final, Literal
 
+from ..beds.catalog_buttons import Kind
 from ..codec import richmat as codec
 from ..const import BED_TYPE_RICHMAT_CLASSIC_APPS
 from ..execution import STREAM_HOLD
@@ -16,6 +17,7 @@ STARTUP_MS: Final = 300
 TAP_RELEASE_MS: Final = 150
 HELD_RELEASE_MS: Final = 50
 SAVE_MS: Final = 3000
+SLOW_SAVE_MS: Final = 5000
 INITIALIZE: Final = codec.frame(0x6E, 2, 1, 0)
 END: Final = 0x6E
 LIGHT_TOGGLE: Final = 0x3C
@@ -61,11 +63,20 @@ type MassageControl = tuple[str, str, int]
 
 
 @dataclass(frozen=True, slots=True)
-class HeldButton:
+class Extra:
+    """A handset control the layout fields do not cover.
+
+    Each wire has its own operand; None where the app's button sends nothing on it.
+    ``kind`` None lets the label decide the entity shape.
+    """
+
     key: str
     label: str
-    code: int
-    nordic_only: bool = False
+    kind: Kind | None
+    gesture: catalog.Gesture
+    framed: int | None
+    raw: int | None
+    press_ms: int = SAVE_MS
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -89,9 +100,15 @@ class Layout:
     timers: bool = False
     timer_codes: tuple[tuple[int, int], ...] = ()
     immediate_saves: tuple[int, ...] = ()
+    # Saves whose app long press lasts five seconds instead of three.
+    slow_saves: frozenset[int] = frozenset()
     raw_overrides: tuple[tuple[int, int], ...] = ()
     modes: int = 1
-    held_buttons: tuple[HeldButton, ...] = ()
+    # How the app sends its synchronized-movement on/off keys, if it has them.
+    sync: Literal["tap", "long_only"] | None = None
+    # Recalls the app holds while its Press and hold mode is selected.
+    hold_mode_recalls: frozenset[int] = frozenset()
+    extras: tuple[Extra, ...] = ()
 
     @property
     def motors(self) -> tuple[Axis, ...]:
@@ -161,16 +178,16 @@ _STEPS: Final = (_HEAD_UP, _FOOT_UP, _MODE)
 _WAVE_PANEL: Final = (_HEAD_UP, _HEAD_DOWN, _FOOT_UP, _FOOT_DOWN, _WAVE, _OFF)
 GVRM_LAYOUT: Final = Layout(
     back=(0x31, 0x32),
-    held_buttons=(
-        HeldButton("svenson_head_massage_up", "Increase head massage", 0x37),
-        HeldButton("svenson_head_massage_down", "Decrease head massage", 0x38),
-        HeldButton("svenson_head_massage_toggle", "Toggle head massage", 0x35),
-        HeldButton("svenson_gvrm_tv", "TV", 0x42, nordic_only=True),
-        HeldButton("svenson_gvrm_lounge", "Lounge", 0x43, nordic_only=True),
-        HeldButton("svenson_gvrm_zero_gravity", "Zero gravity", 0x44, nordic_only=True),
-        HeldButton("svenson_gvrm_flat", "Flat", 0x45, nordic_only=True),
-        HeldButton("svenson_gvrm_bed_light", "Toggle bed light", 0x46, nordic_only=True),
-        HeldButton("svenson_gvrm_massage_off", "Massage off", 0x47, nordic_only=True),
+    extras=(
+        Extra("svenson_head_massage_up", "Increase head massage", None, "hold", 0x37, 0x37),
+        Extra("svenson_head_massage_down", "Decrease head massage", None, "hold", 0x38, 0x38),
+        Extra("svenson_head_massage_toggle", "Toggle head massage", None, "hold", 0x35, 0x35),
+        Extra("svenson_gvrm_tv", "TV", None, "hold", None, 0x42),
+        Extra("svenson_gvrm_lounge", "Lounge", None, "hold", None, 0x43),
+        Extra("svenson_gvrm_zero_gravity", "Zero gravity", None, "hold", None, 0x44),
+        Extra("svenson_gvrm_flat", "Flat", None, "hold", None, 0x45),
+        Extra("svenson_gvrm_bed_light", "Toggle bed light", None, "hold", None, 0x46),
+        Extra("svenson_gvrm_massage_off", "Massage off", None, "hold", None, 0x47),
     ),
 )
 MASSAGE_TIMERS: Final = {10: 0x5F, 20: 0x63, 30: 0x61}
@@ -268,6 +285,7 @@ HAND_TUNED_LAYOUTS: Final[Mapping[str, Layout]] = {
         memory=_MEM,
         held_recall=(0x2E, 0x2F, 0x30, 0xB2),
         armed_save=True,
+        sync="tap",
     ),
     "GGRM": Layout(
         axes=(_LEGS, _THIRD, _FOURTH),
@@ -506,15 +524,30 @@ def _catalog_layout(code: str) -> Layout:
         timer_codes=timers,
         held_recall=repeat,
         immediate_saves=saves_now,
+        slow_saves=catalog.SLOW_SAVES.get(code, frozenset()),
         raw_overrides=raw,
         modes=catalog.NUMBERED_MODES.get(code, 1),
+        combined_raise=0x29 if code in catalog.COMBINED_RAISE else None,
+        sync="long_only" if code in catalog.LONG_PRESS_SYNC else None,
+        hold_mode_recalls=catalog.HOLD_MODE_RECALLS.get(code, frozenset()),
     )
 
 
-LAYOUTS: Final[Mapping[str, Layout]] = {
-    code: GVRM_LAYOUT if code == "GVRM" else (HAND_TUNED_LAYOUTS.get(code) or _catalog_layout(code))
-    for code in sorted(catalog.LAYOUT_PANEL)
-}
+def _extra(row: catalog.Extra) -> Extra:
+    key, label, kind, gesture, framed, raw = row[:6]
+    return Extra(key, label, Kind(kind), gesture, framed, raw, *row[6:])
+
+
+def _layout(code: str) -> Layout:
+    if code == "GVRM":
+        return GVRM_LAYOUT
+    layout = HAND_TUNED_LAYOUTS.get(code) or _catalog_layout(code)
+    if extras := catalog.EXTRAS.get(code):
+        layout = replace(layout, extras=tuple(map(_extra, extras)))
+    return layout
+
+
+LAYOUTS: Final[Mapping[str, Layout]] = {code: _layout(code) for code in sorted(catalog.LAYOUT_PANEL)}
 # Shared classic services already discover the other handset prefixes. Keep the
 # distinct name hints for the previous routes and for the named aliases.
 SCAN_PREFIXES: Final = (*ALIASES, *PICKERS, *HAND_TUNED_LAYOUTS, "209A05", "COOL TOUCH", "QRRM")

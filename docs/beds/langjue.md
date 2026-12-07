@@ -208,8 +208,11 @@ Use `adjustable_bed.sync_clock` to set the bed clock from Home Assistant's
 local time. Use `adjustable_bed.set_alarm` to program the bed alarm. The
 `wake_action` field is required when programming an enabled alarm. An empty
 weekday list selects a one-time alarm. The **Bed alarm** switch reads the
-current record before changing its enabled flag. Its reported state remains
-unknown until an alarm action reads the bed's record. If the pair uses one
+current record before changing its enabled flag. **Refresh alarm** reads the
+record as the app's clock page does; the **Alarm time** sensor then shows its
+time, with its weekdays and wake action as attributes. Alarm actions read it
+again. Both stay unknown until a read, and again after the Bluetooth
+connection closes. If the pair uses one
 Bluetooth connection at a time, set the alarm on each side in a separate
 action so its check and write use the same connection. An alarm action claims
 its selected receivers until it finishes. A second alarm action can run at the

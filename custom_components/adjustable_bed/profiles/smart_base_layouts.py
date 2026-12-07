@@ -35,5 +35,5 @@ def _read_layouts(name: str) -> dict[str, Layout]:
 LAYOUTS: Final = _read_layouts("smart_base_bedtech")
 # Smart Base 1.3.1 follow-up LAYOUTS.tsv and LAYOUT-CONTROLS.tsv.
 SMART_BASE_LAYOUTS: Final = _read_layouts("smart_base")
-# Easy Rest 1.1.1 candidate layout-catalog.json and follow-up alarm/slider inventory.
+# Easy Rest 1.1.1 layout-catalog.json; scripts/generate_easy_rest_layouts.py builds it.
 EASY_REST_SETTINGS_LAYOUTS: Final = _read_layouts("smart_base_easy_rest")

@@ -679,8 +679,8 @@ RUNTIME: Final = ResourceRuntime(
     tap_release_ms=150,
 )
 
-# Explicit text on the selected control, never inferred from an opcode or a
-# generic segment/arrow. Other physical axes remain diagnostic-only.
+# Explicit text or side letters on the selected control. A generic arrow or
+# bed pictogram takes the shared name of what it sends instead.
 MOTION_LABELS: Final = {
     "sel_rec_left_head_up": "Left head up",
     "sel_rec_left_head_down": "Left head down",
@@ -728,18 +728,32 @@ MOTION_LABELS: Final = {
     "sel_rec_l_head_down": "Left head down",
     "sel_rec_r_head_up": "Right head up",
     "sel_rec_r_head_down": "Right head down",
+    "sel_rec_left_foot_up": "Left foot up",
+    "sel_rec_left_foot_down": "Left foot down",
+    "sel_rec_right_foot_up": "Right foot up",
+    "sel_rec_right_foot_down": "Right foot down",
+    "sel_rec_zg_up": "Zero gravity up",
+    "sel_rec_zg_down": "Zero gravity down",
+    "sel_cir_zg_up": "Zero gravity up",
+    "sel_cir_zg_down": "Zero gravity down",
 }
 # These meanings belong to the actual layout appearances, not their generic
 # motor resource names. A labelled side control does not establish side routing.
 APPEARANCE_LABELS: Final = {
-    ("APRM", 2): "Synchronized bed operation",
-    ("AQRM", 1): "Synchronized bed operation",
     ("FLRM", 4): "Bed height up",
+    ("OORM", 2): "Position 3",
+    ("OORM", 3): "Position 2",
     ("FLRM", 6): "Bed height down",
 }
 CONTROL_LABELS: Final = {
     "sel_rec_press_release": "Release mode",
     "sel_rec_press_hold": "Hold mode",
+    "sel_rec_synced_bed_operation": "Synchronized bed operation",
+    # V15 and V30 name the timed motion massage, as in the other Richmat apps;
+    # E5RM's tile for the same code reads "15min spine guard".
+    "sel_rec_motor_keep_15": "Motion massage 15 minutes",
+    "sel_rec_motor_keep_30": "Motion massage 30 minutes",
+    "sel_cir_motor_keep_15": "Spine guard massage 15 minutes",
     "sel_cir_msg_10min4": "Massage timer 2 hours",
     "sel_cir_msg_20min4": "Massage timer 3 hours",
     "sel_cir_msg_30min4": "Massage timer 5 hours",

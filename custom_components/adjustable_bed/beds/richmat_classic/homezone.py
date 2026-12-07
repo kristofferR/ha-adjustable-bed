@@ -31,7 +31,6 @@ from .controller import (
     RichmatClassicController,
     control_node,
 )
-from .profiles import Control
 from .protocol import (
     ALARM_SPACING_MS,
     INITIALIZE,
@@ -50,6 +49,9 @@ from .transport import select
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+
+# Layouts whose Release and Hold keys also switch how memory and preset keys press.
+_PRESS_SELECTOR_LAYOUTS = frozenset(("YFRM", "YGRM", "BRRM"))
 
 
 class HomeZoneReceive(ResourceReceiveState):
@@ -211,12 +213,19 @@ class HomeZoneController(ResourceBedController):
             mode = self._mode
             await self._release(self.app_profile.held_release_ms, mode=mode)
 
-    @staticmethod
-    def _hidden(button: Control) -> bool:
-        # These widgets have click listeners, not BLE touch actions.
-        return button.view_id in ("btnRelease", "btnHold") or RichmatClassicController._hidden(
-            button
-        )
+    async def execute_action(
+        self, node: int, *, long: bool = False, hold_ms: int | None = None
+    ) -> None:
+        await super().execute_action(node, long=long, hold_ms=hold_ms)
+        view_id = self._button(node).view_id
+        if (
+            self.layout in _PRESS_SELECTOR_LAYOUTS
+            and view_id in ("btnRelease", "btnHold")
+            and not self._coordinator.cancel_command.is_set()
+        ):
+            # Their touch sends the command; the click then switches the app's
+            # Release/Hold selector, as choosing it in the select does.
+            self._select("hold", "hold" if view_id == "btnHold" else "release")
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

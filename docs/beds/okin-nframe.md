@@ -8557,6 +8557,14 @@ its bits while refreshing the remaining section. The final release sends the
 neutral sequence on the originating connection before another command can write.
 A lost connection ends the hold and none of its writes are replayed after reconnect.
 
+#### Services
+
+The shared [`rename`](../SERVICES.md#rename) action changes the receiver's
+Bluetooth name as the app's settings page does, on a separate connection while
+the command link is released, for one receiver at a time. A receiver with the
+CSS settings service gets record `04` with the UTF-8 byte count and up to 18
+bytes. Otherwise the name characteristic gets the plain UTF-8 name, up to 20 bytes.
+
 #### Evidence
 
 Based on the Android app Hästens remote 2.0 (200). The hold and release timings
@@ -8655,6 +8663,14 @@ movement window begins. Polling waits while motion or release owns the link.
 App indicator bits, status and the optional Range reply appear in diagnostics.
 Only the manufacturer and model populate Home Assistant's device information.
 
+#### Services
+
+The shared [`rename`](../SERVICES.md#rename) action changes the receiver's
+Bluetooth name as the app's settings page does, on a separate connection while
+the command link is released, for one receiver at a time. A receiver with the
+CSS settings service gets record `04` with the UTF-8 byte count and up to 18
+bytes. Otherwise the name characteristic gets the plain UTF-8 name, up to 20 bytes.
+
 #### Evidence
 
 The Android app establishes the GATT routes, layouts, command frames and
@@ -8719,6 +8735,16 @@ release sends neutral immediately on the same connection, then repeats at
 the app's cadence. Home Assistant coalesces the immediate write and the app's first
 zero-delay timer callback. A slow link can shorten the release tail. Movement
 and release end with the original connection.
+
+#### Services
+
+The shared [`rename`](../SERVICES.md#rename) action writes the new name's UTF-8
+bytes to `92111422-72ab-4564-62ef-2a881286a6b0`, as the app's settings page
+does. Leading and trailing spaces are removed and the app allows 1 to 30 UTF-16
+units: most characters use one unit and some emoji, such as 😀, use two. Home
+Assistant connects separately for one receiver at a time, writes the name and
+disconnects. Unlike the shared settings page, the name is written even when the
+receiver already advertises it.
 
 #### Evidence
 
