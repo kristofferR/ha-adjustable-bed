@@ -2022,8 +2022,10 @@ characteristic `d44bc439-abfd-45a2-b575-925416129600` with response. See
   it stale.
 - Lights are toggle-only.
 - Motor buttons instead of covers (`has_discrete_motor_control`).
-- The app also has save codes for Zero-G `66`, Anti-Snore `69`, TV `64` and
-  Lounge `65`; the integration does not send them.
+- **Save zero gravity** (`66`) and **Save anti-snore** (`69`), the screen's long
+  presses, and **Reset bed settings** (`62`) are buttons that ask for
+  confirmation; Reset is off by default. Each sends its key once, then STOP
+  150 ms later, as the app does. The MlRM screen has no TV or Lounge save.
 
 #### Timing
 
@@ -2032,7 +2034,8 @@ interval are in [Fixed-table routes](#fixed-table-routes).
 
 #### Evidence
 
-L&P MlRM sends the pre-v5 controller's frames.
+L&P MlRM sends the pre-v5 controller's frames, plus the saves and Reset of the
+MLRM screen in L&P Adjustable Base 2.3.25 (`command_matrix.json` nodes 2, 3 and 5).
 
 ### LP Control
 
