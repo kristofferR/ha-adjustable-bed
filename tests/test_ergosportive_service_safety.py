@@ -138,6 +138,8 @@ async def test_all_zone_timer_action_needs_the_newer_control_box(
         await hass.services.async_call(const.DOMAIN, "ergosportive_settings", call, blocking=True)
     sender, receive = mock_bleak_client.start_notify.await_args.args
     receive(sender, bytearray(_control_box_report("gm_dfu_bed", 130)))
+    # Both zones report a level, so the app only sends the timer.
+    receive(sender, bytearray(b"\xdd\xee\x00\x01" + bytes(4) + bytes((2, 3)) + bytes(12)))
     writes = []
 
     async def record(char, frame, **kwargs):
@@ -146,9 +148,8 @@ async def test_all_zone_timer_action_needs_the_newer_control_box(
     mock_bleak_client.write_gatt_char.side_effect = record
     with virtual_clock():
         await hass.services.async_call(const.DOMAIN, "ergosportive_settings", call, blocking=True)
-    timer = codec.ergosportive_massage_timer(10)
-    key = codec.instruction(app.WORDS["massage_all"])
-    assert [frame for frame in writes[writes.index(key):] if frame != codec.ergosportive_secondary_release()] == [
-        key, codec.instruction(0), timer, timer,
+    assert writes == [
+        codec.ergosportive_massage_timer(10), codec.ergosportive_secondary_release(),
     ]
+    assert codec.instruction(app.WORDS["massage_all"]) not in writes
     assert await hass.config_entries.async_unload(entry.entry_id)

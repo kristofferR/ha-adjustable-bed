@@ -690,6 +690,23 @@ async def test_all_zone_timer_follows_the_stored_control_box(hass, mock_bleak_cl
         later.validate_massage_timer("all", 10)
 
 
+async def test_all_zone_timer_keeps_the_firmware_report_across_links(hass, mock_bleak_client):
+    # A standard-release bed: Hardware218 comes from the firmware report the app keeps.
+    _, controller = await connected(hass, mock_bleak_client)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray.fromhex("8b00000218000001050205"))
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    controller.validate_massage_timer("all", 10)
+    controller.on_disconnect()
+    _, later = await connected(hass, mock_bleak_client)
+    later.validate_massage_timer("all", 10)
+    # A fresh firmware report replaces the kept one.
+    receive = mock_bleak_client.start_notify.await_args.args[1]
+    receive(sender, bytearray.fromhex("8b00000217000001050200"))
+    with pytest.raises(ServiceValidationError):
+        later.validate_massage_timer("all", 10)
+
+
 @pytest.mark.parametrize("variant", app.VARIANTS)
 async def test_massage_timer_restarts_the_zone_then_sets_minutes(hass, mock_bleak_client, variant):
     _, controller = await connected(hass, mock_bleak_client, variant)

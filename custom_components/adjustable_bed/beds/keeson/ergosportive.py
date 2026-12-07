@@ -91,10 +91,11 @@ SENSOR_KEYS: Final[dict[app.SensorSide, SensorKeys]] = {
 
 
 @dataclass(slots=True)
-class _StoredBox:
-    """The control box's last report, for the address."""
+class _Stored:
+    """What the app keeps in its preferences for the address, across connections."""
 
     control_box: tuple[str, int] | None = None
+    hardware_218: bool | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,9 +163,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._storage_type: int | None = None
         self._storage_received = asyncio.Event()
         self._diagnosis: settings.Diagnosis | None = None
-        # The app keeps the control box's report in its preferences, across connections.
+        self._control_box: tuple[str, int] | None = None
         self._stored = app_session(
-            coordinator.hass, coordinator.address, ("ergosportive_control_box",), _StoredBox
+            coordinator.hass, coordinator.address, ("ergosportive_preferences",), _Stored
         )
         self._remote_status: dict[str, object] = {}
         self._alarm_reports: list[AlarmRecord | None] = []
@@ -308,6 +309,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._settings_clock_until = 0.0
         self._clock_on_snore_level = False
         self._clock_reply = None
+        self._control_box = None
         self._remote_status.clear()
         self._alarm_reports.clear()
         self._massage_report_at = None
@@ -329,16 +331,14 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         return self._alarm_edition is app.AlarmEdition.FADE
 
     @property
-    def _control_box(self) -> tuple[str, int] | None:
-        return self._stored.control_box
-
-    @_control_box.setter
-    def _control_box(self, box: tuple[str, int] | None) -> None:
-        self._stored.control_box = box
+    def _kept_hardware_218(self) -> bool:
+        """The app's Hardware218 check, from the firmware report it keeps."""
+        return self._hardware_218 or self._firmware is None and self._stored.hardware_218 is True
 
     @property
     def _newer_control_box(self) -> bool:
-        box, version = self._control_box or ("", 0)
+        """The app's check of the control box report it keeps."""
+        box, version = self._stored.control_box or ("", 0)
         return (box.lower().startswith("smart_") and version >= 113) or (
             box.lower().startswith("gm_dfu") and version >= 130
         )
@@ -353,6 +353,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             bt, mcu = self._versions["bt"], self._versions["mcu"]
             if bt is not None and mcu is not None:
                 self._firmware = (bt, mcu)
+                self._stored.hardware_218 = app.alarm_edition(bt, mcu) is app.AlarmEdition.FADE
                 self._firmware_received.set()
         if (anti_snore := anti_snore_settings(frame)) is not None:
             self._remote_status["anti_snore"] = asdict(anti_snore)
@@ -380,6 +381,8 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             if previous is not None and previous[1] and (not current[1] or current[1] > previous[1]):
                 current = (current[0], previous[1])
             self._control_box = current
+            # The link's first report replaces the kept one, as in the app.
+            self._stored.control_box = current
         if (capacity := mcu_capacity_marker(frame)) is not None:
             self._remote_status["capacity_marker"] = capacity
         if len(frame) == 11 and frame[0] == 0x88:
@@ -396,11 +399,13 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 self._alarm_reports.clear()
         newer_box = self._newer_control_box
         hardware_218 = self._hardware_218
+        # The app tracks running massage from the reports it keeps.
+        tracked = self._kept_hardware_218 and newer_box
         massage_report = frame[:2] == b"\xdd\xee" and len(frame) > 3 and frame[3] == 1
-        if massage_report and hardware_218 and newer_box:
+        if massage_report and tracked:
             # Any such report marks massage as running; only the long one carries levels.
             self._massage_report_at = asyncio.get_running_loop().time()
-        if len(frame) == 22 and massage_report and hardware_218 and newer_box:
+        if len(frame) == 22 and massage_report and tracked:
             ticks = int.from_bytes(frame[11:15], "little")
             self._remote_status["massage"] = {
                 "head_level": frame[8], "foot_level": frame[9],
@@ -764,7 +769,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             zone not in app.MASSAGE_TIMER_ZONES
             or app.MASSAGE_TIMER_ZONES[zone] not in self.profile.controls
             or minutes not in app.MASSAGE_TIMER_MINUTES
-            or zone == "all" and not (self._hardware_218 and self._newer_control_box)
+            or zone == "all" and not (self._kept_hardware_218 and self._newer_control_box)
         ):
             raise invalid("ergosportive_settings")
 

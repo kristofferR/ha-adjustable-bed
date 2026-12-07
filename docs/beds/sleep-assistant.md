@@ -375,7 +375,9 @@ timers are the `massage_timer` operation of
 [`ergosportive_settings`](../SERVICES.md#ergosportive): head and foot, and all
 zones on Hardware218 firmware once the control box has reported a newer
 version (`smart_` 113 or later, `gm_dfu` 130 or later). Like the app, Home
-Assistant keeps the control box's last report for later connections. Both
+Assistant keeps the last firmware and control box reports for later connections
+(until Home Assistant restarts), and a link's first new report replaces them.
+Whether massage is running follows the same kept reports. Both
 position buttons use the same slot key for a
 tap and for each repeat of a held recall. The `goto_preset` action accepts
 the enabled slot numbers 1 and 2. The app's gesture establishes recall
