@@ -638,6 +638,14 @@ async def test_the_alarm_page_and_audio_tab_show_what_the_box_reports(
     assert state[alarm_3.state_key] is None and state[enabled] is None
 
 
+async def _release(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """End the link as the idle timer does, then let the deferred reload run."""
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    await coordinator.async_disconnect("idle_timeout", serialize_with_commands=True)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert hass.data[const.DOMAIN][entry.entry_id] is not coordinator
+
+
 async def test_the_reported_frame7_decides_the_sleep_positions(
     hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
 ):
@@ -651,9 +659,8 @@ async def test_the_reported_frame7_decides_the_sleep_positions(
     await hass.async_block_till_done()
     stored = entry.data["capabilities"][const.BED_TYPE_LEGGETT_WILINKE]
     assert stored == {"enhanced": True, "capabilities": CAPABILITIES, "frame7": True}
-    # The stored report brings the buttons, as a changed model does.
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done(wait_background_tasks=True)
+    # Releasing the link reloads the entry with the stored report, as for a changed model.
+    await _release(hass, entry)
     assert _keys(hass, entry, "button") >= SLEEP_BUTTONS
     for number, frame in ((1, "6E014500B4"), (2, "6E012E009D"), (3, "6E014600B5")):
         enhanced_ble.write_gatt_char.reset_mock()
@@ -671,8 +678,7 @@ async def test_the_reported_frame7_decides_the_sleep_positions(
     _receiver(enhanced_ble)(_report(0x0B, 0x03, 0x00, 0x00))
     await hass.async_block_till_done()
     assert entry.data["capabilities"][const.BED_TYPE_LEGGETT_WILINKE]["frame7"] is False
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done(wait_background_tasks=True)
+    await _release(hass, entry)
     assert not SLEEP_BUTTONS & _keys(hass, entry, "button")
 
 
