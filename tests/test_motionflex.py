@@ -15,13 +15,19 @@ from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.app_profiles import per_side_profile
 from custom_components.adjustable_bed.beds.motionflex.controller import (
     ALARM,
+    MUSIC_BLUETOOTH,
+    MUSIC_USB,
     MotionFlexController,
     select_link,
 )
 from custom_components.adjustable_bed.beds.motionflex.receive import Stream, parse
 from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
-from custom_components.adjustable_bed.profiles.motionflex import CHOICES, SERIES_CHOICES
+from custom_components.adjustable_bed.profiles.motionflex import (
+    CHOICES,
+    MUSIC_PAGE,
+    SERIES_CHOICES,
+)
 from custom_components.adjustable_bed.validators import (
     get_variants_for_bed_type,
     is_valid_variant_for_bed_type,
@@ -231,13 +237,13 @@ async def test_series_model_and_session_gates(model, axes, slots, massage):
 @pytest.mark.parametrize(
     ("model", "expected"),
     [
-        ("series_1", ["6e02010071", "6e08010178", "6e0a000179"]),
-        ("series_2", ["6e02010071", "6e08010178", "6e0a000179"]),
+        ("series_1", ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]),
+        ("series_2", ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]),
         (
             "series_3",
             [
                 "6e02010071", "6e200c0802016b10f3e005f8", "6e200d080301380c030a0f141b",
-                "6e08010178", "6e0a000179",
+                "6e08010178", "6e0a000179", "6e15010185",
             ],
         ),
     ],
@@ -249,6 +255,199 @@ async def test_series_startup_clock_depends_on_model(model, expected):
     with patch("custom_components.adjustable_bed.beds.motionflex.controller.dt_util.now", return_value=now):
         await controller.start_notify()
     assert frames(c) == expected
+
+
+def published(coordinator, key):
+    calls = coordinator.handle_controller_state_updates.call_args_list
+    values = [update.value for call in calls for update in call.args if update.key is key]
+    return values[-1] if values else "unpublished"
+
+
+@pytest.mark.parametrize("route", ("w1", "n1"))
+async def test_series_3_music_page_opens_on_the_music_reply(route):
+    controller, c = await ready("series_3", route=route)
+    keys = {s.key for s in controller.controller_button_specs}
+    assert not any(key.startswith("motionflex_music_") for key in keys)
+    with pytest.raises(ServiceValidationError) as error:
+        await controller.music("next_song")
+    assert error.value.translation_key == "motionflex_music_not_reported"
+    notify(c, "6e16010186")
+    specs = {s.key: s for s in controller.controller_button_specs}
+    for name, (_label, code) in MUSIC_PAGE.items():
+        if name == "bluetooth":
+            continue
+        c.client.write_gatt_char.reset_mock()
+        await specs["motionflex_music_" + name].press_fn(controller)
+        assert frames(c) == [codec.function(code, single=route == "n1").hex()]
+    assert all(not specs["motionflex_music_" + n].cancel_movement for n in MUSIC_PAGE)
+    assert ("button", "motionflex_music_next_song") in controller.retained_entity_keys
+
+
+@pytest.mark.parametrize("model", ("series_1", "series_2", "sn300", "hc800"))
+async def test_only_series_3_has_the_music_page(model):
+    controller, c = await ready(model)
+    notify(c, "6e16010186")
+    assert not any(s.key.startswith("motionflex_music_") for s in controller.controller_button_specs)
+    assert not controller.controller_state_binary_sensor_specs
+
+
+@pytest.mark.parametrize(
+    ("packet", "bluetooth", "usb"),
+    [("6e90b120cf", True, True), ("6e90b000ae", False, False), ("6e90b020ce", True, False)],
+)
+async def test_series_3_shows_the_reported_music_state(packet, bluetooth, usb):
+    controller, c = await ready("series_3")
+    notify(c, packet)
+    assert published(c, MUSIC_BLUETOOTH) is bluetooth
+    assert published(c, MUSIC_USB) is usb
+    notify(c, "6e20090904020001a7")  # The app has no category 9 USB record.
+    assert published(c, MUSIC_USB) is usb
+    notify(c, "6e20090903020001a6" if not bluetooth else "6e20090903020000a5")
+    assert published(c, MUSIC_BLUETOOTH) is (not bluetooth)
+    controller.on_disconnect()
+    assert published(c, MUSIC_BLUETOOTH) is None
+
+
+async def test_usb_music_switch_turns_bluetooth_music_on_first():
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    notify(c, "6e90b000ae")  # Bluetooth and USB music off.
+    switch = next(s for s in controller.controller_switch_specs if s.key == "motionflex_music_usb")
+    assert switch.available_fn is not None and switch.available_fn(controller)
+    assert not switch.cancel_running  # A source change leaves a running movement alone.
+    start = asyncio.get_running_loop().time()
+    await switch.set_fn(controller, True)
+    assert frames(c) == ["6e0100d847", "6e0100c433"]
+    assert asyncio.get_running_loop().time() - start >= 0.9
+    assert published(c, MUSIC_BLUETOOTH) is True
+    assert published(c, MUSIC_USB) is True  # The requested source, as the app shows it.
+    c.client.write_gatt_char.reset_mock()
+    await switch.set_fn(controller, False)  # Within 2 s: ignored.
+    await switch.set_fn(controller, True)  # Already on: nothing to change.
+    assert frames(c) == []
+    await asyncio.sleep(2)
+    await switch.set_fn(controller, False)  # Bluetooth is on now: source only.
+    assert frames(c) == ["6e0100c433"]
+    assert published(c, MUSIC_USB) is False
+
+
+async def test_usb_switch_skips_the_bluetooth_toggle_once_the_bed_reports_it_on():
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    notify(c, "6e90b000ae")
+    async with controller._ble_lock:
+        task = asyncio.create_task(controller.set_music_usb(True))
+        await asyncio.sleep(0)
+        notify(c, "6e90b020ce")  # Bluetooth on, reported while the switch waits.
+    await task
+    assert frames(c) == ["6e0100c433"]
+
+
+async def test_usb_switch_needs_the_reported_source():
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    switch = next(s for s in controller.controller_switch_specs if s.key == "motionflex_music_usb")
+    assert switch.available_fn is not None and not switch.available_fn(controller)
+    with pytest.raises(ServiceValidationError) as error:
+        await controller.set_music_usb(True)
+    assert error.value.translation_key == "motionflex_music_source_unknown"
+    assert frames(c) == []
+
+
+async def test_a_usb_report_that_matches_the_request_skips_the_source_change(monkeypatch):
+    from custom_components.adjustable_bed.beds.motionflex import controller as module
+
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    notify(c, "6e90b020ce")  # Bluetooth on, USB off.
+    count = []
+    monkeypatch.setattr(module, "note_frame_skipped", lambda: count.append(1))
+    async with controller._ble_lock:
+        task = asyncio.create_task(controller.set_music_usb(True))
+        await asyncio.sleep(1)  # Past the 0.9 s pause: C4 waits for the lock.
+        notify(c, "6e90b121d0")  # USB already on.
+    await task
+    assert frames(c) == [] and not count
+
+
+async def test_a_matching_usb_report_before_the_bluetooth_toggle_ends_the_request(monkeypatch):
+    from custom_components.adjustable_bed.beds.motionflex import controller as module
+
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    notify(c, "6e90b000ae")  # Bluetooth and USB off.
+    count = []
+    monkeypatch.setattr(module, "note_frame_skipped", lambda: count.append(1))
+    async with controller._ble_lock:
+        task = asyncio.create_task(controller.set_music_usb(True))
+        await asyncio.sleep(0)
+        notify(c, "6e90b100af")  # USB on, Bluetooth off: nothing left to do.
+    await task
+    assert frames(c) == [] and not count
+
+
+async def test_a_bluetooth_report_does_not_hold_back_the_usb_state():
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    notify(c, "6e90b020ce")  # Bluetooth on, USB off.
+
+    async def bluetooth_report_while_writing(*args, **kwargs):
+        notify(c, "6e20090903020001a6")
+
+    c.client.write_gatt_char.side_effect = bluetooth_report_while_writing
+    await controller.set_music_usb(True)
+    assert frames(c) == ["6e0100c433"]
+    assert published(c, MUSIC_USB) is True
+
+
+@pytest.mark.parametrize(("stage", "skipped", "sent"), [
+    ("before_bluetooth", 2, []),
+    ("before_source", 1, ["6e0100d847"]),
+    ("during_source", 0, ["6e0100d847", "6e0100c433"]),
+])
+async def test_usb_switch_counts_each_held_back_frame(monkeypatch, stage, skipped, sent):
+    from custom_components.adjustable_bed.beds.motionflex import controller as module
+
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    notify(c, "6e90b000ae")
+    count = []
+    monkeypatch.setattr(module, "note_frame_skipped", lambda: count.append(1))
+    cancel = c.cancel_command
+    if stage == "before_bluetooth":
+        cancel.set()
+    elif stage == "before_source":
+        async def cancel_after_toggle(*args, **kwargs):
+            cancel.set()
+
+        c.client.write_gatt_char.side_effect = cancel_after_toggle
+    else:
+        writes = []
+
+        async def cancel_during_source(*args, **kwargs):
+            writes.append(1)
+            if len(writes) == 2:
+                cancel.set()  # The C4 write still completes.
+
+        c.client.write_gatt_char.side_effect = cancel_during_source
+    with pytest.raises(asyncio.CancelledError):
+        await controller.set_music_usb(True)
+    assert frames(c) == sent
+    assert len(count) == skipped
+
+
+async def test_the_bluetooth_toggle_flips_the_shown_state_unless_the_bed_reports():
+    controller, c = await ready("series_3")
+    notify(c, "6e16010186")
+    await controller.music("bluetooth")
+    assert published(c, MUSIC_BLUETOOTH) is True
+
+    async def report_off(*args, **kwargs):
+        notify(c, "6e90b000ae")
+
+    c.client.write_gatt_char.side_effect = report_off
+    await controller.music("bluetooth")
+    assert published(c, MUSIC_BLUETOOTH) is False
 
 
 async def test_series_3_requires_exact_live_replies_for_rgb_and_alarm_query():
@@ -786,6 +985,33 @@ async def native_session(hass, mock_coordinator_connected, mock_bleak_client, re
         mock_bleak_client.is_connected = False
         mock_bleak_client.disconnect = AsyncMock()
         await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("native_session", ("series_3",), indirect=True)
+async def test_native_music_button_and_sensor_follow_the_bed(hass, native_session):
+    from custom_components.adjustable_bed.binary_sensor import _binary_sensor_entities_for
+    from custom_components.adjustable_bed.button import _button_entities_for
+
+    coordinator, client = native_session
+    callback = client.start_notify.call_args.args[1]
+
+    def reply(data):
+        callback(client.start_notify.call_args.args[0], bytearray.fromhex(data))
+
+    reply("6e16010186")
+    reply("6e90b120cf")
+    button = next(
+        e for e in _button_entities_for(hass, coordinator)
+        if e.unique_id.endswith("motionflex_music_pause_play")
+    )
+    sensor = next(
+        e for e in _binary_sensor_entities_for(hass, coordinator)
+        if e.unique_id.endswith("motionflex_music_bluetooth")
+    )
+    assert sensor.is_on is True
+    client.write_gatt_char.reset_mock()
+    await button.async_press()
+    assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == ["6e0100d746"]
 
 
 @pytest.mark.parametrize("confirmation", ({}, {"confirmed": False}), ids=("missing", "false"))

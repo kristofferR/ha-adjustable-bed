@@ -42,6 +42,23 @@ MASSAGE: Final[dict[Button, int]] = {
 COMBINED: Final[dict[Button, int]] = {"head_feet_up": 0x29, "head_feet_down": 0x2A}
 LUMBAR: Final[dict[Button, int]] = {"lumbar_up": 0x3F, "lumbar_down": 0x40}
 PILLOW: Final[dict[Button, int]] = {"pillow_up": 0x41, "pillow_down": 0x42}
+# The music page a music-flagged product shows once the bed reports music
+# support: its playback row and menu, one frame each. The Zen/USB switch
+# (MUSIC_SOURCE) is a switch of its own.
+MUSIC_PAGE: Final = {
+    "previous_song": ("Previous track", 0xD2),
+    "pause_play": ("Play or pause music", 0xD7),
+    "next_song": ("Next track", 0xD3),
+    "volume_up": ("Music volume up", 0xD4),
+    "volume_down": ("Music volume down", 0xD5),
+    "shake_mode": ("Music vibration mode", 0xD6),
+    "bluetooth": ("Toggle Bluetooth music", 0xD8),
+}
+MUSIC_SOURCE: Final = 0xC4
+# The Zen/USB switch ignores taps for 2 s, turns Bluetooth music on first when
+# the page shows it off, and sends its source change 0.9 s after the tap.
+MUSIC_SOURCE_GUARD_S: Final = 2.0
+MUSIC_SOURCE_DELAY_S: Final = 0.9
 
 
 @dataclass(frozen=True)
@@ -52,6 +69,7 @@ class Product:
     clock: bool = False
     legacy: bool = False
     repeat_alarm: bool = False
+    music: bool = False
 
     @property
     def has_massage(self) -> bool:
@@ -67,6 +85,7 @@ def _product(
     clock: bool = False,
     legacy: bool = False,
     repeat_alarm: bool = False,
+    music: bool = False,
 ) -> Product:
     codes = {**COMMON, **codes}
     return Product(
@@ -88,6 +107,7 @@ def _product(
         clock=clock,
         legacy=legacy,
         repeat_alarm=repeat_alarm,
+        music=music,
     )
 
 
@@ -96,7 +116,7 @@ SERIES: Final = {
     "series_2": _product("series_2", 2, {**COMBINED, **MASSAGE, "light_toggle": 0x3C}, slots=2),
     "series_3": _product(
         "series_3", 4, {**LUMBAR, **PILLOW, **MASSAGE, "light_off": 0x75},
-        clock=True, repeat_alarm=True,
+        clock=True, repeat_alarm=True, music=True,
     ),
 }
 

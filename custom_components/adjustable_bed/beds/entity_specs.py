@@ -158,6 +158,8 @@ class ControllerSwitchSpec:
         default=None, kw_only=True
     )
     available_fn: Callable[[BedController], bool] | None = field(default=None, kw_only=True)
+    # False leaves a running command (such as a movement) alone.
+    cancel_running: bool = field(default=True, kw_only=True)
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)
     # Fills a translated name template, e.g. ``{side}``.

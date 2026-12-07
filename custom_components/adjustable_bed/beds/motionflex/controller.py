@@ -14,12 +14,22 @@ from homeassistant.util import dt as dt_util
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING
 from ...codec import richmat as codec
-from ...command_scheduler import note_frame_skipped, note_frame_written, note_write_not_counted
+from ...command_scheduler import (
+    Delivery,
+    delivered,
+    note_frame_skipped,
+    note_frame_written,
+    note_write_not_counted,
+)
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles.motionflex import (
     LIGHT_DELAY_S,
     MENU_DELAY_S,
+    MUSIC_PAGE,
+    MUSIC_SOURCE,
+    MUSIC_SOURCE_DELAY_S,
+    MUSIC_SOURCE_GUARD_S,
     PRODUCTS,
     REFRESH_MS,
     REPEAT_ALARM_IDS,
@@ -33,9 +43,11 @@ from ...state_keys import LIGHT_TIMER_OPTION, MASSAGE_TIMER_MINUTES, UNDER_BED_L
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import cancellable, settled
-from ..catalog_buttons import as_save, catalog_button
+from ..catalog_buttons import Kind, as_save, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
+    ControllerStateBinarySensorSpec,
+    ControllerSwitchSpec,
     MotorControlSpec,
     PositionNumberSpec,
 )
@@ -50,6 +62,9 @@ if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
 ALARM = StateKey[dict[str, object] | None]("motionflex_alarm")
+MUSIC_BLUETOOTH = StateKey[bool | None]("motionflex_music_bluetooth")
+MUSIC_USB = StateKey[bool | None]("motionflex_music_usb")
+_MUSIC = "motionflex_music_"
 _RGB_LIGHT = "under_bed_lights"
 _LIGHT_CLOSE = "motionflex_light_off"
 _REFRESH_ALARMS = "motionflex_refresh_alarms"
@@ -123,6 +138,12 @@ class MotionFlexController(RichmatProfileController):
         self._alarm_complete = False
         self._alarm_ack_armed = False
         self._next_write = 0.0
+        # The music page's Bluetooth and USB states: reported, or set by its own
+        # toggle and switch. A report after a frame's submission wins.
+        self._music_bluetooth = False
+        self._music_usb: bool | None = None
+        self._bluetooth_reports = self._usb_reports = 0
+        self._music_source_ready_at = 0.0
 
     @property
     def requires_notification_channel(self) -> bool:
@@ -149,6 +170,8 @@ class MotionFlexController(RichmatProfileController):
             keys.update({("light", _RGB_LIGHT), ("select", "light_timer"), ("button", _LIGHT_CLOSE)})
         if self.product.repeat_alarm:
             keys.add(("button", _REFRESH_ALARMS))
+        if self.product.music:
+            keys.update(("button", _MUSIC + name) for name in MUSIC_PAGE)
         return frozenset(keys)
 
     @property
@@ -160,6 +183,8 @@ class MotionFlexController(RichmatProfileController):
             return self.supports_light_color_control
         if key == _REFRESH_ALARMS:
             return self._supports_alarm_list
+        if key.startswith(_MUSIC):
+            return self._supports_music
         return super().controller_button_available(key)
 
     @property
@@ -196,11 +221,15 @@ class MotionFlexController(RichmatProfileController):
         self._alarm_ack = None
         self._alarm_complete = False
         self._alarm_ack_armed = False
+        self._music_bluetooth = False
+        self._music_usb = None
         self._publish()
         if self._owns_state():
             self.forward_controller_state_updates(
                 LIGHT_TIMER_OPTION(None), MASSAGE_TIMER_MINUTES(None), UNDER_BED_LIGHTS_RGB(None)
             )
+            if self.product.music:
+                self.forward_controller_state_updates(MUSIC_BLUETOOTH(None), MUSIC_USB(None))
 
     async def async_discover_capabilities(self) -> None:
         if self._link is not None:
@@ -265,6 +294,7 @@ class MotionFlexController(RichmatProfileController):
         cancel: asyncio.Event | None = None,
         dispatch: Callable[[], None] | None = None,
         deadline: float | None = None,
+        unless: Callable[[], bool] | None = None,
     ) -> bool:
         cancel = cancel if cancel is not None else self._coordinator.cancel_command
         async with self._ble_lock:
@@ -277,6 +307,8 @@ class MotionFlexController(RichmatProfileController):
             if not cleanup and cancel.is_set():
                 raise asyncio.CancelledError
             if deadline is not None and loop.time() >= deadline:
+                return False
+            if unless is not None and unless():
                 return False
             if dispatch is not None:
                 dispatch()
@@ -443,7 +475,10 @@ class MotionFlexController(RichmatProfileController):
             )
             if self.supports_clock_sync:
                 await self._sync(link)
-            for action in ("deviceFunctionItemCheckClock", "deviceFunctionItemCheckLight"):
+            queries = ("deviceFunctionItemCheckClock", "deviceFunctionItemCheckLight")
+            if not self.product.legacy:
+                queries += ("deviceFunctionItemCheckMusic",)
+            for action in queries:
                 await asyncio.sleep(MENU_DELAY_S)
                 await self._write(link, codec.function(1, action=action, single=link.compact))
         except BaseException:
@@ -506,6 +541,15 @@ class MotionFlexController(RichmatProfileController):
             # Do not assign synthetic motor indexes to physical positions.
             self._events.update(values)
             self._last_event = "selected_reply"
+            if self.product.music and self._owns_state():
+                if "music_bluetooth" in values:
+                    self._bluetooth_reports += 1
+                    self._music_bluetooth = values["music_bluetooth"] is True
+                    self.forward_controller_state_updates(MUSIC_BLUETOOTH(self._music_bluetooth))
+                if "music_usb" in values:
+                    self._usb_reports += 1
+                    self._music_usb = values["music_usb"] is True
+                    self.forward_controller_state_updates(MUSIC_USB(self._music_usb))
         color = values.get("rgb")
         # Legacy entries already use unsolicited RGB reports for their displayed color.
         if self.product.legacy and isinstance(color, list) and len(color) == 3:
@@ -608,6 +652,17 @@ class MotionFlexController(RichmatProfileController):
                     _LIGHT_CLOSE, "Turn light off", close, card=CARD_LIGHTING
                 )
             )
+        if self._supports_music:
+            for name, (label, _code) in MUSIC_PAGE.items():
+                spec = catalog_button(
+                    _MUSIC + name,
+                    label,
+                    partial(_music, name=name),
+                    kind=Kind.EXTRA,
+                    cancel_movement=False,
+                )
+                assert spec is not None
+                specs.append(spec)
         if self._supports_alarm_list:
             specs.append(
                 ControllerButtonSpec(
@@ -621,6 +676,157 @@ class MotionFlexController(RichmatProfileController):
                 )
             )
         return tuple(specs)
+
+    @property
+    def controller_state_binary_sensor_specs(
+        self,
+    ) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if not self.product.music:
+            return ()
+        return (
+            ControllerStateBinarySensorSpec(
+                "motionflex_music_bluetooth",
+                "motionflex_music_bluetooth",
+                MUSIC_BLUETOOTH,
+                "mdi:bluetooth-audio",
+                entity_category=None,
+            ),
+        )
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self.product.music:
+            return ()
+        return (
+            ControllerSwitchSpec(
+                "motionflex_music_usb",
+                "motionflex_music_usb",
+                lambda c, on: require_controller(c, MotionFlexController).set_music_usb(on),
+                MUSIC_USB,
+                icon="mdi:usb",
+                # C4 toggles the source, so a request needs the reported source.
+                available_fn=lambda c: (
+                    isinstance(c, MotionFlexController)
+                    and c._supports_music
+                    and c._music_usb is not None
+                ),
+                cancel_running=False,
+            ),
+        )
+
+    @property
+    def _supports_music(self) -> bool:
+        return self.product.music and self._has_live_reply("music_capability")
+
+    async def music(self, name: str) -> None:
+        """One control of the music page, which opens after the music reply."""
+        if name not in MUSIC_PAGE:
+            raise invalid("option_unavailable")
+        if not self._supports_music:
+            raise invalid("motionflex_music_not_reported")
+        link = self._current()
+        if name == "bluetooth":
+            await self._toggle_bluetooth(link)
+        else:
+            await self._write(link, self._frame(link, MUSIC_PAGE[name][1]))
+
+    async def _toggle_bluetooth(
+        self,
+        link: Link,
+        *,
+        submitted: Callable[[], None] | None = None,
+        unless: Callable[[], bool] | None = None,
+    ) -> bool:
+        # The page flips its shown state once the toggle is sent; a bed report
+        # after submission wins. State is captured as the frame is submitted.
+        captured: tuple[bool, int] | None = None
+
+        def dispatch() -> None:
+            nonlocal captured
+            captured = (not self._music_bluetooth, self._bluetooth_reports)
+            if submitted is not None:
+                submitted()
+
+        def show(delivery: Delivery) -> None:
+            if (
+                delivery is Delivery.SENT
+                and captured is not None
+                and self._link_is_current(link)
+                and self._bluetooth_reports == captured[1]
+            ):
+                self._music_bluetooth = captured[0]
+                self.forward_controller_state_updates(MUSIC_BLUETOOTH(captured[0]))
+
+        with delivered(show):
+            return await self._write(
+                link,
+                self._frame(link, MUSIC_PAGE["bluetooth"][1]),
+                dispatch=dispatch,
+                unless=unless,
+            )
+
+    async def set_music_usb(self, on: bool) -> None:
+        """The music page's Zen/USB switch: Bluetooth music on first, then the source."""
+        if not self._supports_music:
+            raise invalid("motionflex_music_not_reported")
+        if self._music_usb is None:
+            raise invalid("motionflex_music_source_unknown")
+        link = self._current()
+        loop = asyncio.get_running_loop()
+        if on == self._music_usb or loop.time() < self._music_source_ready_at:
+            return  # The app's switch only reports changes, and ignores taps for 2 s.
+        self._music_source_ready_at = loop.time() + MUSIC_SOURCE_GUARD_S
+        frames = 1 if self._music_bluetooth else 2
+        submitted = 0
+        captured: int | None = None
+
+        def count() -> None:
+            nonlocal submitted
+            submitted += 1
+
+        def source_sent() -> None:
+            nonlocal captured
+            captured = self._usb_reports
+            count()
+
+        def show(delivery: Delivery) -> None:
+            if (
+                delivery is Delivery.SENT
+                and captured is not None
+                and self._link_is_current(link)
+                and self._usb_reports == captured
+            ):
+                self._music_usb = on
+                self.forward_controller_state_updates(MUSIC_USB(on))
+
+        try:
+            if frames == 2 and not await self._toggle_bluetooth(
+                # A report that Bluetooth is already on, or that the source already
+                # matches, makes the toggle unneeded.
+                link,
+                submitted=count,
+                unless=lambda: self._music_bluetooth or self._music_usb == on,
+            ):
+                if self._music_usb == on:
+                    frames = 0  # The bed already plays the requested source.
+                    return
+                frames = 1
+            await cancellable(
+                asyncio.sleep(MUSIC_SOURCE_DELAY_S), self._coordinator.cancel_command
+            )
+            with delivered(show):
+                # A report that the source already matches makes C4 unneeded.
+                if not await self._write(
+                    link,
+                    self._frame(link, MUSIC_SOURCE),
+                    dispatch=source_sent,
+                    unless=lambda: self._music_usb == on,
+                ):
+                    frames -= 1
+        finally:
+            for _ in range(frames - submitted):
+                # A frame held back: the switch reached the bed in part or not at all.
+                note_frame_skipped()
 
     @property
     def supports_massage(self) -> bool:
@@ -1034,6 +1240,10 @@ class MotionFlexController(RichmatProfileController):
             self._alarm_ack = None
             self._publish()
             raise
+
+
+async def _music(controller: BedController, *, name: str) -> None:
+    await require_controller(controller, MotionFlexController).music(name)
 
 
 async def build_controller(ctx: BuildContext) -> MotionFlexController:

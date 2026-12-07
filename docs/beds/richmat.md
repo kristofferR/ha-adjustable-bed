@@ -22903,11 +22903,24 @@ save actions.
 |---|---|---|
 | Series 1 | Head and feet together | TV and Lounge, each with recall and save |
 | Series 2 | Head and feet together | Memory 2 recall and save, massage and a bed-light toggle |
-| Series 3 | Lumbar and pillow | Massage and reply-gated RGB color, duration and off |
+| Series 3 | Lumbar and pillow | Massage, reply-gated RGB color, duration and off, and the reply-gated music page |
 
 Massage includes head and foot intensity steps, mode steps, all-off and a
 10, 20 or 30 minute timer. Series 3's RGB control appears after the connected bed
-reports its light capability. RGB accepts integer byte channels and its timer
+reports its light capability.
+
+Series 3's music page appears after the connected bed reports music support:
+**Previous track**, **Play or pause music**, **Next track**, **Music volume
+up**, **Music volume down**, **Music vibration mode** and **Toggle Bluetooth
+music** each send one frame. The **USB music** switch is the page's Zen/USB
+switch: it first turns Bluetooth music on when the page shows it off, sends the
+source change (`C4`) 0.9 s later and ignores taps for 2 s, as the app does; it
+sends nothing when the requested source is already shown, including when the bed
+reports it while the switch waits. It needs the bed's reported source first and
+does not interrupt a running movement. **Bluetooth music**
+shows the bed's report. The Bluetooth toggle and the USB switch show their new
+state once sent, as the app does, and a later bed report wins. Music buttons are
+off by default and do not stop a running movement. RGB accepts integer byte channels and its timer
 offers one-minute steps up to 15 minutes or Always On. Turning the light on
 sends the selected color, or the shared Richmat RGB default when no color has
 been chosen. Turning it off sends the dedicated close command. Home Assistant
@@ -23072,6 +23085,15 @@ reloads. Each connection needs a fresh reply before the controls are available.
 | deviceFunctionItemExitLimit | `6E 02 01 00 71` / `00` |
 | deviceFunctionItemCheckClock | `6E 08 01 01 78` / `01` |
 | deviceFunctionItemCheckLight | `6E 0A 00 01 79` / `01` |
+| deviceFunctionItemCheckMusic | `6E 15 01 01 85` / `01` |
+| Series 3 Previous track | `6E 01 00 D2 41` / `D2` |
+| Series 3 Play or pause music | `6E 01 00 D7 46` / `D7` |
+| Series 3 Next track | `6E 01 00 D3 42` / `D3` |
+| Series 3 Music volume up | `6E 01 00 D4 43` / `D4` |
+| Series 3 Music volume down | `6E 01 00 D5 44` / `D5` |
+| Series 3 Music vibration mode | `6E 01 00 D6 45` / `D6` |
+| Series 3 Toggle Bluetooth music | `6E 01 00 D8 47` / `D8` |
+| Series 3 USB music switch | `6E 01 00 C4 33` / `C4` |
 | Light timer, always on / maximum | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | RGB byte channels 18,52,86 (one write) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | Series 3 repeat alarm list | `6E 20 05 01 00 00 94` |
@@ -23087,7 +23109,9 @@ Protocol diagnostics retain the current connection's capabilities, alarm
 acknowledgments, reported box mode and direct-bed feedback such as massage,
 light, numbered motors and receiver checks. MotionFlex reports the Series box
 mode as standard or head split. The Series movement commands always address
-the same side. Numbered motor observations remain in diagnostics.
+the same side. Numbered motor observations remain in diagnostics. Series 3's
+music sensors follow the music status reply (`6E 90 Bx`: USB in bit 0 of byte 2,
+Bluetooth in bit 5 of byte 3) and the category 9 Bluetooth record.
 Malformed extra frames are rejected. Common-frame fragmentation retains the
 app's limited delimiter-based behavior. Raw notifications remain available in
 support diagnostics.
@@ -23095,8 +23119,8 @@ support diagnostics.
 #### Startup and session
 
 After subscribing, the controller sends ExitLimit and queries the clock and light
-menu. Series 3 and the legacy profiles synchronize the clock before those
-queries. Clock records use the Richmat timestamp/zone and local-calendar format
+menu, and the Series models also query music support. Series 3 and the legacy
+profiles synchronize the clock before those queries. Clock records use the Richmat timestamp/zone and local-calendar format
 on both WiLinke and Nordic.
 
 Series held movement begins on the first 100 ms tick and only sends STOP after

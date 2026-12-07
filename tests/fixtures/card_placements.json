@@ -263,6 +263,9 @@
  "binary_sensor:motion_bed_thermal_timer_enabled": {
   "card_section": "hidden"
  },
+ "binary_sensor:motionflex_music_bluetooth": {
+  "card_section": "hidden"
+ },
  "binary_sensor:movita_alarm_enabled": {
   "card_section": "hidden"
  },
@@ -8745,6 +8748,9 @@
  },
  "switch:motionbed_light": {
   "card_section": "lighting"
+ },
+ "switch:motionflex_music_usb": {
+  "card_section": "utility"
  },
  "switch:mpe_left_auto": {
   "card_section": "utility"

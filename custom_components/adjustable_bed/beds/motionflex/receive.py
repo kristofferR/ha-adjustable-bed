@@ -15,6 +15,7 @@ LITERALS = {
     bytes.fromhex("6e1a000189"): "aromatherapy_capability",
     bytes.fromhex("6e90c101c0"): "detection_capability",
     bytes.fromhex("6e2100008f"): "snore_capability",
+    bytes.fromhex("6e16010186"): "music_capability",
 }
 
 @dataclass(frozen=True, slots=True)
@@ -48,6 +49,9 @@ def _common(packet: bytes) -> dict[str, Value] | None:
         return {"bed_mode_v1": low}
     if high == 3:
         return {"motor_v1": {"number": low >> 2, "status": low & 3, "angle": value}}
+    if high == 0xB:
+        # The music status bits the music page shows: USB channel and Bluetooth.
+        return {"music_usb": bool(low & 1), "music_bluetooth": bool(value & 0x20)}
     if high == 0xA:
         packed = low << 8 | value
         return {"massage_v1": {
@@ -137,6 +141,8 @@ def parse(packet: bytes) -> dict[str, Value] | RepeatAlarmReply | None:
             return {"sensing" if sub == 3 else "rgbSwitch": p[7] == 1}
     if category == 5 and sub == 1 and len(p) >= 12:
         return RepeatAlarmReply(operation == 2, *p[6:12])
+    if category == 9 and sub == 3 and len(p) > 7:
+        return {"music_bluetooth": p[7] == 1}
     if category == 6 and sub in (1, 2) and len(p) > 7:
         return {"anti_snore" if sub == 1 else "get_off_bed": p[7] == 1}
     if category == 0xB and len(p) > 7:
