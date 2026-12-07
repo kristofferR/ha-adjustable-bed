@@ -422,8 +422,7 @@ class AiBedController(BedController):
         return (
             ControllerStateSensorSpec(
                 "ai_bed_voice_volume", "ai_bed_voice_volume", VOICE_VOLUME,
-                "mdi:account-voice", entity_registry_enabled_default=True,
-                entity_category=None,
+                "mdi:account-voice", entity_category=None,
             ),
         )
 
@@ -885,9 +884,10 @@ class AiBedController(BedController):
 
     def _receive_audio(self, link: Link, data: bytes) -> None:
         if (music := codec.music_state(data)) is not None:
-            track = music.track if 1 <= music.track <= track_count(music.total) else None
+            total = music.total if music.total is not None else self._music_total
+            track = music.track if 1 <= music.track <= track_count(total) else None
             self.forward_controller_state_updates(
-                MUSIC_TOTAL(music.total),
+                *((MUSIC_TOTAL(music.total),) if music.total is not None else ()),
                 MUSIC_PLAYING(music.playing),
                 MUSIC_REPEAT("one" if music.repeat_one else "all"),
                 MUSIC_TRACK(None if track is None else str(track)),

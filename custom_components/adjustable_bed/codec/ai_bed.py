@@ -159,14 +159,17 @@ class MusicState:
     track: int
     volume: int
     auto_stop: bool
-    total: int
+    # The track count, from byte 13 when the reply is long enough to carry it
+    # before its checksum; None in a 14-byte reply, whose byte 13 is the checksum.
+    total: int | None
 
 
 def music_state(d: bytes) -> MusicState | None:
     # The handler reads bytes 4-7, 11 and 13 and checks no length itself.
     if not valid(d, 0x23, 14) or d[3] != 4:
         return None
-    return MusicState(d[4] == 1, d[5] == 1, d[6], d[7], d[11] == 1, d[13])
+    total = d[13] if len(d) >= 15 else None
+    return MusicState(d[4] == 1, d[5] == 1, d[6], d[7], d[11] == 1, total)
 
 
 def voice_volume(d: bytes) -> int | None:

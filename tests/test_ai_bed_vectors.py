@@ -147,6 +147,8 @@ def test_audio_replies():
     state = aa.music_state(bytes.fromhex("bb0f23040101051400000001000c8f"))
     assert state == aa.MusicState(True, True, 5, 20, True, 12)
     assert aa.music_state(bytes.fromhex("bb0f23040101051400000001008f")) is None  # bad checksum
+    # A 14-byte reply's byte 13 is its checksum, not the track count.
+    assert aa.music_state(bytes.fromhex("bb0e230401010514000000010082")) == aa.MusicState(True, True, 5, 20, True, None)
     assert aa.voice_volume(bytes.fromhex("bb0c2302071e000800010781")) == 7
     assert aa.voice_volume(bytes.fromhex("bb0b2302061e7f000000f6")) is None  # byte 10 is the checksum
     assert aa.bone_conduction_state(bytes.fromhex("bb07a901000115")) == (True, 0, 1)

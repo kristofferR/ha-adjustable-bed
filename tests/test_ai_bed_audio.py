@@ -123,7 +123,8 @@ async def test_settings_voice_volume_buttons_and_report():
     assert written(c) == ["aa053e0190", "aa053e0293"]
     notify(ctrl, "bb0c2302071e000800010781")
     assert c.controller_state[bed.VOICE_VOLUME] == 7
-    assert entity["ai_bed_voice_volume"].entity_registry_enabled_default
+    # A controller state sensor outside the dashboard values starts disabled.
+    assert not entity["ai_bed_voice_volume"].entity_registry_enabled_default
 
 
 async def test_bone_conduction_needs_the_reported_speaker_and_keeps_the_other_side():
