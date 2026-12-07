@@ -840,7 +840,8 @@ MUSIC_KEYS = {
         ("b9rn", "d8"),
         ("born", "d4 d5 d7 d6 d8"),
         ("crrn", "d4 d5 d7 d6 d8"),
-        ("d1rn", "d4 d5 d2 d3 d7 d6 c4 d8"),
+        # D1RN's USB key (C4) is the USB music switch.
+        ("d1rn", "d4 d5 d2 d3 d7 d6 d8"),
         ("dtrm", "d4 d5 d6 d8"),
         ("eerm", "b7 b8 b9"),
         ("fgrm", "d4 d5 d7 d2 d3 d6 d8"),
@@ -878,6 +879,70 @@ async def test_music_keys_drive_the_bases_speaker(model, codes):
             assert frames(ctrl) == [(frame + bytes((sum(frame) & 0xFF,))).hex(), "6e01006edd"]
 
 
+async def test_usb_music_is_one_switch_that_sends_its_key_only_to_change_the_mode():
+    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+    from custom_components.adjustable_bed.card import CARD_AUDIO
+
+    with virtual_clock():
+        ctrl = make("d1rn")
+        switch = next(s for s in ctrl.controller_switch_specs if s.key == "bedtech_usb_music")
+        assert switch.card == CARD_AUDIO and switch.translation_key == "bedtech_usb_music"
+        assert not switch.entity_registry_enabled_default and not switch.cancel_running
+        assert "richmat_mh_c4" not in {b.key for b in ctrl.controller_button_specs}
+        assert "bedtech_usb_music" not in {
+            b.key for b in ctrl.controller_state_binary_sensor_specs
+        }
+        state = ctrl._coordinator.controller_state
+        sender = SimpleNamespace(uuid="notify")
+        # C4 toggles, so nothing is sent until the bed reports the mode.
+        with raises_key("bedtech_usb_music_unknown"):
+            await switch.set_fn(ctrl, True)
+        assert frames(ctrl) == []
+        ctrl._handle_notification(sender, bytearray.fromhex("6e90b020ce"))  # USB off.
+        assert state[USB_MUSIC] is False
+        await switch.set_fn(ctrl, False)
+        assert frames(ctrl) == []
+        await switch.set_fn(ctrl, True)
+        # The app's tap: the key, then the shared release.
+        assert frames(ctrl) == ["6e0100c433", "6e01006edd"]
+        assert state[USB_MUSIC] is True
+        ctrl.client.write_gatt_char.reset_mock()
+        await switch.set_fn(ctrl, True)
+        assert frames(ctrl) == []
+        # The bed's next report wins, also one during the key's write.
+        ctrl._handle_notification(sender, bytearray.fromhex("6e90b020ce"))
+        assert state[USB_MUSIC] is False
+
+        async def still_off(*_args, **_kwargs):
+            ctrl._handle_notification(sender, bytearray.fromhex("6e90b020ce"))
+
+        ctrl.client.write_gatt_char.side_effect = still_off
+        await switch.set_fn(ctrl, True)
+        assert frames(ctrl) == ["6e0100c433", "6e01006edd"]
+        assert state[USB_MUSIC] is False
+        ctrl.on_disconnect()
+        assert state[USB_MUSIC] is None
+
+
+async def test_a_usb_report_before_the_key_is_submitted_holds_it_back():
+    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+
+    with virtual_clock():
+        ctrl = make("d1rn")
+        switch = next(s for s in ctrl.controller_switch_specs if s.key == "bedtech_usb_music")
+        sender = SimpleNamespace(uuid="notify")
+        ctrl._handle_notification(sender, bytearray.fromhex("6e90b020ce"))  # USB off.
+        async with ctrl._ble_lock:
+            task = asyncio.create_task(switch.set_fn(ctrl, True))
+            for _ in range(5):
+                await asyncio.sleep(0)
+            ctrl._handle_notification(sender, bytearray.fromhex("6e90b1600f"))  # USB on.
+        await task
+        # C4 would have turned it off again.
+        assert "6e0100c433" not in frames(ctrl)
+        assert ctrl._coordinator.controller_state[USB_MUSIC] is True
+
+
 @pytest.mark.parametrize(("model", "usb"), [("d1rn", True), ("garm", False)])
 async def test_usb_music_shows_the_reported_mode_and_is_queried_at_connect(model, usb, sleeps):
     from custom_components.adjustable_bed import command_scheduler as scheduler
@@ -885,7 +950,7 @@ async def test_usb_music_shows_the_reported_mode_and_is_queried_at_connect(model
     from tests.test_shown_state import _running_command
 
     ctrl = make(model)
-    keys = [spec.key for spec in ctrl.controller_state_binary_sensor_specs]
+    keys = [spec.key for spec in ctrl.controller_switch_specs]
     assert ("bedtech_usb_music" in keys) is usb
     command = _running_command(ctrl._coordinator.cancel_command)
     token = scheduler._CURRENT_COMMAND_CONTEXT.set(command)

@@ -8906,6 +8906,9 @@
       }
     },
     "switch": {
+      "bedtech_usb_music": {
+        "name": "USB music"
+      },
       "awmotion_zen_mode": {
         "name": "Zen mode"
       },
@@ -9411,9 +9414,6 @@
     "binary_sensor": {
       "tsi_rfp_music_massage": {
         "name": "Music massage"
-      },
-      "bedtech_usb_music": {
-        "name": "USB music mode"
       },
       "stareep_alarm_enabled": {
         "name": "Wake alarm enabled"
@@ -17378,6 +17378,9 @@
     }
   },
   "exceptions": {
+    "bedtech_usb_music_unknown": {
+      "message": "The bed has not reported its USB music mode on this connection yet."
+    },
     "emons_alarm_weekdays": {
       "message": "Choose at least one weekday for an enabled Emons alarm."
     },
