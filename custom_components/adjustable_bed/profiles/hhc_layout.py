@@ -44,6 +44,14 @@ class HhcLetterLayout:
         return False
 
     @property
+    def music_start_volume(self) -> int:
+        """The volume a sound mode sends before the page's volume slider moves.
+
+        The Bedgear, VivaSleep and MoodBase pages start their volume at 0.
+        """
+        return 0
+
+    @property
     def alarm(self) -> bool:
         return self.char(11) == "E"
 

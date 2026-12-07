@@ -16985,6 +16985,9 @@
     "emons_alarm_intensity": {
       "message": "Choose a vibration intensity only for the vibration wake action."
     },
+    "music_custom_mode_required": {
+      "message": "Treble and bass change only in the Custom sound mode."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },

@@ -5,6 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
@@ -57,7 +58,8 @@ async def test_sliders_and_modes_send_the_app_frames(runtime, clock, app):
     assert mode.current_option == "cinema"
 
     # Outside Custom only volume and vibration move; vibration stays with its mode.
-    with pytest.raises(ValueError, match="Custom"):
+    assert set(bed.unavailable_controller_entity_keys) == {f"{app}_treble", f"{app}_bass"}
+    with pytest.raises(ServiceValidationError):
         await numbers["treble"].async_set_native_value(3)
     await numbers["vibration"].async_set_native_value(4)
     await mode.async_select_option("custom")
@@ -84,3 +86,13 @@ async def test_mixer_needs_the_music_page_name(runtime, clock, app):
     if app == "moodbase":
         await co.async_execute_controller_command(lambda ctrl: bed.set_vibration(9))
         assert writes(co) == [b"$#V09\r"]
+
+
+@pytest.mark.parametrize("app", INSTALL)
+async def test_a_first_sound_mode_sends_the_page_start_volume(runtime, clock, app):
+    """These pages start their volume at 0; a mode chosen first sends that, not 11."""
+    _hass, co = runtime
+    bed = await INSTALL[app](co, name("15", mode="M"))
+    assert bed.unavailable_controller_entity_keys == ()
+    await co.async_execute_controller_command(lambda ctrl: bed.set_music_mode("vocal"))
+    assert writes(co) == [b"$#M00\r$#T10\r$#B05\r$#V05\rR\r"]

@@ -145,7 +145,7 @@ class BedgearController(
         self._gesture_context: CommandContext | None = None
         self._release_generation: int | None = None
         self._cleanup_context: CommandContext | None = None
-        self._music = Music()
+        self._music = Music(volume=self.profile.music_start_volume)
         self._music_sent: set[int] = set()
         self._mode_sent = False
         self._color = (255, 255, 255)
@@ -227,6 +227,13 @@ class BedgearController(
                 zip(CHANNEL_NAMES, (*CHANNELS[:3], self._vibration_state), strict=True)
             )
         )
+
+    @property
+    def unavailable_controller_entity_keys(self) -> tuple[str, ...]:
+        """Treble and bass change only in the Custom sound mode, as the app's page allows."""
+        if not self.profile.music or self._music.mode == "custom":
+            return ()
+        return (f"{self.profile.key}_treble", f"{self.profile.key}_bass")
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
@@ -651,7 +658,7 @@ class BedgearController(
             self._publish_music()
 
     def _reset_music(self) -> None:
-        self._music = Music()
+        self._music = Music(volume=self.profile.music_start_volume)
         self._music_sent.clear()
         self._mode_sent = False
 

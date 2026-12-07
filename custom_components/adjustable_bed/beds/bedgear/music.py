@@ -10,6 +10,7 @@ from math import isfinite
 
 from ...codec.motomotion import music_command
 from ...controller_state import StateKey
+from ...errors import invalid
 
 VOLUME = StateKey[int | None]("l2motion_volume")
 TREBLE = StateKey[int | None]("l2motion_treble")
@@ -38,7 +39,7 @@ class Music:
         if not isfinite(value) or not 0 <= value <= 22 or index not in range(4):
             raise ValueError("Choose a sound level from 0 to 22")
         if self.mode != "custom" and index in (1, 2):
-            raise ValueError("Treble and bass are adjustable in Custom sound mode")
+            raise invalid("music_custom_mode_required")
         return music_command("MTBV"[index], value)
 
     def aggregate(self, mode: str) -> bytes:

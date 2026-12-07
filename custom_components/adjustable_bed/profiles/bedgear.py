@@ -103,6 +103,11 @@ class BedgearProfile:
         return self.wrapped
 
     @property
+    def music_start_volume(self) -> int:
+        """The page's volume starts at 0 before its slider moves."""
+        return 0
+
+    @property
     def timer(self) -> bool:
         return self.char(10) != "B"
 
