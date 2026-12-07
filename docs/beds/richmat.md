@@ -19299,6 +19299,13 @@ not imply absolute intensity levels.
 | RGB example: red | `6E 0C FF FF 78 6E 0D 00 00 7B` |
 | Light off, side 0, no release | `6E 01 00 75 E4` |
 | Vibration mode, side 0, no release | `6E 01 00 D6 45` |
+| Play or pause, side 0, no release | `6E 01 00 D7 46` |
+| Previous track, side 0, no release | `6E 01 00 D2 41` |
+| Next track, side 0, no release | `6E 01 00 D3 42` |
+| Volume up, side 0, no release | `6E 01 00 D4 43` |
+| Volume down, side 0, no release | `6E 01 00 D5 44` |
+| Bluetooth audio on/off, side 0, no release | `6E 01 00 D8 47` |
+| Switch audio source, side 0, no release | `6E 01 00 C4 33` |
 | Single alarm: cancel | `6E 05 00 00 73` then `6E 06 00 00 74` |
 | List existing repeat alarms | `6E 20 08 05 01 00 00 9C` |
 | Save repeat alarm 1 example | `6E 20 0D 05 01 01 01 01 45 07 1E 00 0E` |
@@ -19309,9 +19316,13 @@ without product or reply gates. Clock-enabled products also synchronize timezone
 and local calendar independently of the clock reply. Clock synchronization uses
 shared sync_clock. Alarms require a current clock reply and the selected product’s
 alarm choices. Lighting settings and light off require a current light reply and
-the product’s lighting flag. Vibration mode requires the product’s vibration page
-and a music-capability reply; no audio action is exposed. Green, Orange and Blue
-offer split/standard control independently of GATT framing.
+the product’s lighting flag. Vibration mode and the music page’s speaker controls
+require the product’s music flag and a music-capability reply on the current
+connection. Once the bed has answered, they stay available between connections and
+a press waits up to one second for the new reply. Switching the audio source is
+ignored for 2 s after a switch; when Bluetooth audio is off it turns it on first,
+then sends the switch 0.9 s after the press. Green, Orange and Blue offer
+split/standard control independently of GATT framing.
 <!-- /generated -->
 
 #### Timing
@@ -23088,11 +23099,15 @@ Flat, motor-page light toggles and massage controls send once followed by STOP.
 Preset recall, confirmed saves and direct light settings send without an extra
 STOP. Home Assistant serializes writes, never retries a failed command, and
 rejects work from an obsolete connection or model. This avoids the app sender's
-overlapping asynchronous timer callbacks. No audio capability query is sent.
+overlapping asynchronous timer callbacks. The audio capability query follows the
+clock and light queries, as in the app.
 
 #### Notifications
 
-Clock and light availability and alarm acknowledgements gate optional controls.
+Clock, light and music availability and alarm acknowledgements gate optional
+controls. HC800's audio tab is Dream Sense's music page: its speaker controls
+and vibration mode follow the [Dream Sense](#dream-sense-bed) rules, including
+the Bluetooth audio reports.
 The diagnostic Bed report sensor retains raw motor identifiers, version, mode,
 massage and extended light/detection reports. Those identifiers are not mapped to
 physical axes, and no position slider or angle cover is exposed. Common replies

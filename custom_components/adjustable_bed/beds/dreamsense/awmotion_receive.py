@@ -11,6 +11,7 @@ from .receive import Receive
 SIGNALS: Final = {
     "6e09010078": "clock",
     "6e0e00037f": "light",
+    "6e16010186": "music",
     "6e1a000189": "aroma (no current control caller)",
     "6e07010177": "alarm_added",
     "6e07010278": "alarm_cancelled",
@@ -154,13 +155,16 @@ class AwMotionReceive(Receive):
         # Motor identifiers remain raw app fields, never cover positions.
         key = f"motor_{event['no']}" if name == "motor" else name
         self.values[key] = event
-        if name in ("clock", "light"):
+        if name in ("clock", "light", "music"):
             self.capabilities.add(name)
         elif name in ("alarm_added", "alarm_cancelled"):
             self.last_ack = name
 
     def _common(self, frame: bytes) -> None:
+        self._music_bluetooth(frame)
         self._accept(common(frame))
 
     def _record(self, frame: bytes) -> None:
+        if codec.is_valid(frame):
+            self._music_bluetooth(frame)
         self._accept(extra(frame))

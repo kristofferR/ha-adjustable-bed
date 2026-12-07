@@ -80,7 +80,9 @@ def test_profiles_use_only_current_product_menus_and_program_values():
         assert p.alarm == {
             by_detail[d]["action"]: by_detail[d]["opcode"] for d in menus["alarm_modes"]
         }
-        assert not any((p.repeat, p.side, p.split, p.vibration))
+        assert not any((p.repeat, p.side, p.split))
+        # The app's audio flag (off_34) opens the music page.
+        assert p.vibration is (row["fields"]["34"] == "true")
         reset = next(a for a in p.controls if a.action == "MotorReset")
         assert not reset.held and reset.release
 
@@ -114,7 +116,8 @@ async def runtime(hass, model="SN300", layout=1):
 async def test_startup_notify_and_wire_shape(hass, layout, model):
     c, ctrl = await runtime(hass, model, layout)
     assert written(c) == (
-        ["00", "01", "01"] if layout == 0 else ["6e02010071", "6e08010178", "6e0a000179"]
+        ["00", "01", "01", "01"] if layout == 0
+        else ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
     )
     assert not ctrl.supports_clock_sync and not ctrl.supports_single_address_pairing
     assert c.client.start_notify.call_args.args[0] is c.client.services[0].characteristics[1]
@@ -338,3 +341,20 @@ async def test_held_execution_is_scoped_to_this_products_axes(hass):
         ctrl.validate_hold_control("MotorReset", 100)
     with raises_key("dreamsense_action"):
         ctrl.validate_hold_control("HeadAndFootUp", 100)
+
+
+@pytest.mark.parametrize("model", ["HC800", "SN500"])
+async def test_hc800_audio_tab_is_the_music_page(hass, model):
+    from custom_components.adjustable_bed.profiles.dreamsense import MUSIC_PAGE
+
+    c, ctrl = await runtime(hass, model)
+    session = ctrl._session
+    ctrl._notification(session, session.notify, bytearray.fromhex("6e16010186"))
+    specs = {spec.key: spec for spec in ctrl.controller_button_specs}
+    if model == "SN500":
+        assert not set(MUSIC_PAGE) & specs.keys()
+        return
+    assert set(MUSIC_PAGE) <= specs.keys() and "dreamsense_vibration" in specs
+    c.client.write_gatt_char.reset_mock()
+    await specs["music_next"].press_fn(ctrl)
+    assert written(c) == [ctrl.profile.frame(0xD3, single=session.single).hex()]

@@ -42,7 +42,8 @@ PROFILES: Final = {
         clock=True,
         repeat=False,
         light=True,
-        vibration=False,
+        # The app's audio flag opens the music page, as in Dream Sense.
+        vibration=True,
         side=False,
         split=False,
     ),
