@@ -112,11 +112,32 @@ def extra(data: bytes) -> dict[str, object] | None:
     return None
 
 
+def _whole_frame(data: bytes) -> bool:
+    """Whether ``data`` starts with a complete, checksummed frame."""
+    if len(data) >= 3 and data[1] == 0x20:
+        return 7 <= data[2] <= len(data) and codec.is_valid(data[: data[2]])
+    return len(data) >= 5 and codec.is_valid(data[:5])
+
+
+def music_zen(frame: bytes) -> bool | None:
+    """The Zen mode switch from the music status report ``6E 90 Bx VV``.
+
+    The library reads the selector as an 8-character binary string and shows
+    the switch from its last character: bit 0.
+    """
+    if len(frame) == 5 and frame[:2] == b"\x6e\x90" and frame[2] >> 4 == 0x0B:
+        return bool(frame[2] & 1)
+    return None
+
+
 @dataclass(slots=True)
 class AwMotionReceive(Receive):
     _extended_types = (0x20,)
     values: dict[str, object] = field(default_factory=dict)
     last_event: str | None = None
+    # The music page's Zen mode switch, from the bed's music status report.
+    zen: bool | None = None
+    zen_reports: int = 0
 
     def feed(self, data: bytes) -> None:
         self.pending.extend(data)
@@ -140,6 +161,19 @@ class AwMotionReceive(Receive):
                 frame = bytes(self.pending[:size])
                 del self.pending[:size]
                 self._record(frame)
+            elif self.pending[1] == 0x90 and self.pending[2] >> 4 == 0x0B and len(self.pending) < 5:
+                # The rest of a music status report; expiry drops one that never comes.
+                return
+            elif self.pending[1] == 0x90 and self.pending[2] >> 4 == 0x0B and (
+                self.pending[4] == sum(self.pending[:4]) & 0xFF
+                # A checksum equal to the header may instead start a whole frame
+                # after a short report: that frame wins.
+                and not (self.pending[4] == 0x6E and _whole_frame(bytes(self.pending[4:])))
+            ):
+                # A whole music status report, also when its checksum equals the header.
+                frame = bytes(self.pending[:5])
+                del self.pending[:5]
+                self._common(frame)
             else:
                 end = self.pending.find(0x6E, 1)
                 end = len(self.pending) if end < 0 else end
@@ -162,6 +196,9 @@ class AwMotionReceive(Receive):
 
     def _common(self, frame: bytes) -> None:
         self._music_bluetooth(frame)
+        if (zen := music_zen(frame)) is not None:
+            self.zen = zen
+            self.zen_reports += 1
         self._accept(common(frame))
 
     def _record(self, frame: bytes) -> None:
