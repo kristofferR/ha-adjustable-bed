@@ -518,9 +518,19 @@ async def test_native_setup_entities_and_actions(hass, connected_flexirest):
     assert frames(ctrl)[-2:] == ["FFFFFFFF05000000039701", "FFFFFFFF0500000000D700"]
     await coordinator.async_execute_controller_command(lambda c: c.query_fault())
     assert frames(ctrl)[-1] == "FFFFFFFF03005A0002FED2"
-    # The no-alarm reply's audio byte opens the music panel (N6).
+    # The no-alarm reply's audio byte opens the music panel (N6), on the open link.
     ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
+    await hass.async_block_till_done()
     assert ctrl.supports_solace_audio
+    assert hass.states.get(entity("sensor", "solace_audio_volume")) is not None
+    for key, expected in (
+        ("solace_music_toggle", "FFFFFFFF0100130BFF1A05"),  # C061
+        ("solace_music_off", "FFFFFFFF0100130B001B04"),  # C062
+    ):
+        await hass.services.async_call(
+            "button", "press", {"entity_id": entity("button", key)}, blocking=True
+        )
+        assert frames(ctrl)[-1] == expected
     for data, expected in (
         ({"action": "select", "track": 1}, "FFFFFFFF0100130B011C04"),  # C065
         ({"action": "preview", "track": 5}, "FFFFFFFF0100130B85A004"),  # C066

@@ -302,6 +302,15 @@ class FlexirestController(SophieController):
         return self._audio is True
 
     @property
+    def has_dynamic_controller_entities(self) -> bool:
+        # A reported audio flag adds the music controls on the open link.
+        return True
+
+    @property
+    def has_dynamic_buttons(self) -> bool:
+        return True
+
+    @property
     def capability_snapshot_policy(self) -> CapabilitySnapshotPolicy:
         return CapabilitySnapshotPolicy(deferred_reload=True, after_operations=True)
 
