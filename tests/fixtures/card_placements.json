@@ -8863,6 +8863,9 @@
  "switch:sleepiq_responsive_air": {
   "card_section": "utility"
  },
+ "switch:sleeptracker_sound_massage": {
+  "card_section": "massage"
+ },
  "switch:sleepys_app_motion_sensor": {
   "card_section": "utility"
  },

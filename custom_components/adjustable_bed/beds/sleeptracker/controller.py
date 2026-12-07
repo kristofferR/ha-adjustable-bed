@@ -36,6 +36,7 @@ from ..entity_specs import (
     ControllerSelectSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
+    ControllerSwitchSpec,
     MotorCommandCallable,
     MotorControlSpec,
     PositionNumberSpec,
@@ -59,6 +60,10 @@ class SleeptrackerWaveSettings:
 
     frequency: int = 52
     minutes: int = 30
+
+
+SPEAKER_SYNC: Final = StateKey[bool | None]("sleeptracker_speaker_sync")
+"""SoundScape mode, as the processor's single snapshot reports it."""
 
 
 def _controller(controller: BedController) -> SleeptrackerController:
@@ -1241,6 +1246,31 @@ class SleeptrackerController(BedController):
                 entity_registry_enabled_default=False,
             )
             for key in keys
+        )
+
+    async def set_sound_massage(self, on: bool) -> None:
+        """Switch SoundScape mode, whose massage follows the audio the base plays."""
+        if not self._model.premium:
+            raise ValueError("Only ProSmart and ActiveBreeze bed models have sound massage")
+        await self._control(p.speaker_sync(on, self._unit, self._token))
+
+    @property
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self._model.premium:
+            return ()
+
+        async def set_on(controller: BedController, on: bool) -> None:
+            await _controller(controller).set_sound_massage(on)
+
+        return (
+            ControllerSwitchSpec(
+                "sleeptracker_sound_massage",
+                "sleeptracker_sound_massage",
+                set_on,
+                SPEAKER_SYNC,
+                icon="mdi:speaker-wireless",
+                card=CARD_MASSAGE,
+            ),
         )
 
     @property

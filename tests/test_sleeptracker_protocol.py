@@ -120,26 +120,32 @@ def test_relaxation_wave(hz, strength) -> None:
     assert "authToken" not in json.loads(wire)
 
 
-def test_local_sequence_independent_audio_disposition() -> None:
-    wire = p.local_animation(1, None)
-    assert b"speaker" not in wire and b"audio" not in wire
-    statements = json.loads(wire)["request"]["statement"]["statements"]
-    assert len(statements) == 6
+def test_local_sequence_matches_the_app_video_sequence() -> None:
+    # VideoPlayer.sendStartingVideoCommand: twelve statements, SoundScape switches included.
+    statements = json.loads(p.local_animation(1, None))["request"]["statement"]["statements"]
     assert all(item["type"] == "command" for item in statements)
-    for index in (0, 5):
-        assert statements[index]["command"] == {
-            "preset": {"position": {"side": 1}, "name": "all_flat"}
-        }
-    for index in (2, 3):
-        assert statements[index]["command"] == {
-            "massage": {"position": {"side": 1}, "action": "toggle"}
-        }
-    assert [item["startDelayMs"] for item in statements] == [0, 11000, 0, 0, 7000, 34000]
-    assert statements[1]["command"]["pulseCounts"]["pulseCountSettings"] == [
+    commands = [item["command"] for item in statements]
+    position = {"side": 1}
+    assert [list(command) for command in commands] == [
+        ["preset"], ["pulseCounts"], ["speakerSync"], ["speakerSync"], ["massage"],
+        ["speakerSync"], ["speakerSync"], ["speakerSync"], ["massage"], ["speakerSync"],
+        ["pulseCounts"], ["preset"],
+    ]
+    switches = [command["speakerSync"] for command in commands if "speakerSync" in command]
+    assert switches == [
+        {"position": position, "action": action}
+        for action in ("off", "on", "off", "off", "on", "off")
+    ]
+    assert [list(item) for item in switches] == [["position", "action"]] * 6
+    assert commands[4] == commands[8] == {"massage": {"position": position, "action": "toggle"}}
+    assert [item["startDelayMs"] for item in statements] == [
+        0, 11000, 15000, 0, 0, 13000, 20000, 0, 0, 38000, 7000, 34000,
+    ]
+    assert commands[1]["pulseCounts"]["pulseCountSettings"] == [
         {"location": "head", "pulseCount": 4000},
         {"location": "foot", "pulseCount": 5000},
     ]
-    assert statements[4]["command"]["pulseCounts"]["pulseCountSettings"] == [
+    assert commands[10]["pulseCounts"]["pulseCountSettings"] == [
         {"location": "head", "pulseCount": 6000}
     ]
 
@@ -274,6 +280,7 @@ def test_remote_and_climate_parser_rules_stay_distinct() -> None:
         "massage_head_strength": 4,
         "massage_foot_strength": 6,
         "light_on": True,
+        "speaker_sync": False,
         "massage_pattern_option": "three",
         "massage_head_level": "1",
         "massage_foot_level": "2",
@@ -505,3 +512,16 @@ def test_reply_shape_names_fields_without_values() -> None:
     assert p.reply_shape(value) == "snapshot side=1 keys=['fan', 'massagePattern', 'side']"
     assert p.reply_shape({"code": 0}) == "keys=['code']"
     assert p.reply_shape({"body": {"snapshots": []}}) == "no snapshots"
+
+
+@pytest.mark.parametrize(("on", "action"), [(True, "on"), (False, "off")])
+@pytest.mark.parametrize("side", [0, 1, 2])
+def test_speaker_sync_matches_the_issue693_vectors(on, action, side) -> None:
+    # Vectors speaker_sync_True_side_N / speaker_sync_False_side_N.
+    value = json.loads(p.speaker_sync(on, side, "<details.token>"))
+    assert value == {
+        "wsCommand": "motor-command",
+        "authToken": "<details.token>",
+        "request": {"speakerSync": {"action": action, "position": {"side": side}}},
+    }
+    assert list(value["request"]["speakerSync"]) == ["action", "position"]

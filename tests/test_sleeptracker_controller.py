@@ -1083,3 +1083,26 @@ async def test_reported_state_survives_disconnect_and_a_fresh_controller() -> No
     fresh._update_status({"details": {"body": {"snapshots": [{"massagePattern": 2}]}}})
     assert target.states["sleeptracker_left_mode"] == "heat"
     assert target.states["sleeptracker_massage_pattern_option"] == "two"
+
+
+@pytest.mark.parametrize(
+    "model", ["ergo_prosmart", "activebreeze_large", "activebreeze_small", "slim_prosmart"]
+)
+async def test_sound_massage_switch_sends_speaker_sync_and_shows_the_report(model) -> None:
+    target = Processor(model=model)
+    await target.bed.start_notify()
+    spec = next(s for s in target.bed.controller_switch_specs if s.key == "sleeptracker_sound_massage")
+    reply_with(target, {"details": {"body": {"snapshots": [{"speakerSync": True}]}}})
+    await spec.set_fn(target.bed, True)
+    request = target.requests[-1][1]
+    assert request["wsCommand"] == "motor-command"
+    unit = target.bed._unit
+    assert request["request"] == {"speakerSync": {"action": "on", "position": {"side": unit}}}
+    assert target.states["sleeptracker_speaker_sync"] is True
+    reply_with(target, {"details": {"body": {"snapshots": [{"speakerSync": False}]}}})
+    await spec.set_fn(target.bed, False)
+    assert target.requests[-1][1]["request"]["speakerSync"]["action"] == "off"
+    assert target.states["sleeptracker_speaker_sync"] is False
+    await target.bed.stop_notify()
+    for other in ("ergo", "ergo_smart", "slim", "slim_smart"):
+        assert not Processor(model=other).bed.controller_switch_specs
