@@ -637,11 +637,12 @@ report its volume. The number always shows the volume the bed reported last.
 ### Notifications
 
 Music replies (`BB .. 23 04`) update the Speaker's playback and volume and
-the track, repeat and auto stop entities. Only a 309 is asked for one, once
-after connecting; other names update whenever the bed sends one, and the app
-gives no evidence that a bed sends it after a music command. Until a reply
-arrives, the Speaker and the music entities show the last command sent, as the
-app's page does. Voice prompt volume follows `BB .. 23 02`, which the primary
+the track, repeat and auto stop entities. Only a 309 is asked for one after
+connecting. The Settings query on 309 and M1–M3 names (the `settings_query`
+action and each voice prompt volume step) also asks for it. The app gives no
+evidence that a bed sends one after a music command. Until a reply arrives, the
+Speaker and the music entities show the last command sent, as the app's page
+does. Voice prompt volume follows `BB .. 23 02`, which the primary
 route's connection clock setup and the `settings_query` action request. Bone
 conduction switches follow `BB .. A9`. Without a reply they show the last
 setting sent. Disconnecting clears them; the track count and whether the bed
