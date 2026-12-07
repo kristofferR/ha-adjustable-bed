@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from homeassistant.util import dt as dt_util
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
-from ...card import CARD_AUDIO, CARD_LIGHT_TOGGLE, CARD_LIGHTING
+from ...card import CARD_LIGHT_TOGGLE, CARD_LIGHTING
 from ...codec import richmat as codec
 from ...command_scheduler import (
     Delivery,
@@ -21,7 +21,7 @@ from ...command_scheduler import (
     note_frame_written,
     note_write_not_counted,
 )
-from ...controller_state import StateKey
+from ...controller_state import StateKey, StateUpdate
 from ...errors import invalid
 from ...profiles.motionflex import (
     LIGHT_DELAY_S,
@@ -46,7 +46,7 @@ from ..cancellation import cancellable, settled
 from ..catalog_buttons import Kind, as_save, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
-    ControllerSwitchSpec,
+    ControllerMediaPlayerSpec,
     MotorControlSpec,
     PositionNumberSpec,
 )
@@ -62,8 +62,14 @@ if TYPE_CHECKING:
 
 ALARM = StateKey[dict[str, object] | None]("motionflex_alarm")
 MUSIC_BLUETOOTH = StateKey[bool | None]("motionflex_music_bluetooth")
-MUSIC_USB = StateKey[bool | None]("motionflex_music_usb")
+# The music page's Zen/USB switch, as the speaker's source.
+MUSIC_SOURCE_SHOWN = StateKey[str | None]("motionflex_music_source")
+SOURCE_BLUETOOTH = "Bluetooth"
+SOURCE_USB = "USB"
 _MUSIC = "motionflex_music_"
+# Music page keys the speaker does not cover: play/pause only toggles and the bed
+# reports no playback, and the vibration mode belongs with massage.
+_MUSIC_BUTTONS = ("pause_play", "shake_mode")
 _RGB_LIGHT = "under_bed_lights"
 _LIGHT_CLOSE = "motionflex_light_off"
 _REFRESH_ALARMS = "motionflex_refresh_alarms"
@@ -137,8 +143,8 @@ class MotionFlexController(RichmatProfileController):
         self._alarm_complete = False
         self._alarm_ack_armed = False
         self._next_write = 0.0
-        # The music page's Bluetooth and USB states: reported, or set by their
-        # switches. A report after a frame's submission wins.
+        # The music page's Bluetooth and USB states: reported, or set by the
+        # speaker's power and source. A report after a frame's submission wins.
         self._music_bluetooth: bool | None = None
         self._music_usb: bool | None = None
         self._bluetooth_reports = self._usb_reports = 0
@@ -170,7 +176,7 @@ class MotionFlexController(RichmatProfileController):
         if self.product.repeat_alarm:
             keys.add(("button", _REFRESH_ALARMS))
         if self.product.music:
-            keys.update(("button", _MUSIC + name) for name in MUSIC_PAGE if name != "bluetooth")
+            keys.update(("button", _MUSIC + name) for name in _MUSIC_BUTTONS)
         return frozenset(keys)
 
     @property
@@ -228,7 +234,7 @@ class MotionFlexController(RichmatProfileController):
                 LIGHT_TIMER_OPTION(None), MASSAGE_TIMER_MINUTES(None), UNDER_BED_LIGHTS_RGB(None)
             )
             if self.product.music:
-                self.forward_controller_state_updates(MUSIC_BLUETOOTH(None), MUSIC_USB(None))
+                self.forward_controller_state_updates(MUSIC_BLUETOOTH(None), MUSIC_SOURCE_SHOWN(None))
 
     async def async_discover_capabilities(self) -> None:
         if self._link is not None:
@@ -548,7 +554,7 @@ class MotionFlexController(RichmatProfileController):
                 if "music_usb" in values:
                     self._usb_reports += 1
                     self._music_usb = values["music_usb"] is True
-                    self.forward_controller_state_updates(MUSIC_USB(self._music_usb))
+                    self.forward_controller_state_updates(_source(self._music_usb))
         color = values.get("rgb")
         # Legacy entries already use unsolicited RGB reports for their displayed color.
         if self.product.legacy and isinstance(color, list) and len(color) == 3:
@@ -652,9 +658,8 @@ class MotionFlexController(RichmatProfileController):
                 )
             )
         if self._supports_music:
-            for name, (label, _code) in MUSIC_PAGE.items():
-                if name == "bluetooth":
-                    continue  # The bed reports it, so the key is its switch.
+            for name in _MUSIC_BUTTONS:
+                label = MUSIC_PAGE[name][0]
                 spec = catalog_button(
                     _MUSIC + name,
                     label,
@@ -679,41 +684,28 @@ class MotionFlexController(RichmatProfileController):
         return tuple(specs)
 
     @property
-    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+    def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
         if not self.product.music:
             return ()
         return (
-            ControllerSwitchSpec(
-                "motionflex_music_bluetooth",
-                "motionflex_music_bluetooth",
-                lambda c, on: require_controller(c, MotionFlexController).set_music_bluetooth(on),
-                MUSIC_BLUETOOTH,
-                icon="mdi:bluetooth-audio",
-                # D8 toggles it, so a request needs the reported state.
-                available_fn=lambda c: (
-                    isinstance(c, MotionFlexController)
-                    and c._supports_music
-                    and c._music_bluetooth is not None
-                ),
-                cancel_running=False,
-                card=CARD_AUDIO,
-                # Off by default, like the page's other music controls.
-                entity_registry_enabled_default=False,
-            ),
-            ControllerSwitchSpec(
-                "motionflex_music_usb",
-                "motionflex_music_usb",
-                lambda c, on: require_controller(c, MotionFlexController).set_music_usb(on),
-                MUSIC_USB,
-                icon="mdi:usb",
-                # C4 toggles the source, so a request needs the reported source.
-                available_fn=lambda c: (
-                    isinstance(c, MotionFlexController)
-                    and c._supports_music
-                    and c._music_usb is not None
-                ),
-                cancel_running=False,
-                card=CARD_AUDIO,
+            ControllerMediaPlayerSpec(
+                "speaker",
+                # Bluetooth music is the page's power; D8 toggles it, so the
+                # controller sends it only to change the reported state.
+                power_key=MUSIC_BLUETOOTH,
+                set_power_fn=lambda c, on: require_controller(
+                    c, MotionFlexController
+                ).set_music_bluetooth(on),
+                next_fn=partial(_music, name="next_song"),
+                previous_fn=partial(_music, name="previous_song"),
+                volume_up_fn=partial(_music, name="volume_up"),
+                volume_down_fn=partial(_music, name="volume_down"),
+                source_key=MUSIC_SOURCE_SHOWN,
+                sources=(SOURCE_BLUETOOTH, SOURCE_USB),
+                select_source_fn=lambda c, source: require_controller(
+                    c, MotionFlexController
+                ).set_music_usb(source == SOURCE_USB),
+                available_fn=lambda c: isinstance(c, MotionFlexController) and c._supports_music,
                 # Off by default, like the page's other music controls.
                 entity_registry_enabled_default=False,
             ),
@@ -733,7 +725,7 @@ class MotionFlexController(RichmatProfileController):
         await self._write(link, self._frame(link, MUSIC_PAGE[name][1]))
 
     async def set_music_bluetooth(self, on: bool) -> None:
-        """The music page's Bluetooth switch: D8 toggles, so it is sent only to change it."""
+        """Bluetooth music on or off: D8 toggles, so it is sent only to change it."""
         if not self._supports_music:
             raise invalid("motionflex_music_not_reported")
         if self._music_bluetooth is None:
@@ -810,7 +802,7 @@ class MotionFlexController(RichmatProfileController):
                 and self._usb_reports == captured
             ):
                 self._music_usb = on
-                self.forward_controller_state_updates(MUSIC_USB(on))
+                self.forward_controller_state_updates(_source(on))
 
         try:
             if frames == 2 and not await self._toggle_bluetooth(
@@ -1254,6 +1246,11 @@ class MotionFlexController(RichmatProfileController):
             self._alarm_ack = None
             self._publish()
             raise
+
+
+def _source(usb: bool) -> StateUpdate:
+    """The speaker source the page's USB state shows."""
+    return MUSIC_SOURCE_SHOWN(SOURCE_USB if usb else SOURCE_BLUETOOTH)
 
 
 async def _music(controller: BedController, *, name: str) -> None:
