@@ -22,6 +22,7 @@ from ...card import (
     CARD_UTILITY,
 )
 from ...codec import keeson, okin_nframe, okin_soundwave
+from ...command_scheduler import Delivery, delivered
 from ...const import (
     CONF_BLE_DEVICE_NAME,
     CONF_PRODUCT_TYPE,
@@ -729,18 +730,30 @@ class SymphonyController(KeesonController):
             if generation != self._generation or current is None:
                 raise ValueError("The prompt sound request belongs to an earlier session")
         await self.write_command(app.prompt_volume(volume))
-        muted = None
-        if not volume:
-            await self.write_command(app.speaker_setting(app.PROMPT_MUTE))
-            muted = True
-        elif current is not None and current.prompt_muted:
-            # The app's step up unmutes a muted prompt sound.
-            await self.write_command(app.speaker_setting(app.PROMPT_UNMUTE))
-            muted = False
+        # 0 mutes; the app's step up unmutes a muted prompt sound.
+        mute = (
+            app.PROMPT_MUTE
+            if not volume
+            else app.PROMPT_UNMUTE
+            if current is not None and current.prompt_muted
+            else None
+        )
+        if mute is not None:
+
+            def record(delivery: Delivery) -> None:
+                # Until the reply arrives, a later setting acts on the mute this one sent.
+                if generation != self._generation or self._sonic_state is None:
+                    return
+                if delivery is Delivery.SENT:
+                    self._sonic_state = replace(
+                        self._sonic_state, prompt_muted=mute == app.PROMPT_MUTE
+                    )
+                elif delivery is Delivery.PARTIAL:
+                    self._sonic_state = None
+
+            with delivered(record):
+                await self.write_command(app.speaker_setting(mute))
         if generation == self._generation:
-            if muted is not None and self._sonic_state is not None:
-                # A later setting must not act on the mute state before this one.
-                self._sonic_state = replace(self._sonic_state, prompt_muted=muted)
             await self.write_command(okin_soundwave.query(6))
 
     @property

@@ -385,3 +385,28 @@ async def test_prompt_volume_after_mute_unmutes_before_the_reply_arrives():
         "aa00000609020003",
         "2a0000068100",
     ]
+
+
+async def test_skipped_unmute_keeps_the_prompt_muted():
+    from custom_components.adjustable_bed import command_scheduler as scheduler
+    from tests.test_shown_state import _running_command
+
+    ctrl = bed("0", 9)
+    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 5, 0, True)
+    command = _running_command(asyncio.Event())
+    token = scheduler._CURRENT_COMMAND_CONTEXT.set(command)
+
+    async def write(frame, *args, **kwargs):
+        if frame == app.speaker_setting(app.PROMPT_UNMUTE):
+            scheduler.note_frame_skipped()  # STOP held it back
+        else:
+            scheduler.note_frame_written(command.cancel_event)
+
+    ctrl.write_command = write
+    number = next(s for s in ctrl.controller_number_specs if s.key == "symphony_prompt_volume")
+    try:
+        await number.set_fn(ctrl, 6)
+    finally:
+        scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
+    # The next setting still unmutes.
+    assert ctrl._sonic_state.prompt_muted
