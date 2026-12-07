@@ -182,6 +182,36 @@ async def invoke(
     await target.async_perform_casper_base_action(action, save=save, music_page=music_page)
 
 
+async def _set_music_bluetooth(controller: BedController, on: bool) -> None:
+    await require_controller(controller, CasperBaseController).set_music_bluetooth(on)
+
+
+def _music_bluetooth_known(controller: BedController) -> bool:
+    # D8 toggles, so a request needs the reported state.
+    return (
+        isinstance(controller, CasperBaseController)
+        and controller._music_page_offered
+        and controller._music_bluetooth is not None
+    )
+
+
+# One spec for every receiver, so a two-address pair's parent offers it for both sides.
+_MUSIC_BLUETOOTH_SWITCH: Final = ControllerSwitchSpec(
+    "casper_music_bluetooth",
+    "casper_music_bluetooth",
+    _set_music_bluetooth,
+    CASPER_BASE_MUSIC_BLUETOOTH,
+    icon="mdi:bluetooth-audio",
+    available_fn=_music_bluetooth_known,
+    cancel_running=False,
+    # The pair's parent switches both sides, as its button did.
+    combine_sides=True,
+    card=CARD_AUDIO,
+    # Off by default, like the page's other music controls.
+    entity_registry_enabled_default=False,
+)
+
+
 class CasperBaseController(ProfileExecution[ProductProfile], BedController, CasperBaseActions):
     """Use selected product actions with live coherent service/characteristic pairing."""
 
@@ -901,25 +931,7 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         if not self.product[8]:
             return ()
-        return (
-            ControllerSwitchSpec(
-                "casper_music_bluetooth",
-                "casper_music_bluetooth",
-                lambda c, on: require_controller(c, CasperBaseController).set_music_bluetooth(on),
-                CASPER_BASE_MUSIC_BLUETOOTH,
-                icon="mdi:bluetooth-audio",
-                # D8 toggles, so a request needs the reported state.
-                available_fn=lambda c: (
-                    isinstance(c, CasperBaseController)
-                    and c._music_page_offered
-                    and c._music_bluetooth is not None
-                ),
-                cancel_running=False,
-                card=CARD_AUDIO,
-                # Off by default, like the page's other music controls.
-                entity_registry_enabled_default=False,
-            ),
-        )
+        return (_MUSIC_BLUETOOTH_SWITCH,)
 
     async def set_music_bluetooth(self, on: bool) -> None:
         """The music page's Bluetooth switch, through the page's own action."""

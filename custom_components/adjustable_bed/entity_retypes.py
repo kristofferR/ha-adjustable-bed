@@ -61,6 +61,8 @@ class Retype:
     identity_only: bool = False
     # The new entity starts disabled too: an old row still disabled by default stays so.
     disabled_by_default: bool = False
+    # A pair's parent "<key>_both" row of the old entity moves to the new one's too.
+    pair_parent: bool = False
 
 
 def _same_key(old_domain: str, new_domain: str, keys: Iterable[str]) -> tuple[Retype, ...]:
@@ -181,6 +183,7 @@ RETYPES: Final[tuple[Retype, ...]] = (
         "switch",
         "controller_switch_casper_music_bluetooth",
         disabled_by_default=True,
+        pair_parent=True,
     ),
     # Light readings of beds that report their light: the light shows that state.
     *(
@@ -334,6 +337,16 @@ def async_carry_over_retyped_entities(
         sides_enabled.append(newly_enabled)
         for domain, key in (*NOW_ENABLED, *newly_enabled):
             enable(runtime.entity_unique_id(key), domain)
+    if isinstance(coordinator, PairedBedCoordinator):
+        for retype in RETYPES:
+            if retype.pair_parent:
+                _carry_over(
+                    registry,
+                    entry,
+                    retype,
+                    coordinator.entity_unique_id(f"{retype.old_key}_both"),
+                    coordinator.entity_unique_id(f"{retype.new_key}_both"),
+                )
     if isinstance(coordinator, PairedBedCoordinator) and sides_enabled:
         # A pair's parent offers a button both sides have as one "<key>_both" button.
         for domain, key in frozenset.intersection(*sides_enabled):

@@ -204,6 +204,29 @@ async def test_a_switch_disabled_by_default_keeps_its_buttons_disabled_default(
     assert new.disabled_by is disabled_by
 
 
+async def test_a_pairs_combined_bluetooth_button_becomes_its_combined_switch(
+    hass: HomeAssistant,
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = _row(
+        registry, entry, "button", "casper_music_page_musicbluetoothswitch_both",
+        "bed_bluetooth_music",
+    )
+    registry.async_update_entity(old.entity_id, name="Bedroom speaker")
+    pair = MagicMock(spec=PairedBedCoordinator)
+    pair.entity_unique_id.side_effect = lambda key: f"{ADDRESS}_{key}"
+    sides = (_runtime("casper_base", "_left"), _runtime("casper_base", "_right"))
+    with patch(
+        "custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=sides
+    ):
+        async_carry_over_retyped_entities(hass, entry, pair)
+    new = registry.async_get("switch.bed_bluetooth_music")
+    assert new is not None and new.name == "Bedroom speaker"
+    assert new.unique_id == f"{ADDRESS}_controller_switch_casper_music_bluetooth_both"
+    assert registry.async_get(old.entity_id) is None
+
+
 async def test_text_sleep_sensor_becomes_a_binary_sensor(hass: HomeAssistant) -> None:
     registry = er.async_get(hass)
     entry = _entry(hass)

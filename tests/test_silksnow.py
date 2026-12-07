@@ -886,6 +886,14 @@ async def test_bluetooth_music_is_one_switch_the_bed_reports(controller, model, 
     assert switch.is_on is False
 
 
+def test_a_pairs_parent_switches_bluetooth_music_on_both_sides():
+    # The paired parent combines a switch both receivers offer as the same spec.
+    left, _ = bed("nisconup355b")
+    right, _ = bed("nisconup355b")
+    (spec,) = left.controller_switch_specs
+    assert spec.combine_sides and spec in right.controller_switch_specs
+
+
 def test_products_without_the_music_page_keep_the_listed_bluetooth_key():
     ctrl, _ = bed("nisconxc303")
     assert not ctrl.controller_switch_specs
