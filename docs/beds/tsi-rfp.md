@@ -188,7 +188,9 @@ identifier or established maximum latency. Each physical connection therefore
 gets one qualifying query. Fresh replies also update raw protocol diagnostics
 for the current connection, including its light bit, flags and counter
 magnitudes. The frequency candidates appear only when the music massage flag
-is clear.
+is clear. On layouts with massage, **Music massage** shows that flag, as the
+app shows its music icon in place of the massage mode; it is unknown while
+disconnected.
 
 If a status request ends before receiving a report, disconnect the bed before
 retrying a status refresh, routine start or massage frequency change. A late
