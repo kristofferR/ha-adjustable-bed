@@ -223,8 +223,8 @@ FurniMove handset. For a bed using another app, choose that app through
 
 ## Repairing existing configurations
 
-After upgrading, every legacy **RF ECO BT single actuator** entry without an
-explicit staircase confirmation receives a fixable warning under **Settings →
+Every **RF ECO BT single actuator** entry without an explicit staircase
+confirmation receives a fixable warning under **Settings →
 System → Repairs**, even if connection fails. A saved count of one motor does
 not identify the product. The repair offers these choices:
 

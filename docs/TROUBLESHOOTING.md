@@ -115,8 +115,9 @@ The integration automatically registers this **JavaScript module** resource:
 ```
 
 This permanent URL is a small, uncached loader for the current versioned bundle.
-It stays the same across integration updates, and older card resources are
-replaced by it automatically.
+It stays the same across integration updates. Older versioned card URLs also
+load the current bundle, and in storage mode older card resources are replaced
+by this URL automatically.
 If you manage resources in YAML, you can explicitly add it under your existing
 `lovelace:` configuration:
 
@@ -268,8 +269,8 @@ Configure the PIN in the integration's options.
 4. **Inspect connection diagnostics:** Repeated failures on the strongest proxy can delay access to a working alternative. Multiple paths receive a bounded extra retry budget; this cannot repair an unusable proxy or an unreachable bed. A Linak bed refuses a proxy it has not paired with: the first command after Home Assistant or the proxy restarts can then spend a few attempts on it (two in the tested setup) before another proxy is used. See [Bed is discovered but won't connect](#bed-is-discovered-but-wont-connect).
 
 Timed Move uses the requested elapsed movement limit. Connection preparation and
-STOP cleanup can add to the service's total duration, but slow writes do not
-lengthen the movement. A controller may finish earlier. Failed writes
+STOP cleanup can add to the service's total duration, and Bluetooth delays can
+change when the bed stops. A controller may finish earlier. Failed writes
 and failed cleanup are still reported.
 
 ### Long held moves stop and restart over a WiFi proxy
@@ -302,7 +303,7 @@ up. **Movement per tap** cannot bridge that gap.
 **Solutions:**
 1. **Check settings:** **Read bed position** is on by default for beds that report a position, and shown only for them.
 2. **Turn on Read bed position:** If you want position data, turn it on in **Configure**
-3. **Check the controller:** Only beds that report their position have feedback, in degrees or percent. The Features table in the bed's [guide](README.md#bed-guides) says whether yours does.
+3. **Check the controller:** Only beds that report their position have feedback. The bed's [guide](README.md#bed-guides) says whether your app or model does.
 
 ### Position values seem incorrect
 
@@ -407,10 +408,13 @@ tap moves in several short bursts, decrease it. See
 
 ### RF ECO BT bed shows only a Stair control or fails pairing
 
-RF ECO BT and P1103 receivers are used in both beds and staircases. An older
-entry on such a receiver gets a repair under **Settings > System > Repairs**:
-**Confirm the control layout**. Choose FurniMove with its exact handset ID, the
-single-actuator staircase, or keep the current setup if the bed already works.
+RF ECO BT and P1103 receivers are used in both beds and staircases. An RF ECO
+BT entry without a confirmed staircase, or a FurniMove entry without a valid
+handset, gets a repair under **Settings > System > Repairs**: **Confirm the
+control layout**. Choose FurniMove with its exact handset ID or the
+single-actuator staircase. An RF ECO BT entry can also keep the current setup if
+the bed already works; see
+[repairing existing configurations](beds/furnimove.md#repairing-existing-configurations).
 The repair works while the bed is offline and keeps the same entry, device and
 matching entity IDs. For a full OKIMAT bed, choose its printed handset code in
 **Reconfigure** from the entry's three-dots menu, under **No app: Okimat or OKIN
