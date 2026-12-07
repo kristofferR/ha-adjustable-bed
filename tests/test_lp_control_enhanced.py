@@ -256,19 +256,20 @@ async def test_an_enhanced_model_without_light_or_massage_has_neither(
 async def test_a_new_link_keeps_the_light_power(
     hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
 ):
-    """The power key only toggles, so a rebuilt controller must not toggle a lit light."""
+    """A light without colour only toggles: a rebuilt controller must not toggle it off."""
     entry = _entry(hass)
     await _setup(hass, entry)
     coordinator = hass.data[const.DOMAIN][entry.entry_id]
-    await coordinator.async_execute_controller_command(lambda c: c.lights_on())
+    # The light the coordinator last published as on, as a delivered command leaves it.
+    coordinator.controller_state[UNDER_BED_LIGHTS_ON] = True
     rebuilt = LpControlRichmatController(
         coordinator, motors="head_feet", massage=True, light=True, enhanced=True,
-        capabilities=CAPABILITIES,
+        capabilities=lp_control.UNDER_BED_LIGHT,
     )
+    assert not rebuilt.supports_light_color_control
     with patch.object(rebuilt, "write_command", new=AsyncMock()) as write:
         await rebuilt.lights_on()
-        await rebuilt.set_light_color((1, 2, 3))
-    assert [call.args[0] for call in write.await_args_list] == [lp_control.light_color(1, 2, 3)]
+    assert not write.await_args_list
 
 
 async def test_a_head_only_model_shows_only_head_massage(
@@ -341,10 +342,10 @@ async def test_a_black_colour_shows_the_light_off_and_stop_ends_the_massage_swit
     assert hass.states.get(switch_id).state == "off"
 
 
-async def test_turning_off_after_a_restart_shows_the_light_off(
+async def test_turning_off_after_a_restart_writes_black(
     hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
 ):
-    """With the power unknown, turn-off sends the toggle once and shows off."""
+    """With the power unknown, turn-off writes black, which is off whatever the light was."""
     entry = _entry(hass)
     await _setup(hass, entry)
     light_id = er.async_get(hass).async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
@@ -353,6 +354,6 @@ async def test_turning_off_after_a_restart_shows_the_light_off(
     enhanced_ble.write_gatt_char.reset_mock()
     await hass.services.async_call("light", "turn_off", {"entity_id": light_id}, blocking=True)
     await hass.async_block_till_done()
-    assert _writes(enhanced_ble) == [command(lp_control.LIGHT_TOGGLE)]
+    assert _writes(enhanced_ble) == [lp_control.light_color(0, 0, 0)]
     assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
     assert hass.states.get(light_id).state == "off"

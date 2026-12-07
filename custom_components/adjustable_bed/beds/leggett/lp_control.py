@@ -240,12 +240,26 @@ class LpControlRichmatController(RichmatProfileController):
             await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
 
     async def lights_on(self) -> None:
-        """The power key only toggles, so on and off follow the last delivered command."""
+        """The power key only toggles, so on and off follow the last delivered command.
+
+        A colour light lights by its colour instead: the last real one, or white.
+        """
+        if self.supports_light_color_control:
+            shown = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_RGB)
+            await self.set_light_color(shown if shown and any(shown) else (255, 255, 255))
+            return
         if self._light_power() is not True:
             with self.sent_state(UNDER_BED_LIGHTS_ON(True)):
                 await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
 
     async def lights_off(self) -> None:
+        """A colour light goes off with black, as the app's brightness at zero sends.
+
+        That needs no knowledge of the current power, unlike the toggle key.
+        """
+        if self.supports_light_color_control:
+            await self.set_light_color((0, 0, 0))
+            return
         if self._light_power() is not False:
             with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
                 await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
