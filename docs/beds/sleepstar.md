@@ -211,6 +211,8 @@ shared action, so they are not offered.
 The alarm query is wrapped `5A C0 00 A5`, sent with the session's other state
 queries. If this connection has no alarm report yet, a change sends the query
 twice first, as the alarm page does, and waits up to 2 seconds for the report.
+Turning an alarm on needs that report, so the other alarm's time can be
+checked; without one the action stops before writing anything.
 Its `0x0C` report carries both alarms, each as the nine fields above starting at
 bytes 3 and 14, with the on flag ten bytes later. **Sleep alarm** and **Wake-up
 alarm** show whether each is on, with its time and position as attributes, and

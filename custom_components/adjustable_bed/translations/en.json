@@ -18920,6 +18920,9 @@
     "enso_name_invalid": {
       "message": "Enter a Bluetooth name with 1 to 14 characters."
     },
+    "sleepstar_alarm_unreported": {
+      "message": "The bed hasn't reported its alarms on this connection, so the alarm can't be checked. Try again."
+    },
     "sleepstar_alarm_same_time": {
       "message": "The sleep and wake-up alarms can't both be on at the same time. Choose a different time."
     },

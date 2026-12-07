@@ -1044,6 +1044,10 @@ class SleepStarController(BedController):
     async def check_alarm(self, alarm: AlarmRequest) -> None:
         """Read the bed's alarms on the live link, then check the request against them."""
         await self._await_alarm_report()
+        # The app checks the other alarm before turning one on; without this
+        # connection's report there is nothing to check against.
+        if alarm.enabled and not self._alarm_report.is_set():
+            raise invalid("sleepstar_alarm_unreported")
         self.validate_alarm(alarm)
 
     async def configure_alarm(self, alarm: AlarmRequest) -> None:
@@ -1071,14 +1075,23 @@ class SleepStarController(BedController):
             if delivery is Delivery.SENT:
                 self._alarms[alarm.slot] = (fields, alarm.enabled)
             elif delivery is Delivery.PARTIAL:
+                # The next change asks the bed again.
                 self._alarms.pop(alarm.slot, None)
+                self._alarm_report.clear()
+                self._alarm_query_sent = False
+
+        def recheck() -> None:
+            # A report during the clock calibration can show a conflict.
+            if admission is not None:
+                admission()
+            self.validate_alarm(alarm)
 
         with self.sent_state(*self._alarm_state(alarm.slot, fields, alarm.enabled)), delivered(settle):
             await self._write_frame(
                 wrap_control_box(frame),
                 repeat_count=2,
                 cancel_event=self._coordinator.cancel_command,
-                before_write=admission,
+                before_write=recheck,
             )
 
     @property
