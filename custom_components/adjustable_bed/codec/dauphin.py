@@ -40,11 +40,12 @@ def clock(route: Route, now: datetime) -> bytes:
 
 
 def alarm(route: Route, *, enabled: bool, hour: int, minute: int, days: int, mode: int, soft: int) -> bytes:
+    # The app's SleepAlarmCommand.setup writes days and mode before the time.
     if route == "p1":
         return okin_nframe.parameter_record(
-            0x05, (hour, minute, days, mode, 0, 1, 1, soft) if enabled else bytes(8), size=7,
+            0x05, (days, mode, hour, minute, 0, 1, 1, soft) if enabled else bytes(8), size=7,
         )
-    fields = (hour, minute, 1, days, mode, 0, soft) if enabled else bytes(7)
+    fields = (days, mode, 1, hour, minute, 0, soft) if enabled else bytes(7)
     return bytes((0xAA, 0, 0, 3, 2, 8, 1, *fields))
 
 
