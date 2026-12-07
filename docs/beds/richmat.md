@@ -2110,11 +2110,18 @@ controls follow it after the first connection:
 | `00100` light | The light's on and off, which toggle. A colour light instead turns on with its last colour and off with black, as the app's brightness at zero sends, so it never needs to know the current power |
 | any massage bit (the massage page's Audio tab) | **Speaker pairing** switch (`09 03`); **Play audio**, **Pause audio** (`09 01`), **Audio volume up**, **Audio volume down** (`09 02 01`), **Next audio track**, **Previous audio track** (`09 05`); **Audio playing** (disabled by default) |
 | `00040` or `00020` sleep metrics | **Occupancy detection** (`06 02`) |
-| `00001` Frame7 | **Sleep 1**, **Sleep 2** and **Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`) |
 | any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), seven alarms through `set_alarm` and **Alarm 1** to **Alarm 7** (disabled by default), and the clock through `sync_clock` |
 
 On an enhanced receiver the model, not the setup answers, decides whether the
 massage and light controls exist, as it decides the app's tabs.
+
+A base that reports Frame7 (`0B 03 00 01`) gets **Sleep 1**, **Sleep 2** and
+**Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`), which replace
+Zero-G, Anti-Snore and the memories on the app's saved-positions page; here
+those stay too. As in the app, the last report stands until the next, across
+restarts, and the model's Frame7 bit (`00001`) decides nothing. A changed
+report adds or removes the buttons once the link is released, as a changed
+model does.
 
 An alarm (`05 01 slot 00 hour minute key repeats`) wakes to Zero-G, Flat,
 Anti-Snore, TV, Memory 1 to 4, massage or the light; its repeat byte turns it on
@@ -2122,7 +2129,7 @@ at bit 0 and names Monday at bit 7 down to Sunday at bit 1. `set_alarm` names
 the slot, 1 to 7. Setting one first sets the box's clock (`08 03`), as the app
 does; turning one off deletes the slot (`05 02 slot`), as the app's delete does.
 On a Frame7 base, Sleep 1, 2 and 3 wake with the Zero-G, Memory 1 and Anti-Snore
-keys.
+keys, and the app offers only those three.
 
 #### Timing
 
@@ -2130,6 +2137,11 @@ A held motor repeats every 200 ms; releasing ends the refresh without a release
 frame. Presets and memories are one write, or on an enhanced receiver repeat
 every 200 ms for 3 s, as the app's home widget streams them. Saving a memory repeats its save key
 (`2B` or `2C`) 30 times at 200 ms, about six seconds.
+
+**Press and hold** changes no frame. On an enhanced receiver the app streams
+Flat and a saved position every 200 ms while it is held, in either mode, and
+stops on release; with press and hold on, its touch screen only waits for a
+500 ms long press before it starts.
 
 #### Notifications
 
@@ -2161,9 +2173,10 @@ byte after `00`:
 | `05 02 slot` | That slot's alarm is gone |
 
 Like the app, the integration checks no record checksum. The app shows no
-anti-snore (`06 01`) or Frame7 (`0B 03`) state, so neither has an entity, and
-it has no decoder for the massage switch (`02 06`), so **Massage** shows the
-last command sent.
+anti-snore (`06 01`) or Frame7 (`0B 03 00 v`, `00` or `01` only) state, so
+neither has an entity; Frame7 decides the Sleep buttons instead. It has
+no decoder for the massage switch (`02 06`), so **Massage** shows the last
+command sent.
 
 #### Evidence
 

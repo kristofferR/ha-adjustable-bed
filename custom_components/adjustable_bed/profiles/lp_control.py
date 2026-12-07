@@ -130,10 +130,12 @@ UNDER_BED_LIGHT: Final = 0x0100
 RGB_LIGHT: Final = 0x0080
 SLEEP_METRIC_A: Final = 0x0040
 SLEEP_METRIC_B: Final = 0x0020
-FRAME7: Final = 0x0001
+# The model's Frame7 bit (00001) decides nothing in the app; the box's reported
+# Frame7 state (0B 03) does.
+
 # An app setup tile is held: the home widget streams it for 3 s at 200 ms.
 ENHANCED_RECALL_REPEATS: Final = 15
-# The three sleep positions a Frame7 base offers instead of the saved ones.
+# The three sleep positions a base reporting Frame7 offers instead of the saved ones.
 SLEEP_POSITIONS: Final = ((0x45, 0x00), (0x2E, 0x00), (0x46, 0x00))
 ALARM_SLOTS: Final = 7
 # Alarm wake actions and the key the box runs.

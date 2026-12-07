@@ -72,8 +72,8 @@ _PRESS_AND_HOLD: Final = StateKey[bool | None]("lp_control_press_and_hold")
 _SPECIAL_MEMORY: Final = StateKey[bool | None]("lp_control_special_memory")
 _SPEAKER_PAIRING: Final = StateKey[bool | None]("lp_control_speaker_pairing")
 _AUDIO_PLAYING: Final = StateKey[bool | None]("lp_control_audio_playing")
-# The settings each reported switch shows; the app shows no anti-snore or
-# Frame7 state, so neither has one.
+# The settings each reported switch shows. The app shows no anti-snore or
+# Frame7 state; the reported Frame7 decides its saved positions instead.
 _SETTINGS: Final[dict[lp_control.Setting, StateKey[bool | None]]] = {
     "audio_playing": _AUDIO_PLAYING,
     "speaker_pairing": _SPEAKER_PAIRING,
@@ -142,6 +142,7 @@ class LpControlRichmatController(RichmatProfileController):
         light: bool,
         enhanced: bool = False,
         capabilities: int = 0,
+        frame7: bool = False,
     ) -> None:
         super().__init__(
             coordinator,
@@ -151,7 +152,11 @@ class LpControlRichmatController(RichmatProfileController):
         self._motors = lp_control.motors(motors)
         self._enhanced = enhanced
         self._caps = capabilities if enhanced else 0
+        # The last Frame7 state the box reported, kept as the app keeps it.
+        self._frame7 = enhanced and frame7
         self._rx_client: BleakClient | None = None
+        # The link whose reports may store a changed Frame7.
+        self._session: ControllerSession | None = None
 
     def _has(self, capability: int) -> bool:
         return bool(self._caps & capability)
@@ -214,7 +219,7 @@ class LpControlRichmatController(RichmatProfileController):
 
     async def recall_sleep_position(self, number: int) -> None:
         """A Frame7 base's Sleep 1 to 3, streamed like the other positions."""
-        if not self._has(lp_control.FRAME7) or not 1 <= number <= 3:
+        if not self._frame7 or not 1 <= number <= 3:
             raise self.not_supported(f"Sleep {number}")
         side, code = lp_control.SLEEP_POSITIONS[number - 1]
         recall = self.profile.recall
@@ -240,6 +245,8 @@ class LpControlRichmatController(RichmatProfileController):
                     model = bytes(await client.read_gatt_char(lp_control.MODEL_NUMBER))
                 self._caps = lp_control.capabilities(model.decode("utf-8", "replace").strip("\x00 "))
         session.persist_capability_snapshot()
+        if self._enhanced:
+            self._session = session
         if self._rx_client is not None:
             self._queue_state_reads(session.is_current)
 
@@ -294,6 +301,7 @@ class LpControlRichmatController(RichmatProfileController):
     def on_disconnect(self) -> None:
         super().on_disconnect()
         self._rx_client = None
+        self._session = None
 
     def _queue_state_reads(self, is_current: Callable[[], bool]) -> None:
         """Send the app's state reads, 200 ms apart, on this link while it lasts.
@@ -362,6 +370,8 @@ class LpControlRichmatController(RichmatProfileController):
                     updates.append(_SONIC_LEVEL(level))
                 case lp_control.SonicFrequency(frequency):
                     updates.append(_SONIC_FREQUENCY(frequency))
+                case lp_control.SettingState("frame7", on):
+                    self._report_frame7(on)
                 case lp_control.SettingState(setting, on):
                     if key := _SETTINGS.get(setting):
                         updates.append(key(on))
@@ -375,6 +385,20 @@ class LpControlRichmatController(RichmatProfileController):
             updates += self._light_report(light)
         if updates:
             self.forward_controller_state_updates(*updates)
+
+    def _report_frame7(self, on: bool) -> None:
+        """Keep a reported Frame7 state, which decides the saved positions.
+
+        The app shows Sleep 1 to 3 while the box reports Frame7 and keeps the
+        last report for later; the model's Frame7 bit decides nothing. A change
+        is stored like a model learned on the link, so the buttons follow.
+        """
+        if on == self._frame7:
+            return
+        self._frame7 = on
+        session = self._session
+        if session is not None and session.is_current() and self._coordinator.controller is self:
+            session.persist_capability_snapshot()
 
     def _light_report(self, rgb: tuple[int, int, int]) -> tuple[StateUpdate, ...]:
         """A reported colour: any but black is on.
@@ -402,11 +426,15 @@ class LpControlRichmatController(RichmatProfileController):
         return CapabilitySnapshotPolicy(deferred_reload=True, reconcile_on_persistent_link=True)
 
     def capability_snapshot(self) -> dict[str, object]:
-        return {"enhanced": self._enhanced, "capabilities": self._caps}
+        return {"enhanced": self._enhanced, "capabilities": self._caps, "frame7": self._frame7}
 
     @property
     def protocol_diagnostics(self) -> dict[str, Any]:
-        return {"enhanced": self._enhanced, "capabilities": f"{self._caps:05X}"}
+        return {
+            "enhanced": self._enhanced,
+            "capabilities": f"{self._caps:05X}",
+            "frame7": self._frame7,
+        }
 
     # --- Lights -------------------------------------------------------------
 
@@ -714,7 +742,7 @@ class LpControlRichmatController(RichmatProfileController):
                 )
                 if spec is not None:
                     specs.append(spec)
-        if self._has(lp_control.FRAME7):
+        if self._frame7:
             for number in (1, 2, 3):
                 spec = catalog_button(
                     f"lp_control_sleep_{number}",
