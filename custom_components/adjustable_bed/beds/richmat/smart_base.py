@@ -168,7 +168,8 @@ def select_link(client: BleakClient, app: p.A8rmApp, *, address: str = "") -> _L
         if not write_roles.intersection(tx[0].properties) or not notify_roles.intersection(rx[0].properties):
             raise failed(app.gatt_error)
         return _Link(client, tx[0], rx[0], route.single)
-    if app in (p.SMART_BASE, p.EASY_REST) and len(services) >= 3:
+    # All three apps end their service chain on the third service's property roles.
+    if len(services) >= 3:
         chars = services[2].characteristics
         tx = next((char for char in reversed(chars) if _WRITE_ROLES.intersection(char.properties)), None)
         rx = next((char for char in reversed(chars) if (_NOTIFY_ROLES | {"read"}).intersection(char.properties)), None)
@@ -431,7 +432,7 @@ class SmartBaseController(AtlasLiftController):
         binding = self._layout.bindings.get(action) if self._layout else None
         if binding is None:
             return False
-        if self._app is p.SMART_BASE and self._link is not None:
+        if self._link is not None:
             return (binding.raw if self._link.single else binding.framed) is not None
         return True
 
@@ -556,9 +557,7 @@ class SmartBaseController(AtlasLiftController):
             binding = bindings.get(f"hold:{action}", binding)
         if binding is None:
             raise invalid("option_unavailable")
-        if self._product == "GVRM" and self._head_or_foot == "foot" and (
-            self._app is not p.SMART_BASE or action in _GVRM_ZONED
-        ):
+        if self._product == "GVRM" and self._head_or_foot == "foot" and action in _GVRM_ZONED:
             note_frame_skipped()  # This branch reads the unpopulated long-old operand.
             return
         link = self._current_link()
@@ -609,8 +608,6 @@ class SmartBaseController(AtlasLiftController):
 
     @property
     def _press_styles(self) -> tuple[str, ...]:
-        if self._app is p.SMART_BASE and self._product in ("YFRM", "YGRM", "BRRM"):
-            return ("release", "hold")
         return tuple(style for style in ("release", "hold") if self._has(f"style_{style}"))
 
     @property
@@ -630,10 +627,7 @@ class SmartBaseController(AtlasLiftController):
     @staticmethod
     async def _set_press_style(controller: BedController, option: str) -> None:
         target = require_controller(controller, SmartBaseController)
-        if target._app is p.SMART_BASE and not target._has(f"style_{option}"):
-            target._press_style = option
-            target.forward_controller_state_update(PRESS_STYLE, option)
-            return
+        # The selector's own touch sends its operand before the app switches the style.
         link = target._current_link()
 
         def selected(delivery: Delivery) -> None:
@@ -704,15 +698,19 @@ class SmartBaseController(AtlasLiftController):
             }
             for action, binding in self._layout.bindings.items():
                 if (
-                    action in (*_PRESETS, "light_toggle", "light_off", "child_lock", "sync_on", "sync_off")
+                    action in (*_PRESETS, "light_toggle", "child_lock", "sync_on", "sync_off")
                     or action.startswith(("memory_", "save_memory_", "massage_timer_", "style_", "hold:"))
                     or action in motor_directions
                 ):
                     continue
                 label = _BUTTON_LABELS.get(action, action.replace("_", " ").capitalize())
                 key = f"smart_base_{action}"
+                # The light-off key also updates a reported light's state.
+                press = (lambda c: c.lights_off()) if action == "light_off" else partial(
+                    self._layout_button, action=action,
+                )
                 if spec := catalog_button(
-                    key, label, partial(self._layout_button, action=action),
+                    key, label, press,
                     requires_confirmation=action == "reset",
                     enforce_confirmation=action == "reset",
                     hold=ControllerHoldSpec(key) if binding.held else None,
@@ -939,7 +937,7 @@ class SmartBaseController(AtlasLiftController):
     def controller_button_available(self, key: str) -> bool:
         if key == "smart_base_cancel_alarm":
             return self._alarm_admitted
-        if self._layout and self._link and (self._link.single or self._app is p.SMART_BASE):
+        if self._layout and self._link:
             if binding := self._layout.bindings.get(key.removeprefix("smart_base_")):
                 return (binding.raw if self._link.single else binding.framed) is not None
         return True
