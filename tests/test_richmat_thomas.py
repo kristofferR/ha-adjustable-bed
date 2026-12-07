@@ -764,10 +764,13 @@ async def test_cancelled_hold_releases_after_the_in_flight_write():
 
 
 _MUSIC_GROUPS = {
-    "garm": ("d4", "d5", "d6"),
-    "kgrm": ("d4", "d5", "d7", "d6"),
-    "fgrm": ("d2", "d3", "d4", "d5", "d7", "d6"),
-    "d1rn": ("d2", "d3", "d4", "d5", "d7", "d6"),
+    **dict.fromkeys(
+        ("a5rn", "afrn", "dtrm", "garm", "gkrm", "glrm", "gqrm", "hwrm", "hyrm", "ltrm"), ("d4", "d5", "d6")
+    ),
+    **dict.fromkeys(("alrn", "amrn", "born", "crrn", "ddrn", "hxrm", "kgrm"), ("d4", "d5", "d7", "d6")),
+    **dict.fromkeys(
+        ("aern", "d1rn", "e2rn", "fgrm", "fmrm", "fnrm", "k5rm", "mprm"), ("d2", "d3", "d4", "d5", "d7", "d6")
+    ),
 }
 
 
