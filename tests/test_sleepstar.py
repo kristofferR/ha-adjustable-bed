@@ -213,6 +213,7 @@ async def test_session_subscribes_then_sends_complete_startup_sequence(
         build_sleep_query_config(),
         build_environment_duration_query(),
         build_environment_address_query(),
+        SleepStarCommands.QUERY_ALARMS,
     ]
     assert all(call.kwargs["response"] is False for call in client.write_gatt_char.await_args_list)
     await controller.stop_notify()
@@ -261,6 +262,7 @@ async def test_config_page_notification_does_not_interleave_startup_writes(
         build_sleep_query_config(),
         build_environment_duration_query(),
         build_environment_address_query(),
+        SleepStarCommands.QUERY_ALARMS,
     ]
     assert writes[-2:] == [
         build_cb37_config_query(2),
@@ -574,3 +576,141 @@ async def test_switch_to_massage_selects_the_normal_sonic_type(hass) -> None:
         await button.async_press()
     normal = "AA00000902075A0103104012A5"
     assert _frames(coordinator) == [normal, normal, STOP_HEX]
+
+
+def _alarm_report(sleep_on: int, wake_up_on: int) -> bytearray:
+    """A 0x0C report: the sleep alarm at 22:15 (anti-snore, white light), the
+    wake-up alarm at 07:30 (flat, sonic massage 3, 30 minutes)."""
+    sleep = bytes((0xFF, 4, 1, 99, 99, 0, 1, 22, 15))
+    wake_up = bytes((0xFF, 0, 99, 3, 99, 0, 3, 7, 30))
+    return bytearray(bytes((0xA5, 0x16, 0x0C)) + sleep + bytes((0, sleep_on)) + wake_up + bytes((0, wake_up_on)))
+
+
+@pytest.fixture
+def alarm_controller(sleepstar_controller):
+    controller, coordinator, client = sleepstar_controller
+    controller._session_initialized = controller._notify_started = True
+    return controller, coordinator, client
+
+
+async def test_set_alarm_turns_the_wake_up_alarm_on_after_a_clock_calibration(
+    hass, alarm_controller
+) -> None:
+    """turnOnAdvancedAlarm: calibrationTime, then the alarm frame twice."""
+    from tests.alarm_helpers import call_set_alarm
+
+    controller, _coordinator, client = alarm_controller
+    local = datetime(2026, 7, 16, 13, 45, 30, tzinfo=timezone(timedelta(hours=2)))
+    with (
+        patch("custom_components.adjustable_bed.beds.sleepstar._SENDER_CADENCE_SECONDS", 0),
+        patch("custom_components.adjustable_bed.beds.sleepstar.dt_util.now", return_value=local),
+    ):
+        await call_set_alarm(
+            hass,
+            controller,
+            {
+                "enabled": True,
+                "time": "07:30:00",
+                "slot": 2,
+                "wake_action": "flat",
+                "light": True,
+                "massage": True,
+                "massage_intensity": 2,
+                "duration": 20,
+            },
+        )
+    writes = [bytes(call.args[1]).hex().upper() for call in client.write_gatt_char.await_args_list]
+    # Repeat FF, flat 00, light 01, sonic massage 02, no sound 63, massage off 00,
+    # 20 minutes 02, 07:30, then the on flag.
+    alarm = "AA000009020F5A160BFF00010263000207" + "1E" + "0001A5"
+    assert writes == [build_wrapped_star_time(local).hex().upper(), alarm, alarm]
+
+
+async def test_set_alarm_defaults_and_the_sleep_slot(hass, alarm_controller) -> None:
+    """Slot 1 is the sleep alarm (5A 15). Without choices: no position, light or
+    massage, and the required duration's 10-minute default."""
+    from tests.alarm_helpers import call_set_alarm
+
+    controller, _coordinator, client = alarm_controller
+    with patch("custom_components.adjustable_bed.beds.sleepstar._SENDER_CADENCE_SECONDS", 0):
+        await call_set_alarm(hass, controller, {"enabled": True, "time": "22:15:00", "slot": 1})
+    frame = bytes(client.write_gatt_char.await_args_list[-1].args[1])
+    assert frame[6:] == bytes.fromhex("5A150BFF636363630001160F0001A5")
+    # The page's light "off" choice, then anti-snore for 30 minutes.
+    with patch("custom_components.adjustable_bed.beds.sleepstar._SENDER_CADENCE_SECONDS", 0):
+        await call_set_alarm(
+            hass,
+            controller,
+            {
+                "enabled": True,
+                "time": "22:15:00",
+                "slot": 1,
+                "wake_action": "anti_snore",
+                "light_effect": "turn_off",
+                "duration": 30,
+            },
+        )
+    frame = bytes(client.write_gatt_char.await_args_list[-1].args[1])
+    assert frame[6:] == bytes.fromhex("5A150BFF040063630003160F0001A5")
+    with pytest.raises(ServiceValidationError):
+        await call_set_alarm(
+            hass,
+            controller,
+            {"enabled": True, "time": "22:15:00", "slot": 1, "light": True, "light_effect": "turn_off"},
+        )
+
+
+async def test_turning_an_alarm_off_sends_its_reported_fields(hass, alarm_controller) -> None:
+    """turnOffAdvancedAlarm re-sends the reported alarm with the on flag clear,
+    or the app's default alarm when nothing was reported."""
+    from tests.alarm_helpers import call_set_alarm
+
+    controller, _coordinator, client = alarm_controller
+    await call_set_alarm(hass, controller, {"enabled": False, "slot": 1})
+    default_off = "AA000009020F5A150B0063636363630100000000A5"
+    controller._on_notification(MagicMock(), _alarm_report(sleep_on=1, wake_up_on=1))
+    await call_set_alarm(hass, controller, {"enabled": False, "slot": 2})
+    reported_off = "AA000009020F5A160BFF00630363000307" + "1E" + "0000A5"
+    writes = [bytes(call.args[1]).hex().upper() for call in client.write_gatt_char.await_args_list]
+    assert writes == [default_off, default_off, reported_off, reported_off]
+
+
+async def test_alarm_report_shows_both_alarms(alarm_controller) -> None:
+    from custom_components.adjustable_bed.beds.sleepstar import (
+        ALARM_ON,
+        ALARM_TIME,
+        ALARM_WAKE_ACTION,
+    )
+
+    controller, coordinator, _client = alarm_controller
+    controller._on_notification(MagicMock(), _alarm_report(sleep_on=0, wake_up_on=1))
+    updates = {u.key: u.value for u in coordinator.handle_controller_state_updates.call_args.args}
+    assert updates == {
+        ALARM_ON[1]: False,
+        ALARM_TIME[1]: "22:15",
+        ALARM_WAKE_ACTION[1]: "anti_snore",
+        ALARM_ON[2]: True,
+        ALARM_TIME[2]: "07:30",
+        ALARM_WAKE_ACTION[2]: "flat",
+    }
+    assert [spec.translation_key for spec in controller.controller_state_binary_sensor_specs] == [
+        "sleepstar_sleep_alarm",
+        "sleepstar_wake_up_alarm",
+    ]
+
+
+async def test_alarms_on_at_the_same_time_are_refused(hass, alarm_controller) -> None:
+    """The app refuses a time the other alarm is on at."""
+    from tests.alarm_helpers import call_set_alarm
+
+    controller, _coordinator, client = alarm_controller
+    controller._on_notification(MagicMock(), _alarm_report(sleep_on=0, wake_up_on=1))
+    client.write_gatt_char.reset_mock()
+    with pytest.raises(ServiceValidationError) as err:
+        await call_set_alarm(hass, controller, {"enabled": True, "time": "07:30:00", "slot": 1})
+    assert err.value.translation_key == "sleepstar_alarm_same_time"
+    # The sleep alarm is off, so the wake-up alarm may take its time.
+    with patch("custom_components.adjustable_bed.beds.sleepstar._SENDER_CADENCE_SECONDS", 0):
+        await call_set_alarm(hass, controller, {"enabled": True, "time": "22:15:00", "slot": 2})
+    assert client.write_gatt_char.await_count == 3
+

@@ -9248,6 +9248,12 @@
       "morpheus_alarm_enabled": {
         "name": "Alarm enabled"
       },
+      "sleepstar_sleep_alarm": {
+        "name": "Sleep alarm"
+      },
+      "sleepstar_wake_up_alarm": {
+        "name": "Wake-up alarm"
+      },
       "movita_alarm_enabled": {
         "name": "Bed alarm enabled"
       },
@@ -18913,6 +18919,9 @@
     },
     "enso_name_invalid": {
       "message": "Enter a Bluetooth name with 1 to 14 characters."
+    },
+    "sleepstar_alarm_same_time": {
+      "message": "The sleep and wake-up alarms can't both be on at the same time. Choose a different time."
     },
     "enso_duration_invalid": {
       "message": "Choose a hold duration between 1 and 60000 milliseconds."
