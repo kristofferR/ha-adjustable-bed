@@ -5477,9 +5477,10 @@ Movement first refreshes after 100 ms, then every 100 ms. Releasing before the
 first tick sends neither movement nor STOP; after a submitted tick the operation
 ends with global STOP on its original BLE link. Presets send once; Save waits
 three seconds and sends once. The track buttons send STOP one tick after their
-key, as the music card's press-and-release control does; the other music
-controls send once. A submitted write settles before cancellation releases its
-lane. Reconnect cannot redirect the remaining frames to another session. All
+key, as the music card's press-and-release control does, also when another
+command cancels the press after the key went out; the other music controls send
+once and queue behind movement. A submitted write settles before cancellation
+releases its lane. Reconnect cannot redirect the remaining frames to another session. All
 writes are paced by at least 100 ms.
 
 #### Notifications and limits

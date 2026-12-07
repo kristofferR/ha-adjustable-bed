@@ -412,7 +412,9 @@ class AdjustableBedControllerSelect(AdjustableBedEntity, SelectEntity):
                 raise invalid("option_unavailable")
             await current.select_fn(ctrl, option)
 
-        await self._coordinator.async_execute_controller_command(select)
+        await self._coordinator.async_execute_controller_command(
+            select, cancel_running=live.cancel_running
+        )
 
 
 class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):

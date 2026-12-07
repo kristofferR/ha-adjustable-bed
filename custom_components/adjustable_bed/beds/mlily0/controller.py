@@ -257,6 +257,7 @@ class MlilyController(MlilyRemoteController):
                 lambda controller, option: require_controller(
                     controller, MlilyController
                 ).set_music_sync(option),
+                cancel_running=False,
                 entity_registry_enabled_default=False,
             ),
         )
@@ -270,9 +271,20 @@ class MlilyController(MlilyRemoteController):
         side = self._side(link)
         # The volume keys step a level the bed does not report.
         steps = key in ("music_volume_up", "music_volume_down")
-        with self.sent_state(*((MUSIC_VOLUME_LEVEL(None),) if steps else ())):
-            if await self._write(codec.function(code, side, single=link.legacy), link) and releases:
-                await self._write(codec.function(codec.STOP, side, single=link.legacy), link)
+        submitted = False
+
+        def submit() -> None:
+            nonlocal submitted
+            submitted = True
+
+        try:
+            with self.sent_state(*((MUSIC_VOLUME_LEVEL(None),) if steps else ())):
+                await self._write(codec.function(code, side, single=link.legacy), link, submitted=submit)
+        finally:
+            # The card's tap-up STOP follows every track key that reached the
+            # bed, also when a replacing command cancels the press meanwhile.
+            if releases and submitted and self._can_release_link(link):
+                await self._release_link(link, side)
 
     async def set_music_volume(self, level: float) -> None:
         if not self.music:

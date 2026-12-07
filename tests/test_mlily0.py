@@ -649,3 +649,48 @@ async def test_music_card_has_no_side():
         await controller.set_music_volume(3)
     assert frames(c) == []
     await controller.stop_notify()
+
+
+@pytest.mark.parametrize("replacement", ("stop_event", "task_cancel"))
+async def test_submitted_track_key_always_gets_its_release(replacement):
+    controller, c = make("bedm10")
+    await controller.start_notify()
+    keyed = asyncio.Event()
+
+    async def write(_char, packet, **_kwargs):
+        if bytes(packet) == codec.function(0xD3):
+            keyed.set()
+            # A replacing command arrives once the key has gone out.
+            c.cancel_command.set()
+
+    c.client.write_gatt_char.side_effect = write
+    next_track = next(s for s in controller.controller_button_specs if s.key == "music_next")
+    task = asyncio.create_task(next_track.press_fn(controller))
+    await keyed.wait()
+    if replacement == "task_cancel":
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    else:
+        await task
+    assert frames(c) == ["6e0100d342", "6e01006edd"]
+    await controller.stop_notify()
+
+
+async def test_music_vibration_asks_not_to_cancel_running_commands(hass):
+    c = music_runtime(hass, "bedm10")
+    sync = next(e for e in select._select_entities_for(hass, c)
+                if e.translation_key == "mlily0_music_sync")
+    try:
+        with (
+            virtual_clock(),
+            patch.object(
+                c, "async_execute_controller_command", wraps=c.async_execute_controller_command
+            ) as execute,
+        ):
+            await sync.async_select_option("medium")
+        # Like the music buttons and Volume, it does not cancel a running movement.
+        assert execute.call_args.kwargs["cancel_running"] is False
+        assert ha_frames(c) == ["6e88d202ca"]
+    finally:
+        await shutdown(c)
