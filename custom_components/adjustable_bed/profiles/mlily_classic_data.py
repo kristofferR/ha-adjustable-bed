@@ -3,7 +3,8 @@
 Each action has its framed opcode, optional bare override, and repeat flag.
 Every visible bed control a faceplate binds is included, keyed by what it does;
 where one resource means different things on different handsets, the button's
-artwork decides. Audio keys and the standing-desk layouts are not bed controls.
+artwork decides. The bed speaker's keys are included; the standing-desk layouts
+are not beds.
 """
 
 from typing import Final
