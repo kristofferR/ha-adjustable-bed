@@ -45,7 +45,7 @@ def test_catalog_reproduces_all_bed_command_rows_at_each_layout_mode():
                                 )
 
     rows = json.loads(gzip.decompress(VECTORS.read_bytes()))
-    assert len(rows) == 441
+    assert len(rows) == 461
     expected_packets = defaultdict(set)
     for protocol, _action, _mode, _gesture, _raw, expected, variants in rows:
         wire = "RAW" if protocol == "P1" else "FRAMED"

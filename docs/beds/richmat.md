@@ -20567,6 +20567,15 @@ of the numbered modes still needs hardware verification. U3RM's tagged presets
 select the additional motor for the next movement, and the **Additional motor**
 selector can change it directly. GVRM provides the head-selection commands.
 
+CWRM, F4RM, FGRM, FMRM, FNRM and G7RM also carry the keys of the bed's own
+music module, as buttons that are disabled by default: **Music volume**,
+**Music switch** and **Music on/off** (CWRM, `B7`-`B9`), and **Previous music
+track**, **Next music track**, **Music volume up**/**down**, **Music play/pause**,
+**Music vibration mode**, **Bluetooth music on/off** and **Music lock** (`D2`-`D9`,
+as each layout binds them). Each is a tap followed by the release. The app sends
+the bed lock when its music lock key is held; here that is the separate **Lock**
+button.
+
 BRRM, YFRM and YGRM offer **Button press mode**. **Press and hold** makes the
 layout's supported recalls continuous and reveals their separate save
 controls. E3RM provides explicit save and held recall buttons. Every save asks
