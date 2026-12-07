@@ -169,6 +169,7 @@ number. The token is omitted when there is none.
 | 28 Hz / 40 Hz | `motor-command` | `{"massage": {"action": "28Hz"\|"40Hz", "value": 1, "position": {"side": <unit>}}}` | Premium layouts |
 | Massage off | `motor-command` | `{"stop": {"action": "massage", "position": {"side": <unit>}}}` | Stops both massage zones |
 | Wind-down | `motor-command` | `{"windDown": {"position": {"side": <unit>}, "mode": 1\|2}}` | Premium layouts |
+| Sound massage (SoundScape) | `motor-command` | `{"speakerSync": {"action": "on"\|"off", "position": {"side": <unit>}}}` | Premium layouts |
 | Wave | `motor-animation` | `{"statement": {"type": "sequence", "statements": [...]}}` | See [Wave and local animation](#wave-and-local-animation) |
 
 ### Lights
@@ -194,10 +195,14 @@ cooling the 36000-second timer.
   `pulse` at `startDelayMs` 0 (location `ignore_this`, strength value 4/5/3/2/1
   for 28/40/52/68/88 Hz, duration minutes × 600), then a massage `frequency`
   command with the chosen Hz at `startDelayMs` 500.
-- **Local motor/massage animation:** a `motor-animation` sequence of six
-  statements: `all_flat` preset (0 ms), pulse counts head 4000 / foot 5000
-  (11000 ms), massage toggle twice (0 ms each), pulse counts head 6000
-  (7000 ms), `all_flat` preset (34000 ms).
+- **Local animation:** the app's video sequence, a `motor-animation` sequence
+  of twelve statements with these `startDelayMs` values: `all_flat` preset
+  (0), pulse counts head 4000 / foot 5000 (11000), `speakerSync` off (15000),
+  `speakerSync` on (0), massage toggle (0), `speakerSync` off (13000),
+  `speakerSync` off (20000), `speakerSync` on (0), massage toggle (0),
+  `speakerSync` off (38000), pulse counts head 6000 (7000), `all_flat` preset
+  (34000). Each `speakerSync` statement is
+  `{"speakerSync": {"position": {"side": <unit>}, "action": "on"|"off"}}`.
 
 ### Authentication
 
