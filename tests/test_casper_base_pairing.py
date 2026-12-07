@@ -308,10 +308,13 @@ async def test_marker_checksum_notification_updates_music_source_state(split):
     }
     assert not controller._music_bluetooth
     c.client.write_gatt_char.reset_mock()
+    # With Bluetooth audio off, the page turns it on before switching the sound track.
     await controller.async_perform_casper_base_action("MusicSwitchSoundTrack", music_page=True)
     assert [bytes(call.args[1]).hex() for call in c.client.write_gatt_char.call_args_list] == [
-        "6e0100c433"
+        "6e0100d847",
+        "6e0100c433",
     ]
+    assert controller._music_bluetooth
 
 
 @pytest.mark.parametrize(
@@ -334,8 +337,8 @@ async def test_music_consumers_merge_latest_bluetooth_before_usb(first, second, 
     assert "accessories" in controller.events and "music_bluetooth" in controller.events
     await controller.async_perform_casper_base_action("MusicSwitchSoundTrack", music_page=True)
     frames = [bytes(call.args[1]).hex() for call in c.client.write_gatt_char.call_args_list]
-    assert frames == (["6e0100d847", "6e0100c433"] if enabled else ["6e0100c433"])
-    assert not controller._music_bluetooth
+    assert frames == (["6e0100c433"] if enabled else ["6e0100d847", "6e0100c433"])
+    assert controller._music_bluetooth
 
 
 async def test_music_switch_optimism_and_later_reply_share_current_state():
@@ -346,10 +349,10 @@ async def test_music_switch_optimism_and_later_reply_share_current_state():
     assert controller._music_bluetooth
     c.client.write_gatt_char.reset_mock()
     await controller.async_perform_casper_base_action("MusicSwitchSoundTrack", music_page=True)
+    # Bluetooth audio is already on, so only the sound track switch goes out.
     assert [bytes(call.args[1]).hex() for call in c.client.write_gatt_char.call_args_list] == [
-        "6e0100d847",
         "6e0100c433",
     ]
-    assert not controller._music_bluetooth
-    controller._on_notification(None, bytearray(bt_extended(True)))
     assert controller._music_bluetooth
+    controller._on_notification(None, bytearray(bt_extended(False)))
+    assert not controller._music_bluetooth

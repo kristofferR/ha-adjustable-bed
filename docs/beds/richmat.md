@@ -4493,8 +4493,8 @@ Only stored products use these further actions:
 | `CoaxingSleepMode` | `86` | none |
 <!-- /generated -->
 
-- When the music Bluetooth flag is set, the soundtrack switch first sends the
-  Bluetooth switch `D8`.
+- When the music Bluetooth flag is clear, the soundtrack switch first sends the
+  Bluetooth switch `D8`, then `C4`.
 - Fresh PRO and MAX gain no music page, sensor menu or repeating alarms from a
   reply.
 
@@ -21284,6 +21284,16 @@ the two side frames separately. The current three products have no side selector
 
 The Nisco NXC450G has a **Sleep soothing** preset with recall only.
 
+Products with the music flag (NUP355B, NUP503B, NXC455B, NXC513M, NSF550,
+NXC450G and Base Plus) offer the app's music page for the bed's speaker:
+Bluetooth on/off, sound track, play/pause, previous and next song, volume up
+and down, and the vibration mode. The buttons start disabled and become
+available once the bed answers the music query Home Assistant sends after
+connecting. They stay available between connections, and a press waits briefly
+for the new connection's answer. Switching the sound track turns Bluetooth
+music on first when it is off, as the app does. NXC303 also lists the
+Bluetooth switch with its other controls.
+
 For ENHANCED and PREMIER, the first light turn-on chooses white when no color
 has been selected or reported. Later turn-ons reuse the chosen color. Power
 remains unknown until the bed reports it. The Model sensor shows the selected
@@ -21305,7 +21315,7 @@ product; raw reports are available in protocol diagnostics.
 | `nisconup503b` | NUP503B | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), LumberUp (`3F`), LumberDown (`40`), PillowUp (`41`), PillowDown (`42`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | none | yes | no | yes | no |
 | `nisconxc210` | NXC210 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), LightBoard (`50`), MotorReset (`31`) | none | MemoryPosition1 (`2E`) | none | none | no | no | no | no |
 | `nisconxc300` | NXC300 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), HeadAndFootUp (`29`), HeadAndFootDown (`2A`), BedLight (`3C`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`), TVPosition (`58`), MemoryPosition1 (`2E`) | AntiSnoring (`46`), ZeroGravity (`45`), TVPosition (`58`), MemoryPosition1 (`2E`) | none | no | no | yes | no |
-| `nisconxc303` | NXC303 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), HeadAndFootUp (`29`), HeadAndFootDown (`2A`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | none | yes | yes | yes | no |
+| `nisconxc303` | NXC303 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), HeadAndFootUp (`29`), HeadAndFootDown (`2A`), MusicBlueToothSwitch (`D8`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`) | none | yes | yes | yes | no |
 | `nisconxc310` | NXC310 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), HeadAndFootUp (`29`), HeadAndFootDown (`2A`), LightBoard (`50`), BedLight (`3C`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`), MemoryPosition2 (`2F`) | AntiSnoring (`46`), ZeroGravity (`45`), MemoryPosition1 (`2E`), MemoryPosition2 (`2F`) | none | no | no | yes | no |
 | `nisconxc450` | NXC450 | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), LumberUp (`3F`), LumberDown (`40`), PillowUp (`41`), PillowDown (`42`), BedLight (`3C`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | AntiSnoring (`46`), ZeroGravity (`45`) | AntiSnoring (`46`), ZeroGravity (`45`) | none | no | no | yes | no |
 | `nisconxc455b` | NXC455B | HeadUp (`24`), HeadDown (`25`), FootUp (`26`), FootDown (`27`), LumberUp (`3F`), LumberDown (`40`), PillowUp (`41`), PillowDown (`42`), MotorReset (`31`) | MassageHeadInstensityStrengthen (`4C`), MassageFootInstensityStrengthen (`4E`), MassageModeChange (`48`), MassageModeAllOff (`5E`), Massage10MinuteTimer (`5F`), Massage20MinuteTimer (`63`), Massage30MinuteTimer (`61`) | MemoryPosition1 (`2E`) | MemoryPosition1 (`2E`) | none | yes | yes | yes | no |
@@ -21351,6 +21361,7 @@ controls. Product-specific commands and overrides stay with the selected product
 | BedLightClose | `75` | `6E 01 00 75 E4` | n/a |
 | CheckClock | `01` | `6E 08 01 01 78` | n/a |
 | CheckLight | `01` | `6E 0A 00 01 79` | n/a |
+| CheckMusic | `01` | `6E 15 01 01 85` | n/a |
 | CoaxingSleepMode | `86` | `6E 01 00 86 F5` | n/a |
 | ExitLimit | `00` | `6E 02 01 00 71` | n/a |
 | Fan1InstensityStrengthen | `8A` | `6E 01 00 8A F9` | n/a |
@@ -21389,6 +21400,14 @@ controls. Product-specific commands and overrides stay with the selected product
 | Motor3Down | `72` | `6E 01 00 72 E1` | n/a |
 | Motor3Up | `71` | `6E 01 00 71 E0` | n/a |
 | MotorReset | `31` | `6E 01 00 31 A0` | n/a |
+| MusicBlueToothSwitch | `D8` | `6E 01 00 D8 47` | n/a |
+| MusicNextSong | `D3` | `6E 01 00 D3 42` | n/a |
+| MusicPausePlay | `D7` | `6E 01 00 D7 46` | n/a |
+| MusicPreviousSong | `D2` | `6E 01 00 D2 41` | n/a |
+| MusicShakeMode | `D6` | `6E 01 00 D6 45` | n/a |
+| MusicSwitchSoundTrack | `C4` | `6E 01 00 C4 33` | n/a |
+| MusicVolumuDown | `D5` | `6E 01 00 D5 44` | n/a |
+| MusicVolumuUp | `D4` | `6E 01 00 D4 43` | n/a |
 | PillowDown | `40` | `6E 01 00 40 AF` | n/a |
 | PillowDown | `42` | `6E 01 00 42 B1` | n/a |
 | PillowUp | `3F` | `6E 01 00 3F AE` | n/a |
@@ -21413,6 +21432,7 @@ White timers retain half-minute precision; RGB timers use whole minutes.
 | deviceFunctionItemExitLimit | `6E 02 01 00 71` |
 | deviceFunctionItemCheckClock | `6E 08 01 01 78` |
 | deviceFunctionItemCheckLight | `6E 0A 00 01 79` |
+| deviceFunctionItemCheckMusic | `6E 15 01 01 85` |
 | RGB power on | `6E 09 20 04 04 01 00 01 A1` |
 | RGB power off | `6E 09 20 04 04 01 00 00 A0` |
 | RGB color 18, 52, 86 | `6E 0B 20 04 01 01 00 12 34 56 3B` |

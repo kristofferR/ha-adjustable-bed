@@ -115576,7 +115576,7 @@
 "silksnow": {
 "info": {"bed_type": "silksnow", "controller": "SilkSnowController", "module": "casper_base.silksnow", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[100,"d44bc439",true,"6e02010071",1,0],[207,"d44bc439",true,"6e08010178",1,0],[314,"d44bc439",true,"6e0a000179",1,0]]},
+"connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[100,"d44bc439",true,"6e02010071",1,0],[207,"d44bc439",true,"6e08010178",1,0],[314,"d44bc439",true,"6e0a000179",1,0],[421,"d44bc439",true,"6e15010185",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",true,"6e01003fae",10,107],[1170,"d44bc439",true,"6e01006edd",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"d44bc439",true,"6e010040af",10,107],[1170,"d44bc439",true,"6e01006edd",1,0]]},
 "head_stop": {"status":"ok","writes":[[100,"d44bc439",true,"6e01006edd",1,0]]},

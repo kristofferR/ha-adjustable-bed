@@ -664,19 +664,6 @@ INDICES: Final = {
     "slikpremier": 30,
 }
 CURRENT: Final = frozenset({"slikcore", "slikenhanced", "slikpremier"})
-EXCLUDED_ACTIONS: Final = frozenset(
-    (
-        "CheckMusic",
-        "MusicBlueToothSwitch",
-        "MusicNextSong",
-        "MusicPausePlay",
-        "MusicPreviousSong",
-        "MusicShakeMode",
-        "MusicSwitchSoundTrack",
-        "MusicVolumuDown",
-        "MusicVolumuUp",
-    )
-)
 UNGUARDED_LONG: Final = frozenset({
     "Massage10MinuteTimer", "Massage20MinuteTimer", "Massage30MinuteTimer",
     "MassageModeAllOff", "MassageModeChange",

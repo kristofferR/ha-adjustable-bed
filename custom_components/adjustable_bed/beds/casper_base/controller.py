@@ -86,6 +86,8 @@ LIGHT_ALWAYS_ON: Final = "Always On"
 LIGHT_TIMER_OPTIONS: Final = (LIGHT_ALWAYS_ON, *(f"{minute} min" for minute in range(1, 16)))
 LIGHT_PAGE_WAIT_S = 1.0
 """Time to wait for the light capability reply after connecting."""
+MUSIC_PAGE_WAIT_S = LIGHT_PAGE_WAIT_S
+"""Time to wait for the music capability reply after connecting."""
 LIGHT_FRAME_GAP_S = 0.4
 """Minimum spacing after a light write, based on Casper Base MAX hardware."""
 LIGHT_REPEAT_WINDOW_S = 5.0
@@ -189,7 +191,6 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         self._snore_poll: asyncio.Task[None] | None = None
         self._snore_count = 0
         self._music_debounce_until = 0.0
-        self._music_bluetooth = False
         self._light_rgb: tuple[int, int, int] = (255, 255, 255)
         self._light_level = 100
         self._light_frame_at = 0.0
@@ -209,6 +210,16 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         self._hold_ended = asyncio.Event()
         self._light_flush: asyncio.Task[None] | None = None
         self._light_page_ready = asyncio.Event()
+        # The music page opens on this connection's music reply. A bed that has
+        # answered before keeps its buttons available between connections.
+        self._music_page_ready = asyncio.Event()
+        self._music_previously_confirmed = previous is not None and (
+            previous._music_previously_confirmed or "music_available" in previous.events
+        )
+        # The last Bluetooth audio state carries over until the bed reports again.
+        self._music_bluetooth = previous is not None and previous._music_bluetooth
+        # Bluetooth audio reports, so a later one wins over a pending write's own update.
+        self._music_bluetooth_reports = 0
         self._startup_deferred = False
 
     @property
@@ -256,7 +267,9 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         return super().requires_persistent_connection or self._snore_poll is not None
 
     def controller_button_available(self, key: str) -> bool:
-        return not key.startswith("casper_music_page_") or "music_available" in self.events
+        return not key.startswith("casper_music_page_") or bool(self.product[8]) and (
+            "music_available" in self.events or self._music_previously_confirmed
+        )
 
     offers_ordinary_light: ClassVar[bool] = True
     """Subclasses give the light flags their own meaning and drive their own light."""
@@ -658,6 +671,12 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         item = self.actions.get(action)
         if music_page:
             item = None
+            if self.product[8] and "music_available" not in self.events:
+                # A reopened sequential side sends its music query only after startup.
+                if self._startup_deferred and not await self._await_reopened_light_link():
+                    return
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(self._music_page_ready.wait(), MUSIC_PAGE_WAIT_S)
             # Music page callbacks belong to its capability-gated page, not a product list.
             if self.product[8] and "music_available" in self.events and action.startswith("Music"):
                 item = next(
@@ -674,15 +693,17 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 if now < self._music_debounce_until:
                     return
                 self._music_debounce_until = now + SOUNDTRACK_GUARD_S
-                if self._music_bluetooth:
-                    self._music_bluetooth = False
-                    self._publish()
-                    await self._send(codec.function(MUSIC_BLUETOOTH, single=self._single))
+                # The page turns Bluetooth audio on before it switches the sound track.
+                if not self._music_bluetooth:
+                    with delivered(self._music_bluetooth_sent(True)):
+                        await self._send(codec.function(MUSIC_BLUETOOTH, single=self._single))
                 delay = now + SOUNDTRACK_DELAY_S - asyncio.get_running_loop().time()
                 await asyncio.sleep(max(0, delay))
             elif action == "MusicBlueToothSwitch":
-                self._music_bluetooth = not self._music_bluetooth
-                self._publish()
+                # The switch flips the bed's Bluetooth audio once its frame went out.
+                with delivered(self._music_bluetooth_sent(not self._music_bluetooth)):
+                    await self._send(codec.function(opcode, single=self._single))
+                return
             await self._send(codec.function(opcode, single=self._single))
             return
         if self.offers_ordinary_light and action in ("BedLight", "BedLightClose", "LightBoard"):
@@ -835,6 +856,8 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
             self._light_previously_confirmed = True
             del self.events["light_available"]
         self._light_page_ready.clear()
+        self.events.pop("music_available", None)
+        self._music_page_ready.clear()
         for service in client.services:
             match = GATT.get(service.uuid.lower())
             if match is None:
@@ -928,10 +951,16 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
         if event.name == "light_available":
             self._light_page_ready.set()
             self._coordinator.cache_capability_controller()
+        if event.name == "music_available":
+            self._music_previously_confirmed = True
+            self._music_page_ready.set()
+            self._coordinator.cache_capability_controller()
         if event.name == "accessories":
             self._music_bluetooth = event.values["bluetooth"] is True
+            self._music_bluetooth_reports += 1
         elif event.name == "music_bluetooth":
             self._music_bluetooth = event.values["value"] is True
+            self._music_bluetooth_reports += 1
         if event.name in ("clock_add_ok", "clock_cancel_ok"):
             self.events["clock_status"] = "set" if event.name == "clock_add_ok" else "cancelled"
         if event.name == "alarm_list":
@@ -944,6 +973,16 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                     break
             else:
                 self.alarms.append(event.values)
+
+    def _music_bluetooth_sent(self, enabled: bool) -> Callable[[Delivery], None]:
+        reports = self._music_bluetooth_reports
+
+        def show(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and self._music_bluetooth_reports == reports:
+                self._music_bluetooth = enabled
+                self._publish()
+
+        return show
 
     def _publish(self) -> None:
         self.forward_controller_state_updates(
