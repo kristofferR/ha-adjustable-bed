@@ -772,7 +772,7 @@ has that page: the primary route, MPE 305, 307 and 309, and 202, 207 and 209
 with an M1, M2 or M3 name. All five AI Bed V2 models accept `set_alarm` for
 wake schedules. Models 201 and 203 also accept `sync_clock`.
 
-Bed music, voice volume and bone conduction are entities; see
+Bed music, voice prompt volume and bone conduction are entities; see
 [Bed music, voice and bone conduction](beds/ai_bed.md#bed-music-voice-and-bone-conduction).
 
 See [AI Bed](beds/ai_bed.md) for controls, limits and untested hardware status.

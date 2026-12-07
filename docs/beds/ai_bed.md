@@ -33,7 +33,7 @@
 | Schedules | Wake-up through `set_alarm`; automatic inflation through `ai_bed` | Sleep window through `mpe_set_sleep_schedule` |
 | Clock | Local MCU clock synchronization, with receipt diagnostics separate from transport delivery | None |
 | Diagnostics | Raw status, capabilities, firmware, build target, manual QC readings and confirmed production-line QC | Decoded mode, countdown and zone reports |
-| Audio | Bed music, voice volume, bone conduction and Sleep Aid music; see [Bed music, voice and bone conduction](#bed-music-voice-and-bone-conduction) | None |
+| Audio | Bed music, voice prompt volume, bone conduction and Sleep Aid music; see [Bed music, voice and bone conduction](#bed-music-voice-and-bone-conduction) | None |
 
 ## Choosing a profile
 
@@ -286,7 +286,7 @@ Use `set_alarm` for wake schedules on all five models and `sync_clock` on
 201 and 203. Use `adjustable_bed.ai_bed` to read settings or save Sleep Aid
 gears, the timed ending and its music on 202, 207 and 209 when the Bluetooth
 name contains M1, M2 or M3. Those three models also have the bed music controls,
-and with an M1, M2 or M3 name the voice volume; see
+and with an M1, M2 or M3 name the voice prompt volume; see
 [Bed music, voice and bone conduction](#bed-music-voice-and-bone-conduction).
 
 ### Limits
@@ -604,8 +604,7 @@ neither.
 | Music repeat select (Repeat one, Repeat all) | Music repeat one or all | Every music page |
 | Music volume, 0–31 | Music volume | Every music page |
 | Music auto stop switch | Music auto stop on or off | Names without M1, M2 or M3 |
-| Voice volume up, Voice volume down | Voice volume up or down | Settings |
-| Voice volume sensor | Read only | Settings |
+| Voice prompt volume, 1–10 | Voice volume up or down, one at a time | Settings |
 | Left and Right bone conduction switches | Bone conduction, with the other side as reported | Settings on an ESP32 name (ending in `E`) |
 | Sleep aid reset button | Sleep Aid reset music, 1.5 s, then the Sleep aid reset gears | Settings with a 309 or M1–M3 name |
 
@@ -622,10 +621,18 @@ condition under which the app shows them, and keep the last reports between
 connections. A switch also checks both on its own connection before writing,
 waiting up to 2 seconds for a missing reply, and refuses if either is missing.
 
+The bed takes no absolute voice prompt volume, only Settings' minus and plus
+keys, and Settings shows the volume the bed reports. Setting **Voice prompt
+volume** sends the route's Settings query and waits up to 2 seconds for that
+volume, then sends one key at a time, each followed by the query again, until
+the bed reports the volume asked for. It stops early when a key does not move
+the volume closer, and refuses before sending a key when the bed does not
+report its volume. The number always shows the volume the bed reported last.
+
 ### Notifications
 
 Music replies update the music switch, track, repeat, volume and auto stop
-entities. The voice volume sensor follows `BB .. 23 02`, which the primary
+entities. Voice prompt volume follows `BB .. 23 02`, which the primary
 route's connection clock setup and the `settings_query` action request. Bone
 conduction switches follow `BB .. A9`. Without a reply they show the last
 setting sent. Disconnecting clears them; the track count and whether the bed

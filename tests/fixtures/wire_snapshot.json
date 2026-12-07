@@ -1926,7 +1926,7 @@
 "number:agingplace_motion_minutes=30": {"status":"ok","writes":[[0,"0000b002",true,"7b22636d64223a7b22627269676874223a302c22636d64223a31372c2264756d6d79223a302c226b6579223a223030303030303030222c226d617373616754223a313830307d2c22636f6465223a392c2264766964223a224b535746303753313233343536373839227d",1,0]]}
 }},
 "ai_bed": {
-"info": {"bed_type": "ai_bed", "controller": "AiBedController", "module": "ai_bed.controller", "pulse": [10, 100]},
+"info": {"bed_type": "ai_bed", "controller": "AiBedController", "gaps": ["number:ai_bed_voice_volume=1", "number:ai_bed_voice_volume=10"], "module": "ai_bed.controller", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"0000ffe1","notify","",1,0]]},
 "head_stop": {"status":"no_writes"},
@@ -1970,8 +1970,6 @@
 "button:ai_bed_sleep_aid_reset": {"status":"ok","writes":[[0,"0000ffe1",false,"aa09610200001301d2",1,0],[1507,"0000ffe1",false,"aa0a390f010100000096",1,0]]},
 "button:ai_bed_music_previous": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056201cc",1,0]]},
 "button:ai_bed_music_next": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056202cf",1,0]]},
-"button:ai_bed_voice_volume_up": {"status":"ok","writes":[[0,"0000ffe1",false,"aa053e0190",1,0]]},
-"button:ai_bed_voice_volume_down": {"status":"ok","writes":[[0,"0000ffe1",false,"aa053e0293",1,0]]},
 "select:ai_bed_massage_mode=1": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051800b7",1,0]]},
 "select:ai_bed_massage_mode=2": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051801b6",1,0]]},
 "select:ai_bed_massage_mode=3": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051802b5",1,0]]},
@@ -1993,6 +1991,8 @@
 "switch:ai_bed_music=off": {"status":"ok","writes":[[0,"0000ffe1",false,"aa055902f4",1,0]]},
 "number:ai_bed_music_volume=0": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056000cf",1,0]]},
 "number:ai_bed_music_volume=31": {"status":"ok","writes":[[0,"0000ffe1",false,"aa05601fd0",1,0]]},
+"number:ai_bed_voice_volume=1": {"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",true,"aa0741020407ed",1,0]]},
+"number:ai_bed_voice_volume=10": {"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",true,"aa0741020407ed",1,0]]},
 "number:ai_bed_heat=0": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051200bd",1,0]]},
 "number:ai_bed_heat=4": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051204b9",1,0]]},
 "number:ai_bed_waist_left=5": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06100500b9",1,0]]},
@@ -2040,7 +2040,7 @@
 "background": {"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
 }},
 "ai_bed:209": {
-"info": {"bed_type": "ai_bed", "controller": "MpeV2Controller", "module": "ai_bed.controller", "pulse": [10, 100]},
+"info": {"bed_type": "ai_bed", "controller": "MpeV2Controller", "gaps": ["number:ai_bed_voice_volume=1", "number:ai_bed_voice_volume=10"], "module": "ai_bed.controller", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"0000ffe1","notify","",1,0]]},
 "head_stop": {"status":"no_writes"},
@@ -2080,8 +2080,6 @@
 "button:ai_bed_sleep_aid_reset": {"status":"ok","writes":[[0,"0000ffe1",false,"aa09610200001301d2",1,0],[1507,"0000ffe1",false,"aa0a390f010100000096",1,0]]},
 "button:ai_bed_music_previous": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056201cc",1,0]]},
 "button:ai_bed_music_next": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056202cf",1,0]]},
-"button:ai_bed_voice_volume_up": {"status":"ok","writes":[[0,"0000ffe1",false,"aa053e0190",1,0]]},
-"button:ai_bed_voice_volume_down": {"status":"ok","writes":[[0,"0000ffe1",false,"aa053e0293",1,0]]},
 "select:ai_bed_massage_mode=1": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051800b7",1,0]]},
 "select:ai_bed_massage_mode=2": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051801b6",1,0]]},
 "select:ai_bed_massage_mode=3": {"status":"ok","writes":[[0,"0000ffe1",false,"aa051802b5",1,0]]},
@@ -2101,6 +2099,8 @@
 "switch:ai_bed_music=off": {"status":"ok","writes":[[0,"0000ffe1",false,"aa055902f4",1,0]]},
 "number:ai_bed_music_volume=0": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056000cf",1,0]]},
 "number:ai_bed_music_volume=31": {"status":"ok","writes":[[0,"0000ffe1",false,"aa05601fd0",1,0]]},
+"number:ai_bed_voice_volume=1": {"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",false,"aa0741020407ed",1,0],[47,"0000ffe1",false,"aa04228c",1,0]]},
+"number:ai_bed_voice_volume=10": {"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",false,"aa0741020407ed",1,0],[47,"0000ffe1",false,"aa04228c",1,0]]},
 "sleep_aid:save": {"status":"ok","writes":[[0,"0000ffe1",false,"aa09610200000001c1",1,0],[5007,"0000ffe1",false,"aa0a390f010102030f98",1,0]]},
 "settings_query": {"status":"ok","writes":[[0,"0000ffe1",false,"aa0741020407ed",1,0],[47,"0000ffe1",false,"aa04228c",1,0]]},
 "background": {"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
@@ -95287,7 +95287,7 @@
 "button:ai_bed_decomp_program": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06141000a8",1,0]]}
 }},
 "mpe_v2:305": {
-"info": {"bed_type": "mpe_v2", "controller": "MpeV2Controller", "gaps": ["switch:ai_bed_bone_conduction_left=on", "switch:ai_bed_bone_conduction_left=off", "switch:ai_bed_bone_conduction_right=on", "switch:ai_bed_bone_conduction_right=off"], "module": "ai_bed.controller", "pulse": [10, 100]},
+"info": {"bed_type": "mpe_v2", "controller": "MpeV2Controller", "gaps": ["switch:ai_bed_bone_conduction_left=on", "switch:ai_bed_bone_conduction_left=off", "switch:ai_bed_bone_conduction_right=on", "switch:ai_bed_bone_conduction_right=off", "number:ai_bed_voice_volume=1", "number:ai_bed_voice_volume=10"], "module": "ai_bed.controller", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"0000ffe1","notify","",1,0]]},
 "head_stop": {"status":"no_writes"},
@@ -95322,8 +95322,6 @@
 "button:ai_bed_wake_up_recall": {"status":"ok","writes":[[0,"0000ffe1",false,"aa06140c00b4",1,0]]},
 "button:ai_bed_music_previous": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056201cc",1,0]]},
 "button:ai_bed_music_next": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056202cf",1,0]]},
-"button:ai_bed_voice_volume_up": {"status":"ok","writes":[[0,"0000ffe1",false,"aa053e0190",1,0]]},
-"button:ai_bed_voice_volume_down": {"status":"ok","writes":[[0,"0000ffe1",false,"aa053e0293",1,0]]},
 "button:mpe_read_settings": {"status":"ok","writes":[[0,"0000ffe1",false,"aa04228c",1,0],[7,"0000ffe1",false,"aa04a30d",1,0]]},
 "select:ai_bed_music_track=1": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056301cd",1,0]]},
 "select:ai_bed_music_track=2": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056302ce",1,0]]},
@@ -95343,6 +95341,8 @@
 "switch:ai_bed_bone_conduction_right=off": {"error":"ServiceValidationError","status":"error","writes":[[0,"0000ffe1",false,"aa06a9ffff05",1,0]]},
 "number:ai_bed_music_volume=0": {"status":"ok","writes":[[0,"0000ffe1",false,"aa056000cf",1,0]]},
 "number:ai_bed_music_volume=31": {"status":"ok","writes":[[0,"0000ffe1",false,"aa05601fd0",1,0]]},
+"number:ai_bed_voice_volume=1": {"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
+"number:ai_bed_voice_volume=10": {"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
 "background": {"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
 }},
 "mpe_v2:h122": {

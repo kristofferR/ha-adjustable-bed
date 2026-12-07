@@ -3090,12 +3090,6 @@
       "ai_bed_music_next": {
         "name": "Next music track"
       },
-      "ai_bed_voice_volume_up": {
-        "name": "Voice volume up"
-      },
-      "ai_bed_voice_volume_down": {
-        "name": "Voice volume down"
-      },
       "ai_bed_sleep_aid_reset": {
         "name": "Sleep aid reset"
       },
@@ -6862,9 +6856,6 @@
       "shus_right_current_waist_firmness": {
         "name": "Right current waist firmness"
       },
-      "ai_bed_voice_volume": {
-        "name": "Voice volume"
-      },
       "harlequin_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -10112,6 +10103,9 @@
       },
       "ai_bed_music_volume": {
         "name": "Music volume"
+      },
+      "ai_bed_voice_volume": {
+        "name": "Voice prompt volume"
       },
       "ai_bed_heat": {
         "name": "Heat level"
@@ -18841,6 +18835,9 @@
     },
     "ai_bed_bone_conduction": {
       "message": "The bed has not reported a connected bone conduction speaker."
+    },
+    "ai_bed_voice_volume": {
+      "message": "The bed did not report its voice prompt volume. Wake the bed and try again."
     },
     "ai_bed_qc_receiver": {
       "message": "This diagnostic requires a connected AI Bed with an ESP32 M3 Bluetooth name."

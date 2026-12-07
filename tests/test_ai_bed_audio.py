@@ -8,14 +8,18 @@ screens that send them.
 from __future__ import annotations
 
 import asyncio
-from unittest.mock import MagicMock
+from functools import reduce
+from operator import xor
+from unittest.mock import MagicMock, patch
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.const import EntityCategory
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.ai_bed import controller as bed
 from custom_components.adjustable_bed.beds.ai_bed.requests import Request
+from custom_components.adjustable_bed.card import CARD_UTILITY
 from tests.test_ai_bed_runtime import CREATED as bed_tests_created
 from tests.test_ai_bed_runtime import clock as clock
 from tests.test_ai_bed_runtime import make, until, written
@@ -114,17 +118,118 @@ async def test_309_queries_its_track_list_and_reads_music_state():
     assert written(c)[-1] == "aa05630cc0"
 
 
-async def test_settings_voice_volume_buttons_and_report():
-    c, ctrl = tracked("MpeV3B-7")
-    await ctrl.start_notify()
-    entity = specs(ctrl)
-    await entity["ai_bed_voice_volume_up"].press_fn(ctrl)
-    await entity["ai_bed_voice_volume_down"].press_fn(ctrl)
-    assert written(c) == ["aa053e0190", "aa053e0293"]
-    notify(ctrl, "bb0c2302071e000800010781")
-    assert c.controller_state[bed.VOICE_VOLUME] == 7
-    # A controller state sensor outside the dashboard values starts disabled.
-    assert not entity["ai_bed_voice_volume"].entity_registry_enabled_default
+UP, DOWN = "aa053e0190", "aa053e0293"  # Settings' plus and minus voice volume keys
+
+
+def voice_reply(volume: int) -> bytes:
+    """``BB 0C 23 02``: the schedules, then the voice volume at byte 10."""
+    body = bytes.fromhex("bb0c2302071e00080001") + bytes((volume,))
+    return body + bytes((reduce(xor, body, 0),))
+
+
+def answer_settings(ctrl, client, volume: int, queries: set[str], *, step: int = 1):
+    """A bed that answers its Settings query with its voice volume, and steps it
+    by ``step`` within 1-10 for each plus or minus key."""
+    level = [volume]
+
+    async def write(_char, packet, response=False):
+        frame = bytes(packet).hex()
+        if frame in (UP, DOWN):
+            level[0] = max(1, min(10, level[0] + (step if frame == UP else -step)))
+        elif frame in queries:
+            ctrl._receive(ctrl._live(), voice_reply(level[0]))
+
+    client.write_gatt_char.side_effect = write
+    return level
+
+
+# Each Settings route's own query: the 305 screen's status, a 309's packages
+# 2, 4, 5 and 7, an M name's packages 2, 4 and 7, and the shared V2 page's
+# packages 2, 4 and 7 followed by the status.
+@pytest.mark.parametrize(
+    ("bed_type", "model", "name", "query"),
+    [
+        (const.BED_TYPE_MPE_V2, "305", "MpeV3B-5", ["aa04228c"]),
+        (const.BED_TYPE_MPE_V2, "309", "MpeV3L-9", ["aa084102040507e7"]),
+        (const.BED_TYPE_MPE_V2, "307", "MpeV3B-7-M2", ["aa0741020407ed"]),
+        (const.BED_TYPE_MPE_V2, "207", "MpeV2L-7-M2", ["aa0741020407ed", "aa04228c"]),
+        (const.BED_TYPE_AI_BED, "202", "MpeV2B-2-M1", ["aa0741020407ed", "aa04228c"]),
+    ],
+)
+async def test_voice_prompt_volume_steps_to_the_target_from_what_the_bed_reports(
+    bed_type, model, name, query
+):
+    client, _ = receiver(name=name, model=model)
+    c, ctrl = await live_controller(client, model, name, bed_type=bed_type)
+    c.handle_controller_state_updates = lambda *updates: c.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    try:
+        await ctrl.start_notify()
+        number = specs(ctrl)["ai_bed_voice_volume"]
+        assert (number.native_min_value, number.native_max_value, number.native_step) == (1, 10, 1)
+        assert number.card == CARD_UTILITY
+        assert number.entity_category is EntityCategory.CONFIG
+        assert not number.assumed_state
+        level = answer_settings(ctrl, client, 4, {query[0]})
+        await number.set_fn(ctrl, 6)
+        # Ask, then one key per step, each followed by the query for the new volume.
+        assert written(c) == [*query, UP, *query, UP, *query]
+        assert level[0] == c.controller_state[bed.VOICE_VOLUME] == 6
+        client.write_gatt_char.reset_mock()
+        await number.set_fn(ctrl, 5)
+        assert written(c) == [*query, DOWN, *query]
+        assert level[0] == c.controller_state[bed.VOICE_VOLUME] == 5
+    finally:
+        await ctrl.stop_keepalive()
+
+
+async def test_voice_prompt_volume_stops_when_a_key_does_not_move_it_closer():
+    client, _ = receiver(name="MpeV3B-5", model="305")
+    c, ctrl = await live_controller(client, "305", "MpeV3B-5")
+    c.handle_controller_state_updates = lambda *updates: c.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    try:
+        await ctrl.start_notify()
+        number = specs(ctrl)["ai_bed_voice_volume"]
+        status = "aa04228c"
+        # Already at the end the bed allows: the key changes nothing.
+        answer_settings(ctrl, client, 10, {status})
+        ctrl._receive(ctrl._live(), voice_reply(9))  # an older report
+        await number.set_fn(ctrl, 10)
+        assert written(c) == [status]
+        # A bed that steps by two stops past the target instead of turning back.
+        client.write_gatt_char.reset_mock()
+        level = answer_settings(ctrl, client, 4, {status}, step=2)
+        await number.set_fn(ctrl, 7)
+        assert written(c) == [status, UP, status, UP, status]
+        assert level[0] == c.controller_state[bed.VOICE_VOLUME] == 8
+    finally:
+        await ctrl.stop_keepalive()
+
+
+async def test_voice_prompt_volume_refuses_without_a_reported_volume():
+    client, _ = receiver(name="MpeV3B-5", model="305")
+    c, ctrl = await live_controller(client, "305", "MpeV3B-5")
+    try:
+        await ctrl.start_notify()
+        number = specs(ctrl)["ai_bed_voice_volume"]
+        real_pause = bed.pause
+
+        async def no_reply(seconds, *events):
+            # The 2-second wait for the voice volume ends without a reply.
+            return False if seconds == 2 else await real_pause(seconds, *events)
+
+        with (
+            patch.object(bed, "pause", no_reply),
+            pytest.raises(HomeAssistantError, match="voice prompt volume"),
+        ):
+            await number.set_fn(ctrl, 6)
+        # Only the query went out: no key without the volume it steps from.
+        assert written(c) == ["aa04228c"]
+    finally:
+        await ctrl.stop_keepalive()
 
 
 async def test_bone_conduction_needs_the_reported_speaker_and_keeps_the_other_side():
@@ -248,7 +353,7 @@ async def test_audio_follows_each_page_and_name_gate(bed_type, model, name, expe
         for feature, key in (
             ("music", "ai_bed_music"),
             ("auto_stop", "ai_bed_music_auto_stop"),
-            ("voice", "ai_bed_voice_volume_up"),
+            ("voice", "ai_bed_voice_volume"),
             ("sleep_aid", "ai_bed_sleep_aid_reset"),
             ("bone", "ai_bed_bone_conduction_left"),
         )
