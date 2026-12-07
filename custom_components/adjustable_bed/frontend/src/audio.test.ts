@@ -256,10 +256,14 @@ test("the playback key shows only an action the speaker supports", () => {
 });
 
 test("the volume slider moves in the speaker's own steps", () => {
-  const { hass, add } = fixture();
-  add("media_player.speaker", "Speaker", { supported_features: 4, volume_level: 0.5, volume_step: 0.25 }, "on");
+  const { hass, calls, add } = fixture();
+  // Fifteen steps: the top one is reachable, and each tick is one level.
+  add("media_player.speaker", "Speaker", { supported_features: 4, volume_level: 1, volume_step: 1 / 15 }, "on");
   const slider = render(hass).find((template) => hasMarkup(template, 'type="range"'))!;
-  expect(binding(slider, "step")).toBe(25);
+  expect(binding(slider, "max")).toBe(15);
+  expect(binding(slider, ".value")).toBe("15");
+  (binding(slider, "@change") as (event: unknown) => void)({ currentTarget: { valueAsNumber: 3, value: "3" } });
+  expect(calls).toEqual([["media_player", "volume_set", { entity_id: "media_player.speaker", volume_level: 0.2 }]]);
 });
 
 test("a settable volume the bed has not reported yet still gets its slider", () => {

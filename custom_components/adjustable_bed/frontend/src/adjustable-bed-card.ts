@@ -1722,9 +1722,11 @@ export class AdjustableBedCard extends LitElement {
     // A volume the bed has not reported yet can still be set.
     const slider = has(PLAYER.VOLUME_SET);
     const percent = typeof level === "number" && Number.isFinite(level) ? Math.round(level * 100) : undefined;
-    // One of the bed's own volume steps, so every slider move changes the level.
+    // The slider counts the bed's own volume steps, so every move changes the level.
     const stepSize = st?.attributes.volume_step;
-    const step = typeof stepSize === "number" && stepSize > 0 && stepSize <= 1 ? stepSize * 100 : 1;
+    const ticks = typeof stepSize === "number" && stepSize > 0 && stepSize <= 1
+      ? Math.round(1 / stepSize) : 100;
+    const tick = typeof level === "number" && Number.isFinite(level) ? Math.round(level * ticks) : 0;
     const playback = has(PLAYER.PREVIOUS_TRACK) || has(PLAYER.PLAY) || has(PLAYER.PAUSE) ||
       has(PLAYER.NEXT_TRACK);
     const steps = !slider && has(PLAYER.VOLUME_STEP);
@@ -1745,13 +1747,13 @@ export class AdjustableBedCard extends LitElement {
             <span>${name}</span>
             <span aria-hidden="true">${percent === undefined ? "–" : `${percent}%`}</span>
           </span>
-          <input type="range" aria-label=${name} min="0" max="100" step=${step}
-            .value=${String(percent ?? 0)} ?disabled=${disabled}
+          <input type="range" aria-label=${name} min="0" max=${ticks} step="1"
+            .value=${String(tick)} ?disabled=${disabled}
             @change=${(e: Event) => {
               const input = e.currentTarget as HTMLInputElement;
-              const requested = input.valueAsNumber / 100;
+              const requested = input.valueAsNumber / ticks;
               // The thumb shows the reported level; the bed's reply moves it.
-              input.value = String(percent ?? 0);
+              input.value = String(tick);
               this._call("media_player", "volume_set", entityId, { volume_level: requested });
             }} />
         </label>` : nothing}
