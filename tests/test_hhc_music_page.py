@@ -105,6 +105,8 @@ async def test_custom_levels_outlive_the_connection_as_the_app_stores_them(runti
     """The page keeps Custom's treble, bass and vibration in phone storage, not its volume."""
     _hass, co = runtime
     bed = await INSTALL[app](co, name("15", mode="M"))
+    # As the coordinator does for every new controller: its slot in the app state store.
+    await co._async_restore_app_state(bed)
     await co.async_execute_controller_command(lambda ctrl: bed.set_music(0, 9))
     await co.async_execute_controller_command(lambda ctrl: bed.set_music(1, 3))
     await co.async_execute_controller_command(lambda ctrl: bed.set_music(3, 20))
@@ -121,7 +123,7 @@ async def test_custom_levels_outlive_the_connection_as_the_app_stores_them(runti
 
     # A controller built later (a restart) gets them back from the app state store.
     fresh = await INSTALL[app](co, name("15", mode="M"))
-    fresh.restore_persisted_app_state(stored)
+    await co._async_restore_app_state(fresh)
     await co.async_execute_controller_command(lambda ctrl: fresh.set_music_mode("custom"))
     assert writes(co) == [custom]
     with pytest.raises(ValueError):
