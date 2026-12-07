@@ -186,7 +186,7 @@ from the profile data.
 
 Choosing **Member's Mark, Purple, Sleep Harmony and Juna Sleep apps, some
 Ergomotion Sync beds · Keeson** or **Cool Base app · Keeson**, an Okin 13 or 15
-series receiver under **Okin (other receivers)**, or a bed detected as one of
+series control box under **Okin (other beds and remotes)**, or a bed detected as one of
 them, asks which app or remote you use. Shared names and Bluetooth services never decide it.
 
 | Answer | Then | Route |
@@ -829,7 +829,7 @@ Behaves as [Base](#base-basei4i5), except as below.
 #### Setup
 
 `keeson` with the `okin` variant (OKIN 13/15 series), also offered as **Okin 13
-or 15 series receiver** under **Okin (other receivers)**. Detection: FFE5 with a
+or 15 series control box** under **Okin (other beds and remotes)**. Detection: FFE5 with a
 name containing `okin`, `cb-` or `cb.`. A bed set up through that answer or
 detected by its name, and one once saved as the `okin_ffe` bed type, saves the
 7 × 150 ms cadence that bed type used, which wins over the profile's. Choosing
@@ -5233,7 +5233,7 @@ values. The values are in [Hold and release timing](#hold-and-release-timing).
 For existing Keeson entries, the integration translates only the stored generic
 default cadence to the matching profile. Any pulse count or delay that a user
 customized remains authoritative. An [OKIN FFE](#okin-ffe) bed set up or saved
-as the Okin 13 or 15 series receiver keeps the 7 × 150 ms cadence it saved.
+as the Okin 13 or 15 series control box keeps the 7 × 150 ms cadence it saved.
 
 ### Analysis provenance
 
