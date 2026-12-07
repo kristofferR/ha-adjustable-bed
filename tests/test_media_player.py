@@ -187,3 +187,18 @@ async def test_discrete_commands_and_options() -> None:
     ):
         with pytest.raises(ServiceValidationError):
             await call
+
+
+async def test_play_pause_follows_reported_playback_and_never_guesses() -> None:
+    state: dict[Any, Any] = {PLAYING: True}
+    entity, bed = player(
+        state, lambda bed: {"play_fn": bed.record("play"), "pause_fn": bed.record("pause")},
+        playing_key=PLAYING,
+    )
+    await entity.async_media_play_pause()
+    state[PLAYING] = False
+    await entity.async_media_play_pause()
+    assert [name for name, _ in bed.sent] == ["pause", "play"]
+    state.clear()
+    with pytest.raises(ServiceValidationError):
+        await entity.async_media_play_pause()
