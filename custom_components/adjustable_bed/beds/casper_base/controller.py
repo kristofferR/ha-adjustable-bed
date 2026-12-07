@@ -693,8 +693,9 @@ class CasperBaseController(ProfileExecution[ProductProfile], BedController, Casp
                 if now < self._music_debounce_until:
                     return
                 self._music_debounce_until = now + SOUNDTRACK_GUARD_S
-                if self._music_bluetooth:
-                    with delivered(self._music_bluetooth_sent(False)):
+                # The page turns Bluetooth audio on before it switches the sound track.
+                if not self._music_bluetooth:
+                    with delivered(self._music_bluetooth_sent(True)):
                         await self._send(codec.function(MUSIC_BLUETOOTH, single=self._single))
                 delay = now + SOUNDTRACK_DELAY_S - asyncio.get_running_loop().time()
                 await asyncio.sleep(max(0, delay))

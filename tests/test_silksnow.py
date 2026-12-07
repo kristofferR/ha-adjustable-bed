@@ -775,10 +775,10 @@ async def test_music_page_follows_the_bed_music_reply(transport, monkeypatch):
 
     assert await press("musicnextsong") == sent(0xD3)
     assert await press("musicvolumuup") == sent(0xD4)
-    assert await press("musicbluetoothswitch") == sent(0xD8)
-    assert ctrl._music_bluetooth
-    # Switching the sound track first turns Bluetooth music off, as the page does.
+    # With Bluetooth audio off, switching the sound track turns it on first, as the page does.
     assert await press("musicswitchsoundtrack") == sent(0xD8, 0xC4)
+    assert ctrl._music_bluetooth
+    assert await press("musicbluetoothswitch") == sent(0xD8)
     assert not ctrl._music_bluetooth
 
 

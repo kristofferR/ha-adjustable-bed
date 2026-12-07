@@ -4487,8 +4487,8 @@ Only stored products use these further actions:
 | `CoaxingSleepMode` | `86` | none |
 <!-- /generated -->
 
-- When the music Bluetooth flag is set, the soundtrack switch first sends the
-  Bluetooth switch `D8`.
+- When the music Bluetooth flag is clear, the soundtrack switch first sends the
+  Bluetooth switch `D8`, then `C4`.
 - Fresh PRO and MAX gain no music page, sensor menu or repeating alarms from a
   reply.
 
@@ -21281,8 +21281,8 @@ and down, and the vibration mode. The buttons start disabled and become
 available once the bed answers the music query Home Assistant sends after
 connecting. They stay available between connections, and a press waits briefly
 for the new connection's answer. Switching the sound track turns Bluetooth
-music off first, as the app does. NXC303 also lists the Bluetooth switch with
-its other controls.
+music on first when it is off, as the app does. NXC303 also lists the
+Bluetooth switch with its other controls.
 
 For ENHANCED and PREMIER, the first light turn-on chooses white when no color
 has been selected or reported. Later turn-ons reuse the chosen color. Power
