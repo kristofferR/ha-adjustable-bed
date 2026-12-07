@@ -517,6 +517,32 @@ async def test_alarm_through_the_shared_action_matches_the_app(
     assert packets(coord) == [p.hex() for p in alarm(0, 0)]
 
 
+def _music_layouts() -> list[tuple[str, str]]:
+    return [
+        (app, layout)
+        for app in ("luunarise2", "powercool")
+        for layout, model in load_catalog(app).models.items()
+        if any(c.short and c.short.lower() in _MUSIC_CODES for c in model.controls)
+    ]
+
+
+@pytest.mark.parametrize(("app", "layout"), _music_layouts())
+async def test_every_music_layout_offers_its_music_keys_as_disabled_taps(app, layout, instant):
+    ctrl, coord = controller(app, layout)
+    specs = {s.key: s for s in ctrl.controller_button_specs}
+    music = [c for c in ctrl._controls if c.short and c.short.lower() in _MUSIC_CODES]
+    assert music
+    for button in music:
+        assert not button.excluded_short, button
+        spec = specs[f"richmat_classic_{button.node}"]
+        assert spec.entity_registry_enabled_default is False
+        assert ctrl.controller_button_available(spec.key)
+        coord.client.write_gatt_char.reset_mock()
+        await spec.press_fn(ctrl)
+        press = bytes((0x6E, 0x01, 0x00, int(button.short, 16)))
+        assert packets(coord) == [(press + bytes((sum(press) & 0xFF,))).hex(), "6e01006edd"]
+
+
 @pytest.mark.parametrize("app", ["luunarise2", "powercool", "avocadoecobase"])
 async def test_f4rm_volume_up_sends_nothing_and_is_never_offered(app, instant):
     ctrl, coord = controller(app, "F4RM")
