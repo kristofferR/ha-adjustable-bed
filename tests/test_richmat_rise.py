@@ -55,6 +55,9 @@ def test_frozen_artifact_vectors(app, total):
         assert result.hex() == vector["expected_bytes"].replace(" ", "").lower(), vector["id"]
 
 
+_MUSIC_CODES = frozenset(("b7", "b8", "b9", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9"))
+
+
 @pytest.mark.parametrize("app,total", [("luunarise2", 21046), ("powercool", 20664)])
 def test_every_frozen_resource_event_uses_its_member_getter_and_wire(app, total):
     catalog = load_catalog(app)
@@ -65,10 +68,15 @@ def test_every_frozen_resource_event_uses_its_member_getter_and_wire(app, total)
             button = next(c for c in catalog.models[row["variant"].upper()].controls if c.node == row["node"])
             raw = row["protocol"] == "P1"
             resource = row["resource"]
-            # The aroma button (3B), once an excluded accessory, is a bed control.
+            # The aroma button (3B) and the bed's own music keys, once excluded
+            # accessories, are bed controls. F4RM's press-once volume key keeps its
+            # long-only operand out: the app never sends it.
             if row["scope"] != "EXCLUDED_NON_BED_DESK" and row["command_hex"] != "3b":
-                excluded = button.excluded_long if "long" in row["event"] else button.excluded_short
-                assert excluded == (row["scope"] == "EXCLUDED_ACCESSORY"), row
+                long = "long" in row["event"]
+                excluded = button.excluded_long if long else button.excluded_short
+                dead = long and button.status == 2 and button.short is None and button.short_old is None
+                music = row["command_hex"] in _MUSIC_CODES
+                assert excluded == (row["scope"] == "EXCLUDED_ACCESSORY" and (dead or not music)), row
             # Every ordinary frozen event remains bound to this app's exact
             # getter. Dynamic selector branches are exercised below.
             assert resource in button.resource_keys.values() or row["event"] == "release" or row.get("dynamic") or "stop" in row["event"].lower(), row
@@ -151,18 +159,26 @@ async def test_aroma_button_is_a_bed_control(app, layout, wire, instant):
 
 
 @pytest.mark.parametrize("app", ["luunarise2", "powercool"])
-async def test_music_short_exclusion_does_not_consume_lock_long(app, instant):
+async def test_music_keys_and_the_lock_long_press_are_separate(app, instant):
     ctrl, coord = controller(app, "FGRM")
-    with pytest.raises(ValueError, match="excluded"):
-        await ctrl.execute_action(1)
+    await ctrl.execute_action(1)
+    assert packets(coord) == ["6e0100d948", "6e01006edd"]
+    coord.client.write_gatt_char.reset_mock()
     await ctrl.execute_action(1, long=True)
     assert packets(coord) == ["6e010084f3", "6e01006edd"]
     keys = {s.key for s in ctrl.controller_button_specs}
-    assert "richmat_classic_1_long" in keys and "richmat_classic_1" not in keys
-    # The long press is the button's only action, so it is named for the control.
-    assert next(s for s in ctrl.controller_button_specs if s.key == "richmat_classic_1_long").name == (
-        "Music lock"
-    )
+    assert {"richmat_classic_1", "richmat_classic_1_long"} <= keys
+    music = {
+        c.short.lower(): c.node
+        for c in ctrl._controls
+        if c.short and c.short.lower() in _MUSIC_CODES and not c.excluded_short
+    }
+    assert set(music) == {"d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9"}
+    for code, node in music.items():
+        coord.client.write_gatt_char.reset_mock()
+        await ctrl.execute_action(node)
+        press = bytes((0x6E, 0x01, 0x00, int(code, 16)))
+        assert packets(coord) == [(press + bytes((sum(press) & 0xFF,))).hex(), "6e01006edd"]
 
 
 @pytest.mark.parametrize("app", ["luunarise2", "powercool"])
@@ -499,3 +515,42 @@ async def test_alarm_through_the_shared_action_matches_the_app(
     coord.client.write_gatt_char.reset_mock()
     await call_set_alarm(hass, ctrl, {"enabled": False})
     assert packets(coord) == [p.hex() for p in alarm(0, 0)]
+
+
+def _music_layouts() -> list[tuple[str, str]]:
+    return [
+        (app, layout)
+        for app in ("luunarise2", "powercool")
+        for layout, model in load_catalog(app).models.items()
+        if any(c.short and c.short.lower() in _MUSIC_CODES for c in model.controls)
+    ]
+
+
+@pytest.mark.parametrize(("app", "layout"), _music_layouts())
+async def test_every_music_layout_offers_its_music_keys_as_disabled_taps(app, layout, instant):
+    ctrl, coord = controller(app, layout)
+    specs = {s.key: s for s in ctrl.controller_button_specs}
+    music = [c for c in ctrl._controls if c.short and c.short.lower() in _MUSIC_CODES]
+    assert music
+    for button in music:
+        assert not button.excluded_short, button
+        spec = specs[f"richmat_classic_{button.node}"]
+        assert spec.entity_registry_enabled_default is False
+        assert ctrl.controller_button_available(spec.key)
+        coord.client.write_gatt_char.reset_mock()
+        await spec.press_fn(ctrl)
+        press = bytes((0x6E, 0x01, 0x00, int(button.short, 16)))
+        assert packets(coord) == [(press + bytes((sum(press) & 0xFF,))).hex(), "6e01006edd"]
+
+
+@pytest.mark.parametrize("app", ["luunarise2", "powercool", "avocadoecobase"])
+async def test_f4rm_volume_up_sends_nothing_and_is_never_offered(app, instant):
+    ctrl, coord = controller(app, "F4RM")
+    volume_up = next(c for c in ctrl._controls if c.long == "D4" and c.short is None)
+    key = f"richmat_classic_{volume_up.node}"
+    # Its registered button stays, unavailable.
+    assert key in {s.key for s in ctrl.controller_button_specs}
+    assert not ctrl.controller_button_available(key)
+    coord.client.write_gatt_char.reset_mock()
+    await ctrl.execute_action(volume_up.node)
+    assert packets(coord) == []

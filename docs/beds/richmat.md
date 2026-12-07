@@ -11821,13 +11821,22 @@ gestures remain available.
 | BGRM | A4 | none | none | 2 | none | 3000 | visible |
 | BGRM | A5 | none | none | 2 | none | 3000 | visible |
 | BSRM, C6RM, C7RM, E3RM, YSRM, YTRM, YURM, YVRM, ZNRM | B2 | none | B3 | 3 | none | 3000 | visible |
+| CWRM | B7 | none | none | 2 | none | 3000 | visible |
+| CWRM | B8 | none | none | 2 | none | 3000 | visible |
+| CWRM | B9 | none | none | 2 | none | 3000 | visible |
 | DMRM, DPRM | BA | none | BB | 3 | none | 3000 | visible |
 | E3RM, GXRM | BC | none | none | 2 | none | 3000 | visible |
 | E3RM, GXRM | BD | none | none | 2 | none | 3000 | visible |
 | EURM | D0 | none | none | 1 | none | 3000 | visible |
 | EURM | D1 | none | none | 1 | none | 3000 | visible |
+| F4RM, FGRM, FMRM, FNRM, GDRM | D2 | none | none | 2 | none | 3000 | visible |
+| F4RM, FGRM, FMRM, FNRM, GDRM | D3 | none | none | 2 | none | 3000 | visible |
+| FGRM, FMRM, FNRM, GARM, GDRM, GKRM, HWRM, HXRM, HYRM | D4 | none | none | 2 | none | 3000 | visible |
+| F4RM, FGRM, FMRM, FNRM, GARM, GDRM, GKRM, HWRM, HXRM, HYRM | D5 | none | none | 2 | none | 3000 | visible |
 | F4RM, FGRM, FMRM, FNRM, GARM, GDRM, GKRM, HWRM, HXRM, HYRM | D6 | none | none | 2 | none | 3000 | visible |
+| F4RM, FGRM, FMRM, FNRM, GDRM, HXRM | D7 | none | none | 2 | none | 3000 | visible |
 | F4RM, FGRM, FMRM, FNRM, G7RM, GARM, GDRM, GKRM, HWRM, HXRM, HYRM | D8 | none | none | 2 | none | 3000 | visible |
+| FGRM, FMRM, FNRM, GDRM | D9 | none | 84 | 3 | none | 5000 | visible |
 | DNRM, HNRM, Y4RM | F0 | none | F1 | 3 | none | 3000 | visible |
 | G5RM, G6RM | F0 | none | none | 2 | none | 3000 | visible |
 | EZRM, Y4RM | F2 | none | F3 | 3 | none | 3000 | visible |
@@ -11849,7 +11858,7 @@ gestures remain available.
 | H6RM | none | none | 2B | 3 | none | 3000 | visible |
 | H6RM | none | none | 2C | 3 | none | 3000 | visible |
 | FRRM | none | none | 84 | 2 | none | 5000 | visible |
-| AORM, E9RM, FGRM, FMRM, FNRM, GDRM | none | none | 84 | 3 | none | 5000 | visible |
+| AORM, E9RM | none | none | 84 | 3 | none | 5000 | visible |
 | DXRM | none | none | BC | 3 | none | 3000 | visible |
 | DXRM | none | none | BD | 3 | none | 3000 | visible |
 | U3RM | none | none | none | 1 | 51 | 3000 | visible |
@@ -12056,13 +12065,22 @@ gestures remain available.
 | BGRM | A4 | none | none | 2 | none | 3000 | visible |
 | BGRM | A5 | none | none | 2 | none | 3000 | visible |
 | BSRM, C6RM, C7RM, E3RM, YSRM, YTRM, YURM, YVRM, ZNRM | B2 | none | B3 | 3 | none | 3000 | visible |
+| CWRM | B7 | none | none | 2 | none | 3000 | visible |
+| CWRM | B8 | none | none | 2 | none | 3000 | visible |
+| CWRM | B9 | none | none | 2 | none | 3000 | visible |
 | DMRM, DPRM | BA | none | BB | 3 | none | 3000 | visible |
 | E3RM, GXRM | BC | none | none | 2 | none | 3000 | visible |
 | E3RM, GXRM | BD | none | none | 2 | none | 3000 | visible |
 | EURM | D0 | none | none | 1 | none | 3000 | visible |
 | EURM | D1 | none | none | 1 | none | 3000 | visible |
+| F4RM, FGRM, FMRM, FNRM, GDRM | D2 | none | none | 2 | none | 3000 | visible |
+| F4RM, FGRM, FMRM, FNRM, GDRM | D3 | none | none | 2 | none | 3000 | visible |
+| FGRM, FMRM, FNRM, GARM, GDRM, GKRM | D4 | none | none | 2 | none | 3000 | visible |
+| F4RM, FGRM, FMRM, FNRM, GARM, GDRM, GKRM | D5 | none | none | 2 | none | 3000 | visible |
 | F4RM, FGRM, FMRM, FNRM, GARM, GDRM, GKRM | D6 | none | none | 2 | none | 3000 | visible |
+| F4RM, FGRM, FMRM, FNRM, GDRM | D7 | none | none | 2 | none | 3000 | visible |
 | F4RM, FGRM, FMRM, FNRM, G7RM, GARM, GDRM, GKRM | D8 | none | none | 2 | none | 3000 | visible |
+| FGRM, FMRM, FNRM, GDRM | D9 | none | 84 | 3 | none | 5000 | visible |
 | DNRM, Y4RM | F0 | none | F1 | 3 | none | 3000 | visible |
 | G5RM, G6RM | F0 | none | none | 2 | none | 3000 | visible |
 | EZRM, Y4RM | F2 | none | F3 | 3 | none | 3000 | visible |
@@ -12084,7 +12102,7 @@ gestures remain available.
 | H6RM | none | none | 2B | 3 | none | 3000 | visible |
 | H6RM | none | none | 2C | 3 | none | 3000 | visible |
 | FRRM | none | none | 84 | 2 | none | 5000 | visible |
-| AORM, E9RM, FGRM, FMRM, FNRM, GDRM | none | none | 84 | 3 | none | 5000 | visible |
+| AORM, E9RM | none | none | 84 | 3 | none | 5000 | visible |
 | DXRM | none | none | BC | 3 | none | 3000 | visible |
 | DXRM | none | none | BD | 3 | none | 3000 | visible |
 | U3RM | none | none | none | 1 | 51 | 3000 | visible |
@@ -12162,9 +12180,13 @@ the mode admitted with the gesture, so changing a live selector cannot redirect
 STOP. Cleanup uses a fresh cancellation event; raw long-only paths with no
 defined release end their pending refresh without inventing a STOP.
 
-Wi-Fi, mesh administration, cloud/accounts, OTA, standalone desks, phone/media
-controls and audio accessories are outside this bed integration. The UYRM/VYRM
-**Massage aroma** button (`3B`) is a bed control, like the aroma settings.
+Wi-Fi, mesh administration, cloud/accounts, OTA, standalone desks and the
+phone's own media controls are outside this bed integration. The UYRM/VYRM
+**Massage aroma** button (`3B`) is a bed control, like the aroma settings. So are
+the keys of the bed's own music module (`B7`-`B9` on CWRM, `D2`-`D9` on the music
+layouts), taps disabled by default; holding the FGRM/FMRM/FNRM/GDRM music lock
+key sends the bed lock (`84`), its own button. F4RM's volume-up key sends
+nothing, as in the app, so its button stays unavailable in every classic app.
 Luuna's manufacturing layouts remain excluded; Power Cool's separately accepted
 direct bed diagnostics are available only through their explicit layouts.
 

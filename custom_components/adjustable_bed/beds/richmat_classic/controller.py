@@ -722,6 +722,16 @@ class RichmatClassicController(BedController):
             # A legacy key sends nothing on a wire or head/foot choice without its operand.
             if transition(button, self.layout, wire, self._selection, "DOWN", app=self.app).payload is None:
                 return False
+        if (
+            key == f"richmat_classic_{button.node}"
+            and button.status == 2
+            and button.short is None
+            and button.short_old is None
+            and button.tag is None
+        ):
+            # A press-once key whose only operand sits in the long column sends
+            # nothing, in the app as here (F4RM's volume up): kept, never offered.
+            return False
         if button.hold_affected:
             if button.view_id.endswith("Long") or key.endswith("_hold"):
                 return self._selection.hold is True
