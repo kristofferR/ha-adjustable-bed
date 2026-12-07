@@ -36,7 +36,6 @@ from ..entity_specs import ControllerButtonSpec, ControllerNumberSpec, Controlle
 from .caller import Selection
 from .controller import RichmatClassicController
 from .lp2 import Gesture, Lp2Controller
-from .profiles import Control
 from .protocol import (
     ALARM_QUERY,
     AROMA_QUERY,
@@ -375,12 +374,6 @@ class BedSmartController(Lp2Controller):
             if self.layout == "E3RM" and button.extra == "100" and not long
             else gesture
         )
-
-    def _flags(self, button: Control) -> tuple[str, ...]:
-        # The app's motor selector: one button per motor instead.
-        if self.layout == "U3RM" and button.tag in ("51", "52"):
-            return ("53", "54", "55")
-        return super()._flags(button)
 
     async def stop_all(self) -> None:
         self._worker.cancel()

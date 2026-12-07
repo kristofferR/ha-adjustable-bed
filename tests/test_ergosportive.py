@@ -7,6 +7,8 @@ from datetime import datetime
 from unittest.mock import AsyncMock
 
 import pytest
+from bleak.exc import BleakError
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -583,3 +585,183 @@ async def test_secondary_release_keeps_its_own_deadline_when_neutral_delivery_fa
         (500, codec.instruction(0)),
         (800, codec.ergosportive_secondary_release()),
     ]
+
+
+async def _timed(controller, mock_bleak_client, run):
+    writes = []
+
+    async def record(char, frame, **kwargs):
+        writes.append((round(asyncio.get_running_loop().time() * 1000), bytes(frame)))
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    with virtual_clock():
+        start = round(asyncio.get_running_loop().time() * 1000)
+        await run()
+    return [(time - start, frame) for time, frame in writes]
+
+
+@pytest.mark.parametrize("variant", app.VARIANTS)
+@pytest.mark.parametrize("sleep", [True, False])
+async def test_one_key_sleep_and_recovery_follow_the_app_schedule(
+    hass, mock_bleak_client, variant, sleep
+):
+    _, controller = await connected(hass, mock_bleak_client, variant)
+    name = "one_key_sleep" if sleep else "one_key_recovery"
+    spec = next(s for s in controller.controller_button_specs if s.key == f"ergosportive_{name}")
+    assert await _timed(controller, mock_bleak_client, lambda: spec.press_fn(controller)) == [
+        *([(0, codec.ergosportive_yoga(7, 15))] if variant == "hardware221" else []),
+        (300, b"6405000040000155" if sleep else b"6405000000400155"),
+        (1300, codec.instruction(0)),
+        (1500, codec.instruction(0)),
+    ]
+
+
+@pytest.mark.parametrize("variant", app.VARIANTS)
+@pytest.mark.parametrize(
+    ("name", "frame"),
+    [
+        # DataUtilSec.buildMusicMassage(1), (2) and (4): the picker's three choices.
+        ("soundwave_relaxation", b"650A040404040000EE0A000088"),
+        ("soundwave_better_sleep", b"650A020202020000EE09000091"),
+        ("soundwave_lumbar", b"650A030303030000EE0E000088"),
+    ],
+)
+async def test_soundwave_massage_follows_the_app_schedule(
+    hass, mock_bleak_client, variant, name, frame
+):
+    _, controller = await connected(hass, mock_bleak_client, variant)
+    spec = next(s for s in controller.controller_button_specs if s.key == f"ergosportive_{name}")
+    assert spec.card.section == "massage"
+    assert await _timed(controller, mock_bleak_client, lambda: spec.press_fn(controller)) == [
+        (300, frame),
+        (800, codec.instruction(0)),
+        (1100, codec.instruction(0)),
+        *([(1400, codec.ergosportive_secondary_release())] if variant == "hardware221" else []),
+    ]
+
+
+@pytest.mark.parametrize("variant", app.VARIANTS)
+async def test_little_swallow_pose_follows_the_yoga_screen(hass, mock_bleak_client, variant):
+    _, controller = await connected(hass, mock_bleak_client, variant)
+    frames = await _timed(controller, mock_bleak_client, lambda: controller.run_sequence("little_swallow"))
+    assert frames == [
+        # The report's little_swallow key and Hardware221 (1,50) yoga frames.
+        (0, bytes.fromhex("AA03000A00040100000100F9F355")),
+        *([(400, bytes.fromhex("AA07000C000405013201000000C6E955"))] if variant == "hardware221" else []),
+        (800, codec.instruction(0)),
+        (1200, codec.instruction(0)),
+    ]
+
+
+@pytest.mark.parametrize("variant", app.VARIANTS)
+async def test_massage_timer_restarts_the_zone_then_sets_minutes(hass, mock_bleak_client, variant):
+    _, controller = await connected(hass, mock_bleak_client, variant)
+    timer = b"AA07000F000A00000000000010580200007555"  # 10 minutes, the app's vector
+    frames = await _timed(
+        controller, mock_bleak_client, lambda: controller.set_zone_massage_timer("head", 10)
+    )
+    assert frames == [
+        (0, codec.instruction(app.WORDS["massage_head_up"])),
+        (500, codec.instruction(0)),
+        *([(800, codec.ergosportive_secondary_release())] if variant == "hardware221" else []),
+        (900, timer),
+        (1100, timer),
+        *([(1400, codec.ergosportive_secondary_release())] if variant == "hardware221" else []),
+    ]
+
+
+async def test_massage_timer_alone_while_the_zone_runs(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    controller._massage_report_at = asyncio.get_running_loop().time()
+    controller._massage_levels = (2, 0)
+    frames = await _timed(
+        controller, mock_bleak_client, lambda: controller.set_zone_massage_timer("head", 30)
+    )
+    assert frames == [
+        (0, codec.ergosportive_massage_timer(30)),
+        (300, codec.ergosportive_secondary_release()),
+    ]
+    with pytest.raises(ServiceValidationError):
+        controller.validate_massage_timer("head", 31)
+
+
+async def test_little_swallow_cut_short_still_releases(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client)
+    writes = []
+
+    async def record(char, frame, **kwargs):
+        writes.append(bytes(frame))
+        if frame == codec.instruction(app.LITTLE_SWALLOW):
+            controller._coordinator.cancel_command.set()  # A STOP after the pose key.
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    with virtual_clock(), pytest.raises(asyncio.CancelledError):
+        await controller.run_sequence("little_swallow")
+    assert writes == [codec.instruction(app.LITTLE_SWALLOW), codec.instruction(0)]
+
+
+async def test_a_failed_neutral_is_sent_again_on_the_original_link(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client)
+    writes = []
+
+    async def record(char, frame, **kwargs):
+        writes.append(bytes(frame))
+        if bytes(frame) == codec.instruction(0) and writes.count(codec.instruction(0)) == 1:
+            raise BleakError("neutral lost")
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    with virtual_clock(), pytest.raises(BleakError):
+        await controller.run_sequence("little_swallow")
+    assert writes == [codec.instruction(app.LITTLE_SWALLOW), codec.instruction(0), codec.instruction(0)]
+
+
+async def test_restart_cut_short_settles_its_secondary_release(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    writes = []
+
+    async def record(char, frame, **kwargs):
+        writes.append(bytes(frame))
+        if bytes(frame) == codec.instruction(0):
+            controller._coordinator.cancel_command.set()  # Replaced after the neutral.
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    with virtual_clock(), pytest.raises(asyncio.CancelledError):
+        await controller.set_zone_massage_timer("head", 10)
+    assert writes == [
+        codec.instruction(app.WORDS["massage_head_up"]),
+        codec.instruction(0),
+        codec.ergosportive_secondary_release(),
+    ]
+
+
+async def test_massage_report_is_forgotten_with_its_connection(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client)
+    with pytest.raises(ServiceValidationError):
+        controller.validate_massage_timer("all", 10)
+    controller._massage_report_at, controller._massage_levels = 1.0, (1, 1)
+    controller.invalidate_diagnostics()
+    assert controller._massage_report_at is None and controller._massage_levels == (0, 0)
+
+
+async def test_stop_after_a_timer_update_still_sends_its_own_neutral(hass, mock_bleak_client):
+    coordinator, controller = await connected(hass, mock_bleak_client, "hardware221")
+    controller._massage_report_at = asyncio.get_running_loop().time()
+    controller._massage_levels = (2, 0)
+    writes = []
+    timer_sent = asyncio.Event()
+
+    async def record(char, frame, **kwargs):
+        writes.append(bytes(frame))
+        if bytes(frame) == codec.ergosportive_massage_timer(10):
+            timer_sent.set()
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    with virtual_clock():
+        update = asyncio.create_task(coordinator.async_execute_controller_command(
+            lambda c: c.set_zone_massage_timer("head", 10)
+        ))
+        await timer_sent.wait()
+        await coordinator.async_stop_command()
+        await asyncio.gather(update, return_exceptions=True)
+    # The interrupted update owed only its yoga zero; STOP still sends its neutral.
+    assert codec.instruction(0) in writes[writes.index(codec.ergosportive_massage_timer(10)):]

@@ -49,6 +49,7 @@ For Symphony Sleep Sense, choose the product in the following table during setup
 | Presets | Recall by product; save on ES700, SS800 and HILO | Flat, Zero gravity, Anti-snore and timed TV position |
 | Memory | Two recalls normally, one on HILO, none on ST800 | Home Assistant saved positions after calibration |
 | Massage | By product; sonic massage with control box selectors 8 and 9, whatever the product, beside the product's own massage on/off where the product's **Legacy massage** is `normal`, `premier`, `ss400` or `kgd` | ❌ |
+| Speaker | Track keys, speaker volume, prompt sound volume and speaker reset with control box selectors 8 and 9 | ❌ |
 | Lights | Toggle on most products; on/off, color and brightness on ES700/SS800; none on 400E/HILO | ❌ |
 | Bed alarm | Mode, clock and date by product, per side on split beds | Home Assistant automations can schedule movement |
 | Privacy | Settings actions with control box selectors 2 and 9 | ❌ |
@@ -176,6 +177,14 @@ encoder output are listed in the profile below.
 | sonic on | P2 | `AA 00 00 06 05 02 00 01` |
 | bed page massage on | P2 | `AA 00 00 02 01 01 40` |
 | bed page massage off | P2 | `AA 00 00 02 01 01 41` |
+| previous track | P2 | `AA 00 00 06 0A 02 00 05` |
+| next track | P2 | `AA 00 00 06 0A 02 00 06` |
+| play pause | P2 | `AA 00 00 06 0A 02 00 07` |
+| speaker volume 15 | P2 | `AA 00 00 06 04 02 00 0F` |
+| reset speaker | P2 | `AA 00 00 06 09 02 00 01` |
+| prompt sound volume 15 | P2 | `AA 00 00 06 0D 02 00 0F` |
+| mute prompt sound | P2 | `AA 00 00 06 09 02 00 02` |
+| unmute prompt sound | P2 | `AA 00 00 06 09 02 00 03` |
 | opaque bed diagnostic query | P3 | `01 B4 01` |
 <!-- /generated -->
 
@@ -316,6 +325,19 @@ sends the P2 bed page frames in the table above; the bed reports no state
 for it. The ES500 Split-Head and ES500KGD-SHQ/SHK pages use their own
 sided helpers instead and have no such switch.
 
+Selectors 8 and 9 also have the app's Audio Control tab for the bed's own
+speaker. **Previous track**, **Play or pause** and **Next track** send its keys;
+like the other catalog extras they start disabled.
+**Speaker volume** (0-15) sends the volume, then queries the sonic state, whose
+reply carries the volume in the high nibble of byte 7. **Reset speaker**
+(confirmed, also disabled by default) resets the sound source. **Prompt sound
+volume** (0-15) is the Settings row: the reply carries it in the high nibble of
+byte 8 and its mute in byte 12 (high nibble 0 is muted). Setting 0 also mutes
+the prompt sound, as the app's last step down does; any other value unmutes a
+muted prompt sound, as its step up does, reading the sonic state first if this
+connection has none. Music the phone plays and the phone's Bluetooth speaker
+settings are not bed controls.
+
 #### Services
 
 | Action | Purpose |
@@ -454,8 +476,8 @@ with simulated links.
 ## Notes
 
 Wi-Fi provisioning, network administration, cloud/accounts, OTA transfers,
-phone/speaker/music controls and sleep-report analytics are outside this
-integration. Firmware reads and BED session ownership remain supported.
+music the phone plays, the phone's Bluetooth speaker settings and sleep-report
+analytics are outside this integration. The bed's own speaker is a bed control. Firmware reads and BED session ownership remain supported.
 No sleep/history/vitals quantity becomes a motor position.
 
 Historical sleep transfers, assembly, scoring, SQL persistence and upload are

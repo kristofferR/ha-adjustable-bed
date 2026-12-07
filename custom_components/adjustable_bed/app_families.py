@@ -174,6 +174,7 @@ from .const import (
     SLEEP_NUMBER_MCR_SERVICE_UUID,
     SLEEP_NUMBER_SERVICE_UUID,
     SOLACE_VARIANT_FLEXIREST,
+    SOLACE_VARIANT_HOMEKOBO,
     SOLACE_VARIANT_SLEEP_SOPHIE,
     SOLACE_VARIANT_SOPHIE,
     SOLACE_VARIANT_WOOSA,
@@ -1031,6 +1032,7 @@ def _explicit_solace_row(visit: Visit) -> str | None:
     """An explicit app row already answered the family question."""
     if visit.first and not visit.guided:
         return {
+            SOLACE_VARIANT_HOMEKOBO: "homekobo",
             SOLACE_VARIANT_WOOSA: "woosa",
             SOLACE_VARIANT_SOPHIE: "sophie",
             SOLACE_VARIANT_SLEEP_SOPHIE: "sleep_sophie",
@@ -1050,6 +1052,7 @@ SOLACE_FAMILY: Final = AppFamily(
     apps="HomeKobo, Sealy MotionFlex and Sweet Night apps",
     answers={
         "name_route": Answer(BED_TYPE_SOLACE, VARIANT_AUTO),
+        "homekobo": Answer(BED_TYPE_SOLACE, SOLACE_VARIANT_HOMEKOBO),
         "sophie": Answer(BED_TYPE_SOLACE, SOLACE_VARIANT_SOPHIE),
         "sleep_sophie": Answer(BED_TYPE_SOLACE, SOLACE_VARIANT_SLEEP_SOPHIE),
         "flexirest": Answer(BED_TYPE_SOLACE, SOLACE_VARIANT_FLEXIREST),

@@ -202,6 +202,7 @@ async def test_registered_light_action_idle_snapshot_admission_then_live_executi
                 "6e02010071",
                 "6e08010178",
                 "6e0a000179",
+                "6e15010185",
                 "6e0b003cb5",
                 "6e0cff128b6e0d345605",
             ]
@@ -239,7 +240,7 @@ async def test_idle_light_paths_recheck_new_live_capability(hass, ingress):
                 blocking=True,
             )
     ensure.assert_awaited_once()
-    assert written(c) == ["6e02010071", "6e08010178", "6e0a000179"]
+    assert written(c) == ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
     assert not button.available
 
 
@@ -255,7 +256,7 @@ async def test_known_idle_native_off_button_reconnects_and_sends_only_direct_clo
     with patch.object(c, "async_ensure_connected", reconnect(c)) as ensure:
         await button.async_press()
     ensure.assert_awaited_once()
-    assert written(c) == ["6e02010071", "6e08010178", "6e0a000179", "6e010075e4"]
+    assert written(c) == ["6e02010071", "6e08010178", "6e0a000179", "6e15010185", "6e010075e4"]
     with c.controller.side_scope(const.SIDE_RIGHT):
         assert not c.controller.controller_button_available(spec.key)
 

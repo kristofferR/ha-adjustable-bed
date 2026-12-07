@@ -492,11 +492,14 @@ the name against its own rules before any name changes:
 | [Dunlopillo Remote](beds/keeson.md#dunlopillo-remote) | 1 to 14 characters after outer spaces are removed; ASCII recommended because multibyte names can be cut short |
 | [Softide BLE H and Softide BLE M](beds/softide-eebb.md) | 1 to 14 printable ASCII characters after outer spaces are removed |
 | [Enso Remote](beds/keeson.md#enso-remote) | 1 to 14 characters after leading and trailing spaces are removed; names with accented letters are cut short (see the guide) |
+| [Titan by Enso](beds/keeson.md#titan-by-enso) and [Sherwood Bedding](beds/keeson.md#sherwood-bedding) | 1 to 14 characters after leading and trailing spaces are removed; names with accented letters are cut short (see the guide) |
 | [INNOVA](beds/keeson.md#innova-profile) | At most 14 characters as typed, not empty after leading and trailing spaces are removed |
 | [FurniMove](beds/furnimove.md#controls-and-actions) | One bed at a time; a name of at most 18 characters, after leading and trailing spaces are removed, that no other bed uses |
 | [DEWERT smart remote](beds/okin-nframe.md#dewert-smart-remote) and [Hästens remote](beds/okin-nframe.md#hästens-remote) | One receiver at a time; 1 to 18 UTF-8 bytes on receivers with the CSS settings service, otherwise 1 to 20 |
 | [HILDING ANDERS](beds/okin-nframe.md#hilding-anders) | One receiver at a time; 1 to 30 UTF-16 code units after leading and trailing spaces are removed. Most characters use one unit and some emoji, such as 😀, use two |
 | [V-MAT Basic](beds/vibradorm.md#v-mat-basic) | One receiver at a time; at most 10 characters after leading and trailing spaces are removed (empty allowed), and fewer for some special characters |
+| [swissflex](beds/okin-nframe.md#swissflex) and [rummel remote](beds/okin-nframe.md#rummel-remote) | 1 to 30 UTF-16 code units after leading and trailing spaces are removed. Most characters use one unit and supplementary characters such as emoji use two. The receiver needs a writable name characteristic |
+| [BicoFlex](beds/okin-nframe.md#bicoflex) | 1 to 18 UTF-8 bytes on receivers with the settings service, otherwise 1 to 20 on the name characteristic |
 
 ```yaml
 action: adjustable_bed.rename
@@ -634,7 +637,7 @@ data:
 | [Harlequin adjustable mattress](beds/okin-nframe.md#harlequin-adjustable-mattress) | `zero_g`, `flat`, `memory_1`, `memory_2`, `massage` (vibration) | Once or selected weekdays. Okin 24 Split uses Controlled side. Saved positions need `confirm_custom_position: true`. |
 | Jiecang apps | `flat`, `zero_g`, `anti_snore`, `memory_1`, `memory_2`, `yoga` where reported | `weekdays`, head and foot massage levels 0–3 |
 | [Progressive Sleep Drift Pro and Elite](beds/jiecang.md#progressive-sleep-a80) | `flat`, `anti_snore`, `zero_g`, `memory_1`, `memory_2` | Requires `slot` 1–5. Choose `weekdays` or leave them empty for once. Head and foot massage levels 0–3, `light`. The bed clock is set first |
-| Keeson app layouts (Ergomotion 4.0, Q-Plus and others) | None | `weekdays` or once, `massage` (wake vibration). One weekly and one one-time alarm; turning off clears both |
+| [Keeson app layouts](beds/keeson.md#alarm-tables) (Ergomotion 4.0, Q-Plus and others) | None | `slot` 1–6: up to three with `weekdays` and three once (today only), `massage` (wake vibration). Turning off a slot rewrites its table; with no slot set it clears both |
 | L2 Motion | None | Once; leave `slot` out. `massage_intensity` 1 or 2 |
 | MoodBase | None | Once on E-name layouts; leave `slot` out. `massage_intensity` 1 or 2 |
 | [Power Bob](beds/motomotion.md#power-bob-status-clock-and-alarm) | None | Once on names with `E` at index 11; leave `slot` out. `massage_intensity` 1 or 2. Turning off keeps the last known time unless you supply one, otherwise 00:00 |
@@ -681,6 +684,7 @@ data:
 | SUTA Smart Home (models whose app has an alarm) | None | `weekdays` or once. To turn an alarm off, send the same `time` and `weekdays` it was set with |
 | Symphony Sleep | `none`, `memory_1`, `memory_2` | Once |
 | Symphony Sleep Sense | By product | `weekdays` |
+| [Tempur China](beds/keeson.md#tempur-china) | `zero_g`, `tv` (required to turn on) | `slot` 1–3, `weekdays` or once, `massage` (foot vibration). All three alarms are sent together and replace the ones set in the app |
 | ComfortBase (Elevation, Ascend, Triton, Regal, KD400, SS500) | `none`, `memory_1`, `memory_2` | Optional `massage_intensity` 1–3 and `massage_duration` 10/20/30. Intensity enables the massage options and wave uses the current bed control selection. Omit `massage`, and omit intensity to leave massage off |
 | Hestia Motion | `none`, `memory_1`, `memory_2` | Optional `massage`, `massage_intensity` 1–3 and `massage_duration` 10/20/30; wave uses the native selector. No weekdays. Native controls also support intensity zero |
 | Ultramatic (ORE) | `none`, `massage`, `memory_1`, `memory_2` on the older bed route; `tv`, `massage`, `zero_g` on the newer | `weekdays` or once. Turning it on needs a `wake_action`; connect once first so the route is known |
@@ -1252,6 +1256,7 @@ Use `ergosportive_settings` with the bed's `device_id` and an operation.
 | `refresh_anti_snore` | Optional `bed_layout` (single or double), used for decoding the head angle. |
 | `anti_snore` | `level` (off, low, medium, or high). Active levels need the bed's `intensity`, `samples`, `period`, and `movement` values. Optional `head_angle` is a whole degree from 5 to 30. |
 | `anti_snore_schedule` | Sets the app's fixed 06:00 to 21:00 time limit. |
+| `massage_timer` | `massage_zone` (head or feet) and `massage_minutes` from 1 to 30, as a long press on that zone's massage button in the app. The zone needs its massage control enabled. |
 | `calibrate_motion` | `lift_time`, `lift_speed`, `down_time`, and `down_speed` from the bed model. |
 | `calibrate_magnitude` | `magnitude`, two hexadecimal digits from the saved sensor calibration. |
 | `calibrate_leave_bed` | `queen_parameters` and `king_parameters`, each 16 hexadecimal digits from the saved leave-bed calibration. |

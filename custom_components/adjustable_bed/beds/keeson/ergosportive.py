@@ -143,6 +143,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         }
         self._versions: dict[str, str | None] = {}
         self._firmware: tuple[str, str] | None = None
+        # When the last massage report arrived, and the last reported head and foot levels.
+        self._massage_report_at: float | None = None
+        self._massage_levels = (0, 0)
         self._firmware_received = asyncio.Event()
         self._settings_clock_until = 0.0
         self._clock_on_snore_level = False
@@ -297,6 +300,8 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._control_box = None
         self._remote_status.clear()
         self._alarm_reports.clear()
+        self._massage_report_at = None
+        self._massage_levels = (0, 0)
         self._brightness_pending = False
         self._diagnosis = None
         self.forward_controller_state_updates(
@@ -312,6 +317,13 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
     @property
     def _hardware_218(self) -> bool:
         return self._alarm_edition is app.AlarmEdition.FADE
+
+    @property
+    def _newer_control_box(self) -> bool:
+        box, version = self._control_box or ("", 0)
+        return (box.lower().startswith("smart_") and version >= 113) or (
+            box.lower().startswith("gm_dfu") and version >= 130
+        )
 
     def _receive_remote(self, frame: bytes) -> None:
         if 11 <= len(frame) < 25 and frame[0] == 0x8B:
@@ -364,17 +376,19 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 self._remote_status["alarms"] = records[:5]
                 self._remote_status["flat_alarm"] = records[5]
                 self._alarm_reports.clear()
-        box, version = self._control_box or ("", 0)
-        newer_box = (box.lower().startswith("smart_") and version >= 113) or (
-            box.lower().startswith("gm_dfu") and version >= 130
-        )
+        newer_box = self._newer_control_box
         hardware_218 = self._hardware_218
-        if len(frame) == 22 and frame[:2] == b"\xdd\xee" and frame[3] == 1 and hardware_218 and newer_box:
+        massage_report = frame[:2] == b"\xdd\xee" and len(frame) > 3 and frame[3] == 1
+        if massage_report and hardware_218 and newer_box:
+            # Any such report marks massage as running; only the long one carries levels.
+            self._massage_report_at = asyncio.get_running_loop().time()
+        if len(frame) == 22 and massage_report and hardware_218 and newer_box:
             ticks = int.from_bytes(frame[11:15], "little")
             self._remote_status["massage"] = {
                 "head_level": frame[8], "foot_level": frame[9],
                 "reported_minutes": (ticks if ticks <= 0x7FFFFFFF else 0) // 6000,
             }
+            self._massage_levels = (frame[8], frame[9])
         feedback = codec.ergosportive_feedback(frame, hardware_218=hardware_218)
         if feedback.lamp is not None and self.profile.controls & {"lamp", "brightness"}:
             self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(feedback.lamp))
@@ -620,6 +634,139 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         finally:
             if attempted:
                 await self._release(link, token, secondary=not memory_hold)
+
+    async def _run_steps(self, steps: tuple[tuple[int, bytes], ...]) -> None:
+        """Send frames at their times after the press, like the app's posted handlers.
+
+        Once a frame that moves or starts something is attempted, an interrupted
+        sequence still sends its outstanding release frames on its original link.
+        """
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        token = self._subscription
+        releases = (codec.instruction(0), codec.ergosportive_secondary_release())
+        start = asyncio.get_running_loop().time()
+        owed: list[bytes] = []
+        ordered = sorted(steps, key=lambda step: step[0])
+        try:
+            for index, (at_ms, frame) in enumerate(ordered):
+                wait = start + at_ms / 1000 - asyncio.get_running_loop().time()
+                if wait > 0:
+                    await cancellable(asyncio.sleep(wait), cancel)
+                on_start = None
+                if frame not in releases:
+                    later = [step for _, step in ordered[index + 1:] if step in releases]
+
+                    def admitted(later: list[bytes] = later) -> None:
+                        # Owed only once the activating frame actually goes out.
+                        owed.extend(release for release in later if release not in owed)
+
+                    on_start = admitted
+                await self._send(link, frame, cancel, subscription=token, on_start=on_start)
+                if frame in owed:
+                    owed.remove(frame)
+        except BaseException:
+            if owed:
+                await self._settle_releases(link, token, tuple(owed))
+            raise
+
+    async def _settle_releases(
+        self, link: Link, token: object | None, frames: tuple[bytes, ...]
+    ) -> None:
+        """Send each owed release on its original link; a STOP is settled only by the full set."""
+
+        async def cleanup() -> None:
+            sent: set[bytes] = set()
+            failure: BaseException | None = None
+            for frame in frames:
+                try:
+                    self._live(link, cleanup=True)
+                except ConnectionError:
+                    break
+                if token is None or self._subscription is not token:
+                    break
+                try:
+                    await self._send(link, frame, asyncio.Event(), subscription=token, cleanup=True)
+                except Exception as err:  # The remaining release still goes out.
+                    failure = failure or err
+                    continue
+                sent.add(frame)
+            stop = {codec.instruction(0)} | (
+                {codec.ergosportive_secondary_release()} if self.profile.secondary_release else set()
+            )
+            if (
+                stop <= sent
+                and self._subscription is token
+                and self._link is link
+                and (context := current_command_context()) is not None
+            ):
+                context.cleanup_stop_sent = True
+            if failure is not None:
+                raise failure
+
+        await settled(cleanup())
+
+    async def run_sequence(self, name: str) -> None:
+        if name not in app.SEQUENCES or name not in self.profile.controls:
+            raise invalid("ergosportive_control")
+        hardware_221 = self.profile.secondary_release
+        frames = {"zero": codec.instruction(0)}
+        if name == "little_swallow":
+            frames["key"] = codec.instruction(app.LITTLE_SWALLOW)
+            steps = [(at, frames[frame]) for at, frame in app.LITTLE_SWALLOW_STEPS]
+            if hardware_221:
+                steps.append((app.YOGA_221_MS, codec.ergosportive_yoga(*app.YOGA_221)))
+        elif name in app.SOUNDWAVE_MASSAGES:
+            frames["massage"] = codec.ergosportive_soundwave_massage(*app.SOUNDWAVE_MASSAGES[name])
+            steps = [(at, frames[frame]) for at, frame in app.SOUNDWAVE_STEPS]
+            if hardware_221:
+                steps.append((app.SOUNDWAVE_221_MS, codec.ergosportive_secondary_release()))
+        else:
+            frames["one_key"] = codec.ergosportive_one_key(sleep=name == "one_key_sleep")
+            steps = [(at, frames[frame]) for at, frame in app.ONE_KEY_STEPS]
+            if hardware_221:
+                steps.insert(0, (0, codec.ergosportive_yoga(*app.ONE_KEY_221)))
+        await self._run_steps(tuple(steps))
+
+    def _massaging(self, zone: str) -> bool:
+        """Whether the app would only send the timer: a recent report with this zone running."""
+        at = self._massage_report_at
+        if at is None:
+            return False
+        newer = self._firmware is not None and float(self._firmware[1]) > 2.09
+        window = app.MASSAGE_REPORT_WINDOW_S[0 if newer else 1]
+        if asyncio.get_running_loop().time() - at > window:
+            return False
+        head, foot = self._massage_levels
+        return {"head": head != 0, "feet": foot != 0}[zone]
+
+    def validate_massage_timer(self, zone: str, minutes: int) -> None:
+        if (
+            zone not in app.MASSAGE_TIMER_ZONES
+            or app.MASSAGE_TIMER_ZONES[zone] not in self.profile.controls
+            or minutes not in app.MASSAGE_TIMER_MINUTES
+        ):
+            raise invalid("ergosportive_settings")
+
+    async def set_zone_massage_timer(self, zone: str, minutes: int) -> None:
+        """A long press on a massage zone: its 1 to 30 minute timer."""
+        self.validate_massage_timer(zone, minutes)
+        timer = codec.ergosportive_massage_timer(minutes)
+        secondary = codec.ergosportive_secondary_release()
+        hardware_221 = self.profile.secondary_release
+        if self._massaging(zone):
+            steps = [(0, timer)]
+            if hardware_221:
+                steps.append((app.MASSAGE_TIMER_DIRECT_221_MS, secondary))
+        else:
+            # The zone's massage key with the app's own release, then the timer,
+            # all timed from the press.
+            key = codec.instruction(app.WORDS[app.MASSAGE_TIMER_ZONES[zone]])
+            steps = [(0, key), (app.RELEASE_MS, codec.instruction(0))]
+            steps += [(at, timer) for at in app.MASSAGE_TIMER_RESTART_MS]
+            if hardware_221:
+                steps += [(app.SECONDARY_MS, secondary), (app.MASSAGE_TIMER_RESTART_221_MS, secondary)]
+        await self._run_steps(tuple(steps))
 
     async def stop_all(self) -> None:
         if (context := current_command_context()) is not None:
@@ -981,6 +1128,18 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 )
                 assert spec is not None
             buttons.append(spec)
+        for name, label in app.SEQUENCES.items():
+            if name in self.profile.controls:
+                spec = catalog_button(
+                    f"ergosportive_{name}", label,
+                    lambda c, name=name: require_controller(c, ErgoSportiveController).run_sequence(name),
+                    scheduler_resource="*",
+                    kind=Kind.MASSAGE
+                    if name == "one_key_recovery" or name in app.SOUNDWAVE_MASSAGES
+                    else Kind.PRESET,
+                )
+                assert spec is not None
+                buttons.append(spec)
         buttons.append(ControllerButtonSpec(
             "ergosportive_refresh_report", "Refresh bed report",
             lambda c: require_controller(c, ErgoSportiveController).refresh_report(),

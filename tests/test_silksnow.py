@@ -20,7 +20,6 @@ from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.pairing import supports_single_address_pairing
 from custom_components.adjustable_bed.profiles.silksnow import (
     ACTIONS,
-    EXCLUDED_ACTIONS,
     PROFILES,
 )
 from tests.alarm_helpers import call_set_alarm
@@ -245,11 +244,11 @@ def test_exact_accepted_product_membership_and_overrides(key):
             for x in FROZEN["commands"]
             if x["detail"] == detail
         ]
-    assert EXCLUDED_ACTIONS.isdisjoint(ctrl.actions)
     assert supports_single_address_pairing("silksnow", key) == raw[11]
     assert not ctrl.supports_single_address_pairing
     assert not frames(c)
-    assert not any("music" in spec.key for spec in ctrl.controller_button_specs)
+    # The music page belongs to the products with the music flag.
+    assert any(spec.key.startswith("casper_music_page_") for spec in ctrl.controller_button_specs) is raw[8]
     for spec in ctrl.controller_button_specs:
         if spec.key.startswith("silksnow_") and spec.key not in (
             "silksnow_alarm_refresh", "silksnow_sleep_soothing"
@@ -262,7 +261,8 @@ async def test_six_gatt_routes_initialize_and_send_exact_premier_overrides(trans
     ctrl, c = bed(transport=transport)
     await ctrl.start_notify()
     assert frames(c) == (
-        ["00", "01", "01"] if transport == 0 else ["6e02010071", "6e08010178", "6e0a000179"]
+        ["00", "01", "01", "01"] if transport == 0
+        else ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
     )
     c.client.write_gatt_char.reset_mock()
     for method in (ctrl.move_head_up, ctrl.move_back_up, ctrl.move_legs_up):
@@ -283,7 +283,7 @@ async def test_nullable_writer_and_stored_encoding_are_independent():
     await ctrl.start_notify()
     assert ctrl._write_char is raw_service.characteristics[0]
     assert ctrl._notify_char is unknown.characteristics[1]
-    assert frames(c) == ["6e02010071", "6e08010178", "6e0a000179"]
+    assert frames(c) == ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
     ctrl.on_disconnect()
     c.client.services = [unknown]
     c.client.write_gatt_char.reset_mock()
@@ -652,7 +652,7 @@ def test_parser_keeps_only_direct_bed_events_and_raw_motor_identity():
     for vector in FROZEN["vectors"]:
         if vector["action"] == "parse":
             assert decode(bytes.fromhex(vector["expected_bytes"])) is not None
-    assert decode(bytes.fromhex("6e16010186")) is None
+    assert decode(bytes.fromhex("6e16010186")).name == "music_available"
     parser = Receive()
     packet = bytes.fromhex("6e200b040102001234563c")
     assert not parser.feed(packet[:4])
@@ -736,3 +736,132 @@ async def test_both_sides_cleanup_does_not_target_the_unattempted_side():
     with ctrl.side_scope("both"):
         await ctrl.move_back_up()
     assert frames(c) == ["6e01002493", "6e01006edd"]
+
+
+@pytest.mark.parametrize("transport", [0, 1])
+async def test_music_page_follows_the_bed_music_reply(transport, monkeypatch):
+    from custom_components.adjustable_bed.beds.casper_base import controller as casper
+
+    monkeypatch.setattr(casper, "MUSIC_PAGE_WAIT_S", 0.01)
+    single = transport == 0
+    ctrl, c = bed("nisconxc455b", transport=transport)
+    native_runtime(ctrl, c)
+    await ctrl.start_notify()
+    # The app's product menu asks for music after the clock and light.
+    assert frames(c)[3] == ("01" if single else "6e15010185")
+    page = {
+        spec.key.removeprefix("casper_music_page_"): spec
+        for spec in ctrl.controller_button_specs
+        if spec.key.startswith("casper_music_page_")
+    }
+    assert set(page) == {
+        "musicbluetoothswitch", "musicnextsong", "musicpauseplay", "musicprevioussong",
+        "musicshakemode", "musicswitchsoundtrack", "musicvolumudown", "musicvolumuup",
+    }
+    assert not any(ctrl.controller_button_available(spec.key) for spec in page.values())
+    with pytest.raises(ValueError):
+        await page["musicnextsong"].press_fn(ctrl)
+    receive = c.client.start_notify.call_args.args[1]
+    receive(None, bytearray.fromhex("6e16010186"))
+    assert all(ctrl.controller_button_available(spec.key) for spec in page.values())
+
+    async def press(key):
+        c.client.write_gatt_char.reset_mock()
+        await page[key].press_fn(ctrl)
+        return frames(c)
+
+    def sent(*codes):
+        return [codec.function(code, single=single).hex() for code in codes]
+
+    assert await press("musicnextsong") == sent(0xD3)
+    assert await press("musicvolumuup") == sent(0xD4)
+    # With Bluetooth audio off, switching the sound track turns it on first, as the page does.
+    assert await press("musicswitchsoundtrack") == sent(0xD8, 0xC4)
+    assert ctrl._music_bluetooth
+    assert await press("musicbluetoothswitch") == sent(0xD8)
+    assert not ctrl._music_bluetooth
+
+
+def test_products_without_the_music_flag_have_no_music_page():
+    ctrl, _ = bed("slikpremier")
+    assert not any(spec.key.startswith("casper_music_page_") for spec in ctrl.controller_button_specs)
+
+
+async def test_music_page_survives_a_reconnect_and_waits_for_its_reply(monkeypatch):
+    from custom_components.adjustable_bed.beds.casper_base import controller as casper
+
+    monkeypatch.setattr(casper, "MUSIC_PAGE_WAIT_S", 0.05)
+    ctrl, c = bed("nisconxc455b")
+    native_runtime(ctrl, c)
+    await ctrl.start_notify()
+    c.client.start_notify.call_args.args[1](None, bytearray.fromhex("6e16010186"))
+    key = "casper_music_page_musicnextsong"
+    spec = next(spec for spec in ctrl.controller_button_specs if spec.key == key)
+    # An idle disconnect keeps the page a bed has already confirmed, also in
+    # the controller the next connection builds.
+    ctrl.on_disconnect()
+    assert ctrl.controller_button_available(key)
+    c.capability_controller = ctrl
+    ctrl._music_bluetooth = True
+    replacement = SilkSnowController(c, product="nisconxc455b")
+    assert replacement.controller_button_available(key)
+    # Bluetooth audio the bed last had stays on until it reports otherwise.
+    assert replacement._music_bluetooth
+    ctrl._music_bluetooth = False
+    assert not SilkSnowController(c, product="nisconup355b").controller_button_available(
+        "casper_music_page_musicnextsong"
+    )
+    await ctrl.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    press = asyncio.create_task(spec.press_fn(ctrl))
+    for _ in range(3):
+        await asyncio.sleep(0)
+    assert not frames(c)
+    c.client.start_notify.call_args.args[1](None, bytearray.fromhex("6e16010186"))
+    await press
+    assert frames(c) == [codec.function(0xD3).hex()]
+    # Without a reply on this connection, the press is refused after a short wait.
+    ctrl.on_disconnect()
+    await ctrl.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    with pytest.raises(ValueError):
+        await spec.press_fn(ctrl)
+    assert not frames(c)
+
+
+async def test_music_bluetooth_changes_only_when_its_frame_went_out():
+    ctrl, c = bed("nisconxc455b")
+    native_runtime(ctrl, c)
+    await ctrl.start_notify()
+    c.client.start_notify.call_args.args[1](None, bytearray.fromhex("6e16010186"))
+    switch = next(
+        spec for spec in ctrl.controller_button_specs
+        if spec.key == "casper_music_page_musicbluetoothswitch"
+    )
+    c.client.write_gatt_char.side_effect = asyncio.CancelledError
+    with pytest.raises(asyncio.CancelledError):
+        await switch.press_fn(ctrl)
+    assert not ctrl._music_bluetooth
+    c.client.write_gatt_char.side_effect = None
+    await switch.press_fn(ctrl)
+    assert ctrl._music_bluetooth
+
+
+async def test_a_bluetooth_report_during_the_switch_write_wins():
+    ctrl, c = bed("nisconxc455b")
+    native_runtime(ctrl, c)
+    await ctrl.start_notify()
+    receive = c.client.start_notify.call_args.args[1]
+    receive(None, bytearray.fromhex("6e16010186"))
+    switch = next(
+        spec for spec in ctrl.controller_button_specs
+        if spec.key == "casper_music_page_musicbluetoothswitch"
+    )
+
+    async def write(*_args, **_kwargs):
+        # The bed reports Bluetooth audio still off while the switch is pending.
+        receive(None, bytearray.fromhex("6e90b00000"))
+
+    c.client.write_gatt_char.side_effect = write
+    await switch.press_fn(ctrl)
+    assert not ctrl._music_bluetooth

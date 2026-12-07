@@ -20,8 +20,9 @@ firmware versions are unverified.
 | Feature | Availability |
 |---------|--------------|
 | Heat level, bed mode, receiver clock and weekly schedules | All layouts |
-| Left and right firmness | ONE, TWO and THREE |
-| Left and right waist firmness | TWO |
+| Left and right firmness, and the current firmness the bed reports | ONE, TWO and THREE |
+| Left and right waist firmness, and the current waist firmness | TWO |
+| Left and right heart and breathing rates from the bed | All layouts |
 | Start and end traction for each side | THREE |
 | Guided firmness gauge | ONE |
 | Lift position, movement, presets and local memories | Whole bed or split heads with shared foot |
@@ -135,8 +136,10 @@ slider value divided by five with integer truncation.
 
 The receiver stream uses `BB` followed by the full frame length. Notifications
 may span GATT packets or arrive together. A receiver frame's trailing byte is
-ignored. State reports carry heat and body firmness, waist firmness, or mode
-and schedules. Lift positions use the app's scale. The four raw lift values,
+ignored. State reports carry heat, body firmness and the left sleeper's heart
+and breathing rates (`31 01`, bytes 12 and 13), the right sleeper's rates
+(`31 03`, bytes 9 and 10), waist firmness, or mode and schedules. Support
+captures redact these notifications, because they carry both sleepers' rates. Lift positions use the app's scale. The four raw lift values,
 lift time, and clock and heat status are available in diagnostics.
 
 ### STOP and release behavior
@@ -202,9 +205,12 @@ the integration's Bluetooth connection setting.
 
 #### Notifications
 
-Heat and firmness controls display the latest applicable report. Saved
-firmness, current firmness, lift fields, schedules and reply status are
-available in diagnostics.
+Heat and firmness controls display the latest applicable report. The
+**Current firmness** sensors show the bed's current values as the app's
+firmness pages do; the waist value is shown times 0.625, as in the app. The
+heart and breathing rate sensors show the app's data page values, and are
+unknown while a rate is zero. Saved firmness, lift fields, schedules and reply
+status are available in diagnostics.
 
 #### Services
 

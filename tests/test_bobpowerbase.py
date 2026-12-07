@@ -102,13 +102,14 @@ async def test_persisted_product_layout_reaches_actual_factory(hass, product, la
 def test_all_catalog_actions_and_precise_gates():
     assert {a.short for a in ACTIONS.values()} == {
         0x24, 0x25, 0x26, 0x27, 0x29, 0x2A, 0x3F, 0x40, 0x41, 0x42, 0x31, 0x3C,
-        0x4C, 0x4E, 0x48, 0x5E, 0x5F, 0x63, 0x61, 0x46, 0x45, 0x58, 0x2E, 0x2F,
+        0x4C, 0x4E, 0x48, 0x5E, 0x5F, 0x63, 0x61, 0x46, 0x45, 0x58, 0x2E, 0x2F, 0xD8,
     }
     assert {a.long for a in ACTIONS.values() if a.long} == {0x69, 0x66, 0x64, 0x2B, 0x2C}
     for key, product in CATALOG.products.items():
         assert len(product.alarms) == 5 and product.repeat_alarm
         assert ("light" in product.actions) == key.startswith("elite")
         assert ("massage_head" in product.actions) == key.startswith("ultra")
+        assert ("music" in product.actions) == key.startswith("ultra")
         assert product.sleep == "deviceSleepMonitoringNone"
 
 
@@ -190,7 +191,7 @@ def test_scan_candidates_require_explicit_app_product(name):
     assert "bobpowerbase" in {found.bed_type, *(found.ambiguous_types or ())}
 
 
-@pytest.mark.parametrize(("key", "code"), (("reset", 0x31), ("massage_head", 0x4C)))
+@pytest.mark.parametrize(("key", "code"), (("reset", 0x31), ("massage_head", 0x4C), ("music", 0xD8)))
 async def test_actual_one_shot_entities_do_not_send_release(hass, fake_time, key, code):
     c = runtime(hass)
     spec = next(s for s in c.controller.controller_button_specs if s.key == "goodvibe_" + key)

@@ -3468,6 +3468,9 @@
       "massage_circulation_hip": {
         "name": "Massage hip loop"
       },
+      "massage_circulation_lumbar": {
+        "name": "Massage lumbar loop"
+      },
       "shuda_release": {
         "name": "Release held control"
       },
@@ -5385,14 +5388,8 @@
       "sophie_program_zero_g": {
         "name": "Save or clear zero gravity position"
       },
-      "stareep_106_query_version": {
-        "name": "Request receiver version"
-      },
       "stareep_lullaby_standard": {
         "name": "Use standard lullaby settings"
-      },
-      "stareep_106_query_child_lock": {
-        "name": "Request child lock status"
       },
       "sophie_program_anti_snore": {
         "name": "Save or clear anti-snore position"
@@ -6796,6 +6793,18 @@
       }
     },
     "sensor": {
+      "shus_left_current_firmness": {
+        "name": "Left current firmness"
+      },
+      "shus_right_current_firmness": {
+        "name": "Right current firmness"
+      },
+      "shus_left_current_waist_firmness": {
+        "name": "Left current waist firmness"
+      },
+      "shus_right_current_waist_firmness": {
+        "name": "Right current waist firmness"
+      },
       "harlequin_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -8406,6 +8415,18 @@
       "heart_rate_left": {
         "name": "Left heart rate"
       },
+      "body_movement_count": {
+        "name": "Body movement count"
+      },
+      "body_movement_count_left": {
+        "name": "Left body movement count"
+      },
+      "body_movement_count_right": {
+        "name": "Right body movement count"
+      },
+      "self_check_status": {
+        "name": "Self check status"
+      },
       "heart_rate_right": {
         "name": "Right heart rate"
       },
@@ -9069,6 +9090,9 @@
       "smartbed_sonic": {
         "name": "Sonic massage"
       },
+      "smartbed_sonic_usb": {
+        "name": "USB music"
+      },
       "meise_motion_privacy": {
         "name": "Privacy"
       },
@@ -9152,6 +9176,9 @@
       }
     },
     "binary_sensor": {
+      "tsi_rfp_music_massage": {
+        "name": "Music massage"
+      },
       "stareep_alarm_enabled": {
         "name": "Wake alarm enabled"
       },
@@ -9592,6 +9619,12 @@
       }
     },
     "number": {
+      "symphony_speaker_volume": {
+        "name": "Speaker volume"
+      },
+      "symphony_prompt_volume": {
+        "name": "Prompt sound volume"
+      },
       "softide_335_waist_heat_duration": {
         "name": "Waist heating timer"
       },
@@ -10263,6 +10296,9 @@
       },
       "smartbed_sonic_wave": {
         "name": "Sonic massage wave"
+      },
+      "smartbed_sonic_volume": {
+        "name": "Music volume"
       },
       "smartbed_left_massage": {
         "name": "Left massage intensity"
@@ -12009,6 +12045,8 @@
         "enabled": {"name": "Store sleep data", "description": "The requested sleep data storage state."},
         "confirmed": {"name": "Confirm calibration", "description": "Confirm before replacing the bed's calibration."},
         "minutes": {"name": "Flat timer", "description": "Choose 20, 40, 60, 80, 100, 120 or 240 minutes. Zero cancels."},
+        "massage_zone": {"name": "Massage zone", "description": "The zone whose massage timer to set, as a long press on its massage button does."},
+        "massage_minutes": {"name": "Massage minutes", "description": "The massage timer, from 1 to 30 minutes."},
         "storage_side": {"name": "Storage side", "description": "Which side of the receiver stores data. Leave unset for both or a single bed."},
         "bed_layout": {"name": "Bed layout", "description": "The receiver's single or double bed setting for head angle calibration."},
         "level": {"name": "Sensitivity", "description": "Choose the anti-snore sensitivity or turn it off."},
@@ -16965,9 +17003,6 @@
     "stareep_thermal_status": {
       "message": "The Stareep receiver did not report both temperature zones. Check that the selected address belongs to your MI 70."
     },
-    "stareep_massage_intensity_unavailable": {
-      "message": "Start massage in this zone before changing its intensity."
-    },
     "stareep_lullaby_minimum_above_maximum": {
       "message": "Lullaby minimum brightness must be {maximum}% or lower."
     },
@@ -18081,6 +18116,9 @@
     "alarm_time_whole_minutes": {
       "message": "Alarm times are set in whole minutes. Remove the seconds."
     },
+    "alarm_time_passed": {
+      "message": "The alarm time passed before {device_name} could be reached. Set the alarm again."
+    },
     "alarm_midnight_requires_action_or_repeat": {
       "message": "Choose a wake action or a repeat day for a midnight alarm on this bed."
     },
@@ -18563,6 +18601,9 @@
     },
     "okin_remote_bts_name": {
       "message": "Enter a Bluetooth name with 1 to {limit} bytes in UTF-8."
+    },
+    "okin_gateway_name": {
+      "message": "Enter a Bluetooth name of 1 to {limit} UTF-16 code units. Most characters use one, and supplementary characters such as most emoji use two."
     },
     "hilding_anders_name": {
       "message": "Enter a Bluetooth name of 1 to {limit} UTF-16 units. Most characters use one unit; some emoji, such as 😀, use two."
@@ -20250,7 +20291,8 @@
     },
     "solace_family_choice": {
       "options": {
-        "name_route": "HomeKobo, Sealy MotionFlex or Sweet Night app",
+        "name_route": "Sealy MotionFlex or Sweet Night app",
+        "homekobo": "HomeKobo app",
         "woosa": "Woosa Sleep app",
         "motion_bed": "Motion Bed app",
         "electrobed": "ELECTROBED app",
@@ -21463,7 +21505,8 @@
         "calibrate_magnitude": "Set sensor magnitude",
         "calibrate_leave_bed": "Set leave-bed calibration",
         "storage": "Set sleep data storage",
-        "timed_flat": "Set Flat timer"
+        "timed_flat": "Set Flat timer",
+        "massage_timer": "Set a massage zone's timer"
       }
     },
     "ergosportive_bed_layout": {
@@ -21471,6 +21514,12 @@
     },
     "ergosportive_anti_snore_level": {
       "options": {"off": "Off", "low": "Low", "medium": "Medium", "high": "High"}
+    },
+    "ergosportive_massage_zone": {
+      "options": {
+        "head": "Head",
+        "feet": "Foot"
+      }
     },
     "ergosportive_flat_delay": {
       "options": {

@@ -401,6 +401,9 @@
  "binary_sensor:taly_child_lock": {
   "card_section": "hidden"
  },
+ "binary_sensor:tsi_rfp_music_massage": {
+  "card_section": "massage"
+ },
  "button:active_sleep_height_ack": {
   "card_section": "utility"
  },
@@ -2363,6 +2366,9 @@
  "button:massage_circulation_leg": {
   "card_section": "massage"
  },
+ "button:massage_circulation_lumbar": {
+  "card_section": "massage"
+ },
  "button:massage_foot_down": {
   "card_section": "massage"
  },
@@ -4142,12 +4148,6 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "starcode_union"
- },
- "button:stareep_106_query_child_lock": {
-  "card_section": "hidden"
- },
- "button:stareep_106_query_version": {
-  "card_section": "hidden"
  },
  "button:stareep_lullaby_standard": {
   "card_section": "utility"
@@ -6199,6 +6199,9 @@
  "number:smartbed_sonic_head": {
   "card_section": "massage"
  },
+ "number:smartbed_sonic_volume": {
+  "card_section": "utility"
+ },
  "number:smartbed_sonic_wave": {
   "card_section": "massage"
  },
@@ -6255,6 +6258,12 @@
  },
  "number:symphony_light_brightness": {
   "card_section": "lighting"
+ },
+ "number:symphony_prompt_volume": {
+  "card_section": "utility"
+ },
+ "number:symphony_speaker_volume": {
+  "card_section": "utility"
  },
  "number:thrivesleep_light_seconds": {
   "card_section": "lighting"
@@ -7031,6 +7040,9 @@
  },
  "sensor:bobpowerbase_status": {
   "card_section": "hidden"
+ },
+ "sensor:body_movement_count": {
+  "card_section": "utility"
  },
  "sensor:breathing_rate": {
   "card_section": "utility"
@@ -7971,11 +7983,26 @@
   "card_section": "massage",
   "card_role": "timer"
  },
+ "sensor:self_check_status": {
+  "card_section": "hidden"
+ },
  "sensor:shuda_alarm_1": {
   "card_section": "utility"
  },
  "sensor:shuda_alarm_2": {
   "card_section": "utility"
+ },
+ "sensor:shus_left_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:shus_left_current_waist_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:shus_right_current_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:shus_right_current_waist_firmness": {
+  "card_section": "hidden"
  },
  "sensor:silksnow": {
   "card_section": "hidden"
@@ -8814,6 +8841,9 @@
  },
  "switch:smartbed_sonic": {
   "card_section": "massage"
+ },
+ "switch:smartbed_sonic_usb": {
+  "card_section": "utility"
  },
  "switch:stareep_back_massage": {
   "card_section": "massage"

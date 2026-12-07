@@ -16,6 +16,16 @@ SIGNALS: Final = {
 }
 
 
+def music_bluetooth(frame: bytes) -> bool | None:
+    """The bed speaker's Bluetooth audio, from either report the music page reads."""
+    if len(frame) == 5 and frame[:2] == b"\x6e\x90" and frame[2] >> 4 == 0x0B:
+        return bool(frame[3] & 4)
+    # The music handler reads its subtype from byte 4 and the operation from byte 5.
+    if len(frame) > 8 and frame[1] == 0x20 and frame[3] == 9 and frame[4] == 3 and frame[5] in (2, 3):
+        return frame[7] == 1
+    return None
+
+
 @dataclass(frozen=True, slots=True)
 class Alarm:
     number: int
@@ -36,6 +46,9 @@ class Receive:
     occupied_alarm_slots: dict[int, int] = field(default_factory=dict)
     alarm_record_revisions: dict[int, int] = field(default_factory=dict)
     split: bool | None = None
+    # The bed speaker's Bluetooth audio, from its music record.
+    music_bluetooth: bool | None = None
+    music_bluetooth_reports: int = 0
     last_ack: str | None = None
 
     def expire(self) -> None:
@@ -74,7 +87,13 @@ class Receive:
                 del self.pending[:end]
                 self._common(frame)
 
+    def _music_bluetooth(self, frame: bytes) -> None:
+        if (value := music_bluetooth(frame)) is not None:
+            self.music_bluetooth = value
+            self.music_bluetooth_reports += 1
+
     def _common(self, frame: bytes) -> None:
+        self._music_bluetooth(frame)
         if signal := SIGNALS.get(frame):
             if signal in ("clock", "light", "music"):
                 self.capabilities.add(signal)
@@ -91,6 +110,8 @@ class Receive:
             self._remember_alarm(Alarm(*frame[6:12]))
         elif domain == 0x0B and operation in (2, 3) and sub == 2 and len(frame) > 8:
             self.split = frame[7] != 2
+        else:
+            self._music_bluetooth(frame)
 
     def _remember_alarm(self, record: Alarm) -> bool:
         self.alarm_revision += 1

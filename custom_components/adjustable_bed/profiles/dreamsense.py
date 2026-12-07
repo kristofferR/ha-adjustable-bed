@@ -15,6 +15,23 @@ TICK_MS: Final = 100
 PROBE_MS: Final = 300
 EXPIRY_MS: Final = 500
 LIGHT_CLOSE_CODE: Final = 0x75
+# The music page for the bed's speaker, shown for products with the music flag
+# once the bed answers the music query. Its callbacks send no side.
+MUSIC_PAGE: Final = {
+    "music_play_pause": ("Play or pause", 0xD7),
+    "music_previous": ("Previous track", 0xD2),
+    "music_next": ("Next track", 0xD3),
+    "music_volume_up": ("Volume up", 0xD4),
+    "music_volume_down": ("Volume down", 0xD5),
+    "music_bluetooth": ("Bluetooth audio on/off", 0xD8),
+    "music_source": ("Switch audio source", 0xC4),
+}
+MUSIC_BLUETOOTH: Final = 0xD8
+MUSIC_SOURCE: Final = 0xC4
+# Switching the source is refused for 2 s after a switch. When Bluetooth audio
+# is off it turns it on first, then sends the switch 0.9 s after the press.
+MUSIC_SOURCE_GUARD_S: Final = 2.0
+MUSIC_SOURCE_DELAY_S: Final = 0.9
 ALARM_REFRESH_MS: Final = 200
 
 

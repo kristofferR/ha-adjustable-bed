@@ -443,18 +443,33 @@ async def test_actual_empty_name_does_not_reuse_cached_timing(monkeypatch):
     assert not packets(target)
 
 
-@pytest.mark.parametrize("layout", ["F4RM", "FGRM", "FMRM", "FNRM"])
-async def test_media_resource_is_never_an_executable_bed_control(clock, layout):
+@pytest.mark.parametrize(
+    ("layout", "frames"),
+    [
+        ("FGRM", {
+            "Previous music track": "6e0100d241",
+            "Next music track": "6e0100d342",
+            "Music volume up": "6e0100d443",
+            "Music volume down": "6e0100d544",
+            "Music play/pause": "6e0100d746",
+            "Bluetooth music on/off": "6e0100d847",
+            "Music lock": "6e0100d948",
+        }),
+        ("CWRM", {
+            "Adjust volume": "6e0100b726",
+            "Switch music": "6e0100b827",
+            "Turn off music": "6e0100b928",
+        }),
+        ("G7RM", {"Bluetooth music on/off": "6e0100d847"}),
+    ],
+)
+async def test_music_keys_drive_the_bases_speaker(clock, layout, frames):
     ctrl, target = controller(layout)
-    node = next(
-        c.node
-        for c in ctrl._controls
-        if c.resource_keys.get("press_short") == "@string/k_start_pause"
-    )
-    with raises_key("sleepfunction_control"):
-        await ctrl.execute_action(node)
-    assert not any(s.key.startswith(f"sleepfunction_{node}_") for s in ctrl.controller_button_specs)
-    assert not packets(target)
+    specs = {s.name: s for s in ctrl.controller_button_specs}
+    for name, frame in frames.items():
+        target.client.write_gatt_char.reset_mock()
+        await specs[name].press_fn(ctrl)
+        assert packets(target) == [frame, "6e01006edd"], name
 
 
 async def test_raw_callback_cannot_become_a_framed_side_after_reconnect(clock):
@@ -635,14 +650,13 @@ async def test_native_platform_discovers_hold_saves_and_raw_routes(hass, clock, 
 
 
 @pytest.mark.parametrize("layout,node", [("FGRM", 1), ("FMRM", 2), ("FNRM", 5)])
-async def test_media_short_gesture_does_not_hide_its_native_long_lock(clock, layout, node):
+async def test_music_lock_tap_and_its_long_press_lock_stay_separate(clock, layout, node):
     ctrl, target = controller(layout)
-    with raises_key("sleepfunction_control"):
-        await ctrl.execute_action(node)
-    spec = next(
-        s for s in ctrl.controller_button_specs if s.key == f"sleepfunction_{node}_0_53_long"
-    )
-    await spec.press_fn(ctrl)
+    specs = {s.key: s for s in ctrl.controller_button_specs}
+    await specs[f"sleepfunction_{node}_0_53"].press_fn(ctrl)
+    assert packets(target)[0] == "6e0100d948"
+    target.client.write_gatt_char.reset_mock()
+    await specs[f"sleepfunction_{node}_0_53_long"].press_fn(ctrl)
     assert "6e010084f3" in packets(target)
     assert not any(p[6:8] == "d9" for p in packets(target))
 

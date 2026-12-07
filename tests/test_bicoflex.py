@@ -24,8 +24,8 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import okin_gateway_apps as app
 from scripts.wire_snapshot import FakeClock, FakeServices, virtual_time
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check
+from tests.test_okin_gateway_apps import load_receiver, session
 from tests.test_okin_gateway_apps import make_client as make_gateway_client
-from tests.test_okin_gateway_apps import session
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
 BED_TYPE = const.BED_TYPE_BICOFLEX
@@ -271,5 +271,50 @@ async def test_public_controls_and_session_order(hass, route, layout):
             assert client.write_gatt_char.await_count == 1
             assert client.write_gatt_char.await_args.args[0] is old_table.get_characteristic(codec.WRITE_UUID)
             assert controller.protocol_diagnostics == {}
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("route", ["p1", "p2"])
+async def test_rename_uses_the_receivers_name_role(hass, route):
+    layout = dict(LAYOUTS[f"bicoflex:{route}"])
+    if route == "p1":
+        # Without the settings service the name goes to the plain name service.
+        layout["services"] = {**layout["services"], app.NAME_SERVICE: [app.NAME_WRITE]}
+        layout["properties"] = {**layout["properties"], app.NAME_WRITE: ["write"]}
+    client = make_gateway_client()
+    client.services = FakeServices(layout)
+    coordinator, device_id = await load_receiver(hass, BED_TYPE, "layout1", client)
+    writer = client.services.get_characteristic(app.NAME_WRITE if route == "p1" else codec.SETTINGS_WRITE_UUID)
+
+    async def rename(name):
+        client.write_gatt_char.reset_mock()
+        await hass.services.async_call(
+            const.DOMAIN, "rename", {"device_id": device_id, "name": name}, blocking=True,
+        )
+        return [(call.args, call.kwargs) for call in client.write_gatt_char.await_args_list]
+
+    try:
+        expected = b"Bett \xc3\xb8st" if route == "p1" else b"\x09\x04Bett \xc3\xb8st"
+        assert await rename("Bett øst") == [((writer, expected), {"response": True})]
+        limit = 20 if route == "p1" else 18
+        assert (await rename("x" * limit))[0][0][1].endswith(b"x" * limit)
+        for name in ("", "x" * (limit + 1), "ø" * (limit // 2) + "x"):
+            with pytest.raises(ServiceValidationError):
+                await rename(name)
+            client.write_gatt_char.assert_not_called()
+    finally:
+        await coordinator.async_shutdown()
+
+
+async def test_rename_is_refused_without_a_name_role(hass):
+    client = make_client("p1")
+    coordinator, device_id = await load_receiver(hass, BED_TYPE, "layout1", client)
+    try:
+        with pytest.raises(ServiceValidationError):
+            await hass.services.async_call(
+                const.DOMAIN, "rename", {"device_id": device_id, "name": "Bett"}, blocking=True,
+            )
+        client.write_gatt_char.assert_not_called()
     finally:
         await coordinator.async_shutdown()

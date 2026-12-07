@@ -31,7 +31,6 @@ from ...profiles.sleepfunction import (
     ALARM_ACTIONS,
     ALARM_COMBINATIONS,
     EXCLUDED_LAYOUTS,
-    EXCLUDED_MEDIA_RESOURCES,
     MASSAGE_CODES,
     PICKER_LAYOUTS,
 )
@@ -45,7 +44,7 @@ from ..entity_specs import (
     ControllerSelectSpec,
     ControllerSwitchSpec,
 )
-from ..richmat.labels import resource_label
+from ..richmat.labels import remote_music_name, resource_label
 from . import resource_controller as resource_runtime
 from .caller import Selection, nordic_label, selected_operand
 from .controller import RichmatClassicController
@@ -503,11 +502,6 @@ class SleepFunctionController(ResourceBedController):
             return False
         if (self.layout, button.node) in (("FRRM", 11), ("F4RM", 4)):
             return False
-        # Audio is outside the native bed feature boundary. These exact
-        # resources remain in diagnostics, never reinterpreted by opcode.
-        resource = button.resource_keys.get("press_long" if long else "press_short")
-        if resource in EXCLUDED_MEDIA_RESOURCES:
-            return False
         if long:
             return button.status == 3 and button.long is not None
         wire = self._session.wire if self._session else self._wire
@@ -584,7 +578,11 @@ class SleepFunctionController(ResourceBedController):
         return nordic_label(button) if wire == "RAW" else None
 
     def _label(self, button: Control) -> str:
-        label = self._nordic_label(button) or resource_label(button.label)
+        label = (
+            self._nordic_label(button)
+            or remote_music_name(button.short)
+            or resource_label(button.label)
+        )
         if button.tag == "63":
             labels = {
                 "37": "Increase head massage",

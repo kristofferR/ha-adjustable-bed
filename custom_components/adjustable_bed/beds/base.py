@@ -3092,7 +3092,17 @@ class BedController(GattWriter):
 
     @property
     def supports_circulation_massage(self) -> bool:
-        """Return True if bed supports circulation/loop massage modes."""
+        """Return True if bed supports full body, head and leg circulation massage."""
+        return False
+
+    @property
+    def supports_hip_circulation_massage(self) -> bool:
+        """Return True if the bed's fourth circulation zone is the hip."""
+        return self.supports_circulation_massage
+
+    @property
+    def supports_lumbar_circulation_massage(self) -> bool:
+        """Return True if the bed's fourth circulation zone is the lumbar."""
         return False
 
     async def massage_circulation_full_body(self) -> None:
@@ -3121,6 +3131,14 @@ class BedController(GattWriter):
 
     async def massage_circulation_hip(self) -> None:
         """Start hip circulation massage.
+
+        Raises:
+            NotImplementedError: If the bed doesn't support circulation massage
+        """
+        raise NotImplementedError("Circulation massage not supported on this bed")
+
+    async def massage_circulation_lumbar(self) -> None:
+        """Start lumbar circulation massage.
 
         Raises:
             NotImplementedError: If the bed doesn't support circulation massage

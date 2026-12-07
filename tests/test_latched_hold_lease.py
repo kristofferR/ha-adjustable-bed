@@ -47,7 +47,7 @@ from tests.test_controller_contract import _create_controller_for_bed_type
 LATCHED = ExecutionCapabilities(hold="latched")
 # Sleep Sophie 4.0 writes once on press and sends STOP on release or cancel
 # (accepted A161 report, C01–C05 and E06).
-DECLARED_SOLACE = ("common", "home_k1", "home_k2", "motion_flex", "woosa", "sophie", "sleep_sophie")
+DECLARED_SOLACE = ("common", "home_w4", "home_k1", "home_k2", "motion_flex", "woosa", "sophie", "sleep_sophie")
 
 
 def test_latched_holds_have_the_shorter_ceiling() -> None:

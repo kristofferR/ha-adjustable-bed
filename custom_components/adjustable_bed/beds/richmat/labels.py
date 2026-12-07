@@ -290,6 +290,15 @@ MH_CODES: Final[dict[int, tuple[str, str]]] = {
     # The motor page's lock key: the smart set lock (its dedicated switch sends it too).
     0x84: (OTHER, "Smart set lock on/off"),
 }
+
+
+def remote_music_name(code: str | None) -> str | None:
+    """A Richmat remote's music key by its operand: its resource ("Next", "On/off") is too terse."""
+    if code in ("D2", "D3", "D4", "D5", "D7", "D8"):
+        return MH_CODES[int(code, 16)][1]
+    return None
+
+
 # Words a label may add to its code's name without saying anything else: the
 # Nisco catalog's "Massage Head Foot Intensity Inc" is the code every other app
 # calls "Intensity+".

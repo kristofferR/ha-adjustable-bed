@@ -32,6 +32,7 @@ from .entity_specs import (
     ControllerHoldSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
+    ControllerStateBinarySensorSpec,
     MotorControlSpec,
 )
 
@@ -44,6 +45,8 @@ if TYPE_CHECKING:
 
 _WRITE_TIMEOUT: Final = 5.0
 _FREQUENCY: Final = StateKey[int | None]("tsi_rfp_massage_frequency")
+# The status reply's music massage flag: the app then shows its music icon.
+_MUSIC_MASSAGE: Final = StateKey[bool | None]("tsi_rfp_music_massage")
 _LOGGER = logging.getLogger(__name__)
 
 
@@ -305,6 +308,22 @@ class TsiRfpController(BedController):
         return tuple(buttons)
 
     @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        if not self.supports_massage:
+            return ()
+        return (
+            ControllerStateBinarySensorSpec(
+                "tsi_rfp_music_massage",
+                "tsi_rfp_music_massage",
+                _MUSIC_MASSAGE,
+                "mdi:music-note",
+                entity_registry_enabled_default=True,
+                card=CARD_MASSAGE,
+                entity_category=None,
+            ),
+        )
+
+    @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
         if self._layout is None or not self._layout.frequency:
             return ()
@@ -375,6 +394,8 @@ class TsiRfpController(BedController):
         ):
             link.status = status
             link.diagnostic_deadline = now + app.STATUS_FRESH_SECONDS
+            if self.supports_massage:
+                self.forward_controller_state_updates(_MUSIC_MASSAGE(status.music_massage))
             if self._layout is not None and self._layout.frequency:
                 frequency = (
                     status.best_plus_frequency if self._layout.frequency_from_tail
@@ -421,6 +442,8 @@ class TsiRfpController(BedController):
         self._cancel_sleep_aid_timer()
         if self._layout is not None and self._layout.frequency:
             self.forward_controller_state_updates(_FREQUENCY(None))
+        if self.supports_massage:
+            self.forward_controller_state_updates(_MUSIC_MASSAGE(None))
         if link is not None and link.explicit_reply is not None:
             link.explicit_reply.set()
 

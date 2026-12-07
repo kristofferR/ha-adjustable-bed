@@ -271,8 +271,14 @@ async def test_real_platform_builders_retire_product_specific_controls(hass, mon
     assert {e.entity_description.key for e in created if isinstance(e, AdjustableBedCover)} == set(
         controller.app.product.axes
     )
-    # Brightness is the number; the color is a select of the app's swatches.
-    assert len([e for e in created if isinstance(e, AdjustableBedControllerNumber)]) == 1
+    # Brightness and the speaker's two volumes are numbers; the color is a
+    # select of the app's swatches.
+    assert {
+        e.entity_description.key for e in created if isinstance(e, AdjustableBedControllerNumber)
+    } == {
+        f"controller_number_symphony_{key}"
+        for key in ("light_brightness", "speaker_volume", "prompt_volume")
+    }
     assert len([e for e in created if isinstance(e, AdjustableBedControllerSelect)]) == 1
     coordinator._controller = SymphonyController(
         coordinator, app.SymphonyProfile(app.PRODUCTS["2"], 4)

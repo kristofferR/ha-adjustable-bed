@@ -2,7 +2,6 @@
 
 from custom_components.adjustable_bed.codec import stareep_mi as mi
 from custom_components.adjustable_bed.profiles import stareep as app
-from custom_components.adjustable_bed.profiles import stareep_106 as app106
 
 from ._common import Block, _block, _hex, _table
 
@@ -162,6 +161,8 @@ def commands() -> str:
                     ("Flat", mi.recall(mi.Preset.FLAT)),
                     ("Zero gravity", mi.recall(mi.Preset.ZERO_G)),
                     ("Cradle sleep", mi.recall(mi.Preset.CRADLE_SLEEP)),
+                    ("TV", app.MI_TV),
+                    *app.MI_SCENES.values(),
                     ("Stretch raise", mi.STRETCH_RAISE),
                     ("Stretch flat", mi.STRETCH_FLAT),
                     ("Stretch STOP", mi.STRETCH_STOP),
@@ -194,21 +195,4 @@ def commands() -> str:
     )
 
 
-def app_106() -> str:
-    fixed = (
-        ("FI", "TV", app106.FI_TV),
-        ("FI", "Anti-snore", app106.FI_ANTI_SNORE),
-        *(("FI", label, frame) for label, frame in app106.FI_QUICK_SCENES.values()),
-        *(("FI", label, frame) for label, frame in app106.FI_SETTINGS.values()),
-        ("MI", "TV", app106.MI_TV),
-        *(("MI", label, frame) for label, frame in app106.MI_SCENES.values()),
-    )
-    return _block(
-        _table(("Route", "Action", "Frame"), ((family, label, _hex(frame)) for family, label, frame in fixed)),
-        _table(("FI scene", "Back", "Legs", "Waist", "Head"),
-               ((scene.label, *(f"{degrees}°" for degrees in scene.targets))
-                for scene in app106.FI_ANGLE_SCENES.values())),
-    )
-
-
-BLOCKS: list[Block] = [(GUIDE, "stareep-profiles", profiles), (GUIDE, "stareep-commands", commands), (GUIDE, "stareep-106", app_106)]
+BLOCKS: list[Block] = [(GUIDE, "stareep-profiles", profiles), (GUIDE, "stareep-commands", commands)]

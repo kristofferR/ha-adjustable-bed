@@ -166,7 +166,8 @@ MI_BASE_INVALID_TLV = "aa10152d39aa8745bc233fcfcba900c1591f71f6ed"  # 09 06 81 0
 MI_OTHER_OPCODE = "aa101554127baf7e6c1804e62fa80e4c458e791c5a"  # 07 06 34 01 01 00 00
 
 # A124 confirms the shared FI motion, STOP, flat, Zero gravity and night-light
-# literals above. Its other FI transmit vectors follow.
+# literals above. Its other FI transmit vectors follow; 1.0.6 and 1.1.0 ship the
+# same FI module, so both app choices send them.
 FI_106_STARTUP = (
     "ffffffff01001c14040000000000000000003104",
     "ffffffff050005ff23c728",
@@ -174,13 +175,12 @@ FI_106_STARTUP = (
 FI_106_TV = "ffffffff0500000a0511a3"
 FI_106_ANTI_SNORE = "ffffffff0500000a0f91a4"
 FI_106_BUTTONS = {
-    "stareep_106_fi_cradle_sleep": "ffffffff050000006a572f",
-    "stareep_106_fi_assist_standing": "ffffffff0500000028d71e",
-    "stareep_106_fi_reading": "ffffffff0500000048d736",
-    "stareep_106_fi_waist_care": "ffffffff050000004e5734",
-    "stareep_106_query_version": "ffffffff0100f10b00f904",
-    "stareep_106_query_child_lock": FI_OTHER["FI_CHILD_LOCK_QUERY"],
+    "stareep_fi_cradle_sleep": "ffffffff050000006a572f",
+    "stareep_fi_assist_standing": "ffffffff0500000028d71e",
+    "stareep_fi_reading": "ffffffff0500000048d736",
+    "stareep_fi_waist_care": "ffffffff050000004e5734",
 }
+FI_106_QUERIES = ("ffffffff0100f10b00f904", FI_OTHER["FI_CHILD_LOCK_QUERY"])
 FI_106_MASSAGE_FORCE = {
     "head": ("ffffffff0500000050d73c", "ffffffff050000005116fc", "ffffffff050000005256fd"),
     "foot": ("ffffffff0500000054d6ff", "ffffffff0500000055173f", "ffffffff0500000056573e"),

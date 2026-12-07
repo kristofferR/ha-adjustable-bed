@@ -159,7 +159,8 @@ ACTION_FLAGS: dict[str, str] = {
     "massage_wave_frequency_down": "supports_massage_wave_frequency_control",
     "massage_circulation_full_body": "supports_circulation_massage",
     "massage_circulation_head": "supports_circulation_massage",
-    "massage_circulation_hip": "supports_circulation_massage",
+    "massage_circulation_hip": "supports_hip_circulation_massage",
+    "massage_circulation_lumbar": "supports_lumbar_circulation_massage",
     "massage_circulation_leg": "supports_circulation_massage",
     "child_lock_toggle": "supports_child_lock",
     "impulse_toggle": "supports_impulse_control",
@@ -198,6 +199,7 @@ NOT_ACTIONS = frozenset(
 LATE_ACTIONS = frozenset(
     {
         "auxiliary_action",
+        "massage_circulation_lumbar",
         "preset_incline",
         "preset_lounge",
         "preset_swing",
@@ -3260,7 +3262,7 @@ def route_scenarios() -> list[Scenario]:
         if (sample := SAMPLED_ROUTES.get(bed_type)) is not None:
             variants = [*variants[:sample], variants[-1]]
         for variant in variants:
-            if bed_type == "solace" and variant in ("flexirest", "sleep_sophie"):
+            if bed_type == "solace" and variant in ("flexirest", "homekobo", "sleep_sophie"):
                 # Its explicit app/name cases below supply actual config data.
                 continue
             if bed_type == const.BED_TYPE_KEESON and variant == const.KEESON_VARIANT_SIALIY:
@@ -3288,6 +3290,11 @@ def route_scenarios() -> list[Scenario]:
     scenarios.append(Scenario(
         id="keeson:okin:7x150", bed_type=const.BED_TYPE_KEESON,
         protocol_variant=const.KEESON_VARIANT_OKIN, layout_id="keeson:okin", pulse=(7, 150),
+    ))
+    # HomeKobo's own choice only changes the common names, which add its massage.
+    scenarios.append(Scenario(
+        id="solace:homekobo", bed_type="solace", protocol_variant="homekobo",
+        entry_data={const.CONF_BLE_DEVICE_NAME: "QMS-MQ-1520"}, layout_id="solace",
     ))
     # Sophie has no fixed service UUID; append app-specific GATT/name cases.
     for suffix, name in (("named", "QMS-MQ-1520"), ("fallback", "1520"),
@@ -3682,13 +3689,14 @@ def route_scenarios() -> list[Scenario]:
                     replies=replies,
                 ))
     if const.BED_TYPE_MLILY_CLASSIC in const.SUPPORTED_BED_TYPES:
-        from custom_components.adjustable_bed.profiles.mlily_classic import FACEPLATES, LEGACY_FACEPLATES
+        from custom_components.adjustable_bed.profiles.mlily_classic import LEGACY_FACEPLATES
 
         base = default_scenario(const.BED_TYPE_MLILY_CLASSIC)
         for faceplate in dict.fromkeys((*LEGACY_FACEPLATES, "A3RM", "APRM", "AQRM", "BGRM", "BRRM", "BTRM",
-                                       "E3RM", "FCRM", "GVRM", "O0RM", "U3RM", "UNRM", "YFRM", "YGRM", "YIRM")):
+                                       "E3RM", "FCRM", "GVRM", "O0RM", "U3RM", "UNRM", "YFRM", "YGRM", "YIRM",
+                                       "AARM", "AORM", "D6RM", "DXRM", "DYRM", "OORM")):
             for route in ("w1", "n1"):
-                if route == "w1" and (faceplate == base.protocol_variant or FACEPLATES[faceplate].raw_only):
+                if route == "w1" and faceplate == base.protocol_variant:
                     continue
                 scenarios.append(replace(
                     base,
@@ -4387,6 +4395,16 @@ def build_scenarios() -> list[Scenario]:
         reply = stareep_fi.summed(1, 0x1C, bytes((4, back, legs, 0, 0)) + bytes(5))
         return {f"write:{stareep.FI_MASSAGE_QUERY}": reply.hex()}
 
+    # 1.0.6 ships the 1.1.0 FI module: the same firmware, rate and snore replies.
+    def fi_settings(firmware: str, *, snore: bool = False) -> dict[str, str]:
+        replies = {
+            f"write:{stareep.FI_FIRMWARE_QUERY}": f"ffffffff0101000000000000000{firmware}",
+            f"write:{stareep.FI_RATE_QUERY}": "ffffffff01001d140a0001000000000000003904",
+        }
+        if snore:
+            replies[f"write:{stareep.FI_OTHER['FI_SNORE_QUERY']}"] = "ffffffff01002c11ff0200110000004c05"
+        return replies
+
     scenarios.extend(
         Scenario(
             id=f"stareep:v106:{variant}", bed_type="stareep", protocol_variant=variant,
@@ -4399,7 +4417,9 @@ def build_scenarios() -> list[Scenario]:
             replies=replies,
         )
         for variant, replies in (
-            ("fi10", {}), ("fi12", active_massage(0, 1)), ("fi21", active_massage(1, 1)),
+            ("fi10", fi_settings("4000c")),
+            ("fi12", {**active_massage(0, 1), **fi_settings("4000c", snore=True)}),
+            ("fi21", {**active_massage(1, 1), **fi_settings("1060e", snore=True)}),
             ("mi30", {f"write:{stareep.MI_QUERY}": stareep.MI_BASE_PRESENT}),
         )
     )
@@ -5226,7 +5246,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.motor_count = scenario.entry_data.get("motor_count", 2)
     if scenario.bed_type == "junasleep":
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
-    if scenario.bed_type == "solace" and scenario.protocol_variant == "sleep_sophie":
+    if scenario.bed_type == "solace" and scenario.protocol_variant in {"sleep_sophie", "homekobo"}:
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
     if scenario.bed_type == "mpe_v2" or scenario.bed_type == "ai_bed" and scenario.layout_id == "mpe_v2":
         from bleak.backends.device import BLEDevice

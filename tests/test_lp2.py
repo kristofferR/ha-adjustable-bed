@@ -695,3 +695,21 @@ async def test_renewable_hold_of_a_tap_control_is_a_translated_refusal(clock, mo
     with raises_key("control_hold_renewal_not_supported"):
         await c.execute_action(node)
     co.client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
+async def test_u3rm_moves_motors_3_4_and_5_from_their_own_buttons(clock, wire):
+    """The app's U3RM motor selector moves motor 3, 4 or 5 with the same keys."""
+    c, co = controller("U3RM", wire)
+    specs = {s.key: s for s in c.controller_button_specs}
+    expected = {3: ("3f", "40"), 4: ("41", "42"), 5: ("71", "72")}
+    for motor, codes in expected.items():
+        for tag, direction, code in (("51", "up", codes[0]), ("52", "down", codes[1])):
+            node = next(b.node for b in c._controls if b.tag == tag)
+            spec = specs[f"richmat_classic_{node}" + ("" if motor == 3 else f"_motor{motor}")]
+            assert spec.name == f"Motor {motor} {direction}"
+            assert spec.hold is not None
+            co.client.write_gatt_char.reset_mock()
+            await spec.press_fn(c)
+            first = packets(co)[0]
+            assert first == (code if wire == "RAW" else f"6e0100{code}{(0x6F + int(code, 16)) & 0xFF:02x}")
