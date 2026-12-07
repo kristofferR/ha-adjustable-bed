@@ -18135,6 +18135,9 @@
     "moodbase_sound_custom_only": {
       "message": "Choose the Custom sound mode to change treble and bass."
     },
+    "moodbase_sound_mode_too_long": {
+      "message": "This Bluetooth connection carries at most {capacity} bytes per write, but a sound mode needs {size}. Connect the bed through a Bluetooth adapter or proxy that allows larger writes."
+    },
     "hhc_control_unavailable": {
       "message": "This control is unavailable on the bed's layout."
     },

@@ -10,7 +10,7 @@ from ...codec import motomotion as codec
 from ...command_scheduler import Delivery, delivered, note_frame_skipped
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey, StateUpdate
-from ...errors import BedNotConnectedError, invalid, setup_stopped
+from ...errors import BedNotConnectedError, failed, invalid, setup_stopped
 from ...profiles.bedgear import eligible
 from ...profiles.moodbase import (
     CHARACTERISTIC_MARKER,
@@ -409,12 +409,17 @@ class MoodBaseController(BedgearController):
         if not self.profile.music or mode not in SOUND_MODES:
             raise invalid("hhc_control_unavailable")
         levels = (self._volume, *self._sound_levels[mode])
+        frame = sound_frame(zip(SOUND_CHANNELS, levels, strict=True), wrapped=self.profile.wrapped)
+        capacity = self._current().write.max_write_without_response_size
+        if len(frame) > capacity:
+            # The app sends a sound mode as one write and never splits it.
+            raise failed("moodbase_sound_mode_too_long", size=len(frame), capacity=capacity)
 
         def commit() -> None:
             self._sound_mode = mode
 
         await self._send_sound(
-            sound_frame(zip(SOUND_CHANNELS, levels, strict=True), wrapped=self.profile.wrapped),
+            frame,
             commit,
             SOUND_MODE(mode),
             *(key(level) for key, level in zip(SOUND_LEVELS.values(), levels, strict=True)),

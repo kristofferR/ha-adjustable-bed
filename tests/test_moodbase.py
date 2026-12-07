@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.bedgear.controller import ALARM, TIMER
@@ -54,6 +54,7 @@ clock = bedgear.clock
 async def install(co, selected):
     await co.controller.stop_notify()
     co.client.services[0].characteristics[0].properties = ["notify", "write-without-response"]
+    co.client.services[0].characteristics[0].max_write_without_response_size = 244
     co.hass.config_entries.async_update_entry(
         co.entry, data={**co.entry.data, const.CONF_BLE_DEVICE_NAME: selected}
     )
@@ -476,6 +477,25 @@ async def test_sound_mode_sends_volume_zero_until_volume_is_set(runtime, clock, 
     assert writes(co) == [expected]
     assert co.controller_state.get(VOLUME) == 0
     assert co.controller_state.get(SOUND_MODE) == choice
+
+
+@pytest.mark.parametrize("mode,size", [("0", 24), ("M", 26)])
+async def test_sound_mode_is_one_write_that_must_fit_the_link(runtime, clock, mode, size):
+    _hass, co = runtime
+    bed = await install(co, name(light="B", mode=mode))
+    write = co.client.services[0].characteristics[0]
+    write.max_write_without_response_size = 20
+    with pytest.raises(HomeAssistantError, match=f"at most 20 bytes .* needs {size}"):
+        await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
+    assert writes(co) == []
+    assert co.controller_state.get(SOUND_MODE) is None
+
+    write.max_write_without_response_size = size
+    await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("cinema"))
+    (frame,) = writes(co)
+    assert len(frame) == size
+    assert frame.startswith(b"$#M00\r$#T18\r$#B16\r$#V15\r")
+    assert co.controller_state.get(SOUND_MODE) == "cinema"
 
 
 async def test_new_connection_reopens_custom_with_the_saved_custom_levels(runtime, clock):
