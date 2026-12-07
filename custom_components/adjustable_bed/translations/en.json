@@ -9176,6 +9176,9 @@
       }
     },
     "binary_sensor": {
+      "tsi_rfp_music_massage": {
+        "name": "Music massage"
+      },
       "stareep_alarm_enabled": {
         "name": "Wake alarm enabled"
       },

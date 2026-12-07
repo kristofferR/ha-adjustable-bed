@@ -36,6 +36,7 @@ from custom_components.adjustable_bed.profiles import tsi_rfp as app
 from custom_components.adjustable_bed.setup_operation import OperationOutcome, OperationResult
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
 from tests.hold_lease_wire import virtual_clock
+from tests.state_helpers import published
 from tests.tsi_rfp_vectors import RX, RX_STATUS_FIELDS, TX
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
@@ -595,3 +596,25 @@ async def test_bluez_in_progress_is_not_retried():
     bus.call.assert_awaited_once()
     assert bus.call.await_args.args[0].body[0] == bytes.fromhex("0801040000000000")
     client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("name", "massage"), [("GOOD_BOX", False), ("BEST_BOX", True)])
+@pytest.mark.parametrize(("packet", "music"), [(LIGHT_ON, True), (LIGHT_OFF, False)])
+async def test_music_massage_shows_the_reported_flag_on_massage_layouts(name, massage, packet, music):
+    client = _client()
+    coordinator = _coordinator(client)
+    controller = runtime.TsiRfpController(coordinator, layout=app.LAYOUTS[name])
+    assert [spec.key for spec in controller.controller_state_binary_sensor_specs] == (
+        ["tsi_rfp_music_massage"] if massage else []
+    )
+    await controller.start_notify()
+    _reply_to_status(client, packet)
+    await controller.refresh_status()
+    shown: dict[str, object] = {}
+    for call in coordinator.handle_controller_state_updates.call_args_list:
+        shown.update(published(*call.args))
+    assert shown.get("tsi_rfp_music_massage") == (music if massage else None)
+    controller.on_disconnect()
+    if (last := coordinator.handle_controller_state_updates.call_args) is not None:
+        shown.update(published(*last.args))
+    assert shown.get("tsi_rfp_music_massage") is None
