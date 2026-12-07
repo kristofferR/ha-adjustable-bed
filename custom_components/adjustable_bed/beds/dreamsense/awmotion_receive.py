@@ -12,6 +12,7 @@ SIGNALS: Final = {
     "6e09010078": "clock",
     "6e0e00037f": "light",
     "6e1a000189": "aroma (no current control caller)",
+    "6e16010186": "music",
     "6e07010177": "alarm_added",
     "6e07010278": "alarm_cancelled",
     "6e90c101c0": "diagnostics",
@@ -39,6 +40,9 @@ def common(data: bytes) -> dict[str, object] | None:
                 "status": selector & 3,
                 "angle": value,
             }
+        case 11:
+            # The music page shows only the source switch and the Bluetooth state.
+            return {"event": "music_status", "zen": bool(selector & 1), "bluetooth": bool(value & 0x20)}
         case 10:
             packed = ((selector & 15) << 8) | value
             return {
@@ -101,6 +105,8 @@ def extra(data: bytes) -> dict[str, object] | None:
             }
         if subtype == 3:
             return {"event": "sleep_band_adv_name", "raw": list(data[7:-1])}
+    if domain == 9 and subtype == 3 and size > 7:
+        return {"event": "music_bluetooth", "value": data[7] == 1}
     if domain == 10 and subtype in range(1, 6):
         return {"event": "diagnostics", "subtype": subtype, "raw": data.hex()}
     if domain == 11 and size > 7:
@@ -116,6 +122,13 @@ class AwMotionReceive(Receive):
     _extended_types = (0x20,)
     values: dict[str, object] = field(default_factory=dict)
     last_event: str | None = None
+    # The music page's Zen mode switch, unknown until a status report, and its
+    # Bluetooth flag, which the app starts off.
+    zen: bool | None = None
+    music_bluetooth: bool = False
+    # Count the bed's reports of each, so a failed write never undoes a newer report.
+    zen_revision: int = 0
+    music_bluetooth_revision: int = 0
 
     def feed(self, data: bytes) -> None:
         self.pending.extend(data)
@@ -154,8 +167,15 @@ class AwMotionReceive(Receive):
         # Motor identifiers remain raw app fields, never cover positions.
         key = f"motor_{event['no']}" if name == "motor" else name
         self.values[key] = event
-        if name in ("clock", "light"):
+        if name in ("clock", "light", "music"):
             self.capabilities.add(name)
+        elif name == "music_status":
+            self.zen, self.music_bluetooth = bool(event["zen"]), bool(event["bluetooth"])
+            self.zen_revision += 1
+            self.music_bluetooth_revision += 1
+        elif name == "music_bluetooth":
+            self.music_bluetooth = bool(event["value"])
+            self.music_bluetooth_revision += 1
         elif name in ("alarm_added", "alarm_cancelled"):
             self.last_ack = name
 

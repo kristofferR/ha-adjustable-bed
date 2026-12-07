@@ -9057,6 +9057,9 @@
       "dreamsense_split": {
         "name": "Split control"
       },
+      "awmotion_zen_mode": {
+        "name": "Zen mode"
+      },
       "superior_sleep_motion": {
         "name": "Under-bed motion activation"
       },

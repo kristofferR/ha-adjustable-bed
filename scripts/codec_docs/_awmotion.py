@@ -69,7 +69,7 @@ def render() -> str:
                         _hex(codec.function(1, single=True)),
                         _hex(codec.function(1, action="deviceFunctionItemCheck" + name)),
                     )
-                    for name in ("Clock", "Light")
+                    for name in ("Clock", "Light", "Music")
                 ),
                 (
                     "Direct light off",

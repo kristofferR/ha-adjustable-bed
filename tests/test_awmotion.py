@@ -2,19 +2,26 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from homeassistant.exceptions import HomeAssistantError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const, services
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.dreamsense import protocol
-from custom_components.adjustable_bed.beds.dreamsense.awmotion import REPORTS, AwMotionController
+from custom_components.adjustable_bed.beds.dreamsense.awmotion import (
+    REPORTS,
+    ZEN_MODE,
+    AwMotionController,
+)
 from custom_components.adjustable_bed.beds.dreamsense.awmotion_receive import (
     AwMotionReceive,
     common,
@@ -80,7 +87,9 @@ def test_profiles_use_only_current_product_menus_and_program_values():
         assert p.alarm == {
             by_detail[d]["action"]: by_detail[d]["opcode"] for d in menus["alarm_modes"]
         }
-        assert not any((p.repeat, p.side, p.split, p.vibration))
+        assert not any((p.repeat, p.side, p.split))
+        # The product record's audio flag shows the music page (and its vibration mode key).
+        assert p.vibration is (row["fields"]["34"] == "true")
         reset = next(a for a in p.controls if a.action == "MotorReset")
         assert not reset.held and reset.release
 
@@ -114,7 +123,9 @@ async def runtime(hass, model="SN300", layout=1):
 async def test_startup_notify_and_wire_shape(hass, layout, model):
     c, ctrl = await runtime(hass, model, layout)
     assert written(c) == (
-        ["00", "01", "01"] if layout == 0 else ["6e02010071", "6e08010178", "6e0a000179"]
+        ["00", "01", "01", "01"]
+        if layout == 0
+        else ["6e02010071", "6e08010178", "6e0a000179", "6e15010185"]
     )
     assert not ctrl.supports_clock_sync and not ctrl.supports_single_address_pairing
     assert c.client.start_notify.call_args.args[0] is c.client.services[0].characteristics[1]
@@ -338,3 +349,129 @@ async def test_held_execution_is_scoped_to_this_products_axes(hass):
         ctrl.validate_hold_control("MotorReset", 100)
     with raises_key("dreamsense_action"):
         ctrl.validate_hold_control("HeadAndFootUp", 100)
+
+
+@pytest.mark.parametrize("model", PROFILES)
+async def test_hc800_music_page_follows_the_music_reply(hass, model):
+    """HC800's product flag plus the bed's music reply show the page; SN300/SN500 never do."""
+    c, ctrl = await runtime(hass, model)
+    assert not {"music_play_pause", "dreamsense_vibration"} & {s.key for s in ctrl.controller_button_specs}
+    notify = c.client.start_notify.call_args.args[1]
+    notify(None, bytearray.fromhex("6e16010186"))
+    buttons = {s.key: s for s in ctrl.controller_button_specs}
+    switches = {s.key: s for s in ctrl.controller_switch_specs}
+    if model != "HC800":
+        assert "music_play_pause" not in buttons and "awmotion_zen_mode" not in switches
+        assert not ctrl.has_dynamic_buttons
+        return
+    # The reply can come after setup; each receiver keeps its own page.
+    assert ctrl.has_dynamic_buttons
+    assert not buttons["music_play_pause"].combine_sides
+    assert not buttons["dreamsense_vibration"].combine_sides
+    # Unknown until the bed reports the switch.
+    assert c.controller_state.get(ZEN_MODE) is None
+    taps = {
+        "music_previous": 0xD2,
+        "music_next": 0xD3,
+        "music_volume_up": 0xD4,
+        "music_volume_down": 0xD5,
+        "music_play_pause": 0xD7,
+        "dreamsense_vibration": 0xD6,
+        "music_bluetooth": 0xD8,
+    }
+    for key, opcode in taps.items():
+        assert ctrl.controller_button_available(key)
+        c.client.write_gatt_char.reset_mock()
+        await c.async_execute_controller_command(
+            lambda _ctrl, key=key: buttons[key].press_fn(ctrl)
+        )
+        # One frame on tap, with no release.
+        assert written(c) == [codec.command(opcode).hex()]
+    zen = switches["awmotion_zen_mode"]
+    # The Bluetooth press above turned the page's Bluetooth state on: only the source toggles.
+    c.client.write_gatt_char.reset_mock()
+    await c.async_execute_controller_command(lambda _ctrl: zen.set_fn(ctrl, True))
+    assert written(c) == [codec.command(0xC4).hex()]
+    assert any(call.args[0] == 900 for call in ctrl._wait.await_args_list)
+    assert c.controller_state.get(ZEN_MODE) is True
+    # A status report with the switch and Bluetooth off: the switch turns Bluetooth on first.
+    notify(None, bytearray.fromhex("6e90b00000"))
+    assert c.controller_state.get(ZEN_MODE) is False
+    c.client.write_gatt_char.reset_mock()
+    await c.async_execute_controller_command(lambda _ctrl: zen.set_fn(ctrl, True))
+    assert written(c) == [codec.command(0xD8).hex(), codec.command(0xC4).hex()]
+    c.client.write_gatt_char.reset_mock()
+    await c.async_execute_controller_command(lambda _ctrl: zen.set_fn(ctrl, True))
+    assert written(c) == []
+    ctrl.on_disconnect()
+    assert c.controller_state.get(ZEN_MODE) is None
+    # Idle, the proven reply still offers the page; a press reconnects first.
+    assert ctrl.controller_button_available("music_play_pause")
+    assert ctrl.controller_button_available("dreamsense_vibration")
+    assert zen.available_fn is not None and zen.available_fn(ctrl)
+
+
+async def test_hc800_music_waits_for_a_fresh_reply_and_keeps_failed_flips_out(hass):
+    c, ctrl = await runtime(hass, "HC800")
+    notify = c.client.start_notify.call_args.args[1]
+    notify(None, bytearray.fromhex("6e16010186"))
+    page = ctrl._receive
+    assert isinstance(page, AwMotionReceive)
+    # A fresh link whose reply trails the press: the press waits for it.
+    page.capabilities.discard("music")
+    c.client.write_gatt_char.reset_mock()
+    press = asyncio.create_task(ctrl.press_music("music_next"))
+    await asyncio.sleep(0.06)
+    assert written(c) == []
+    notify(None, bytearray.fromhex("6e16010186"))
+    await press
+    assert written(c) == [codec.command(0xD3).hex()]
+    # A failed Bluetooth write leaves the page's Bluetooth state as it was.
+    c.client.write_gatt_char.side_effect = BleakError("lost")
+    with pytest.raises((BleakError, HomeAssistantError)):
+        await ctrl.press_music("music_bluetooth")
+    assert page.music_bluetooth is False
+
+
+async def test_zen_mode_leaves_a_state_the_bed_reported_during_the_delay(hass):
+    c, ctrl = await runtime(hass, "HC800")
+    notify = c.client.start_notify.call_args.args[1]
+    notify(None, bytearray.fromhex("6e16010186"))
+    # Switch off, Bluetooth on.
+    notify(None, bytearray.fromhex("6e90b02000"))
+
+    async def report_on(_ms, _event=None):
+        notify(None, bytearray.fromhex("6e90b12000"))
+
+    ctrl._wait.side_effect = report_on
+    c.client.write_gatt_char.reset_mock()
+    await c.async_execute_controller_command(lambda _ctrl: ctrl.set_zen_mode(True))
+    # The bed already shows Zen mode on: the toggle would turn it off again.
+    assert written(c) == []
+    assert c.controller_state.get(ZEN_MODE) is True
+
+
+async def test_a_switch_report_before_the_music_reply_shows_once_the_page_appears(hass):
+    c, ctrl = await runtime(hass, "HC800")
+    notify = c.client.start_notify.call_args.args[1]
+    notify(None, bytearray.fromhex("6e90b12000"))
+    assert c.controller_state.get(ZEN_MODE) is None
+    notify(None, bytearray.fromhex("6e16010186"))
+    assert c.controller_state.get(ZEN_MODE) is True
+
+
+async def test_a_report_before_the_toggle_does_not_hide_its_result(hass):
+    c, ctrl = await runtime(hass, "HC800")
+    notify = c.client.start_notify.call_args.args[1]
+    notify(None, bytearray.fromhex("6e16010186"))
+    notify(None, bytearray.fromhex("6e90b02000"))
+
+    async def report_off(_ms, _event=None):
+        notify(None, bytearray.fromhex("6e90b02000"))
+
+    ctrl._wait.side_effect = report_off
+    c.client.write_gatt_char.reset_mock()
+    await c.async_execute_controller_command(lambda _ctrl: ctrl.set_zen_mode(True))
+    assert written(c) == [codec.command(0xC4).hex()]
+    # The off report came before the toggle: the toggle's result stands.
+    assert c.controller_state.get(ZEN_MODE) is True

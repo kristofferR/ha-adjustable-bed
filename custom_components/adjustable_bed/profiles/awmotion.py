@@ -12,6 +12,18 @@ class AwMotionProfile(DreamSenseProfile):
 
 
 SCAN_WORDS: Final = ("QRRM", "COOL", "MPE_", "209A", "BED-")
+# HC800's music page, sent once on tap with no release.
+MUSIC_BUTTONS: Final = {
+    "music_previous": ("Previous music track", 0xD2),
+    "music_next": ("Next music track", 0xD3),
+    "music_volume_up": ("Music volume up", 0xD4),
+    "music_volume_down": ("Music volume down", 0xD5),
+    "music_play_pause": ("Music play/pause", 0xD7),
+    "music_bluetooth": ("Bluetooth music on/off", 0xD8),
+}
+# The page's Zen Mode switch toggles the source 900 ms after each change.
+MUSIC_SOURCE: Final = 0xC4
+MUSIC_SOURCE_DELAY_MS: Final = 900
 PROFILES: Final = {
     "HC800": AwMotionProfile(
         product="HC800",
@@ -42,7 +54,7 @@ PROFILES: Final = {
         clock=True,
         repeat=False,
         light=True,
-        vibration=False,
+        vibration=True,
         side=False,
         split=False,
     ),
