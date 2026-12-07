@@ -279,6 +279,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
         SmartComfortController,
     )
     from custom_components.adjustable_bed.beds.smartbed.controller import SmartBedController
+    from custom_components.adjustable_bed.beds.solace.controller import SolaceController
+    from custom_components.adjustable_bed.beds.solace.flexirest import FlexirestController
     from custom_components.adjustable_bed.beds.starcode.abm5_4 import (
         _POSITIVE_SELECTORS,
         StarcodeAbm5_4Controller,
@@ -328,6 +330,9 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
                     controls=controller.profile.controls | {"lamp", "brightness", "massage_timer"},
                 ),
             )
+        if isinstance(controller, SolaceController) and not controller.supports_solace_audio:
+            # A FlexiRest that reports audio shows the music panel.
+            yield FlexirestController(controller._coordinator, {"audio": True})
         if isinstance(controller, LpControlRichmatController):
             # An enhanced receiver reporting every capability, with the split head.
             yield LpControlRichmatController(
