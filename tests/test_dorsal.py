@@ -761,3 +761,38 @@ async def test_create_alarm_rejects_enabled_input_before_dispatch(hass, monkeypa
             blocking=True,
         )
     execute.assert_not_called()
+
+
+
+@pytest.mark.parametrize(
+    ("project", "frames"),
+    [
+        # Each key's framed opcode, then the app's unconditional release STOP.
+        ("F4RM", {
+            "Previous track": "6e 01 00 d2 41",
+            "Next track": "6e 01 00 d3 42",
+            "Music volume up": "6e 01 00 d4 43",
+            "Music volume down": "6e 01 00 d5 44",
+            "Play or pause music": "6e 01 00 d7 46",
+            "Music Bluetooth on/off": "6e 01 00 d8 47",
+        }),
+        ("CWRM", {
+            "Change volume": "6e 01 00 b7 26",
+            "Change song": "6e 01 00 b8 27",
+            "Music off": "6e 01 00 b9 28",
+        }),
+        ("FNRM", {"Change music mode": "6e 01 00 c4 33"}),
+    ],
+)
+async def test_music_keys_drive_the_bases_speaker(project, frames):
+    transport = richmat.TRANSPORTS["w1"]
+    client = _client(_gatt(transport.service_uuid, transport.write_uuid, transport.notify_uuid))
+    controller = DorsalController(Coordinator(client), "restored", project)
+    await controller.start_notify()
+    buttons = {spec.name: spec for spec in controller.controller_button_specs}
+    for name, frame in frames.items():
+        button = buttons[name]
+        assert button.card.section == "utility" and button.hold is None
+        client.write_gatt_char.reset_mock()
+        await button.press_fn(controller)
+        assert _wire(client) == [frame, "6e 01 00 6e dd"]

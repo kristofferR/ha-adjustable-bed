@@ -20,6 +20,13 @@ _LABELS = {
     "MassageSwitch": "Massage on/off",
     "MotorReset": "Flat",
     "MotorReset2": "Flat position 2",
+    # The base's own speaker: one-key volume and song steps on older remotes.
+    "AdjustVolume": "Change volume",
+    "MusicCut": "Change song",
+    "MusicNextSong": "Next track",
+    "MusicPausePlay": "Play or pause music",
+    "MusicPreviousSong": "Previous track",
+    "MusicSwitchSoundTrack": "Change music mode",
     "RelieveSnoreSetting": "Anti-snore setting",
     "RelieveZeroGravitySetting": "Zero gravity setting",
     "WakeUp": "Wake up",
