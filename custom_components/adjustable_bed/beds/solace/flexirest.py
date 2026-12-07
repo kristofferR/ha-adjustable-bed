@@ -388,11 +388,7 @@ class FlexirestController(SophieController):
             *(
                 (
                     ControllerStateSensorSpec(
-                        "solace_audio_volume",
-                        "solace_audio_volume",
-                        AUDIO_VOLUME,
-                        "mdi:volume-high",
-                        entity_registry_enabled_default=True,
+                        "solace_audio_volume", "solace_audio_volume", AUDIO_VOLUME, "mdi:volume-high"
                     ),
                 )
                 if self.supports_solace_audio

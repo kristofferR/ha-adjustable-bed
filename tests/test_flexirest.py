@@ -556,7 +556,12 @@ async def test_k1_music_panel_reaches_buttons_volume_and_audio_action(hass, conn
     ]
     ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100150BA31F04"))
     await hass.async_block_till_done()
-    assert hass.states.get(entity("sensor", "solace_audio_volume")).state == "3"
+    from custom_components.adjustable_bed.beds.solace.controller import AUDIO_VOLUME
+
+    # A controller state sensor, so it starts disabled; its state carries the reply.
+    volume = er.async_get(hass).async_get(entity("sensor", "solace_audio_volume"))
+    assert volume is not None and volume.disabled_by is not None
+    assert coordinator.controller_state[AUDIO_VOLUME] == 3
 
     # A bed that reports no audio refuses the panel, as the app hides it,
     # also on a controller built before the report.

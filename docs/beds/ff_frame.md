@@ -1515,9 +1515,10 @@ Home Assistant offers the bed preset independently of music playback.
 The same panel plays the bed's own speaker. **Music** is the app's short tap
 on its music key and **Music off** its long press. The `solace_audio` action
 picks one of the five onboard tracks, previews one of the five alarm sounds,
-sets the volume (1-5) or asks for it; **Audio volume** shows the reply. The bed
-reports its audio flag only after it connects, so these controls stay offered
-until a bed reports that it has no audio, and are then refused.
+sets the volume (1-5) or asks for it; **Audio volume** (disabled by default)
+shows the reply. The bed reports its audio flag only after it connects, so these
+controls stay offered until a bed reports that it has no audio, and are then
+refused.
 
 Massage offers relative head/feet levels, frequency, timers and off. Lighting
 offers timers and a distinct off command before brightness support is reported;
