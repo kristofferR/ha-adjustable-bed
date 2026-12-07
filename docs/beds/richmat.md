@@ -23273,7 +23273,10 @@ All three products provide direction controls, Flat, preset recall and save,
 massage intensity steps, mode steps and a 10/20/30 minute massage timer.
 NUPG400 includes pillow controls and two memory presets. ABF03 and ABF07 have
 one memory preset, plus Lounge; both also have Zero gravity, Anti-snore and TV.
-ABF03 and NUPG400 offer Massage off. ABF07's audio button is omitted.
+ABF03 and NUPG400 offer Massage off. ABF07 has **Toggle Bluetooth music** in
+its place: the app labels that key ON/OFF beside a Bluetooth music icon and
+sends the same code, `5E`, followed by STOP. Like other music controls it is
+off by default; enable it in the bed's entity list.
 
 ABF03 has a light toggle that releases with STOP. After the connected bed
 confirms lighting support, ABF03 also offers **Under-bed light off**, which
@@ -23338,6 +23341,7 @@ settings use the retained writer unchanged.
 | ABF07 | Head massage intensity step | `4C` | `6E 01 00 4C BB` | None | STOP |
 | ABF07 | Foot massage intensity step | `4E` | `6E 01 00 4E BD` | None | STOP |
 | ABF07 | Massage mode step | `48` | `6E 01 00 48 B7` | None | STOP |
+| ABF07 | Toggle Bluetooth music | `5E` | `6E 01 00 5E CD` | None | STOP |
 | ABF07 | Massage 10 min | `5F` | `6E 01 00 5F CE` | None | STOP |
 | ABF07 | Massage 20 min | `63` | `6E 01 00 63 D2` | None | STOP |
 | ABF07 | Massage 30 min | `61` | `6E 01 00 61 D0` | None | STOP |
@@ -23393,14 +23397,14 @@ settings use the retained writer unchanged.
 | Exit limit | After discovery/subscription | `00` | `6E 02 01 00 71` |
 | Check clock | First menu tick, 300 ms | `01` | `6E 08 01 01 78` |
 | Check light | Second menu tick, 600 ms | `01` | `6E 0A 00 01 79` |
-| STOP | After delivered movement, Reset, massage or ordinary light | `6E` | `6E 01 00 6E DD` |
+| STOP | After delivered movement, Reset, massage, ordinary light or ABF07 Bluetooth music | `6E` | `6E 01 00 6E DD` |
 
-Direction controls first send at 100 ms and refresh every 100 ms. Reset, massage
-and the ordinary ABF03 light send immediately once and release with STOP. Preset
-recall sends once; saving waits 3000 ms, then sends once, without STOP. The writer
-spaces packets by 100 ms. Light duration waits 200 ms. Repeat save, enable and
-delete refresh the list after 200 ms. ABF03 and ABF07 send the two clock
-synchronization records before menu queries.
+Direction controls first send at 100 ms and refresh every 100 ms. Reset, massage,
+the ordinary ABF03 light and ABF07's Bluetooth music key send immediately once and
+release with STOP. Preset recall sends once; saving waits 3000 ms, then sends
+once, without STOP. The writer spaces packets by 100 ms. Light duration waits 200
+ms. Repeat save, enable and delete refresh the list after 200 ms. ABF03 and ABF07
+send the two clock synchronization records before menu queries.
 
 ##### Light palette and duration
 
@@ -23522,9 +23526,10 @@ bed target, including when combining two separate bed addresses.
 #### Limitations
 
 Other saved product IDs, advanced mattress and health controls, control-box
-mode selection and single-address side controls are unavailable. Wi-Fi setup,
-network administration, cloud/accounts, OTA and audio are outside this
-integration's scope. Hardware behavior remains untested.
+mode selection and single-address side controls are unavailable. The app's
+music page is not offered for ABF03, ABF07 or NUPG400. Wi-Fi setup, network
+administration, cloud/accounts and OTA are outside this integration's scope.
+Hardware behavior remains untested.
 
 ### Thrive Sleep
 

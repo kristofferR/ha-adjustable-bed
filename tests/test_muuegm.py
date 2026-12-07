@@ -191,6 +191,23 @@ async def test_product_startup_and_controls(hass, product, layout):
             await ctrl.press("MassageModeAllOff")
 
 
+@pytest.mark.parametrize(("layout", "frames"), [(0, ["6e01005ecd", "6e01006edd"]), (1, ["5e", "6e"])])
+async def test_abf07_bluetooth_music_key_sends_its_code_then_stop(hass, layout, frames):
+    coord, ctrl = await runtime(hass, "ABF07", layout)
+    await ctrl.start_notify()
+    spec = next(spec for spec in ctrl.controller_button_specs if spec.key == "BluetoothMusic")
+    assert spec.name == "Toggle Bluetooth music"
+    coord.client.write_gatt_char.reset_mock()
+    await spec.press_fn(ctrl)
+    assert written(coord) == frames
+
+
+@pytest.mark.parametrize("product", ["ABF03", "NUPG400"])
+async def test_only_abf07_has_the_bluetooth_music_key(hass, product):
+    _, ctrl = await runtime(hass, product)
+    assert "BluetoothMusic" not in {spec.key for spec in ctrl.controller_button_specs}
+
+
 @pytest.mark.parametrize("order", [(1, 0), (0, 1)])
 def test_service_order_keeps_handles_independent(order):
     client = make_client(order[0])

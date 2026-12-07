@@ -78,6 +78,7 @@ LABELS: Final = {
     "MassageInstensityStrengthen": "Massage intensity step",
     "MassageModeChange": "Massage mode step",
     "MassageModeAllOff": "Massage off",
+    "BluetoothMusic": "Toggle Bluetooth music",
     "MassageSwitch": "Toggle massage",
     "Massage10MinuteTimer": "Massage 10 min",
     "Massage20MinuteTimer": "Massage 20 min",

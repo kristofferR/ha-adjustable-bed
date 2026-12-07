@@ -76,14 +76,15 @@ def render() -> str:
                 ),
                 (
                     "STOP",
-                    "After delivered movement, Reset, massage or ordinary light",
+                    "After delivered movement, Reset, massage, ordinary light or ABF07 Bluetooth music",
                     _hex(codec.function(codec.STOP, single=True)),
                     _hex(codec.function(codec.STOP)),
                 ),
             ),
         ),
-        "Direction controls first send at 100 ms and refresh every 100 ms. Reset, massage and the "
-        "ordinary ABF03 light send immediately once and release with STOP. Preset recall sends once; "
+        "Direction controls first send at 100 ms and refresh every 100 ms. Reset, massage, the "
+        "ordinary ABF03 light and ABF07's Bluetooth music key send immediately once and release "
+        "with STOP. Preset recall sends once; "
         "saving waits 3000 ms, then sends once, without STOP. The writer spaces packets by 100 ms. "
         "Light duration waits 200 ms. Repeat save, enable and delete refresh the list after 200 ms. "
         "ABF03 and ABF07 send the two clock synchronization records before menu queries.",
