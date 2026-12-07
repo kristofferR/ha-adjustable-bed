@@ -1075,15 +1075,24 @@ class GoodVibeController(BedController):
         return self.catalog.key == "mlily"
 
     @property
+    def _flat_details(self) -> frozenset[str]:
+        """MLILY controls whose button is the Flat preset."""
+        if not self._mlily or self.product is None:
+            return frozenset()
+        power_bob = self.catalog.bed is not None
+        return frozenset(
+            detail
+            for detail in self.control_actions
+            if _is_flat(action := self.actions[detail])
+            and not (action.local or action.hidden or not action.interactive)
+            and (power_bob or action.gesture != "longPress")
+            and detail not in self.catalog.labels
+        )
+
+    @property
     def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
         # The Motor reset button was a disabled extra before it became Flat.
-        if not self._mlily:
-            return frozenset()
-        return frozenset(
-            ("button", "goodvibe_" + detail)
-            for detail in self.control_actions
-            if _is_flat(self.actions[detail])
-        )
+        return frozenset(("button", "goodvibe_" + detail) for detail in self._flat_details)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -1131,6 +1140,7 @@ class GoodVibeController(BedController):
             )
         # Timers and a Sync on/off pair are a select and a switch.
         shaped = {*self._massage_timer_details.values(), *(self._sync_details or ())}
+        flat = self._flat_details
         for detail in self.control_actions:
             action = self.actions[detail]
             if action.local or action.hidden or not action.interactive or detail in shaped:
@@ -1151,9 +1161,7 @@ class GoodVibeController(BedController):
                         key,
                         "Save " + function_label(action.label)
                         if action.force_long and saves and not power_bob
-                        else labels.get(
-                            detail, "Flat" if self._mlily and _is_flat(action) else label(action)
-                        ),
+                        else "Flat" if detail in flat else labels.get(detail, label(action)),
                         partial(_press, detail=detail),
                         kind=Kind.SAVE if action.force_long and saves and not power_bob else None,
                         enabled=power_bob or not action.force_long or saves,

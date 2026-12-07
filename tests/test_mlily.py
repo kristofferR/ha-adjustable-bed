@@ -427,6 +427,18 @@ async def test_motor_reset_is_the_flat_preset(hass):
     assert c._client.write_gatt_char.await_args_list[0].args[1][3] == 0x31
 
 
+def test_startup_enables_only_the_flat_buttons_a_model_shows(hass):
+    # A9RN hides its MotorReset; only a shown Flat button is enabled at startup.
+    c = runtime(hass)
+    for model in PROFILE_CHOICES:
+        c._controller = ctrl = GoodVibeController(c, profile=model, catalog=catalog())
+        flat = {
+            ("button", s.key) for s in ctrl.controller_button_specs
+            if s.translation_key == "preset_flat"
+        }
+        assert ctrl.newly_enabled_entities <= flat, model
+
+
 def test_a_motor_reset_that_sends_another_command_stays_motor_reset(hass):
     # X0RM's Motor reset sends 0x30, not Flat: it keeps its name and default.
     ctrl = runtime(hass, "x0rm")._controller
