@@ -3200,8 +3200,11 @@ Home Assistant uses write-with-response when supported, otherwise
 write-without-response. That ATT choice is not a claim about the app's
 effective platform write type.
 
-`U3RM` remembers its third, fourth or fifth selector. The hardware meaning of a
-motor slot or Mode 1/2/3 is not guessed from a layout name.
+`U3RM` remembers its third, fourth or fifth selector. Its motor selector's up and
+down keys are one button pair per motor: **Motor 3**, **Motor 4** and **Motor 5**
+up and down, held like the app's keys, in both L&P Adjustable Base and BedSmart.
+The hardware meaning of a motor slot or Mode 1/2/3 is not guessed from a layout
+name.
 
 #### Controls
 
