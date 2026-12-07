@@ -166,6 +166,10 @@ HASTENS: Final = OkinNFrameProfile(
 # discovered by enumeration, independently of other gateway profiles.
 HILDING_ANDERS_WRITE_UUID: Final = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 HILDING_ANDERS_REFRESH_MS: Final = 90
+# The settings page writes the trimmed name's UTF-8 bytes to this characteristic,
+# in any service, and allows at most 30 UTF-16 units.
+HILDING_ANDERS_NAME_UUID: Final = "92111422-72ab-4564-62ef-2a881286a6b0"
+HILDING_ANDERS_NAME_LIMIT: Final = 30
 HILDING_ANDERS: Final = OkinNFrameProfile(
     key=BED_TYPE_HILDING_ANDERS,
     name="HILDING ANDERS",

@@ -470,7 +470,10 @@ Fuzion has a **Reading** preset where the bed reports it. Once the bed's
 configuration has been read, it also has diagnostic **Restart bed**,
 **Calibrate bed position** and **Reset saved positions** buttons (the last two
 only with articulation), disabled by default; the dashboard card asks for
-confirmation before pressing them. **Restart bed** restarts both components. Clock synchronization
+confirmation before pressing them. **Restart bed** restarts both components.
+An MCR base has a diagnostic, confirmed **Reset** button per side for each preset
+it reports, such as **Reset left Zero G position**, also disabled by default.
+Clock synchronization
 uses the shared `sync_clock` action. Local hardware diagnostics and their results
 use the structured action. Requests cannot enable cloud uploads or network tests.
 The beds have no bed alarm here; phone alarms are outside this integration.

@@ -71,7 +71,7 @@ class LocalSession:
 _MAINTENANCE_BUTTONS: Final = frozenset({"refresh", "alarm_refresh", "diagnostic", "light_refresh"})
 
 # Massage on/off and sonic on/off are the massage switches.
-_SWITCHED_MASSAGE: Final = frozenset({"on", "off", "sonic_on", "sonic_off"})
+_SWITCHED_MASSAGE: Final = frozenset({"on", "off", "sonic_on", "sonic_off", "bed_on", "bed_off"})
 _MASSAGE_LABELS: Final = {
     "head_strength": "Cycle head massage strength",
     "foot_strength": "Cycle foot massage strength",
@@ -640,7 +640,13 @@ class SymphonyController(KeesonController):
         generation = self._generation
         if self.app.sonic:
             fixed = {"on": (12, 1), "off": (12, 0), "sonic_on": (5, 1), "sonic_off": (5, 0)}
-            if action in fixed:
+            if action in ("bed_on", "bed_off"):
+                if action not in self.massage_actions:
+                    raise ValueError("This product has no massage page")
+                # The product's own massage page beside the sonic one, on the fixed P2 builder.
+                word = app.WORDS["massage_on" if action == "bed_on" else "massage_off"]
+                frame = app.encode_word("P2", word)
+            elif action in fixed:
                 operation, value = fixed[action]
                 frame = okin_soundwave.record(6, operation, (0, value))
             else:
@@ -684,7 +690,8 @@ class SymphonyController(KeesonController):
                 word = 0x80000
             frame = app.encode_word(wire, word, side)
         await self.write_command(frame)
-        if generation == self._generation:
+        # No query reads the product page's massage on the sonic selectors.
+        if generation == self._generation and action not in ("bed_on", "bed_off"):
             await self.query_state()
 
     @property
@@ -699,6 +706,13 @@ class SymphonyController(KeesonController):
                 "foot_strength",
                 "wave_next",
                 "timer",
+                # Selectors 8 and 9 add the sonic page; the product's page stays.
+                # Split products' pages call their own sided P1 or P3 helpers.
+                *(
+                    ("bed_on", "bed_off")
+                    if self.app.product.massage not in (None, "split_p1", "split_p3")
+                    else ()
+                ),
             )
         page = self.app.product.massage
         if page is None:
@@ -877,6 +891,9 @@ class SymphonyController(KeesonController):
         async def sonic(ctrl: BedController, on: bool) -> None:
             await selected(ctrl).massage_action("sonic_on" if on else "sonic_off")
 
+        async def bed(ctrl: BedController, on: bool) -> None:
+            await selected(ctrl).massage_action("bed_on" if on else "bed_off")
+
         specs = []
         if "on" in self.massage_actions:
             specs.append(
@@ -897,6 +914,17 @@ class SymphonyController(KeesonController):
                     sonic,
                     self._key(k.SONIC),
                     icon="mdi:waveform",
+                    card=CARD_MASSAGE,
+                )
+            )
+        if "bed_on" in self.massage_actions:
+            # The bed reports no state for this page's massage.
+            specs.append(
+                ControllerSwitchSpec(
+                    "symphony_bed_massage",
+                    "symphony_bed_massage",
+                    bed,
+                    icon="mdi:vibrate",
                     card=CARD_MASSAGE,
                 )
             )

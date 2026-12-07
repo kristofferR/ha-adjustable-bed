@@ -107,6 +107,8 @@ LABELS: Final = {
     "Massage10MinuteTimer": "Massage 10 min",
     "Massage20MinuteTimer": "Massage 20 min",
     "Massage30MinuteTimer": "Massage 30 min",
+    "TileUp": "Tilt up",
+    "TileDown": "Tilt down",
     "AntiSnoring": "Anti-snore",
     "ZeroGravity": "Zero gravity",
     "TVPosition": "TV",
@@ -128,7 +130,6 @@ class FlexxAction(Action):
 class FlexxProfile(DreamSenseProfile):
     label: str
     box_query: bool
-    omitted: tuple[str, ...]
 
     @property
     def motor_count(self) -> int:
@@ -176,7 +177,6 @@ def _profiles() -> dict[str, FlexxProfile]:
             side=row["side"].flag(),
             split=row["split"].flag(),
             box_query=row["box_query"].flag(),
-            omitted=tuple(item.text() for item in row["omitted"].items()),
             controls=controls,
             execution=ExecutionCapabilities(
                 hold="stream", hold_controls=frozenset(a.action for a in controls if a.held)

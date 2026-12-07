@@ -329,14 +329,29 @@ async def test_shared_alarm_uses_layout_choices_and_countdown(instant, monkeypat
     assert ctrl._receive.alarm_enabled is None
 
 
-def test_dead_once_long_binding_and_click_selectors_are_not_commands():
+def test_dead_once_long_binding_is_not_a_command():
     ctrl, _ = controller("FRRM")
     assert "richmat_classic_11" not in {s.key for s in ctrl.controller_button_specs}
-    ctrl, _ = controller("BRRM")
-    keys = {s.key for s in ctrl.controller_button_specs}
-    assert all(
-        f"richmat_classic_{c.node}" not in keys
-        for c in ctrl._controls
-        if c.view_id in ("btnRelease", "btnHold")
-    )
-    assert any(s.key == "richmat_classic_hold" for s in ctrl.controller_select_specs)
+
+
+@pytest.mark.parametrize("wire", ["FRAMED", "RAW"])
+@pytest.mark.parametrize(
+    ("layout", "nodes"),
+    [("APRM", (1, 3)), ("AQRM", (2, 3)), ("BRRM", (1, 3)), ("C2RM", (2, 4)),
+     ("C9RM", (1, 3)), ("YFRM", (2, 3)), ("YGRM", (1, 3))],
+)
+async def test_release_and_hold_keys_send_their_motor_commands(layout, nodes, wire, instant):
+    # Their touch listener sends 21 and 22 once, like any status-2 key (P2-C054, P2-C055).
+    # On the layouts with the Release/Hold selector, the click then switches it.
+    selector = layout in ("BRRM", "YFRM", "YGRM")
+    names = ("Motor 1 up 2 down", "Motor 2 up 1 down")
+    ctrl, coord = controller(layout, wire)
+    assert any(s.key == "richmat_classic_hold" for s in ctrl.controller_select_specs) is selector
+    for node, code, name, hold in zip(nodes, (b"!", b'"'), names, (False, True), strict=True):
+        coord.client.write_gatt_char.reset_mock()
+        spec = next(s for s in ctrl.controller_button_specs if s.key == f"richmat_classic_{node}")
+        assert spec.name == name
+        assert spec.hold is None
+        await spec.press_fn(ctrl)
+        assert packets(coord) == [p.control(code, wire).hex(), p.release(wire).hex()]
+        assert ctrl._selection.hold is (hold if selector else None)

@@ -3,7 +3,6 @@
 from dataclasses import replace
 
 from ...profiles import tss_remote as app
-from ..richmat.labels import resource_label
 from .caller import Selection, nordic_label
 from .dreamlab_controls import Gesture, action_name, gesture
 from .profiles import Control
@@ -44,6 +43,12 @@ def plan(
 
 
 def name(button: Control, layout: str, *, long: bool, raw: bool) -> str:
+    """The text the layout's artwork shows, else Dreamlab's name for the action.
+
+    Generic arrows and bed pictograms carry no text, so they take the shared
+    Classic name of what they send: "Head up" for motor 1, "Motor 3 up" for a
+    motor the app pictures differently from layout to layout.
+    """
     asset = button.resource_keys.get("android:background", "").removeprefix("@drawable/")
     if not long and (not raw or nordic_label(button) is None):
         visible = (
@@ -53,10 +58,4 @@ def name(button: Control, layout: str, *, long: bool, raw: bool) -> str:
         )
         if visible:
             return visible
-    key = button.resource_keys.get(
-        "press_short_old" if raw and button.short_old is not None else "press_short", ""
-    )
-    if not long and "motor" in resource_label(key.removeprefix("@string/")).lower():
-        return ""
-    result = action_name(button, long=long, raw=raw)
-    return "" if any(word in result.lower() for word in ("motor ", "control ", "code ")) else result
+    return action_name(button, long=long, raw=raw)

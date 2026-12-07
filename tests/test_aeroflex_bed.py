@@ -1046,3 +1046,41 @@ async def test_cancelled_movement_waits_for_a_late_reply_before_releasing(hass):
     assert [event for event, _ in events] == ["6e01002493", "reply", "6e01006edd"]
     assert events[2][1] - events[1][1] == pytest.approx(0.15)
     assert not controller.requires_connection_reset
+
+
+@pytest.mark.parametrize(
+    ("model", "key", "section", "motor"),
+    (
+        ("OURM", "aeroflex_catalog_1", "presets", None),
+        ("OWRM", "aeroflex_catalog_3", "presets", None),
+        ("ZR70", "aeroflex_catalog_9", "motors", "motors_3_4_tilt"),
+    ),
+)
+def test_catalog_motor_moves_start_enabled(model, key, section, motor):
+    controller = aeroflex.AeroflexBedController(
+        MagicMock(entry=SimpleNamespace(data=settings("w1", model), options={}))
+    )
+    spec = next(spec for spec in controller.controller_button_specs if spec.key == key)
+    assert spec.entity_registry_enabled_default
+    assert (spec.card.section.value, spec.card.motor) == (section, motor)
+
+
+async def test_app_buttons_the_catalog_had_dropped():
+    target = client(N)
+    onrm = model_controller(target, "ONRM", "n1")
+    with patch.object(aeroflex, "async_last_advertised_local_name", return_value="ONRM-bed"), virtual_clock():
+        await onrm.start_notify()
+        second = next(spec for spec in onrm.controller_button_specs if spec.name == "Second flat")
+        await second.press_fn(onrm)
+    # ONRM's second Flat button sends its own Nordic code, then the touch release.
+    assert [frame for _, frame, _ in writes(target)] == ["38", "6e"]
+    target = client(N)
+    gvrm = model_controller(target, "GVRM", "n1")
+    names = {spec.name for spec in gvrm.controller_button_specs}
+    assert {"Program", "Massage 1 off"} <= names
+    with patch.object(aeroflex, "async_last_advertised_local_name", return_value="GVRM-bed"), virtual_clock():
+        await gvrm.start_notify()
+        off = next(spec for spec in gvrm.controller_button_specs if spec.name == "Massage 1 off")
+        await off.press_fn(gvrm)
+    # The Nordic-only GVRM button: its raw code, then the touch release.
+    assert [frame for _, frame, _ in writes(target)][-2:] == ["47", "6e"]

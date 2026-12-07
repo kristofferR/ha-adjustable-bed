@@ -165,7 +165,7 @@ must be integers and booleans must be actual booleans.
 | position | `axis`, `position`, `side` | None | Action |
 | stop | `side` | None | Action |
 | preset_save | `preset`, `side` | None | Action |
-| preset_reset | `preset`, `side` | None | Not offered |
+| preset_reset | `preset`, `side` | None | Confirmed diagnostic button |
 | preset_timer | `preset`, `side`, `timer` | None | Action |
 | firmness_favorite | `firmness`, `side` | None | Action |
 | firmness_favorites | None | None | Action |
@@ -232,9 +232,11 @@ are rejected so a request cannot silently move the wrong side.
 ## Local diagnostics and maintenance
 
 On Fuzion beds, reset saved positions with the **Reset saved positions**
-button; the card asks before it runs. `sleep_number_command` offers neither
-`reset_articulation_presets` nor the MCR `preset_reset`, because an action runs
-without asking.
+button. On MCR beds, each side has a **Reset left Zero G position**-style
+button for every preset the base reports, which restores that one preset as the
+app does (`MFRL` or `MFRR` with the preset number). The card asks before either
+runs. `sleep_number_command` offers neither `reset_articulation_presets` nor the
+MCR `preset_reset`, because an action runs without asking.
 
 `run_diagnostics` accepts `diagnostics` with `group` (`Mattress`, `Base`,
 `Temperature`, or `Foot warming`) and a nonempty `tests` list. For example:

@@ -28,9 +28,9 @@
 | Position Feedback | ✅ 0-100% for the five motors |
 | Direct Position | ✅ Move a motor straight to a position |
 | Presets | ✅ Flat, TV, Zero-G, Anti-Snore, Lounge, back and legs up |
-| Memory Presets | ✅ Two slots, recall and save |
-| Lighting | ✅ On/off, brightness 0-6 |
-| Sonic Massage | ✅ Head, foot and combined intensity 0-6; five modes; 10/20/30-minute timer |
+| Memory Presets | ✅ Two slots, recall and save; TV, Zero-G and lounge saves; reset saved positions |
+| Lighting | ✅ On/off, brightness 0-6, seven colors |
+| Sonic Massage | ✅ Head, foot and combined intensity 0-6; five modes; 30/40/50 Hz frequency; 10/20/30-minute timer; switch from music to massage |
 | Sleep Monitor | ❌ Not available in Home Assistant |
 | Environment | ❌ Not available in Home Assistant |
 | Audio | ❌ Not available in Home Assistant |
@@ -147,10 +147,15 @@ as `AA 00 00 09 02 08 5A E0 04 key value value2 value3 A5`.
 
 ### Memory
 
-| Command | Key |
-|---------|-----|
-| Memory 1 / 2 recall | `0x0310301A` / `0x0310301B` |
-| Memory 1 / 2 store | `0x03103094` / `0x03103095` |
+The app saves a position by holding Flat with the target button, and resets
+the saved positions by holding Reading with ZG.
+
+| Command | Key | Entity |
+|---------|-----|--------|
+| Memory 1 / 2 recall | `0x0310301A` / `0x0310301B` | Memory 1 / 2 |
+| Memory 1 / 2 store | `0x03103094` / `0x03103095` | Save to memory 1 / 2 |
+| TV / Zero-G / lounge store | `0x03103092` / `0x03103090` / `0x03103091` | Save TV / zero gravity / lounge position |
+| Reset saved positions | `0x03103096` | Reset saved positions (asks first, off by default) |
 
 ### Lights
 
@@ -159,7 +164,7 @@ as `AA 00 00 09 02 08 5A E0 04 key value value2 value3 A5`.
 | Light toggle | key `0x03103070` | |
 | Light on / off | key `0x03103073` / `0x03103074` | Brightness 0 sends light off |
 | Brightness 1-6 | extended key `0x00`, value = level | |
-| Color index 0-7 | extended key `0x01`, value = index | Protocol API only |
+| Light color 1-7 | extended key `0x01`, value = swatch | White, red, orange, yellow, green, blue, purple |
 
 ### Sonic Massage
 
@@ -168,8 +173,10 @@ as `AA 00 00 09 02 08 5A E0 04 key value value2 value3 A5`.
 | Mode step | extended key `0x08`, value 0-4 | Cycles the five modes |
 | Head intensity 0-6 | extended key `0x0F`, value = level | |
 | Foot intensity 0-6 | extended key `0x10`, value = level | |
-| Combined intensity 0-6 | extended key `0x11`, value and value2 = level | |
+| Combined intensity 0-6 | extended key `0x11`, value and value2 = level | The app's massage switch sends 3 (on) or 0 (off) |
+| Massage frequency 30 / 40 / 50 Hz | extended key `0x09`, value `5` / `9` / `13` | The slider's off stop sends timer `0` |
 | Timer off / 10 / 20 / 30 min | extended key `0x0B`, value `0` / `1` / `2` / `3` | Massage off selects timer `0` |
+| Switch to massage | key `0x03104012` | Leaves acoustic (music) playback, sonic type 0 |
 
 ### Audio
 
@@ -181,7 +188,7 @@ as `AA 00 00 09 02 08 5A E0 04 key value value2 value3 A5`.
 | Noise track 1 / 2 / 3 | key `0x03104020` / `0x03104021` / `0x03104022` |
 | Stop noise | key `0x03104023` |
 | Noise volume (raw 0-255) | extended key `0x0A` |
-| Sonic type 0 / 1 | key `0x03104012` / `0x03104013` |
+| Acoustic (music) playback, sonic type 1 | key `0x03104013` |
 | Reset sound | key `0x03104035` |
 | Sound presets 0-5 (app order) | key `0x03104033`, `0x0310403A`, `0x03104032`, `0x03104034`, `0x0310403B`, `0x0310403C` |
 | Sound cutoff (raw 0-255) | extended key `0x0E` |
@@ -238,8 +245,8 @@ Both forms below are accepted:
 | Sender cadence | 100 ms between frames |
 | Movement | Configured pulse count and delay, then STOP |
 | Preset and memory recall | 3 writes at 100 ms, then STOP |
-| Memory store | 55 writes at 100 ms, no STOP |
-| Brightness, color, sonic mode/intensity/timer | 2 writes at 100 ms, then STOP |
+| Memory and preset store, reset saved positions | 55 writes at 100 ms, no STOP |
+| Brightness, color, sonic mode/intensity/frequency/timer/type | 2 writes at 100 ms, then STOP |
 | Configuration recovery | One retry after 12 seconds |
 
 ## Notes
@@ -251,6 +258,12 @@ integration exposes the two controllable channels as Auxiliary 1 and Auxiliary
 2 rather than guessing their physical purpose. The sixth channel is
 feedback-only and appears in controller diagnostics as
 `sleepstar_part6_position`.
+
+### Lounge and Reading
+
+The app's position page labels key `0x03103017` Reading. Home Assistant has
+named that preset Lounge since it first shipped, so its recall and save keep
+that name.
 
 ### Analysis provenance
 

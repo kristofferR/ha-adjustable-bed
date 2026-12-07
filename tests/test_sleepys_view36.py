@@ -30,7 +30,7 @@ from custom_components.adjustable_bed.state_keys import (
     UNDER_BED_LIGHTS_ON,
 )
 from tests.state_helpers import state_writer
-from tests.test_sleepys_elite_app import _controller, _VirtualClock
+from tests.test_sleepys_elite_app import _ROUTE_FIXTURE, _controller, _tsv, _VirtualClock
 
 OFF = ("massageOff", "05 02 02 00 00 00 00")
 STEADY = ("massageMode1", "08 02 00 00 00 00 00 08 00 00")
@@ -45,10 +45,10 @@ DIMMER = ("lightReduce", "08 02 00 40 00 00 00 00 00 00")
 
 
 def _box3633(
-    state: dict[str, object] | None = None,
+    state: dict[str, object] | None = None, *, selector: str = "BOX3633"
 ) -> tuple[SleepysEliteAppController, dict[str, object]]:
-    """A connected BOX3633 controller over the coordinator state it publishes to."""
-    controller = _controller("BOX3633", connected=True)
+    """A connected controller over the coordinator state it publishes to."""
+    controller = _controller(selector, connected=True)
     state = {} if state is None else state
     controller._coordinator.controller_state = state
     controller._coordinator.handle_controller_state_updates = state_writer(state)
@@ -336,3 +336,66 @@ async def test_the_massage_switch_and_select_drive_the_36_screen() -> None:
     on.assert_awaited_once()
     off.assert_awaited_once()
     mode.assert_awaited_once_with("pulse")
+
+
+# The home view shows the 36 screens for every control box but the BOX25 ones.
+_OTHER_36_SELECTORS = ("none", "BOX15", "BOX24", "BOX1220", "BOX1221", "BOX2422", "BOX2442")
+
+
+def _frames(selector: str) -> dict[str, str]:
+    return {
+        row["builder"]: row["wire_hex"]
+        for row in _tsv(_ROUTE_FIXTURE)
+        if row["selector"] == selector and row["disposition"] != "EXCLUDED"
+    }
+
+
+@pytest.mark.parametrize("selector", _OTHER_36_SELECTORS)
+async def test_every_other_box_sends_its_own_rows_through_the_36_screens(selector: str) -> None:
+    frames = _frames(selector)
+    controller, state = _box3633(selector=selector)
+    clock = _VirtualClock()
+    writes = _recording(controller, clock)
+
+    async def sent(operation) -> list[tuple[str, str]]:
+        writes.clear()
+        await _run(controller, clock, operation)
+        return [w[1:] for w in writes]
+
+    def rows(*builders: str) -> list[tuple[str, str]]:
+        return [(builder, frames[builder]) for builder in builders]
+
+    assert await sent(controller.massage_on) == rows("massageMode1")
+    assert await sent(lambda: controller.set_massage_intensity("all", 4)) == rows(
+        "massageOff", "massageMode1", "meanwhileStrengthAdd", "stop"
+    )
+    assert await sent(lambda: controller.set_massage_mode("pulse")) == rows(
+        "massageOff", "massageMode2", "meanwhileStrengthAdd", "stop"
+    )
+    # BOX15's step down is the empty frame the app writes.
+    assert await sent(lambda: controller.set_massage_intensity("all", 2)) == rows(
+        "massageOff", "massageMode2", "meanwhileStrengthReduce", "stop"
+    )
+    assert await sent(controller.massage_off) == rows("massageOff")
+    assert state[MASSAGE_ACTIVE] is False
+
+    assert await sent(controller.lights_on) == rows("underbedLighting", "stop")
+    assert await sent(lambda: controller.set_light_level(1)) == rows(
+        *("lightReduce", "stop") * 5, "lightAdd", "stop"
+    )
+    off = await sent(controller.lights_off)
+    assert off[:-1] == rows("underbedLighting") * 30 and off[-1] == rows("stop")[0]
+
+
+@pytest.mark.parametrize("selector", _OTHER_36_SELECTORS)
+def test_every_other_box_offers_the_36_screen_entities(selector: str) -> None:
+    controller = _controller(selector)
+    assert controller.supports_massage and controller.supports_lights
+    assert controller.light_level_max == 5 and not controller.supports_massage_timer
+    (select,) = controller.controller_select_specs
+    assert select.key == "sleepys_app_massage_mode"
+    assert "sleepys_app_massage" in {spec.key for spec in controller.controller_switch_specs}
+    # The position target sliders those boxes already had stay.
+    assert {f"sleepys_app_target_axis_{axis}" for axis in range(3)} <= {
+        spec.key for spec in controller.controller_number_specs
+    }

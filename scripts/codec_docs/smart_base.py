@@ -61,8 +61,8 @@ def render(app: p.A8rmApp = p.SMART_BASE) -> str:
         for key in ("w1", "w2", "n1", "w4")
         for route in (codec.TRANSPORTS[key],)
     ]
+    routes.append(("Third service", "Last write and last readable characteristic", "Raw key"))
     if app is p.SMART_BASE:
-        routes.append(("Third service", "Last write and last readable characteristic", "Raw key"))
         return rendered + "\n\n" + "\n".join(_table(("Priority", "Service", "Key encoding"), routes))
     models = p.bedtech_layouts()
     extra = [

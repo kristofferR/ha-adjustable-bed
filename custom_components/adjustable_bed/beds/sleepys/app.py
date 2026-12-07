@@ -96,9 +96,11 @@ _DEADLINE_EPSILON_SECONDS = 1e-9
 
 # Control boxes whose massage and light controls follow the app's MassageView36
 # and LightView36 screens (HomeController in com.okin.bedding.sleepy 1.1.5). The
-# box reports neither, so the app keeps both itself and writes each of its own
-# routes once, with fixed pauses between frames.
-_VIEW36_SELECTORS: Final = frozenset({"BOX3633"})
+# home view shows those screens for every box but the two BOX25 ones, and its
+# 36 handlers never check the box. The box reports neither, so the app keeps
+# both itself and writes each of the selected box's own routes once, with fixed
+# pauses between frames.
+_VIEW36_SELECTORS: Final = frozenset(SLEEPYS_ELITE_SELECTORS) - _BOX25_SELECTORS
 # massageMode1, massageMode2 and massageMode3, labelled Steady, Pulse and Wave.
 _MASSAGE36_MODES: Final = ("steady", "pulse", "wave")
 _MASSAGE36_MAX = 7
@@ -693,7 +695,7 @@ class SleepysEliteAppController(BedController):
                 state_updates.append(_field_key(key)(value))
                 if (
                     key == "field_0x0b"
-                    and self.supports_massage
+                    and self.supports_massage_timer
                     and timer_code is not None
                     and 1 <= timer_code <= 3
                 ):

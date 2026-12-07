@@ -718,12 +718,13 @@ class LangjueController(BedController):
             )
             for key, name in app.EXTRA_PRESETS.items()
         )
+        # Every app's clock page reads and shows the stored alarm.
+        alarm = ControllerButtonSpec(
+            "langjue_alarm_refresh", "Refresh alarm",
+            lambda ctrl: cast(LangjueController, ctrl)._refresh_alarm(),
+            translation_key="langjue_alarm_refresh", diagnostic=True, inspection=True,
+        )
         if self._profile is app.REST_ASSIST:
-            alarm = ControllerButtonSpec(
-                "langjue_alarm_refresh", "Refresh alarm",
-                lambda ctrl: cast(LangjueController, ctrl)._refresh_alarm(),
-                translation_key="langjue_alarm_refresh", diagnostic=True, inspection=True,
-            )
             if not self._has_massage:
                 return (*presets, alarm)
             return (
@@ -734,9 +735,10 @@ class LangjueController(BedController):
                 ),
             )
         if not self._has_massage:
-            return presets
+            return (*presets, alarm)
         return (
             *presets,
+            alarm,
             massage_button(
                 "langjue_massage_start",
                 "Start massage",
@@ -977,10 +979,9 @@ class LangjueController(BedController):
 
     def _publish_alarm(self, payload: bytes | None) -> None:
         self.forward_controller_state_updates(ALARM_ENABLED(payload[1] == 1 if payload else None))
-        if self._profile is not app.REST_ASSIST:
-            return
         time, days, action = None, None, None
-        if payload is not None:
+        # A zero recurrence or wake method is no configured alarm.
+        if payload is not None and payload[2] and payload[3]:
             recurrence, method, mask, hour, minute = payload[2:7]
             if hour in range(24) and minute in range(60):
                 time = f"{hour:02}:{minute:02}"
@@ -1086,8 +1087,6 @@ class LangjueController(BedController):
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        if self._profile is not app.REST_ASSIST:
-            return ()
         return (ControllerStateSensorSpec(
             str(ALARM_TIME), str(ALARM_TIME), ALARM_TIME, "mdi:alarm",
             attribute_keys=(ALARM_WEEKDAYS, ALARM_WAKE_ACTION),

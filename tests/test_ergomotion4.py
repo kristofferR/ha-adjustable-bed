@@ -778,3 +778,43 @@ async def test_a_reported_light_is_one_light_and_an_unreported_one_keeps_its_but
     plain, _ = await ready("H")
     assert not plain.supports_light_state_feedback
     assert "c056" in {s.key for s in plain.controller_button_specs if s is not None}
+
+
+@pytest.mark.parametrize(
+    ("product", "key", "section", "motor"),
+    [
+        ("ErgoDuetto-4367/4364", "c016", "motors", "head"),
+        ("ErgoDuetto-4367/4364", "c017", "motors", "head_2"),
+        ("ErgoDuetto-4367/4364", "c007", "motors", "feet"),
+        ("ErgoBalance100 ", "c018", "motors", "head"),
+        ("4180", "c021", "motors", "head"),
+        ("M21", "c198", "motors", "foot_tilt"),
+        ("M6", "c304", "motors", "head_feet"),
+        ("4180", "c044", "presets", None),
+        ("M8", "c339", "presets", None),
+        ("H", "c055", "massage", None),
+        ("M10", "c082", "massage", None),
+        ("4194RGB", "c027", "lighting", None),
+    ],
+)
+async def test_app_icon_controls_start_enabled_in_their_card_section(product, key, section, motor):
+    # The app names these by icon or terse text; they are the product's own
+    # motion, preset, massage and light controls, not extras.
+    ctrl, _ = await ready(product)
+    spec = next(s for s in ctrl.controller_button_specs if s.key == key)
+    assert spec.entity_registry_enabled_default
+    assert (spec.card.section.value, spec.card.motor) == (section, motor)
+    assert (spec.hold is not None) == ACTIONS[key.upper()].held
+
+
+async def test_simple_foot_layout_moves_with_enabled_buttons():
+    ctrl, _ = await ready("custom", **{CONF_MODEL_KEYS: ["k2"]})
+    feet = {s.key: s for s in ctrl.controller_button_specs if s.card.motor == "feet"}
+    assert set(feet) == {"c003", "c008"}
+    assert all(s.entity_registry_enabled_default for s in feet.values())
+
+
+async def test_m4_m_of_unknown_meaning_stays_an_extra():
+    ctrl, _ = await ready("M4")
+    spec = next(s for s in ctrl.controller_button_specs if s.key == "c273")
+    assert not spec.entity_registry_enabled_default

@@ -41,6 +41,11 @@ def layout_for(layout: str, *, raw: bool) -> Layout:
         if field == "movement" and code is not None:
             movement.setdefault(name, code)
         elif field == "preset" and code is not None:
+            if name in presets and presets[name].recall != code:
+                # A second button for the same preset, sending its own code.
+                actions[f"catalog_{index.integer()}"] = CatalogAction(
+                    f"Second {resource_label(name).lower()}", code, None, False, False, False,
+                )
             presets.setdefault(name, Preset(code, save))
         elif field == "memory" and code is not None:
             memories.setdefault(int(name), Preset(code, save))

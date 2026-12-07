@@ -1636,7 +1636,9 @@ its 120 ms delay); the other frames are the pre-v5 controller's.
 Select **Bedtech Bed Control** and choose the layout used by the phone app.
 The picker lists the known Bluetooth names next to their layout codes. For
 example, 400I selects A0RM and 800I selects A1RM. COOL TOUCH, QRRM and 209A05
-let you choose the layout manually. Use an adapter or proxy that supplies a
+let you choose the layout manually. A receiver named ZRS0 to ZRS3 opens a
+panel picker in the app; choose the panel you pick there, such as D7RM for
+ZRS1 or APRM for ZRS3. Use an adapter or proxy that supplies a
 recent raw Complete Local Name for the receiver. On ESPHome the proxy must
 also support clearing the GATT cache.
 
@@ -1657,9 +1659,11 @@ the aroma accessory.
 
 #### Timing
 
-The controller tries W1, W2, Nordic UART, and WLT in that order. Framed
-links initialize after subscribing. Nordic UART uses raw keys and skips the
-framed startup. Held commands repeat until release and send neutral on the
+The controller tries W1, W2, Nordic UART, and WLT in that order. When none
+of them is present, it uses the app's last route: the last writable and the
+last readable or notifiable characteristic of the third service, with raw
+keys. Framed links initialize after subscribing. Nordic UART uses raw keys
+and skips the framed startup. Held commands repeat until release and send neutral on the
 same link. Confirmed preset saves use the selected layout's delay.
 
 <!-- generated:bedtech-bed-control -->
@@ -1696,6 +1700,7 @@ same link. Confirmed preset saves use the selected layout's delay.
 | W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | Framed key |
 | N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | Raw key |
 | W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | Framed key |
+| Third service | Last write and last readable characteristic | Raw key |
 
 | Layout | Action | Framed | Raw |
 |---|---|---|---|
@@ -1726,9 +1731,9 @@ mode remain unverified.
 
 **App:** Easy Rest 1.1.1 (3), `com.richmat.easyrest`
 
-**Status:** Hardware unverified. This app covers A8RM, A0RM, A1RM and 136
-layouts with an alarm or timer slider. The Okin Easy Rest ER-800 A30 uses
-a different protocol.
+**Status:** Hardware unverified. This app covers A8RM, A0RM, A1RM and 545
+other remote layouts. The Okin Easy Rest ER-800 A30 uses a different
+protocol.
 
 #### Setup
 
@@ -1739,14 +1744,24 @@ recent raw Complete Local Name and current GATT table during setup,
 Reconfigure and reconnect. Use an adapter or proxy that reports raw
 advertisements. An ESPHome proxy must also support clearing the GATT cache.
 For a receiver that opens the app's layout picker, select the code loaded in
-that picker.
+that picker. A receiver named ZRS0 to ZRS3 accepts the panels its picker
+offers, such as D7RM for ZRS1 or APRM for ZRS3.
 
 #### Controls
 
 All three panels have Flat and Zero gravity. A0RM adds TV, anti-snore,
 three memories and massage. A1RM adds two memories, massage and a light
 toggle. The A8RM panel retains its light toggle. Preset saves use the
-panel's separate save command. Use **Refresh bed settings** to check for a
+panel's separate save command.
+
+Every other layout shows the keys its app panel draws: numbered motors and
+grouped moves, presets and their saves, massage keys and timers, the light,
+child lock and reset. A key's long press, such as turning massage off on
+D7RM's wave key or the light off on CZRM, is its own button and waits for the
+app's hold time. On
+YFRM, YGRM, BRRM, APRM and AQRM, **Preset button mode** sends the panel's
+Release or Hold key. Hold makes the presets held, and reveals their separate
+save buttons, as in the app. Use **Refresh bed settings** to check for a
 light report or [Set aroma timers](../SERVICES.md#set_aroma_timers) when the
 receiver reports the aroma accessory.
 
@@ -1764,7 +1779,8 @@ destination and elapsed durations are unverified.
 
 #### Timing
 
-Home Assistant uses the app's W1, W2, Nordic UART and W4 priority.
+Home Assistant uses the app's W1, W2, Nordic UART and W4 priority, then the
+third service's last writable and last readable or notifiable characteristic.
 Subscription precedes framed startup. Nordic UART sends raw keys and skips
 framed startup. Held movement refreshes until release and sends neutral on
 the original connection. Preset presses send neutral after the tap delay.
@@ -1805,6 +1821,7 @@ write on every supported route, including Nordic UART.
 | W2 | `0000fee9-0000-1000-8000-00805f9b34bb` | Framed key |
 | N1 | `6e400001-b5a3-f393-e0a9-e50e24dcca9e` | Raw key |
 | W4 | `0000fff0-0000-1000-8000-00805f9b34fb` | Framed key |
+| Third service | Last write and last readable characteristic | Raw key |
 
 | Layout | Action | Framed | Raw |
 |---|---|---|---|
@@ -2492,7 +2509,11 @@ Three-slot alarms recall M1/M2/M3 with `2e`/`2f`/`30`.
 #### Timing
 
 See [Catalog app timing](#catalog-app-timing). KEEP intervals are per control, in
-the catalog.
+the catalog. A KEEP button outside the motor pairs, such as the VER1 Flat of
+CERM and ELRM (3000 ms in Revive, Best Mattress and HARMONY, 120 ms in Blvd
+Home and Idealbed) or Blvd Home LPRM's Back Foot Both up (100 ms), repeats at
+its interval for the configured pulse count, then sends STOP 120 ms later, as a
+held motor does.
 
 After a VER1 angle target, or a preset, memory recall or Flat sent as one frame,
 the command stays open while the bed moves, so the link is kept in every
@@ -13766,6 +13787,12 @@ Save buttons ask for confirmation. V1 additionally offers a confirmed
 **Run bed positioning sequence** button that sends Flat, Head up and Foot up
 in order. Stop cancels the sequence.
 
+T2 and T3 show three picture-only keys whose bed effect the app does not
+name. **Head section** and **Foot section** are the bed pictures between each
+row's arrows, and **Flashlight** is the flashlight key. Each sends one function
+event; their physical effect is unverified, so they start disabled. Enable them
+on the device page to use them.
+
 #### Timing
 
 The bed receives one ASCII character per Nordic UART write. The discovered
@@ -16001,6 +16028,9 @@ Exact name gates: `T2*`. Schedules (screen, initial/period ms): T2: 0/300.
 | `h26_mfinc` | Foot up | T2 | `6D` | tick: `4C` | none | `6E` | none |
 | `h26_mode` | Bed light | T2 | `6D` | tick: `48` | none | `6E` | none |
 | `h26_mfdec` | Foot down | T2 | `6D` | tick: `4E` | none | `6E` | none |
+| `h26_tiltup` | Head section | T2 | `6D` | tick: `3F` | none | `6E` | none |
+| `h26_mhinc` | Foot section | T2 | `6D` | tick: `3C` | none | `6E` | none |
+| `h26_moff` | Flashlight | T2 | `6D` | tick: `5F` | none | `6E` | none |
 
 ###### T3
 
@@ -16016,6 +16046,9 @@ Exact name gates: `T3*`. Schedules (screen, initial/period ms): T3: 0/300.
 | `h26_mfinc` | Foot up | T3 | `6D` | tick: `4C` | none | `6E` | none |
 | `h26_mode` | Bed light | T3 | `6D` | tick: `48` | none | `6E` | none |
 | `h26_mfdec` | Foot down | T3 | `6D` | tick: `4E` | none | `6E` | none |
+| `h26_tiltup` | Head section | T3 | `6D` | tick: `3F` | none | `6E` | none |
+| `h26_mhinc` | Foot section | T3 | `6D` | tick: `3C` | none | `6E` | none |
+| `h26_moff` | Flashlight | T3 | `6D` | tick: `5F` | none | `6E` | none |
 
 ###### T4
 
@@ -21467,7 +21500,11 @@ Motor numbers do not establish physical axes. Modes remain the layout's own
 selector: Left/Right or Mode 1/2/3. Nordic commands have no mode byte.
 
 E3RM's Program selector arms one save. YFRM, YGRM and BRRM offer Hold/Release
-selection for the affected presets and Flat. Head/foot and selected-motor controls
+selection for the affected presets and Flat. On APRM, AQRM, BRRM, C2RM, C9RM, YFRM
+and YGRM the Release and Hold keys send **Motor 1 up 2 down** and **Motor 2 up 1
+down** once; on YFRM, YGRM and BRRM pressing them also switches that selection to
+Release or Hold, as the app does. Like the layout's other combination buttons,
+they start disabled; enable them on the bed's device page. Head/foot and selected-motor controls
 use the selected binding. A missing alternate operand does not create another motor.
 Factory diagnostics, desks and phone/media controls are not offered.
 
@@ -21502,7 +21539,7 @@ Factory diagnostics, desks and phone/media controls are not offered.
 | AERM:6, AFRM:6, AGRM:6, ALRM:6, AMRM:6, ANRM:6, APRM:2, AQRM:1, BRRM:2, C2RM:3, C9RM:2, OORM:2, Y1RM:9, YFRM:1, YGRM:2, YQRM:9 | com first second once up | 23 | none | none | 2 | 3000 |
 | DJRM:6, DKRM:6, DLRM:6, EVRM:6, EWRM:6, FDRM:6, FFRM:6, OWRM:1, XFRM:6, XGRM:9, XLRM:5, YIRM:11, YMRM:1, YNRM:1, YORM:11, YPRM:1 | com first up once | 3D | none | none | 2 | 3000 |
 | BORM:1 | com first up second down | 21 | none | none | 1 | 3000 |
-| DYRM:1, OORM:1, OURM:1, OWRM:6, WYRM:5 | com first up second down | 21 | none | none | 2 | 3000 |
+| APRM:1, AQRM:2, BRRM:1, C2RM:2, C9RM:1, DYRM:1, OORM:1, OURM:1, OWRM:6, WYRM:5, YFRM:2, YGRM:1 | com first up second down | 21 | none | none | 2 | 3000 |
 | AERM:13, ALRM:13 | com lumbar back pos | 91 | none | 92 | 3 | 3000 |
 | AURM:18, ILRM:6 | com motor keep 30 | 90 | none | none | 2 | 3000 |
 | 6BRM:6, A3RM:8, GMRM:6, MMRM:9, R2RM:9, T4RM:6, THRM:9, TWRM:6, V3RM:2, VYRM:8, W0RM:8, W2RM:8, YJRM:8 | com motor1 2 down | 2A | 39 | none | 1 | 3000 |
@@ -21559,7 +21596,7 @@ Factory diagnostics, desks and phone/media controls are not offered.
 | A0RM:13, A1RM:13, A2RM:15, A9RM:13, AARM:14, ACRM:15, ADRM:16, AFRM:14, AGRM:14, AHRM:10, AIRM:15, AJRM:12, AMRM:14, ANRM:14, APRM:24, AURM:16, AWRM:9, AXRM:9, AYRM:16, B4RM:16, B8TT:7, B9TT:10, BDRM:16, BHRM:17, BIRM:18, BLRM:16, BNRM:16, BORM:16, BURM:21, C2RM:30, C4RM:17, C5RM:17, C7RM:14, C9RM:23, CARM:17, CBRM:16, CGRM:15, CIRM:12, CJRM:12, CLRM:13, CMRM:16, CORM:13, CPRM:13, CQRM:13, CSRM:14, CTRM:14, CURM:14, CVRM:12, CWRM:13, CYRM:16, CZRM:16, D0RM:13, D1RM:13, D2RM:16, D3RM:14, D4RM:19, D7RM:16, D9RM:13, DARM:13, DCRM:19, DERM:17, DFRM:16, DHRM:22, DJRM:13, DPRM:16, DSRM:12, DWRM:18, DZRM:17, E1RM:18, E5RM:18, E9RM:17, EDRM:18, EFRM:20, EMRM:18, EORM:17, ESRM:16, ETRM:18, EURM:16, EVRM:13, EWRM:12, EXRM:17, F0RM:14, F1RM:17, F3RM:17, F4RM:18, F5RM:20, F7RM:17, F9RM:18, FARM:17, FDRM:12, FERM:14, FGRM:21, FHRM:18, FIRM:16, FKRM:17, FMRM:22, FNRM:25, FPRM:14, FQRM:17, FRRM:16, FTRM:18, FZRM:18, G3RM:18, G5RM:13, G7RM:13, G9RM:18, I0RM:16, I1RM:16, I2RM:18, I4RM:16, I5RM:19, I7RM:15, I8RM:15, IARM:18, IBRM:13, ICRM:15, IERM:15, IGRM:15, IHRM:15, IIRM:13, IORM:12, IRRM:18, M3RM:16, M6RM:13, M7RM:9, MARM:9, MLRM:13, MRRM:16, O0RM:16, O1RM:16, O3RM:16, O4RM:16, O7RM:16, O8RM:13, O9RM:16, OARM:16, OPRM:16, OQRM:16, ORRM:16, OSRM:16, OTRM:16, OXRM:16, OYRM:16, OZRM:16, P0RM:16, P1RM:16, P4RM:16, P5RM:16, P6RM:12, R5RM:16, T5RM:15, T7RM:17, TARM:16, TBRM:15, TCRM:13, TDRM:17, TERM:18, U3RM:19, U4RM:18, U5RM:18, U9RM:16, UARM:16, UBRM:16, UERM:16, UFRM:16, UGRM:16, UHRM:16, UJRM:16, ULRM:16, UNRM:19, URRM:17, UTRM:17, UVRM:16, UYRM:17, V0RM:18, V2RM:16, V4RM:16, V6RM:15, V7RM:18, V8RM:16, V9RM:18, VBRM:15, VCRM:16, VDRM:18, VERM:20, VFRM:16, VIRM:18, VKRM:15, VLRM:15, VNRM:15, VORM:20, VPRM:15, VQRM:9, VRRM:18, VSRM:17, VTRM:16, VURM:16, VVRM:13, VWRM:13, VXRM:15, VYRM:16, VZRM:12, W0RM:16, W2RM:16, W3RM:18, W5RM:13, W6RM:13, W7RM:13, W9RM:13, WARM:16, WBRM:16, WCRM:16, WHRM:12, WIRM:18, WJRM:17, WKRM:17, WNRM:16, WSRM:16, WURM:13, WXRM:16, X0RM:16, X7RM:18, X9RM:21, XBRM:6, XCRM:14, XERM:13, XFRM:14, XHRM:18, XIRM:18, XJRM:16, XKRM:16, XLRM:14, XMRM:18, XPRM:15, XQRM:14, XSRM:13, XTRM:13, XVRM:18, XWRM:10, XYRM:16, XZRM:16, Y3RM:16, Y6RM:20, Y8RM:14, YARM:13, YERM:17, YGRM:24, YHRM:19, YIRM:18, YJRM:16, YMRM:13, YORM:18, YPRM:14, YYRM:13, YZRM:17, Z2RM:16, Z3RM:13, Z4RM:16, Z5RM:16, Z6RM:13, Z8RM:16, ZARM:13, ZERM:16, ZFRM:16, ZGRM:16, ZHRM:16, ZIRM:21, ZKRM:16, ZLRM:16, ZMRM:14, ZORM:14, ZR50:17, ZR51:21, ZRI0:16, ZSRM:13, ZTRM:10, ZURM:13, ZWRM:14 | com msg2 intensity inc | 4E | none | none | 2 | 3000 |
 | ABRM:11, ACRM:11, ADRM:11, B9TT:3, C0RM:10, D7RM:2, DHRM:19, DIRM:19, I0RM:15, I4RM:15, I5RM:18, M9RM:7, MLRM:5, O0RM:3, OTRM:3, S9RM:7, U0RM:13, U7RM:10, U8RM:3, U9RM:1, UARM:10, UBRM:10, UJRM:10, UNRM:15, UZRM:18, V0RM:15, V6RM:11, V7RM:17, VARM:11, VKRM:7, XARM:10, YHRM:15, YZRM:19, ZHRM:15, ZIRM:20, ZJRM:3, ZKRM:15, ZLRM:1, ZR21:5, ZRI0:15 | com reset | 62 | none | none | 2 | 3000 |
 | BORM:3 | com second up first down | 22 | none | none | 1 | 3000 |
-| DYRM:2, OORM:3, OURM:2, OWRM:3 | com second up first down | 22 | none | none | 2 | 3000 |
+| APRM:3, AQRM:3, BRRM:3, C2RM:4, C9RM:3, DYRM:2, OORM:3, OURM:2, OWRM:3, YFRM:3, YGRM:3 | com second up first down | 22 | none | none | 2 | 3000 |
 | OWRM:4 | com second up once | 3E | none | none | 2 | 3000 |
 | ZHRM:11, ZIRM:10 | com sleep back | 8E | none | 8F | 3 | 3000 |
 | ZHRM:8, ZIRM:8 | com unwind back | 8C | none | 8D | 3 | 3000 |
@@ -21787,7 +21824,7 @@ bed routing with each side's own layout and settings.
 | AERM:6, AFRM:6, AGRM:6, ALRM:6, AMRM:6, ANRM:6, APRM:2, AQRM:1, BRRM:2, C2RM:3, C9RM:2, OORM:2, Y1RM:9, YFRM:1, YGRM:2, YQRM:9 | com first second once up | 23 | none | none | 2 | 3000 | none |
 | DJRM:6, DKRM:6, DLRM:6, EVRM:6, EWRM:6, FDRM:6, FFRM:6, OWRM:1, XFRM:6, XGRM:9, XLRM:5, YIRM:11, YMRM:1, YNRM:1, YORM:11, YPRM:1 | com first up once | 3D | none | none | 2 | 3000 | none |
 | BORM:1 | com first up second down | 21 | none | none | 1 | 3000 | none |
-| DYRM:1, OORM:1, OURM:1, OWRM:6, WYRM:5 | com first up second down | 21 | none | none | 2 | 3000 | none |
+| APRM:1, AQRM:2, BRRM:1, C2RM:2, C9RM:1, DYRM:1, OORM:1, OURM:1, OWRM:6, WYRM:5, YFRM:2, YGRM:1 | com first up second down | 21 | none | none | 2 | 3000 | none |
 | AERM:13, ALRM:13 | com lumbar back pos | 91 | none | 92 | 3 | 3000 | none |
 | AURM:18, ILRM:6 | com motor keep 30 | 90 | none | none | 2 | 3000 | none |
 | 6BRM:6, A3RM:8, GMRM:6, MMRM:9, R2RM:9, T4RM:6, THRM:9, TWRM:6, V3RM:2, VYRM:8, W0RM:8, W2RM:8, YJRM:8 | com motor1 2 down | 2A | 39 | none | 1 | 3000 | none |
@@ -21847,7 +21884,7 @@ bed routing with each side's own layout and settings.
 | A0RM:13, A1RM:13, A2RM:15, AARM:14, APRM:24, AWRM:9, AXRM:9, B4RM:16, B8TT:7, B9TT:10, BDRM:16, BHRM:17, BIRM:18, BLRM:16, BNRM:16, BORM:16, C2RM:30, C4RM:17, C5RM:17, C7RM:14, C9RM:23, CARM:17, CGRM:15, CIRM:12, CJRM:12, CLRM:13, CMRM:16, CORM:13, CPRM:13, CQRM:13, CSRM:14, CTRM:14, CURM:14, CVRM:12, CYRM:16, CZRM:16, D0RM:13, D1RM:13, D2RM:16, D3RM:14, D4RM:19, D7RM:16, D9RM:13, DCRM:19, DERM:17, DHRM:22, DJRM:13, DSRM:12, DWRM:18, DZRM:17, E1RM:18, E9RM:17, EDRM:18, EFRM:20, EMRM:18, EORM:17, ESRM:16, EURM:16, EVRM:13, EWRM:12, EXRM:17, F0RM:14, F1RM:17, F3RM:17, F4RM:18, F5RM:20, F7RM:17, F9RM:18, FARM:17, FDRM:12, FERM:14, FGRM:21, FHRM:18, FIRM:16, FKRM:17, FMRM:22, FNRM:25, FPRM:14, FQRM:17, FRRM:16, FTRM:18, FZRM:18, G3RM:18, G5RM:13, G7RM:13, G9RM:18, I0RM:16, I1RM:16, I2RM:18, I4RM:16, I5RM:19, I7RM:15, I8RM:15, IARM:18, IBRM:13, ICRM:15, IERM:15, IGRM:15, IHRM:15, IIRM:13, IORM:12, IRRM:18, M3RM:16, M6RM:13, M7RM:9, MARM:9, MLRM:13, MRRM:16, O1RM:16, O3RM:16, O4RM:16, O8RM:13, O9RM:16, OPRM:16, OQRM:16, ORRM:16, OSRM:16, OXRM:16, OZRM:16, P0RM:16, P1RM:16, P5RM:16, P6RM:12, R5RM:16, T5RM:15, T7RM:17, TARM:16, TBRM:15, TCRM:13, TDRM:17, TERM:18, U3RM:19, U4RM:18, U5RM:18, U9RM:16, UARM:16, UBRM:16, UERM:16, UGRM:16, UHRM:16, UJRM:16, ULRM:16, UNRM:19, URRM:17, UTRM:17, UVRM:16, UYRM:17, V0RM:18, V2RM:16, V6RM:15, V7RM:18, V8RM:16, V9RM:18, VBRM:15, VCRM:16, VDRM:18, VERM:20, VFRM:16, VIRM:18, VKRM:15, VLRM:15, VNRM:15, VPRM:15, VQRM:9, VRRM:18, VSRM:17, VTRM:16, VURM:16, VVRM:13, VWRM:13, VXRM:15, VYRM:16, VZRM:12, W0RM:16, W2RM:16, W3RM:18, W5RM:13, W6RM:13, W7RM:13, W9RM:13, WARM:16, WBRM:16, WCRM:16, WHRM:12, WIRM:18, WJRM:17, WKRM:17, WSRM:16, X0RM:16, X7RM:18, X9RM:21, XBRM:6, XHRM:18, XIRM:18, XMRM:18, XPRM:15, XQRM:14, XSRM:13, XTRM:13, XVRM:18, XWRM:10, Y3RM:16, Y6RM:20, Y8RM:14, YARM:13, YERM:17, YGRM:24, YHRM:19, YIRM:18, YJRM:16, YMRM:13, YORM:18, YZRM:17, Z3RM:13, ZARM:13, ZERM:16, ZKRM:16, ZLRM:16, ZMRM:14, ZORM:14, ZR50:17, ZR51:21, ZRI0:16, ZSRM:13, ZTRM:10, ZURM:13, ZWRM:14 | com msg2 intensity inc | 4E | none | none | 2 | 3000 | none |
 | ABRM:11, ACRM:11, ADRM:11, B9TT:3, C0RM:10, D7RM:2, DHRM:19, DIRM:19, I0RM:15, I4RM:15, I5RM:18, M9RM:7, MLRM:5, O0RM:3, OTRM:3, S9RM:7, U0RM:13, U7RM:10, U8RM:3, U9RM:1, UARM:10, UBRM:10, UJRM:10, UNRM:15, UZRM:18, V0RM:15, V6RM:11, V7RM:17, VARM:11, VKRM:7, XARM:10, YHRM:15, YZRM:19, ZHRM:15, ZIRM:20, ZJRM:3, ZKRM:15, ZLRM:1, ZR21:5, ZRI0:15 | com reset | 62 | none | none | 2 | 3000 | none |
 | BORM:3 | com second up first down | 22 | none | none | 1 | 3000 | none |
-| DYRM:2, OORM:3, OURM:2, OWRM:3 | com second up first down | 22 | none | none | 2 | 3000 | none |
+| APRM:3, AQRM:3, BRRM:3, C2RM:4, C9RM:3, DYRM:2, OORM:3, OURM:2, OWRM:3, YFRM:3, YGRM:3 | com second up first down | 22 | none | none | 2 | 3000 | none |
 | OWRM:4 | com second up once | 3E | none | none | 2 | 3000 | none |
 | ZHRM:11, ZIRM:10 | com sleep back | 8E | none | 8F | 3 | 3000 | none |
 | ZHRM:8, ZIRM:8 | com unwind back | 8C | none | 8D | 3 | 3000 | none |
@@ -23804,8 +23841,8 @@ setup is required. Home Assistant owns reconnection and connection release.
 The selected model supplies its movement buttons, flat/reset, named presets,
 memory recall and save, massage controls and massage timer. Controls absent
 from that model remain unavailable. Save buttons require confirmation.
-E3RM has an additional app movement without an established physical name;
-that movement has no user control here. The foot storage lift remains distinct
+E3RM also has **Tilt up** and **Tilt down** (`5B` and `5C`), held like the
+other movements and stopped on release. The foot storage lift remains distinct
 from a bed-side or standard/split setting.
 
 Color-light controls appear after the bed reports support, where the model
@@ -23912,6 +23949,8 @@ setting (split is 0, standard is 2); changing it neither switches connection nor
 | Memory 3 | `30` | `6E 01 00 30 9F` | `6E 01 00 2D 9C` after 3 s | 100 ms held refresh; no release frame | BJRN |
 | Storage lift up | `24` | `6E 01 00 24 93` | none | 100 ms held refresh; STOP | BYRN |
 | Storage lift down | `25` | `6E 01 00 25 94` | none | 100 ms held refresh; STOP | BYRN |
+| Tilt up | `5B` | `6E 01 00 5B CA` | none | 100 ms held refresh; STOP | E3RM |
+| Tilt down | `5C` | `6E 01 00 5C CB` | none | 100 ms held refresh; STOP | E3RM |
 | Stop synchronization | `BD` | `6E 01 00 BD 2C` | none | one press; no release frame | E3RM |
 | Memory 1 | `2E` | `6E 01 00 2E 9D` | `6E 01 00 2B 9A` | 100 ms held refresh; no release frame | E3RM, HZRM, JGRM, KZRM |
 | Memory 2 | `2F` | `6E 01 00 2F 9E` | `6E 01 00 2C 9B` | 100 ms held refresh; no release frame | E3RM, HZRM, JGRM, KZRM |
@@ -24300,6 +24339,10 @@ memory recall and save gestures as separate actions. U3RM exposes the three
 motor choices directly. P1 panels with a remote mode use the labels shown by
 the app, while the P2 key has no mode field.
 
+YFRM, YGRM, BRRM, APRM and AQRM have Release and Hold keys. **Preset button
+mode** sends the chosen key (`21` or `22`) as a tap. On YFRM, YGRM and BRRM,
+Hold also makes the presets held and adds their separate save buttons.
+
 Use **Set alarm** on layouts with alarm actions. The receiver must report its
 alarm capability first. A8RM supports cancellation when it receives an
 unsolicited alarm capability reply. **Set aroma timers** uses the same BLE
@@ -24423,11 +24466,30 @@ positions 1 and 3. BLRM has an alternate Flat recall and save, and the BLRM
 and GGRM massage Off buttons use the app's layout-specific command. APRM's
 massage timers follow the handset's 15- and 30-minute labels.
 
-D7RM has a held head-and-foot raise. The reset action on equipped layouts
-requires confirmation. E3RM has a synchronization switch, while APRM and
-AQRM include the app's three separate movement mode buttons. Layouts with
+D7RM and the other layouts with a lone head-and-foot raise key have a held
+head-and-foot raise. The reset action on equipped layouts requires
+confirmation. E3RM and DXRM have a synchronization switch; DXRM sends it as
+the app's long press. APRM, AQRM, C2RM and C9RM include the app's three
+separate movement mode buttons. BRRM, YFRM and YGRM have a Preset gesture
+select instead: Press and hold sends the app's hold key and, as in the app,
+makes Flat and the handset's preset and memory recalls held; Press and release
+restores taps. In hold mode, [Hold control](../SERVICES.md#hold_control) runs
+a recall (`flat`, `zero_g`, `memory_1` and so on) for the time you set, and
+its saves go out on a tap. Their synchronized movement key stays a button. Layouts with
 numbered mode tabs send the selected mode with each command on framed
-connections. Home Assistant remembers the selection across reconnects.
+connections. Home Assistant remembers the mode and the preset gesture across
+reconnects.
+
+Every other button a handset shows gets its own entity, listed in the "Other
+handset control" table below. Named positions such as Yoga, Reading, Unwind or
+Zero gravity 2 have a recall button and, where the app can save them, a
+confirmed save. One-click moves, extra massage keys, the under-bed light off
+key and the control lock follow the app's tap, long press or hold. Each button
+sends the operand the app binds to it on the connected wire, so a layout whose
+key sends a different legacy operand on Nordic keeps that operand. U3RM's
+selected-motor arrows become Motor 3, Motor 4 and Motor 5 covers, BERM gets a
+Motor 4 cover and BORM a Tilt cover. CMRM, DDRM, F8RM and WLRM save their
+presets and memories after the app's five-second press.
 
 GVRM uses the app's Head mode for position and massage controls. TV, Lounge,
 Zero gravity, Flat, the bed-light toggle and Massage off require the Nordic
@@ -24498,7 +24560,9 @@ mode used by Home Assistant.
 | One shot | END after 150 ms |
 | Held release | END after 50 ms |
 | Combined preset save | 3000 ms, in whole refresh intervals |
+| Five-second preset save | 5000 ms on CMRM, DDRM, F8RM, WLRM |
 | E3RM armed save | First refresh tick, then END using held-release timing |
+| Long press of a key with no tap action | END after 50 ms on framed links, no END on Nordic |
 
 | Control | Raw | Framed | Layouts |
 |---|---|---|---|
@@ -24566,6 +24630,87 @@ mode used by Home Assistant.
 | Toggle bed light | ``46`` | Unavailable |
 | Massage off | ``47`` | Unavailable |
 | Release | ``6E`` | ``6E 01 00 6E DD`` |
+
+| Other handset control | Press | Raw | Framed | Layouts |
+|---|---|---|---|---|
+| Aroma | Tap | ``3B`` | ``6E 01 00 3B AA`` | UYRM, VYRM |
+| Flat 2 | Tap | ``6C`` | ``6E 01 00 6C DB`` | C6RM, C7RM, VRRM, ZNRM, ZRRM |
+| Flat sleep | Tap | ``F6`` | ``6E 01 00 F6 65`` | FERM, FFRM |
+| Get-up assist | Tap | ``3D`` | ``6E 01 00 3D AC`` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM |
+| Head lumbar position | Tap | ``6B`` | ``6E 01 00 6B DA`` | U3RM |
+| Head up foot down | Tap | ``21`` | ``6E 01 00 21 90`` | WYRM |
+| Increase foot massage | Tap | ``A5`` | ``6E 01 00 A5 14`` | BGRM |
+| Increase head massage | Tap | ``A4`` | ``6E 01 00 A4 13`` | BGRM |
+| Lumbar position | Tap | ``91`` | ``6E 01 00 91 00`` | AERM, ALRM |
+| Massage intensity 1 | Tap | ``4C`` | ``6E 01 00 67 D6`` | R2RM |
+| Massage intensity 1 | Tap | ``67`` | ``6E 01 00 67 D6`` | B1RM |
+| Massage intensity 2 | Tap | ``4D`` | ``6E 01 00 4D BC`` | R2RM |
+| Massage intensity 3 | Tap | ``4E`` | ``6E 01 00 68 D7`` | R2RM |
+| Massage intensity 3 | Tap | ``68`` | ``6E 01 00 68 D7`` | B1RM |
+| Massage timer / all off | Tap | ``49`` | ``6E 01 00 5F CE`` | MMRM |
+| Massage timer / all on | Tap | ``4C`` | ``6E 01 00 5F CE`` | A3RM |
+| Massage vibration | Tap | ``D6`` | ``6E 01 00 D6 45`` | F4RM, FGRM, FMRM, GARM, GDRM, GKRM |
+| Massage wave 3 | Tap | ``4B`` | ``6E 01 00 4B BA`` | B8RM |
+| Motion massage 15 minutes | Tap | ``76`` | ``6E 01 00 76 E5`` | AURM, E5RM |
+| Motion massage 30 minutes | Tap | ``90`` | ``6E 01 00 90 FF`` | AURM, ILRM |
+| Motor 5 up | Held | ``71`` | ``6E 01 00 71 E0`` | CARM |
+| One-click foot down | Tap | ``21`` | ``6E 01 00 21 90`` | OWRM |
+| One-click foot up | Tap | ``3E`` | ``6E 01 00 3E AD`` | OWRM |
+| One-click head and foot up | Tap | ``23`` | ``6E 01 00 23 92`` | AERM, AFRM, AGRM, ALRM, AMRM, ANRM, Y1RM, YQRM |
+| One-click head down | Tap | ``22`` | ``6E 01 00 22 91`` | OWRM |
+| One-click head up | Tap | ``3D`` | ``6E 01 00 3D AC`` | OWRM, YIRM, YMRM, YNRM, YORM, YPRM |
+| Position 1 | Tap | ``21`` | ``6E 01 00 21 90`` | OORM |
+| Position 1 | Tap | ``31`` | ``6E 01 00 31 A0`` | ONRM |
+| Position 2 | Tap | ``22`` | ``6E 01 00 22 91`` | OORM |
+| Position 3 | Tap | ``23`` | ``6E 01 00 23 92`` | OORM |
+| Raise head and foot | Held | ``29`` | ``6E 01 00 29 98`` | B0RM, BKRM, CMRM, CSRM, GRRM, M6RM, U8RM, V5RM, V6RM, VARM, Z0RM, ZCRM, ZJRM |
+| Raise head and foot | Held | ``38`` | ``6E 01 00 29 98`` | 6CRM, 6DRM |
+| Reading | Long press (3000 ms) | ``F2`` | ``6E 01 00 F2 61`` | FIRM, FRRM |
+| Reading | Tap | ``F2`` | ``6E 01 00 F2 61`` | EZRM, Y4RM |
+| Recline | Long press (3000 ms) | ``F6`` | ``6E 01 00 F6 65`` | FIRM |
+| Relax | Long press (3000 ms) | ``F6`` | ``6E 01 00 F6 65`` | FRRM |
+| Relax | Tap | ``70`` | ``6E 01 00 70 DF`` | BZRM, ZHRM, ZIRM |
+| Save flat sleep | Long press (3000 ms) | ``F7`` | ``6E 01 00 F7 66`` | FERM, FFRM |
+| Save head lumbar position | Long press (3000 ms) | ``6A`` | ``6E 01 00 6A D9`` | U3RM |
+| Save lumbar position | Long press (3000 ms) | ``92`` | ``6E 01 00 92 01`` | AERM, ALRM |
+| Save reading | Long press (3000 ms) | ``F3`` | ``6E 01 00 F3 62`` | EZRM, Y4RM |
+| Save reading | Tap | ``F3`` | ``6E 01 00 F3 62`` | FIRM, FRRM |
+| Save recline | Tap | ``F7`` | ``6E 01 00 F7 66`` | FIRM |
+| Save relax | Long press (3000 ms) | ``95`` | ``6E 01 00 95 04`` | ZHRM, ZIRM |
+| Save relax | Tap | ``F7`` | ``6E 01 00 F7 66`` | FRRM |
+| Save side sleeper | Long press (3000 ms) | ``BB`` | ``6E 01 00 BB 2A`` | DMRM, DPRM |
+| Save sleep | Long press (3000 ms) | ``8F`` | ``6E 01 00 8F FE`` | ZHRM, ZIRM |
+| Save unwind | Long press (3000 ms) | ``8D`` | ``6E 01 00 8D FC`` | ZHRM, ZIRM |
+| Save wake up | Long press (3000 ms) | ``94`` | ``6E 01 00 94 03`` | ZHRM, ZIRM |
+| Save yoga | Long press (3000 ms) | ``6A`` | ``6E 01 00 6A D9`` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM |
+| Save yoga | Long press (3000 ms) | ``F1`` | ``6E 01 00 F1 60`` | DNRM, Y4RM |
+| Save zero gravity 2 | Long press (3000 ms) | ``6A`` | ``6E 01 00 6A D9`` | C7RM, ZNRM, ZRRM |
+| Select hold mode | Tap | ``22`` | ``6E 01 00 22 91`` | C2RM, C9RM |
+| Select release mode | Tap | ``21`` | ``6E 01 00 21 90`` | C2RM, C9RM |
+| Side sleeper | Tap | ``BA`` | ``6E 01 00 BA 29`` | DMRM, DPRM |
+| Sleep | Tap | ``8E`` | ``6E 01 00 8E FD`` | ZHRM, ZIRM |
+| Synchronization off | Long press (3000 ms) | ``BD`` | ``6E 01 00 BD 2C`` | DXRM |
+| Synchronization on | Long press (3000 ms) | ``BC`` | ``6E 01 00 BC 2B`` | DXRM |
+| Synchronize bed movement | Tap | ``23`` | ``6E 01 00 23 92`` | BRRM, C2RM, C9RM, YFRM, YGRM |
+| Toggle control lock | Long press (5000 ms) | ``84`` | ``6E 01 00 84 F3`` | AORM, E9RM, FGRM, FMRM, FNRM, GDRM |
+| Toggle control lock | Tap | ``84`` | ``6E 01 00 84 F3`` | DSRM |
+| Toggle foot massage | Tap | ``33`` | ``6E 01 00 33 A2`` | B1RM, O6RM, OMRM, OORM, R6RM |
+| Toggle head massage | Tap | ``32`` | ``6E 01 00 32 A1`` | B1RM, I9RM, INRM, O6RM, OMRM, OORM, R6RM, VGRM, WDRM, WERM |
+| Toggle massage | Tap | ``6F`` | ``6E 01 00 6F DE`` | Y2RM |
+| Turn off all massage | Held | ``5E`` | ``6E 01 00 5E CD`` | ZVRM |
+| Turn off all massage | Long press (3000 ms) | ``5E`` | ``6E 01 00 5E CD`` | C7RM, CVRM, DSRM, YMRM, YPRM |
+| Turn off massage | Tap | ``47`` | ``6E 01 00 47 B6`` | BHRM, BIRM, CPRM, E9RM, O4RM, OURM, OWRM, P5RM, V6RM, YERM |
+| Turn off massage | Tap | ``47`` | ``6E 01 00 5F CE`` | BERM |
+| Turn off massage | Tap | ``5A`` | ``6E 01 00 5A C9`` | B1RM |
+| Under-bed light off | Long press (3000 ms) | ``75`` | ``6E 01 00 75 E4`` | CZRM, FGRM, W3RM, W9RM, WARM, WDRM, WERM |
+| Under-bed light off | Long press (5000 ms) | ``75`` | ``6E 01 00 75 E4`` | FMRM, FNRM, GARM |
+| Under-bed light off | Tap | ``75`` | ``6E 01 00 75 E4`` | P2RM, ZRA0 |
+| Unwind | Tap | ``8C`` | ``6E 01 00 8C FB`` | ZHRM, ZIRM |
+| Wake up | Tap | ``3D`` | ``6E 01 00 3D AC`` | XFRM, XGRM, XLRM |
+| Wake up | Tap | ``93`` | ``6E 01 00 93 02`` | ZHRM, ZIRM |
+| Yoga | Tap | ``6B`` | ``6E 01 00 6B DA`` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM |
+| Yoga | Tap | ``F0`` | ``6E 01 00 F0 5F`` | DNRM, G5RM, G6RM, Y4RM |
+| Zero gravity 2 | Tap | ``6B`` | ``6E 01 00 6B DA`` | C7RM, ZNRM, ZRRM |
 
 | Setting | Query | Accepted capability reply |
 |---|---|---|
@@ -24860,7 +25005,7 @@ actual service. No PIN, account or Wi-Fi setup is required.
 
 | Feature | Supported |
 |---------|-----------|
-| Movement | Only controls whose physical meaning is explicitly labelled in the selected layout |
+| Movement | Every movement button of the selected layout |
 | Position feedback | No |
 | Presets and memory | The selected layout's recall and confirmed save controls |
 | Massage | Layout-specific intensity, modes and timers |
@@ -24869,17 +25014,23 @@ actual service. No PIN, account or Wi-Fi setup is required.
 | Synchronization and lock | Where the layout provides these bed controls |
 | Physical side routing | No; numbered app modes do not establish Left and Right |
 
-Motor numbers and generic arrow/segment icons do not establish which physical
-part moves. Such commands stay in diagnostics, without a guessed cover, angle
-sensor, position slider or physical-axis name. The command table identifies
-these as diagnostic-only. Bluetooth, audio, fragrance and factory controls do
-not appear as bed controls.
+Every movement the layout shows is a button; continuous ones move while held.
+A button whose artwork shows text or side letters takes that name. Generic
+arrows and bed pictograms take the name of what they send: Head for motor 1,
+Foot for motor 2, and the motor number for motors 3 to 7, whose pictures differ
+from layout to layout. Head, foot, numbered-motor and zero gravity buttons sit
+on the card's motor rows. Side, tilt and one-touch moves such as Raise head are
+available but start disabled. U3RM's Selected motor buttons move the motor
+picked in its Selected motor select. There is no cover, angle sensor or
+position slider. Bluetooth, audio, fragrance and factory controls do not
+appear as bed controls.
 
 YFRM, YGRM and BRRM retain their Release/Hold selection and dedicated save
 buttons. Saves require confirmation and never offer renewable card holds.
-APRM and AQRM provide Synchronized bed operation. A9RM provides separate Left
-head and Right head movement buttons, and FLRM provides Bed height movement.
-These are controls on the selected receiver; they do not select a paired side.
+APRM, AQRM, BRRM, C2RM, C9RM, YFRM and YGRM provide Synchronized bed
+operation. A9RM, AHRM and ZTRM provide separate Left and Right movement
+buttons, and FLRM provides Bed height movement. These are controls on the
+selected receiver; they do not select a paired side.
 Fixed massage durations use the shared Massage timer select. ZWRM offers
 120, 180 and 300 minutes (2, 3 and 5 hours); OTRM and APRM offer 15 and 30
 minutes. Other layouts retain their own durations. No Off option is added
@@ -24936,93 +25087,6 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Cycle massage intensity | Layout binding | FRAMED | `6E 01 00 34 A3` | Once | 0 | 150 | A2RM, A3RM, BZRM, FJRM, M6RM, MMRM, O2RM, O6RM, OMRM, ONRM, OORM, R6RM, THRM, U1RM, U2RM, UKRM, UZRM, W7RM, WDRM, WERM, YWRM |
 | Cycle massage intensity | Layout binding | RAW | `34` | Once | 0 | 150 | A2RM, BZRM, FJRM, M6RM, O2RM, O6RM, OMRM, OORM, R6RM, U1RM, U2RM, UKRM, UZRM, W7RM, WDRM, WERM, YWRM |
 | Cycle massage intensity | Layout binding | RAW | `4A` | Once | 0 | 150 | ONRM, R2RM, THRM |
-| Diagnostic only: Control 2 | Layout binding | RAW | `37` | Repeat | 0 | 50 | GVRM |
-| Diagnostic only: Control 5 | Stored selector 53 | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 5 | Stored selector 53 | RAW | `3F` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 5 | Stored selector 54 | FRAMED | `6E 01 00 41 B0` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 5 | Stored selector 54 | RAW | `41` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 5 | Stored selector 55 | FRAMED | `6E 01 00 71 E0` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 5 | Stored selector 55 | RAW | `71` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 8 | Stored selector 53 | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 8 | Stored selector 53 | RAW | `40` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 8 | Stored selector 54 | FRAMED | `6E 01 00 42 B1` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 8 | Stored selector 54 | RAW | `42` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 8 | Stored selector 55 | FRAMED | `6E 01 00 72 E1` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 8 | Stored selector 55 | RAW | `72` | Repeat | 0 | 50 | U3RM |
-| Diagnostic only: Control 9 | Layout binding | RAW | `38` | Repeat | 0 | 50 | GVRM |
-| Diagnostic only: com first second once up | Layout binding | FRAMED | `6E 01 00 23 92` | Once | 0 | 150 | AERM, AFRM, AGRM, ALRM, AMRM, ANRM, BRRM, C2RM, C9RM, OORM, Y1RM, YFRM, YGRM, YQRM |
-| Diagnostic only: com first second once up | Layout binding | RAW | `23` | Once | 0 | 150 | AERM, AFRM, AGRM, ALRM, AMRM, ANRM, BRRM, C2RM, C9RM, OORM, Y1RM, YFRM, YGRM, YQRM |
-| Diagnostic only: com first up once | Layout binding | FRAMED | `6E 01 00 3D AC` | Once | 0 | 150 | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, OWRM, XFRM, XGRM, XLRM, YIRM, YMRM, YNRM, YORM, YPRM |
-| Diagnostic only: com first up once | Layout binding | RAW | `3D` | Once | 0 | 150 | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, OWRM, XFRM, XGRM, XLRM, YIRM, YMRM, YNRM, YORM, YPRM |
-| Diagnostic only: com first up second down | Layout binding | FRAMED | `6E 01 00 21 90` | Once | 0 | 150 | BRRM, DYRM, OORM, OURM, OWRM, WYRM, YFRM, YGRM |
-| Diagnostic only: com first up second down | Layout binding | FRAMED | `6E 01 00 21 90` | Repeat | 0 | 50 | BORM |
-| Diagnostic only: com first up second down | Layout binding | RAW | `21` | Once | 0 | 150 | BRRM, DYRM, OORM, OURM, OWRM, WYRM, YFRM, YGRM |
-| Diagnostic only: com first up second down | Layout binding | RAW | `21` | Repeat | 0 | 50 | BORM |
-| Diagnostic only: com motor keep 30 | Layout binding | FRAMED | `6E 01 00 90 FF` | Once | 0 | 150 | AURM |
-| Diagnostic only: com motor keep 30 | Layout binding | RAW | `90` | Once | 0 | 150 | AURM |
-| Diagnostic only: com motor1 2 down | Layout binding | FRAMED | `6E 01 00 2A 99` | Repeat | 0 | 50 | 6BRM, A2RM, A3RM, ATRM, AURM, AVRM, AWRM, AYRM, B6RM, B7RM, BFRM, BGRM, BHRM, BNRM, BQRM, BURM, C5RM, CBRM, CERM, CKRM, CORM, CYRM, D2RM, D5RM, DFRM, DHRM, DIRM, DMRM, DURM, DVRM, E0RM, E3RM, E5RM, EFRM, ENRM, EQRM, ESRM, ETRM, F3RM, F5RM, FARM, FBRM, FIRM, FRRM, FVRM, FYRM, G2RM, G3RM, G5RM, G8RM, G9RM, GMRM, I2RM, I3RM, IARM, IDRM, IIRM, IPRM, IQRM, IRRM, M4RM, MARM, MMRM, O2RM, O3RM, O9RM, OARM, OPRM, OQRM, OXRM, P0RM, P2RM, P3RM, P4RM, P5RM, R2RM, R5RM, R6RM, T4RM, T8RM, TARM, TCRM, TDRM, THRM, TLRM, TWRM, U0RM, U1RM, U4RM, UCRM, UFRM, UJRM, UKRM, ULRM, UPRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V3RM, V4RM, VXRM, VYRM, W0RM, W2RM, W5RM, W6RM, W7RM, WERM, WKRM, WRRM, WSRM, WTRM, WURM, WVRM, WZRM, X4RM, X5RM, X7RM, X8RM, XERM, XHRM, XIRM, XJRM, XKRM, XNRM, XORM, XWRM, Y3RM, YHRM, YJRM, YWRM, YYRM, YZRM, Z1RM, Z2RM, Z4RM, Z5RM, Z7RM, Z8RM, ZBRM, ZDRM, ZERM, ZR10, ZR20, ZR30, ZR51, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZURM, ZZRM |
-| Diagnostic only: com motor1 2 down | Layout binding | RAW | `2A` | Repeat | 0 | 50 | A2RM, ATRM, AURM, AVRM, AWRM, AYRM, B6RM, B7RM, BFRM, BGRM, BHRM, BNRM, BQRM, BURM, C5RM, CBRM, CERM, CKRM, CORM, CYRM, D2RM, D5RM, DFRM, DHRM, DIRM, DMRM, DURM, DVRM, E0RM, E3RM, E5RM, EFRM, ENRM, EQRM, ESRM, ETRM, F3RM, F5RM, FARM, FBRM, FIRM, FRRM, FVRM, FYRM, G2RM, G3RM, G5RM, G8RM, G9RM, I2RM, I3RM, IARM, IDRM, IIRM, IPRM, IQRM, IRRM, M4RM, MARM, O2RM, O3RM, O9RM, OARM, OPRM, OQRM, OXRM, P0RM, P2RM, P3RM, P4RM, P5RM, R5RM, R6RM, T8RM, TARM, TCRM, TDRM, TLRM, U0RM, U1RM, U4RM, UCRM, UFRM, UJRM, UKRM, ULRM, UPRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V4RM, VXRM, W5RM, W6RM, W7RM, WERM, WKRM, WRRM, WSRM, WTRM, WURM, WVRM, WZRM, X4RM, X5RM, X7RM, X8RM, XERM, XHRM, XIRM, XJRM, XKRM, XNRM, XORM, XWRM, Y3RM, YHRM, YWRM, YYRM, YZRM, Z1RM, Z2RM, Z4RM, Z5RM, Z7RM, Z8RM, ZBRM, ZDRM, ZERM, ZR10, ZR20, ZR30, ZR51, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZURM, ZZRM |
-| Diagnostic only: com motor1 2 down | Layout binding | RAW | `39` | Repeat | 0 | 50 | 6BRM, A3RM, GMRM, MMRM, R2RM, T4RM, THRM, TWRM, V3RM, VYRM, W0RM, W2RM, YJRM |
-| Diagnostic only: com motor1 2 up | Layout binding | FRAMED | `6E 01 00 29 98` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, A2RM, A3RM, ATRM, AURM, AVRM, AWRM, AYRM, B0RM, B6RM, B7RM, BFRM, BGRM, BHRM, BKRM, BNRM, BQRM, BURM, C5RM, CBRM, CERM, CKRM, CMRM, CORM, CSRM, CYRM, D2RM, D5RM, D7RM, DFRM, DHRM, DIRM, DMRM, DURM, DVRM, E0RM, E3RM, E5RM, EFRM, ENRM, EQRM, ESRM, ETRM, F3RM, F5RM, FARM, FBRM, FIRM, FRRM, FVRM, FYRM, G2RM, G3RM, G5RM, G8RM, G9RM, GMRM, I2RM, I3RM, IARM, IDRM, IIRM, IPRM, IQRM, IRRM, M4RM, M6RM, MARM, MMRM, O2RM, O3RM, O9RM, OARM, OPRM, OQRM, OXRM, P0RM, P2RM, P3RM, P4RM, P5RM, R2RM, R5RM, R6RM, T4RM, T8RM, TARM, TCRM, TDRM, THRM, TLRM, TWRM, U0RM, U1RM, U4RM, U8RM, UCRM, UFRM, UJRM, UKRM, ULRM, UPRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V3RM, V4RM, V5RM, V6RM, VARM, VXRM, VYRM, W0RM, W2RM, W5RM, W6RM, W7RM, WERM, WKRM, WRRM, WSRM, WTRM, WURM, WVRM, WZRM, X4RM, X5RM, X7RM, X8RM, XERM, XHRM, XIRM, XJRM, XKRM, XNRM, XORM, XWRM, Y3RM, YHRM, YJRM, YWRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z4RM, Z5RM, Z7RM, Z8RM, ZBRM, ZCRM, ZDRM, ZERM, ZJRM, ZR10, ZR20, ZR30, ZR51, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZURM, ZZRM |
-| Diagnostic only: com motor1 2 up | Layout binding | RAW | `29` | Repeat | 0 | 50 | A2RM, ATRM, AURM, AVRM, AWRM, AYRM, B0RM, B6RM, B7RM, BFRM, BGRM, BHRM, BKRM, BNRM, BQRM, BURM, C5RM, CBRM, CERM, CKRM, CMRM, CORM, CSRM, CYRM, D2RM, D5RM, D7RM, DFRM, DHRM, DIRM, DMRM, DURM, DVRM, E0RM, E3RM, E5RM, EFRM, ENRM, EQRM, ESRM, ETRM, F3RM, F5RM, FARM, FBRM, FIRM, FRRM, FVRM, FYRM, G2RM, G3RM, G5RM, G8RM, G9RM, I2RM, I3RM, IARM, IDRM, IIRM, IPRM, IQRM, IRRM, M4RM, M6RM, MARM, O2RM, O3RM, O9RM, OARM, OPRM, OQRM, OXRM, P0RM, P2RM, P3RM, P4RM, P5RM, R5RM, R6RM, T8RM, TARM, TCRM, TDRM, TLRM, U0RM, U1RM, U4RM, U8RM, UCRM, UFRM, UJRM, UKRM, ULRM, UPRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V4RM, V5RM, V6RM, VARM, VXRM, VYRM, W0RM, W2RM, W5RM, W6RM, W7RM, WERM, WKRM, WRRM, WSRM, WTRM, WURM, WVRM, WZRM, X4RM, X5RM, X7RM, X8RM, XERM, XHRM, XIRM, XJRM, XKRM, XNRM, XORM, XWRM, Y3RM, YHRM, YJRM, YWRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z4RM, Z5RM, Z7RM, Z8RM, ZBRM, ZCRM, ZDRM, ZERM, ZJRM, ZR10, ZR20, ZR30, ZR51, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZURM, ZZRM |
-| Diagnostic only: com motor1 2 up | Layout binding | RAW | `36` | Repeat | 0 | 50 | A3RM, MMRM, R2RM |
-| Diagnostic only: com motor1 2 up | Layout binding | RAW | `38` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, GMRM, T4RM, THRM, TWRM, V3RM |
-| Diagnostic only: com motor2 down | Layout binding | FRAMED | `6E 01 00 27 96` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D2RM, D3RM, D4RM, D7RM, D8RM, DBRM, DCRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, GMRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, INRM, IORM, IPRM, IQRM, IRRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WNRM, WORM, WPRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
-| Diagnostic only: com motor2 down | Layout binding | RAW | `27` | Repeat | 0 | 50 | A0RM, A1RM, A2RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D2RM, D3RM, D4RM, D7RM, D8RM, DBRM, DCRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, INRM, IORM, IPRM, IQRM, IRRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TLRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WNRM, WORM, WPRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
-| Diagnostic only: com motor2 down | Layout binding | RAW | `41` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A3RM, A6RM, BERM, GMRM, MMRM, ONRM, R2RM, T4RM, THRM, TWRM, TZRM, V3RM |
-| Diagnostic only: com second up first down | Layout binding | FRAMED | `6E 01 00 22 91` | Once | 0 | 150 | DYRM, OORM, OURM, OWRM |
-| Diagnostic only: com second up first down | Layout binding | FRAMED | `6E 01 00 22 91` | Repeat | 0 | 50 | BORM |
-| Diagnostic only: com second up first down | Layout binding | RAW | `22` | Once | 0 | 150 | DYRM, OORM, OURM, OWRM |
-| Diagnostic only: com second up first down | Layout binding | RAW | `22` | Repeat | 0 | 50 | BORM |
-| Diagnostic only: com second up once | Layout binding | FRAMED | `6E 01 00 3E AD` | Once | 0 | 150 | OWRM |
-| Diagnostic only: com second up once | Layout binding | RAW | `3E` | Once | 0 | 150 | OWRM |
-| Diagnostic only: k motor keep 15 | Layout binding | FRAMED | `6E 01 00 76 E5` | Once | 0 | 150 | AURM, E5RM |
-| Diagnostic only: k motor keep 15 | Layout binding | RAW | `76` | Once | 0 | 150 | AURM, E5RM |
-| Diagnostic only: k motor1 down | Layout binding | FRAMED | `6E 01 00 25 94` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B2RM, B3RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D2RM, D3RM, D4RM, D7RM, D8RM, DBRM, DCRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, GMRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OVRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
-| Diagnostic only: k motor1 down | Layout binding | RAW | `25` | Repeat | 0 | 50 | A0RM, A1RM, A2RM, A7RM, A8RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B2RM, B3RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D2RM, D3RM, D4RM, D7RM, D8RM, DBRM, DCRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OVRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TLRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
-| Diagnostic only: k motor1 down | Layout binding | RAW | `37` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A6RM, GMRM, ONRM, T4RM, THRM, TWRM, TZRM, V3RM |
-| Diagnostic only: k motor1 down | Layout binding | RAW | `38` | Repeat | 0 | 50 | A3RM, BERM, MMRM, R2RM |
-| Diagnostic only: k motor1 up | Layout binding | FRAMED | `6E 01 00 24 93` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B2RM, B3RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D2RM, D3RM, D4RM, D7RM, D8RM, DBRM, DCRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, GMRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OVRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
-| Diagnostic only: k motor1 up | Layout binding | RAW | `24` | Repeat | 0 | 50 | A0RM, A1RM, A2RM, A7RM, A8RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B2RM, B3RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D2RM, D3RM, D4RM, D7RM, D8RM, DBRM, DCRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OVRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TLRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
-| Diagnostic only: k motor1 up | Layout binding | RAW | `34` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A6RM, GMRM, ONRM, T4RM, THRM, TWRM, TZRM, V3RM |
-| Diagnostic only: k motor1 up | Layout binding | RAW | `35` | Repeat | 0 | 50 | A3RM, BERM, MMRM, R2RM |
-| Diagnostic only: k motor2 3 down | Layout binding | FRAMED | `6E 01 00 97 06` | Repeat | 0 | 50 | ZORM |
-| Diagnostic only: k motor2 3 down | Layout binding | RAW | `97` | Repeat | 0 | 50 | ZORM |
-| Diagnostic only: k motor2 3 up | Layout binding | FRAMED | `6E 01 00 96 05` | Repeat | 0 | 50 | ZORM |
-| Diagnostic only: k motor2 3 up | Layout binding | RAW | `96` | Repeat | 0 | 50 | ZORM |
-| Diagnostic only: k motor2 up | Layout binding | FRAMED | `6E 01 00 26 95` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D2RM, D3RM, D4RM, D7RM, D8RM, DBRM, DCRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, GMRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, INRM, IORM, IPRM, IQRM, IRRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WNRM, WORM, WPRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
-| Diagnostic only: k motor2 up | Layout binding | RAW | `26` | Repeat | 0 | 50 | A0RM, A1RM, A2RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D2RM, D3RM, D4RM, D7RM, D8RM, DBRM, DCRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, INRM, IORM, IPRM, IQRM, IRRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TLRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WNRM, WORM, WPRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
-| Diagnostic only: k motor2 up | Layout binding | RAW | `36` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A6RM, GMRM, ONRM, T4RM, THRM, TWRM, TZRM, V3RM |
-| Diagnostic only: k motor2 up | Layout binding | RAW | `37` | Repeat | 0 | 50 | A3RM, BERM, MMRM, R2RM |
-| Diagnostic only: k motor3 4 down | Layout binding | FRAMED | `6E 01 00 44 B3` | Repeat | 0 | 50 | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
-| Diagnostic only: k motor3 4 down | Layout binding | RAW | `44` | Repeat | 0 | 50 | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
-| Diagnostic only: k motor3 4 tilt down | Layout binding | FRAMED | `6E 01 00 5C CB` | Repeat | 0 | 50 | E3RM, E4RM, FLRM, P2RM, ZR70, ZR80 |
-| Diagnostic only: k motor3 4 tilt down | Layout binding | RAW | `5C` | Repeat | 0 | 50 | E3RM, E4RM, FLRM, P2RM, ZR70, ZR80 |
-| Diagnostic only: k motor3 4 tilt up | Layout binding | FRAMED | `6E 01 00 5B CA` | Repeat | 0 | 50 | E3RM, E4RM, FLRM, P2RM, ZR70, ZR80 |
-| Diagnostic only: k motor3 4 tilt up | Layout binding | RAW | `5B` | Repeat | 0 | 50 | E3RM, E4RM, FLRM, P2RM, ZR70, ZR80 |
-| Diagnostic only: k motor3 4 up | Layout binding | FRAMED | `6E 01 00 43 B2` | Repeat | 0 | 50 | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
-| Diagnostic only: k motor3 4 up | Layout binding | RAW | `43` | Repeat | 0 | 50 | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
-| Diagnostic only: k motor3 down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | A0RM, A1RM, AARM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, AXRM, BDRM, BERM, BGRM, BIRM, BMRM, C2RM, C4RM, C6RM, C7RM, CARM, CGRM, CJRM, CKRM, CLRM, CPRM, CQRM, CTRM, CURM, CWRM, CZRM, D6RM, DARM, DCRM, DPRM, E1RM, E6RM, E8RM, EDRM, EMRM, ENRM, EORM, EXRM, F0RM, F4RM, F9RM, FGRM, FHRM, FKRM, FPRM, FQRM, FTRM, FZRM, I0RM, I4RM, I5RM, I6RM, IGRM, M3RM, M5RM, MRRM, O1RM, O5RM, O7RM, O8RM, ORRM, P6RM, T0RM, T1RM, T2RM, T9RM, TERM, TZRM, U2RM, U5RM, U9RM, UARM, UBRM, UERM, UGRM, UHRM, URRM, V0RM, V2RM, V7RM, V8RM, VIRM, VRRM, VSRM, VURM, VVRM, VZRM, W9RM, WBRM, WCRM, WDRM, WHRM, WJRM, WNRM, WSRM, WTRM, WWRM, WXRM, X4RM, X9RM, XCRM, XLRM, XMRM, XORM, XPRM, XTRM, XVRM, XWRM, XXRM, XZRM, Y3RM, Y6RM, YARM, YIRM, YORM, YTRM, YVRM, Z3RM, Z6RM, Z9RM, ZARM, ZMRM, ZNRM, ZORM, ZR50, ZR51, ZRA0, ZRI0, ZRRM, ZSRM, ZTRM, ZVRM |
-| Diagnostic only: k motor3 down | Layout binding | RAW | `40` | Repeat | 0 | 50 | A0RM, A1RM, AARM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, AXRM, BDRM, BGRM, BIRM, BMRM, C2RM, C4RM, C6RM, C7RM, CARM, CGRM, CJRM, CKRM, CLRM, CPRM, CQRM, CTRM, CURM, CWRM, CZRM, D6RM, DARM, DCRM, DPRM, E1RM, E6RM, E8RM, EDRM, EMRM, ENRM, EORM, EXRM, F0RM, F4RM, F9RM, FGRM, FHRM, FKRM, FPRM, FQRM, FTRM, FZRM, I0RM, I4RM, I5RM, I6RM, IGRM, M3RM, M5RM, MRRM, O1RM, O5RM, O7RM, O8RM, ORRM, P6RM, T0RM, T1RM, T2RM, T9RM, TERM, U2RM, U5RM, U9RM, UARM, UBRM, UERM, UGRM, UHRM, URRM, V0RM, V2RM, V7RM, V8RM, VIRM, VRRM, VSRM, VURM, VVRM, VZRM, W9RM, WBRM, WCRM, WDRM, WHRM, WJRM, WNRM, WSRM, WTRM, WWRM, WXRM, X4RM, X9RM, XCRM, XLRM, XMRM, XORM, XPRM, XTRM, XVRM, XWRM, XXRM, XZRM, Y3RM, Y6RM, YARM, YIRM, YORM, YTRM, YVRM, Z3RM, Z6RM, Z9RM, ZARM, ZMRM, ZNRM, ZORM, ZR50, ZR51, ZRA0, ZRI0, ZRRM, ZSRM, ZTRM, ZVRM |
-| Diagnostic only: k motor3 up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | A0RM, A1RM, AARM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, AXRM, BDRM, BERM, BGRM, BIRM, BMRM, C2RM, C4RM, C6RM, C7RM, CARM, CGRM, CJRM, CKRM, CLRM, CPRM, CQRM, CTRM, CURM, CWRM, CZRM, D6RM, DARM, DCRM, DPRM, E1RM, E6RM, E8RM, EDRM, EMRM, ENRM, EORM, EXRM, F0RM, F4RM, F9RM, FGRM, FHRM, FKRM, FPRM, FQRM, FTRM, FZRM, I0RM, I4RM, I5RM, I6RM, IGRM, M3RM, M5RM, MRRM, O1RM, O5RM, O7RM, O8RM, ORRM, P6RM, T0RM, T1RM, T2RM, T9RM, TERM, TZRM, U2RM, U5RM, U9RM, UARM, UBRM, UERM, UGRM, UHRM, URRM, V0RM, V2RM, V7RM, V8RM, VIRM, VRRM, VSRM, VURM, VVRM, VZRM, W9RM, WBRM, WCRM, WDRM, WHRM, WJRM, WNRM, WSRM, WTRM, WWRM, WXRM, X4RM, X9RM, XCRM, XLRM, XMRM, XORM, XPRM, XTRM, XVRM, XWRM, XXRM, XZRM, Y3RM, Y6RM, YARM, YIRM, YORM, YTRM, YVRM, Z3RM, Z6RM, Z9RM, ZARM, ZMRM, ZNRM, ZORM, ZR50, ZR51, ZRA0, ZRI0, ZRRM, ZSRM, ZTRM, ZVRM |
-| Diagnostic only: k motor3 up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | A0RM, A1RM, AARM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, AXRM, BDRM, BGRM, BIRM, BMRM, C2RM, C4RM, C6RM, C7RM, CARM, CGRM, CJRM, CKRM, CLRM, CPRM, CQRM, CTRM, CURM, CWRM, CZRM, D6RM, DARM, DCRM, DPRM, E1RM, E6RM, E8RM, EDRM, EMRM, ENRM, EORM, EXRM, F0RM, F4RM, F9RM, FGRM, FHRM, FKRM, FPRM, FQRM, FTRM, FZRM, I0RM, I4RM, I5RM, I6RM, IGRM, M3RM, M5RM, MRRM, O1RM, O5RM, O7RM, O8RM, ORRM, P6RM, T0RM, T1RM, T2RM, T9RM, TERM, U2RM, U5RM, U9RM, UARM, UBRM, UERM, UGRM, UHRM, URRM, V0RM, V2RM, V7RM, V8RM, VIRM, VRRM, VSRM, VURM, VVRM, VZRM, W9RM, WBRM, WCRM, WDRM, WHRM, WJRM, WNRM, WSRM, WTRM, WWRM, WXRM, X4RM, X9RM, XCRM, XLRM, XMRM, XORM, XPRM, XTRM, XVRM, XWRM, XXRM, XZRM, Y3RM, Y6RM, YARM, YIRM, YORM, YTRM, YVRM, Z3RM, Z6RM, Z9RM, ZARM, ZMRM, ZNRM, ZORM, ZR50, ZR51, ZRA0, ZRI0, ZRRM, ZSRM, ZTRM, ZVRM |
-| Diagnostic only: k motor4 down | Layout binding | FRAMED | `6E 01 00 42 B1` | Repeat | 0 | 50 | A1RM, AARM, AHRM, BDRM, BERM, BIRM, C2RM, C4RM, CARM, CJRM, CKRM, CLRM, CPRM, CURM, CZRM, E1RM, E6RM, E7RM, EDRM, EXRM, F1RM, F7RM, FERM, FQRM, FTRM, I5RM, O5RM, ORRM, P6RM, T1RM, TERM, U5RM, U9RM, UHRM, URRM, V0RM, V2RM, VIRM, VORM, VRRM, VURM, VZRM, WBRM, WCRM, WHRM, WTRM, X9RM, XMRM, XPRM, XWRM, YARM, YIRM, YORM, YSRM, YTRM, Z3RM, ZR50, ZRA0, ZTRM, ZVRM |
-| Diagnostic only: k motor4 down | Layout binding | RAW | `42` | Repeat | 0 | 50 | A1RM, AARM, AHRM, BDRM, BIRM, C2RM, C4RM, CARM, CJRM, CKRM, CLRM, CPRM, CURM, CZRM, E1RM, E6RM, E7RM, EDRM, EXRM, F1RM, F7RM, FERM, FQRM, FTRM, I5RM, O5RM, ORRM, P6RM, T1RM, TERM, U5RM, U9RM, UHRM, URRM, V0RM, V2RM, VIRM, VORM, VRRM, VURM, VZRM, WBRM, WCRM, WHRM, WTRM, X9RM, XMRM, XPRM, XWRM, YARM, YIRM, YORM, YSRM, YTRM, Z3RM, ZR50, ZRA0, ZTRM, ZVRM |
-| Diagnostic only: k motor4 up | Layout binding | FRAMED | `6E 01 00 41 B0` | Repeat | 0 | 50 | A1RM, AARM, AHRM, BDRM, BIRM, C2RM, C4RM, CARM, CJRM, CKRM, CLRM, CPRM, CURM, CZRM, E1RM, E6RM, E7RM, EDRM, EXRM, F1RM, F7RM, FERM, FQRM, FTRM, I5RM, O5RM, ORRM, P6RM, T1RM, TERM, U5RM, U9RM, UHRM, URRM, V0RM, V2RM, VIRM, VORM, VRRM, VURM, VZRM, WBRM, WCRM, WHRM, WTRM, X9RM, XMRM, XPRM, XWRM, YARM, YIRM, YORM, YSRM, YTRM, Z3RM, ZR50, ZRA0, ZTRM, ZVRM |
-| Diagnostic only: k motor4 up | Layout binding | RAW | `41` | Repeat | 0 | 50 | A1RM, AARM, AHRM, BDRM, BIRM, C2RM, C4RM, CARM, CJRM, CKRM, CLRM, CPRM, CURM, CZRM, E1RM, E6RM, E7RM, EDRM, EXRM, F1RM, F7RM, FERM, FQRM, FTRM, I5RM, O5RM, ORRM, P6RM, T1RM, TERM, U5RM, U9RM, UHRM, URRM, V0RM, V2RM, VIRM, VORM, VRRM, VURM, VZRM, WBRM, WCRM, WHRM, WTRM, X9RM, XMRM, XPRM, XWRM, YARM, YIRM, YORM, YSRM, YTRM, Z3RM, ZR50, ZRA0, ZTRM, ZVRM |
-| Diagnostic only: k motor5 down | Layout binding | FRAMED | `6E 01 00 72 E1` | Repeat | 0 | 50 | C2RM, E6RM |
-| Diagnostic only: k motor5 down | Layout binding | RAW | `72` | Repeat | 0 | 50 | C2RM, E6RM |
-| Diagnostic only: k motor5 up | Layout binding | FRAMED | `6E 01 00 71 E0` | Repeat | 0 | 50 | C2RM, CARM, E6RM |
-| Diagnostic only: k motor5 up | Layout binding | RAW | `71` | Repeat | 0 | 50 | C2RM, CARM, E6RM |
-| Diagnostic only: k motor6 down | Layout binding | FRAMED | `6E 01 00 74 E3` | Repeat | 0 | 50 | E6RM |
-| Diagnostic only: k motor6 down | Layout binding | RAW | `74` | Repeat | 0 | 50 | E6RM |
-| Diagnostic only: k motor6 up | Layout binding | FRAMED | `6E 01 00 73 E2` | Repeat | 0 | 50 | E6RM |
-| Diagnostic only: k motor6 up | Layout binding | RAW | `73` | Repeat | 0 | 50 | E6RM |
-| Diagnostic only: k motor7 down | Layout binding | FRAMED | `6E 01 00 D1 40` | Repeat | 0 | 50 | EURM |
-| Diagnostic only: k motor7 down | Layout binding | RAW | `D1` | Repeat | 0 | 50 | EURM |
-| Diagnostic only: k motor7 up | Layout binding | FRAMED | `6E 01 00 D0 3F` | Repeat | 0 | 50 | EURM |
-| Diagnostic only: k motor7 up | Layout binding | RAW | `D0` | Repeat | 0 | 50 | EURM |
-| Diagnostic only: k ubl on off | Layout binding | RAW | `36` | Once | 0 | 150 | BERM, MMRM |
 | Flat | Hold | FRAMED | `6E 01 00 31 A0` | Repeat | 0 | 50 | BRRM, YFRM, YGRM |
 | Flat | Hold | RAW | `31` | Repeat | 0 | 50 | BRRM, YFRM, YGRM |
 | Flat | Layout binding | FRAMED | `6E 01 00 31 A0` | Once | 0 | 150 | 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A3RM, A6RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, ARRM, ATRM, AURM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B7RM, B8RM, B8TT, B9RM, B9TT, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BORM, BPRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IKRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M6RM, M7RM, M9RM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O7RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OWRM, OXRM, OYRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T2RM, T3RM, T5RM, T6RM, T7RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UGRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, WZRM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XNRM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YTRM, YURM, YVRM, YXRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z7RM, Z8RM, Z9RM, ZARM, ZCRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZR10, ZR11, ZR12, ZR21, ZR40, ZR50, ZR51, ZR60, ZRA2, ZRI0, ZRRM, ZSRM, ZTRM, ZURM, ZWRM, ZXRM, ZYRM |
@@ -25039,16 +25103,33 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Flat sleep | Layout binding | FRAMED | `6E 01 00 F6 65` | Once | 0 | 150 | FERM, FFRM |
 | Flat sleep | Layout binding | RAW | `F6` | Long press | 3000 | 150 | FIRM, FRRM |
 | Flat sleep | Layout binding | RAW | `F6` | Once | 0 | 150 | FERM, FFRM |
-| Foot down | Layout binding | FRAMED | `6E 01 00 27 96` | Repeat | 0 | 50 | D1RM, D9RM, DDRM, F8RM, WLRM, Y4RM |
-| Foot down | Layout binding | RAW | `27` | Repeat | 0 | 50 | D1RM, D9RM, DDRM, F8RM, WLRM, Y4RM |
+| Foot down | Layout binding | FRAMED | `6E 01 00 27 96` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, GMRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, INRM, IORM, IPRM, IQRM, IRRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WPRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
+| Foot down | Layout binding | RAW | `27` | Repeat | 0 | 50 | A0RM, A1RM, A2RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, INRM, IORM, IPRM, IQRM, IRRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TLRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WPRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
+| Foot down | Layout binding | RAW | `41` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A3RM, A6RM, BERM, GMRM, MMRM, ONRM, R2RM, T4RM, THRM, TWRM, TZRM, V3RM |
 | Foot massage down | Layout binding | FRAMED | `6E 01 00 4F BE` | Once | 0 | 150 | ACRM, ADRM, APRM, B8TT, B9TT, BERM, C2RM, C9RM, D7RM, EURM, F9RM, I0RM, I4RM, I5RM, MLRM, O0RM, O4RM, OTRM, OYRM, R2RM, U9RM, UARM, UBRM, UJRM, V7RM, VQRM, W5RM, Y3RM, YGRM, YZRM, ZHRM, ZIRM, ZKRM, ZLRM, ZRI0 |
 | Foot massage down | Layout binding | RAW | `4B` | Once | 0 | 150 | A3RM, BERM, MMRM |
 | Foot massage down | Layout binding | RAW | `4F` | Once | 0 | 150 | ACRM, ADRM, APRM, B8TT, B9TT, C2RM, C9RM, D7RM, EURM, F9RM, I0RM, I4RM, I5RM, MLRM, O0RM, O4RM, OTRM, OYRM, U9RM, UARM, UBRM, UJRM, V7RM, VQRM, W5RM, Y3RM, YGRM, YZRM, ZHRM, ZIRM, ZKRM, ZLRM, ZRI0 |
-| Foot up | Layout binding | FRAMED | `6E 01 00 26 95` | Repeat | 0 | 50 | D1RM, D9RM, DDRM, F8RM, WLRM, Y4RM |
-| Foot up | Layout binding | RAW | `26` | Repeat | 0 | 50 | D1RM, D9RM, DDRM, F8RM, WLRM, Y4RM |
-| Head down | Layout binding | FRAMED | `6E 01 00 25 94` | Repeat | 0 | 50 | D1RM, D9RM, DDRM, F8RM, WLRM, Y4RM |
+| Foot up | Layout binding | FRAMED | `6E 01 00 26 95` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, GMRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, INRM, IORM, IPRM, IQRM, IRRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WPRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
+| Foot up | Layout binding | RAW | `26` | Repeat | 0 | 50 | A0RM, A1RM, A2RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, INRM, IORM, IPRM, IQRM, IRRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TLRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WPRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
+| Foot up | Layout binding | RAW | `36` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A6RM, GMRM, ONRM, T4RM, THRM, TWRM, TZRM, V3RM |
+| Foot up | Layout binding | RAW | `37` | Repeat | 0 | 50 | A3RM, BERM, MMRM, R2RM |
+| Foot up and head down | Layout binding | FRAMED | `6E 01 00 22 91` | Once | 0 | 150 | DYRM, OURM, OWRM |
+| Foot up and head down | Layout binding | FRAMED | `6E 01 00 22 91` | Repeat | 0 | 50 | BORM |
+| Foot up and head down | Layout binding | RAW | `22` | Once | 0 | 150 | DYRM, OURM, OWRM |
+| Foot up and head down | Layout binding | RAW | `22` | Repeat | 0 | 50 | BORM |
+| Head and foot down | Layout binding | FRAMED | `6E 01 00 2A 99` | Repeat | 0 | 50 | 6BRM, A2RM, A3RM, ATRM, AURM, AVRM, AWRM, AYRM, B6RM, B7RM, BFRM, BGRM, BHRM, BNRM, BQRM, BURM, C5RM, CBRM, CERM, CKRM, CORM, CYRM, D2RM, D5RM, DFRM, DHRM, DIRM, DMRM, DURM, DVRM, E0RM, E3RM, E5RM, EFRM, ENRM, EQRM, ESRM, ETRM, F3RM, F5RM, FARM, FBRM, FIRM, FRRM, FVRM, FYRM, G2RM, G3RM, G5RM, G8RM, G9RM, GMRM, I2RM, I3RM, IARM, IDRM, IIRM, IPRM, IQRM, IRRM, M4RM, MARM, MMRM, O2RM, O3RM, O9RM, OARM, OPRM, OQRM, OXRM, P0RM, P2RM, P3RM, P4RM, P5RM, R2RM, R5RM, R6RM, T4RM, T8RM, TARM, TCRM, TDRM, THRM, TLRM, TWRM, U0RM, U1RM, U4RM, UCRM, UFRM, UJRM, UKRM, ULRM, UPRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V3RM, V4RM, VXRM, VYRM, W0RM, W2RM, W5RM, W6RM, W7RM, WERM, WKRM, WRRM, WSRM, WTRM, WURM, WVRM, WZRM, X4RM, X5RM, X7RM, X8RM, XERM, XHRM, XIRM, XJRM, XKRM, XNRM, XORM, XWRM, Y3RM, YHRM, YJRM, YWRM, YYRM, YZRM, Z1RM, Z2RM, Z4RM, Z5RM, Z7RM, Z8RM, ZBRM, ZDRM, ZERM, ZR10, ZR20, ZR30, ZR51, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZURM, ZZRM |
+| Head and foot down | Layout binding | RAW | `2A` | Repeat | 0 | 50 | A2RM, ATRM, AURM, AVRM, AWRM, AYRM, B6RM, B7RM, BFRM, BGRM, BHRM, BNRM, BQRM, BURM, C5RM, CBRM, CERM, CKRM, CORM, CYRM, D2RM, D5RM, DFRM, DHRM, DIRM, DMRM, DURM, DVRM, E0RM, E3RM, E5RM, EFRM, ENRM, EQRM, ESRM, ETRM, F3RM, F5RM, FARM, FBRM, FIRM, FRRM, FVRM, FYRM, G2RM, G3RM, G5RM, G8RM, G9RM, I2RM, I3RM, IARM, IDRM, IIRM, IPRM, IQRM, IRRM, M4RM, MARM, O2RM, O3RM, O9RM, OARM, OPRM, OQRM, OXRM, P0RM, P2RM, P3RM, P4RM, P5RM, R5RM, R6RM, T8RM, TARM, TCRM, TDRM, TLRM, U0RM, U1RM, U4RM, UCRM, UFRM, UJRM, UKRM, ULRM, UPRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V4RM, VXRM, W5RM, W6RM, W7RM, WERM, WKRM, WRRM, WSRM, WTRM, WURM, WVRM, WZRM, X4RM, X5RM, X7RM, X8RM, XERM, XHRM, XIRM, XJRM, XKRM, XNRM, XORM, XWRM, Y3RM, YHRM, YWRM, YYRM, YZRM, Z1RM, Z2RM, Z4RM, Z5RM, Z7RM, Z8RM, ZBRM, ZDRM, ZERM, ZR10, ZR20, ZR30, ZR51, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZURM, ZZRM |
+| Head and foot down | Layout binding | RAW | `39` | Repeat | 0 | 50 | 6BRM, A3RM, GMRM, MMRM, R2RM, T4RM, THRM, TWRM, V3RM, VYRM, W0RM, W2RM, YJRM |
+| Head and foot up | Layout binding | FRAMED | `6E 01 00 29 98` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, A2RM, A3RM, ATRM, AURM, AVRM, AWRM, AYRM, B0RM, B6RM, B7RM, BFRM, BGRM, BHRM, BKRM, BNRM, BQRM, BURM, C5RM, CBRM, CERM, CKRM, CMRM, CORM, CSRM, CYRM, D2RM, D5RM, D7RM, DFRM, DHRM, DIRM, DMRM, DURM, DVRM, E0RM, E3RM, E5RM, EFRM, ENRM, EQRM, ESRM, ETRM, F3RM, F5RM, FARM, FBRM, FIRM, FRRM, FVRM, FYRM, G2RM, G3RM, G5RM, G8RM, G9RM, GMRM, I2RM, I3RM, IARM, IDRM, IIRM, IPRM, IQRM, IRRM, M4RM, M6RM, MARM, MMRM, O2RM, O3RM, O9RM, OARM, OPRM, OQRM, OXRM, P0RM, P2RM, P3RM, P4RM, P5RM, R2RM, R5RM, R6RM, T4RM, T8RM, TARM, TCRM, TDRM, THRM, TLRM, TWRM, U0RM, U1RM, U4RM, U8RM, UCRM, UFRM, UJRM, UKRM, ULRM, UPRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V3RM, V4RM, V5RM, V6RM, VARM, VXRM, VYRM, W0RM, W2RM, W5RM, W6RM, W7RM, WERM, WKRM, WRRM, WSRM, WTRM, WURM, WVRM, WZRM, X4RM, X5RM, X7RM, X8RM, XERM, XHRM, XIRM, XJRM, XKRM, XNRM, XORM, XWRM, Y3RM, YHRM, YJRM, YWRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z4RM, Z5RM, Z7RM, Z8RM, ZBRM, ZCRM, ZDRM, ZERM, ZJRM, ZR10, ZR20, ZR30, ZR51, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZURM, ZZRM |
+| Head and foot up | Layout binding | RAW | `29` | Repeat | 0 | 50 | A2RM, ATRM, AURM, AVRM, AWRM, AYRM, B0RM, B6RM, B7RM, BFRM, BGRM, BHRM, BKRM, BNRM, BQRM, BURM, C5RM, CBRM, CERM, CKRM, CMRM, CORM, CSRM, CYRM, D2RM, D5RM, D7RM, DFRM, DHRM, DIRM, DMRM, DURM, DVRM, E0RM, E3RM, E5RM, EFRM, ENRM, EQRM, ESRM, ETRM, F3RM, F5RM, FARM, FBRM, FIRM, FRRM, FVRM, FYRM, G2RM, G3RM, G5RM, G8RM, G9RM, I2RM, I3RM, IARM, IDRM, IIRM, IPRM, IQRM, IRRM, M4RM, M6RM, MARM, O2RM, O3RM, O9RM, OARM, OPRM, OQRM, OXRM, P0RM, P2RM, P3RM, P4RM, P5RM, R5RM, R6RM, T8RM, TARM, TCRM, TDRM, TLRM, U0RM, U1RM, U4RM, U8RM, UCRM, UFRM, UJRM, UKRM, ULRM, UPRM, UTRM, UVRM, UWRM, UXRM, UYRM, UZRM, V4RM, V5RM, V6RM, VARM, VXRM, VYRM, W0RM, W2RM, W5RM, W6RM, W7RM, WERM, WKRM, WRRM, WSRM, WTRM, WURM, WVRM, WZRM, X4RM, X5RM, X7RM, X8RM, XERM, XHRM, XIRM, XJRM, XKRM, XNRM, XORM, XWRM, Y3RM, YHRM, YJRM, YWRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z4RM, Z5RM, Z7RM, Z8RM, ZBRM, ZCRM, ZDRM, ZERM, ZJRM, ZR10, ZR20, ZR30, ZR51, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZURM, ZZRM |
+| Head and foot up | Layout binding | RAW | `36` | Once | 0 | 150 | BERM, MMRM |
+| Head and foot up | Layout binding | RAW | `36` | Repeat | 0 | 50 | A3RM, MMRM, R2RM |
+| Head and foot up | Layout binding | RAW | `38` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, GMRM, T4RM, THRM, TWRM, V3RM |
+| Head down | Layout binding | FRAMED | `6E 01 00 25 94` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B2RM, B3RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, GMRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OVRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
 | Head down | Layout binding | FRAMED | `6E 01 00 38 A7` | Repeat | 0 | 50 | GVRM |
-| Head down | Layout binding | RAW | `25` | Repeat | 0 | 50 | D1RM, D9RM, DDRM, F8RM, WLRM, Y4RM |
+| Head down | Layout binding | RAW | `25` | Repeat | 0 | 50 | A0RM, A1RM, A2RM, A7RM, A8RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B2RM, B3RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OVRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TLRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
+| Head down | Layout binding | RAW | `37` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A6RM, GMRM, ONRM, T4RM, THRM, TWRM, TZRM, V3RM |
+| Head down | Layout binding | RAW | `38` | Repeat | 0 | 50 | A3RM, BERM, GVRM, MMRM, R2RM |
 | Head massage down | Layout binding | FRAMED | `6E 01 00 4D BC` | Once | 0 | 150 | ACRM, ADRM, APRM, BERM, C2RM, C9RM, D7RM, DIRM, EURM, F9RM, I0RM, I4RM, I5RM, MLRM, O0RM, O4RM, OTRM, OYRM, R2RM, T9RM, U9RM, UARM, UBRM, UJRM, V7RM, VQRM, W5RM, Y3RM, YGRM, YZRM, ZHRM, ZIRM, ZKRM, ZLRM, ZRI0 |
 | Head massage down | Layout binding | FRAMED | `6E 01 00 5F CE` | Once | 0 | 150 | MMRM |
 | Head massage down | Layout binding | RAW | `49` | Once | 0 | 150 | BERM, MMRM |
@@ -25059,9 +25140,16 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Head position down | Layout binding | RAW | `32` | Repeat | 0 | 50 | GVRM |
 | Head position up | Layout binding | FRAMED | `6E 01 00 31 A0` | Repeat | 0 | 50 | GVRM |
 | Head position up | Layout binding | RAW | `31` | Repeat | 0 | 50 | GVRM |
-| Head up | Layout binding | FRAMED | `6E 01 00 24 93` | Repeat | 0 | 50 | D1RM, D9RM, DDRM, F8RM, WLRM, Y4RM |
+| Head up | Layout binding | FRAMED | `6E 01 00 24 93` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A2RM, A3RM, A6RM, A7RM, A8RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B2RM, B3RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, GMRM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OVRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T4RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, TLRM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
 | Head up | Layout binding | FRAMED | `6E 01 00 37 A6` | Repeat | 0 | 50 | GVRM |
-| Head up | Layout binding | RAW | `24` | Repeat | 0 | 50 | D1RM, D9RM, DDRM, F8RM, WLRM, Y4RM |
+| Head up | Layout binding | RAW | `24` | Repeat | 0 | 50 | A0RM, A1RM, A2RM, A7RM, A8RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ASRM, ATRM, AURM, AVRM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B2RM, B3RM, B4RM, B5RM, B6RM, B7RM, B8RM, B8TT, B9RM, B9TT, BARM, BBRM, BCRM, BDRM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BNRM, BORM, BPRM, BQRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E3RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EJRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F2RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IJRM, IKRM, ILRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M4RM, M5RM, M6RM, M7RM, M9RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OVRM, OXRM, OYRM, OZRM, P0RM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, P9RM, R5RM, R6RM, S9RM, SARM, T0RM, T1RM, T2RM, T3RM, T5RM, T6RM, T7RM, T8RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TLRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W8RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WGRM, WHRM, WIRM, WJRM, WKRM, WLRM, WMRM, WNRM, WORM, WPRM, WQRM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WYRM, WZRM, X0RM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XDRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XORM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YSRM, YTRM, YURM, YVRM, YWRM, YXRM, YYRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z7RM, Z8RM, Z9RM, ZARM, ZBRM, ZCRM, ZDRM, ZERM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZQRM, ZR00, ZR01, ZR10, ZR11, ZR12, ZR20, ZR21, ZR30, ZR40, ZR50, ZR51, ZR60, ZR70, ZR80, ZRA0, ZRA1, ZRA2, ZRI0, ZRRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM, ZZRM |
+| Head up | Layout binding | RAW | `34` | Repeat | 0 | 50 | 6BRM, 6CRM, 6DRM, 6ERM, 6FRM, A6RM, GMRM, ONRM, T4RM, THRM, TWRM, TZRM, V3RM |
+| Head up | Layout binding | RAW | `35` | Repeat | 0 | 50 | A3RM, BERM, MMRM, R2RM |
+| Head up | Layout binding | RAW | `37` | Repeat | 0 | 50 | GVRM |
+| Head up and foot down | Layout binding | FRAMED | `6E 01 00 21 90` | Once | 0 | 150 | DYRM, OURM, OWRM, WYRM |
+| Head up and foot down | Layout binding | FRAMED | `6E 01 00 21 90` | Repeat | 0 | 50 | BORM |
+| Head up and foot down | Layout binding | RAW | `21` | Once | 0 | 150 | DYRM, OURM, OWRM, WYRM |
+| Head up and foot down | Layout binding | RAW | `21` | Repeat | 0 | 50 | BORM |
 | Headrest down | Layout binding | FRAMED | `6E 01 00 74 E3` | Repeat | 0 | 50 | M5RM |
 | Headrest down | Layout binding | RAW | `74` | Repeat | 0 | 50 | M5RM |
 | Headrest up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | UNRM |
@@ -25070,6 +25158,14 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Headrest up | Layout binding | RAW | `73` | Repeat | 0 | 50 | M5RM |
 | Hold mode | Layout binding | FRAMED | `6E 01 00 22 91` | Once | 0 | 150 | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
 | Hold mode | Layout binding | RAW | `22` | Once | 0 | 150 | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| Left foot down | Layout binding | FRAMED | `6E 01 00 27 96` | Repeat | 0 | 50 | AHRM |
+| Left foot down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | ZTRM |
+| Left foot down | Layout binding | RAW | `27` | Repeat | 0 | 50 | AHRM |
+| Left foot down | Layout binding | RAW | `40` | Repeat | 0 | 50 | ZTRM |
+| Left foot up | Layout binding | FRAMED | `6E 01 00 26 95` | Repeat | 0 | 50 | AHRM |
+| Left foot up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | ZTRM |
+| Left foot up | Layout binding | RAW | `26` | Repeat | 0 | 50 | AHRM |
+| Left foot up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | ZTRM |
 | Left head down | Layout binding | FRAMED | `6E 01 00 25 94` | Repeat | 0 | 50 | A9RM, AHRM, CDRM, DARM, O7RM, WXRM, XYRM, Z6RM, ZFRM, ZGRM, ZSRM, ZTRM |
 | Left head down | Layout binding | FRAMED | `6E 01 00 27 96` | Repeat | 0 | 50 | UGRM |
 | Left head down | Layout binding | RAW | `25` | Repeat | 0 | 50 | A9RM, AHRM, CDRM, DARM, O7RM, WXRM, XYRM, Z6RM, ZFRM, ZGRM, ZSRM, ZTRM |
@@ -25217,6 +25313,42 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Massage wave | Layout binding | RAW | `45` | Once | 0 | 150 | ONRM, THRM |
 | Massage wave 3 | Layout binding | FRAMED | `6E 01 00 4B BA` | Once | 0 | 150 | B8RM |
 | Massage wave 3 | Layout binding | RAW | `4B` | Once | 0 | 150 | B8RM |
+| Motion massage 15 minutes | Layout binding | FRAMED | `6E 01 00 76 E5` | Once | 0 | 150 | AURM |
+| Motion massage 15 minutes | Layout binding | RAW | `76` | Once | 0 | 150 | AURM |
+| Motion massage 30 minutes | Layout binding | FRAMED | `6E 01 00 90 FF` | Once | 0 | 150 | AURM |
+| Motion massage 30 minutes | Layout binding | RAW | `90` | Once | 0 | 150 | AURM |
+| Motor 2+3 down | Layout binding | FRAMED | `6E 01 00 97 06` | Repeat | 0 | 50 | ZORM |
+| Motor 2+3 down | Layout binding | RAW | `97` | Repeat | 0 | 50 | ZORM |
+| Motor 2+3 up | Layout binding | FRAMED | `6E 01 00 96 05` | Repeat | 0 | 50 | ZORM |
+| Motor 2+3 up | Layout binding | RAW | `96` | Repeat | 0 | 50 | ZORM |
+| Motor 3 down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | A0RM, A1RM, AARM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, AXRM, BDRM, BERM, BGRM, BIRM, BMRM, C2RM, C4RM, C6RM, C7RM, CARM, CGRM, CJRM, CKRM, CLRM, CPRM, CQRM, CTRM, CURM, CWRM, CZRM, D6RM, DARM, DCRM, DPRM, E1RM, E6RM, E8RM, EDRM, EMRM, ENRM, EORM, EXRM, F0RM, F4RM, F9RM, FGRM, FHRM, FKRM, FPRM, FQRM, FTRM, FZRM, I0RM, I4RM, I5RM, I6RM, IGRM, M3RM, MRRM, O1RM, O5RM, O7RM, O8RM, ORRM, P6RM, T1RM, T2RM, T9RM, TERM, U5RM, U9RM, UARM, UBRM, UERM, UGRM, UHRM, URRM, V0RM, V2RM, V7RM, V8RM, VIRM, VRRM, VSRM, VURM, VVRM, VZRM, W9RM, WBRM, WCRM, WDRM, WHRM, WJRM, WNRM, WSRM, WTRM, WWRM, WXRM, X4RM, X9RM, XCRM, XLRM, XMRM, XORM, XPRM, XTRM, XVRM, XWRM, XXRM, XZRM, Y3RM, Y6RM, YARM, YIRM, YORM, YTRM, YVRM, Z3RM, Z6RM, Z9RM, ZARM, ZMRM, ZNRM, ZORM, ZR50, ZR51, ZRA0, ZRI0, ZRRM, ZSRM, ZVRM |
+| Motor 3 down | Layout binding | RAW | `40` | Repeat | 0 | 50 | A0RM, A1RM, AARM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, AXRM, BDRM, BGRM, BIRM, BMRM, C2RM, C4RM, C6RM, C7RM, CARM, CGRM, CJRM, CKRM, CLRM, CPRM, CQRM, CTRM, CURM, CWRM, CZRM, D6RM, DARM, DCRM, DPRM, E1RM, E6RM, E8RM, EDRM, EMRM, ENRM, EORM, EXRM, F0RM, F4RM, F9RM, FGRM, FHRM, FKRM, FPRM, FQRM, FTRM, FZRM, I0RM, I4RM, I5RM, I6RM, IGRM, M3RM, MRRM, O1RM, O5RM, O7RM, O8RM, ORRM, P6RM, T1RM, T2RM, T9RM, TERM, U5RM, U9RM, UARM, UBRM, UERM, UGRM, UHRM, URRM, V0RM, V2RM, V7RM, V8RM, VIRM, VRRM, VSRM, VURM, VVRM, VZRM, W9RM, WBRM, WCRM, WDRM, WHRM, WJRM, WNRM, WSRM, WTRM, WWRM, WXRM, X4RM, X9RM, XCRM, XLRM, XMRM, XORM, XPRM, XTRM, XVRM, XWRM, XXRM, XZRM, Y3RM, Y6RM, YARM, YIRM, YORM, YTRM, YVRM, Z3RM, Z6RM, Z9RM, ZARM, ZMRM, ZNRM, ZORM, ZR50, ZR51, ZRA0, ZRI0, ZRRM, ZSRM, ZVRM |
+| Motor 3 up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | A0RM, A1RM, AARM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, AXRM, BDRM, BERM, BGRM, BIRM, BMRM, C2RM, C4RM, C6RM, C7RM, CARM, CGRM, CJRM, CKRM, CLRM, CPRM, CQRM, CTRM, CURM, CWRM, CZRM, D6RM, DARM, DCRM, DPRM, E1RM, E6RM, E8RM, EDRM, EMRM, ENRM, EORM, EXRM, F0RM, F4RM, F9RM, FGRM, FHRM, FKRM, FPRM, FQRM, FTRM, FZRM, I0RM, I4RM, I5RM, I6RM, IGRM, M3RM, MRRM, O1RM, O5RM, O7RM, O8RM, ORRM, P6RM, T1RM, T2RM, T9RM, TERM, U5RM, U9RM, UARM, UBRM, UERM, UGRM, UHRM, URRM, V0RM, V2RM, V7RM, V8RM, VIRM, VRRM, VSRM, VURM, VVRM, VZRM, W9RM, WBRM, WCRM, WDRM, WHRM, WJRM, WNRM, WSRM, WTRM, WWRM, WXRM, X4RM, X9RM, XCRM, XLRM, XMRM, XORM, XPRM, XTRM, XVRM, XWRM, XXRM, XZRM, Y3RM, Y6RM, YARM, YIRM, YORM, YTRM, YVRM, Z3RM, Z6RM, Z9RM, ZARM, ZMRM, ZNRM, ZORM, ZR50, ZR51, ZRA0, ZRI0, ZRRM, ZSRM, ZVRM |
+| Motor 3 up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | A0RM, A1RM, AARM, ABRM, ACRM, ADRM, AERM, AGRM, AIRM, ALRM, ANRM, AXRM, BDRM, BGRM, BIRM, BMRM, C2RM, C4RM, C6RM, C7RM, CARM, CGRM, CJRM, CKRM, CLRM, CPRM, CQRM, CTRM, CURM, CWRM, CZRM, D6RM, DARM, DCRM, DPRM, E1RM, E6RM, E8RM, EDRM, EMRM, ENRM, EORM, EXRM, F0RM, F4RM, F9RM, FGRM, FHRM, FKRM, FPRM, FQRM, FTRM, FZRM, I0RM, I4RM, I5RM, I6RM, IGRM, M3RM, MRRM, O1RM, O5RM, O7RM, O8RM, ORRM, P6RM, T1RM, T2RM, T9RM, TERM, U5RM, U9RM, UARM, UBRM, UERM, UGRM, UHRM, URRM, V0RM, V2RM, V7RM, V8RM, VIRM, VRRM, VSRM, VURM, VVRM, VZRM, W9RM, WBRM, WCRM, WDRM, WHRM, WJRM, WNRM, WSRM, WTRM, WWRM, WXRM, X4RM, X9RM, XCRM, XLRM, XMRM, XORM, XPRM, XTRM, XVRM, XWRM, XXRM, XZRM, Y3RM, Y6RM, YARM, YIRM, YORM, YTRM, YVRM, Z3RM, Z6RM, Z9RM, ZARM, ZMRM, ZNRM, ZORM, ZR50, ZR51, ZRA0, ZRI0, ZRRM, ZSRM, ZVRM |
+| Motor 3+4 down | Layout binding | FRAMED | `6E 01 00 44 B3` | Repeat | 0 | 50 | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
+| Motor 3+4 down | Layout binding | RAW | `44` | Repeat | 0 | 50 | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
+| Motor 3+4 tilt down | Layout binding | FRAMED | `6E 01 00 5C CB` | Repeat | 0 | 50 | E3RM, E4RM, FLRM, P2RM, ZR70, ZR80 |
+| Motor 3+4 tilt down | Layout binding | RAW | `5C` | Repeat | 0 | 50 | E3RM, E4RM, FLRM, P2RM, ZR70, ZR80 |
+| Motor 3+4 tilt up | Layout binding | FRAMED | `6E 01 00 5B CA` | Repeat | 0 | 50 | E3RM, E4RM, FLRM, P2RM, ZR70, ZR80 |
+| Motor 3+4 tilt up | Layout binding | RAW | `5B` | Repeat | 0 | 50 | E3RM, E4RM, FLRM, P2RM, ZR70, ZR80 |
+| Motor 3+4 up | Layout binding | FRAMED | `6E 01 00 43 B2` | Repeat | 0 | 50 | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
+| Motor 3+4 up | Layout binding | RAW | `43` | Repeat | 0 | 50 | AARM, B4RM, B9RM, BORM, BYRM, CJRM, CKRM, CNRM, E4RM, ORRM, P2RM, P6RM, VRRM, VZRM, WHRM, WTRM, ZR70, ZR80 |
+| Motor 4 down | Layout binding | FRAMED | `6E 01 00 42 B1` | Repeat | 0 | 50 | A1RM, AARM, BDRM, BERM, BIRM, C2RM, C4RM, CARM, CJRM, CKRM, CLRM, CPRM, CURM, CZRM, E1RM, E6RM, E7RM, EDRM, EXRM, F1RM, F7RM, FERM, FQRM, FTRM, I5RM, O5RM, ORRM, P6RM, T1RM, TERM, U5RM, U9RM, UHRM, URRM, V0RM, V2RM, VIRM, VORM, VRRM, VURM, VZRM, WBRM, WCRM, WHRM, WTRM, X9RM, XMRM, XPRM, XWRM, YARM, YIRM, YORM, YSRM, YTRM, Z3RM, ZR50, ZRA0, ZVRM |
+| Motor 4 down | Layout binding | RAW | `42` | Repeat | 0 | 50 | A1RM, AARM, BDRM, BIRM, C2RM, C4RM, CARM, CJRM, CKRM, CLRM, CPRM, CURM, CZRM, E1RM, E6RM, E7RM, EDRM, EXRM, F1RM, F7RM, FERM, FQRM, FTRM, I5RM, O5RM, ORRM, P6RM, T1RM, TERM, U5RM, U9RM, UHRM, URRM, V0RM, V2RM, VIRM, VORM, VRRM, VURM, VZRM, WBRM, WCRM, WHRM, WTRM, X9RM, XMRM, XPRM, XWRM, YARM, YIRM, YORM, YSRM, YTRM, Z3RM, ZR50, ZRA0, ZVRM |
+| Motor 4 up | Layout binding | FRAMED | `6E 01 00 41 B0` | Repeat | 0 | 50 | A1RM, AARM, BDRM, BIRM, C2RM, C4RM, CARM, CJRM, CKRM, CLRM, CPRM, CURM, CZRM, E1RM, E6RM, E7RM, EDRM, EXRM, F1RM, F7RM, FERM, FQRM, FTRM, I5RM, O5RM, ORRM, P6RM, T1RM, TERM, U5RM, U9RM, UHRM, URRM, V0RM, V2RM, VIRM, VORM, VRRM, VURM, VZRM, WBRM, WCRM, WHRM, WTRM, X9RM, XMRM, XPRM, XWRM, YARM, YIRM, YORM, YSRM, YTRM, Z3RM, ZR50, ZRA0, ZVRM |
+| Motor 4 up | Layout binding | RAW | `41` | Repeat | 0 | 50 | A1RM, AARM, BDRM, BIRM, C2RM, C4RM, CARM, CJRM, CKRM, CLRM, CPRM, CURM, CZRM, E1RM, E6RM, E7RM, EDRM, EXRM, F1RM, F7RM, FERM, FQRM, FTRM, I5RM, O5RM, ORRM, P6RM, T1RM, TERM, U5RM, U9RM, UHRM, URRM, V0RM, V2RM, VIRM, VORM, VRRM, VURM, VZRM, WBRM, WCRM, WHRM, WTRM, X9RM, XMRM, XPRM, XWRM, YARM, YIRM, YORM, YSRM, YTRM, Z3RM, ZR50, ZRA0, ZVRM |
+| Motor 5 down | Layout binding | FRAMED | `6E 01 00 72 E1` | Repeat | 0 | 50 | C2RM, E6RM |
+| Motor 5 down | Layout binding | RAW | `72` | Repeat | 0 | 50 | C2RM, E6RM |
+| Motor 5 up | Layout binding | FRAMED | `6E 01 00 71 E0` | Repeat | 0 | 50 | C2RM, CARM, E6RM |
+| Motor 5 up | Layout binding | RAW | `71` | Repeat | 0 | 50 | C2RM, CARM, E6RM |
+| Motor 6 down | Layout binding | FRAMED | `6E 01 00 74 E3` | Repeat | 0 | 50 | E6RM |
+| Motor 6 down | Layout binding | RAW | `74` | Repeat | 0 | 50 | E6RM |
+| Motor 6 up | Layout binding | FRAMED | `6E 01 00 73 E2` | Repeat | 0 | 50 | E6RM |
+| Motor 6 up | Layout binding | RAW | `73` | Repeat | 0 | 50 | E6RM |
+| Motor 7 down | Layout binding | FRAMED | `6E 01 00 D1 40` | Repeat | 0 | 50 | EURM |
+| Motor 7 down | Layout binding | RAW | `D1` | Repeat | 0 | 50 | EURM |
+| Motor 7 up | Layout binding | FRAMED | `6E 01 00 D0 3F` | Repeat | 0 | 50 | EURM |
+| Motor 7 up | Layout binding | RAW | `D0` | Repeat | 0 | 50 | EURM |
 | Neck down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck down | Layout binding | RAW | `40` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
@@ -25225,23 +25357,39 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Pillow down | Layout binding | RAW | `40` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
 | Pillow up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
 | Pillow up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
+| Position 1 | Layout binding | FRAMED | `6E 01 00 21 90` | Once | 0 | 150 | OORM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 2E 9D` | Once | 0 | 150 | R6RM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 31 A0` | Once | 0 | 150 | ONRM, THRM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 58 C7` | Once | 0 | 150 | O6RM, OMRM |
+| Position 1 | Layout binding | RAW | `21` | Once | 0 | 150 | OORM |
 | Position 1 | Layout binding | RAW | `2E` | Once | 0 | 150 | R6RM |
 | Position 1 | Layout binding | RAW | `31` | Once | 0 | 150 | ONRM, THRM |
 | Position 1 | Layout binding | RAW | `58` | Once | 0 | 150 | O6RM, OMRM |
+| Position 2 | Layout binding | FRAMED | `6E 01 00 22 91` | Once | 0 | 150 | OORM |
+| Position 2 | Layout binding | RAW | `22` | Once | 0 | 150 | OORM |
+| Position 3 | Layout binding | FRAMED | `6E 01 00 23 92` | Once | 0 | 150 | OORM |
+| Position 3 | Layout binding | RAW | `23` | Once | 0 | 150 | OORM |
 | Program | Layout binding | RAW | `35` | Once | 0 | 150 | ONRM, THRM |
+| Raise foot | Layout binding | FRAMED | `6E 01 00 3E AD` | Once | 0 | 150 | OWRM |
+| Raise foot | Layout binding | RAW | `3E` | Once | 0 | 150 | OWRM |
+| Raise head | Layout binding | FRAMED | `6E 01 00 3D AC` | Once | 0 | 150 | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, OWRM, XFRM, XGRM, XLRM, YIRM, YMRM, YNRM, YORM, YPRM |
+| Raise head | Layout binding | RAW | `3D` | Once | 0 | 150 | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, OWRM, XFRM, XGRM, XLRM, YIRM, YMRM, YNRM, YORM, YPRM |
+| Raise head and foot | Layout binding | FRAMED | `6E 01 00 23 92` | Once | 0 | 150 | AERM, AFRM, AGRM, ALRM, AMRM, ANRM, Y1RM, YQRM |
+| Raise head and foot | Layout binding | RAW | `23` | Once | 0 | 150 | AERM, AFRM, AGRM, ALRM, AMRM, ANRM, Y1RM, YQRM |
 | Read | Layout binding | FRAMED | `6E 01 00 F2 61` | Long press | 3000 | 150 | FIRM, FRRM |
 | Read | Layout binding | FRAMED | `6E 01 00 F2 61` | Once | 0 | 150 | EZRM, Y4RM |
 | Read | Layout binding | RAW | `F2` | Long press | 3000 | 150 | FIRM, FRRM |
 | Read | Layout binding | RAW | `F2` | Once | 0 | 150 | EZRM, Y4RM |
 | Relax | Layout binding | FRAMED | `6E 01 00 70 DF` | Once | 0 | 150 | BZRM, ZHRM, ZIRM |
 | Relax | Layout binding | RAW | `70` | Once | 0 | 150 | BZRM, ZHRM, ZIRM |
-| Release mode | Layout binding | FRAMED | `6E 01 00 21 90` | Once | 0 | 150 | APRM, AQRM, C2RM, C9RM |
-| Release mode | Layout binding | RAW | `21` | Once | 0 | 150 | APRM, AQRM, C2RM, C9RM |
+| Release mode | Layout binding | FRAMED | `6E 01 00 21 90` | Once | 0 | 150 | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| Release mode | Layout binding | RAW | `21` | Once | 0 | 150 | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
 | Reset | Layout binding | FRAMED | `6E 01 00 62 D1` | Once | 0 | 150 | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
 | Reset | Layout binding | RAW | `62` | Once | 0 | 150 | ABRM, ACRM, ADRM, B9TT, C0RM, D7RM, DHRM, DIRM, I0RM, I4RM, I5RM, M9RM, MLRM, O0RM, OTRM, S9RM, U0RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UZRM, V0RM, V6RM, V7RM, VARM, VKRM, XARM, YHRM, YZRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZR21, ZRI0 |
+| Right foot down | Layout binding | FRAMED | `6E 01 00 42 B1` | Repeat | 0 | 50 | AHRM, ZTRM |
+| Right foot down | Layout binding | RAW | `42` | Repeat | 0 | 50 | AHRM, ZTRM |
+| Right foot up | Layout binding | FRAMED | `6E 01 00 41 B0` | Repeat | 0 | 50 | AHRM, ZTRM |
+| Right foot up | Layout binding | RAW | `41` | Repeat | 0 | 50 | AHRM, ZTRM |
 | Right head down | Layout binding | FRAMED | `6E 01 00 25 94` | Repeat | 0 | 50 | UGRM |
 | Right head down | Layout binding | FRAMED | `6E 01 00 27 96` | Repeat | 0 | 50 | DARM, O7RM, WXRM, Z6RM, ZSRM, ZTRM |
 | Right head down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | A9RM, AHRM, CDRM, XYRM, ZFRM, ZGRM |
@@ -25354,10 +25502,24 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Save zero gravity | Release | RAW | `66` | Long press | 3000 | 150 | BRRM, YGRM |
 | Save zero gravity 2 | Layout binding | FRAMED | `6E 01 00 6A D9` | Long press | 3000 | 150 | C7RM, DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, M9RM, U3RM, ZNRM, ZRRM |
 | Save zero gravity 2 | Layout binding | RAW | `6A` | Long press | 3000 | 150 | C7RM, DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, M9RM, U3RM, ZNRM, ZRRM |
+| Selected motor down | Stored selector 53 | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | U3RM |
+| Selected motor down | Stored selector 53 | RAW | `40` | Repeat | 0 | 50 | U3RM |
+| Selected motor down | Stored selector 54 | FRAMED | `6E 01 00 42 B1` | Repeat | 0 | 50 | U3RM |
+| Selected motor down | Stored selector 54 | RAW | `42` | Repeat | 0 | 50 | U3RM |
+| Selected motor down | Stored selector 55 | FRAMED | `6E 01 00 72 E1` | Repeat | 0 | 50 | U3RM |
+| Selected motor down | Stored selector 55 | RAW | `72` | Repeat | 0 | 50 | U3RM |
+| Selected motor up | Stored selector 53 | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | U3RM |
+| Selected motor up | Stored selector 53 | RAW | `3F` | Repeat | 0 | 50 | U3RM |
+| Selected motor up | Stored selector 54 | FRAMED | `6E 01 00 41 B0` | Repeat | 0 | 50 | U3RM |
+| Selected motor up | Stored selector 54 | RAW | `41` | Repeat | 0 | 50 | U3RM |
+| Selected motor up | Stored selector 55 | FRAMED | `6E 01 00 71 E0` | Repeat | 0 | 50 | U3RM |
+| Selected motor up | Stored selector 55 | RAW | `71` | Repeat | 0 | 50 | U3RM |
 | Side sleeper | Layout binding | FRAMED | `6E 01 00 BA 29` | Once | 0 | 150 | DMRM, DPRM |
 | Side sleeper | Layout binding | RAW | `BA` | Once | 0 | 150 | DMRM, DPRM |
 | Sleep | Layout binding | FRAMED | `6E 01 00 8E FD` | Once | 0 | 150 | ZHRM, ZIRM |
 | Sleep | Layout binding | RAW | `8E` | Once | 0 | 150 | ZHRM, ZIRM |
+| Spine guard massage 15 minutes | Layout binding | FRAMED | `6E 01 00 76 E5` | Once | 0 | 150 | E5RM |
+| Spine guard massage 15 minutes | Layout binding | RAW | `76` | Once | 0 | 150 | E5RM |
 | Start massage | Layout binding | FRAMED | `6E 01 00 5F CE` | Once | 0 | 150 | A3RM |
 | Synchronization off | Layout binding | FRAMED | `6E 01 00 BD 2C` | Long press | 3000 | 50 | DXRM |
 | Synchronization off | Layout binding | FRAMED | `6E 01 00 BD 2C` | Once | 0 | 150 | E3RM |
@@ -25367,8 +25529,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Synchronization on | Layout binding | FRAMED | `6E 01 00 BC 2B` | Once | 0 | 150 | E3RM |
 | Synchronization on | Layout binding | RAW | `BC` | Long press | 3000 | None | DXRM |
 | Synchronization on | Layout binding | RAW | `BC` | Once | 0 | 150 | E3RM |
-| Synchronized bed operation | Layout binding | FRAMED | `6E 01 00 23 92` | Once | 0 | 150 | APRM, AQRM |
-| Synchronized bed operation | Layout binding | RAW | `23` | Once | 0 | 150 | APRM, AQRM |
+| Synchronized bed operation | Layout binding | FRAMED | `6E 01 00 23 92` | Once | 0 | 150 | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
+| Synchronized bed operation | Layout binding | RAW | `23` | Once | 0 | 150 | APRM, AQRM, BRRM, C2RM, C9RM, YFRM, YGRM |
 | TV | Hold | FRAMED | `6E 01 00 58 C7` | Repeat | 0 | 50 | BRRM, YGRM |
 | TV | Hold | RAW | `58` | Repeat | 0 | 50 | BRRM, YGRM |
 | TV | Layout binding | FRAMED | `6E 01 00 58 C7` | Once | 0 | 150 | A0RM, A3RM, A9RM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, ALRM, AMRM, ANRM, ATRM, AURM, AWRM, AXRM, AYRM, B4RM, B5RM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BNRM, BURM, BVRM, BZRM, C5RM, CBRM, CCRM, CDRM, CERM, CIRM, CKRM, CMRM, CORM, CQRM, CSRM, CTRM, CURM, CXRM, CYRM, CZRM, D2RM, D4RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DHRM, DIRM, DLRM, DNRM, DQRM, DURM, DVRM, DWRM, DZRM, E1RM, E5RM, E9RM, EDRM, EFRM, EIRM, EMRM, ENRM, ESRM, ETRM, EWRM, F0RM, F3RM, F8RM, F9RM, FCRM, FDRM, FFRM, FHRM, FSRM, FXRM, FYRM, FZRM, G3RM, G5RM, G6RM, G8RM, G9RM, I1RM, I2RM, I3RM, IARM, IBRM, IDRM, IGRM, IORM, IRRM, M3RM, M5RM, MMRM, MRRM, O1RM, O2RM, O3RM, O4RM, O5RM, O7RM, O9RM, OARM, ONRM, OPRM, OQRM, ORRM, OSRM, OXRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, R2RM, R5RM, T3RM, T5RM, T7RM, TARM, TBRM, TCRM, TERM, THRM, U1RM, U2RM, U3RM, U4RM, U5RM, UCRM, UERM, UFRM, UGRM, UIRM, UMRM, UNRM, UORM, UPRM, UQRM, UVRM, UWRM, UZRM, V0RM, V2RM, V4RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VHRM, VKRM, VMRM, VORM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W2RM, W3RM, W6RM, WARM, WBRM, WCRM, WIRM, WJRM, WLRM, WNRM, WPRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, X0RM, X5RM, X6RM, X7RM, X9RM, XERM, XFRM, XHRM, XIRM, XJRM, XKRM, XMRM, XSRM, XURM, XVRM, XYRM, XZRM, Y3RM, Y4RM, Y8RM, YERM, YHRM, YIRM, YJRM, YMRM, YORM, YPRM, YRRM, YWRM, YYRM, Z2RM, Z4RM, Z5RM, Z6RM, Z8RM, Z9RM, ZARM, ZBRM, ZDRM, ZERM, ZFRM, ZGRM, ZMRM, ZR10, ZR11, ZR12, ZR50, ZR51, ZRA0, ZSRM, ZTRM, ZURM, ZWRM |
@@ -25425,6 +25587,10 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Zero gravity | Release | RAW | `45` | Once | 0 | 150 | BRRM, YGRM |
 | Zero gravity 2 | Layout binding | FRAMED | `6E 01 00 6B DA` | Once | 0 | 150 | C7RM, DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, M9RM, U3RM, ZNRM, ZRRM |
 | Zero gravity 2 | Layout binding | RAW | `6B` | Once | 0 | 150 | C7RM, DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, M9RM, U3RM, ZNRM, ZRRM |
+| Zero gravity down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | M5RM, T0RM, TZRM, U2RM |
+| Zero gravity down | Layout binding | RAW | `40` | Repeat | 0 | 50 | M5RM, T0RM, U2RM |
+| Zero gravity up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | M5RM, T0RM, TZRM, U2RM |
+| Zero gravity up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | M5RM, T0RM, U2RM |
 
 </details>
 <!-- /generated -->
@@ -25550,8 +25716,12 @@ them again on connection. Use Reconfigure to change these choices.
   light toggle.
 - Both massage layouts offer 10-, 20- and 30-minute timers.
 - Other layouts expose their own movement, preset and massage bindings.
+  One-touch motor moves (OURM, OWRM and OORM) are preset buttons, and held
+  ones (the ZR70 and ZR80 tilt pair) are motor buttons. ONRM's second Flat
+  button keeps its own Nordic UART code as **Second flat**.
   GVRM offers the app's Head/Foot selection. Its selector-dependent actions
-  are available on Head.
+  are available on Head, including its **Program** button; on Nordic UART it
+  also has a held **Massage 1 off**.
 - Saving a preset or resetting bed settings requires confirmation where the
   handset offers either action.
 - **Refresh bed settings** probes available accessories. The LED reply
@@ -25620,6 +25790,7 @@ them again on connection. Use Reconfigure to change these choices.
 | Massage 1 intensity up | `6E 01 00 4C BB` | `46` | BERM |
 | Massage 1 intensity up | `6E 01 00 4C BB` | `49` | R2RM |
 | Massage 1 intensity up | `6E 01 00 4C BB` | `4C` | A2RM, D0RM, D2RM, D4RM, I0RM, I1RM, I2RM, I4RM, I5RM, I7RM, I8RM, IARM, IBRM, ICRM, IERM, IGRM, IHRM, IIRM, M3RM, MLRM, MRRM, O1RM, O3RM, O4RM, OPRM, OQRM, ORRM, OSRM, OTRM, R5RM, U4RM, U5RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, UJRM, ULRM, UNRM, URRM, USRM, UTRM, UVRM, UYRM, V0RM, V2RM, V4RM, V6RM, V7RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VIRM, VKRM, VLRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W2RM, W3RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, X0RM, Y3RM, ZR50, ZRI0 |
+| Massage 1 off | Unavailable | `47` | GVRM |
 | Massage 1 off | `6E 01 00 47 B6` | `47` | OURM, OWRM |
 | Massage 1 on/off | `6E 01 00 32 A1` | `32` | B1RM, I9RM, OMRM, OORM, R6RM, VGRM, WDRM, WERM |
 | Massage 2 intensity down | `6E 01 00 4F BE` | `4B` | BERM, R2RM |
@@ -25704,6 +25875,7 @@ them again on connection. Use Reconfigure to change these choices.
 | Motor 6 down | `6E 01 00 74 E3` | `74` | M5RM |
 | Motor 6 up | `6E 01 00 73 E2` | `73` | M5RM |
 | One | `6E 01 00 01 70` | `01` | WFRM |
+| Program (Head selected) | `6E 01 00 35 A4` | `35` | GVRM |
 | Relax | `6E 01 00 70 DF` | `70` | BZRM |
 | Reset bed settings | `6E 01 00 62 D1` | `62` | B9TT, I0RM, I4RM, I5RM, M9RM, MLRM, OTRM, S9RM, U7RM, U8RM, U9RM, UARM, UBRM, UJRM, UNRM, UVRM, V0RM, V6RM, V7RM, VARM, VKRM, Y2RM, ZRI0 |
 | Save M1 | Unavailable | `43` | GVRM |
@@ -25723,6 +25895,7 @@ them again on connection. Use Reconfigure to change these choices.
 | Save tilt | `6E 01 00 64 D3` | `64` | U3RM |
 | Save tv | `6E 01 00 64 D3` | `64` | BZRM, D4RM, I1RM, I2RM, I3RM, IARM, IBRM, IDRM, IGRM, M3RM, M5RM, MRRM, O1RM, O3RM, O4RM, OMRM, OPRM, OQRM, ORRM, OSRM, R5RM, U1RM, U2RM, U4RM, U5RM, UCRM, UERM, UFRM, UGRM, UIRM, UMRM, UNRM, UORM, UPRM, UQRM, USRM, UVRM, UWRM, V0RM, V2RM, V4RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VHRM, VKRM, VMRM, VORM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W2RM, W3RM, W6RM, WARM, WBRM, WCRM, X0RM, Y3RM, ZR10, ZR11, ZR12, ZR50, ZRA0 |
 | Save zero gravity | `6E 01 00 66 D5` | `66` | A6RM, B8RM, B8TT, B9TT, BZRM, D0RM, D4RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, ICRM, IGRM, M3RM, M5RM, MLRM, MRRM, O1RM, O3RM, O4RM, OMRM, OPRM, OQRM, OSRM, OTRM, R5RM, S9RM, SARM, T4RM, U1RM, U2RM, U3RM, U4RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UERM, UFRM, UGRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UQRM, USRM, UTRM, UVRM, UWRM, UXRM, UYRM, V0RM, V1RM, V2RM, V4RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VKRM, VLRM, VMRM, VNRM, VORM, VQRM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, W0RM, W2RM, W3RM, W5RM, W6RM, WARM, WBRM, WCRM, WDRM, WERM, X0RM, X1RM, Y2RM, Y3RM, ZR10, ZR11, ZR12, ZR21, ZR40, ZR50, ZR60, ZRA0, ZRI0 |
+| Second flat | Unavailable | `38` | ONRM |
 | Second zero gravity | `6E 01 00 6B DA` | `6B` | M9RM |
 | Selected motor down (Head selected) | `6E 01 00 38 A7` | `38` | GVRM |
 | Selected motor up (Head selected) | `6E 01 00 37 A6` | `37` | GVRM |

@@ -98,6 +98,7 @@ _MOTORS: Final[dict[str, str]] = {
     "whole bed": "all_motors",
     "bed height": "bed_height",
     "head tilt": "head_tilt",
+    "foot tilt": "foot_tilt",
     "headrest": "headrest",
     "head rest": "headrest",
     "mid-body": "mid_body",

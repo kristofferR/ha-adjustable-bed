@@ -19,6 +19,8 @@ from ..errors import BedNotConnectedError, HildingAndersResponseBackendError, in
 from ..execution import HOLD_CEILING_MS
 from ..profiles.okin_nframe import (
     HILDING_ANDERS,
+    HILDING_ANDERS_NAME_LIMIT,
+    HILDING_ANDERS_NAME_UUID,
     HILDING_ANDERS_REFRESH_MS,
     HILDING_ANDERS_WRITE_UUID,
     OkinNFrameProfile,
@@ -35,6 +37,7 @@ if TYPE_CHECKING:
     from bleak import BleakClient
     from bleak.backends.characteristic import BleakGATTCharacteristic
 
+    from ..coordinator import AdjustableBedCoordinator
     from .entity_specs import MotorControlSpec
     from .lifecycle import ControllerSession
 
@@ -356,3 +359,35 @@ class HildingAndersController(ProfileExecution[OkinNFrameProfile], BedController
 
     async def program_memory(self, memory_num: int) -> None:
         raise self.not_supported("Memory")
+
+
+async def async_rename_receiver(coordinator: AdjustableBedCoordinator, name: str) -> None:
+    """Connect, write the settings page's new Bluetooth name as the app does, and disconnect."""
+    if not hilding_anders_confirms_address(coordinator.entry.data, coordinator.address):
+        raise BedNotConnectedError("hilding_anders_receiver")
+    # Java's trim() drops the control characters and spaces at either end.
+    value = name.strip("".join(map(chr, range(0x21))))
+    if not 1 <= len(value.encode("utf-16-le")) // 2 <= HILDING_ANDERS_NAME_LIMIT:
+        raise invalid("hilding_anders_name", limit=HILDING_ANDERS_NAME_LIMIT)
+    from .okin_remote_bts import Writer, async_rename_settings
+
+    def payload(client: BleakClient, _address: str) -> tuple[Writer, bytes] | None:
+        chars = [
+            char
+            for service in client.services
+            for char in service.characteristics
+            if char.uuid.lower() == HILDING_ANDERS_NAME_UUID
+        ]
+        if len(chars) != 1:
+            return None
+        if "write" in chars[0].properties:
+            return Writer(chars[0], True), value.encode()
+        if "write-without-response" in chars[0].properties:
+            return Writer(chars[0], False), value.encode()
+        return None
+
+    # The app writes every valid name, even one the receiver already advertises.
+    await async_rename_settings(
+        coordinator, value, payload, receiver_error="hilding_anders_receiver",
+        skip_advertised=False,
+    )
