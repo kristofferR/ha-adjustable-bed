@@ -1685,3 +1685,40 @@ async def test_comfort_keeps_the_levels_of_a_frame_that_did_not_go_out():
         await controller.run_comfort_program()
     # The last delivered massage frame was head 1, foot 1, wave 0.
     assert controller._massage_levels == {"head": 1, "foot": 1, "wave": 0}
+
+
+async def test_comfort_button_runs_through_home_assistant_on_a_box_type_2_bed(
+    hass: HomeAssistant,
+    mock_jensen_config_entry,
+    mock_coordinator_connected,
+    mock_bleak_client: MagicMock,
+):
+    """Setup reads box type 2, offers the Comfort button, and its press runs the program."""
+    from custom_components.adjustable_bed.button import ControllerActionButton
+
+    coordinator = AdjustableBedCoordinator(hass, mock_jensen_config_entry)
+    write = mock_bleak_client.write_gatt_char.side_effect
+
+    async def answer(char, data, *args, **kwargs):
+        result = await write(char, data, *args, **kwargs) if write else None
+        if bytes(data) == jmc.CONFIG_REQUEST:
+            # The bed's configuration report: box type 2.
+            asyncio.get_running_loop().call_soon(
+                coordinator.controller._handle_notification,
+                MagicMock(),
+                bytearray.fromhex("0a0503080275"),
+            )
+        return result
+
+    mock_bleak_client.write_gatt_char.side_effect = answer
+    await coordinator.async_connect()
+    controller = coordinator.controller
+    assert isinstance(controller, JensenController)
+    spec = next(s for s in controller.controller_button_specs if s.key == "jensen_comfort_program")
+    pauses = record_pauses(controller)
+    mock_bleak_client.write_gatt_char.reset_mock()
+    await ControllerActionButton(coordinator, spec).async_press()
+    sent = [bytes(c.args[1]).hex() for c in mock_bleak_client.write_gatt_char.call_args_list]
+    assert sent[-len(COMFORT_FRAMES):] == COMFORT_FRAMES
+    assert pauses == [delay for delay in COMFORT_DELAYS if delay]
+    await coordinator.async_disconnect()
