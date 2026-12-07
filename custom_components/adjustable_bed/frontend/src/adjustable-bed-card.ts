@@ -1732,9 +1732,9 @@ export class AdjustableBedCard extends LitElement {
       ${playback || slider || steps ? html`<div class="audio-row">
         ${playback ? html`<div class="audio-buttons">
           ${has(PLAYER.PREVIOUS_TRACK) ? key("media_previous_track", "mdi:skip-previous", "audio.previous") : nothing}
-          ${state === "playing"
-            ? has(PLAYER.PAUSE) ? key("media_pause", "mdi:pause", "audio.pause") : nothing
-            : has(PLAYER.PLAY) ? key("media_play", "mdi:play", "audio.play") : nothing}
+          ${state !== "playing" && has(PLAYER.PLAY) ? key("media_play", "mdi:play", "audio.play") : nothing}
+          ${state !== "paused" && state !== "off" && has(PLAYER.PAUSE)
+            ? key("media_pause", "mdi:pause", "audio.pause") : nothing}
           ${has(PLAYER.NEXT_TRACK) ? key("media_next_track", "mdi:skip-next", "audio.next") : nothing}
         </div>` : nothing}
         ${slider ? html`<label class="audio-volume">
