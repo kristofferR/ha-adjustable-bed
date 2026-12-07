@@ -1818,5 +1818,147 @@
     "status": "PARTIAL",
     "hardware": "UNVERIFIED",
     "report_manifest_sha256": "19f153c2fa140347df8031c1e1ed731e8d1d7f50f2fe61b161374c12d15da91b"
-  }
+  },
+  "audio-vectors": [
+    {
+      "action": "Music play",
+      "kind": "builder formula",
+      "bytes": "aa055901f7",
+      "builder_address": "0x7b5108",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Music stop",
+      "kind": "builder formula",
+      "bytes": "aa055902f4",
+      "builder_address": "0x77fdc8",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Music previous",
+      "kind": "builder formula",
+      "bytes": "aa056201cc",
+      "builder_address": "0x7b5294",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Music next",
+      "kind": "builder formula",
+      "bytes": "aa056202cf",
+      "builder_address": "0x7b4ea8",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Music repeat one",
+      "kind": "builder formula",
+      "bytes": "aa055801f6",
+      "builder_address": "0x7b545c",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Music repeat all",
+      "kind": "builder formula",
+      "bytes": "aa055802f5",
+      "builder_address": "0x7b5588",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Music auto stop on",
+      "kind": "builder formula",
+      "bytes": "aa056101cf",
+      "builder_address": "0x7b32cc",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Music auto stop off",
+      "kind": "builder formula",
+      "bytes": "aa056102cc",
+      "builder_address": "0x7b31a0",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Music volume",
+      "kind": "builder formula",
+      "bytes": "aa05601fd0",
+      "builder_address": "0x7b3724",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart",
+      "inputs": {
+        "volume": 31
+      }
+    },
+    {
+      "action": "Music track",
+      "kind": "builder formula",
+      "bytes": "aa056301cd",
+      "builder_address": "0x77fbfc",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart",
+      "inputs": {
+        "index": 0
+      }
+    },
+    {
+      "action": "Voice volume up",
+      "kind": "shipped literal",
+      "bytes": "aa053e0190",
+      "literal_address": "0x73a380",
+      "source": "/analysis/work/blutter/asm/bedding/views/B305/setting_screen.dart"
+    },
+    {
+      "action": "Voice volume down",
+      "kind": "shipped literal",
+      "bytes": "aa053e0293",
+      "literal_address": "0x73a3e8",
+      "source": "/analysis/work/blutter/asm/bedding/views/B305/setting_screen.dart"
+    },
+    {
+      "action": "Bone conduction query",
+      "kind": "builder formula",
+      "bytes": "aa06a9ffff05",
+      "builder_address": "0x7368f8",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart"
+    },
+    {
+      "action": "Bone conduction",
+      "kind": "builder formula",
+      "bytes": "aa06a9010004",
+      "builder_address": "0x9486b0",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart",
+      "inputs": {
+        "left": 1,
+        "right": 0
+      }
+    },
+    {
+      "action": "Sleep Aid music stop",
+      "kind": "builder formula",
+      "bytes": "aa0961011e011304cb",
+      "builder_address": "0x782110",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart",
+      "inputs": {
+        "minutes": 30,
+        "volume": 19,
+        "track": 4
+      }
+    },
+    {
+      "action": "Sleep Aid music stop off",
+      "kind": "builder formula",
+      "bytes": "aa09610200000001c1",
+      "builder_address": "0x7817e8",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart",
+      "inputs": {
+        "volume": 0
+      }
+    },
+    {
+      "action": "Sleep Aid music stop off",
+      "kind": "builder formula",
+      "bytes": "aa09610200001301d2",
+      "builder_address": "0x7817e8",
+      "source": "/analysis/work/blutter/asm/bedding/bluetooth/mpe_smart_bed/mpe_bluetooth_command_manager.dart",
+      "inputs": {
+        "volume": 19
+      }
+    }
+  ]
 }

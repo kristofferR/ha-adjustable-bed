@@ -757,10 +757,19 @@ Privacy accepts a three-digit `pin` with `confirmed: true` and disconnects after
 
 Use `sleep_aid` with `head` and `foot` gears from 0 to 10 and a `duration` of
 0 to 60 minutes. Zero minutes leaves timed ending off. Set `confirmed: true`
-when all three values are zero to reset Sleep Aid. The action is available
-on the primary route and on 202, 207 and 209 with an M1, M2 or M3 Bluetooth name.
-Those V2 routes also accept `settings_query`. All five AI Bed V2 models accept
-`set_alarm` for wake schedules. Models 201 and 203 also accept `sync_clock`.
+when all three values are zero to reset Sleep Aid. Like the app's Save, it
+first writes the Sleep Aid music and writes the gears 5 seconds later. Set
+`music_stop: true` with a `music_track` (1 to 12, or 10 when the bed reports
+10 tracks), `music_volume` (0 to 30) and `music_minutes` (1 to 60) to stop the
+bed's music after that time; without it the timed music stop is turned off.
+The action is available on the primary route, on 202, 207 and 209 with an M1,
+M2 or M3 Bluetooth name, and on MPE Smart Bedding 309 and on its 202, 207, 209,
+305 and 307 with an M1, M2 or M3 name. The AI Bed and MPE 202, 207 and 209 routes with such a name also accept
+`settings_query`. All five AI Bed V2 models accept `set_alarm` for wake
+schedules. Models 201 and 203 also accept `sync_clock`.
+
+Bed music, voice volume and bone conduction are entities; see
+[Bed music, voice and bone conduction](beds/ai_bed.md#bed-music-voice-and-bone-conduction).
 
 See [AI Bed](beds/ai_bed.md) for controls, limits and untested hardware status.
 
