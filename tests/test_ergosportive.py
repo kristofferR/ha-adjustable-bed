@@ -743,7 +743,18 @@ async def test_a_zero_major_firmware_field_keeps_the_kept_version(hass, mock_ble
     # Bluetooth major byte 0: the app keeps 2.18 and takes only the MCU version.
     receive(sender, bytearray.fromhex("8b00000000000001050206"))
     controller.validate_massage_timer("all", 10)
-    assert controller._kept_firmware == ("2.18", "2.06")
+    assert (controller._stored.bluetooth, controller._stored.mcu) == ("2.18", "2.06")
+
+
+async def test_a_single_kept_version_uses_the_apps_default_for_the_other(hass, mock_bleak_client):
+    # Bluetooth 2.17 with an MCU major byte of 0: the app checks 2.17 against its 1.00 default.
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    controller.validate_massage_timer("all", 10)
+    receive(sender, bytearray.fromhex("8b00000217000001050005"))
+    with pytest.raises(ServiceValidationError):
+        controller.validate_massage_timer("all", 10)
 
 
 @pytest.mark.parametrize(("mcu", "running"), [("2.10", False), ("2.05", True)])
@@ -751,7 +762,7 @@ async def test_kept_firmware_sets_the_massage_window_before_this_links_report(
     hass, mock_bleak_client, mcu, running
 ):
     _, controller = await connected(hass, mock_bleak_client, "hardware221")
-    controller._stored.bluetooth, controller._stored.mcu = "2.18", mcu
+    controller._stored.mcu = mcu  # an MCU-only report sets the window too
     controller._massage_levels = (2, 3)
     # Three seconds after a report: past the 2.5 s window, inside the 5.5 s one.
     controller._massage_report_at = asyncio.get_running_loop().time() - 3

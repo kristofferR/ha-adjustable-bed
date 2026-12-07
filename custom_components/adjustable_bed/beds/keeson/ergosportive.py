@@ -334,17 +334,13 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         return self._alarm_edition is app.AlarmEdition.FADE
 
     @property
-    def _kept_firmware(self) -> tuple[str, str] | None:
-        """The firmware versions the app keeps, from this and earlier links."""
-        bluetooth, mcu = self._stored.bluetooth, self._stored.mcu
-        return None if bluetooth is None or mcu is None else (bluetooth, mcu)
-
-    @property
     def _kept_hardware_218(self) -> bool:
-        """The app's Hardware218 check, from the firmware report it keeps."""
-        if (firmware := self._kept_firmware) is not None:
-            return app.alarm_edition(*firmware) is app.AlarmEdition.FADE
-        return self.profile.secondary_release
+        """The app's Hardware218 check, from the firmware versions it keeps."""
+        bluetooth, mcu = self._stored.bluetooth, self._stored.mcu
+        if bluetooth is None and mcu is None:
+            return self.profile.secondary_release
+        default = app.KEPT_VERSION_DEFAULT
+        return app.alarm_edition(bluetooth or default, mcu or default) is app.AlarmEdition.FADE
 
     @property
     def _newer_control_box(self) -> bool:
@@ -775,7 +771,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         at = self._massage_report_at
         if at is None:
             return False
-        newer = (firmware := self._kept_firmware) is not None and float(firmware[1]) > 2.09
+        newer = float(self._stored.mcu or app.KEPT_VERSION_DEFAULT) > 2.09
         window = app.MASSAGE_REPORT_WINDOW_S[0 if newer else 1]
         if asyncio.get_running_loop().time() - at > window:
             return False

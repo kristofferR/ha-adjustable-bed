@@ -152,6 +152,8 @@ MASSAGE_TIMER_MINUTES: Final = range(1, 31)
 MASSAGE_TIMER_RESTART_MS: Final = (900, 1100)
 MASSAGE_TIMER_RESTART_221_MS: Final = 1400
 MASSAGE_TIMER_DIRECT_221_MS: Final = 300
+# The app's preferences hold a firmware version it has not been sent as 1.00.
+KEPT_VERSION_DEFAULT: Final = "1.00"
 # How recent a massage report means massage is running: MCU above 2.09, otherwise.
 MASSAGE_REPORT_WINDOW_S: Final = (2.5, 5.5)
 DEFAULT_CONTROLS: Final = ("head", "feet", "flat", "zero_g")
