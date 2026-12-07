@@ -26,7 +26,7 @@ from ...const import DEVICE_INFO_READ_TIMEOUT, LEGGETT_RICHMAT_CHAR_UUID
 from ...controller_state import StateKey
 from ...errors import invalid
 from ...profiles import lp_control
-from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB, massage_intensity
+from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB, massage_intensity
 from ..base import BedController, require_controller
 from ..catalog_buttons import Kind, catalog_button, massage_button
 from ..entity_specs import (
@@ -264,18 +264,44 @@ class LpControlRichmatController(RichmatProfileController):
             with self.sent_state(UNDER_BED_LIGHTS_ON(False)):
                 await self.write_command(self._build_command(lp_control.LIGHT_TOGGLE))
 
+    # The app's brightness slider scales the colour it sends (c * level / 255).
+    @property
+    def supports_light_level_control(self) -> bool:
+        return self.supports_light_color_control
+
+    @property
+    def light_level_min(self) -> int:
+        return 1
+
+    @property
+    def light_level_max(self) -> int:
+        return 255
+
+    @property
+    def light_color_carries_level(self) -> bool:
+        return self.supports_light_color_control
+
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
+        level = self._coordinator.controller_state.get(LIGHT_LEVEL)
+        await self.set_light_color_with_level(rgb_color, level if level else 255)
+
+    async def set_light_level(self, level: int) -> None:
+        shown = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_RGB)
+        await self.set_light_color_with_level(shown if shown and any(shown) else (255, 255, 255), level)
+
+    async def set_light_color_with_level(self, rgb_color: tuple[int, int, int], level: int) -> None:
         if not self.supports_light_color_control:
             raise self.not_supported("light colour")
-        if not all(0 <= value <= 255 for value in rgb_color):
+        if not all(0 <= value <= 255 for value in (*rgb_color, level)):
             raise invalid("invalid_rgb_color")
-        # The receiver shows a black colour as off; the last real colour stays the
-        # one a later turn-on without a colour lights again.
-        updates = [UNDER_BED_LIGHTS_ON(any(rgb_color))]
-        if any(rgb_color):
-            updates.append(UNDER_BED_LIGHTS_RGB(rgb_color))
+        sent = tuple(value * level // 255 for value in rgb_color)
+        # The receiver shows a black colour as off; the last real colour and
+        # brightness stay the ones a later turn-on without them lights again.
+        updates = [UNDER_BED_LIGHTS_ON(any(sent))]
+        if any(sent):
+            updates += (UNDER_BED_LIGHTS_RGB(rgb_color), LIGHT_LEVEL(level))
         with self.sent_state(*updates):
-            await self.write_command(lp_control.light_color(*rgb_color))
+            await self.write_command(lp_control.light_color(*sent))
 
     # --- Massage --------------------------------------------------------------
     # The page the user chose has head and foot up and down, Wave and Stop; an

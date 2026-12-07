@@ -136,7 +136,9 @@ async def test_the_capabilities_decide_the_entities(
         f"controller_select_lp_control_{key}"
         for key in ("massage_mode", "sonic_level", "sonic_frequency")
     }
-    assert _keys(hass, entry, "number") == {"massage_head_intensity", "massage_foot_intensity"}
+    assert _keys(hass, entry, "number") == {
+        "massage_head_intensity", "massage_foot_intensity", "light_level"
+    }
     buttons = _keys(hass, entry, "button")
     assert {"lp_control_sleep_1", "lp_control_sleep_2", "lp_control_sleep_3"} <= buttons
     assert _keys(hass, entry, "light") == {"under_bed_lights"}
@@ -357,3 +359,24 @@ async def test_turning_off_after_a_restart_writes_black(
     assert _writes(enhanced_ble) == [lp_control.light_color(0, 0, 0)]
     assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is False
     assert hass.states.get(light_id).state == "off"
+
+
+async def test_brightness_scales_the_colour_as_the_app_slider_does(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    entry = _entry(hass)
+    await _setup(hass, entry)
+    light_id = er.async_get(hass).async_get_entity_id("light", const.DOMAIN, f"{ADDRESS}_under_bed_lights")
+    enhanced_ble.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        "light", "turn_on",
+        {"entity_id": light_id, "rgb_color": (200, 100, 50), "brightness": 128},
+        blocking=True,
+    )
+    assert _writes(enhanced_ble) == [lp_control.light_color(100, 50, 25)]
+    # A brightness change alone keeps the colour.
+    enhanced_ble.write_gatt_char.reset_mock()
+    await hass.services.async_call(
+        "light", "turn_on", {"entity_id": light_id, "brightness": 255}, blocking=True
+    )
+    assert _writes(enhanced_ble) == [lp_control.light_color(200, 100, 50)]
