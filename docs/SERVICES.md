@@ -122,6 +122,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`motion_bed_sleep_timer`](#motion_bed_sleep_timer) | Motion Bed: sleep timer | Chooses a bedtime timer or a fall-asleep timer from the app's list. |
 | [`motion_bed_thermal_schedule`](#motion_bed_thermal_schedule) | Motion Bed: heating schedule | Saves a heating or cooling timer with its strength. |
 | [`motomotion`](#motomotion) | MotoMotion: postures and users | Save body measurements and your own posture positions on MotoMotion beds whose app has a users tab. Measurements are height, buttocks height and knee height in centimetres. This does not read where the motors are. |
+| [`n32_motion_bed_delete_alarm`](#n32_motion_bed_delete_alarm) | N32 Motion Bed: delete alarm | Deletes alarm 1, 2 or 3 from an N32 Motion Bed after confirmation, clearing its time, days and wake action. |
 | [`doublesleep_configure`](#doublesleep_configure) | OKIN SleepEase: settings | Sets the alarm, anti-snore and sleep sensor sensitivity of an OKIN SleepEase bed, reads its sleep report, or saves a named position. Reports appear on the bed's report sensors. Send only the fields of the selected setting. |
 | [`octo_enroll_pin`](#octo_enroll_pin) | Receiver: set PIN | Set a new four-digit PIN on one unlocked OCTO or Cosyworld Smart Control receiver. Enter the same PIN twice. Home Assistant saves it for reconnects after sending the command. |
 | [`octo_reset_defaults`](#octo_reset_defaults) | Receiver: reset settings | Restore receiver defaults after explicit confirmation. The receiver disconnects five seconds after the reset command. |
@@ -2429,6 +2430,22 @@ on reports and submitted writes on this connection. With an empty cache, it
 starts at 1. All seven numbers in use require deleting an alarm first.
 Set `hour`, `minute`, `mode`, `weekdays` (`monday` through `sunday`, or numbers 0–6; empty for once), and `enabled`. Use the shared `sync_clock` action for
 Coaxing local-calendar synchronization. See [My Side](beds/richmat.md#my-side).
+
+## N32 Motion Bed
+
+<a id="n32_motion_bed_delete_alarm"></a>
+**`n32_motion_bed_delete_alarm`** deletes one of the bed's three alarms, as the
+app's delete does: it clears the alarm's time, days and wake action, then asks
+the bed for that alarm again so its sensor updates. Confirm the deletion with
+`confirmed: true`. Use [`set_alarm`](#set_alarm) to set an alarm or turn one off
+while keeping its time. See [N32 Motion Bed](beds/okin-nframe.md#n32-motion-bed).
+
+| Field | Value |
+|-------|-------|
+| `device_id` | One or more N32 Motion Beds |
+| `slot` | The alarm to delete: 1, 2 or 3 |
+| `confirmed` | Must be `true` to delete the stored alarm |
+| `side` | Optional side of a combined bed |
 
 ## Nisco and MLILY Supreme
 

@@ -16899,6 +16899,28 @@
         }
       }
     },
+    "n32_motion_bed_delete_alarm": {
+      "name": "N32 Motion Bed: delete alarm",
+      "description": "Deletes alarm 1, 2 or 3 from an N32 Motion Bed after confirmation, clearing its time, days and wake action.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "One or more N32 Motion Beds."
+        },
+        "slot": {
+          "name": "Alarm number",
+          "description": "The alarm to delete: 1, 2 or 3."
+        },
+        "confirmed": {
+          "name": "Confirm",
+          "description": "Confirm removal of the selected alarm from the bed."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a combined bed to change. Leave empty to use the selected device's side, or both sides."
+        }
+      }
+    },
     "superior_sleep_speech": {
       "name": "Superior Sleep: press button",
       "description": "Sends one bed control: move a motor, move to a preset, stop, turn massage or under-bed motion activation on or off, or toggle the under-bed light. Motor controls run for the duration.",

@@ -7,6 +7,7 @@ from contextlib import ExitStack
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
@@ -301,6 +302,79 @@ async def test_all_target_capabilities_checked_before_first_alarm_write(runtime)
                 "slot": 1,
                 "enabled": False,
             },
+            blocking=True,
+        )
+    assert not writes(client)
+
+
+@pytest.mark.parametrize(
+    ("slot", "delete", "query"),
+    [
+        (1, "07050000000000000100", "00c0"),
+        (2, "07060000000000000100", "00d0"),
+        (3, "07070000000000000100", "00e0"),
+    ],
+)
+async def test_delete_alarm_clears_every_field_then_queries_the_slot(runtime, slot, delete, query):
+    hass, coord, client = runtime
+    await hass.services.async_call(
+        DOMAIN,
+        "n32_motion_bed_delete_alarm",
+        {"device_id": ["bed"], "slot": slot, "confirmed": True},
+        blocking=True,
+    )
+    assert writes(client) == [bytes.fromhex(delete), bytes.fromhex(query)]
+    assert coord.controller_state[ALARM_KEYS[slot].record] is None
+
+
+@pytest.mark.parametrize(
+    ("fields", "error"),
+    [
+        ({"slot": 1}, ServiceValidationError),
+        ({"slot": 1, "confirmed": False}, ServiceValidationError),
+        ({"slot": 0, "confirmed": True}, vol.Invalid),
+        ({"slot": 4, "confirmed": True}, vol.Invalid),
+    ],
+)
+async def test_delete_alarm_needs_confirmation_and_one_of_three_slots(runtime, fields, error):
+    hass, _, client = runtime
+    with pytest.raises(error) as raised:
+        await hass.services.async_call(
+            DOMAIN, "n32_motion_bed_delete_alarm", {"device_id": ["bed"], **fields}, blocking=True
+        )
+    if error is ServiceValidationError:
+        assert raised.value.translation_key == "confirmation_required"
+    assert not writes(client)
+
+
+async def test_delete_alarm_checks_every_target_before_the_first_write(runtime):
+    hass, coordinator, client = runtime
+    other = MagicMock(spec=AdjustableBedCoordinator)
+    other.name, other.capability_controller = "Other", MagicMock()
+    with (
+        patch(
+            "custom_components.adjustable_bed.services._resolve_sided_targets",
+            return_value=([(coordinator, "both"), (other, "both")], []),
+        ),
+        pytest.raises(ServiceValidationError, match="Other does not support"),
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "n32_motion_bed_delete_alarm",
+            {"device_id": ["bed", "other"], "slot": 2, "confirmed": True},
+            blocking=True,
+        )
+    assert not writes(client)
+
+
+async def test_delete_alarm_needs_the_live_session(runtime):
+    hass, coordinator, client = runtime
+    coordinator.controller.on_disconnect()
+    with pytest.raises(ConnectionError, match="N32 BLE session"):
+        await hass.services.async_call(
+            DOMAIN,
+            "n32_motion_bed_delete_alarm",
+            {"device_id": ["bed"], "slot": 3, "confirmed": True},
             blocking=True,
         )
     assert not writes(client)
