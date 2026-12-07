@@ -2676,6 +2676,18 @@
   },
   "entity": {
     "button": {
+      "symphony_previous_track": {
+        "name": "Previous track"
+      },
+      "symphony_play_pause": {
+        "name": "Play or pause"
+      },
+      "symphony_next_track": {
+        "name": "Next track"
+      },
+      "symphony_reset_speaker": {
+        "name": "Reset speaker"
+      },
       "mlily_classic_selected_section_up": {
         "name": "Raise selected section"
       },
@@ -9592,6 +9604,12 @@
       }
     },
     "number": {
+      "symphony_speaker_volume": {
+        "name": "Speaker volume"
+      },
+      "symphony_prompt_volume": {
+        "name": "Prompt sound volume"
+      },
       "softide_335_waist_heat_duration": {
         "name": "Waist heating timer"
       },

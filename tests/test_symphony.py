@@ -149,9 +149,12 @@ def test_dispatch_buffers_only_original_twenty_byte_fe16():
 @pytest.mark.parametrize(
     "packet,expected",
     [
-        ("2a000006810b0024360000040058025902", state.Massage(True, 2, 4, 1, 2, False)),
-        ("2a000006810b0024360100040058025902", state.Massage(True, 0, 0, 1, 2, True)),
-        ("2a000006810b0000000000040058025902", state.Massage(False, 0, 0, 0, 0, False)),
+        ("2a000006810b0024360000040058025902", state.Massage(True, 2, 4, 1, 2, False, 2, 3, True)),
+        ("2a000006810b0024360100040058025902", state.Massage(True, 0, 0, 1, 2, True, 2, 3, True)),
+        ("2a000006810b0000000000040058025902", state.Massage(False, 0, 0, 0, 0, False, 0, 0, True)),
+        # Speaker volume and prompt volume are the high nibbles of bytes 7 and 8;
+        # a prompt-mute nibble other than 0 in byte 12 means unmuted.
+        ("2a000006810b00f4c60000041058025902", state.Massage(True, 2, 4, 1, 2, False, 15, 12, False)),
     ],
 )
 def test_source_sonic_massage_valid_notifications(packet, expected):
@@ -316,3 +319,51 @@ async def test_sonic_selectors_keep_the_products_own_massage_switch(product, sel
     assert [call.args[0].hex() for call in ctrl.write_command.await_args_list] == [
         "aa000002010140", "aa000002010141",
     ]
+
+
+@pytest.mark.parametrize("selector", (8, 9))
+async def test_sonic_selectors_reach_the_bed_speaker(selector):
+    ctrl = bed("0", selector)
+    sent = []
+
+    async def write(frame, *args, **kwargs):
+        sent.append(frame.hex())
+        if frame == bytes.fromhex("2a0000068100"):
+            # The bed answers the sonic query: prompt sound muted.
+            ctrl._notify(
+                ctrl._generation, ctrl._link, bytes.fromhex("2a000006810b0080600000040000000000")
+            )
+
+    ctrl.write_command = write
+    buttons = {spec.key: spec for spec in ctrl.controller_button_specs}
+    numbers = {spec.key: spec for spec in ctrl.controller_number_specs}
+    for key in ("previous_track", "play_pause", "next_track", "reset_speaker"):
+        await buttons["symphony_" + key].press_fn(ctrl)
+    assert buttons["symphony_reset_speaker"].enforce_confirmation
+    await numbers["symphony_speaker_volume"].set_fn(ctrl, 9)
+    assert ctrl._coordinator.controller_state.get(k.SPEAKER_VOLUME) == 8
+    await numbers["symphony_prompt_volume"].set_fn(ctrl, 9)
+    await numbers["symphony_prompt_volume"].set_fn(ctrl, 0)
+    # The audio tab's back, play/pause and next keys and Reset Speaker; volume then a
+    # query; prompt volume, unmuting the muted prompt as the app's step up does; 0 mutes.
+    assert sent == [
+        "aa0000060a020005",
+        "aa0000060a020007",
+        "aa0000060a020006",
+        "aa00000609020001",
+        "aa00000604020009",
+        "2a0000068100",
+        "aa0000060d020009",
+        "aa00000609020003",
+        "2a0000068100",
+        "aa0000060d020000",
+        "aa00000609020002",
+        "2a0000068100",
+    ]
+    assert ctrl._coordinator.controller_state.get(k.PROMPT_VOLUME) == 6
+
+
+def test_other_selectors_have_no_speaker():
+    ctrl = bed("0", 4)
+    assert not any("track" in spec.key for spec in ctrl.controller_button_specs)
+    assert not ctrl.controller_number_specs
