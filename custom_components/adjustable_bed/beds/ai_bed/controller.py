@@ -77,6 +77,10 @@ VOICE_VOLUME = StateKey[int | None]("ai_bed_voice_volume")
 BONE_LEFT = StateKey[bool | None]("ai_bed_bone_conduction_left")
 BONE_RIGHT = StateKey[bool | None]("ai_bed_bone_conduction_right")
 BONE_SIDES = {"left": BONE_LEFT, "right": BONE_RIGHT}
+# Bed facts that outlive a connection and its controller, so disconnect keeps them.
+MUSIC_TOTAL = StateKey[int | None]("ai_bed_music_total")
+BONE_CAPABLE = StateKey[bool | None]("ai_bed_bone_conduction_capable")
+BONE_PLUGGED = StateKey[bool | None]("ai_bed_bone_conduction_plugged")
 MUSIC_REPEATS = {"one": "music_repeat_one", "all": "music_repeat_all"}
 
 
@@ -169,6 +173,17 @@ async def set_bone_conduction(controller: BedController, on: bool, *, side: str)
     await require_controller(controller, AiBedController).set_bone_conduction(side, on)
 
 
+def bone_conduction_available(controller: BedController) -> bool:
+    # Settings hides the switches once the bed reports no speaker or no capability.
+    state = require_controller(controller, AiBedController)._coordinator.controller_state
+    return state.get(BONE_CAPABLE) is not False and state.get(BONE_PLUGGED) is not False
+
+
+def track_count(total: int | None) -> int:
+    """The music page lists 10 or 12 tracks when reported, otherwise six."""
+    return total if total in (10, 12) else 6
+
+
 async def select_massage_mode(controller: BedController, option: str) -> None:
     bed = require_controller(controller, AiBedController)
     link = bed._live()
@@ -192,8 +207,6 @@ class AiBedController(BedController):
         self._alarm_check: tuple[Link, int, AlarmRequest] | None = None
         self._active_motion: Link | None = None
         self._pump_cache: dict[str, int] = {}
-        # The bed's track count picks the app's list; it outlives the link.
-        self._music_total: int | None = None
 
     @property
     def control_characteristic_uuid(self) -> str:
@@ -348,12 +361,12 @@ class AiBedController(BedController):
                     partial(set_music, playing=False), state_key=MUSIC_AUTO_STOP,
                     assumed_state=True,
                 ))
-        # ESP32 receivers answer the bone conduction query that Settings sends.
-        if self._has_settings and esp_name(self.name):
+        if self._has_bone_conduction:
             specs.extend(
                 ControllerSwitchSpec(
                     f"ai_bed_bone_conduction_{side}", f"ai_bed_bone_conduction_{side}",
                     partial(set_bone_conduction, side=side), state_key=key,
+                    available_fn=bone_conduction_available,
                 )
                 for side, key in BONE_SIDES.items()
             )
@@ -412,8 +425,11 @@ class AiBedController(BedController):
 
     @property
     def music_track_count(self) -> int:
-        """The music screen lists 10 or 12 tracks as reported, otherwise six."""
-        return self._music_total if self._music_total in (10, 12) else 6
+        return track_count(self._music_total)
+
+    @property
+    def _music_total(self) -> int | None:
+        return self._coordinator.controller_state.get(MUSIC_TOTAL)
 
     @property
     def _m_name(self) -> bool:
@@ -428,6 +444,11 @@ class AiBedController(BedController):
         """Settings is a 305-screen tab; the shared V2 page has it for M1-M3 names."""
         page = self.profile.music_page
         return page == "305" or page == "shared_v2" and self._m_name
+
+    @property
+    def _has_bone_conduction(self) -> bool:
+        # ESP32 receivers answer the bone conduction query that Settings sends.
+        return self._has_settings and esp_name(self.name)
 
     @property
     def _has_sleep_aid(self) -> bool:
@@ -469,7 +490,7 @@ class AiBedController(BedController):
             await self._send(link, packet, self._coordinator.cancel_command)
 
     async def set_bone_conduction(self, side: str, on: bool) -> None:
-        if side not in BONE_SIDES or not self._has_settings or not esp_name(self.name):
+        if side not in BONE_SIDES or not self._has_bone_conduction:
             raise ValueError("Bone conduction is unavailable for this AI Bed route")
         link = self._live()
         cancel = self._coordinator.cancel_command
@@ -682,11 +703,14 @@ class AiBedController(BedController):
         if self.profile.music_page and self._name_309 and self._music_total is None:
             # Opening music on a 309 queries package 4, whose track count
             # picks the app's track list.
-            self._spawn(self._query_music(self._live()))
+            self._spawn(self._query(self._live(), codec.query((4,))))
+        if self._has_bone_conduction and self._coordinator.controller_state.get(BONE_PLUGGED) is False:
+            # Notice a speaker plugged in since the bed last reported none.
+            self._spawn(self._query(self._live(), codec.BONE_CONDUCTION_QUERY))
 
-    async def _query_music(self, link: Link) -> None:
+    async def _query(self, link: Link, packet: bytes) -> None:
         try:
-            await self._send(link, codec.query((4,)), reliable=True)
+            await self._send(link, packet, reliable=True)
         except BleakError, TimeoutError:
             return
 
@@ -854,9 +878,9 @@ class AiBedController(BedController):
 
     def _receive_audio(self, link: Link, data: bytes) -> None:
         if (music := codec.music_state(data)) is not None:
-            self._music_total = music.total
-            track = music.track if 1 <= music.track <= self.music_track_count else None
+            track = music.track if 1 <= music.track <= track_count(music.total) else None
             self.forward_controller_state_updates(
+                MUSIC_TOTAL(music.total),
                 MUSIC_PLAYING(music.playing),
                 MUSIC_REPEAT("one" if music.repeat_one else "all"),
                 MUSIC_TRACK(None if track is None else str(track)),
@@ -868,11 +892,13 @@ class AiBedController(BedController):
         elif (caps := codec.capability_byte(data)) is not None:
             link.caps = caps
             link.caps_reply.set()
+            self.forward_controller_state_updates(BONE_CAPABLE(bool(caps & 4)))
         elif (bone := codec.bone_conduction_state(data)) is not None:
             link.bone = bone
             link.bone_reply.set()
             plugged, left, right = bone
             self.forward_controller_state_updates(
+                BONE_PLUGGED(plugged),
                 BONE_LEFT(left == 1 if plugged else None),
                 BONE_RIGHT(right == 1 if plugged else None),
             )
@@ -1117,7 +1143,7 @@ class AiBedController(BedController):
             codec.sleep_aid(request.head, request.foot, request.duration)
             self._sleep_aid_music(request)
             return
-        if request.action == "settings_query" and self._has_v2_settings:
+        if request.action == "settings_query" and self._has_settings:
             return
         if self.profile.key != "305":
             raise ValueError("This action requires the primary AI Bed route")

@@ -16,6 +16,7 @@ from homeassistant.exceptions import ServiceValidationError
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.ai_bed import controller as bed
 from custom_components.adjustable_bed.beds.ai_bed.requests import Request
+from tests.test_ai_bed_runtime import CREATED as bed_tests_created
 from tests.test_ai_bed_runtime import clock, make, until, written  # noqa: F401
 from tests.test_mpe_v2 import live_controller, receiver
 
@@ -101,8 +102,14 @@ async def test_309_queries_its_track_list_and_reads_music_state():
     assert written(c)[-1] == "aa05630cc0"
     ctrl.on_disconnect()
     assert state[bed.MUSIC_PLAYING] is None
-    # The reported list outlives the link, so no new query is needed.
-    assert len(specs(ctrl)["ai_bed_music_track"].options) == 12
+    # The next connection builds a new controller; the reported list stays.
+    after = bed.AiBedController(c, "305", "MpeV3L-9-M1")
+    bed_tests_created.append(after)
+    await after.start_notify()
+    await after.async_after_connect(MagicMock())
+    await specs(after)["ai_bed_music_track"].select_fn(after, "12")
+    assert written(c).count("aa054104ea") == 1
+    assert written(c)[-1] == "aa05630cc0"
 
 
 async def test_settings_voice_volume_buttons_and_report():
@@ -144,6 +151,13 @@ async def test_bone_conduction_refuses_an_unplugged_speaker():
         await right
     assert written(c) == ["aa06a9ffff05"]
     assert c.controller_state[bed.BONE_RIGHT] is None
+    # Settings hides the switches until a later connection finds a speaker.
+    switch = specs(ctrl)["ai_bed_bone_conduction_right"]
+    assert switch.available_fn is not None and not switch.available_fn(ctrl)
+    await ctrl.async_after_connect(MagicMock())
+    await until(lambda: written(c).count("aa06a9ffff05") == 2)
+    notify(ctrl, "bb07a901000115")
+    assert switch.available_fn(ctrl)
 
 
 @pytest.mark.parametrize(
@@ -168,7 +182,7 @@ async def test_sleep_aid_music_needs_every_value_and_the_reported_list():
     _, ctrl = tracked("MpeV3L-9")
     with pytest.raises(ValueError, match="music_track"):
         ctrl.validate_request(Request("sleep_aid", music_stop=True, music_track=1))
-    ctrl._music_total = 10
+    ctrl._coordinator.controller_state[bed.MUSIC_TOTAL] = 10
     with pytest.raises(ValueError, match="10 tracks"):
         ctrl.validate_request(Request(
             "sleep_aid", music_stop=True, music_track=11, music_volume=0, music_minutes=1,
@@ -223,6 +237,21 @@ async def test_audio_follows_each_page_and_name_gate(bed_type, model, name, expe
     else:
         with pytest.raises(ValueError, match="Sleep Aid"):
             controller.validate_request(Request("sleep_aid"))
+
+
+async def test_mpe_settings_query_requests_what_its_settings_page_reads():
+    name = "MpeV3B-9"
+    client, _ = receiver(name=name, model="309")
+    _, controller = await live_controller(client, "309", name)
+    try:
+        await controller.start_notify()
+        request = Request("settings_query")
+        await controller.execute_request(request, await controller.prepare_request(request))
+        # A 309's Settings page queries packages 2, 4, 5 and 7.
+        client.write_gatt_char.assert_awaited_once()
+        assert client.write_gatt_char.await_args.args[1].hex() == "aa084102040507e7"
+    finally:
+        await controller.stop_keepalive()
 
 
 async def test_mpe_309_sleep_aid_and_music_reach_the_bed():

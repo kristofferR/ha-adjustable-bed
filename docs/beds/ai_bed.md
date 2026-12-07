@@ -479,14 +479,18 @@ the current track unknown until the bed reports it.
 A bone conduction switch first asks for the speaker and the capability byte on
 that connection when it has no reply yet, and waits up to 2 seconds for each.
 It refuses unless the bed reports a plugged speaker and capability bit 2, the
-same condition under which the app shows the switches.
+same condition under which the app shows the switches. Once the bed reports
+either missing, both switches become unavailable. Each connection then asks
+again whether a speaker is plugged in.
 
 ### Notifications
 
 Music replies update the music switch, track, repeat, volume and auto stop
-entities. The voice volume sensor follows `BB .. 23 02`. Bone conduction
-switches follow `BB .. A9`. Without a reply they show the last setting sent.
-Disconnecting clears them.
+entities. The voice volume sensor follows `BB .. 23 02`, which the primary
+route's connection clock setup and the `settings_query` action request. Bone
+conduction switches follow `BB .. A9`. Without a reply they show the last
+setting sent. Disconnecting clears them; the track count and whether the bed
+has a bone conduction speaker are kept.
 
 ### Services
 

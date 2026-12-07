@@ -46,7 +46,7 @@ async def handle_request(call: ServiceCall) -> None:
         if action == "privacy_pin":
             raise invalid("confirmation_required", action="change the AI Bed privacy PIN")
         if action == "sleep_aid" and all(call.data[key] == 0 for key in ("head", "foot", "duration")):
-            raise invalid("confirmation_required", action="reset AI Bed Sleep Aid settings")
+            raise invalid("confirmation_required", action="set every AI Bed Sleep Aid value to zero")
     targets = _call_targets(call)
     admissions = [_capture_command_admission(parent, side) for parent, side in targets]
     await async_import_modules(call.hass, "beds.ai_bed.controller")
