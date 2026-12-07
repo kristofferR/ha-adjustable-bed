@@ -7,11 +7,13 @@ import json
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 from zoneinfo import ZoneInfo
 
 import pytest
 
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.alarm_table import (
     AlarmTableSchedule,
     OneTimeAlarmRecord,
@@ -33,6 +35,11 @@ from custom_components.adjustable_bed.beds.serta_mp_remote import (
     pulse_angle,
 )
 from custom_components.adjustable_bed.codec import keeson as codec
+from custom_components.adjustable_bed.command_scheduler import (
+    _CURRENT_COMMAND_CONTEXT,
+    CommandContext,
+    CommandKind,
+)
 from custom_components.adjustable_bed.const import BED_TYPE_SERTA_MP_REMOTE
 from custom_components.adjustable_bed.profiles.keeson import (
     APP_LAYOUTS,
@@ -230,6 +237,179 @@ async def test_alarm_dispatch_empty_table_is_attempted_wire(app, dispatch, heade
     assert [p[2] for p in packets(coord)] == headers
     assert [x.args[0] for x in ctrl._wait.await_args_list] == waits
     assert all(p[3:15] == bytes(12) for p in packets(coord))
+
+
+def alarm(slot, enabled=True, **fields):
+    return AlarmRequest(enabled=enabled, slot=slot, reference_time=fields.pop("now", NOW), **fields)
+
+
+@pytest.mark.parametrize("app", [a for a in APPS if a != "serta_mp_remote"])
+async def test_alarm_slots_keep_three_repeating_and_three_one_time(app):
+    ctrl, coord = await ready(app)
+    assert ctrl.alarm_capability.slots == 6
+    marker = 0 if app in ("omazz_adjusto_iii", "ergomotion_app") else 128
+    wake = 16 if app == "qplus_app" else 3
+    first = bytes((6, 45, marker | 0b1011, wake))  # Monday, Wednesday and Sunday
+    second = bytes((7, 0, marker | 0b100, 0))  # Tuesday
+    lunch = bytes((2, 3, 0, 0))  # 12:03, two hours and three minutes from NOW
+
+    async def send(request):
+        coord.client.write_gatt_char.reset_mock()
+        ctrl.validate_alarm(request)
+        await ctrl.configure_alarm(request)
+        return packets(coord)
+
+    assert await send(alarm(1, hour=6, minute=45, weekdays=(0, 2, 6), massage=True)) == [
+        codec.alarm_table(3, first)
+    ]
+    assert await send(alarm(2, hour=7, weekdays=(1,))) == [codec.alarm_table(3, first + second)]
+    assert await send(alarm(5, hour=12, minute=3)) == [codec.alarm_table(2, lunch)]
+    # Turning a middle slot off rewrites only its table.
+    assert await send(alarm(2, enabled=False)) == [codec.alarm_table(3, first)]
+    # Moving a slot to the other table rewrites both.
+    assert await send(alarm(1, hour=12, minute=3)) == [
+        codec.alarm_table(3, b""), codec.alarm_table(2, lunch + lunch)
+    ]
+    coord.save_app_state.assert_called_with(ctrl)
+
+    # A rebuilt controller keeps the stored slots, and a gone-off one-time alarm drops out.
+    rebuilt, coord = await ready(app)
+    rebuilt.restore_persisted_app_state(ctrl.persisted_app_state)
+    later = NOW.replace(hour=13)
+    coord.client.write_gatt_char.reset_mock()
+    await rebuilt.configure_alarm(alarm(3, hour=6, minute=45, weekdays=(0, 2, 6), massage=True, now=later))
+    assert packets(coord) == [codec.alarm_table(3, first)]
+    assert rebuilt.persisted_app_state == {"alarms": {"3": [6, 45, [0, 2, 6], True, None]}}
+
+
+async def test_a_one_time_alarm_from_an_earlier_day_is_not_sent_again():
+    ctrl, coord = await ready()
+    await ctrl.configure_alarm(alarm(1, hour=12))
+    assert ctrl.persisted_app_state == {"alarms": {"1": [12, 0, [], False, "2026-10-27"]}}
+    coord.client.write_gatt_char.reset_mock()
+    tomorrow = NOW.replace(day=28)
+    await ctrl.configure_alarm(alarm(2, hour=11, now=tomorrow))
+    assert packets(coord) == [codec.alarm_table(2, bytes((1, 0, 0, 0)))]
+    assert set(ctrl.persisted_app_state["alarms"]) == {"2"}
+
+
+@pytest.mark.parametrize("app", [a for a in APPS if a != "serta_mp_remote"])
+async def test_alarm_slots_refuse_a_fourth_alarm_of_one_kind(app):
+    ctrl, coord = await ready(app)
+    for slot in (1, 2, 3):
+        await ctrl.configure_alarm(alarm(slot, hour=slot, weekdays=(0,)))
+    coord.client.write_gatt_char.reset_mock()
+    with pytest.raises(ValueError, match="at most 3"):
+        ctrl.validate_alarm(alarm(4, hour=4, weekdays=(1,)))
+    ctrl.validate_alarm(alarm(4, hour=12))
+    assert packets(coord) == []
+
+
+async def test_turning_off_an_unknown_slot_clears_both_tables():
+    ctrl, coord = await ready()
+    await ctrl.configure_alarm(alarm(1, enabled=False))
+    assert packets(coord) == [codec.alarm_table(3, b""), codec.alarm_table(2, b"")]
+
+
+async def test_offline_and_live_controllers_share_the_alarm_slots():
+    ctrl, coord = await ready()
+    coord.hass = SimpleNamespace(data={})
+    coord.address = "AA:BB:CC:DD:EE:FF"
+    offline = AppController(coord, app_profile("tempur_curve"))
+    live = AppController(coord, app_profile("tempur_curve"))
+    live._wait = AsyncMock(return_value=False)
+    await live.start_notify()
+    for slot in (1, 2, 3):
+        await live.configure_alarm(alarm(slot, hour=slot, weekdays=(0,)))
+    with pytest.raises(ValueError, match="at most 3"):
+        offline.validate_alarm(alarm(4, hour=4, weekdays=(0,)))
+    await live.configure_alarm(alarm(2, enabled=False))
+    offline.validate_alarm(alarm(4, hour=4, weekdays=(0,)))
+
+
+def command_context(coord):
+    return CommandContext(
+        scheduler_token=object(),
+        cancel_event=coord.cancel_command,
+        admitted_stop_epoch=0,
+        intent_id="alarm",
+        kind=CommandKind.COMMAND,
+        group_id=None,
+        resources=frozenset({"configuration"}),
+    )
+
+
+async def test_stored_slots_change_only_when_every_table_reached_the_bed():
+    ctrl, coord = await ready()
+    await ctrl.configure_alarm(alarm(2, hour=7, weekdays=(1,)))
+    stored = ctrl.persisted_app_state
+    coord.client.write_gatt_char.reset_mock()
+    token = _CURRENT_COMMAND_CONTEXT.set(command_context(coord))
+    try:
+        # STOP while waiting between the two tables: the second stays unsent.
+        ctrl._wait = AsyncMock(return_value=True)
+        await ctrl.configure_alarm(alarm(2, hour=12))
+        assert len(packets(coord)) == 1
+        assert ctrl.persisted_app_state == stored
+        # STOP before the write: nothing is sent and nothing is stored.
+        coord.cancel_command.set()
+        await ctrl.configure_alarm(alarm(1, hour=6, weekdays=(0,)))
+        assert ctrl.persisted_app_state == stored
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+
+
+async def test_slots_are_kept_when_cancelled_after_the_last_table_went_out():
+    ctrl, coord = await ready()
+    await ctrl.configure_alarm(alarm(2, hour=7, weekdays=(1,)))
+    coord.client.write_gatt_char.reset_mock()
+    token = _CURRENT_COMMAND_CONTEXT.set(command_context(coord))
+    try:
+        # An unload cancels the task in the pause after the only table write.
+        ctrl._wait = AsyncMock(side_effect=asyncio.CancelledError)
+        with pytest.raises(asyncio.CancelledError):
+            await ctrl.configure_alarm(alarm(2, hour=8, weekdays=(1,)))
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    assert len(packets(coord)) == 1
+    assert ctrl.persisted_app_state == {"alarms": {"2": [8, 0, [1], False, None]}}
+
+
+@pytest.mark.parametrize("during", ["pause", "second write"])
+async def test_slots_are_not_kept_when_cancelled_between_two_tables(during):
+    ctrl, coord = await ready()
+    await ctrl.configure_alarm(alarm(2, hour=7, weekdays=(1,)))
+    stored = ctrl.persisted_app_state
+    coord.client.write_gatt_char.reset_mock()
+    token = _CURRENT_COMMAND_CONTEXT.set(command_context(coord))
+    try:
+        # Moving the slot to the one-time table writes both; an unload cancels
+        # the task in the pause between them, or before the second frame goes out.
+        if during == "pause":
+            ctrl._wait = AsyncMock(side_effect=asyncio.CancelledError)
+        else:
+            coord.client.write_gatt_char.side_effect = [None, asyncio.CancelledError]
+        with pytest.raises(asyncio.CancelledError):
+            await ctrl.configure_alarm(alarm(2, hour=12))
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    # The second write was attempted, but raised before its frame went out.
+    assert len(packets(coord)) == (1 if during == "pause" else 2)
+    assert ctrl.persisted_app_state == stored
+
+
+@pytest.mark.parametrize("state", [
+    {"alarms": {"7": [7, 0, [], False, "2026-10-27"]}},
+    {"alarms": {"1": [7, 60, [], False, "2026-10-27"]}},
+    {"alarms": {"1": [7, 0, [0], 1, None]}},
+    {"alarms": {"1": [7, 0, [], False, None]}},
+    {"alarms": {"1": [7, 0, [0], False, "2026-10-27"]}},
+    {"alarms": {"1": [7, 0]}},
+])
+async def test_invalid_stored_alarm_slots_are_refused(state):
+    ctrl, _ = await ready()
+    with pytest.raises(ValueError):
+        ctrl.restore_persisted_app_state(state)
 
 
 @pytest.mark.parametrize(
