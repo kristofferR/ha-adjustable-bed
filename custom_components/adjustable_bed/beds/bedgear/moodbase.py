@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from ...card import CardPlacement, CardRole, CardSection
 from ...codec import motomotion as codec
@@ -57,6 +57,7 @@ SYNC_MODES = ("wireless", "wired")
 
 class MoodBaseController(BedgearController):
     profile: MoodBaseProfile
+    _vibration_state: ClassVar[StateKey[int | None]] = VIBRATION_LEVEL
 
     def __init__(self, coordinator: AdjustableBedCoordinator, *, profile: MoodBaseProfile) -> None:
         super().__init__(coordinator, name=profile.name, profile=profile)
@@ -190,7 +191,8 @@ class MoodBaseController(BedgearController):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        specs = []
+        # The music page's vibration slider is the released moodbase_vibration below.
+        specs = [s for s in self._music_number_specs if s.state_key is not VIBRATION_LEVEL]
         if self.profile.timer:
             specs.append(
                 ControllerNumberSpec(
@@ -227,8 +229,9 @@ class MoodBaseController(BedgearController):
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
         if not self.profile.sync:
-            return ()
+            return super().controller_select_specs
         return (
+            *super().controller_select_specs,
             ControllerSelectSpec(
                 "moodbase_sync_mode",
                 "moodbase_sync_mode",
@@ -323,14 +326,16 @@ class MoodBaseController(BedgearController):
                 note_frame_skipped()
 
     async def set_vibration(self, value: float) -> None:
+        if self.profile.music:
+            # On the music page, vibration belongs to the selected sound mode.
+            await self.set_music(3, value)
+            return
         if not self.profile.vibration:
             raise invalid("hhc_control_unavailable")
         if not 0 <= value <= VIBRATION_MAX:
             raise invalid("value_out_of_range", min=0, max=VIBRATION_MAX, step=1)
         link, cancel = self._current(), self._coordinator.cancel_command
-        frame = codec.short_transport(
-            codec.music_command("V", value).decode("ascii"), wrapped=self.profile.wrapped
-        )
+        frame = self._text_frame(codec.music_command("V", value).decode("ascii"))
         with self.sent_state(
             VIBRATION_LEVEL(int(value)), is_current=lambda: self._link_is_current(link)
         ):

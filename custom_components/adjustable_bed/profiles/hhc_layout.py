@@ -39,6 +39,11 @@ class HhcLetterLayout:
         return self.char(11) == "M"
 
     @property
+    def music(self) -> bool:
+        """Whether the app offers its music page; apps that have one override this."""
+        return False
+
+    @property
     def alarm(self) -> bool:
         return self.char(11) == "E"
 

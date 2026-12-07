@@ -3,6 +3,7 @@
 from custom_components.adjustable_bed.codec import motomotion as codec
 from custom_components.adjustable_bed.profiles.bedgear import BedgearProfile
 from scripts.codec_docs._common import _block, _hex, _table
+from scripts.codec_docs._hhc_music import sound_rows
 from scripts.codec_docs._vivasleep import BLOCKS as VIVASLEEP_BLOCKS
 
 GUIDE = "docs/beds/motomotion.md"
@@ -76,9 +77,20 @@ def timing() -> str:
     )
 
 
+def sound() -> str:
+    p = BedgearProfile("HHC0000015DM0X")
+    return _block(
+        _table(
+            ("Setting", "Frame"),
+            sound_rows(lambda text: codec.short_transport(text, wrapped=p.wrapped)),
+        )
+    )
+
+
 BLOCKS = [
     (GUIDE, "bedgear-layouts", profiles),
     (GUIDE, "bedgear-controls", commands),
+    (GUIDE, "bedgear-sound", sound),
     (GUIDE, "bedgear-timing", timing),
     *VIVASLEEP_BLOCKS,
 ]
@@ -136,6 +148,11 @@ def l2motion_auxiliary() -> str:
     from custom_components.adjustable_bed.beds.bedgear.music import MODES, Music
     from custom_components.adjustable_bed.profiles.l2motion import L2MotionProfile
 
+    def sound(mode: str) -> str:
+        frame = codec.short_transport(Music().aggregate(mode).decode("ascii"), wrapped=True)
+        assert frame is not None
+        return _hex(frame)
+
     p = L2MotionProfile("HHC0000015DE0X")
     return _block(
         _table(
@@ -163,10 +180,7 @@ def l2motion_auxiliary() -> str:
                         _hex(codec.decimal_fields("063000", v)) for v in ("0017", "0118", "0219")
                     ),
                 ),
-                *(
-                    (f"Initial {mode} sound, volume 11", _hex(Music().aggregate(mode)))
-                    for mode in MODES
-                ),
+                *((f"Initial {mode} sound, volume 11", sound(mode)) for mode in MODES),
             ),
         )
     )
@@ -275,6 +289,11 @@ def moodbase_auxiliary() -> str:
         ("Wired mode", _hex(codec.ascii_command(SYNC_MODE_COMMAND, 1)), "Sync settings when unbound"),
         ("Vibration", _hex(codec.music_command("V", VIBRATION_MAX)), f"Level 0–{VIBRATION_MAX}; M names add the shared envelope"),
     ))
+    music = MoodBaseProfile("HHC0000015DM0X")
+    rows.extend(
+        (setting, frame, "Music page, M names")
+        for setting, frame in sound_rows(lambda text: codec.short_transport(text, wrapped=music.wrapped))
+    )
     return _block(_table(("Behavior", "Value or example bytes", "Notes"), rows))
 
 

@@ -3,6 +3,7 @@
 from custom_components.adjustable_bed.codec import motomotion as codec
 from custom_components.adjustable_bed.profiles import vivasleep as app
 from scripts.codec_docs._common import _block, _hex, _table
+from scripts.codec_docs._hhc_music import sound_rows
 
 GUIDE = "docs/beds/motomotion.md"
 
@@ -164,6 +165,10 @@ def settings() -> str:
                 "Send confirmed action with confirmed: true, one receiver",
             ),
         )
+    )
+    music = app.VivaSleepProfile("HHC0000015DM0X")
+    rows.extend(
+        (setting, frame, "Music page, M names") for setting, frame in sound_rows(music.writer_bytes)
     )
     return _block(_table(("Setting", "Example bytes", "Range / admission"), rows))
 

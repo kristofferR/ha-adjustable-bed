@@ -98,6 +98,11 @@ class BedgearProfile:
         return self.char(11) == "M"
 
     @property
+    def music(self) -> bool:
+        """The app's music page (sound mixer and modes) follows name[11] = M."""
+        return self.wrapped
+
+    @property
     def timer(self) -> bool:
         return self.char(10) != "B"
 

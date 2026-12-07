@@ -1,9 +1,14 @@
-"""Mutable, session-local accessory intent for Leon's L2Motion."""
+"""Mutable, session-local sound mixer intent for the family's music page.
+
+L2 Motion, Bedgear, VivaSleep and MoodBase ship the same page: four 0-22
+sliders and four sound modes. Frames are unwrapped here; the controller applies
+its writer.
+"""
 
 from dataclasses import dataclass, field
 from math import isfinite
 
-from ...codec.motomotion import music_command, short_transport
+from ...codec.motomotion import music_command
 from ...controller_state import StateKey
 
 VOLUME = StateKey[int | None]("l2motion_volume")
@@ -13,6 +18,7 @@ VIBRATION = StateKey[int | None]("l2motion_vibration")
 MODE = StateKey[str | None]("l2motion_sound_mode")
 MODES = ("custom", "vocal", "cinema", "entertainment")
 CHANNELS = (VOLUME, TREBLE, BASS, VIBRATION)
+CHANNEL_NAMES = ("volume", "treble", "bass", "vibration")
 
 
 @dataclass
@@ -36,15 +42,13 @@ class Music:
         return music_command("MTBV"[index], value)
 
     def aggregate(self, mode: str) -> bytes:
+        """Current volume and the mode's current treble, bass and vibration, as one write."""
         if mode not in MODES:
             raise ValueError("Choose an available sound mode")
-        frame = b"".join(
+        return b"".join(
             music_command(k, v)
             for k, v in zip("MTBV", (self.volume, *self.maps[mode]), strict=True)
         )
-        result = short_transport(frame.decode("ascii"), wrapped=True)
-        assert result is not None
-        return result
 
     def commit_scalar(self, index: int, value: float) -> None:
         if index == 0:
