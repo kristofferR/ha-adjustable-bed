@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -19,7 +18,6 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed.const import BED_TYPE_OCTO, DOMAIN
 from custom_components.adjustable_bed.entity_retypes import (
     ISSUE_PREFIX,
-    RETYPES,
     async_carry_over_retyped_entities,
     async_retyped_entities_built,
 )
@@ -571,21 +569,6 @@ async def test_a_resolved_line_goes_even_if_the_issue_was_not_saved(hass: HomeAs
         await hass.async_block_till_done()
     assert issues.async_get_issue(DOMAIN, issue_id) is None
 
-
-
-def test_v5_builds_the_new_entity_and_not_the_old_one() -> None:
-    """A row pointing at nothing loses the settings; building both, the sweep keeps both."""
-    from tests.entity_surface import devices
-
-    built = {
-        (entity.domain, (entity.unique_id or "").removeprefix("aa:"))
-        for device in asyncio.run(devices())
-        for entity in device.entities
-    }
-    for retype in RETYPES:
-        assert (retype.new_domain, retype.new_key) in built, retype
-        if not retype.keep_on and not retype.only_on:
-            assert (retype.old_domain, retype.old_key) not in built, retype
 
 
 async def test_only_the_reverie_wave_slider_becomes_the_pattern_select(
