@@ -201,6 +201,43 @@ async def test_release_and_hold_widgets_send_their_operands(instant, layout):
         assert ctrl._selection.hold is (hold if has_press_mode else None)
 
 
+@pytest.mark.parametrize(
+    ("layout", "operands"),
+    [
+        ("FGRM", {
+            "Previous music track": "d2",
+            "Next music track": "d3",
+            "Music volume up": "d4",
+            "Music volume down": "d5",
+            "Music play/pause": "d7",
+            "Bluetooth music on/off": "d8",
+            "Music lock": "d9",
+        }),
+        ("F4RM", {"Previous music track": "d2", "Music volume down": "d5"}),
+        ("G7RM", {"Bluetooth music on/off": "d8"}),
+    ],
+)
+async def test_music_keys_drive_the_bases_speaker(instant, layout, operands):
+    ctrl, coord = controller(layout)
+    specs = {spec.name: spec for spec in ctrl.controller_button_specs}
+    for name, operand in operands.items():
+        coord.client.write_gatt_char.reset_mock()
+        await specs[name].press_fn(ctrl)
+        assert packets(coord) == [codec.command(int(operand, 16)).hex(), "6e01006edd"]
+
+
+@pytest.mark.parametrize(("layout", "node"), [("FGRM", 1), ("FMRM", 2), ("FNRM", 5)])
+async def test_music_lock_tap_and_its_long_press_lock_stay_separate(instant, layout, node):
+    ctrl, coord = controller(layout)
+    specs = {spec.key: spec for spec in ctrl.controller_button_specs}
+    tap, lock = specs[f"richmat_classic_{node}"], specs[f"richmat_classic_{node}_long"]
+    # The released long-press key keeps its identity but is named for what it sends.
+    assert (tap.name, lock.name) == ("Music lock", "Lock")
+    await lock.press_fn(ctrl)
+    assert packets(coord)[0] == codec.command(0x84).hex()
+    assert not any(packet[6:8] == "d9" for packet in packets(coord))
+
+
 async def test_direct_settings_on_raw_link_and_exact_slider(instant):
     ctrl, coord = controller("D9RM", "RAW")
     ctrl._receive.light_capable = ctrl._receive.aroma_capable = True

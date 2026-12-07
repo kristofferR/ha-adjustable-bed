@@ -1,14 +1,11 @@
 """SleepFunction's shipped layout and direct-utility tables."""
 
-from custom_components.adjustable_bed.beds.richmat.labels import resource_label
+from custom_components.adjustable_bed.beds.richmat.labels import remote_music_name, resource_label
 from custom_components.adjustable_bed.beds.richmat_classic import protocol as frames
 from custom_components.adjustable_bed.beds.richmat_classic.caller import Selection, selected_operand
 from custom_components.adjustable_bed.beds.richmat_classic.profiles import load_catalog
 from custom_components.adjustable_bed.beds.richmat_classic.sleepfunction_settings import Settings
-from custom_components.adjustable_bed.profiles.sleepfunction import (
-    EXCLUDED_LAYOUTS,
-    EXCLUDED_MEDIA_RESOURCES,
-)
+from custom_components.adjustable_bed.profiles.sleepfunction import EXCLUDED_LAYOUTS
 from scripts.codec_docs._common import _block, _hex, _table
 
 
@@ -28,21 +25,11 @@ def render() -> str:
                 continue
             if not c.short and not c.short_old and not c.long:
                 continue
-            short_excluded = c.resource_keys.get("press_short") in EXCLUDED_MEDIA_RESOURCES
-            long_excluded = c.resource_keys.get("press_long") in EXCLUDED_MEDIA_RESOURCES
-            if short_excluded and (long_excluded or c.status != 3 or not c.long):
-                continue
             key = (
-                resource_label(
-                    c.resource_keys.get("press_long", c.label)
-                    .removeprefix("@string/")
-                    .replace("_", " ")
-                )
-                if short_excluded
-                else resource_label(c.label),
-                c.short or "none" if not short_excluded else "none",
-                c.short_old or "none" if not short_excluded else "none",
-                c.long if c.status == 3 and c.long and not long_excluded else "none",
+                remote_music_name(c.short) or resource_label(c.label),
+                c.short or "none",
+                c.short_old or "none",
+                c.long if c.status == 3 and c.long else "none",
             )
             groups.setdefault(key, set()).add(layout)
     arrows = []

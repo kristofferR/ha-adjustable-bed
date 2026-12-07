@@ -16430,6 +16430,12 @@ their own mode or side. Scoped movement actions keep their full names in
 Utility, and scoped memory actions are separate presets with confirmed saves.
 Raw Nordic writes ignore the mode, as in the app.
 
+Remotes with music keys (CWRM, F4RM, FGRM, FMRM, FNRM and G7RM) drive the
+speaker built into the base: volume, play or pause, previous and next track,
+its Bluetooth input, music lock and CWRM's volume, switch and off keys. They
+are utility buttons, disabled by default. F4RM's volume-up key sends nothing in
+the app, so it has no button.
+
 RGB lighting and its 0–300 second timeout appear after a valid LED reply.
 The **Massage timer** select offers the slider's four stops on D1RM and D9RM (off, 10, 20 and 30 minutes: the same three commands the popup shows as 10, 20 and 30 minutes, although the slider's own stop labels read 0, 2H, 3H and 5H; the real duration is not verified on a bed),
 and 10, 20 or 30 minutes on layouts with the timer popup, which has no
@@ -16440,8 +16446,10 @@ idempotent off. There is no measured bed position feedback.
 
 | Control | Framed operand | Raw override | Long operand | Layouts |
 |---|---|---|---|---|
+| Adjust volume | B7 | none | none | CWRM |
 | Anti-snore | 46 | none | 69 | 6DRM, 6ERM, A0RM, A9RM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AURM, AWRM, AXRM, AYRM, B4RM, BDRM, BFRM, BGRM, BHRM, BIRM, BNRM, BORM, BRRM, BVRM, C3RM, C4RM, C5RM, CBRM, CERM, CGRM, CIRM, CJRM, CLRM, CORM, CSRM, CTRM, CURM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D3RM, D4RM, D7RM, D9RM, DARM, DBRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DTRM, DURM, DVRM, DWRM, DZRM, E1RM, E5RM, E6RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EMRM, ENRM, EORM, EPRM, EQRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, F0RM, F1RM, F3RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FHRM, FKRM, FMRM, FNRM, FPRM, FQRM, FSRM, FTRM, FURM, FXRM, FYRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IBRM, ICRM, IERM, IFRM, IGRM, IHRM, IRRM, M6RM, MLRM, O0RM, O1RM, O4RM, O7RM, O8RM, OARM, OPRM, OQRM, OTRM, OYRM, OZRM, P2RM, P3RM, P4RM, P5RM, P6RM, S9RM, SARM, T3RM, T5RM, T7RM, T9RM, TBRM, TCRM, TDRM, TERM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, UARM, UBRM, UCRM, UDRM, UGRM, UIRM, UJRM, ULRM, UNRM, UORM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, V1RM, V4RM, V6RM, V7RM, V9RM, VARM, VBRM, VERM, VGRM, VHRM, VIRM, VKRM, VLRM, VMRM, VNRM, VORM, VSRM, VVRM, VWRM, WDRM, WERM, WIRM, WJRM, WKRM, WLRM, WNRM, WURM, WVRM, WWRM, WXRM, WYRM, X1RM, X4RM, X5RM, X7RM, X9RM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XLRM, XMRM, XPRM, XSRM, XTRM, XURM, XVRM, XYRM, Y1RM, Y4RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YDRM, YERM, YGRM, YHRM, YIRM, YJRM, YORM, YPRM, YQRM, YYRM, YZRM, Z2RM, Z3RM, Z4RM, Z6RM, Z8RM, Z9RM, ZARM, ZDRM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZMRM, ZORM, ZR40, ZR50, ZR51, ZRA0, ZRA2, ZRI0, ZSRM, ZTRM, ZURM, ZWRM, ZYRM |
 | Anti-snore | 46 | none | none | APRM, C2RM, C9RM, P1RM, UKRM |
+| Bluetooth music on/off | D8 | none | none | F4RM, FGRM, FMRM, FNRM, G7RM |
 | Flat | 31 | 32 | none | TWRM, TZRM |
 | Flat | 31 | 38 | none | A6RM, ONRM |
 | Flat | 31 | none | none | 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A3RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ATRM, AURM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B7RM, B8RM, B8TT, B9RM, B9TT, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BORM, BPRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IKRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M6RM, M7RM, M9RM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O7RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OWRM, OXRM, OYRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T2RM, T3RM, T5RM, T6RM, T7RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UGRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, WZRM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XNRM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YTRM, YURM, YVRM, YXRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z7RM, Z8RM, Z9RM, ZARM, ZCRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZR10, ZR11, ZR12, ZR21, ZR40, ZR50, ZR51, ZR60, ZRA2, ZRI0, ZRRM, ZSRM, ZTRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM |
@@ -16449,7 +16457,7 @@ idempotent off. There is no measured bed position feedback.
 | Flat 2 | 6C | none | none | C6RM, C7RM, VRRM, ZNRM, ZRRM |
 | Flat sleep | F6 | none | F7 | FERM, FFRM |
 | Lock | 84 | none | none | DSRM, DTRM, F6RM |
-| Lock | none | none | 84 | AORM, E9RM, FGRM, FMRM, FNRM |
+| Lock | none | none | 84 | AORM, E9RM |
 | Lounge | 59 | 32 | none | A3RM, BERM, MMRM, ONRM, R2RM, THRM |
 | Lounge | 59 | none | 65 | ACRM, ADRM, AORM, ATRM, B4RM, BDRM, BFRM, BGRM, BHRM, BIRM, BKRM, BLRM, BURM, BZRM, CDRM, CIRM, CKRM, CQRM, DCRM, DDRM, DERM, DLRM, DVRM, DWRM, DZRM, ECRM, EGRM, EMRM, ENRM, ESRM, ETRM, EWRM, F3RM, F8RM, F9RM, FDRM, FFRM, FHRM, FZRM, G5RM, G6RM, G8RM, G9RM, I3RM, IGRM, IQRM, IRRM, M3RM, M5RM, MRRM, O3RM, O6RM, O9RM, OMRM, OSRM, OXRM, OZRM, P1RM, R5RM, T7RM, TARM, TBRM, TCRM, TDRM, U0RM, U1RM, U2RM, U3RM, U4RM, UCRM, UERM, UFRM, UIRM, UMRM, UPRM, UQRM, UXRM, V0RM, V2RM, V8RM, VBRM, VCRM, VVRM, VWRM, VYRM, W0RM, W2RM, W3RM, W6RM, WARM, WBRM, WCRM, WDRM, WERM, WLRM, WQRM, WSRM, WTRM, X0RM, X5RM, X7RM, X9RM, XERM, XHRM, XIRM, XJRM, XKRM, XSRM, XURM, XVRM, XZRM, Y4RM, Y8RM, YERM, YIRM, YMRM, YPRM, YWRM, YXRM, YZRM, Z2RM, Z5RM, Z8RM, ZARM, ZERM, ZR11, ZR12, ZR50, ZR51, ZRA0, ZSRM, ZURM |
 | Lounge | 59 | none | none | BJRM, O2RM, O5RM, UZRM, YORM, YRRM |
@@ -16577,6 +16585,12 @@ idempotent off. There is no measured bed position feedback.
 | Motor 7 up | D0 | none | none | EURM |
 | Motor keep 15 | 76 | none | none | AURM, E5RM |
 | Motor keep 30 | 90 | none | none | AURM, ILRM |
+| Music lock | D9 | none | 84 | FGRM, FMRM, FNRM |
+| Music play/pause | D7 | none | none | F4RM, FGRM, FMRM, FNRM |
+| Music volume down | D5 | none | none | F4RM, FGRM, FMRM, FNRM |
+| Music volume up | D4 | none | none | FGRM, FMRM, FNRM |
+| Next music track | D3 | none | none | F4RM, FGRM, FMRM, FNRM |
+| Previous music track | D2 | none | none | F4RM, FGRM, FMRM, FNRM |
 | Read | F2 | none | F3 | EZRM, Y4RM |
 | Relax | 70 | none | 95 | ZHRM, ZIRM |
 | Relax | 70 | none | none | BZRM |
@@ -16596,6 +16610,7 @@ idempotent off. There is no measured bed position feedback.
 | Save read | F3 | none | F2 | FIRM, FRRM |
 | Side sleeper | BA | none | BB | DMRM, DPRM |
 | Sleep | 8E | none | 8F | ZHRM, ZIRM |
+| Switch music | B8 | none | none | CWRM |
 | Sync off | BD | none | none | E3RM |
 | Sync off | none | none | BD | DXRM |
 | Sync on | BC | none | none | E3RM |
@@ -16603,6 +16618,7 @@ idempotent off. There is no measured bed position feedback.
 | TV | 58 | 33 | none | A3RM, BERM, MMRM, ONRM, R2RM, THRM |
 | TV | 58 | none | 64 | A0RM, A9RM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, ALRM, AMRM, ANRM, ATRM, AURM, AWRM, AXRM, AYRM, B4RM, B5RM, BDRM, BFRM, BGRM, BHRM, BIRM, BKRM, BLRM, BNRM, BRRM, BURM, BVRM, BZRM, C5RM, CBRM, CCRM, CDRM, CERM, CIRM, CKRM, CMRM, CORM, CQRM, CSRM, CTRM, CURM, CXRM, CYRM, CZRM, D4RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DHRM, DIRM, DLRM, DNRM, DQRM, DURM, DVRM, DWRM, DZRM, E1RM, E5RM, E9RM, EDRM, EFRM, EIRM, EMRM, ENRM, ESRM, ETRM, EWRM, F0RM, F3RM, F8RM, F9RM, FCRM, FDRM, FFRM, FHRM, FSRM, FXRM, FYRM, FZRM, G3RM, G5RM, G6RM, G8RM, G9RM, I1RM, I2RM, I3RM, IARM, IBRM, IDRM, IGRM, IORM, IRRM, M3RM, M5RM, MRRM, O1RM, O3RM, O4RM, O6RM, O7RM, O9RM, OARM, OMRM, OPRM, OQRM, ORRM, OSRM, OXRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, R5RM, T3RM, T5RM, T7RM, TARM, TBRM, TCRM, TERM, U1RM, U2RM, U3RM, U4RM, U5RM, UCRM, UERM, UFRM, UGRM, UIRM, UMRM, UNRM, UORM, UPRM, UQRM, UVRM, UWRM, V0RM, V2RM, V4RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VHRM, VKRM, VMRM, VORM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W2RM, W3RM, W6RM, WARM, WBRM, WCRM, WIRM, WJRM, WLRM, WNRM, WPRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, X0RM, X5RM, X6RM, X7RM, X9RM, XERM, XFRM, XHRM, XIRM, XJRM, XKRM, XMRM, XSRM, XURM, XVRM, XYRM, XZRM, Y3RM, Y4RM, Y8RM, YERM, YGRM, YHRM, YIRM, YJRM, YMRM, YORM, YPRM, YWRM, YYRM, Z2RM, Z4RM, Z5RM, Z6RM, Z8RM, Z9RM, ZARM, ZBRM, ZDRM, ZERM, ZFRM, ZGRM, ZMRM, ZR10, ZR11, ZR12, ZR50, ZR51, ZRA0, ZSRM, ZTRM, ZURM, ZWRM |
 | TV | 58 | none | none | APRM, BJRM, C2RM, C9RM, D2RM, O2RM, O5RM, UZRM, YRRM |
+| Turn off music | B9 | none | none | CWRM |
 | Underbed light off | 75 | none | none | P2RM, ZRA0 |
 | Underbed light on/off | 3C | 36 | none | BERM, MMRM |
 | Underbed light on/off | 3C | 43 | none | ONRM, THRM |
@@ -21982,6 +21998,12 @@ aroma settings and alarms become available after the current connection reports
 the corresponding capability. There is no bed position feedback. Extra motor
 numbers retain their app names; their physical geometry is unverified.
 
+Remotes with music keys (CWRM, F4RM, FGRM, FMRM, FNRM and G7RM) drive the
+speaker built into the base: volume, play or pause, previous and next track,
+its Bluetooth input and the music lock. They are utility buttons, disabled by
+default. The music-lock key's five-second press is a separate **Lock** button
+(`84`). F4RM's volume-up key sends nothing in the app.
+
 #### Detection / Setup
 
 Search for **Innova Control app** in setup, then choose the remote code used in
@@ -22185,7 +22207,10 @@ bed routing with each side's own layout and settings.
 | D7RM:18, EURM:18, I0RM:18, I4RM:18, I5RM:21, MLRM:18, O0RM:18, OTRM:18, OYRM:18, U9RM:18, UARM:20, UBRM:20, UJRM:20, V7RM:21, ZHRM:18, ZIRM:23, ZKRM:18, ZLRM:18, ZRI0:18 | k msg wave | 39 | none | 47 | 3 | 3000 | none |
 | A2RM:18, O6RM:20, OMRM:20, OORM:20, R6RM:21 | k msg wave | 39 | none | none | 2 | 3000 | none |
 | OURM:3, OWRM:7 | k msg1 off old2 | 47 | none | none | 2 | 3000 | none |
-| FGRM:1, FMRM:2, FNRM:5 | k music lock | none | none | 84 | 3 | 5000 | none |
+| FGRM:1, FMRM:2, FNRM:5 | k music lock | D9 | none | 84 | 3 | 5000 | none |
+| F4RM:3, FGRM:9, FMRM:10, FNRM:13 | k next | D3 | none | none | 2 | 3000 | none |
+| F4RM:8, FGRM:3, FMRM:4, FNRM:7, G7RM:6 | k on off | D8 | none | none | 2 | 3000 | none |
+| F4RM:1, FGRM:8, FMRM:9, FNRM:12 | k previous | D2 | none | none | 2 | 3000 | none |
 | EZRM:6, Y4RM:11 | k read back | F2 | none | F3 | 3 | 3000 | none |
 | FIRM:1, FRRM:1 | k read set | F3 | none | F2 | 3 | 3000 | none |
 | ZHRM:12, ZIRM:17 | k relax back | 70 | none | 95 | 3 | 3000 | none |
@@ -22197,6 +22222,7 @@ bed routing with each side's own layout and settings.
 | APRM:12, C2RM:20, C9RM:12 | k snore return | 46 | none | none | 1 | 3000 | none |
 | P1RM:8, UKRM:2 | k snore return | 46 | none | none | 2 | 3000 | none |
 | APRM:13, BRRM:13, C2RM:25, C9RM:13, YGRM:13 | k snore set | 69 | none | none | 2 | 3000 | none |
+| F4RM:9, FGRM:7, FMRM:8, FNRM:11 | k start pause | D7 | none | none | 2 | 3000 | none |
 | E3RM:20 | k sync off | BD | none | none | 2 | 3000 | none |
 | DXRM:9 | k sync off | none | none | BD | 3 | 3000 | none |
 | E3RM:18 | k sync on | BC | none | none | 2 | 3000 | none |
@@ -22219,6 +22245,8 @@ bed routing with each side's own layout and settings.
 | FMRM:3, FNRM:6 | k ubl on off | 3C | none | 75 | 3 | 5000 | none |
 | 6ERM:5, 6FRM:5, A1RM:17, A8RM:5, A9RM:17, AARM:15, ABRM:10, ACRM:17, ADRM:18, AERM:18, AFRM:18, AHRM:17, AIRM:10, ALRM:18, AMRM:18, APRM:4, AQRM:14, ARRM:3, AWRM:5, AXRM:5, AYRM:15, B1RM:11, B4RM:15, BDRM:15, BHRM:20, BIRM:21, BJRM:5, BLRM:15, BMRM:12, BNRM:15, BORM:15, BRRM:4, BURM:20, BXRM:7, BZRM:15, C0RM:9, C2RM:1, C3RM:9, C4RM:16, C5RM:16, C7RM:16, C9RM:4, CBRM:15, CCRM:13, CGRM:16, CIRM:14, CJRM:14, CKRM:13, CLRM:14, CMRM:15, CPRM:17, CQRM:17, CSRM:1, CTRM:1, CURM:1, CVRM:1, CWRM:14, CXRM:9, CYRM:15, D0RM:15, D1RM:15, D2RM:15, D3RM:9, D4RM:18, D7RM:1, D8RM:5, D9RM:15, DARM:17, DBRM:1, DCRM:15, DFRM:15, DHRM:21, DIRM:21, DJRM:14, DPRM:15, DQRM:13, DSRM:1, DWRM:19, DZRM:16, E1RM:21, E3RM:16, E5RM:1, E7RM:11, E9RM:16, EDRM:21, EFRM:19, EMRM:17, EORM:16, ESRM:15, EURM:1, EVRM:14, EWRM:17, EXRM:16, F0RM:18, F1RM:16, F5RM:19, F7RM:16, F9RM:1, FARM:16, FCRM:8, FHRM:17, FIRM:15, FJRM:6, FKRM:16, FPRM:13, FQRM:16, FRRM:15, FSRM:11, FTRM:17, FZRM:1, G2RM:11, G3RM:1, G7RM:14, G9RM:17, I0RM:1, I1RM:21, I2RM:9, I4RM:1, I5RM:1, I7RM:18, I8RM:17, IARM:17, IBRM:18, ICRM:17, IDRM:2, IERM:17, IGRM:16, IHRM:17, IMRM:3, M3RM:15, M5RM:15, M6RM:17, M7RM:7, MARM:7, MLRM:12, MRRM:15, O0RM:1, O1RM:15, O2RM:15, O4RM:5, O5RM:15, O7RM:15, O8RM:14, O9RM:15, OARM:15, OMRM:24, OORM:24, OPRM:15, ORRM:15, OSRM:15, OTRM:1, OYRM:1, OZRM:15, P0RM:15, P1RM:3, P2RM:16, R5RM:15, T1RM:18, T5RM:12, T7RM:16, T9RM:15, TARM:15, TBRM:12, TCRM:17, TDRM:16, TLRM:8, U1RM:15, U2RM:15, U3RM:13, U4RM:20, U5RM:23, U7RM:1, U8RM:1, U9RM:15, UARM:1, UBRM:1, UFRM:15, UGRM:15, UHRM:15, UJRM:1, UKRM:15, ULRM:15, UMRM:12, UNRM:11, UORM:12, UPRM:12, UQRM:12, URRM:16, UTRM:16, UVRM:15, UWRM:12, UYRM:16, V0RM:17, V2RM:15, V3RM:8, V4RM:15, V5RM:1, V6RM:1, V7RM:1, V8RM:15, V9RM:9, VARM:1, VBRM:14, VCRM:15, VDRM:17, VERM:19, VFRM:15, VIRM:9, VKRM:14, VLRM:14, VMRM:9, VNRM:12, VORM:19, VPRM:14, VRRM:20, VSRM:16, VTRM:3, VURM:3, VVRM:17, VWRM:17, VXRM:12, VYRM:15, VZRM:17, W0RM:15, W2RM:15, W5RM:9, W6RM:17, W7RM:17, WBRM:15, WCRM:15, WHRM:17, WIRM:9, WJRM:16, WKRM:16, WNRM:21, WORM:3, WSRM:15, WURM:17, WVRM:13, WXRM:21, WYRM:12, X0RM:15, X8RM:13, X9RM:17, XCRM:18, XERM:17, XFRM:18, XIRM:20, XJRM:15, XKRM:15, XLRM:18, XMRM:23, XPRM:14, XSRM:14, XTRM:14, XYRM:15, XZRM:15, Y2RM:6, Y3RM:18, Y6RM:21, Y8RM:18, YARM:14, YERM:16, YFRM:14, YGRM:4, YHRM:11, YIRM:17, YJRM:15, YORM:17, YPRM:18, YWRM:15, YZRM:16, Z3RM:14, Z4RM:15, Z5RM:15, Z6RM:17, ZARM:17, ZBRM:2, ZERM:15, ZFRM:15, ZGRM:21, ZHRM:1, ZIRM:1, ZJRM:1, ZKRM:1, ZLRM:15, ZMRM:18, ZORM:18, ZR10:2, ZR11:11, ZR12:12, ZR50:11, ZR51:11, ZR60:9, ZRA0:16, ZRI0:1, ZSRM:17, ZTRM:17, ZURM:17, ZWRM:18, ZXRM:3, ZYRM:8 | k ubl on off | 3C | none | none | 2 | 3000 | none |
 | F4RM:7, FGRM:6, FMRM:7, FNRM:10 | k vibration | D6 | none | none | 2 | 3000 | none |
+| F4RM:6, FGRM:5, FMRM:6, FNRM:9 | k volume down | D5 | none | none | 2 | 3000 | none |
+| FGRM:4, FMRM:5, FNRM:8 | k volume up | D4 | none | none | 2 | 3000 | none |
 | DNRM:7, G5RM:12, G6RM:12, Y4RM:9 | k yoga back | F0 | none | F1 | 3 | 3000 | none |
 | A6RM:6 | k zg return | 45 | 34 | 66 | 3 | 3000 | none |
 | A3RM:3, BERM:11, MMRM:4, R2RM:4 | k zg return | 45 | 34 | none | 2 | 3000 | none |
