@@ -315,6 +315,7 @@ async def test_usb_music_switch_turns_bluetooth_music_on_first():
     switch = next(s for s in controller.controller_switch_specs if s.key == "motionflex_music_usb")
     assert switch.available_fn is not None and switch.available_fn(controller)
     assert not switch.cancel_running  # A source change leaves a running movement alone.
+    assert not switch.entity_registry_enabled_default
     start = asyncio.get_running_loop().time()
     await switch.set_fn(controller, True)
     assert frames(c) == ["6e0100d847", "6e0100c433"]

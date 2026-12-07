@@ -711,6 +711,8 @@ class MotionFlexController(RichmatProfileController):
                     and c._music_usb is not None
                 ),
                 cancel_running=False,
+                # Off by default, like the page's other music controls.
+                entity_registry_enabled_default=False,
             ),
         )
 
