@@ -498,6 +498,8 @@ the name against its own rules before any name changes:
 | [DEWERT smart remote](beds/okin-nframe.md#dewert-smart-remote) and [Hästens remote](beds/okin-nframe.md#hästens-remote) | One receiver at a time; 1 to 18 UTF-8 bytes on receivers with the CSS settings service, otherwise 1 to 20 |
 | [HILDING ANDERS](beds/okin-nframe.md#hilding-anders) | One receiver at a time; 1 to 30 UTF-16 code units after leading and trailing spaces are removed. Most characters use one unit and some emoji, such as 😀, use two |
 | [V-MAT Basic](beds/vibradorm.md#v-mat-basic) | One receiver at a time; at most 10 characters after leading and trailing spaces are removed (empty allowed), and fewer for some special characters |
+| [swissflex](beds/okin-nframe.md#swissflex) and [rummel remote](beds/okin-nframe.md#rummel-remote) | 1 to 30 UTF-16 code units after leading and trailing spaces are removed. Most characters use one unit and supplementary characters such as emoji use two. The receiver needs a writable name characteristic |
+| [BicoFlex](beds/okin-nframe.md#bicoflex) | 1 to 18 UTF-8 bytes on receivers with the settings service, otherwise 1 to 20 on the name characteristic |
 
 ```yaml
 action: adjustable_bed.rename
