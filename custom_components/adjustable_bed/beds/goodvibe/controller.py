@@ -194,6 +194,11 @@ def label(action: Action) -> str:
     return function_label(action.label) + suffix
 
 
+def _is_flat(action: Action) -> bool:
+    """MLILY Control's MotorReset button shows its flat icon and sends the Flat command."""
+    return action.label == "deviceFunctionItemMotorReset" and not action.force_long
+
+
 def select_link(
     client: BleakClient, kind: int, profile: RichmatProfile = GOODVIBE, *,
     strict_sleep: bool = False, bind_framing: bool = False, coherent_service: bool = False,
@@ -1062,6 +1067,21 @@ class GoodVibeController(BedController):
         return tuple(unique.values())
 
     @property
+    def _mlily(self) -> bool:
+        return self.catalog.key == "mlily"
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # The Motor reset button was a disabled extra before it became Flat.
+        if not self._mlily:
+            return frozenset()
+        return frozenset(
+            ("button", "goodvibe_" + detail)
+            for detail in self.control_actions
+            if _is_flat(self.actions[detail])
+        )
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         if self.product is None:
 
@@ -1127,7 +1147,9 @@ class GoodVibeController(BedController):
                         key,
                         "Save " + function_label(action.label)
                         if action.force_long and saves and not power_bob
-                        else labels.get(detail, label(action)),
+                        else labels.get(
+                            detail, "Flat" if self._mlily and _is_flat(action) else label(action)
+                        ),
                         partial(_press, detail=detail),
                         kind=Kind.SAVE if action.force_long and saves and not power_bob else None,
                         enabled=power_bob or not action.force_long or saves,

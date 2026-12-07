@@ -2783,6 +2783,11 @@ timer off. All eight independent
 MusicPage actions are available, including next/previous, even when the
 profile has no music tab. Music packets always use left 0, as configured.
 
+The app's **Motor reset** button shows its flat icon and sends the Flat command
+(`0x31`), so it is the **Flat** preset, enabled in the card's presets. An earlier
+release created it as a disabled "Motor reset" button; startup enables that row
+unless you disabled it yourself.
+
 The pulse count bounds a normal HA action. The card uses a bounded held action;
 its release button cancels refresh and runs that action's own cleanup. Motors,
 normal reset, bed light and massage send their configured STOP where applicable.
@@ -2910,8 +2915,8 @@ in single-code mode they send `00` and `01`.
 | Command (detail) | Single code | Framed left | Framed right | Gesture / release |
 |---|---|---|---|---|
 | Exit limit (`973761`) | `00` | `6E 02 01 00 71` | `6E 02 01 00 71` | Once; no extra STOP |
-| Motor reset (`973e61`) | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Once; STOP; Motion once |
-| Motor reset (`974f61`) | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Refresh 100 ms; STOP; Motion once |
+| Flat (`973e61`) | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Once; STOP; Motion once |
+| Flat (`974f61`) | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Refresh 100 ms; STOP; Motion once |
 | Stop (`975a61`) | `6E` | `6E 01 00 6E DD` | `6E 01 01 6E DE` | Once; no extra STOP |
 | Sync off (`9752e1`) | `BD` | `6E 01 00 BD 2C` | `6E 01 01 BD 2D` | Once; no extra STOP |
 | Sync on (`974b61`) | `BC` | `6E 01 00 BC 2B` | `6E 01 01 BC 2C` | Once; no extra STOP |
@@ -5983,6 +5988,11 @@ for scheduling. The MLILY menu expands to its four directional controls and rese
 A normal None, title or logo descriptor can send zero and is not assumed to be a
 hardware no-op. Labels identify the app's controls without guessing
 physical axes to motor numbers.
+
+MLILY Control's **Motor reset** button shows its flat icon and sends the Flat command
+(`0x31`), so it is the **Flat** preset, enabled in the card's presets. An earlier
+release created it as a disabled "Motor reset" button; startup enables that row
+unless you disabled it yourself.
 
 BRRM, APRM, YFRM and YGRM start in release mode. BRRM, YFRM and YGRM replace
 force-long controls with None while release mode is set; APRM does not. Flagged

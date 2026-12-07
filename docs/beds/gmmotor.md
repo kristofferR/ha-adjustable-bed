@@ -120,7 +120,7 @@ them. The card places motor, preset, memory, massage and light buttons in their
 own sections and the rest under Utility, disabled by default, with continuous
 holds for sustain actions and separate buttons for finite short/long callbacks.
 A preset's or memory's own long operand saves it, so that long press is its
-**Save …** button. Another long operand is a disabled "(long press)" button; a
+**Save …** button. The app's **Motor reset** button shows its flat icon and sends the Flat command (`0x31`), so it is the **Flat** preset, enabled in the card's presets. An earlier release created it as a disabled "Motor reset" button; startup enables that row unless you disabled it yourself. Another long operand is a disabled "(long press)" button; a
 long press that writes only what its short press writes has no button. Empty
 app slots and menu headings that send no command have none either; an empty
 slot that sends one takes that command's name. A control the app lists twice

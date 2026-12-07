@@ -74,7 +74,11 @@ def _name(action: Action) -> str:
 
 
 def _label(action: Action) -> str:
-    return function_label(_name(action).replace("VersionOne", ""))
+    name = _name(action)
+    # The app's MotorReset button shows its flat icon and sends the Flat command.
+    if name == "deviceFunctionItemMotorReset":
+        return "Flat"
+    return function_label(name.replace("VersionOne", ""))
 
 
 def _long_saves(action: Action) -> bool | None:
@@ -253,6 +257,15 @@ class GmmotorController(BedController, GmmotorActions):
         # A one-address pair's sides each have a timer.
         with self.sent_state(sided(MASSAGE_TIMER_MINUTES, self.command_side)(minutes)):
             await self.hold_control(control, 0)
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # The Motor reset button was a disabled extra before it became Flat.
+        return frozenset(
+            ("button", f"gm_{i}")
+            for i, action in enumerate(self.profile.controls)
+            if _name(action) == "deviceFunctionItemMotorReset"
+        )
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:

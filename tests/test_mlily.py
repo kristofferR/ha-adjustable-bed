@@ -410,3 +410,18 @@ async def test_sleep_sessions_use_distinct_gatt_roles_and_optional_values(hass):
     assert obj._sleep.last is None
     obj._notification(old_link, old_link.rx, bytearray(sleep_packet(1,"q_sens",{})))
     assert obj._link is None
+
+
+async def test_motor_reset_is_the_flat_preset(hass):
+    # MLILY Control's MotorReset image button shows its flat icon and sends 0x31.
+    c = runtime(hass, "6crm")
+    ctrl = c._controller
+    detail = next(
+        d for d in ctrl.control_actions if ctrl.actions[d].label == "deviceFunctionItemMotorReset"
+    )
+    spec = next(s for s in ctrl.controller_button_specs if s.key == "goodvibe_" + detail)
+    assert spec.translation_key == "preset_flat"
+    assert spec.card.section == "presets" and spec.entity_registry_enabled_default
+    assert ("button", spec.key) in ctrl.newly_enabled_entities
+    await spec.press_fn(ctrl)
+    assert c._client.write_gatt_char.await_args_list[0].args[1][3] == 0x31
