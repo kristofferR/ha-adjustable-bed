@@ -924,6 +924,44 @@ async def test_usb_music_is_one_switch_that_sends_its_key_only_to_change_the_mod
         assert state[USB_MUSIC] is None
 
 
+async def test_a_usb_key_without_its_release_waits_for_the_bed_to_report_again():
+    from bleak.exc import BleakError
+
+    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+    from custom_components.adjustable_bed.command_scheduler import (
+        CommandIntent,
+        DeviceCommandScheduler,
+    )
+
+    with virtual_clock():
+        ctrl = make("d1rn")
+        switch = next(s for s in ctrl.controller_switch_specs if s.key == "bedtech_usb_music")
+        sender = SimpleNamespace(uuid="notify")
+        ctrl._handle_notification(sender, bytearray.fromhex("6e90b020ce"))  # USB off.
+        sent: list[str] = []
+
+        async def release_fails(_char, packet, *_args, **_kwargs):
+            sent.append(bytes(packet).hex())
+            if len(sent) > 1:
+                raise BleakError("release failed")
+
+        ctrl.client.write_gatt_char.side_effect = release_fails
+        scheduler = DeviceCommandScheduler("bedtech-usb-partial")
+
+        async def press(context):
+            ctrl._coordinator.cancel_command = context.cancel_event
+            await switch.set_fn(ctrl, True)
+
+        with pytest.raises(BleakError):
+            await scheduler.execute(CommandIntent(press))
+        await scheduler.async_shutdown()
+        assert sent[0] == "6e0100c433"
+        # The bed may have toggled: retrying could turn it off again, so it refuses.
+        assert ctrl._coordinator.controller_state[USB_MUSIC] is None
+        with raises_key("bedtech_usb_music_unknown"):
+            await switch.set_fn(ctrl, True)
+
+
 async def test_a_usb_report_before_the_key_is_submitted_holds_it_back():
     from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
 

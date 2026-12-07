@@ -570,9 +570,16 @@ class BedTechClassicController(RichmatMHAppController):
 
         def show(delivery: Delivery) -> None:
             # A report or disconnect after the key went out wins.
-            if delivery is Delivery.SENT and request.reports == self._usb_music_reports:
+            if request.reports != self._usb_music_reports:
+                return
+            if delivery is Delivery.SENT:
                 self._usb_music_on = on
                 self.forward_controller_state_updates(USB_MUSIC(on))
+            elif delivery is Delivery.PARTIAL:
+                # C4 went out without its release: the bed may have toggled, so
+                # another toggle waits for the bed to report the mode again.
+                self._usb_music_on = None
+                self.forward_controller_state_updates(USB_MUSIC(None))
 
         token = _USB_REQUEST.set(request)
         try:
