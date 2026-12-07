@@ -171,3 +171,21 @@ async def test_profile_altitude_covers_follow_the_transport(
     assert {
         entity.unique_id for entity in entities if "malouf_" in entity.unique_id
     } == ({f"bed_{key}_left" for key in keys} if destination == "retain" else set())
+
+
+@pytest.mark.parametrize("transport", ["okin_legacy", "okin_new"])
+async def test_feedback_light_preserves_stateless_toggle_button(
+    hass: HomeAssistant, transport: str
+) -> None:
+    controller = make_controller(transport, "S750")
+    coordinator = configure_entity_runtime(hass, controller)
+
+    lights = _light_entities_for(hass, coordinator)
+    assert len(lights) == 1
+    assert lights[0].entity_description.key == "under_bed_lights"
+
+    buttons = _button_entities_for(hass, coordinator)
+    toggle_buttons = [btn for btn in buttons if btn.entity_description.key == "toggle_light"]
+    assert len(toggle_buttons) == 1
+    assert toggle_buttons[0].extra_state_attributes["light_toggle_fallback"] is True
+

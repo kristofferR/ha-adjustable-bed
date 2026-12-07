@@ -49,8 +49,8 @@ The apps know 16 models; see [Models](#models).
 | Position Feedback | ❌ | ❌ | ❌ |
 | Presets | ✅ Flat, Zero-G, Anti-Snore, TV, Lounge | ✅ Flat, plus the model's Zero-G, TV, Anti-Snore and Lounge | Flat, Zero-G, TV, Anti-Snore, Lounge |
 | Memory Presets | ✅ Save and recall, 1 or 2 slots by layout | ⚠️ Zero to two slots, per model | ❌ |
-| Massage | ✅ Head and foot up/down, timer step, off | ✅ Head, foot, wave; direct 10/20/30-minute timers (Richmat) or timer step (OKIN) | Pro and Premier: head, foot and wave. Richmat adds off and 10/20/30-minute timers. OKIN reports remaining time when the feedback channel is available. |
-| Under-bed Lights | ✅ Toggle | ✅ Toggle; separate on and off once the bed reports the light state | Toggle on Pro and Premier, with on/off control once OKIN reports the light state |
+| Massage | ✅ Head and foot up/down, timer step, off; reports remaining time | ✅ Head, foot, wave; direct 10/20/30-minute timers (Richmat) or timer step (OKIN) | Pro and Premier: head, foot and wave. Richmat adds off and 10/20/30-minute timers. OKIN reports remaining time when the feedback channel is available. |
+| Under-bed Lights | ✅ Toggle plus stateful on/off light backed by `00 B0` status feedback | ✅ Toggle plus stateful on/off light once the bed reports the light state | Toggle on Pro and Premier, with on/off control once OKIN reports the light state |
 | Clock and Alarms | ❌ | ⚠️ Models with alarms on the OKIN connection | ❌ |
 | Single-address Pairing | ❌ | ❌ | ❌ |
 
@@ -101,7 +101,7 @@ Light and massage commands are single writes.
 | Dr Oz Base | Richmat framed | 1 write, no STOP | n/a | n/a | no |
 | Dr Oz Base | Richmat single | 1 write, then STOP except TV | n/a | n/a | no |
 | Dr Oz Base | OKIN legacy | 3 writes, then STOP | n/a | n/a | no |
-| NEW_OKIN | OKIN new | 1 write, then STOP | 55 × 100 ms | n/a | no |
+| NEW_OKIN | OKIN new | 1 write, then STOP | 55 × 100 ms | n/a | yes |
 <!-- /generated -->
 
 ## Wire codec
@@ -228,8 +228,11 @@ new transport's `days` keeps bits 1-6 and moves Sunday to bit 0.
 ### Responses
 
 Notification parsing preserves signed bytes and exact length/offset guards; it
-does not infer angles or claim position feedback. Only the app profiles
-subscribe.
+does not infer angles or claim position feedback. Both the OKIN app profiles and
+the `malouf_new_okin` / `malouf_legacy_okin` routes subscribe to their notify
+characteristic when available. On OKIN new, `00 B0` is sent on connect and after
+light and massage actions to interrogate the current light and massage timer
+state.
 
 | Transport | Accepted frames | Massage time | Light status |
 |-----------|-----------------|--------------|--------------|
@@ -297,8 +300,10 @@ together; the two tilt controls move one column each.
 #### Controls
 
 Each control sends its word from the
-[command table](#command-encoders) (column OKIN word (NEW_OKIN)). Lights are a
-toggle; light on and off send the toggle too.
+[command table](#command-encoders) (column OKIN word (NEW_OKIN)). The bed
+subscribes to `6e400003` and sends `00 B0` on connect and after light and
+massage actions, exposing a stateful on/off light entity alongside the native
+light toggle button and a massage remaining time sensor when massage is enabled.
 
 #### Timing
 
@@ -445,9 +450,12 @@ memory programming sends its save opcode once.
 #### Notifications
 
 OKIN transports subscribe to their notify characteristic and use the
-[Responses](#responses) parser. Light state feedback is used on OKIN legacy and
-OKIN new; any nonzero status means on. OKIN massage models add a
-massage-remaining sensor in minutes.
+[Responses](#responses) parser. On OKIN new, `00 B0` is sent on connect and
+after light and massage actions so Home Assistant learns the light and massage
+timer state immediately (including changes made with the physical remote before
+connecting). Light state feedback is used on OKIN legacy and OKIN new alongside
+the native light toggle button; any nonzero status means on. OKIN massage models
+add a massage-remaining sensor in minutes.
 
 #### Services
 
@@ -609,7 +617,10 @@ frame through that codec.
 Some Lucid L600 / DewertOKIN `OKIN-BLE` controllers advertise the Malouf/Lucid
 family UUID (`01000001-...`) but expose only the FFE5/FFE9 command service after
 connection. Their advertising manufacturer payload commonly contains `BTCB`.
-Those devices are treated as this route.
+Those devices are treated as this route. When the FFE0/FFE4 notify
+characteristic is present, this route subscribes and parses 10-, 16- and 20-byte
+status notifications for under-bed light state (exposing a stateful light entity
+alongside the native light toggle button) and remaining massage time.
 
 | Operation | Timing |
 |-----------|--------|

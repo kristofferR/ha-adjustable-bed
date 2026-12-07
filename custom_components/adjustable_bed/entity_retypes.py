@@ -27,6 +27,8 @@ from homeassistant.helpers.start import async_at_started
 from .automation_references import entity_users
 from .const import (
     BED_TYPE_DREAMSENSE,
+    BED_TYPE_MALOUF_LEGACY_OKIN,
+    BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_OCTO,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_NIGHTSTAND,
@@ -118,6 +120,15 @@ RETYPES: Final[tuple[Retype, ...]] = (
     ),
     # Octo's on/off light stays a switch.
     Retype("switch", "under_bed_lights", "light", "under_bed_lights", frozenset({BED_TYPE_OCTO})),
+    # Malouf OKIN routes now expose feedback-backed light state.
+    Retype(
+        "light",
+        "under_bed_lights_assumed",
+        "light",
+        "under_bed_lights",
+        only_on=frozenset({BED_TYPE_MALOUF_NEW_OKIN, BED_TYPE_MALOUF_LEGACY_OKIN}),
+        identity_only=True,
+    ),
     # Sleep readings that were text sensors.
     *_same_key(
         "sensor",

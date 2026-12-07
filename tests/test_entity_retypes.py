@@ -628,3 +628,23 @@ async def test_only_a_dreamsense_bed_with_the_light_timer_gets_it_for_its_number
     assert registry.async_get("number.bed_light") is None
     new = registry.async_get("select.bed_light")
     assert new is not None and new.unique_id == f"{ADDRESS}_light_timer"
+
+
+async def test_malouf_okin_assumed_light_upgrades_to_feedback_light(
+    hass: HomeAssistant,
+) -> None:
+    """Malouf OKIN entries migrate their assumed light to the feedback-backed light."""
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    _row(registry, entry, "light", "under_bed_lights_assumed", "bed_under_bed_lights")
+
+    async_carry_over_retyped_entities(hass, entry, _runtime("keeson"))
+    untouched = registry.async_get("light.bed_under_bed_lights")
+    assert untouched is not None
+    assert untouched.unique_id == f"{ADDRESS}_under_bed_lights_assumed"
+
+    async_carry_over_retyped_entities(hass, entry, _runtime("malouf_new_okin"))
+    upgraded = registry.async_get("light.bed_under_bed_lights")
+    assert upgraded is not None
+    assert upgraded.unique_id == f"{ADDRESS}_under_bed_lights"
+

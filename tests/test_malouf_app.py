@@ -1030,3 +1030,44 @@ async def test_oz_memory_editor_callback_uses_current_controller() -> None:
         await old.controller_button_specs[0].press_fn(current)
     assert written(old) == []
     assert written(current) == [bytes.fromhex("6e01002c9b")]
+
+
+@pytest.mark.parametrize(
+    ("transport", "expects_query"),
+    [
+        ("okin_new", True),
+        ("okin_legacy", False),
+        ("okin_custom", False),
+        ("richmat_framed", False),
+        ("richmat_single", False),
+    ],
+)
+async def test_on_connect_queries_initial_state_only_on_okin_new(
+    transport: str, expects_query: bool
+) -> None:
+    ctrl = make_controller(transport, "S750")
+    session = MagicMock()
+    session.async_start_notify = AsyncMock(side_effect=ctrl.start_notify)
+
+    await ctrl.async_on_connect(session)
+
+    expected = [b"\x00\xb0"] if expects_query else []
+    assert written(ctrl) == expected
+
+
+async def test_on_connect_reply_unblocks_lights_off_for_remote_lit_bed() -> None:
+    ctrl = make_controller("okin_new", "S750")
+    session = MagicMock()
+    session.async_start_notify = AsyncMock(side_effect=ctrl.start_notify)
+    await ctrl.async_on_connect(session)
+    ctrl.client.write_gatt_char.reset_mock()
+
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+    loop = asyncio.get_running_loop()
+    loop.call_soon(
+        ctrl._notification_handler, sender, bytearray.fromhex("000b0000000000000001")
+    )
+
+    await ctrl.lights_off()
+    assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
+

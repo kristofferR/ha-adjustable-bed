@@ -15,8 +15,13 @@ Both protocols share the same command values but differ in encoding.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import logging
-from typing import TYPE_CHECKING
+from collections.abc import Callable
+from typing import TYPE_CHECKING, ClassVar
+
+from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
 
 from ...codec import malouf as malouf_codec
 from ...const import (
@@ -31,13 +36,21 @@ from ...const import (
     MALOUF_LEGACY_OKIN_WRITE_CHAR_UUID,
     MALOUF_MEMORY_SLOTS_AUTO,
 )
+from ...controller_state import StateUpdate
 from ...profiles import keeson as keeson_profiles
 from ...profiles.malouf import NEW_OKIN, MaloufRouteProfile
+from ...state_keys import UNDER_BED_LIGHTS_ON
 from ..base import BedController, ProfileExecution
-from ..entity_specs import MotorControlSpec
+from ..entity_specs import (
+    ControllerStateSensorSpec,
+    MotorControlSpec,
+    massage_timer_sensor_spec,
+)
+from .state import MASSAGE_REMAINING_MINUTES
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
+    from ..lifecycle import ControllerSession
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -207,13 +220,169 @@ def _save_memory_command(memory_num: int, device_name: str | None) -> int | None
     return None
 
 
-class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], BedController):
+class _MaloufOkinFeedbackController(BedController):
+    """Shared OKIN notification subscription and light/massage state feedback."""
+
+    _transport_key: ClassVar[malouf_codec.TransportKey]
+    _status_query_timeout: float = 1.0
+
+    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
+        super().__init__(coordinator)
+        self._notify_uuid: str | None = None
+        self._massage_remaining: int | None = None
+        self._light_status: int | None = None
+        self._status_received = asyncio.Event()
+        self._status_queried = False
+
+    @property
+    def protocol_diagnostics(self) -> dict[str, object]:
+        return {
+            "massage_remaining_minutes": self._massage_remaining,
+            "underbed_light_status": self._light_status,
+        }
+
+    @property
+    def supports_lights(self) -> bool:
+        """Return True - these beds support lighting."""
+        return True
+
+    @property
+    def supports_discrete_light_control(self) -> bool:
+        """Return False - only toggle control available."""
+        return False
+
+    @property
+    def supports_light_state_feedback(self) -> bool:
+        """Return True - OKIN notifications report under-bed light state."""
+        return True
+
+    @property
+    def exposes_light_toggle_with_feedback(self) -> bool:
+        """Keep the native toggle button alongside the feedback light entity."""
+        return True
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        return frozenset({("light", "under_bed_lights")})
+
+    @property
+    def requires_notification_channel(self) -> bool:
+        """Keep light and massage telemetry active with angle sensing disabled."""
+        return True
+
+    @property
+    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
+        if self._coordinator.has_massage:
+            return (
+                massage_timer_sensor_spec(
+                    "malouf_massage_remaining",
+                    "malouf_massage_remaining",
+                    MASSAGE_REMAINING_MINUTES,
+                ),
+            )
+        return ()
+
+    async def _ensure_light_status(self) -> None:
+        """Wait briefly for an in-flight connect status reply before rejecting."""
+        if (
+            self._light_status is None
+            and self._status_queried
+            and self._notify_uuid is not None
+            and not self._status_received.is_set()
+        ):
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(
+                    self._status_received.wait(), timeout=self._status_query_timeout
+                )
+
+    async def lights_on(self) -> None:
+        """Turn on under-bed light using reported bed state."""
+        await self._ensure_light_status()
+        if self._light_status is None:
+            raise ValueError("Light state is unknown; use the native light toggle")
+        if not self._light_status:
+            await self.lights_toggle()
+
+    async def lights_off(self) -> None:
+        """Turn off under-bed light using reported bed state."""
+        await self._ensure_light_status()
+        if self._light_status is None:
+            raise ValueError("Light state is unknown; use the native light toggle")
+        if self._light_status:
+            await self.lights_toggle()
+
+    async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
+        self._notify_callback = callback
+        uuid = malouf_codec.TRANSPORTS[self._transport_key].notify_characteristic
+        if uuid is None:
+            return
+        client = self.client
+        if client is None:
+            raise ConnectionError("Not connected to bed")
+        try:
+            async with self.ble_lock:
+                await client.start_notify(uuid, self._notification_handler)
+        except BleakError as err:
+            _LOGGER.debug(
+                "Malouf %s notification characteristic %s unavailable: %s",
+                self._transport_key,
+                uuid,
+                err,
+            )
+            return
+        self._notify_uuid = uuid
+
+    async def stop_notify(self) -> None:
+        uuid, self._notify_uuid = self._notify_uuid, None
+        client = self.client
+        if uuid is not None and client is not None and client.is_connected:
+            try:
+                async with self.ble_lock:
+                    await client.stop_notify(uuid)
+            except BleakError as err:
+                _LOGGER.debug("Failed stopping notifications on %s: %s", uuid, err)
+        self._notify_callback = None
+
+    def _notification_handler(self, sender: BleakGATTCharacteristic, data: bytearray) -> None:
+        self.forward_raw_notification(sender.uuid, bytes(data))
+        state = malouf_codec.parse_notification(self._transport_key, bytes(data))
+        if state is None:
+            return
+        updates: list[StateUpdate] = []
+        if state.massage_remaining_minutes != self._massage_remaining:
+            self._massage_remaining = state.massage_remaining_minutes
+            updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
+        if state.light_status != self._light_status:
+            self._light_status = state.light_status
+            updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
+        self._status_received.set()
+        if updates:
+            self.forward_controller_state_updates(*updates)
+
+    def on_disconnect(self) -> None:
+        """Forget light and massage timer reports of the dropped link."""
+        self._status_received.clear()
+        self._status_queried = False
+        updates: list[StateUpdate] = []
+        if self._light_status is not None:
+            self._light_status = None
+            updates.append(UNDER_BED_LIGHTS_ON(None))
+        if self._massage_remaining is not None:
+            self._massage_remaining = None
+            updates.append(MASSAGE_REMAINING_MINUTES(None))
+        if updates:
+            self.forward_controller_state_updates(*updates)
+
+
+class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], _MaloufOkinFeedbackController):
     """Malouf NEW_OKIN route: ``05 02`` key-word frames over Nordic UART.
 
     The bed advertises service 01000001-0000-1000-8000-00805f9b34fb. Frames come
     from ``codec/malouf.py``; words, recall and save timing from the ``NEW_OKIN``
     profile in ``profiles/malouf.py``. See ``docs/beds/malouf.md``.
     """
+
+    _transport_key = "okin_new"
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         """Initialize the Malouf NEW_OKIN controller."""
@@ -260,16 +429,6 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], BedControlle
     @property
     def has_bed_height_support(self) -> bool:
         return self._layout == MALOUF_LAYOUT_HILO
-
-    @property
-    def supports_lights(self) -> bool:
-        """Return True - these beds support lighting."""
-        return True
-
-    @property
-    def supports_discrete_light_control(self) -> bool:
-        """Return False - only toggle control available."""
-        return False
 
     @property
     def supports_memory_presets(self) -> bool:
@@ -427,52 +586,68 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], BedControlle
             repeat_delay_ms=save.interval_ms,
         )
 
-    # Light control (toggle only)
+    async def async_refresh_diagnostics(self) -> None:
+        """Interrogate light and massage timer state with ``00 B0``."""
+        if self.profile.status_query:
+            self._status_queried = True
+            await self.write_command(malouf_codec.STATUS_QUERY, cancel_event=asyncio.Event())
+
+    async def async_on_connect(self, session: ControllerSession) -> None:
+        """Subscribe to notifications and interrogate initial bed state."""
+        await session.async_start_notify()
+        if self._notify_uuid is not None:
+            await self.async_refresh_diagnostics()
+
+    async def _write_status_action(self, action: str) -> None:
+        await self.write_command(self._frame(action))
+        if self.profile.status_query:
+            await self.write_command(malouf_codec.STATUS_QUERY)
+
+    # Light control
     async def lights_toggle(self) -> None:
-        await self.write_command(self._frame("light"))
-
-    async def lights_on(self) -> None:
-        await self.lights_toggle()
-
-    async def lights_off(self) -> None:
-        await self.lights_toggle()
+        await self._write_status_action("light")
 
     # Massage control
     async def massage_head_toggle(self) -> None:
-        await self.write_command(self._frame("massage_head"))
+        await self._write_status_action("massage_head")
 
     async def massage_foot_toggle(self) -> None:
-        await self.write_command(self._frame("massage_foot"))
+        await self._write_status_action("massage_foot")
 
     async def massage_head_up(self) -> None:
-        await self.write_command(self._frame("massage_head"))
+        await self._write_status_action("massage_head")
 
     async def massage_head_down(self) -> None:
-        await self.write_command(self._frame("massage_head_minus"))
+        await self._write_status_action("massage_head_minus")
 
     async def massage_foot_up(self) -> None:
-        await self.write_command(self._frame("massage_foot"))
+        await self._write_status_action("massage_foot")
 
     async def massage_foot_down(self) -> None:
-        await self.write_command(self._frame("massage_foot_minus"))
+        await self._write_status_action("massage_foot_minus")
 
     async def massage_off(self) -> None:
-        await self.write_command(self._frame("massage_off"))
+        await self._write_status_action("massage_off")
 
     async def massage_toggle(self) -> None:
         """Step the massage timer."""
-        await self.write_command(self._frame("massage_timer_step"))
+        await self._write_status_action("massage_timer_step")
 
 
-class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile], BedController):
+class MaloufLegacyOkinController(
+    ProfileExecution[keeson_profiles.KeesonProfile], _MaloufOkinFeedbackController
+):
     """Controller for Malouf beds using LEGACY_OKIN protocol.
 
     Protocol characteristics:
     - Service: 0000ffe5-0000-1000-8000-00805f9b34fb
     - Write characteristic: 0000ffe9-0000-1000-8000-00805f9b34fb
+    - Notify service/characteristic: 0000ffe0 / 0000ffe4
     - Command format: the nine-byte Keeson E6 frame, side byte 0x00
       (``profiles/keeson.py`` MALOUF_LEGACY_OKIN)
     """
+
+    _transport_key = "okin_legacy"
 
     def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
         """Initialize the Malouf LEGACY_OKIN controller."""
@@ -517,16 +692,6 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
     @property
     def has_bed_height_support(self) -> bool:
         return self._layout == MALOUF_LAYOUT_HILO
-
-    @property
-    def supports_lights(self) -> bool:
-        """Return True - these beds support lighting."""
-        return True
-
-    @property
-    def supports_discrete_light_control(self) -> bool:
-        """Return False - only toggle control available."""
-        return False
 
     @property
     def supports_memory_presets(self) -> bool:
@@ -739,14 +904,6 @@ class MaloufLegacyOkinController(ProfileExecution[keeson_profiles.KeesonProfile]
     async def lights_toggle(self) -> None:
         """Toggle lights."""
         await self.write_command(self._build_command(MaloufCommands.LIGHT_SWITCH))
-
-    async def lights_on(self) -> None:
-        """Turn on lights (toggle only)."""
-        await self.lights_toggle()
-
-    async def lights_off(self) -> None:
-        """Turn off lights (toggle only)."""
-        await self.lights_toggle()
 
     # Massage control
     async def massage_head_toggle(self) -> None:
