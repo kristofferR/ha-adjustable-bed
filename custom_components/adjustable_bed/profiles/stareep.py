@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Final
 
-from ..codec import ff_frame
+from ..codec import ff_frame, stareep_mi
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -88,6 +88,16 @@ FI_QUICK_SCENES: Final = {
     "assist_standing": ("Assist standing", ff_frame.control(0x28)),
     "reading": ("Reading", ff_frame.control(0x48)),
     "waist_care": ("Waist care", ff_frame.control(0x4E)),
+}
+# 1.0.6 and 1.1.0 ship the same MI module, so both offer these presets.
+MI_TV: Final = stareep_mi.recall(stareep_mi.Preset.TV)
+MI_SCENES: Final = {
+    "reading": ("Reading", stareep_mi.recall(stareep_mi.Preset.READING)),
+    "flexible_wake_up": ("Flexible wake-up", stareep_mi.recall(stareep_mi.Preset.FLEXIBLE_WAKE_UP)),
+    "relax_after_standing": (
+        "Relax after standing", stareep_mi.comfort_mode(stareep_mi.ComfortMode.RELAX_AFTER_STANDING)
+    ),
+    "edema_relief": ("Edema relief", stareep_mi.comfort_mode(stareep_mi.ComfortMode.EDEMA_RELIEF)),
 }
 FI_LIGHT_LEVELS: Final = tuple(ff_frame.control(0x23, arg=level) for level in range(11))
 FI_LIGHT_ON: Final = ff_frame.control(0x19)
