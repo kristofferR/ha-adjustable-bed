@@ -17354,6 +17354,9 @@
     "music_custom_mode_required": {
       "message": "Treble and bass change only in the Custom sound mode."
     },
+    "music_mode_write_size": {
+      "message": "The current Bluetooth connection cannot send a sound mode in a single write."
+    },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
     },

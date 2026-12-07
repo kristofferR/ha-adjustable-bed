@@ -5,7 +5,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 
 from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
 from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
@@ -98,3 +98,48 @@ async def test_a_first_sound_mode_sends_the_page_start_volume(runtime, clock, ap
     assert bed.unavailable_controller_entity_keys == ()
     await co.async_execute_controller_command(lambda ctrl: bed.set_music_mode("vocal"))
     assert writes(co) == [b"$#M00\r$#T10\r$#B05\r$#V05\rR\r"]
+
+
+@pytest.mark.parametrize("app", INSTALL)
+async def test_custom_levels_outlive_the_connection_as_the_app_stores_them(runtime, clock, app):
+    """The page keeps Custom's treble, bass and vibration in phone storage, not its volume."""
+    _hass, co = runtime
+    bed = await INSTALL[app](co, name("15", mode="M"))
+    await co.async_execute_controller_command(lambda ctrl: bed.set_music(0, 9))
+    await co.async_execute_controller_command(lambda ctrl: bed.set_music(1, 3))
+    await co.async_execute_controller_command(lambda ctrl: bed.set_music(3, 20))
+    stored = bed.persisted_app_state
+    assert stored == {"custom_sound": [3, 11, 20]}
+    custom = b"$#M00\r$#T03\r$#B11\r$#V20\rR\r"
+
+    # A new connection on the same controller keeps them; the volume starts again.
+    await bed.stop_notify()
+    await bed.start_notify()
+    co.client.write_gatt_char.reset_mock()
+    await co.async_execute_controller_command(lambda ctrl: bed.set_music_mode("custom"))
+    assert writes(co) == [custom]
+
+    # A controller built later (a restart) gets them back from the app state store.
+    fresh = await INSTALL[app](co, name("15", mode="M"))
+    fresh.restore_persisted_app_state(stored)
+    await co.async_execute_controller_command(lambda ctrl: fresh.set_music_mode("custom"))
+    assert writes(co) == [custom]
+    with pytest.raises(ValueError):
+        fresh.restore_persisted_app_state({"custom_sound": [3, 11, 23]})
+
+
+@pytest.mark.parametrize("app", INSTALL)
+async def test_a_sound_mode_goes_out_in_one_write_or_not_at_all(runtime, clock, app):
+    """The page writes a mode's four levels as one write without response."""
+    _hass, co = runtime
+    bed = await INSTALL[app](co, name("15", mode="M"))
+    char = co.client.services[0].characteristics[0]
+    frame = b"$#M00\r$#T10\r$#B05\r$#V05\rR\r"
+    char.max_write_without_response_size = len(frame) - 1
+    with pytest.raises(HomeAssistantError) as err:
+        await co.async_execute_controller_command(lambda ctrl: bed.set_music_mode("vocal"))
+    assert err.value.translation_key == "music_mode_write_size"
+    assert writes(co) == []
+    char.max_write_without_response_size = len(frame)
+    await co.async_execute_controller_command(lambda ctrl: bed.set_music_mode("vocal"))
+    assert writes(co) == [frame]
