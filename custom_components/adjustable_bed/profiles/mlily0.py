@@ -66,6 +66,16 @@ class MlilyProfile:
     def music(self) -> bool:
         return self.raw_flags[1]
 
+    @property
+    def released_presets(self) -> tuple[str, ...]:
+        """The Mode card's press-only presets, which send STOP when released.
+
+        A Mode item without a save code is the app's press-only control: its
+        code at touch-down, STOP at touch-up. The others send their code once
+        on release, or their save code after three seconds, and never STOP.
+        """
+        return tuple(ACTIONS[i][0] for i in self.row[3] if ACTIONS[i][2] is None)
+
 ACTIONS: Final[tuple[Action, ...]] = (
     ('ExitLimit', 0, None),
     ('MemoryPosition2', 47, None),

@@ -5725,6 +5725,15 @@ makes Volume unknown.
 | LumberDown | `42` | none | `6E 01 00 42 B1` | P, X3 |
 | LumberUp | `41` | none | `6E 01 00 41 B0` | P, X3 |
 
+Mode presets that send STOP when released, with no side:
+
+| Action | Framed | Nordic | Products |
+|---|---|---|---|
+| MotorReset | `6E 01 00 31 A0` then `6E 01 00 6E DD` | `31` then `6E` | C, HP, M10, M11, M11P, M11W, M12, M12P, M12W, M2Pro, M3, M3Pro, M3ProMusic, M4, M5, M6, NL400, P, PowerCool, S, SA, SE, SL, Smart, ThreePro, X3, Zero |
+| HelpGetUp | `6E 01 00 3D AC` then `6E 01 00 6E DD` | `3D` then `6E` | C, M10, M11, M11P, M11W, M12, M12P, M12W, M2Pro, M3Pro, M3ProMusic, M4, M5, P, SE, SL, X3 |
+| SleepPosition | `6E 01 00 C5 34` then `6E 01 00 6E DD` | `C5` then `6E` | M2Pro |
+| HelpGetUp | `6E 01 00 59 C8` then `6E 01 00 6E DD` | `59` then `6E` | M6, SA |
+
 | Setting | Frames |
 |---|---|
 | 300 minutes, memory 1 | `6E 05 2C 00 9F` / `6E 06 01 2E A3` |
@@ -5756,8 +5765,20 @@ Music card (M10, M3ProMusic), with no side:
 
 Movement first refreshes after 100 ms, then every 100 ms. Releasing before the
 first tick sends neither movement nor STOP; after a submitted tick the operation
-ends with global STOP on its original BLE link. Presets send once; Save waits
-three seconds and sends once. The track buttons send STOP one tick after their
+ends with global STOP on its original BLE link.
+
+Flat, and Get Up and Sleep where the product's Mode button is press-only (see
+the table above), are the app's press-and-hold buttons: the preset goes out at
+touch-down and STOP at release. A press in Home Assistant is the app's quick
+tap: the preset, then STOP one tick later. Holding the button in the card, or
+`hold_control` with `mlily0_MotorReset`, `mlily0_HelpGetUp` or
+`mlily0_SleepPosition`, sends the preset once, with no refresh, and STOP when
+the hold ends or is cancelled. The app's code does not show whether the bed
+stops a running preset on STOP. If it does, a press moves the bed only briefly,
+as a quick tap in the app does, so hold these buttons instead.
+
+The other presets and memory recall send once, with no STOP; Save waits three
+seconds and sends once. The track buttons send STOP one tick after their
 key, as the music card's press-and-release control does, also when another
 command cancels the press after the key went out; the other music controls send
 once and queue behind movement. A submitted write settles before cancellation

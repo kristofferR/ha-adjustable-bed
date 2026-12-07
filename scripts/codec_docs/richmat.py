@@ -2407,6 +2407,16 @@ BLOCKS += [
 ]
 
 
+def _mlily0_released_presets() -> dict[tuple[str, int], list[str]]:
+    """Each press-only Mode preset and its code, with the products that have it."""
+    rows: dict[tuple[str, int], list[str]] = {}
+    for p in mlily156.PROFILES.values():
+        mode = {mlily156.ACTIONS[i][0]: mlily156.ACTIONS[i][1] for i in p.row[3]}
+        for name in p.released_presets:
+            rows.setdefault((name, mode[name]), []).append(p.row[0])
+    return rows
+
+
 def render_mlily0() -> str:
     return _block(
         _table(("Product", "Actuators", "Alarm targets", "Repeat"), (
@@ -2421,6 +2431,14 @@ def render_mlily0() -> str:
              ", ".join(p.row[0] for p in mlily156.PROFILES.values()
                        if any(i in group for group in p.row[1:6])) or "global")
             for i, (name, short, save) in enumerate(mlily156.ACTIONS)
+        )),
+        "Mode presets that send STOP when released, with no side:",
+        _table(("Action", "Framed", "Nordic", "Products"), (
+            (name,
+             " then ".join(_hex(codec.function(c)) for c in (code, codec.STOP)),
+             " then ".join(f"`{c:02X}`" for c in (code, codec.STOP)),
+             ", ".join(products))
+            for (name, code), products in _mlily0_released_presets().items()
         )),
         _table(("Setting", "Frames"), (
             ("300 minutes, memory 1", " / ".join(_hex(b) for b in codec.countdown(300, 0x2E))),
