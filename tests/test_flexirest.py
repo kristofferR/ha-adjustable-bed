@@ -584,8 +584,10 @@ async def test_music_controls_follow_the_reported_audio_flag(controller, reply, 
     for description in buttons.values():
         assert description.is_supported is not None
         assert description.is_supported(controller) is audio
-    assert ("solace_music_track" in {s.key for s in controller.controller_select_specs}) is audio
-    assert ("solace_music_volume" in {s.key for s in controller.controller_number_specs}) is audio
+    music = [*controller.controller_select_specs, *controller.controller_number_specs]
+    assert {s.key for s in music} == ({"solace_music_track", "solace_music_volume"} if audio else set())
+    # Like the music buttons, they wait for a running movement instead of stopping it.
+    assert not any(s.cancel_running for s in music)
     assert controller.capability_snapshot() == (None if reply is None else {"audio": audio})
     if audio:
         controller.client.write_gatt_char.reset_mock()
