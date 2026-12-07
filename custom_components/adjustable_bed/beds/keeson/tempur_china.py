@@ -2,11 +2,17 @@
 
 import asyncio
 import logging
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Mapping
+from datetime import datetime
+from typing import Any
 
 from bleak.exc import BleakError
+from homeassistant.util import dt as dt_util
 
+from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
 from ...codec import keeson as codec
+from ...command_scheduler import Delivery, delivered
+from ...errors import invalid
 from ...execution import ExecutionCapabilities
 from ...profiles import tempur_china as app
 from ...profiles.keeson_qualified import TEMPUR_CHINA_RECEIVER
@@ -54,6 +60,89 @@ class TempurChinaController(QualifiedKeesonController):
     @property
     def supports_single_address_pairing(self) -> bool:
         return False
+
+    # The receiver reports no alarms and the app keeps its list in its account,
+    # so Home Assistant keeps the three slots it writes as the whole table. A
+    # one-time alarm also keeps when it goes off, so it is never sent again.
+    _alarms: tuple[tuple[app.Alarm, datetime | None] | None, ...] = (None,) * app.ALARM_SLOTS
+
+    @property
+    def alarm_capability(self) -> AlarmCapability:
+        return AlarmCapability(
+            wake_actions=app.ALARM_WAKE_ACTIONS,
+            weekdays=True,
+            slots=app.ALARM_SLOTS,
+            massage=True,
+            requires_wake_action=True,
+        )
+
+    async def configure_alarm(self, alarm: AlarmRequest) -> None:
+        # Absolute time, so a clock change or a slow connection cannot resend one.
+        now = dt_util.now()
+        alarms = [
+            None if slot is None or (slot[1] is not None and slot[1].timestamp() <= now.timestamp()) else slot
+            for slot in self._alarms
+        ]
+        # The record has no date, so a one-time alarm whose time passed while the
+        # command waited would go off a day late. Refuse it instead.
+        once = None if alarm.weekdays or not alarm.enabled else alarm.occurrence()
+        if once is not None and once.timestamp() <= now.timestamp():
+            raise invalid("alarm_time_passed", device_name=self._coordinator.name)
+        alarms[alarm.slot - 1] = (
+            (
+                app.Alarm(alarm.hour, alarm.minute, alarm.weekdays, alarm.wake_action, alarm.massage),
+                once,
+            )
+            if alarm.enabled else None
+        )
+
+        def show(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT:
+                self._alarms = tuple(alarms)
+                self._coordinator.save_app_state(self)
+
+        frame = app.alarm_table([None if slot is None else slot[0] for slot in alarms])
+        try:
+            with delivered(show):
+                await self._write(
+                    self._connection(), frame, self._coordinator.cancel_command,
+                    on_submit=ALARM_WRITE_ADMISSION.get(),
+                )
+        except _HoldEnded:
+            return
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, Any]:
+        return {"alarms": [
+            None if slot is None else [
+                slot[0].hour, slot[0].minute, list(slot[0].weekdays), slot[0].wake_action,
+                slot[0].vibration, None if slot[1] is None else slot[1].isoformat(),
+            ]
+            for slot in self._alarms
+        ]}
+
+    def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
+        saved = state.get("alarms")
+        alarms: list[tuple[app.Alarm, datetime | None] | None] = [None] * app.ALARM_SLOTS
+        if isinstance(saved, list):
+            for slot, fields in enumerate(saved[: app.ALARM_SLOTS]):
+                if not isinstance(fields, list) or len(fields) != 6:
+                    continue
+                hour, minute, weekdays, wake, vibration, once = fields
+                try:
+                    goes_off = None if once is None else datetime.fromisoformat(once)
+                except TypeError, ValueError:
+                    continue
+                if (
+                    type(hour) is int and 0 <= hour <= 23 and type(minute) is int and 0 <= minute <= 59
+                    and isinstance(weekdays, list)
+                    and all(type(day) is int and 0 <= day <= 6 for day in weekdays)
+                    and wake in app.ALARM_WAKE_ACTIONS and type(vibration) is bool
+                    and (goes_off is None) is bool(weekdays)
+                    and (goes_off is None or goes_off.tzinfo is not None)
+                ):
+                    alarms[slot] = (app.Alarm(hour, minute, tuple(weekdays), wake, vibration), goes_off)
+        self._alarms = tuple(alarms)
 
     @property
     def supports_memory_presets(self) -> bool:

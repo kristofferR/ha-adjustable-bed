@@ -2432,6 +2432,15 @@ def render_mlily0() -> str:
 BLOCKS.append((GUIDE, "mlily0-commands", render_mlily0))
 
 
+# Additional MLILY 1.0.3 controls that use a shared entity, by its name.
+_MLILY_CLASSIC_SHARED = {
+    "intensity_up": "Massage intensity up", "intensity_down": "Massage intensity down",
+    "head_toggle": "Massage head toggle", "foot_toggle": "Massage foot toggle",
+    "massage_toggle": "Massage toggle", "child_lock": "Child lock",
+    "sync_on": "Synchronized movement on", "sync_off": "Synchronized movement off",
+}
+
+
 def render_mlily_classic() -> str:
     rows: dict[tuple[str, str, str], list[str]] = {}
     for code, faceplate in mlily_classic.FACEPLATES.items():
@@ -2459,12 +2468,25 @@ def render_mlily_classic() -> str:
         for direction, levels in (("up", faceplate.massage_up), ("down", faceplate.massage_down)):
             if levels:
                 actions[f"Head massage {direction}"], actions[f"Foot massage {direction}"] = levels
+        extras = dict(faceplate.additional)
+        names = {
+            **{f"{axis}_{way}": f"{label} {way}" for axis, label in mlily_classic.AXIS_LABELS.items()
+               for way in ("up", "down")},
+            **{key: label for key, (label, _kind) in mlily_classic.EXTRA_LABELS.items()},
+            **{f"{key}_save": f"Save {label.lower()}" for key, (label, _kind) in mlily_classic.EXTRA_LABELS.items()},
+            **_MLILY_CLASSIC_SHARED,
+        }
+        for key, action in extras.items():
+            actions[names[key]] = action
         for label, action in actions.items():
             if action is None:
                 continue
+            note = " (long press only)" if any(
+                extras.get(key) is action for key in faceplate.long_only
+            ) else ""
             row = (
-                label,
-                "—" if faceplate.raw_only else _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
+                label + note,
+                "—" if action.raw_only else _hex(classic_frames.control(action.payload(raw=False), "FRAMED")),
                 _hex(classic_frames.control(action.payload(raw=True), "RAW")),
             )
             rows.setdefault(row, []).append(code)
@@ -2476,6 +2498,10 @@ def render_mlily_classic() -> str:
             ("Y6RM massage popup toggle", _hex(classic_frames.massage_popup("toggle"))),
             *((f"Y6RM massage timer, {minutes} minutes", _hex(codec.command(opcode)))
               for minutes, opcode in mlily_classic.Y6RM_TIMERS.items()),
+            *((f"{code} timer slider, off", _hex(codec.command(opcode)))
+              for code, opcode in mlily_classic.SLIDER_OFF.items()),
+            *((f"D1RM and D9RM timer slider, {minutes // 60} hours", _hex(codec.command(opcode)))
+              for minutes, opcode in mlily_classic.SLIDER_TIMERS.items()),
             ("Alarm capability probe", _hex(classic_frames.ALARM_QUERY)),
             ("Alarm in 90 minutes, memory 1", " / ".join(_hex(p) for p in codec.countdown(90, 0x2E))),
             ("Cancel alarm", " / ".join(_hex(p) for p in codec.countdown(0, 0))),
@@ -2503,6 +2529,8 @@ def render_mlily_classic_timing() -> str:
          _hex(classic_frames.release("FRAMED")), _hex(classic_frames.release("RAW"))),
         ("End one-shot preset or control", f"{classic_frames.TAP_RELEASE_MS} ms",
          _hex(classic_frames.release("FRAMED")), _hex(classic_frames.release("RAW"))),
+        ("End a long-press-only control", f"{classic_frames.HELD_RELEASE_MS} ms",
+         _hex(classic_frames.release("FRAMED")), "No end"),
         ("Settings capability probes", f"{classic_frames.QUERY_SPACING_MS} ms apart", "Direct", "Direct"),
         ("Alarm countdown writes", f"{classic_frames.ALARM_SPACING_MS} ms apart", "Direct", "Direct"),
         ("Aroma timer writes", f"{classic_frames.SETTINGS_SPACING_MS} ms apart", "Direct", "Direct"),
@@ -2555,7 +2583,7 @@ BLOCKS += _muuegm.BLOCKS
 
 def render_silksnow_products() -> str:
     return _block(_table(("Product key", "Label", "Manual", "Massage", "Presets", "Split / alarm list", "Fan / heat", "Light", "RGB", "Repeating clock", "Sides"), (
-        (f"`{key}`", row[0], *(", ".join(f"{silksnow.ACTIONS[i][0]} ({_hex(codec.function(silksnow.ACTIONS[i][1], single=True))})" for i in group if silksnow.ACTIONS[i][0] not in silksnow.EXCLUDED_ACTIONS) or "none" for group in row[1:6]), *("yes" if row[i] else "no" for i in (6, 7, 10, 11)))
+        (f"`{key}`", row[0], *(", ".join(f"{silksnow.ACTIONS[i][0]} ({_hex(codec.function(silksnow.ACTIONS[i][1], single=True))})" for i in group) or "none" for group in row[1:6]), *("yes" if row[i] else "no" for i in (6, 7, 10, 11)))
         for key in silksnow.CHOICES for row in (silksnow.PROFILES[key].row,)
     )))
 
@@ -2564,12 +2592,12 @@ def render_silksnow_commands() -> str:
     return _block(_table(("Action", "Raw", "Framed, left", "Program"), (
         (name, _hex(codec.function(short, single=True)), _hex(codec.function(short, action="deviceFunctionItem" + name)), "n/a" if long is None else _hex(codec.function(long)))
         for name, short, long in silksnow.ACTIONS
-        if name not in silksnow.EXCLUDED_ACTIONS and name != "None"
+        if name != "None"
     )))
 
 
 def render_silksnow_settings() -> str:
-    rows = [(action, _hex(codec.function(code, action=action))) for action, code in (("deviceFunctionItemExitLimit", 0), ("deviceFunctionItemCheckClock", 1), ("deviceFunctionItemCheckLight", 1))]
+    rows = [(action, _hex(codec.function(code, action=action))) for action, code in (("deviceFunctionItemExitLimit", 0), ("deviceFunctionItemCheckClock", 1), ("deviceFunctionItemCheckLight", 1), ("deviceFunctionItemCheckMusic", 1))]
     rows += [("RGB power on", _hex(codec.record(4, 4, 1, (0, 1)))), ("RGB power off", _hex(codec.record(4, 4, 1, (0, 0)))), ("RGB color 18, 52, 86", _hex(codec.record(4, 1, 1, (0, 18, 52, 86)))), ("RGB timer 300 minutes", _hex(codec.record(4, 2, 1, (0, 1, 44)))), ("RGB scroll", _hex(codec.record(4, 5, 1, (0, 2, 4)))), ("RGB cycling", _hex(codec.record(4, 5, 1, (0, 1, 3)))), ("RGB breathe", _hex(codec.record(4, 6, 1, (0,)))), ("White color 18, 52, 86 (one write)", _hex(codec.rgb(18, 52, 86))), ("White timer 300 seconds", _hex(codec.light_timer(1, 44))), ("White always on", _hex(codec.light_timer(255, 255))), ("Cancel legacy clock, low then high", "; ".join(_hex(frame) for frame in codec.countdown(0, 0))), ("List repeating alarms", _hex(codec.record(5, 1, 0, (0,)))), ("Delete alarm 1", _hex(codec.record(5, 2, 1, (1,)))), ("Local calendar example", _hex(codec.calendar(datetime(2026, 11, 27, 8, 30, 15))))]
     rows += [
         (

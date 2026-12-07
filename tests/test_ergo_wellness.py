@@ -537,6 +537,7 @@ async def test_settings_and_timed_controls_do_not_inherit_dawn_house_features(ca
         await controller.start_timed_mode("sleep")
     assert {spec.key for spec in controller.controller_state_sensor_specs} == {
         "ergo_wellness_heart_rate", "ergo_wellness_breathing_rate",
+        "ergo_wellness_body_movement_count", "ergo_wellness_self_check_status",
     }
     assert not controller.supports_memory_programming
     assert not controller.supports_single_address_pairing
@@ -759,11 +760,13 @@ async def test_sleep_and_timer_updates_follow_side_occupancy_and_disconnect(monk
         "ergo_wellness_left_bed_presence": True,
         "ergo_wellness_left_heart_rate": 62,
         "ergo_wellness_left_breathing_rate": 15,
+        "ergo_wellness_left_body_movement_count": 1,
     }
     assert update(INDICATIONS[6][1]) == {
         "ergo_wellness_right_bed_presence": False,
         "ergo_wellness_right_heart_rate": None,
         "ergo_wellness_right_breathing_rate": None,
+        "ergo_wellness_right_body_movement_count": 0,
     }
     assert update(INDICATIONS[0][1]) == {
         "ergo_wellness_circulation_ends": now + timedelta(seconds=45),
@@ -776,3 +779,41 @@ async def test_sleep_and_timer_updates_follow_side_occupancy_and_disconnect(monk
     await controller.stop_notify()
     assert coordinator.handle_controller_state_updates.call_args.args[0].key == "ergo_wellness_right_bed_presence"
     assert coordinator.handle_controller_state_updates.call_args.args[0].value is None
+
+
+
+async def test_movement_count_follows_the_live_view():
+    # followup-20261203 ANALYSIS.md:60: with lb=0, exactly bm=4 counts one movement.
+    client = _client()
+    coordinator = _coordinator(client)
+    controller = ErgoWellnessController(coordinator, BED_ID, timed_modes=False)
+    await controller.start_notify()
+    sender, receive = client.start_notify.await_args.args
+
+    def count(bm: int, lb: int = 0) -> object:
+        payload = b'{"data":{"si":0,"hr":60,"br":14,"bm":%d,"lb":%d}}' % (bm, lb)
+        receive(sender, bytearray(payload))
+        updates = coordinator.handle_controller_state_updates.call_args.args
+        return next(u.value for u in updates if u.key == "ergo_wellness_body_movement_count")
+
+    assert [count(4), count(3), count(4), count(4, lb=1), count(0)] == [1, 1, 2, 2, 2]
+    await controller.stop_notify()
+    await controller.start_notify()
+    sender, receive = client.start_notify.await_args.args
+    assert count(4) == 1
+
+
+async def test_self_check_status_follows_the_diagnostic_screen():
+    # ANALYSIS.md:270: 1 <= chkStatu < 49152 starts or updates a run; 49152+ ends it.
+    client = _client()
+    coordinator = _coordinator(client)
+    controller = ErgoWellnessController(coordinator, BED_ID, timed_modes=False)
+    await controller.start_notify()
+    sender, receive = client.start_notify.await_args.args
+    states = []
+    coordinator.handle_controller_state_updates.side_effect = lambda *updates: states.extend(
+        u.value for u in updates if u.key == "ergo_wellness_self_check_status"
+    )
+    for status in (49152, 0, 1, 300, 49152, 49153):
+        receive(sender, bytearray(b'{"chkStatu":%d,"headPlus":9,"data":{}}' % status))
+    assert states == ["running", "running", "complete"]

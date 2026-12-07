@@ -18,7 +18,12 @@ from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import ff_frame as codec
-from ...const import SOLACE_CHAR_UUID, SOLACE_VARIANT_SLEEP_SOPHIE, SOLACE_VARIANT_WOOSA
+from ...const import (
+    SOLACE_CHAR_UUID,
+    SOLACE_VARIANT_HOMEKOBO,
+    SOLACE_VARIANT_SLEEP_SOPHIE,
+    SOLACE_VARIANT_WOOSA,
+)
 from ...controller_state import StateKey, StateUpdate
 from ...profiles.ff_frame import (
     SolaceCommands,
@@ -117,9 +122,10 @@ _ALARM_MODES: Final = {"none": "no_action", "zero_g": "zero_g", "memory_1": "mem
 class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAudioActions):
     """Controller for Solace beds."""
 
-    def __init__(self, coordinator: AdjustableBedCoordinator) -> None:
-        """Initialize the Solace controller."""
+    def __init__(self, coordinator: AdjustableBedCoordinator, *, homekobo: bool = False) -> None:
+        """Initialize the Solace controller; ``homekobo`` is the explicit HomeKobo app choice."""
         super().__init__(coordinator)
+        self._homekobo = homekobo
         self._query_task: asyncio.Task[None] | None = None
         _LOGGER.debug("SolaceController initialized")
 
@@ -127,7 +133,7 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     @property
     def profile(self) -> SolaceProfile:  # ty: ignore[incompatible-property-override]
         """Return the profile for the latest observed BLE name."""
-        return resolve_solace_profile(self._coordinator.ble_device_name)
+        return resolve_solace_profile(self._coordinator.ble_device_name, homekobo=self._homekobo)
 
     @property
     def protocol_diagnostics(self) -> dict[str, str]:
@@ -850,8 +856,18 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     # Circulation massage support
     @property
     def supports_circulation_massage(self) -> bool:
-        """Expose cycle labels only where the fourth zone is proven as hip."""
+        """Expose the full body, head and leg cycles where the app offers them."""
         return self.profile.circulation
+
+    @property
+    def supports_hip_circulation_massage(self) -> bool:
+        """The fourth cycle zone is the hip on layouts with a hip axis (K1)."""
+        return self.profile.circulation and "hip" in self.profile.axes
+
+    @property
+    def supports_lumbar_circulation_massage(self) -> bool:
+        """The fourth cycle zone is the lumbar on layouts with a lumbar axis (K2)."""
+        return self.profile.circulation and "lumbar" in self.profile.axes
 
     async def massage_circulation_full_body(self) -> None:
         """Start full body circulation massage."""
@@ -867,6 +883,10 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
     async def massage_circulation_hip(self) -> None:
         """Start hip circulation massage."""
+        await self.write_command(SolaceCommands.MASSAGE_CIRCULATION_HIP)
+
+    async def massage_circulation_lumbar(self) -> None:
+        """Start lumbar circulation massage; K2 sends K1's hip cycle frame."""
         await self.write_command(SolaceCommands.MASSAGE_CIRCULATION_HIP)
 
     # Massage timer support
@@ -916,4 +936,4 @@ async def build_controller(ctx: BuildContext) -> BedController:
         from ..woosa import WoosaController
 
         return WoosaController(ctx.coordinator)
-    return SolaceController(ctx.coordinator)
+    return SolaceController(ctx.coordinator, homekobo=ctx.variant == SOLACE_VARIANT_HOMEKOBO)

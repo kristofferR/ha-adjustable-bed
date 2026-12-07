@@ -17,7 +17,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import richmat as codec
 from ...command_scheduler import note_frame_skipped
 from ...errors import BedNotConnectedError, invalid
-from ...profiles.silksnow import ACTIONS, EXCLUDED_ACTIONS, PROFILES, TAP_RELEASE, UNGUARDED_LONG
+from ...profiles.silksnow import ACTIONS, PROFILES, TAP_RELEASE, UNGUARDED_LONG
 from ...profiles.silksnow_alarm import MODE_CODES, MODE_PREFIX
 from ...state_keys import LIGHT_TIMER_OPTION, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..builder import BuildContext
@@ -136,18 +136,15 @@ def decode(packet: bytes) -> Event | None:
     event = decode_main(packet)
     if event is None or event.name in {
         "aroma_available",
-        "music_available",
         "snore_available",
         "desk",
         "desk_extra",
-        "accessories",
         "music_volume",
         "shake_gear",
         "snore_detection",
         "bed_exit",
         "sleep_name",
         "music_play",
-        "music_bluetooth",
         "music_follow_intensity",
     }:
         return None
@@ -198,7 +195,6 @@ class SilkSnowController(CasperBaseController):
             self.action_catalog[i][0]: self.action_catalog[i][1:]
             for group in (self.product[1], self.product[2], self.product[3], self.product[5])
             for i in group
-            if self.action_catalog[i][0] not in EXCLUDED_ACTIONS
         }
 
     def _live(self, expected: Link | None = None) -> Link:
@@ -320,6 +316,7 @@ class SilkSnowController(CasperBaseController):
         self._write_with_response = "write-without-response" not in write.properties
         self.events.clear()
         self.alarms.clear()
+        self._music_page_ready.clear()
         self._receive = Receive()
         if notify is not None:
 
@@ -333,6 +330,7 @@ class SilkSnowController(CasperBaseController):
                 ("deviceFunctionItemExitLimit", 0),
                 ("deviceFunctionItemCheckClock", 1),
                 ("deviceFunctionItemCheckLight", 1),
+                ("deviceFunctionItemCheckMusic", 1),
             ):
                 await self._send(codec.function(code, action=action, single=single))
             if self.product[10]:
@@ -440,8 +438,14 @@ class SilkSnowController(CasperBaseController):
     async def async_perform_casper_base_action(
         self, action: str, *, save: bool = False, music_page: bool = False
     ) -> None:
+        if music_page:
+            # The app's music page is Casper Base's own page, gated by the product's
+            # music flag and the bed's music reply.
+            with self._transaction():
+                await super().async_perform_casper_base_action(action, music_page=True)
+            return
         item = self.actions.get(action)
-        if music_page or item is None or save and item[1] is None:
+        if item is None or save and item[1] is None:
             raise invalid("silksnow_action")
         opcode = item[1] if save else item[0]
         assert opcode is not None
@@ -498,8 +502,7 @@ class SilkSnowController(CasperBaseController):
             if (action := hold_actions.get(s.key)) is not None
             else s
             for s in super().controller_button_specs
-            if not s.key.startswith("casper_music_page_")
-            and s.key != "casper_coaxingsleepmode"
+            if s.key != "casper_coaxingsleepmode"
         )
         effects = (
             (

@@ -456,7 +456,13 @@ class Lp2Controller(RichmatClassicController):
         return gestures
 
     def _flags(self, button: Control) -> tuple[str, ...]:
-        """The motors a selected-motor button is listed for."""
+        """The motors a selected-motor button is listed for.
+
+        U3RM's motor selector moves motor 3, 4 or 5 with the same buttons, so each
+        gets its own; every other layout's buttons move motor 3.
+        """
+        if self.layout == "U3RM" and button.tag in ("51", "52"):
+            return ("53", "54", "55")
         return ("53",)
 
     def _gestures(self, wire: Wire) -> tuple[Gesture, ...]:

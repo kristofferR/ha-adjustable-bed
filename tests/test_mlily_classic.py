@@ -44,7 +44,7 @@ from custom_components.adjustable_bed.profiles.mlily_classic import (
     advertised_faceplate,
 )
 from custom_components.adjustable_bed.profiles.mlily_classic_data import LAYOUT_CODES
-from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
+from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES, SYNCHRO_MODE
 from tests.error_helpers import raises_key
 from tests.form_helpers import marker_default
 from tests.hold_lease_wire import virtual_clock
@@ -124,8 +124,7 @@ def test_the_bed_catalog_covers_the_admitted_layout_inventory():
     assert LEGACY_FACEPLATES.keys() == BINDINGS.keys()
     assert len(LAYOUT_CODES) == 558
     assert LAYOUT_CODES - FACEPLATES.keys() == {
-        "6HRM", "D6RM", "DYRM", "FWRM", "QRRM", "RMCS", "TEST", "WFRM",
-        "ZRS0", "ZRS1", "ZRS2", "ZRS3",
+        "6HRM", "FWRM", "QRRM", "RMCS", "TEST", "WFRM", "ZRS0", "ZRS1", "ZRS2", "ZRS3",
     }
 
 
@@ -307,7 +306,7 @@ async def test_stream_lease_outlasts_tap_budget_without_duplicate_release(clock)
 async def test_standard_actions_and_direct_popup_keep_their_own_framing(clock):
     controller, c = make()
     await controller.start_notify()
-    assert [axis.key for axis in controller.motor_control_specs] == ["back", "legs"]
+    assert [axis.key for axis in controller.motor_control_specs] == ["back", "legs", "motor_3"]
     assert controller.memory_slot_count == 2
     assert controller.supports_massage_timer
     await controller.preset_memory(1)
@@ -467,21 +466,29 @@ async def test_u3rm_presets_route_the_shared_arrows(clock):
     ]
 
 
-async def test_gvrm_exposes_only_untagged_controls_on_the_bare_route(clock):
+async def test_gvrm_head_bank_uses_both_links_and_untagged_keys_need_p2(clock):
     controller, c = make("GVRM")
     await controller.start_notify()
-    assert not controller.motor_control_specs
+    assert [axis.key for axis in controller.motor_control_specs] == ["back"]
     await controller.preset_tv()
     await controller.preset_flat()
     await controller.lights_toggle()
     await controller.massage_off()
-    assert frames(c.client) == (["42"] * 3 + ["6e"] + ["45"] * 3 + ["6e"]
-                                + ["46"] * 3 + ["6e"] + ["47"] * 3 + ["6e"])
+    await controller.move_back_up()
+    await controller.massage_head_up()
+    await controller.massage_head_toggle()
+    assert frames(c.client) == [
+        frame for key in ("42", "45", "46", "47", "31", "37", "35") for frame in (key, key, key, "6e")
+    ]
 
     framed, c = make("GVRM", route(0))
-    with raises_key("mlily_classic_gatt"):
-        await framed.start_notify()
-    assert not frames(c.client)
+    await framed.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    await framed.move_back_down()
+    await framed.massage_head_down()
+    with raises_key("feature_not_supported"):
+        await framed.preset_flat()
+    assert frames(c.client) == ["6e010032a1"] * 3 + ["6e01006edd"] + ["6e010038a7"] * 3 + ["6e01006edd"]
 
 
 async def test_a3rm_separates_old_massage_start_from_the_matching_timer_byte(clock):
@@ -769,12 +776,32 @@ async def test_y6rm_timer_state_clears_before_reconnect(clock):
 
 
 async def test_other_layouts_do_not_send_the_y6rm_timer(clock):
-    controller, c = make("D1RM")
+    controller, c = make("AJRM")
     await controller.start_notify()
     assert not controller.supports_massage_timer
     with raises_key("option_unavailable"):
         await controller.set_massage_timer(10)
     c.client.write_gatt_char.assert_not_awaited()
+
+
+@pytest.mark.parametrize(("code", "off"), [("D1RM", "6e01005ecd"), ("D9RM", "6e01008bfa")])
+async def test_timer_slider_stops_send_framed_commands_without_end(code, off, clock):
+    controller, c = make(code)
+    await controller.start_notify()
+    assert controller.massage_timer_options == [120, 180, 300]
+    assert controller.massage_timer_can_turn_off
+    for minutes in (120, 180, 300, 0):
+        await controller.set_massage_timer(minutes)
+        c.handle_controller_state_updates.assert_called_with(MASSAGE_TIMER_MINUTES(minutes))
+    assert frames(c.client) == ["6e01005fce", "6e010063d2", "6e010061d0", off]
+    with raises_key("option_unavailable"):
+        await controller.set_massage_timer(10)
+    # A running stop is not reported as Off after the link drops.
+    await controller.set_massage_timer(120)
+    controller.on_disconnect()
+    assert MASSAGE_TIMER_MINUTES(None) not in [
+        update for call in c.handle_controller_state_updates.call_args_list for update in call.args
+    ]
 
 
 async def test_sparse_memory_slot_is_not_renumbered(clock):
@@ -1037,3 +1064,154 @@ async def test_paired_stop_also_captures_its_link_before_waiting(hass, runtime, 
 
     assert frames(old) == frames(replacement) == []
     await pair.async_shutdown()
+
+
+@pytest.mark.parametrize(("code", "axis", "raw", "framed"), [
+    ("AARM", "motor_3", ("3f", "40"), ("6e01003fae", "6e010040af")),
+    ("AARM", "motor_4", ("41", "42"), ("6e010041b0", "6e010042b1")),
+    ("AARM", "motors_3_4", ("43", "44"), ("6e010043b2", "6e010044b3")),
+    ("C2RM", "motor_5", ("71", "72"), ("6e010071e0", "6e010072e1")),
+    ("E6RM", "motor_6", ("73", "74"), ("6e010073e2", "6e010074e3")),
+    ("EURM", "motor_7", ("d0", "d1"), ("6e0100d03f", "6e0100d140")),
+    ("ZORM", "motors_2_3", ("96", "97"), ("6e01009605", "6e01009706")),
+    ("P2RM", "motors_3_4_tilt", ("5b", "5c"), ("6e01005bca", "6e01005ccb")),
+    ("BORM", "tilt", ("22", "21"), ("6e01002291", "6e01002190")),
+    ("D6RM", "motor_3", ("3f", "40"), ("6e01003fae", "6e010040af")),
+    # BERM's fourth motor raises with its own key and lowers with an old-short byte.
+    ("BERM", "motor_4", ("44", "45"), ("6e010044b3", "6e010042b1")),
+])
+@pytest.mark.parametrize("route_index", [0, 2])
+async def test_numbered_handset_motors_are_held_covers(code, axis, raw, framed, route_index, clock):
+    controller, c = make(code, route(route_index))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    spec = next(spec for spec in controller.motor_control_specs if spec.key == axis)
+    await spec.open_fn(controller)
+    await spec.close_fn(controller)
+    up, down = framed if route_index == 0 else raw
+    end = "6e01006edd" if route_index == 0 else "6e"
+    assert frames(c.client) == [up] * 3 + [end] + [down] * 3 + [end]
+
+
+@pytest.mark.parametrize(("code", "key", "raw", "framed"), [
+    ("DJRM", "mlily_classic_get_up_assist", "3d", "6e01003dac"),
+    ("XFRM", "mlily_classic_wake_up_once", "3d", "6e01003dac"),
+    ("OWRM", "mlily_classic_foot_up_once", "3e", "6e01003ead"),
+    ("OWRM", "mlily_classic_head_down_once", "22", "6e01002291"),
+    ("AERM", "mlily_classic_head_foot_up_once", "23", "6e01002392"),
+    ("OORM", "mlily_classic_position_3", "23", "6e01002392"),
+    ("DYRM", "mlily_classic_head_up_legs_down", "21", "6e01002190"),
+    ("APRM", "mlily_classic_synced_operation", "23", "6e01002392"),
+    ("C7RM", "mlily_classic_flat_2", "6c", "6e01006cdb"),
+    ("ONRM", "mlily_classic_position_1", "31", "6e010031a0"),
+    ("FIRM", "mlily_classic_recline", "f6", "6e0100f665"),
+    ("FIRM", "mlily_classic_save_recline", "f7", "6e0100f766"),
+    ("FRRM", "mlily_classic_save_relax", "f7", "6e0100f766"),
+    ("THRM", "mlily_classic_speed_up", "48", "6e010036a5"),
+    ("A2RM", "mlily_classic_constant", "3a", "6e01003aa9"),
+    ("R2RM", "mlily_classic_intensity_2", "4d", "6e01004dbc"),
+    ("R2RM", "mlily_classic_intensity_3", "4e", "6e010068d7"),
+    ("B8RM", "mlily_classic_wave_3", "4b", "6e01004bba"),
+    ("F4RM", "mlily_classic_vibration", "d6", "6e0100d645"),
+    ("AURM", "mlily_classic_motion_massage_15", "76", "6e010076e5"),
+    ("UYRM", "mlily_classic_aroma", "3b", "6e01003baa"),
+    ("CZRM", "mlily_classic_light_off", "75", "6e010075e4"),
+    ("F4RM", "mlily_classic_play_pause", "d7", "6e0100d746"),
+    ("G7RM", "mlily_classic_speaker_power", "d8", "6e0100d847"),
+    ("FGRM", "mlily_classic_music_lock", "d9", "6e0100d948"),
+    ("CWRM", "mlily_classic_next_track", "b8", "6e0100b827"),
+])
+@pytest.mark.parametrize("route_index", [0, 2])
+async def test_other_handset_buttons_send_their_own_key(code, key, raw, framed, route_index, clock):
+    controller, c = make(code, route(route_index))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    spec = next(spec for spec in controller.controller_button_specs if spec.key == key)
+    await spec.press_fn(controller)
+    expected = [framed, "6e01006edd"] if route_index == 0 else [raw, "6e"]
+    assert frames(c.client) == expected
+
+
+@pytest.mark.parametrize(("code", "keys", "sent"), [
+    ("O6RM", ("massage_all_up", "massage_all_down", "massage_head_toggle", "massage_foot_toggle"),
+     ("34", "35", "32", "33")),
+    ("Y2RM", ("massage_all_toggle",), ("6f",)),
+    ("ZHRM", ("massage_all_off",), ("47",)),
+    ("B1RM", ("massage_all_off",), ("5a",)),
+    ("DSRM", ("massage_all_off", "child_lock_toggle"), ("5e", "84")),
+])
+async def test_handset_massage_and_lock_keys_use_the_shared_buttons(code, keys, sent, clock):
+    controller, c = make(code)
+    await controller.start_notify()
+    controls = {
+        spec.key: spec for spec in BUTTON_DESCRIPTIONS
+        if _should_add_button(spec, controller, controller.auto_enable_massage)
+    }
+    for key in keys:
+        press = controls[key].press_fn
+        assert press is not None
+        await press(controller)
+    assert frames(c.client) == [frame for byte in sent for frame in (byte, "6e")]
+
+
+async def test_massage_wave_tap_and_long_press_off_are_separate_controls(clock):
+    controller, c = make("I0RM")
+    await controller.start_notify()
+    wave = next(spec for spec in controller.controller_button_specs if spec.key == "mlily_classic_wave")
+    await wave.press_fn(controller)
+    await controller.massage_off()
+    assert frames(c.client) == ["39", "6e", "47", "6e"]
+
+
+@pytest.mark.parametrize(("route_index", "expected"), [
+    (0, [("6e010084f3", 0), ("6e01006edd", 50)]),
+    (2, [("84", 0)]),
+])
+async def test_long_press_only_lock_ends_like_the_app(route_index, expected, clock):
+    controller, c = make("AORM", route(route_index))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    loop = asyncio.get_running_loop()
+    times = []
+    c.client.write_gatt_char.side_effect = lambda *args, **kwargs: times.append(loop.time())
+    await controller.child_lock_toggle()
+    sent = [(frame, round((at - times[0]) * 1000)) for frame, at in zip(frames(c.client), times, strict=True)]
+    assert sent == expected
+
+
+@pytest.mark.parametrize(("code", "route_index", "expected"), [
+    ("DXRM", 0, ["6e0100bc2b", "6e01006edd", "6e0100bd2c", "6e01006edd"]),
+    ("DXRM", 2, ["bc", "bd"]),
+    ("E3RM", 2, ["bc", "6e", "bd", "6e"]),
+])
+async def test_sync_keys_are_the_synchro_switch(code, route_index, expected, clock):
+    controller, c = make(code, route(route_index))
+    await controller.start_notify()
+    c.client.write_gatt_char.reset_mock()
+    assert controller.supports_synchro
+    await controller.set_synchro(True)
+    c.handle_controller_state_updates.assert_called_with(SYNCHRO_MODE(True))
+    await controller.set_synchro(False)
+    c.handle_controller_state_updates.assert_called_with(SYNCHRO_MODE(False))
+    assert frames(c.client) == expected
+
+
+async def test_c2rm_mode_keys_are_the_preset_gesture_select(clock):
+    controller, c = make("C2RM")
+    await controller.start_notify()
+    (gesture,) = controller.controller_select_specs
+    await gesture.select_fn(controller, "hold")
+    await gesture.select_fn(controller, "release")
+    assert frames(c.client) == ["22", "6e", "21", "6e"]
+
+
+@pytest.mark.parametrize(("code", "press", "raw"), [
+    ("A3RM", lambda controller: controller.program_memory(1), "43"),
+    ("A3RM", lambda controller: controller.program_memory(2), "45"),
+    ("ONRM", lambda controller: controller.preset_flat(), "38"),
+])
+async def test_bare_link_uses_the_widgets_old_bytes(code, press, raw, clock):
+    controller, c = make(code)
+    await controller.start_notify()
+    await press(controller)
+    assert frames(c.client) == [raw, "6e"]

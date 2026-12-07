@@ -126,6 +126,25 @@ async def test_touch_icons_are_buttons_named_after_their_pictures(clock, code, k
     assert frames(coordinator) == ["6d", tick, "6e"]
 
 
+@pytest.mark.parametrize(
+    ("code", "name"),
+    [("T2", "preset_memory_3"), ("T3", "preset_memory_3"), ("02", "preset_zero_g"),
+     ("0B", "preset_zero_g"), ("T4", "preset_zero_g")],
+)
+async def test_counter_preset_keeps_its_key_and_shows_the_layouts_label(clock, code, name):
+    # T2 and T3 draw SET on this key: like their M1 and M2, a tap recalls it and
+    # a long hold stores it, so it is a third memory there and zero gravity elsewhere.
+    controller, coordinator = make("zero_g", code)
+    await controller.start_notify()
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    recall, save = specs["richmat_legacy_h26_zg"], specs["richmat_legacy_h26_zg_save"]
+    assert recall.translation_key == name
+    assert (save.translation_key == "program_memory_3") == (name == "preset_memory_3")
+    assert recall.invalidates_position and save.requires_confirmation
+    await recall.press_fn(controller)
+    assert frames(coordinator) == ["6d", "45", "45", "45", "6e"]
+
+
 async def test_v1_startup_save_delay_and_confirmation(clock):
     controller, coordinator = make("zero_g", "V1")
     await controller.async_on_connect(MagicMock())

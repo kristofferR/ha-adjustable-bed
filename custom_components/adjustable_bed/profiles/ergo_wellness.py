@@ -58,6 +58,13 @@ class SleepReading:
     occupied: bool
     heart_rate: int
     breathing_rate: int
+    # The live views count a movement for each in-bed sample whose ``bm`` is 4.
+    movement: bool = False
+
+
+# BedDiagnosticTestActivity: 1 <= chkStatu < 49152 runs the self-check, and
+# 49152 or more ends a running one.
+SELF_CHECK_DONE: Final = 49152
 
 
 def _int32(value: object) -> TypeGuard[int]:
@@ -118,7 +125,20 @@ def decode_reply(payload: bytes, *, single_sleeper: bool = False) -> TimedMode |
     side = data.get("si", 0)
     if not single_sleeper and side not in (0, 1):
         return None
-    return SleepReading(side, data["lb"] == 0, data["hr"], data["br"])
+    occupied = data["lb"] == 0
+    return SleepReading(
+        side, occupied, data["hr"], data["br"], movement=occupied and data.get("bm") == 4
+    )
+
+
+def self_check_status(payload: bytes) -> int | None:
+    """Read ``chkStatu`` from a self-check indication (BedDiagnosticTestBean)."""
+    try:
+        data = codec.parse_json_indication(payload, require_unique_keys=True)
+    except RecursionError:
+        return None
+    status = None if data is None else data.get("chkStatu")
+    return status if _int32(status) else None
 
 
 def known_bed_id(value: object) -> str | None:

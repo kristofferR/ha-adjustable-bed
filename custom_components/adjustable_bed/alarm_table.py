@@ -72,6 +72,15 @@ def _relative_seconds(row: OneTimeAlarmRecord, now: datetime) -> int:
     return (milliseconds(target_utc) - milliseconds(now_utc)) // 1000
 
 
+def one_time_pending(row: OneTimeAlarmRecord, now: datetime) -> bool:
+    """Whether a one-time alarm still lies later today, so it has not gone off."""
+    try:
+        _relative_seconds(row, now)
+    except ValueError:
+        return False
+    return True
+
+
 @dataclass(frozen=True, slots=True)
 class AlarmTableScheduleSpec:
     """Exact caller encoding; capacity applies to both tables before dispatch."""

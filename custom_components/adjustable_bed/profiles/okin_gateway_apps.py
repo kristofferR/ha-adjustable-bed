@@ -9,6 +9,12 @@ WRITE_UUID: Final = "62741525-52f9-8864-b1ab-3b3a8d65950b"
 FEEDBACK_UUID: Final = "62741625-52f9-8864-b1ab-3b3a8d65950b"
 INFO_SERVICE: Final = "0000180a-0000-1000-8000-00805f9b34fb"
 CCCD: Final = "00002902-0000-1000-8000-00805f9b34fb"
+# The receiver's Bluetooth name. Swissflex and Rummel remote write a trimmed
+# name of up to NAME_UNITS UTF-16 units to any NAME_WRITE. BicoFlex writes it to
+# the settings service when present, otherwise to NAME_WRITE in NAME_SERVICE.
+NAME_SERVICE: Final = "92111420-72ab-4564-62ef-2a881286a6b0"
+NAME_WRITE: Final = "92111422-72ab-4564-62ef-2a881286a6b0"
+NAME_UNITS: Final = 30
 REFRESH_MS: Final = 90
 RELEASE_TICKS: Final = 11
 ARM_MASK: Final = 0x00010000

@@ -6,7 +6,7 @@ import asyncio
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from bleak.exc import BleakError
 
@@ -65,6 +65,8 @@ class Roles(Channels):
     plain: bool = False
     auxiliary: Channels | None = None
     table: BleakGATTServiceCollection | None = None
+    # The receiver's Bluetooth name writer, if it has one.
+    name: BleakGATTCharacteristic | None = None
 
     def encode(self, mask: int) -> bytes:
         return codec.frame(mask) if self.plain else codec.gateway_frame(mask)
@@ -125,7 +127,16 @@ def _bicoflex_roles(table: BleakGATTServiceCollection) -> Roles:
             char for uuid in profile.INFO_ROLES
             if (char := role(service, uuid, optional=True)) is not None and "read" in char.properties
         )
-    return Roles(main.write, main.feedback, main.response, information, plain, auxiliary, table)
+    if auxiliary is not None:
+        name = auxiliary.write
+    else:
+        # An ambiguous optional name role leaves rename unavailable, not control.
+        names = [
+            char for service in table if service.uuid.lower() == profile.NAME_SERVICE
+            for char in service.characteristics if char.uuid.lower() == profile.NAME_WRITE
+        ]
+        name = names[0] if len(names) == 1 else None
+    return Roles(main.write, main.feedback, main.response, information, plain, auxiliary, table, name)
 
 
 def select_roles(client: BleakClient, address: str, *, bicoflex: bool = False) -> Roles:
@@ -141,9 +152,11 @@ def select_roles(client: BleakClient, address: str, *, bicoflex: bool = False) -
         raise BedNotConnectedError(RECEIVER_ERROR)
     info = [char for char in chars if char.uuid.lower() in profile.INFO_ROLES]
     counts = Counter(char.uuid.lower() for char in info)
+    name = [char for char in chars if char.uuid.lower() == profile.NAME_WRITE]
     return Roles(
         tx[0], rx[0], _write_mode(tx[0], rx[0]),
         tuple(char for char in info if counts[char.uuid.lower()] == 1 and "read" in char.properties),
+        name=name[0] if len(name) == 1 else None,
     )
 
 
@@ -179,6 +192,7 @@ class OkinGatewayAppController(BedController):
         self._layout = layout
         self._address = address
         self._link: _Link | None = None
+        self._name_write: bytes | None = None
         self._controls = {
             f"{motor}_{direction}": mask
             for motor, masks in (
@@ -213,6 +227,56 @@ class OkinGatewayAppController(BedController):
     @property
     def supports_preset_flat(self) -> bool:
         return False
+
+    @property
+    def supports_device_rename(self) -> bool:
+        return True
+
+    @property
+    def device_rename_needs_live_validation(self) -> bool:
+        return True
+
+    def _name_payload(self, link: _Link, name: str) -> bytes:
+        writer = link.roles.name
+        if writer is None or not {"write", "write-without-response"}.intersection(writer.properties):
+            raise invalid("device_rename_not_supported", device_name=self._coordinator.name)
+        if self._bicoflex:
+            css = link.roles.auxiliary is not None
+            try:
+                return codec.smart_remote_name(name, css=css)
+            except ValueError as error:
+                raise invalid("okin_remote_bts_name", limit=18 if css else 20) from error
+        # Java's trim() drops every character up to U+0020; length counts UTF-16 units.
+        trimmed = name.strip("".join(map(chr, range(0x21))))
+        if not 1 <= len(trimmed.encode("utf-16-le")) // 2 <= profile.NAME_UNITS:
+            raise invalid("okin_gateway_name", limit=profile.NAME_UNITS)
+        return trimmed.encode()
+
+    def validate_device_rename(self, name: str) -> None:
+        self._name_payload(self._live(), name)
+
+    async def rename_device(self, name: str) -> None:
+        link = self._live()
+        payload = self._name_payload(link, name)
+        char = link.roles.name
+        assert char is not None
+        self._name_write = payload
+        try:
+            # Android's default write type: without response only when the receiver offers it.
+            await self._write_gatt_with_retry(
+                char.uuid, payload, cancel_event=self._coordinator.cancel_command,
+                characteristic=char, expected_client=link.client,
+                response="write-without-response" not in char.properties,
+                before_write=lambda: self._check_link(link), settle_write=True, write_timeout=_WRITE_TIMEOUT,
+            )
+        finally:
+            self._name_write = None
+
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, Any] | None:
+        if command == self._name_write:
+            # A typed name stays out of logs and support bundles.
+            return {"redacted": True, "length": len(command), "command": "rename"}
+        return super()._format_command_trace_payload(command)
 
     @property
     def supports_lights(self) -> bool:

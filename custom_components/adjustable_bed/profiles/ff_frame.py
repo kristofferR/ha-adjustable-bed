@@ -154,6 +154,20 @@ SOLACE_PROFILES: Final[dict[str, SolaceProfile]] = {
             query_delay_ms=300,
             query_spacing_ms=500,
         ),
+        # HomeKobo's K2/W4/Q2 route for the Common names; it always adds massage.
+        SolaceProfile(
+            key="home_w4",
+            # One start frame, then STOP at release (#483).
+            execution=ExecutionCapabilities(hold="latched"),
+            axes=("back", "legs"),
+            presets=True,
+            memory_slots=2,
+            queries="q2",
+            massage=True,
+            light_timer=True,
+            query_delay_ms=300,
+            query_spacing_ms=500,
+        ),
         SolaceProfile(
             key="home_k1",
             # One start frame, then STOP at release (#483).
@@ -177,6 +191,7 @@ SOLACE_PROFILES: Final[dict[str, SolaceProfile]] = {
             memory_slots=2,
             queries="home_k2",
             massage=True,
+            circulation=True,
             light_timer=True,
             query_delay_ms=300,
             query_spacing_ms=500,
@@ -253,8 +268,12 @@ _HOME_K2_NAMES = ("qms-jq-d", "qms4")
 _LEGACY_S4_Y_PATTERN = re.compile(r"^s4-y-\d+-[a-z0-9]+$", re.IGNORECASE)
 
 
-def resolve_solace_profile(device_name: str) -> SolaceProfile:
-    """Resolve the narrowest name-selected route proven for an observed BLE name."""
+def resolve_solace_profile(device_name: str, *, homekobo: bool = False) -> SolaceProfile:
+    """Resolve the narrowest name-selected route proven for an observed BLE name.
+
+    The Common names are shared by HomeKobo and Sweet Night; only an explicit
+    HomeKobo choice adds that app's massage to them.
+    """
     name = device_name.strip().lower()
     if _LEGACY_S4_Y_PATTERN.fullmatch(name):
         key = "legacy_s4_y"
@@ -270,7 +289,7 @@ def resolve_solace_profile(device_name: str) -> SolaceProfile:
     elif any(name.startswith(prefix) for prefix in _HOME_K2_NAMES):
         key = "home_k2"
     elif name.startswith(("qms-mq", "qms2", "my qms2")):
-        key = "common"
+        key = "home_w4" if homekobo else "common"
     elif any(name.startswith(prefix) for prefix in _HOME_K1_FALLBACK_NAMES):
         key = "home_k1"
     else:

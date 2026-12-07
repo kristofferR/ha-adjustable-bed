@@ -366,7 +366,15 @@ The rates and presence come from the bed's control connection. Choose
 
 Head, foot and optional tilt movement, Flat, Zero Gravity, two position buttons,
 optional massage cycles and zone increase/decrease, bedside lamp toggle and
-brightness are available. Both position buttons use the same slot key for a
+brightness are available. The app's China, Singapore and Korea remote pages
+add **One-key sleep**, **One-key recovery**, the yoga page's **Little
+swallow pose** and the three choices of the SoundWave massage picker
+(**Relaxation massage**, **Better sleep massage** and **Lumbar relaxation
+massage**); enable them if your app shows them. The head and foot
+massage zones' 1 to 30 minute timers are the `massage_timer` operation of
+[`ergosportive_settings`](../SERVICES.md#ergosportive). The app's all-zone
+timer, offered only with Hardware218 firmware and a newer control box, is not
+yet available. Both position buttons use the same slot key for a
 tap and for each repeat of a held recall. The `goto_preset` action accepts
 the enabled slot numbers 1 and 2. The app's gesture establishes recall
 and supplies no separate programming command.
@@ -418,6 +426,15 @@ no bed-network provisioning.
 | Read sleep data storage | `610473653D3F46` (ASCII) |
 | Read anti-snore head angle | `AA 01 00 04 00 06 F4 55` |
 | Run bed self-check | `AA 01 00 08 00 20 00 00 00 80 56 55` |
+| One-key sleep | `6405000040000155` (ASCII) |
+| One-key recovery | `6405000000400155` (ASCII) |
+| Little swallow pose | `AA 03 00 0A 00 04 01 00 00 01 00 F9 F3 55` |
+| Hardware221 one-key yoga frame | `AA 07 00 0C 00 04 05 01 0F 07 00 00 00 E3 E9 55` |
+| Hardware221 yoga page frame | `AA 07 00 0C 00 04 05 01 32 01 00 00 00 C6 E9 55` |
+| Massage timer, 10 minutes | `AA07000F000A00000000000010580200007555` (ASCII) |
+| Relaxation massage | `650A040404040000EE0A000088` (ASCII) |
+| Better sleep massage | `650A020202020000EE09000091` (ASCII) |
+| Lumbar relaxation massage | `650A030303030000EE0E000088` (ASCII) |
 <!-- /generated -->
 
 #### Timing and release
@@ -435,6 +452,18 @@ memory sends its first slot key at 300 ms, repeats every 300 ms, then sends a
 neutral frame 500 ms after the hold ends. Hardware221's secondary release
 applies to a tap of a memory key. A reported brightness value can update a pending
 setting on the same connection.
+
+One-key sleep and recovery send their ASCII frame 300 ms after the press and
+neutral frames at 1300 and 1500 ms; Hardware221 first sends the yoga frame
+(7, 15). Little swallow sends its key at once and neutral frames at 800 and
+1200 ms; Hardware221 adds the yoga frame (1, 50) at 400 ms. A SoundWave
+massage sends its ASCII frame 300 ms after the press and neutral frames at 800
+and 1100 ms; Hardware221 adds the yoga zero at 1400 ms. A massage timer
+for a zone that is not reported running starts that zone's massage first,
+then sends the timer frame at 900 and 1100 ms and, on Hardware221, the yoga
+zero at 1400 ms. While the zone runs, as a massage report within the last
+2.5 s (MCU above 2.09) or 5.5 s shows, it sends the timer at once and, on
+Hardware221, the yoga zero at 300 ms.
 
 Cleanup finishes on its original link before a queued replacement can run.
 A reconnect or subscription replacement invalidates old callbacks and pending

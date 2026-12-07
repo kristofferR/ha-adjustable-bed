@@ -415,6 +415,12 @@ class EnsoController(KeesonController):
         self.validate_device_rename(name)
         await self.write_command(app.rename(name))
 
+    def _format_command_trace_payload(self, command: bytes) -> dict[str, object] | None:
+        if command.startswith(b"\xef\x02"):
+            # The whole record holds the typed name, including its checksum.
+            return {"redacted": True, "length": len(command), "command": "rename"}
+        return super()._format_command_trace_payload(command)
+
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         link = self._live()
         notify = link.notify

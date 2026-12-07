@@ -34,6 +34,8 @@ MASSAGE: Final = {
     "massage_timer_all_off": (0x00000200, "Massage timer / all off"),
 }
 LIGHT: Final = 0x00020000
+# The rename editor accepts 14 UTF-16 units; the frame copies that many UTF-8 bytes.
+RENAME_UNITS: Final = 14
 LIGHT_LABEL: Final = "Under-bed light"
 TIMER_LENGTH: Final = 16
 TIMER_FLAGS_OFFSET: Final = 13

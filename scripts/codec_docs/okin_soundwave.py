@@ -74,6 +74,15 @@ def commands() -> str:
             )
     for name in ("massage_on", "massage_off"):
         rows.append(("bed page " + name.replace("_", " "), "P2", _hex(app.encode_word("P2", app.WORDS[name]))))
+    for key in app.AUDIO_KEYS:
+        rows.append((key.replace("_", " "), "P2", _hex(app.audio_key(key))))
+    rows += [
+        ("speaker volume 15", "P2", _hex(app.speaker_volume(app.VOLUME_MAX))),
+        ("reset speaker", "P2", _hex(app.speaker_setting(app.SPEAKER_RESET))),
+        ("prompt sound volume 15", "P2", _hex(app.prompt_volume(app.VOLUME_MAX))),
+        ("mute prompt sound", "P2", _hex(app.speaker_setting(app.PROMPT_MUTE))),
+        ("unmute prompt sound", "P2", _hex(app.speaker_setting(app.PROMPT_UNMUTE))),
+    ]
     rows.append(
         ("opaque bed diagnostic query", "P3", _hex(okin_nframe.parameter_record(0xB4, (1,))))
     )

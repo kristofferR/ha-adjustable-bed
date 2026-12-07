@@ -87,3 +87,32 @@ async def test_disconnect_during_brightness_does_not_restore_connection_scoped_s
     with virtual_clock():
         await controller.set_brightness(13)
     assert coordinator.controller_state[bed.BRIGHTNESS] is None
+
+
+@pytest.mark.parametrize(("zone", "key"), [("head", "massage_head_up"), ("feet", "massage_feet_up")])
+async def test_massage_timer_action_restarts_its_zone(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, zone, key
+):
+    from custom_components.adjustable_bed.profiles import ergosportive as app
+
+    entry, coordinator = await native(hass, mock_bleak_client)
+    device = next(
+        e for e in er.async_get(hass).entities.values() if e.config_entry_id == entry.entry_id
+    ).device_id
+    writes = []
+
+    async def record(char, frame, **kwargs):
+        writes.append(bytes(frame))
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    with virtual_clock():
+        await hass.services.async_call(
+            const.DOMAIN, "ergosportive_settings",
+            {"device_id": device, "operation": "massage_timer", "massage_zone": zone, "massage_minutes": 10},
+            blocking=True,
+        )
+    timer = codec.ergosportive_massage_timer(10)
+    assert writes[writes.index(codec.instruction(app.WORDS[key])):] == [
+        codec.instruction(app.WORDS[key]), codec.instruction(0), timer, timer,
+    ]
+    assert await hass.config_entries.async_unload(entry.entry_id)

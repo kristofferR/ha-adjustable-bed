@@ -17,14 +17,14 @@
 | Analyzed | App | Package ID | Profiles |
 |----------|-----|------------|----------|
 | ✅ | [Stareep](https://play.google.com/store/apps/details?id=com.dreame.yuexsleep) 1.1.0 (17) | `com.dreame.yuexsleep` | [R3 (FI)](#r3-fi), [S3 (MI)](#s3-mi), [MI 70](#mi-70) |
-| ✅ | Stareep 1.0.6 (12) | `com.dreames.yuexsleep` | [R3 and S3 (1.0.6)](#stareep-106) |
+| ✅ | Stareep 1.0.6 (12) | `com.dreames.yuexsleep` | [R3 (FI)](#r3-fi), [S3 (MI)](#s3-mi), [1.0.6 choice](#stareep-106) |
 
 ## Features
 
 | Feature | R3 (FI) | S3 (MI) | MI 70 |
 |---------|---------|---------|-------|
 | Movement | Back and legs. R3 Ultra and R3 XT also have head and waist controls. | Back and legs when the receiver reports both motors. | Unavailable |
-| Presets | Flat, Zero gravity, TV, Anti-snore, Cradle sleep, Stretch, Random position and other Stareep scenes. Waist care on Ultra and XT. | Flat, Zero gravity, Cradle sleep and Stretch | Unavailable |
+| Presets | Flat, Zero gravity, TV, Anti-snore, Cradle sleep, Stretch, Random position and other Stareep scenes. Waist care on Ultra and XT. | Flat, Zero gravity, TV, Cradle sleep, Reading, Flexible wake-up, Relax after standing, Edema relief and Stretch | Unavailable |
 | Lights | Night light with brightness and timer. Motion-activated light on R3 Pro, Plus, Ultra and XT. | Night light with brightness, timer and time remaining on S3 Ultra | Unavailable |
 | Child lock | Switch with state readback | Unavailable | Unavailable |
 | Anti-snore | One mode on R3 Pro, Plus, Ultra and XT. Sensitivity on Plus, and on Ultra and XT when the module reports it is connected. | Unavailable | Unavailable |
@@ -215,6 +215,11 @@ formatting for the ciphertext and CRC.
 | Flat | `AA 10 15 51 5C 98 0E DB 57 74 90 30 42 99 24 B8 3C 31 3A 87 EF` |
 | Zero gravity | `AA 10 15 AC 3D F6 A4 22 F1 60 E0 50 32 66 7F 1B 29 3D 0F C7 BC` |
 | Cradle sleep | `AA 10 15 E3 53 C9 F7 3C 75 05 AA 3A 0E 7E 46 AD 6F C9 E4 4B B4` |
+| TV | `AA 10 15 A6 1B CA 0D 1B 70 5C F6 F5 F6 36 28 D3 32 69 18 97 29` |
+| Reading | `AA 10 15 DA 7B 2C 5F 6C B0 D1 A0 B3 C1 8A 16 AD 24 3A CC CA 71` |
+| Flexible wake-up | `AA 10 15 EB A9 C8 E8 0D E6 61 FE 1C 3F CE 9F 16 88 96 32 56 AD` |
+| Relax after standing | `AA 10 15 68 61 49 3C 78 57 7F 80 EC 94 D0 05 B2 A5 74 02 EC 10` |
+| Edema relief | `AA 10 15 80 2D C0 97 44 66 C6 CA FD 32 97 D8 29 FA 15 96 1D 58` |
 | Stretch raise | `AA 10 15 24 B5 EC 21 6A 55 9F 0B 7B D1 BB 87 00 01 91 0F 60 A7` |
 | Stretch flat | `AA 10 15 EF 2E 66 CD 22 89 54 01 B6 38 7D 50 F8 0B A3 8C A0 96` |
 | Stretch STOP | `AA 10 15 2A E7 DB DF 4B 12 EF 87 C1 05 35 00 06 3A 45 5E 09 1D` |
@@ -343,7 +348,8 @@ or proxy that can send the whole frame.
 #### Controls
 
 The S3 motor base has back and leg covers with separate STOP commands, plus
-buttons for Flat, Zero gravity, Cradle sleep and Stretch. S3 Ultra has night-light
+buttons for Flat, Zero gravity, TV, Cradle sleep, Reading, Flexible wake-up,
+Relax after standing, Edema relief and Stretch. S3 Ultra has night-light
 power and brightness from 0 to 100, with durations of 15 minutes, 30 minutes,
 1 hour, 2 hours, 3 hours, 4 hours and 8 hours.
 Turning the night light on restores its last positive brightness, or starts at
@@ -362,7 +368,9 @@ every 40 seconds for five pairs, then settles for three seconds.
 
 #### Evidence
 
-Based on the common MI home route in Stareep 1.1.0. With an empty light cache,
+Based on the common MI home route in Stareep 1.1.0. The TV, Reading, Flexible
+wake-up, Relax after standing and Edema relief frames come from the Stareep
+1.0.6 report; 1.0.6 and 1.1.0 ship the same MI module. With an empty light cache,
 the app initializes night-light brightness to 0% and sends 0% on its first
 power-on. Its slider accepts 0–100% in integer steps. Home Assistant uses
 the lowest positive step for its first power-on.
@@ -404,87 +412,28 @@ Based on the MI 70 temperature screen in Stareep 1.1.0.
 
 Choose **Stareep 1.0.6**, the FI or MI model you use in the app, and the same
 standalone receiver address. All ten FI and MI motor models in the model table
-are offered. The normal controller uses the live characteristic properties and
-the receiver selected by address.
+are offered.
 
 #### Controls
 
-FI has back and leg movement. FI21 and FI22 also have head and waist movement
-and Waist care. FI provides Flat, Zero gravity, TV, Anti-snore, Stretch,
-additional position presets, brightness and a 10-minute night light. Several
-app scenes use the same leg-elevation position, which appears as one button.
-FI11 and FI12 expose leg massage intensity while it is running. FI21 and
-FI22 also expose back massage intensity while it is running. The receiver
-version and child-lock requests are diagnostic controls. Their replies are
-available in a support capture.
-
-MI uses slot-specific release for the standalone back and leg motors. It
-provides Flat, Zero gravity, Cradle sleep, TV, Reading, Flexible wake-up,
-Relax after standing and Edema relief.
-
-<!-- generated:stareep-106 -->
-<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
-
-| Route | Action | Frame |
-|---|---|---|
-| FI | TV | `FF FF FF FF 05 00 00 0A 05 11 A3` |
-| FI | Anti-snore | `FF FF FF FF 05 00 00 0A 0F 91 A4` |
-| FI | Cradle sleep | `FF FF FF FF 05 00 00 00 6A 57 2F` |
-| FI | Assist standing | `FF FF FF FF 05 00 00 00 28 D7 1E` |
-| FI | Reading | `FF FF FF FF 05 00 00 00 48 D7 36` |
-| FI | Waist care | `FF FF FF FF 05 00 00 00 4E 57 34` |
-| FI | Request receiver version | `FF FF FF FF 01 00 F1 0B 00 F9 04` |
-| FI | Request child lock status | `FF FF FF FF 05 00 05 0F 0C C2 F4` |
-| MI | TV | `AA 10 15 A6 1B CA 0D 1B 70 5C F6 F5 F6 36 28 D3 32 69 18 97 29` |
-| MI | Reading | `AA 10 15 DA 7B 2C 5F 6C B0 D1 A0 B3 C1 8A 16 AD 24 3A CC CA 71` |
-| MI | Flexible wake-up | `AA 10 15 EB A9 C8 E8 0D E6 61 FE 1C 3F CE 9F 16 88 96 32 56 AD` |
-| MI | Relax after standing | `AA 10 15 68 61 49 3C 78 57 7F 80 EC 94 D0 05 B2 A5 74 02 EC 10` |
-| MI | Edema relief | `AA 10 15 80 2D C0 97 44 66 C6 CA FD 32 97 D8 29 FA 15 96 1D 58` |
-
-| FI scene | Back | Legs | Waist | Head |
-|---|---|---|---|---|
-| Leg elevation | 8° | 40° | 0° | 0° |
-| Upright relaxation | 60° | 20° | 4° | 5° |
-| Watch short videos | 45° | 20° | 4° | 3° |
-| Leg elevation with slight recline | 10° | 45° | 0° | 0° |
-| Upright recline | 60° | 20° | 0° | 0° |
-| Low recline | 8° | 5° | 0° | 0° |
-| Raise back and legs | 40° | 40° | 0° | 0° |
-| Slight back raise | 8° | 0° | 0° | 0° |
-| Shopping | 45° | 15° | 4° | 5° |
-| Zero pressure sleep | 10° | 25° | 0° | 0° |
-| Study | 50° | 15° | 4° | 5° |
-| Relax after exercise | 0° | 25° | 0° | 0° |
-| Supported sitting | 52° | 20° | 4° | 5° |
-| Entertainment | 60° | 20° | 4° | 6° |
-<!-- /generated -->
+Stareep 1.0.6 ships the same FI and MI modules as 1.1.0, so both choices offer
+the controls described under [R3 (FI)](#r3-fi) and [S3 (MI)](#s3-mi): scenes,
+Stretch, night-light timers, child lock, anti-snore, massage, sleep massage,
+Sleep aid rate, the wake alarm and clock on FI, and the presets, Stretch and the
+S3 Ultra night light and lullaby settings on MI.
 
 #### Timing
 
-FI sends one motor start and one common STOP 200 ms after release or
-cancellation. Its startup queries massage and then brightness 100 ms later.
-The position presets send supported axes in order with 200 ms between writes.
-FI10 and FI11 send back and legs. FI12 sends the additional waist and head
-targets in these presets while keeping the two manual motor controls.
-
 MI waits 1 second after the subscription setup before querying the bed state
-and motor parameters. Its manual press and release are single writes.
-
-#### Notifications
-
-FI reports night-light brightness and massage intensity. MI reports whether
-its standalone motor base is present. Preset targets are commanded positions.
-
-#### Services
-
-Use the shared timed movement, hold and STOP actions. Home Assistant sends
-cleanup over the link that received the motion command.
+and motor parameters. Everything else follows the 1.1.0 timing.
 
 #### Evidence
 
-Based on the FI and MI home routes in Stareep 1.0.6. The existing FFFF and
-MI codecs reproduce all 67 frozen builder vectors. The same receiver
-selection and release code serves both app versions.
+Based on the FI and MI home routes in Stareep 1.0.6. Apart from renamed
+obfuscated helpers, the FI and MI (motor base) smali of 1.0.6 and 1.1.0 is the
+same: scene catalog, scene execution, settings screens, capability gates and
+home screens. MI 70 exists only in 1.1.0. The existing FFFF and MI codecs
+reproduce all 67 frozen 1.0.6 builder vectors.
 
 ## Notes
 

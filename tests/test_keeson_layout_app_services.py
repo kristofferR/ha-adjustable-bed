@@ -32,12 +32,13 @@ def target(spec):
     ctrl = MagicMock(
         spec=AppController,
         alarm_table_schedule_spec=spec,
-        configure_alarm_table_schedule=AsyncMock(),
-        alarm_capability=None if spec is None else AlarmCapability(weekdays=True, massage=True),
+        configure_alarm_table_schedule=AsyncMock(return_value=True),
+        alarm_capability=None if spec is None else AlarmCapability(weekdays=True, massage=True, slots=6),
     )
     # The controller's own request-to-table mapping, on a mock bed.
-    ctrl._alarm_schedule = AppController._alarm_schedule
-    for name in ("validate_alarm", "configure_alarm"):
+    ctrl._alarms = {}
+    ctrl._coordinator = MagicMock()
+    for name in ("_alarm_slots", "_alarm_schedule", "validate_alarm", "configure_alarm"):
         setattr(ctrl, name, getattr(AppController, name).__get__(ctrl))
     coord = MagicMock(spec=AdjustableBedCoordinator)
     coord.name = "App bed"
@@ -88,6 +89,30 @@ async def test_set_alarm_off_clears_both_tables(hass, services):
     )
     schedule = ctrl.configure_alarm_table_schedule.await_args.args[0]
     assert (schedule.weekly, schedule.one_time, schedule.dispatch) == ((), (), "both")
+
+
+async def test_set_alarm_slots_build_whole_tables_from_the_stored_alarms(hass, services):
+    one, ctrl = target(app_profile("tempur_curve").alarm)
+    services.return_value = ([(one, SIDE_BOTH)], [])
+    calls = (
+        {"slot": 2, "time": "07:15:00", "weekdays": ["monday"]},
+        {"slot": 5, "time": "12:00:00"},
+        {"slot": 6, "time": "07:15:00", "weekdays": ["friday"], "massage": True},
+    )
+    with patch("custom_components.adjustable_bed.services.dt_util.now", return_value=NOW):
+        for data in calls:
+            await hass.services.async_call(
+                DOMAIN, "set_alarm", {"device_id": "one", "enabled": True, **data}, blocking=True
+            )
+    schedule = ctrl.configure_alarm_table_schedule.await_args.args[0]
+    assert schedule.dispatch == "weekly"
+    assert [(row.weekdays, row.wake) for row in schedule.weekly] == [((0,), False), ((4,), True)]
+    assert [(row.hour, row.minute) for row in schedule.one_time] == [(12, 0)]
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(
+            DOMAIN, "set_alarm", {"device_id": "one", "enabled": True, "slot": 7, "time": "07:00:00"},
+            blocking=True,
+        )
 
 
 @pytest.mark.parametrize("bad_spec", [None, app_profile("serta_mp_remote").alarm])

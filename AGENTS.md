@@ -29,7 +29,7 @@ This file provides guidance for agents working with code in this repository.
 
 This is a Home Assistant custom integration for controlling smart adjustable beds via Bluetooth Low Energy (BLE). It replaces the broken `smartbed-mqtt` addon with a native HA integration that uses Home Assistant's Bluetooth stack directly.
 
-For every current and future bed integration, implement direct BLE bed features only. Bed Wi-Fi provisioning, SSID/password configuration, bed network administration, cloud/account services, separate Bluetooth sleep monitors (bands, pads or sensors that pair on their own rather than through the bed) and unrelated companion-app infrastructure are outside the product boundary, even when their commands travel over BLE. Freeze discovered evidence and give those items explicit `EXCLUDED` dispositions; never treat them as implementation debt or feature work. Home Assistant Bluetooth proxy, adapter and setup infrastructure remains supported.
+For every current and future bed integration, implement direct BLE bed features only. Bed Wi-Fi provisioning, SSID/password configuration, bed network administration, cloud/account services, separate Bluetooth sleep monitors (bands, pads or sensors that pair on their own rather than through the bed) and unrelated companion-app infrastructure are outside the product boundary, even when their commands travel over BLE. The Casper Base MM and SXB sleep sensors (`casper_sleep`) are the one exception: they were released before this rule and are kept as they are, with maintenance only and no new features, and the exception must never be used to extend them or to add other sensors. Freeze discovered evidence and give items outside the product boundary explicit `EXCLUDED` dispositions; never treat them as implementation debt or feature work. Home Assistant Bluetooth proxy, adapter and setup infrastructure remains supported. Bed audio is in scope: any audio control the app sends to the bed over BLE, such as speaker or music controls, volume, play/pause and track keys, sound or sonic massage, white noise, and the command that puts the bed's own speaker into Bluetooth pairing mode. Audio the phone itself plays or streams (A2DP, the app's own player) is not a bed command and stays outside.
 
 **Current status:** Dozens of bed protocols implemented. The README's "Supported Beds" table is the single source of truth for which protocols exist and which are confirmed working — don't duplicate that list here.
 
@@ -191,6 +191,9 @@ A new app is normally a profile plus its vectors, not a new controller.
    - Write controller code only for behavior the evidence proves and data cannot
      express, such as a session, an authentication handshake or a state machine.
      Extend the family's shared controller instead of copying it.
+   - A command table keyed by model, product, selector or layout gets a family
+     in `tests/test_route_reachability.py`, which fails for every row no entity
+     or action sends on that model.
 
 3. **Name the bed type in `const.py`**:
    ```python

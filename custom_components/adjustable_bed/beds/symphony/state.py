@@ -35,6 +35,10 @@ class Massage:
     head: int | None
     foot: int | None
     sonic: bool | None = None
+    # The sonic reply's speaker and prompt-sound settings.
+    volume: int | None = None
+    prompt_volume: int | None = None
+    prompt_muted: bool | None = None
 
 
 def legacy_massage(
@@ -134,7 +138,9 @@ def soundwave(data: bytes) -> Light | Massage | Snore | Alarm | None:
             head = foot = timer = wave = 0
         elif not sonic and not timer:
             running = False
-        return Massage(running, timer, wave, head, foot, sonic)
+        return Massage(
+            running, timer, wave, head, foot, sonic, data[7] >> 4, data[8] >> 4, data[12] >> 4 == 0
+        )
     if len(data) >= 12 and data[3:6] == b"\x07\x81\x09":
         return Snore(data[6] == 1, data[8], data[11] == 1)
     return None
