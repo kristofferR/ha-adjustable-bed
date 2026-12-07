@@ -25682,11 +25682,10 @@ not appear as bed controls.
 
 The bed speaker's keys are buttons that send once and start disabled. F4RM,
 FGRM, FMRM and FNRM offer Previous track, Next track, Volume down, Play or
-pause and Toggle Bluetooth audio, which the app's Bluetooth on/off icon
-suggests switches the speaker's Bluetooth audio; FGRM, FMRM and FNRM add
-Volume up. F4RM's volume up key sends
+pause and Bluetooth on/off, named after the app's Bluetooth ON/OFF key;
+FGRM, FMRM and FNRM add Volume up. F4RM's volume up key sends
 nothing in the app and has no button. CWRM offers Adjust volume, Switch music
-and Music off, and G7RM offers Toggle Bluetooth audio. The lock key on FGRM,
+and Music off, and G7RM offers Bluetooth on/off. The lock key on FGRM,
 FMRM and FNRM is two buttons: Music lock sends its short press, and Lock asks
 for confirmation and sends its five-second long press, never followed by the
 music lock.
@@ -25744,6 +25743,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Bed height down | Layout binding | RAW | `44` | Repeat | 0 | 50 | FLRM |
 | Bed height up | Layout binding | FRAMED | `6E 01 00 43 B2` | Repeat | 0 | 50 | FLRM |
 | Bed height up | Layout binding | RAW | `43` | Repeat | 0 | 50 | FLRM |
+| Bluetooth on/off | Layout binding | FRAMED | `6E 01 00 D8 47` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
+| Bluetooth on/off | Layout binding | RAW | `D8` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
 | Cycle foot massage | Layout binding | FRAMED | `6E 01 00 4E BD` | Once | 0 | 150 | A0RM, A1RM, A2RM, A9RM, AARM, ACRM, ADRM, AFRM, AGRM, AHRM, AIRM, AJRM, AMRM, ANRM, APRM, AURM, AWRM, AXRM, AYRM, B4RM, B8TT, B9TT, BDRM, BERM, BHRM, BIRM, BLRM, BNRM, BORM, BURM, C2RM, C4RM, C5RM, C7RM, C9RM, CARM, CBRM, CGRM, CIRM, CJRM, CLRM, CMRM, CORM, CPRM, CQRM, CSRM, CTRM, CURM, CVRM, CWRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D9RM, DARM, DCRM, DERM, DFRM, DHRM, DJRM, DPRM, DSRM, DWRM, DZRM, E1RM, E5RM, E9RM, EDRM, EFRM, EMRM, EORM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, F0RM, F1RM, F3RM, F4RM, F5RM, F7RM, F9RM, FARM, FDRM, FERM, FGRM, FHRM, FIRM, FKRM, FMRM, FNRM, FPRM, FQRM, FRRM, FTRM, FZRM, G3RM, G5RM, G7RM, G9RM, I0RM, I1RM, I2RM, I4RM, I5RM, I7RM, I8RM, IARM, IBRM, ICRM, IERM, IGRM, IHRM, IIRM, IORM, IRRM, M3RM, M6RM, M7RM, MARM, MLRM, MRRM, O0RM, O1RM, O3RM, O4RM, O7RM, O8RM, O9RM, OARM, ONRM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P4RM, P5RM, P6RM, R2RM, R5RM, T5RM, T7RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, U3RM, U4RM, U5RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, UJRM, ULRM, UNRM, URRM, UTRM, UVRM, UYRM, V0RM, V2RM, V4RM, V6RM, V7RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VIRM, VKRM, VLRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W2RM, W3RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WHRM, WIRM, WJRM, WKRM, WNRM, WSRM, WURM, WXRM, X0RM, X7RM, X9RM, XBRM, XCRM, XERM, XFRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XPRM, XQRM, XSRM, XTRM, XVRM, XWRM, XYRM, XZRM, Y3RM, Y6RM, Y8RM, YARM, YERM, YGRM, YHRM, YIRM, YJRM, YMRM, YORM, YPRM, YYRM, YZRM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z8RM, ZARM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZKRM, ZLRM, ZMRM, ZORM, ZR50, ZR51, ZRI0, ZSRM, ZTRM, ZURM, ZWRM |
 | Cycle foot massage | Layout binding | RAW | `48` | Once | 0 | 150 | A3RM, BERM, MMRM |
 | Cycle foot massage | Layout binding | RAW | `4E` | Once | 0 | 150 | A0RM, A1RM, A2RM, A9RM, AARM, ACRM, ADRM, AFRM, AGRM, AHRM, AIRM, AJRM, AMRM, ANRM, APRM, AURM, AWRM, AXRM, AYRM, B4RM, B8TT, B9TT, BDRM, BHRM, BIRM, BLRM, BNRM, BORM, BURM, C2RM, C4RM, C5RM, C7RM, C9RM, CARM, CBRM, CGRM, CIRM, CJRM, CLRM, CMRM, CORM, CPRM, CQRM, CSRM, CTRM, CURM, CVRM, CWRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D9RM, DARM, DCRM, DERM, DFRM, DHRM, DJRM, DPRM, DSRM, DWRM, DZRM, E1RM, E5RM, E9RM, EDRM, EFRM, EMRM, EORM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, F0RM, F1RM, F3RM, F4RM, F5RM, F7RM, F9RM, FARM, FDRM, FERM, FGRM, FHRM, FIRM, FKRM, FMRM, FNRM, FPRM, FQRM, FRRM, FTRM, FZRM, G3RM, G5RM, G7RM, G9RM, I0RM, I1RM, I2RM, I4RM, I5RM, I7RM, I8RM, IARM, IBRM, ICRM, IERM, IGRM, IHRM, IIRM, IORM, IRRM, M3RM, M6RM, M7RM, MARM, MLRM, MRRM, O0RM, O1RM, O3RM, O4RM, O7RM, O8RM, O9RM, OARM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P4RM, P5RM, P6RM, R5RM, T5RM, T7RM, TARM, TBRM, TCRM, TDRM, TERM, U3RM, U4RM, U5RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, UJRM, ULRM, UNRM, URRM, UTRM, UVRM, UYRM, V0RM, V2RM, V4RM, V6RM, V7RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VIRM, VKRM, VLRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W2RM, W3RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WHRM, WIRM, WJRM, WKRM, WNRM, WSRM, WURM, WXRM, X0RM, X7RM, X9RM, XBRM, XCRM, XERM, XFRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XPRM, XQRM, XSRM, XTRM, XVRM, XWRM, XYRM, XZRM, Y3RM, Y6RM, Y8RM, YARM, YERM, YGRM, YHRM, YIRM, YJRM, YMRM, YORM, YPRM, YYRM, YZRM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z8RM, ZARM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZKRM, ZLRM, ZMRM, ZORM, ZR50, ZR51, ZRI0, ZSRM, ZTRM, ZURM, ZWRM |
@@ -26227,8 +26228,6 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Tilt down | Layout binding | RAW | `40` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
 | Tilt up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
 | Tilt up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
-| Toggle Bluetooth audio | Layout binding | FRAMED | `6E 01 00 D8 47` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
-| Toggle Bluetooth audio | Layout binding | RAW | `D8` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
 | Toggle foot massage | Layout binding | FRAMED | `6E 01 00 33 A2` | Once | 0 | 150 | B1RM, O6RM, OMRM, OORM, R6RM |
 | Toggle foot massage | Layout binding | RAW | `33` | Once | 0 | 150 | B1RM, O6RM, OMRM, OORM, R6RM |
 | Toggle foot massage | Layout binding | RAW | `44` | Once | 0 | 150 | ONRM, THRM |
