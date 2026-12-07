@@ -811,3 +811,56 @@ def test_snore_page_without_preset_rows_has_no_select():
     ctrl = make("virm")
     ctrl._dev = {"snore": True}
     assert not [s for s in ctrl.controller_select_specs if s.key == "richmat_mh_snore"]
+
+
+@pytest.mark.parametrize(
+    ("model", "keys"),
+    [
+        # Each music key taps once, then the shared release.
+        ("garm", {"d4": "Music volume up", "d5": "Music volume down",
+                  "d6": "Music vibration mode", "d8": "Bluetooth music on/off"}),
+        ("aern", {"d7": "Music play/pause", "d2": "Previous music track", "d3": "Next music track"}),
+        ("b9rn", {"d8": "Bluetooth music on/off"}),
+        ("eerm", {"b7": "Music volume", "b8": "Music switch", "b9": "Music on/off"}),
+        ("d1rn", {"c4": "USB music on/off"}),
+    ],
+)
+async def test_music_keys_drive_the_bases_speaker(model, keys):
+    with virtual_clock():
+        ctrl = make(model)
+        buttons = {spec.key: spec for spec in ctrl.controller_button_specs}
+        for code, name in keys.items():
+            button = buttons[f"richmat_mh_{code}"]
+            assert button.name == name
+            ctrl.client.write_gatt_char.reset_mock()
+            await button.press_fn(ctrl)
+            frame = bytes((0x6E, 0x01, 0x00, int(code, 16)))
+            assert frames(ctrl) == [(frame + bytes((sum(frame) & 0xFF,))).hex(), "6e01006edd"]
+
+
+@pytest.mark.parametrize(("model", "usb"), [("d1rn", True), ("garm", False)])
+async def test_usb_music_shows_the_reported_mode_and_is_queried_at_connect(model, usb, sleeps):
+    from custom_components.adjustable_bed import command_scheduler as scheduler
+    from custom_components.adjustable_bed.beds.bedtech.classic import USB_MUSIC
+    from tests.test_shown_state import _running_command
+
+    ctrl = make(model)
+    keys = [spec.key for spec in ctrl.controller_state_binary_sensor_specs]
+    assert ("bedtech_usb_music" in keys) is usb
+    command = _running_command(ctrl._coordinator.cancel_command)
+    token = scheduler._CURRENT_COMMAND_CONTEXT.set(command)
+    try:
+        await ctrl._run_session_setup()
+    finally:
+        scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
+    # The app's music query; only the USB switch reads its reply.
+    assert ("6e15010185" in frames(ctrl)) is usb
+    state = ctrl._coordinator.controller_state
+    sender = SimpleNamespace(uuid="notify")
+    # A report can arrive split across notifications; the app waits for all five bytes.
+    for parts, shown in ((("6e90b1", "600f"), True), (("6e90b020ce",), False)):
+        for part in parts:
+            ctrl._handle_notification(sender, bytearray.fromhex(part))
+        assert state.get(USB_MUSIC) is (shown if usb else None)
+    ctrl.on_disconnect()
+    assert state.get(USB_MUSIC) is None

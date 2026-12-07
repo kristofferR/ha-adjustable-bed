@@ -44,6 +44,9 @@
  "binary_sensor:bedsense_m5_saved": {
   "card_section": "hidden"
  },
+ "binary_sensor:bedtech_usb_music": {
+  "card_section": "utility"
+ },
  "binary_sensor:berun_alarm_on": {
   "card_section": "hidden"
  },
