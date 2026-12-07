@@ -1,0 +1,298 @@
+"""Bed music, voice volume, bone conduction and Sleep Aid music in both apps.
+
+Frames are the literal AI Bed 5.7.9 / MPE Smart Bedding 5.8.0 writes from
+``mpe_bluetooth_command_manager.dart`` and the music, Settings and Sleep Aid
+screens that send them.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from unittest.mock import MagicMock
+
+import pytest
+from homeassistant.exceptions import ServiceValidationError
+
+from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed.beds.ai_bed import controller as bed
+from custom_components.adjustable_bed.beds.ai_bed.requests import Request
+from tests.test_ai_bed_runtime import CREATED as bed_tests_created
+from tests.test_ai_bed_runtime import clock as clock
+from tests.test_ai_bed_runtime import make, until, written
+from tests.test_mpe_v2 import live_controller, receiver
+
+PROBES = ("aa06a9ffff05", "aa04a30d")  # bone conduction, then capabilities
+MUSIC_2304 = "bb0f23040101051400000001000c8f"  # playing, repeat one, track 5, volume 20, 12 tracks
+
+
+def tracked(name, route="305"):
+    c, ctrl, _ = make(route, name=name)
+    c.handle_controller_state_updates = lambda *updates: c.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    return c, ctrl
+
+
+def specs(ctrl):
+    return {
+        spec.key: spec
+        for spec in (
+            *ctrl.controller_switch_specs,
+            *ctrl.controller_select_specs,
+            *ctrl.controller_number_specs,
+            *ctrl.controller_button_specs,
+            *ctrl.controller_state_sensor_specs,
+        )
+    }
+
+
+def notify(ctrl, frame):
+    ctrl._receive(ctrl._live(), bytes.fromhex(frame))
+
+
+@pytest.mark.parametrize(("name", "auto_stop"), [("MpeV3B-5", True), ("MpeV3B-5-M2", False)])
+async def test_music_screen_controls_send_the_app_frames(name, auto_stop):
+    c, ctrl = tracked(name)
+    await ctrl.start_notify()
+    entity = specs(ctrl)
+    # The screen's stop switch is hidden on M1-M3 names.
+    assert ("ai_bed_music_auto_stop" in entity) is auto_stop
+    assert entity["ai_bed_music_track"].options == ("1", "2", "3", "4", "5", "6")
+    assert entity["ai_bed_music_repeat"].options == ("one", "all")
+    volume = entity["ai_bed_music_volume"]
+    assert (volume.native_min_value, volume.native_max_value, volume.native_step) == (0, 31, 1)
+
+    await entity["ai_bed_music"].set_fn(ctrl, True)
+    await entity["ai_bed_music"].set_fn(ctrl, False)
+    await entity["ai_bed_music_track"].select_fn(ctrl, "6")
+    await entity["ai_bed_music_previous"].press_fn(ctrl)
+    await entity["ai_bed_music_next"].press_fn(ctrl)
+    await entity["ai_bed_music_repeat"].select_fn(ctrl, "one")
+    await entity["ai_bed_music_repeat"].select_fn(ctrl, "all")
+    await volume.set_fn(ctrl, 31)
+    expected = [
+        "aa055901f7", "aa055902f4", "aa056306ca", "aa056201cc", "aa056202cf",
+        "aa055801f6", "aa055802f5", "aa05601fd0",
+    ]
+    if auto_stop:
+        await entity["ai_bed_music_auto_stop"].set_fn(ctrl, True)
+        await entity["ai_bed_music_auto_stop"].set_fn(ctrl, False)
+        expected += ["aa056101cf", "aa056102cc"]
+    assert written(c) == expected
+    state = c.controller_state
+    assert state[bed.MUSIC_PLAYING] is False
+    assert state[bed.MUSIC_TRACK] is None  # skipping leaves the bed's choice unknown
+    assert (state[bed.MUSIC_REPEAT], state[bed.MUSIC_VOLUME]) == ("all", 31)
+    with pytest.raises(ValueError, match="list"):
+        await entity["ai_bed_music_track"].select_fn(ctrl, "7")
+    assert len(written(c)) == len(expected)
+
+
+async def test_309_queries_its_track_list_and_reads_music_state():
+    c, ctrl = tracked("MpeV3L-9-M1")
+    await ctrl.start_notify()
+    await ctrl.async_after_connect(MagicMock())
+    await until(lambda: "aa054104ea" in written(c))  # package 4, as opening music does
+    notify(ctrl, MUSIC_2304)
+    state = c.controller_state
+    assert state[bed.MUSIC_PLAYING] is True
+    assert (state[bed.MUSIC_TRACK], state[bed.MUSIC_REPEAT]) == ("5", "one")
+    assert (state[bed.MUSIC_VOLUME], state[bed.MUSIC_AUTO_STOP]) == (20, True)
+    track = specs(ctrl)["ai_bed_music_track"]
+    assert track.options == tuple(str(n) for n in range(1, 13))
+    await track.select_fn(ctrl, "12")
+    assert written(c)[-1] == "aa05630cc0"
+    ctrl.on_disconnect()
+    assert state[bed.MUSIC_PLAYING] is None
+    # The next connection builds a new controller; the reported list stays.
+    after = bed.AiBedController(c, "305", "MpeV3L-9-M1")
+    bed_tests_created.append(after)
+    await after.start_notify()
+    await after.async_after_connect(MagicMock())
+    await specs(after)["ai_bed_music_track"].select_fn(after, "12")
+    assert written(c).count("aa054104ea") == 1
+    assert written(c)[-1] == "aa05630cc0"
+
+
+async def test_settings_voice_volume_buttons_and_report():
+    c, ctrl = tracked("MpeV3B-7")
+    await ctrl.start_notify()
+    entity = specs(ctrl)
+    await entity["ai_bed_voice_volume_up"].press_fn(ctrl)
+    await entity["ai_bed_voice_volume_down"].press_fn(ctrl)
+    assert written(c) == ["aa053e0190", "aa053e0293"]
+    notify(ctrl, "bb0c2302071e000800010781")
+    assert c.controller_state[bed.VOICE_VOLUME] == 7
+    # A controller state sensor outside the dashboard values starts disabled.
+    assert not entity["ai_bed_voice_volume"].entity_registry_enabled_default
+
+
+async def test_bone_conduction_needs_the_reported_speaker_and_keeps_the_other_side():
+    c, ctrl = tracked("MpeV3B-5E")
+    await ctrl.start_notify()
+    entity = specs(ctrl)
+    left = asyncio.create_task(entity["ai_bed_bone_conduction_left"].set_fn(ctrl, True))
+    await until(lambda: written(c)[-1:] == ["aa06a9ffff05"])
+    notify(ctrl, "bb07a901000115")  # plugged, left off, right on
+    await until(lambda: written(c)[-1:] == ["aa04a30d"])
+    notify(ctrl, "bb07a40301041e")  # capability bit 2
+    await left
+    assert written(c)[-1] == "aa06a9010105"
+    assert c.controller_state[bed.BONE_LEFT] is True
+    await entity["ai_bed_bone_conduction_right"].set_fn(ctrl, False)
+    assert written(c)[-1] == "aa06a9010004"
+    assert c.controller_state[bed.BONE_RIGHT] is False
+
+
+async def test_bone_conduction_refuses_an_unplugged_speaker():
+    c, ctrl = tracked("MpeV3B-5E")
+    await ctrl.start_notify()
+    right = asyncio.create_task(specs(ctrl)["ai_bed_bone_conduction_right"].set_fn(ctrl, True))
+    await until(lambda: written(c)[-1:] == ["aa06a9ffff05"])
+    notify(ctrl, "bb07a900000114")
+    with pytest.raises(ServiceValidationError):
+        await right
+    assert written(c) == ["aa06a9ffff05"]
+    assert c.controller_state[bed.BONE_RIGHT] is None
+
+
+async def test_bone_conduction_shows_only_after_each_connection_reports_a_speaker():
+    c, ctrl = tracked("MpeV3B-5E")
+    switch = specs(ctrl)["ai_bed_bone_conduction_left"]
+    assert switch.available_fn is not None and not switch.available_fn(ctrl)
+    for plugged in (True, False):
+        await ctrl.start_notify()
+        before = len(written(c))
+        await ctrl.async_after_connect(MagicMock())
+        # Like opening Settings on an ESP32 receiver.
+        await until(lambda start=before: [f for f in written(c)[start:] if f in PROBES] == list(PROBES))
+        notify(ctrl, "bb07a40301041e")
+        notify(ctrl, "bb07a901000115" if plugged else "bb07a900000114")
+        assert switch.available_fn(ctrl) is plugged
+        ctrl.on_disconnect()
+    assert not switch.available_fn(ctrl)
+    # Offline the last reports count; a live link needs its own.
+    notify_plugged = "bb07a901000115"
+    await ctrl.start_notify()
+    notify(ctrl, notify_plugged)
+    notify(ctrl, "bb07a40301041e")
+    ctrl.on_disconnect()
+    assert switch.available_fn(ctrl)
+    await ctrl.start_notify()
+    notify(ctrl, "bb07a40301041e")  # this connection has no speaker reply yet
+    assert not switch.available_fn(ctrl)
+    notify(ctrl, notify_plugged)
+    assert switch.available_fn(ctrl)
+
+
+@pytest.mark.parametrize(
+    ("music", "frame"),
+    [
+        ({"music_stop": True, "music_track": 4, "music_volume": 19, "music_minutes": 30},
+         "aa0961011e011304cb"),
+        ({}, "aa09610200000001c1"),
+    ],
+)
+async def test_sleep_aid_save_writes_music_then_gears(clock, music, frame):
+    c, ctrl = tracked("MpeV3L-9")
+    await ctrl.start_notify()
+    request = Request("sleep_aid", head=2, foot=3, duration=15, **music)
+    start = clock[0]
+    await ctrl.execute_request(request, await ctrl.prepare_request(request))
+    assert written(c) == [frame, "aa0a390f010102030f98"]
+    assert clock[0] - start == 5
+
+
+async def test_sleep_aid_music_needs_every_value_and_the_reported_list():
+    _, ctrl = tracked("MpeV3L-9")
+    with pytest.raises(ValueError, match="music_track"):
+        ctrl.validate_request(Request("sleep_aid", music_stop=True, music_track=1))
+    ctrl._coordinator.controller_state[bed.MUSIC_TOTAL] = 10
+    with pytest.raises(ValueError, match="10 tracks"):
+        ctrl.validate_request(Request(
+            "sleep_aid", music_stop=True, music_track=11, music_volume=0, music_minutes=1,
+        ))
+
+
+async def test_sleep_aid_reset_restores_music_before_the_gears(clock):
+    c, ctrl = tracked("MpeV3L-9")
+    await ctrl.start_notify()
+    start = clock[0]
+    await specs(ctrl)["ai_bed_sleep_aid_reset"].press_fn(ctrl)
+    assert written(c) == ["aa09610200001301d2", "aa0a390f010100000096"]
+    assert clock[0] - start == 1.5
+
+
+# Music on the shared V2 page and the 305 screen. Settings (voice volume,
+# Sleep Aid) on the 305 screen, and on the shared page only for M1-M3 names.
+@pytest.mark.parametrize(
+    ("bed_type", "model", "name", "expected"),
+    [
+        (const.BED_TYPE_MPE_V2, "201", "MpeV2B-1", set()),
+        (const.BED_TYPE_MPE_V2, "202", "MpeV2B-2", {"music", "auto_stop"}),
+        (const.BED_TYPE_MPE_V2, "207", "MpeV2L-7-M2", {"music", "voice", "sleep_aid"}),
+        (const.BED_TYPE_MPE_V2, "305", "MpeV3B-5", {"music", "auto_stop", "voice"}),
+        (const.BED_TYPE_MPE_V2, "309", "MpeV3L-9", {"music", "auto_stop", "voice", "sleep_aid"}),
+        (const.BED_TYPE_MPE_V2, "309", "MpeV3L-9E", {"music", "auto_stop", "voice", "sleep_aid", "bone"}),
+        (const.BED_TYPE_AI_BED, "203", "MpeV2L-3", set()),
+        (const.BED_TYPE_AI_BED, "209", "MpeV2B-9", {"music", "auto_stop"}),
+        (const.BED_TYPE_AI_BED, "202", "MpeV2B-2-M1", {"music", "voice", "sleep_aid"}),
+    ],
+)
+async def test_audio_follows_each_page_and_name_gate(bed_type, model, name, expected):
+    client, _ = receiver(name=name, model=model)
+    _, controller = await live_controller(client, model, name, bed_type=bed_type)
+    keys = specs(controller).keys()
+    found = {
+        feature
+        for feature, key in (
+            ("music", "ai_bed_music"),
+            ("auto_stop", "ai_bed_music_auto_stop"),
+            ("voice", "ai_bed_voice_volume_up"),
+            ("sleep_aid", "ai_bed_sleep_aid_reset"),
+            ("bone", "ai_bed_bone_conduction_left"),
+        )
+        if key in keys
+    }
+    assert found == expected
+    music = {"ai_bed_music_previous", "ai_bed_music_track", "ai_bed_music_volume"}
+    assert music <= keys if "music" in expected else not music & keys
+    if "sleep_aid" in expected:
+        controller.validate_request(Request("sleep_aid"))
+    else:
+        with pytest.raises(ValueError, match="Sleep Aid"):
+            controller.validate_request(Request("sleep_aid"))
+
+
+async def test_mpe_settings_query_requests_what_its_settings_page_reads():
+    name = "MpeV3B-9"
+    client, _ = receiver(name=name, model="309")
+    _, controller = await live_controller(client, "309", name)
+    try:
+        await controller.start_notify()
+        request = Request("settings_query")
+        await controller.execute_request(request, await controller.prepare_request(request))
+        # A 309's Settings page queries packages 2, 4, 5 and 7.
+        client.write_gatt_char.assert_awaited_once()
+        assert client.write_gatt_char.await_args.args[1].hex() == "aa084102040507e7"
+    finally:
+        await controller.stop_keepalive()
+
+
+async def test_mpe_309_sleep_aid_and_music_reach_the_bed():
+    name = "MpeV3L-9-M3"
+    client, control = receiver(name=name, model="309")
+    _, controller = await live_controller(client, "309", name)
+    try:
+        await controller.start_notify()
+        await specs(controller)["ai_bed_music"].set_fn(controller, True)
+        request = Request(
+            "sleep_aid", head=0, foot=0, duration=0,
+            music_stop=True, music_track=1, music_volume=0, music_minutes=60,
+        )
+        await controller.execute_request(request, await controller.prepare_request(request))
+        assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
+            "aa055901f7", "aa0961013c010001ff", "aa0a390f010100000096",
+        ]
+    finally:
+        await controller.stop_keepalive()

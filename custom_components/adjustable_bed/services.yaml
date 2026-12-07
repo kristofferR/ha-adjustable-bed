@@ -5592,6 +5592,34 @@ ai_bed:
       selector:
         text:
           type: password
+    music_stop:
+      name: Timed music stop
+      description: Sleep Aid only. Stop the bed's music after the minutes below.
+      default: false
+      selector:
+        boolean:
+    music_track:
+      name: Music track
+      description: Track number in the bed's Sleep Aid list, 1 to 12.
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box
+    music_volume:
+      name: Music volume
+      selector:
+        number:
+          min: 0
+          max: 30
+    music_minutes:
+      name: Music stop time
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+          mode: box
     confirmed:
       required: false
       default: false

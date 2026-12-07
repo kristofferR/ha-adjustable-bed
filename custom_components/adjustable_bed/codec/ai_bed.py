@@ -7,6 +7,7 @@ inferred physical units. Builders alone do not establish reachable workflows.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import datetime
 from functools import reduce
 from operator import xor
@@ -91,6 +92,48 @@ def sleep_aid(head_gear: int, foot_gear: int, minutes: int) -> bytes:
     return frame(0x39, (15, 1, 1, head_gear, foot_gear, minutes))
 
 
+def music_track(track: int) -> bytes:
+    """Play a bed track; the app sends its one-based list position."""
+    if not 1 <= track <= 12:
+        raise ValueError("Track must be 1 to 12")
+    return frame(0x63, (track,))
+
+
+def music_volume(volume: int) -> bytes:
+    if not 0 <= volume <= 31:
+        raise ValueError("Music volume must be 0 to 31")
+    return frame(0x60, (volume,))
+
+
+def sleep_aid_music(stop_minutes: int | None, volume: int = 0, track: int = 1) -> bytes:
+    """Sleep Aid music: stop after ``stop_minutes``, or switch the timed stop off.
+
+    Switching it off carries only the volume, which Save leaves at zero.
+    """
+    if stop_minutes is None:
+        if not 0 <= volume <= 30:
+            raise ValueError("Sleep Aid music volume must be 0 to 30")
+        return frame(0x61, (2, 0, 0, volume, 1))
+    if not 1 <= stop_minutes <= 60 or not 0 <= volume <= 30 or not 1 <= track <= 12:
+        raise ValueError("Sleep Aid music needs 1 to 60 minutes, volume 0 to 30 and track 1 to 12")
+    return frame(0x61, (1, stop_minutes, 1, volume, track))
+
+
+def bone_conduction(left: int, right: int) -> bytes:
+    """Left and right: 1 on, 0 off. The app resends the other side as reported."""
+    return frame(0xA9, (left, right))
+
+
+def capability_byte(d: bytes) -> int | None:
+    """``BB .. A4 03 n``: the first capability byte, or zero when ``n`` is zero."""
+    if not valid(d, 0xA4, 6) or d[3] != 3 or len(d) < d[4] + 6:
+        return None
+    return d[5] if d[4] else 0
+
+
+BONE_CONDUCTION_QUERY = frame(0xA9, (0xFF, 0xFF))
+
+
 def waist_state(
     last_left: int | None, last_right: int | None, left: int, right: int
 ) -> tuple[bytes, tuple[int, int], tuple[bool, bool]]:
@@ -105,6 +148,40 @@ def valid(data: bytes, opcode: int, minimum: int = 5) -> bool:
     return (
         len(data) >= minimum and data[0] == 0xBB and data[2] == opcode and reduce(xor, data, 0) == 0
     )
+
+
+@dataclass(frozen=True, slots=True)
+class MusicState:
+    """Bed music from ``BB .. 23 04``; the track is one-based, zero for none."""
+
+    playing: bool
+    repeat_one: bool
+    track: int
+    volume: int
+    auto_stop: bool
+    # The track count, from byte 13 when the reply is long enough to carry it
+    # before its checksum; None in a 14-byte reply, whose byte 13 is the checksum.
+    total: int | None
+
+
+def music_state(d: bytes) -> MusicState | None:
+    # The handler reads bytes 4-7, 11 and 13 and checks no length itself.
+    if not valid(d, 0x23, 14) or d[3] != 4:
+        return None
+    total = d[13] if len(d) >= 15 else None
+    return MusicState(d[4] == 1, d[5] == 1, d[6], d[7], d[11] == 1, total)
+
+
+def voice_volume(d: bytes) -> int | None:
+    """Voice volume from byte 10 of ``BB .. 23 02``, ahead of its checksum."""
+    return d[10] if valid(d, 0x23, 12) and d[3] == 2 else None
+
+
+def bone_conduction_state(d: bytes) -> tuple[bool, int, int] | None:
+    """``BB .. A9``: plugged, then the left and right raw switch values."""
+    if not valid(d, 0xA9, 7):
+        return None
+    return d[3] == 1, d[4], d[5]
 
 
 def qc_sample(d: bytes) -> dict[str, int | None] | None:
@@ -162,13 +239,17 @@ def parse_state(d: bytes) -> dict[str, int] | None:
         return None
     sub = d[3]
     if sub == 7:
+        # The handler stores these through the Sleep Aid settings setters.
         if len(d) < 15 or reduce(xor, d, 0):
             return None
         return {
-            "headAngleRaw": d[7],
-            "footAngleRaw": d[8],
-            "motorGearTime": d[12],
-            "smartSwitch": d[13],
+            "headGear": d[7],
+            "footGear": d[8],
+            "musicVolume": d[9],
+            "musicTrack": d[10],
+            "musicStopMinutes": d[11],
+            "musicStopSwitch": d[12],
+            "gearTime": d[13],
         }
     definitions = {
         2: (

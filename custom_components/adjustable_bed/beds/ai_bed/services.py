@@ -46,7 +46,7 @@ async def handle_request(call: ServiceCall) -> None:
         if action == "privacy_pin":
             raise invalid("confirmation_required", action="change the AI Bed privacy PIN")
         if action == "sleep_aid" and all(call.data[key] == 0 for key in ("head", "foot", "duration")):
-            raise invalid("confirmation_required", action="reset AI Bed Sleep Aid settings")
+            raise invalid("confirmation_required", action="set the AI Bed Sleep Aid gears and duration to zero")
     targets = _call_targets(call)
     admissions = [_capture_command_admission(parent, side) for parent, side in targets]
     await async_import_modules(call.hass, "beds.ai_bed.controller")
@@ -176,6 +176,10 @@ def register_services(hass: HomeAssistant) -> None:
                     _whole_number, vol.In((3, 5, 10, 15, 30))
                 ),
                 vol.Optional("pin", default=""): str,
+                vol.Optional("music_stop", default=False): cv.boolean,
+                vol.Optional("music_track"): vol.All(_whole_number, vol.Range(min=1, max=12)),
+                vol.Optional("music_volume"): vol.All(_whole_number, vol.Range(min=0, max=30)),
+                vol.Optional("music_minutes"): vol.All(_whole_number, vol.Range(min=1, max=60)),
                 vol.Optional("confirmed", default=False): cv.boolean,
                 **SIDE_FIELD,
             }

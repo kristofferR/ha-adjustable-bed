@@ -30,6 +30,8 @@ class Profile:
     release_count: int = 0
     heartbeat: bool = False
     hold_recalls: bool = False
+    # The app page with the bed music button: the shared V2 page or the 305 screen.
+    music_page: Literal["shared_v2", "305"] | None = None
 
     @property
     def execution(self) -> ExecutionCapabilities:
@@ -153,15 +155,33 @@ PROFILES: Final = {
         HJ_WRITE,
         HJ_NOTIFY,
     ),
-    "305": Profile("305", "ai_bed", 500, PRIMARY_ACTIONS, FFE0, FFE1, FFE1, 2),
+    "305": Profile(
+        "305", "ai_bed", 500, PRIMARY_ACTIONS, FFE0, FFE1, FFE1, 2, music_page="305"
+    ),
     **{
         model: Profile(
             model, "ai_bed", 300 if model in V2_DEDICATED_MODELS else 500,
             V2_ACTIONS, FFE0, FFE1, FFE1, release_count=2, heartbeat=True,
+            music_page="shared_v2" if model in V2_SHARED_MODELS else None,
         )
         for model in V2_SELECTORS
     },
 }
+# Bed music, voice prompt volume and their state, identical in both apps.
+AUDIO_COMMANDS: Final = {
+    "music_play": (0x59, (1,)),
+    "music_stop": (0x59, (2,)),
+    "music_previous": (0x62, (1,)),
+    "music_next": (0x62, (2,)),
+    "music_repeat_one": (0x58, (1,)),
+    "music_repeat_all": (0x58, (2,)),
+    "music_auto_stop_on": (0x61, (1,)),
+    "music_auto_stop_off": (0x61, (2,)),
+    "voice_volume_up": (0x3E, (1,)),
+    "voice_volume_down": (0x3E, (2,)),
+}
+# Restoring Sleep Aid defaults sets this music volume, then the gears after 1.5 s.
+SLEEP_AID_RESET_VOLUME: Final = 19
 ROUTE_CHOICES: Final = {
     "limos": "AI Bed: Limos",
     "qrrm": "AI Bed: QRRM (Sleep only)",

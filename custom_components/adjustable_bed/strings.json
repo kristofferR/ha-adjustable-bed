@@ -3084,6 +3084,18 @@
       "ai_bed_calibrate": {
         "name": "Calibrate"
       },
+      "ai_bed_music_previous": {
+        "name": "Previous track"
+      },
+      "ai_bed_music_next": {
+        "name": "Next track"
+      },
+      "ai_bed_voice_volume_up": {
+        "name": "Voice volume up"
+      },
+      "ai_bed_voice_volume_down": {
+        "name": "Voice volume down"
+      },
       "ai_bed_sleep_aid_reset": {
         "name": "Sleep aid reset"
       },
@@ -6811,6 +6823,9 @@
       "shus_right_current_waist_firmness": {
         "name": "Right current waist firmness"
       },
+      "ai_bed_voice_volume": {
+        "name": "Voice volume"
+      },
       "harlequin_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -8832,6 +8847,18 @@
       "ghostbed_snore_left": {
         "name": "Left anti-snore"
       },
+      "ai_bed_music": {
+        "name": "Music"
+      },
+      "ai_bed_music_auto_stop": {
+        "name": "Music auto stop"
+      },
+      "ai_bed_bone_conduction_left": {
+        "name": "Left bone conduction"
+      },
+      "ai_bed_bone_conduction_right": {
+        "name": "Right bone conduction"
+      },
       "ai_bed_massage_head": {
         "name": "Head massage"
       },
@@ -9892,6 +9919,9 @@
       "suta_king_koil_foot_step": {
         "name": "Foot massage level"
       },
+      "ai_bed_music_volume": {
+        "name": "Music volume"
+      },
       "ai_bed_heat": {
         "name": "Heat level"
       },
@@ -10817,6 +10847,16 @@
           "8": "8°",
           "12": "12°",
           "15": "15°"
+        }
+      },
+      "ai_bed_music_track": {
+        "name": "Music track"
+      },
+      "ai_bed_music_repeat": {
+        "name": "Music repeat",
+        "state": {
+          "one": "Repeat one",
+          "all": "Repeat all"
         }
       },
       "ai_bed_massage_mode": {
@@ -12552,6 +12592,20 @@
         "pin": {
           "name": "New privacy PIN",
           "description": "Three decimal digits. The bed disconnects after the write."
+        },
+        "music_stop": {
+          "name": "Timed music stop",
+          "description": "Sleep Aid only. Stop the bed's music after the minutes below."
+        },
+        "music_track": {
+          "name": "Music track",
+          "description": "Track number in the bed's Sleep Aid list, 1 to 12."
+        },
+        "music_volume": {
+          "name": "Music volume"
+        },
+        "music_minutes": {
+          "name": "Music stop time"
         },
         "confirmed": {
           "name": "Confirm",
@@ -18494,6 +18548,9 @@
     },
     "confirmation_required": {
       "message": "Turn on the confirmation to {action}."
+    },
+    "ai_bed_bone_conduction": {
+      "message": "The bed has not reported a connected bone conduction speaker."
     },
     "ai_bed_qc_receiver": {
       "message": "This diagnostic requires a connected AI Bed with an ESP32 M3 Bluetooth name."

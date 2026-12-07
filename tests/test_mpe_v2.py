@@ -154,7 +154,7 @@ async def test_v3_uses_its_own_proven_actions_and_no_ai_bed_only_controls(model,
             for key, action in controller.profile.actions.items()} == expected
     assert not controller.supports_lights
     assert not controller.supports_clock_sync
-    assert not controller.controller_switch_specs
+    assert [spec.key for spec in controller.controller_switch_specs] == ["ai_bed_music"]
     assert controller.alarm_capability is None
     try:
         await controller.start_notify()
@@ -228,12 +228,16 @@ async def test_selected_comfort_features_send_app_frames(model, name):
         assert controller.supports_discrete_light_control
         await controller.lights_on()
         await controller.lights_off()
-        switches = controller.controller_switch_specs
+        switches = [
+            spec for spec in controller.controller_switch_specs if spec.key.startswith("ai_bed_massage_")
+        ]
         assert [spec.key for spec in switches] == ["ai_bed_massage_head", "ai_bed_massage_foot"]
         for spec in switches:
             await spec.set_fn(controller, True)
             await spec.set_fn(controller, False)
-        (mode,) = controller.controller_select_specs
+        (mode,) = (
+            spec for spec in controller.controller_select_specs if spec.key == "ai_bed_massage_mode"
+        )
         for option in mode.options:
             await mode.select_fn(controller, option)
         for minutes in controller.massage_timer_options:
@@ -436,7 +440,7 @@ async def test_ai_bed_shared_v2_reads_comfort_feedback_and_saves_settings():
             for request in (Request("settings_query"), Request("sleep_aid", head=2, foot=3, duration=15)):
                 await controller.execute_request(request, await controller.prepare_request(request))
         assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
-            "aa0741020407ed", "aa04228c", "aa0a390f010102030f98",
+            "aa0741020407ed", "aa04228c", "aa09610200000001c1", "aa0a390f010102030f98",
         ]
     finally:
         await controller.stop_keepalive()

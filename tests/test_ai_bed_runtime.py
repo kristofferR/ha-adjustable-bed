@@ -59,7 +59,7 @@ async def until(predicate):
 CREATED = []
 
 
-def make(route="305", properties=("write", "write-without-response")):
+def make(route="305", properties=("write", "write-without-response"), name="MpeV3B-5-M2"):
     c = _FactoryCoordinator()
     c.handle_controller_state_updates = MagicMock()
     c.record_command_trace = MagicMock()
@@ -75,7 +75,7 @@ def make(route="305", properties=("write", "write-without-response")):
     rx = SimpleNamespace(uuid=profile.notify, properties=("notify",), handle=2)
     svc = SimpleNamespace(get_characteristic=lambda uuid: tx if uuid == profile.write else rx)
     c.client.services.get_service.return_value = svc
-    controller = bed.AiBedController(c, route, "MpeV3B-5-M2")
+    controller = bed.AiBedController(c, route, name)
     CREATED.append(controller)
     return c, controller, tx
 
@@ -387,6 +387,7 @@ async def test_native_number_callbacks_emit_frames():
     for spec in ctrl.controller_number_specs:
         await spec.set_fn(ctrl, spec.native_max_value)
     assert written(c) == [
+        "aa05601fd0",  # music volume 31
         "aa051204b9",
         codec.frame(0x10, (100, 0)).hex(),
         codec.frame(0x10, (0, 100)).hex(),
@@ -741,7 +742,9 @@ def test_primary_native_control_shapes_and_diagnostics(route):
     c.device_info = {}
     c.entity_side = None
     c.bed_type = "ai_bed"
-    assert ctrl.controller_state_sensor_specs == ()
+    assert [spec.key for spec in ctrl.controller_state_sensor_specs] == (
+        ["ai_bed_voice_volume"] if route == "305" else []
+    )
     c.controller_state[bed.RAW] = "diagnostic payload"
     assert ctrl.protocol_diagnostics[str(bed.RAW)] == "diagnostic payload"
     if route != "305":
@@ -751,8 +754,8 @@ def test_primary_native_control_shapes_and_diagnostics(route):
         return
     assert len(_light_entities_for(c.hass, c)) == 1
     assert isinstance(_light_entities_for(c.hass, c)[0], AdjustableBedOnOffLight)
-    assert len(ctrl.controller_switch_specs) == 3
-    assert len(ctrl.controller_select_specs) == 1
+    assert len(ctrl.controller_switch_specs) == 4  # massage head, foot, both and music
+    assert len(ctrl.controller_select_specs) == 3  # massage mode, music track and repeat
     assert ctrl.massage_timer_options == [10, 20, 30]
     assert not ctrl.massage_timer_can_turn_off
     assert all(
@@ -965,8 +968,9 @@ async def test_registered_service_keeps_prepare_and_write_in_each_sequential_ses
         }[action]
         assert all(any(frame[2] == expected for frame in frames) for frames in packets.values())
         if action == "sleep_aid":
+            music_off = bytes.fromhex("aa09610200000001c1")
             reset = bytes.fromhex("aa0a390f010100000096")
-            assert all(frames == [reset] for frames in packets.values())
+            assert all(frames == [music_off, reset] for frames in packets.values())
         assert all(ctrl._link is None for ctrl in controllers)
     finally:
         for child in children.values():

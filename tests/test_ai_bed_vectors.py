@@ -123,3 +123,37 @@ def test_route_action_tables_reproduce_frozen_ui_literals():
             expected = bytes.fromhex(row["bytes"] if "bytes" in row else row["expected_bytes"])
             profile = PROFILES[route]
             assert profile.encode(profile.actions[key]) == expected
+
+
+@pytest.mark.parametrize("row", V["audio-vectors"], ids=lambda row: row["action"])
+def test_audio_frames(row):
+    from custom_components.adjustable_bed.profiles.ai_bed import AUDIO_COMMANDS
+
+    x = row.get("inputs", {})
+    fixed = {key.replace("_", " ").capitalize(): value for key, value in AUDIO_COMMANDS.items()}
+    built = {
+        "Music volume": lambda: aa.music_volume(x["volume"]),
+        "Music track": lambda: aa.music_track(x["index"] + 1),
+        "Bone conduction query": lambda: aa.BONE_CONDUCTION_QUERY,
+        "Bone conduction": lambda: aa.bone_conduction(x["left"], x["right"]),
+        "Sleep Aid music stop": lambda: aa.sleep_aid_music(x["minutes"], x["volume"], x["track"]),
+        "Sleep Aid music stop off": lambda: aa.sleep_aid_music(None, x["volume"]),
+    }
+    frame = built[row["action"]]() if row["action"] in built else aa.frame(*fixed[row["action"]])
+    assert frame.hex() == row["bytes"]
+
+
+def test_audio_replies():
+    state = aa.music_state(bytes.fromhex("bb0f23040101051400000001000c8f"))
+    assert state == aa.MusicState(True, True, 5, 20, True, 12)
+    assert aa.music_state(bytes.fromhex("bb0f23040101051400000001008f")) is None  # bad checksum
+    # A 14-byte reply's byte 13 is its checksum, not the track count.
+    assert aa.music_state(bytes.fromhex("bb0e230401010514000000010082")) == aa.MusicState(True, True, 5, 20, True, None)
+    assert aa.voice_volume(bytes.fromhex("bb0c2302071e000800010781")) == 7
+    assert aa.voice_volume(bytes.fromhex("bb0b2302061e7f000000f6")) is None  # byte 10 is the checksum
+    assert aa.bone_conduction_state(bytes.fromhex("bb07a901000115")) == (True, 0, 1)
+    assert aa.capability_byte(bytes.fromhex("bb07a40301041e")) == 4
+    assert aa.parse_state(bytes.fromhex("bb0f2307000000020313041e0101059d")) == {
+        "headGear": 2, "footGear": 3, "musicVolume": 19, "musicTrack": 4,
+        "musicStopMinutes": 30, "musicStopSwitch": 1, "gearTime": 1,
+    }
