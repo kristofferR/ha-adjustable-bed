@@ -88,9 +88,11 @@ class MpeAdaptiveController(MpeV2Controller):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        # The apps' sliders move freely and round to a step of five on release,
+        # so a slider can also show a reported value between those steps.
         return tuple(
             ControllerNumberSpec(
-                str(key), str(key), key, 15, 100, 5, partial(set_zone, side=side, zone=zone),
+                str(key), str(key), key, 15, 100, 1, partial(set_zone, side=side, zone=zone),
             )
             for (side, zone), key in ZONE_STATES.items()
         )

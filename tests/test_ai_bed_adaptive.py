@@ -188,7 +188,8 @@ async def test_setup_entities_send_app_frames_and_show_bed_reports(
 
     sent = mock_bleak_client.write_gatt_char
     sent.reset_mock()
-    await service("number", "set_value", "mpe_left_shoulder_firmness", value=25)
+    # The slider rounds to the nearest step of five, as the app's does on release.
+    await service("number", "set_value", "mpe_left_shoulder_firmness", value=27)
     await service("number", "set_value", "mpe_right_leg_firmness", value=25)
     await service("switch", "turn_on", "mpe_left_auto")
     await service("switch", "turn_off", "mpe_left_sleep_aid")
@@ -249,6 +250,14 @@ async def test_setup_entities_send_app_frames_and_show_bed_reports(
         float(state("number", f"mpe_{side}_{zone}_firmness")) for side in SIDES for zone in
         ("shoulder", "back", "waist", "lumbar", "hip", "leg")
     ) == shown
+    # Readback between the write steps shows as reported, and above 100 as 100.
+    monkeypatch.setattr(bed, "monotonic", lambda: 2 * 10**9)
+    packet = monitor_packet(bytes.fromhex("8c00250096" + "000f" * 10))
+    for pos in range(0, len(packet), 20):
+        notify(0, bytearray(packet[pos : pos + 20]))
+    await hass.async_block_till_done()
+    assert state("number", "mpe_left_shoulder_firmness") == "37.0"
+    assert state("number", "mpe_left_back_firmness") == "100.0"
     await hass.config_entries.async_unload(entry.entry_id)
 
 
@@ -309,8 +318,10 @@ async def test_mode_reports_wait_out_the_local_selection_lock(monkeypatch):
         await controller.set_adaptive_mode(0, "auto", True)
         assert state["mpe_left_auto"] is True
         now[0] += 4.9
-        report("68 00 00 00")  # The bed has not applied the change yet.
+        # The bed has not applied the change yet; its countdown still updates.
+        report("68 00 00 00 6c 00 00 1e 00 00 00 00")
         assert state["mpe_left_auto"] is True
+        assert state["mpe_left_adaptive_countdown"] == 30
         now[0] += 0.1
         report("68 00 00 00 6c 00 00 3c 00 00 00 00")
         assert state["mpe_left_auto"] is False

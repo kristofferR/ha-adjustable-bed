@@ -29,7 +29,7 @@
 | Massage | Head/foot on/off, modes, timers; M2/M3 strength apply and preview | None |
 | Lights | Underbed light on/off | None |
 | Heat | Constant heat gear 0–4 | None |
-| Waist | Left/right pump levels 5–100, step 5 | Six firmness zones per side, 15–100, step 5 |
+| Waist | Left/right pump levels 5–100, step 5 | Six firmness zones per side, 15–100, sent in steps of 5 |
 | Schedules | Wake-up through `set_alarm`; automatic inflation through `ai_bed` | Sleep window through `mpe_set_sleep_schedule` |
 | Clock | Local MCU clock synchronization, with receipt diagnostics separate from transport delivery | None |
 | Diagnostics | Raw status, capabilities, firmware, build target, manual QC readings and confirmed production-line QC | Decoded mode, countdown and zone reports |
@@ -558,7 +558,7 @@ Mode switches and countdowns update only while every mode byte is at most 10
 and both countdowns are at most 900 seconds. After a mode change from Home
 Assistant, reported mode states are ignored for five seconds, as in the apps,
 so the switch does not flip back while the bed applies it. A firmness slider
-shows a reported value capped at 100.
+shows a reported value capped at 100; a value below 15 shows as unknown.
 
 ### Services
 
