@@ -211,3 +211,15 @@ def massage_wave_speed(speed: int) -> bytes:
 def control_lock(enabled: bool) -> bytes:
     """Encode an explicit LP Comfort Control Lock setting."""
     return b"LOCK ON" if enabled else b"LOCK OFF"
+
+
+def lp_sense(level: int) -> bytes:
+    """LP Control's LP Sense sensitivity for the frame sensor (``LPSENS 0:<level>``)."""
+    return f"LPSENS 0:{level}".encode("ascii")
+
+
+def rgb_default(rgb: tuple[int, int, int], alpha: int) -> bytes:
+    """LP Control's saved light default: the RGBA word as an unsigned decimal."""
+    red, green, blue = rgb
+    return f"RGD 0,{red << 24 | green << 16 | blue << 8 | alpha}".encode("ascii")
+

@@ -25,15 +25,19 @@ Values are unverified on hardware (tracked under issue #385).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, Literal
 
 from ...const import MANUFACTURER_ID_LEGGETT_GEN2
 
 # Under-bed light style declared by the profile's ``lightConfig.colorPallet`` +
 # ``ublEnabled``: no light, a plain on/off toggle, a single (non-RGB) colour, or
-# full RGB colour control.
+# full RGB colour control. A profile with a ``colors`` palette and no
+# ``colorPallet`` gets the app's full lighting page, so it is RGB.
 LightStyle = Literal["none", "toggle", "single", "rgb"]
+# LP Sense (``LPSenseEnabled``): none, the older four-step scale, or the
+# five-level one (``attributes.lpsense.legacy`` false).
+LpSense = Literal["none", "legacy", "levels"]
 
 # Manufacturer payload prefixes that mark an LP Comfort Connect advertisement.
 _GEN2_PREFIXES: Final = (b"XP", b"CP")
@@ -53,6 +57,11 @@ class Gen2Capabilities:
     has_massage_wave: bool
     memory_slots: int
     is_chair: bool = False
+    # The massage page's zone sliders (``modesEnabled`` Head / Foot).
+    massage_zones: tuple[str, ...] = ("head", "foot")
+    # The settings page's bed lock (a non-empty ``bedLockSupported``).
+    lock: bool = True
+    lp_sense: LpSense = "none"
 
 
 def _c(
@@ -86,8 +95,8 @@ def _c(
 GEN2_PROFILES: Final[dict[int, Gen2Capabilities]] = {
     5: _c("rgb", True, True, True, True, True, True, True, 3, False),
     7: _c("rgb", True, True, True, True, True, True, True, 3, False),
-    8: _c("toggle", True, False, False, True, True, True, True, 3, False),
-    9: _c("toggle", True, True, False, True, True, True, True, 3, False),
+    8: _c("rgb", True, False, False, True, True, True, True, 3, False),
+    9: _c("rgb", True, True, False, True, True, True, True, 3, False),
     10: _c("rgb", True, False, False, True, True, True, True, 3, False),
     11: _c("rgb", True, True, False, True, True, True, True, 3, False),
     12: _c("rgb", True, False, False, True, True, True, True, 3, False),
@@ -113,11 +122,40 @@ GEN2_PROFILES: Final[dict[int, Gen2Capabilities]] = {
     10030: _c("none", False, False, True, True, True, False, False, 0, True),
     10031: _c("none", False, False, True, True, True, False, False, 0, True),
     10032: _c("none", False, False, False, True, True, False, False, 0, True),
-    10034: _c("toggle", True, False, False, True, True, True, True, 3, False),
+    10034: _c("rgb", True, False, False, True, True, True, True, 3, False),
     10036: _c("rgb", True, True, True, True, True, True, True, 3, False),
     10038: _c("none", False, False, False, True, True, False, False, 0, True),
     10039: _c("none", False, False, False, True, True, False, False, 0, True),
 }
+
+# Per-product settings the capability columns above do not carry.
+_MASSAGE_ZONES: Final[dict[int, tuple[str, ...]]] = {
+    10012: ("head",),
+    10016: ("head",),
+    10017: ("foot",),
+}
+_NO_LOCK: Final = frozenset({10027})
+_LP_SENSE: Final[dict[int, LpSense]] = {
+    10: "legacy",
+    11: "legacy",
+    10036: "legacy",
+    12: "levels",
+    13: "levels",
+    15: "levels",
+    16: "levels",
+    10029: "levels",
+}
+GEN2_PROFILES.update(
+    {
+        product: replace(
+            caps,
+            massage_zones=_MASSAGE_ZONES.get(product, caps.massage_zones),
+            lock=product not in _NO_LOCK,
+            lp_sense=_LP_SENSE.get(product, "none"),
+        )
+        for product, caps in GEN2_PROFILES.items()
+    }
+)
 
 # Fallback for unknown product ids: the app's default GEN2_BED profile (ID_7) —
 # a fully-featured bed. Keeping unknown beds fully-featured avoids hiding controls

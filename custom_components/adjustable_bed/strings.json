@@ -10697,6 +10697,25 @@
           "pink": "Pink"
         }
       },
+      "leggett_gen2_lp_sense": {
+        "name": "Sensor sensitivity",
+        "state": {
+          "high": "High",
+          "medium_high": "Medium high",
+          "medium": "Medium",
+          "medium_low": "Medium low",
+          "low": "Low",
+          "off": "Off"
+        }
+      },
+      "leggett_gen2_wave_speed": {
+        "name": "Wave speed",
+        "state": {
+          "slow": "Slow",
+          "medium": "Medium",
+          "fast": "Fast"
+        }
+      },
       "lp_comfort_wave_speed": {
         "name": "Wave speed",
         "state": {
