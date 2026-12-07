@@ -29,6 +29,10 @@ stalled for days without one.
   When the app picks a layout or route from a receiver reply, model id or name,
   offer the candidates as a setup choice or detect them from the same signal.
   Dead, unreachable, out-of-scope and app-bug code is `EXCLUDED`, not `DEFERRED`.
+  Audio controls the app sends to the bed over BLE are in scope, including the
+  command that puts the bed's own speaker into Bluetooth pairing mode. Audio the
+  phone plays or streams itself stays outside the
+  [product boundary](../../AGENTS.md#project-overview).
 - **No blocking queue.** A stuck, blocked or stopped unit never holds back the
   units after it. Run independent units in parallel up to the available slots.
   When both are ready, finish an accepted unit's PR before starting new analysis.
