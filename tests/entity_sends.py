@@ -7,7 +7,7 @@ stopped, each light, switch, select, number and climate set to every value it
 offers. What reaches the wire, together with the connection's own traffic, is
 everything a user can make that bed send.
 
-    uv run --no-sync python -m tests.entity_sends sleepys_elite_app
+    uv run --no-sync python -m tests.entity_sends flexispot:eb703
 """
 
 from __future__ import annotations
@@ -321,44 +321,6 @@ def _frames(recorder: Any, source: str) -> list[Send]:
     ]
 
 
-def _permissive(services: Any) -> None:
-    """Let a stored layout grow any service or characteristic a controller looks up.
-
-    Used for a model whose receiver has a GATT table no stored layout holds: the
-    frames, not the table, are what this module reports.
-    """
-    ws = wire_snapshot()
-    handles = iter(range(10_000, 1_000_000))
-
-    def grow_service(service: Any) -> Any:
-        find = service.get_characteristic
-
-        def get_characteristic(specifier: Any) -> Any:
-            if (found := find(specifier)) is not None or not isinstance(specifier, str):
-                return found
-            char = ws.FakeChar(specifier.lower(), next(handles), service, ws.ALL_PROPERTIES)
-            service.characteristics.append(char)
-            services.characteristics[char.handle] = char
-            return char
-
-        service.get_characteristic = get_characteristic
-        return service
-
-    for service in services._services:
-        grow_service(service)
-    find_service = services.get_service
-
-    def get_service(specifier: Any) -> Any:
-        if (found := find_service(specifier)) is not None or not isinstance(specifier, str):
-            return found
-        service = grow_service(ws.FakeService(specifier.lower(), next(handles)))
-        services._services.append(service)
-        services.services[service.handle] = service
-        return service
-
-    services.get_service = get_service
-
-
 Operation = tuple[str, Callable[[], Awaitable[Any]]]
 
 
@@ -367,7 +329,6 @@ async def _drive(
     layout: dict[str, Any],
     frozen: Any,
     *,
-    permissive: bool,
     before: Sequence[bytes],
     family_actions: Callable[[Any], Iterable[Operation]] | None,
 ) -> Drive:
@@ -377,10 +338,7 @@ async def _drive(
     sends: list[Send] = []
     failures: list[str] = []
     with ws.deterministic_process_state(), ws.virtual_time(clock), _offline_registries():
-        client = ws.FakeClient(recorder, layout, scenario.replies)
-        if permissive:
-            _permissive(client.services)
-        controller = await ws._build(scenario, client)
+        controller = await ws._build(scenario, ws.FakeClient(recorder, layout, scenario.replies))
         await ws._connect(controller, recorder, clock)
         sends += _frames(recorder, "connect")
 
@@ -437,7 +395,6 @@ async def entity_sends(
     scenario: Any,
     layout: dict[str, Any] | None = None,
     *,
-    permissive: bool = False,
     before: Sequence[bytes] = (),
     family_actions: Callable[[Any], Iterable[Operation]] | None = None,
 ) -> Drive:
@@ -456,7 +413,7 @@ async def entity_sends(
     with freeze_time(ws.FROZEN_NOW, real_asyncio=True) as frozen:
         try:
             return await _drive(
-                scenario, layout, frozen, permissive=permissive, before=before,
+                scenario, layout, frozen, before=before,
                 family_actions=family_actions,
             )
         finally:

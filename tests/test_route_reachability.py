@@ -8,7 +8,10 @@ reaches the wire. A frame in a table with a vector test, but no entity or action
 that sends it, is the gap this catches.
 
 Rows the tables leave out (excluded, diagnostic or value-dependent) are left out
-by the tables' own data, never by a list here.
+by the tables' own data, never by a list here. A family whose committed table
+lists rows no app screen reaches, with that reachability recorded only outside
+the repository, stays out: Sleepy's Elite's frozen route table holds every app
+builder per selector, including builders no screen calls (#1526).
 
     uv run --no-sync python -m tests.test_route_reachability   # print every gap
 """
@@ -16,7 +19,6 @@ by the tables' own data, never by a list here.
 from __future__ import annotations
 
 import asyncio
-import csv
 import functools
 import json
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -46,8 +48,6 @@ class Case:
     # A callable reads them from the controller setup built, for a family whose
     # profile setup resolves from the receiver.
     rows: Mapping[str, Frames] | Callable[[Any], Mapping[str, Frames]] = field(default_factory=dict)
-    # The model's receiver has a GATT table no stored wire snapshot layout holds.
-    permissive: bool = False
     # Reports the bed sends before each operation, where the controller needs one.
     before: tuple[bytes, ...] = ()
     # The controller calls the family's own actions make.
@@ -58,44 +58,6 @@ class Case:
     @property
     def id(self) -> str:
         return f"{self.family}:{self.model}"
-
-
-def _tsv(path: Path) -> list[dict[str, str]]:
-    with path.open(newline="") as handle:
-        return list(csv.DictReader(handle, delimiter="\t"))
-
-
-def sleepys_elite_cases() -> Iterator[Case]:
-    """Sleepy's Elite: the accepted route table, one selector at a time.
-
-    Builders with a value-dependent frame are in the dynamic fixture; the static
-    table's frame for them is one sample value, so they are left out here.
-    """
-    from custom_components.adjustable_bed.beds.sleepys.app_routes import ROUTES
-    from custom_components.adjustable_bed.const import (
-        CONF_SLEEPYS_ELITE_SELECTOR,
-        SLEEPYS_ELITE_SELECTORS,
-    )
-
-    dynamic = {row["family"] for row in _tsv(FIXTURES / "sleepys_elite_dynamic_v2.tsv")}
-    for selector in SLEEPYS_ELITE_SELECTORS:
-        yield Case(
-            "sleepys_elite_app",
-            selector,
-            scenario(
-                "sleepys_elite_app",
-                id=f"sleepys_elite_app:{selector}",
-                entry_data={CONF_SLEEPYS_ELITE_SELECTOR: selector},
-                layout_id="sleepys_elite_app",
-            ),
-            {
-                builder: route.payload
-                for (builder, route_selector), route in ROUTES.items()
-                # An empty payload is a route the app builds but never writes.
-                if route_selector == selector and builder not in dynamic and route.payload
-            },
-            permissive=True,
-        )
 
 
 def bedtech_cases() -> Iterator[Case]:
@@ -352,7 +314,6 @@ def mlily_remote_cases() -> Iterator[Case]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
-    sleepys_elite_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
@@ -374,7 +335,7 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
     Also returns the operations that failed, which may explain a missing row.
     """
     drive = await entity_sends(
-        case.scenario, case.layout, permissive=case.permissive, before=case.before,
+        case.scenario, case.layout, before=case.before,
         family_actions=case.family_actions,
     )
     sent = {send.payload for send in drive.sends}
