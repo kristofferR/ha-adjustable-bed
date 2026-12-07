@@ -10171,6 +10171,15 @@
       "moodbase_vibration": {
         "name": "Vibration"
       },
+      "moodbase_volume": {
+        "name": "Volume"
+      },
+      "moodbase_treble": {
+        "name": "Treble"
+      },
+      "moodbase_bass": {
+        "name": "Bass"
+      },
       "l2motion_light_timer": {
         "name": "Light timer"
       },
@@ -10841,6 +10850,15 @@
         "state": {
           "wireless": "Wireless",
           "wired": "Wired"
+        }
+      },
+      "moodbase_sound_mode": {
+        "name": "Sound mode",
+        "state": {
+          "custom": "Custom",
+          "vocal": "Vocal",
+          "cinema": "Cinema",
+          "entertainment": "Entertainment"
         }
       },
       "sleepys_app_light_color": {
@@ -18113,6 +18131,9 @@
     },
     "moodbase_sync_bound": {
       "message": "Unbind the bases before changing how they synchronize."
+    },
+    "moodbase_sound_custom_only": {
+      "message": "Choose the Custom sound mode to change treble and bass."
     },
     "hhc_control_unavailable": {
       "message": "This control is unavailable on the bed's layout."

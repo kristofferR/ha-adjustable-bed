@@ -243,15 +243,19 @@ def moodbase_auxiliary() -> str:
         COLOR_COMMANDS,
         COLOR_INTERVAL_MS,
         SETTINGS_DELAY_MS,
+        SOUND_CHANNELS,
+        SOUND_LEVEL_MAX,
+        SOUND_MODES,
+        SOUND_VOLUME_DEFAULT,
         SYNC_DISABLE,
         SYNC_ENABLE,
         SYNC_MODE_COMMAND,
         TIMER_COMMAND,
         TIMER_DEFAULT_MINUTES,
         TIMER_MAX_MINUTES,
-        VIBRATION_MAX,
         MoodBaseProfile,
         lighting_frame,
+        sound_frame,
     )
 
     p = MoodBaseProfile("HHC0000001DM0X")
@@ -273,8 +277,15 @@ def moodbase_auxiliary() -> str:
         ("Stop synchronization", _hex(codec.ascii_command(SYNC_DISABLE)), "Available when the bed reports bound and synchronized"),
         ("Wireless mode", _hex(codec.ascii_command(SYNC_MODE_COMMAND, 0)), "Sync settings when unbound"),
         ("Wired mode", _hex(codec.ascii_command(SYNC_MODE_COMMAND, 1)), "Sync settings when unbound"),
-        ("Vibration", _hex(codec.music_command("V", VIBRATION_MAX)), f"Level 0–{VIBRATION_MAX}; M names add the shared envelope"),
     ))
+    for channel, label in zip(SOUND_CHANNELS, ("Volume", "Treble", "Bass", "Vibration"), strict=True):
+        rows.append((label, _hex(sound_frame(((channel, SOUND_LEVEL_MAX),), wrapped=False)), f"Level 0–{SOUND_LEVEL_MAX}; M names add the shared envelope"))
+    for mode, levels in SOUND_MODES.items():
+        frame = sound_frame(zip(SOUND_CHANNELS, (SOUND_VOLUME_DEFAULT, *levels), strict=True), wrapped=False)
+        levels_text = f"treble {levels[0]}, bass {levels[1]}, vibration {levels[2]}"
+        if mode == "custom":
+            levels_text = f"the saved Custom levels, at first {levels_text}"
+        rows.append((f"{mode.capitalize()} sound mode", _hex(frame), f"One write: volume ({SOUND_VOLUME_DEFAULT} until Volume is set), {levels_text}"))
     return _block(_table(("Behavior", "Value or example bytes", "Notes"), rows))
 
 

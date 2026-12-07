@@ -4,7 +4,12 @@ import pytest
 
 from custom_components.adjustable_bed.beds.bedgear.protocol import color_parameters, token_fields
 from custom_components.adjustable_bed.codec import motomotion
-from custom_components.adjustable_bed.profiles.moodbase import lighting_frame
+from custom_components.adjustable_bed.profiles.moodbase import (
+    SOUND_MODES,
+    SOUND_VOLUME_DEFAULT,
+    lighting_frame,
+    sound_frame,
+)
 
 
 @pytest.mark.parametrize(
@@ -90,10 +95,25 @@ def test_rgb_timer(minutes, expected):
     assert lighting_frame(319, minutes) == expected
 
 
-def test_vibration_uses_only_its_own_channel():
-    vibration = motomotion.music_command("V", 22)
-    assert vibration == b"$#V22\r"
-    assert motomotion.short_transport(vibration.decode("ascii"), wrapped=True) == b"$#V22\rR\r"
+@pytest.mark.parametrize("channel", ("M", "T", "B", "V"))
+def test_sound_level_uses_only_its_own_channel(channel):
+    assert sound_frame(((channel, 22),), wrapped=False) == f"$#{channel}22\r".encode()
+    assert sound_frame(((channel, 7.9),), wrapped=True) == f"$#{channel}07\rR\r".encode()
+
+
+@pytest.mark.parametrize(
+    "mode,expected",
+    [
+        ("custom", b"$#M00\r$#T11\r$#B11\r$#V11\r"),
+        ("vocal", b"$#M00\r$#T10\r$#B05\r$#V05\r"),
+        ("cinema", b"$#M00\r$#T18\r$#B16\r$#V15\r"),
+        ("entertainment", b"$#M00\r$#T15\r$#B19\r$#V17\r"),
+    ],
+)
+def test_sound_mode_concatenates_four_channels_in_one_frame(mode, expected):
+    levels = (SOUND_VOLUME_DEFAULT, *SOUND_MODES[mode])
+    assert sound_frame(zip("MTBV", levels, strict=True), wrapped=False) == expected
+    assert sound_frame(zip("MTBV", levels, strict=True), wrapped=True) == expected + b"R\r"
 
 
 @pytest.mark.parametrize("count", (39, 44, 71, 75))

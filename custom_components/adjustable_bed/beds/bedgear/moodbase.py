@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
-from ...card import CardPlacement, CardRole, CardSection
+from ...card import CARD_UTILITY, CardPlacement, CardRole, CardSection
 from ...codec import motomotion as codec
 from ...command_scheduler import Delivery, delivered, note_frame_skipped
 from ...const import CONF_BLE_DEVICE_NAME
-from ...controller_state import StateKey
+from ...controller_state import StateKey, StateUpdate
 from ...errors import BedNotConnectedError, invalid, setup_stopped
 from ...profiles.bedgear import eligible
 from ...profiles.moodbase import (
@@ -19,15 +20,19 @@ from ...profiles.moodbase import (
     SAVE_SNORE,
     SERVICE_MARKER,
     SETTINGS_DELAY_MS,
+    SOUND_CHANNELS,
+    SOUND_LEVEL_MAX,
+    SOUND_MODES,
+    SOUND_VOLUME_DEFAULT,
     SYNC_DISABLE,
     SYNC_ENABLE,
     SYNC_MODE_COMMAND,
     TIMER_COMMAND,
     TIMER_DEFAULT_MINUTES,
     TIMER_MAX_MINUTES,
-    VIBRATION_MAX,
     MoodBaseProfile,
     lighting_frame,
+    sound_frame,
 )
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import require_controller
@@ -50,6 +55,12 @@ if TYPE_CHECKING:
 
 TIMER_ENABLED = StateKey[bool | None]("moodbase_light_timer_enabled")
 VIBRATION_LEVEL = StateKey[int | None]("moodbase_vibration")
+VOLUME = StateKey[int | None]("moodbase_volume")
+TREBLE = StateKey[int | None]("moodbase_treble")
+BASS = StateKey[int | None]("moodbase_bass")
+SOUND_MODE = StateKey[str | None]("moodbase_sound_mode")
+# The sound page's sliders in the app's order, one key per channel letter.
+SOUND_LEVELS = dict(zip(SOUND_CHANNELS, (VOLUME, TREBLE, BASS, VIBRATION_LEVEL), strict=True))
 SYNC_ENABLED = StateKey[bool | None]("moodbase_sync_enabled")
 SYNC_MODE = StateKey[str | None]("moodbase_sync_mode")
 SYNC_MODES = ("wireless", "wired")
@@ -63,6 +74,12 @@ class MoodBaseController(BedgearController):
         self._color_level: int | None = None
         self._selected_rgb: tuple[int, int, int] | None = None
         self._writing_rgb = False
+        # Treble, bass and vibration per sound mode. Custom's are saved, as the
+        # app saves them. Another mode's changed vibration lasts the connection
+        # here; the app keeps it until it closes.
+        self._sound_levels = {mode: list(levels) for mode, levels in SOUND_MODES.items()}
+        self._sound_mode = "custom"
+        self._volume = SOUND_VOLUME_DEFAULT
 
     @property
     def supports_single_address_pairing(self) -> bool:
@@ -129,6 +146,29 @@ class MoodBaseController(BedgearController):
         self._link = None
         self._reset_session_state()
 
+    def _reset_session_state(self) -> None:
+        # The app opens its sound page in Custom, with volume 0.
+        self._sound_mode, self._volume = "custom", SOUND_VOLUME_DEFAULT
+        super()._reset_session_state()
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        if not self.profile.music:
+            return None
+        return {"custom_sound": list(self._sound_levels["custom"])}
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        levels = state.get("custom_sound")
+        if levels is None:
+            return
+        if (
+            not isinstance(levels, list)
+            or len(levels) != 3
+            or any(type(level) is not int or not 0 <= level <= SOUND_LEVEL_MAX for level in levels)
+        ):
+            raise ValueError("Invalid saved MoodBase custom sound")
+        self._sound_levels["custom"] = list(levels)
+
     def _publish(self) -> None:
         if self._coordinator.controller is not self:
             return
@@ -141,7 +181,8 @@ class MoodBaseController(BedgearController):
             self._selected_rgb, self._color_level = None, None
             self.forward_controller_state_updates(
                 SYNC_MODE(None),
-                VIBRATION_LEVEL(None),
+                *(key(None) for key in SOUND_LEVELS.values()),
+                SOUND_MODE(None),
                 LIGHT_LEVEL(None),
                 UNDER_BED_LIGHTS_ON(None),
                 UNDER_BED_LIGHTS_RGB(None),
@@ -207,38 +248,53 @@ class MoodBaseController(BedgearController):
                     card=CardPlacement(CardSection.LIGHTING, CardRole.TIMER_MINUTES),
                 )
             )
-        if self.profile.vibration:
-            specs.append(
+        if self.profile.music:
+            specs.extend(
                 ControllerNumberSpec(
-                    "moodbase_vibration",
-                    "moodbase_vibration",
-                    VIBRATION_LEVEL,
+                    str(key),
+                    str(key),
+                    key,
                     0,
-                    VIBRATION_MAX,
+                    SOUND_LEVEL_MAX,
                     1,
-                    lambda ctrl, value: require_controller(ctrl, MoodBaseController).set_vibration(
-                        value
-                    ),
-                    card=CardPlacement(CardSection.MASSAGE),
+                    lambda ctrl, value, channel=channel: require_controller(
+                        ctrl, MoodBaseController
+                    ).set_sound_level(channel, value),
+                    # Vibration moves the bed; the other levels are its speaker's.
+                    card=CardPlacement(CardSection.MASSAGE) if channel == "V" else CARD_UTILITY,
                 )
+                for channel, key in SOUND_LEVELS.items()
             )
         return tuple(specs)
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
-        if not self.profile.sync:
-            return ()
-        return (
-            ControllerSelectSpec(
-                "moodbase_sync_mode",
-                "moodbase_sync_mode",
-                SYNC_MODE,
-                SYNC_MODES,
-                lambda ctrl, value: require_controller(ctrl, MoodBaseController).set_sync_mode(
-                    value
-                ),
-            ),
-        )
+        specs = []
+        if self.profile.sync:
+            specs.append(
+                ControllerSelectSpec(
+                    "moodbase_sync_mode",
+                    "moodbase_sync_mode",
+                    SYNC_MODE,
+                    SYNC_MODES,
+                    lambda ctrl, value: require_controller(ctrl, MoodBaseController).set_sync_mode(
+                        value
+                    ),
+                )
+            )
+        if self.profile.music:
+            specs.append(
+                ControllerSelectSpec(
+                    str(SOUND_MODE),
+                    str(SOUND_MODE),
+                    SOUND_MODE,
+                    tuple(SOUND_MODES),
+                    lambda ctrl, mode: require_controller(ctrl, MoodBaseController).set_sound_mode(
+                        mode
+                    ),
+                )
+            )
+        return tuple(specs)
 
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
@@ -323,17 +379,58 @@ class MoodBaseController(BedgearController):
                 note_frame_skipped()
 
     async def set_vibration(self, value: float) -> None:
-        if not self.profile.vibration:
+        await self.set_sound_level("V", value)
+
+    async def set_sound_level(self, channel: str, value: float) -> None:
+        """Send one sound page slider: volume, treble, bass or vibration."""
+        if not self.profile.music or channel not in SOUND_LEVELS:
             raise invalid("hhc_control_unavailable")
-        if not 0 <= value <= VIBRATION_MAX:
-            raise invalid("value_out_of_range", min=0, max=VIBRATION_MAX, step=1)
-        link, cancel = self._current(), self._coordinator.cancel_command
-        frame = codec.short_transport(
-            codec.music_command("V", value).decode("ascii"), wrapped=self.profile.wrapped
+        if not 0 <= value <= SOUND_LEVEL_MAX:
+            raise invalid("value_out_of_range", min=0, max=SOUND_LEVEL_MAX, step=1)
+        mode, level = self._sound_mode, int(value)
+        if channel in ("T", "B") and mode != "custom":
+            # The app only lets Custom change treble and bass.
+            raise invalid("moodbase_sound_custom_only")
+
+        def commit() -> None:
+            if channel == "M":
+                self._volume = level
+            else:
+                self._sound_levels[mode]["TBV".index(channel)] = level
+
+        await self._send_sound(
+            sound_frame(((channel, value),), wrapped=self.profile.wrapped),
+            commit,
+            SOUND_LEVELS[channel](level),
         )
-        with self.sent_state(
-            VIBRATION_LEVEL(int(value)), is_current=lambda: self._link_is_current(link)
-        ):
+
+    async def set_sound_mode(self, mode: str) -> None:
+        """Send the volume and the mode's treble, bass and vibration in one write."""
+        if not self.profile.music or mode not in SOUND_MODES:
+            raise invalid("hhc_control_unavailable")
+        levels = (self._volume, *self._sound_levels[mode])
+
+        def commit() -> None:
+            self._sound_mode = mode
+
+        await self._send_sound(
+            sound_frame(zip(SOUND_CHANNELS, levels, strict=True), wrapped=self.profile.wrapped),
+            commit,
+            SOUND_MODE(mode),
+            *(key(level) for key, level in zip(SOUND_LEVELS.values(), levels, strict=True)),
+        )
+
+    async def _send_sound(
+        self, frame: bytes, commit: Callable[[], None], *updates: StateUpdate
+    ) -> None:
+        link, cancel = self._current(), self._coordinator.cancel_command
+
+        def show(delivery: Delivery) -> None:
+            if delivery is Delivery.SENT and self._link_is_current(link):
+                commit()
+                self.forward_controller_state_updates(*updates)
+
+        with delivered(show):
             await self._send(frame, link, cancel)
 
     @property

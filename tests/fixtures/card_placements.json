@@ -5922,12 +5922,21 @@
  "number:maxprime_lamp_seconds": {
   "card_section": "lighting"
  },
+ "number:moodbase_bass": {
+  "card_section": "utility"
+ },
  "number:moodbase_light_timer": {
   "card_section": "lighting",
   "card_role": "timer_minutes"
  },
+ "number:moodbase_treble": {
+  "card_section": "utility"
+ },
  "number:moodbase_vibration": {
   "card_section": "massage"
+ },
+ "number:moodbase_volume": {
+  "card_section": "utility"
  },
  "number:motion_bed_brightness": {
   "card_section": "lighting",
@@ -6542,6 +6551,9 @@
   "card_section": "utility"
  },
  "select:mlily_classic_preset_gesture": {
+  "card_section": "utility"
+ },
+ "select:moodbase_sound_mode": {
   "card_section": "utility"
  },
  "select:moodbase_sync_mode": {

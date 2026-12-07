@@ -12,9 +12,13 @@ from homeassistant.exceptions import ServiceValidationError
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.bedgear.controller import ALARM, TIMER
 from custom_components.adjustable_bed.beds.bedgear.moodbase import (
+    BASS,
+    SOUND_MODE,
     SYNC_ENABLED,
     SYNC_MODE,
+    TREBLE,
     VIBRATION_LEVEL,
+    VOLUME,
     MoodBaseController,
 )
 from custom_components.adjustable_bed.button import ControllerActionButton
@@ -24,9 +28,15 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.light import LIGHT_DESCRIPTION, AdjustableBedLight
+from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
 from custom_components.adjustable_bed.pairing import side_owned_profile_fields
 from custom_components.adjustable_bed.profile_recommendations import recommend_profile
-from custom_components.adjustable_bed.profiles.moodbase import CARRIER_SERVICE_UUID, MoodBaseProfile
+from custom_components.adjustable_bed.profiles.moodbase import (
+    CARRIER_SERVICE_UUID,
+    LAYOUT_EXAMPLES,
+    MoodBaseProfile,
+)
+from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
 from custom_components.adjustable_bed.state_keys import (
     LIGHT_LEVEL,
     UNDER_BED_LIGHTS_ON,
@@ -116,7 +126,7 @@ def test_extra_axis(selector, flag, axis, letters):
 )
 def test_independent_flags(light, mode, flag, capabilities):
     p = MoodBaseProfile(name(light=light, mode=mode, flag=flag))
-    assert (p.rgb, p.timer, p.vibration, p.alarm, p.sync) == capabilities
+    assert (p.rgb, p.timer, p.music, p.alarm, p.sync) == capabilities
 
 
 def advertise(local_name, services=()):
@@ -400,6 +410,113 @@ async def test_vibration_sync_and_malformed_status(runtime, clock):
     assert writes(co)[-1] == b"$#000150000000004R\r"
 
 
+SOUND_KEYS = ("moodbase_volume", "moodbase_treble", "moodbase_bass", "moodbase_vibration")
+
+
+@pytest.mark.parametrize("mode,envelope", [("0", b""), ("M", b"R\r")])
+async def test_sound_page_entities_send_the_apps_frames(runtime, clock, mode, envelope):
+    _hass, co = runtime
+    bed = await install(co, name("15", light="B", mode=mode))
+    numbers = {
+        spec.key: AdjustableBedControllerNumber(co, spec)
+        for spec in bed.controller_number_specs
+        if spec.key in SOUND_KEYS
+    }
+    (sound_mode,) = (
+        AdjustableBedControllerSelect(co, spec)
+        for spec in bed.controller_select_specs
+        if spec.key == "moodbase_sound_mode"
+    )
+    assert sound_mode.options == ["custom", "vocal", "cinema", "entertainment"]
+    for key, value, frame in (
+        ("moodbase_volume", 7, b"$#M07\r"),
+        ("moodbase_treble", 15, b"$#T15\r"),
+        ("moodbase_bass", 3, b"$#B03\r"),
+        ("moodbase_vibration", 22, b"$#V22\r"),
+    ):
+        await numbers[key].async_set_native_value(value)
+        assert writes(co)[-1] == frame + envelope
+        assert numbers[key].native_value == value
+
+    await sound_mode.async_select_option("vocal")
+    assert writes(co)[-1] == b"$#M07\r$#T10\r$#B05\r$#V05\r" + envelope
+    assert sound_mode.current_option == "vocal"
+    assert [numbers[key].native_value for key in SOUND_KEYS] == [7, 10, 5, 5]
+    for key in ("moodbase_treble", "moodbase_bass"):
+        with pytest.raises(ServiceValidationError, match="Custom"):
+            await numbers[key].async_set_native_value(12)
+    assert len(writes(co)) == 5
+
+    # Vibration stays adjustable and belongs to the mode it was changed in.
+    await numbers["moodbase_vibration"].async_set_native_value(9)
+    for choice in ("cinema", "vocal", "custom"):
+        await sound_mode.async_select_option(choice)
+    assert writes(co)[-4:] == [
+        b"$#V09\r" + envelope,
+        b"$#M07\r$#T18\r$#B16\r$#V15\r" + envelope,
+        b"$#M07\r$#T10\r$#B05\r$#V09\r" + envelope,
+        b"$#M07\r$#T15\r$#B03\r$#V22\r" + envelope,
+    ]
+    assert bed.persisted_app_state == {"custom_sound": [15, 3, 22]}
+
+
+@pytest.mark.parametrize(
+    "choice,expected",
+    [
+        ("custom", b"$#M00\r$#T11\r$#B11\r$#V11\r"),
+        ("vocal", b"$#M00\r$#T10\r$#B05\r$#V05\r"),
+        ("cinema", b"$#M00\r$#T18\r$#B16\r$#V15\r"),
+        ("entertainment", b"$#M00\r$#T15\r$#B19\r$#V17\r"),
+    ],
+)
+async def test_sound_mode_sends_volume_zero_until_volume_is_set(runtime, clock, choice, expected):
+    _hass, co = runtime
+    bed = await install(co, name(light="B"))
+    await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode(choice))
+    assert writes(co) == [expected]
+    assert co.controller_state.get(VOLUME) == 0
+    assert co.controller_state.get(SOUND_MODE) == choice
+
+
+async def test_new_connection_reopens_custom_with_the_saved_custom_levels(runtime, clock):
+    _hass, co = runtime
+    bed = await install(co, name(light="B"))
+    for channel, value in (("T", 15), ("M", 9)):
+        await co.async_execute_controller_command(
+            lambda ctrl, c=channel, v=value: bed.set_sound_level(c, v)
+        )
+    await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("vocal"))
+    saved = dict(bed.persisted_app_state or {})
+    assert saved == {"custom_sound": [15, 11, 11]}
+
+    bed = await install(co, name(light="B"))
+    assert all(co.controller_state.get(key) is None for key in (VOLUME, TREBLE, SOUND_MODE))
+    bed.restore_persisted_app_state(saved)
+    await co.async_execute_controller_command(lambda ctrl: bed.set_sound_level("B", 4))
+    await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("custom"))
+    assert writes(co) == [b"$#B04\r", b"$#M00\r$#T15\r$#B04\r$#V11\r"]
+    with pytest.raises(ValueError):
+        bed.restore_persisted_app_state({"custom_sound": [23, 0, 0]})
+
+
+@pytest.mark.parametrize("light", ["B", "D", "C"])
+async def test_only_the_sound_page_flag_adds_sound_controls(runtime, light):
+    _hass, co = runtime
+    sound = {*SOUND_KEYS, "moodbase_sound_mode"}
+    for pair in LAYOUT_EXAMPLES:
+        for mode in ("0", "M"):
+            bed = MoodBaseController(co, profile=MoodBaseProfile(name(pair, light=light, mode=mode)))
+            keys = {spec.key for spec in bed.controller_number_specs}
+            keys |= {spec.key for spec in bed.controller_select_specs}
+            assert keys & sound == (sound if light == "B" else set())
+            assert (bed.persisted_app_state is None) is (light != "B")
+    if light != "B":
+        bed = await install(co, name(light=light))
+        with pytest.raises(ServiceValidationError, match="unavailable"):
+            await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("vocal"))
+        assert writes(co) == []
+
+
 async def test_lost_link_never_finishes_color_on_replacement(runtime, clock):
     _hass, co = runtime
     bed = await install(co, name(mode="M"))
@@ -510,6 +627,8 @@ async def test_disconnect_clears_projected_state_and_blocks_late_publication(run
     assert co.controller_state.get(SYNC_MODE) == "wired"
     assert co.controller_state.get(SYNC_ENABLED) is True
     assert co.controller_state.get(TIMER) == 90
+    await co.async_execute_controller_command(lambda ctrl: bed.set_sound_mode("vocal"))
+    assert co.controller_state.get(SOUND_MODE) == "vocal"
 
     client = co.client
     started = asyncio.Event()
@@ -529,7 +648,9 @@ async def test_disconnect_clears_projected_state_and_blocks_late_publication(run
     await task
     assert all(
         co.controller_state.get(key) is None
-        for key in (SYNC_MODE, SYNC_ENABLED, TIMER, VIBRATION_LEVEL)
+        for key in (
+            SYNC_MODE, SYNC_ENABLED, TIMER, VIBRATION_LEVEL, VOLUME, TREBLE, BASS, SOUND_MODE
+        )
     )
     assert bed._link is None
 

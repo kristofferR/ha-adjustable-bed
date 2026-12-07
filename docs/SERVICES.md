@@ -2192,10 +2192,10 @@ memories, [recall memory](#movement-and-memory) holds the preset and
 
 Use [set alarm](#set_alarm) on a layout with an alarm. Enable it with a time
 and massage intensity 1 or 2, or turn it off with `enabled: false`. Light
-color, the light timer, vibration and base synchronization use their own
-Home Assistant entities when the layout supports them. The synchronization
-controls change how the bases move together. To change the bed's display
-name in Home Assistant, use its device settings. See [MoodBase](beds/motomotion.md#moodbase).
+color, the light timer, sound (volume, treble, bass, vibration and sound mode)
+and base synchronization use their own Home Assistant entities when the layout
+supports them. The synchronization controls change how the bases move together.
+To change the bed's display name in Home Assistant, use its device settings. See [MoodBase](beds/motomotion.md#moodbase).
 
 ## Motion Bed
 

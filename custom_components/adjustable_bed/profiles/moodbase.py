@@ -1,5 +1,6 @@
 """MoodBase's HHC layout, command fields and independent Bluetooth name flags."""
 
+from collections.abc import Iterable
 from typing import ClassVar, Final
 
 from ..codec import motomotion
@@ -60,7 +61,19 @@ SYNC_DISABLE: Final = 15
 SAVE_SNORE: Final = "W"
 TIMER_DEFAULT_MINUTES: Final = 10
 TIMER_MAX_MINUTES: Final = 23 * 60 + 59
-VIBRATION_MAX: Final = 22
+# The sound page's sliders, Volume, Treble, Bass and Vibration, all span 0-22.
+SOUND_LEVEL_MAX: Final = 22
+SOUND_CHANNELS: Final = ("M", "T", "B", "V")
+# Treble, bass and vibration each sound mode sends. Custom's are the user's own,
+# saved by the app, and these are its first values.
+SOUND_MODES: Final = {
+    "custom": (11, 11, 11),
+    "vocal": (10, 5, 5),
+    "cinema": (18, 16, 15),
+    "entertainment": (15, 19, 17),
+}
+# The volume a sound mode sends until Volume is set on the connection.
+SOUND_VOLUME_DEFAULT: Final = 0
 
 
 def receiver_hint(name: str | None, service_uuids: list[str]) -> bool:
@@ -71,6 +84,16 @@ def receiver_hint(name: str | None, service_uuids: list[str]) -> bool:
 def lighting_frame(command: int, value: int) -> bytes:
     """MoodBase puts the value in the first decimal field."""
     return motomotion.ascii_command(value, command)
+
+
+def sound_frame(levels: Iterable[tuple[str, float]], *, wrapped: bool) -> bytes:
+    """One write carrying each channel's level in turn, as the sound page sends it."""
+    text = "".join(
+        motomotion.music_command(channel, level).decode("ascii") for channel, level in levels
+    )
+    frame = motomotion.short_transport(text, wrapped=wrapped)
+    assert frame is not None  # Sound text is never empty or the status query.
+    return frame
 
 
 class MoodBaseProfile(HhcLetterLayout):
@@ -87,5 +110,6 @@ class MoodBaseProfile(HhcLetterLayout):
         return self.wrapped and self.char(10) == "D"
 
     @property
-    def vibration(self) -> bool:
+    def music(self) -> bool:
+        """The sound page: volume, treble, bass, sound mode and vibration."""
         return self.char(10) == "B"
