@@ -89,11 +89,12 @@ class FlexirestController(SophieController):
     @property
     def supports_solace_audio(self) -> bool:
         # K1's music panel. The bed reports its audio flag only after it
-        # connects, so only a bed that reported no audio withholds it.
-        return self._audio is not False
+        # connects, so only a bed that reported no audio withholds it. The
+        # shared state also reaches a capability controller built earlier.
+        return self._coordinator.controller_state.get(ALARM_AUDIO) is not False
 
     def _require_audio(self) -> None:
-        if self._audio is False:
+        if not self.supports_solace_audio:
             raise invalid("not_supported_by_bed", feature="audio")
 
     async def solace_music_toggle(self) -> None:
@@ -103,6 +104,18 @@ class FlexirestController(SophieController):
     async def solace_music_off(self) -> None:
         self._require_audio()
         await super().solace_music_off()
+
+    async def solace_select_music(self, track: int, *, preview: bool = False) -> None:
+        self._require_audio()
+        await super().solace_select_music(track, preview=preview)
+
+    async def solace_set_audio_volume(self, level: int) -> None:
+        self._require_audio()
+        await super().solace_set_audio_volume(level)
+
+    async def solace_query_audio_volume(self) -> None:
+        self._require_audio()
+        await super().solace_query_audio_volume()
 
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
         return app.startup_schedule()

@@ -554,16 +554,22 @@ async def test_k1_music_panel_reaches_buttons_volume_and_audio_action(hass, conn
         "FFFFFFFF0100140B052104",
         "FFFFFFFF0100150B001D04",
     ]
-    ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100150B031F04"))
+    ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100150BA31F04"))
     await hass.async_block_till_done()
     assert hass.states.get(entity("sensor", "solace_audio_volume")).state == "3"
 
-    # A bed that reports no audio refuses the panel, as the app hides it.
+    # A bed that reports no audio refuses the panel, as the app hides it,
+    # also on a controller built before the report.
+    earlier = FlexirestController(coordinator)
+    assert earlier.supports_solace_audio
     ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100030B00"))
     with pytest.raises(HomeAssistantError):
         await press("solace_music_toggle")
     with pytest.raises(HomeAssistantError):
         await audio(action="query")
+    with pytest.raises(HomeAssistantError):
+        await ctrl.solace_select_music(1)
+    assert not earlier.supports_solace_audio
     assert len(frames(ctrl)) == 6
 
 
