@@ -12,6 +12,12 @@ on:
 
 permissions: {}
 
+# A newer commit on the same pull request or branch cancels the run it
+# replaces, so a burst of merges to main validates only the newest commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate-hacs:
     runs-on: ubuntu-latest
@@ -93,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3]
+        group: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
@@ -117,12 +123,12 @@ jobs:
           uv pip install -r /tmp/ha-bluetooth-requirements.txt
       # Scheduled and manual runs also record each shard's test durations
       # (see the durations job). Splitting reads .test_durations first.
-      - name: Run tests (shard ${{ matrix.group }}/3)
+      - name: Run tests (shard ${{ matrix.group }}/6)
         env:
           GROUP: ${{ matrix.group }}
           STORE_DURATIONS: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: |
-          args=(-q --splits 3 --group "$GROUP")
+          args=(-q --splits 6 --group "$GROUP")
           if [ "$STORE_DURATIONS" = true ]; then
             cp .test_durations "durations-$GROUP.json"
             args+=(--store-durations --clean-durations --durations-path "durations-$GROUP.json")
