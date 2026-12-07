@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Callable, Collection
+from collections.abc import Awaitable, Callable, Collection
 from datetime import datetime
 from typing import TYPE_CHECKING, Final
 
@@ -194,8 +194,14 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 volume_min=1,
                 volume_max=AUDIO_VOLUME_MAX,
                 set_volume_fn=volume,
+                available_fn=lambda c: not require_controller(c, SolaceController).reports_no_audio,
             ),
         )
+
+    @property
+    def reports_no_audio(self) -> bool:
+        """Whether the bed's alarm reply said it has no audio; the profile decides until then."""
+        return self._coordinator.controller_state.get(AUDIO_AVAILABLE) is False
 
     @property
     def controller_state_binary_sensor_specs(
@@ -292,26 +298,71 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 )
             for index, command in enumerate(queries_with_accessories):
                 await controller.write_command(command, cancel_event=asyncio.Event())
+                if command == SolaceCommands.AUDIO_VOLUME_QUERY:
+                    volume_asked.set()
                 if index < len(queries_with_accessories) - 1:
                     await asyncio.sleep(self.profile.query_spacing_ms / 1000)
 
+        volume_asked = asyncio.Event()
+        task = asyncio.current_task()
+        generation = self._coordinator.connection_generation
+
+        def current() -> bool:
+            return (
+                self._query_task is task
+                and self._coordinator.controller is self
+                and self._coordinator.connection_generation == generation
+            )
+
         try:
             await asyncio.sleep(self.profile.query_delay_ms / 1000)
-            await self._coordinator.async_execute_controller_query(
-                run_queries,
-                skip_disconnect=True,
-                preemptible=True,
-                run_if=lambda: self._query_task is asyncio.current_task()
-                and self._coordinator.controller is self,
+            try:
+                await self._coordinator.async_execute_controller_query(
+                    run_queries, skip_disconnect=True, preemptible=True, run_if=current
+                )
+            except asyncio.CancelledError:
+                if (
+                    task is None
+                    or task.cancelling()
+                    or volume_asked.is_set()
+                    or not self.supports_solace_audio
+                ):
+                    raise
+            else:
+                return
+            # A command preempted the batch before the volume query: ask on its own.
+            await self._query_until_sent(
+                lambda: self.write_command(
+                    SolaceCommands.AUDIO_VOLUME_QUERY, cancel_event=asyncio.Event()
+                ),
+                current,
             )
-        except asyncio.CancelledError:
-            raise
         except (BleakError, ConnectionError, RuntimeError) as err:
             # State is advisory. A failed query must not prevent bed controls.
             _LOGGER.debug("Solace preset-state query failed: %s", err)
         finally:
             if self._query_task is asyncio.current_task():
                 self._query_task = None
+
+    async def _query_until_sent(
+        self, send: Callable[[], Awaitable[None]], current: Callable[[], bool]
+    ) -> None:
+        """Queue one state query, again after every command that preempts it."""
+
+        async def query(controller: BedController) -> None:
+            if controller is self and current():
+                await send()
+
+        while current():
+            try:
+                await self._coordinator.async_execute_controller_query(
+                    query, skip_disconnect=True, preemptible=True, run_if=current
+                )
+                return
+            except asyncio.CancelledError:
+                task = asyncio.current_task()
+                if task is None or task.cancelling():
+                    raise
 
     async def stop_notify(self) -> None:
         """Stop the FFE1 state subscription."""
@@ -650,6 +701,8 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """
         if not 1 <= level <= AUDIO_VOLUME_MAX:
             raise ValueError("Choose a volume from 1 to 5")
+        if self.reports_no_audio:
+            raise self.not_supported("music on a bed that reports no audio")
         await self.write_command(
             codec.summed(0x01, 0x14, bytes((level,))), cancel_event=asyncio.Event()
         )

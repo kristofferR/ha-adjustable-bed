@@ -1370,6 +1370,7 @@ def test_identical_models_show_once_and_a_saved_twin_stays():
 AS_MODELS = (153, 154, 169)
 I_MODELS = (145, 170, 171, 172, 173, 174, 179)
 RELEASE = "ee0205aa00000000c0"
+MUSIC_QUERY = "eed00100c0"
 
 
 def music_buttons(ctrl, c):
@@ -1428,30 +1429,39 @@ async def test_as_speaker_plays_pauses_and_shows_the_reported_playback(hass, clo
     assert player.supported_features == F.PLAY | F.PAUSE | F.NEXT_TRACK | F.PREVIOUS_TRACK
     assert not player.entity_registry_enabled_default
     assert player.state is None
-    for command, frame in (
-        (player.async_media_play, "ee02050b00020000c0"),
-        (player.async_media_pause, "ee02050b00030000c0"),
-        (player.async_media_next_track, "ee02050b00010000c0"),
-        (player.async_media_previous_track, "ee02050b00000000c0"),
+    for command, frame, query in (
+        # Playback keys are followed by the query the bed answers with D0.
+        (player.async_media_play, "ee02050b00020000c0", [MUSIC_QUERY]),
+        (player.async_media_pause, "ee02050b00030000c0", [MUSIC_QUERY]),
+        (player.async_media_next_track, "ee02050b00010000c0", []),
+        (player.async_media_previous_track, "ee02050b00000000c0", []),
     ):
         c.client.write_gatt_char.reset_mock()
         await command()
-        assert frames(c) == [frame] * 3 + [RELEASE] * 4
-    # Like the app, the page shows what it sent until the bed reports again.
-    await player.async_media_play()
-    assert player.state is MediaPlayerState.PLAYING
+        assert frames(c) == [frame] * 3 + [RELEASE] * 4 + query
+    # A delivered key shows nothing: playback is what the bed reports.
+    assert player.state is None
     callback = c.client.start_notify.call_args.args[1]
-    callback(None, bytearray.fromhex("eed000001122333201000000000000000001"))
-    assert player.state is MediaPlayerState.PAUSED
     callback(None, bytearray.fromhex("eed000001122333201010000000000000001"))
     assert player.state is MediaPlayerState.PLAYING
     c.client.write_gatt_char.reset_mock()
     await player.async_media_play_pause()
     assert frames(c)[0] == "ee02050b00030000c0"
-    # An interrupted tap's release-only burst does not change what is shown.
-    ctrl._burst.count = 3
-    await player.async_media_play()
-    assert player.state is MediaPlayerState.PAUSED
+    assert player.state is MediaPlayerState.PLAYING
+
+    # A conflicting report during the tap stands, and the next toggle follows it.
+    def report_playing(*_args, **_kwargs):
+        if len(c.client.write_gatt_char.call_args_list) == 1:
+            callback(None, bytearray.fromhex("eed000001122333201010000000000000001"))
+
+    c.client.write_gatt_char.reset_mock()
+    c.client.write_gatt_char.side_effect = report_playing
+    await player.async_media_pause()
+    assert player.state is MediaPlayerState.PLAYING
+    c.client.write_gatt_char.side_effect = None
+    c.client.write_gatt_char.reset_mock()
+    await player.async_media_play_pause()
+    assert frames(c)[0] == "ee02050b00030000c0"
     ctrl.on_disconnect()
     assert player.state is None
 
@@ -1516,10 +1526,11 @@ async def test_i_speaker_volume_and_bass_slider_set_and_show_the_bed_levels(hass
     assert player.state is None
     c.client.write_gatt_char.reset_mock()
     await player.async_set_volume_level(0.4)
-    assert frames(c) == ["ee02050b01280000c0"] * 3 + [RELEASE] * 4
-    # The bed reports levels only when queried; the speaker keeps what was sent.
-    assert player.volume_level == 0.4
-    assert player.state is MediaPlayerState.ON
+    # The bed reports levels only when queried, so the speaker asks for its volume.
+    assert frames(c) == ["ee02050b01280000c0"] * 3 + [RELEASE] * 4 + [MUSIC_QUERY]
+    # Until it answers, the volume and the player stay unknown.
+    assert player.volume_level is None
+    assert player.state is None
     c.client.write_gatt_char.reset_mock()
     await numbers["cheerssleep_bass"].async_set_native_value(40)
     assert frames(c) == ["ee02050b02280000c0"] * 3 + [RELEASE] * 4
@@ -1527,12 +1538,13 @@ async def test_i_speaker_volume_and_bass_slider_set_and_show_the_bed_levels(hass
     # After an interrupted tap the app's burst sends only releases: nothing to show.
     ctrl._burst.count = 3
     c.client.write_gatt_char.reset_mock()
-    await player.async_set_volume_level(0.7)
+    await numbers["cheerssleep_bass"].async_set_native_value(70)
     assert frames(c) == [RELEASE] * 4
-    assert player.volume_level == 0.4
+    assert numbers["cheerssleep_bass"].native_value == 40
     callback = c.client.start_notify.call_args.args[1]
     callback(None, bytearray.fromhex("eed00000112233320132463c0000000001"))
     assert player.volume_level == 0.5
+    assert player.state is MediaPlayerState.ON
     assert numbers["cheerssleep_bass"].native_value == 70
     assert numbers["cheerssleep_sonic_level"].native_value == 60
     ctrl.on_disconnect()
@@ -1547,3 +1559,39 @@ def test_models_without_a_music_page_get_no_speaker_controls(key):
     assert not ctrl.controller_number_specs
     assert not ctrl.controller_media_player_specs
     assert not any(o.startswith(("volume", "bass")) for o in ctrl.held_control_options)
+
+
+async def test_single_address_pair_has_one_speaker_for_its_one_receiver(hass, clock):
+    from custom_components.adjustable_bed import _async_ensure_paired_device_registry
+    from custom_components.adjustable_bed.const import CONF_PAIR_MODE, PAIR_MODE_SINGLE_ADDRESS
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+    from custom_components.adjustable_bed.media_player import _media_player_entities_for
+    from custom_components.adjustable_bed.paired_coordinator import (
+        SingleAddressPairedCoordinator,
+        entity_runtimes,
+    )
+    from custom_components.adjustable_bed.paired_devices import async_register_children
+    from tests.test_paired_setup import LEFT_ADDR, _paired_entry
+
+    entry = _paired_entry(hass)
+    hass.config_entries.async_update_entry(
+        entry,
+        data={
+            **entry.data,
+            CONF_PAIR_MODE: PAIR_MODE_SINGLE_ADDRESS,
+            "address": LEFT_ADDR,
+            CONF_BED_TYPE: "cheerssleep",
+            CONF_PRODUCT_TYPE: "172",
+        },
+    )
+    inner = AdjustableBedCoordinator(hass, entry)
+    inner._controller = bed.CheersSleepController(inner, app.MODELS[172])
+    pair = SingleAddressPairedCoordinator(hass, entry, inner)
+    _async_ensure_paired_device_registry(hass, entry, pair)
+    async_register_children(hass, pair)
+    speakers = {
+        runtime.entity_side: _media_player_entities_for(hass, runtime)
+        for runtime in entity_runtimes(pair)
+    }
+    # Both sides reach the same speaker with side-0 keys: it belongs to one side.
+    assert {side: len(found) for side, found in speakers.items()} == {"left": 1, "right": 0}

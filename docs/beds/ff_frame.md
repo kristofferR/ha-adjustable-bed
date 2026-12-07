@@ -568,9 +568,11 @@ observed Bluetooth name. Detection is limited to names beginning with the values
   **Music track** select (tracks 1-5) showing the track last sent, and a
   **Speaker** media player that sets the volume (levels 1-5) and shows the
   level the bed reports ([Audio](#audio)). The bed reports its volume only when
-  asked, so the volume query follows the startup queries and every volume
-  change. With the **Release** Bluetooth connection the link can close before
-  the startup query, so the volume stays unknown until the first change.
+  asked, so the volume query follows the startup queries, again on its own if a
+  command interrupts them, and every volume change. With the **Release**
+  Bluetooth connection the link can close before the startup query, so the
+  volume stays unknown until the first change. A no-alarm reply that reports no
+  audio makes the Speaker unavailable.
 
 #### Timing
 
@@ -593,9 +595,10 @@ See [Timing](#timing). Presets are single writes without STOP.
 - `adjustable_bed.set_alarm` (MotionFlex) programs enabled state, time,
   weekdays, bed action, massage and sound ([Clock and alarm](#clock-and-alarm)).
 - `adjustable_bed.solace_audio` (5.1.0) is gone: the **Music track** select
-  and the **Speaker** replace its track and volume operations. Its volume
+  and the **Speaker** replace its track and volume operations. The Speaker's
+  `volume_level` is (`volume` - 1) / 4 of the old 1-5 `volume`. Its volume
   query is sent by the Speaker itself, and its alarm sound preview has no
-  replacement.
+  replacement ([migration](../SERVICES.md#solace)).
 
 #### Evidence
 
@@ -1537,7 +1540,8 @@ music panel, **Music**, **Music off**, **Music track** (tracks 1-5) and the
 **Speaker** media player appear once a reply reports audio (the no-alarm or
 alarm status reply's audio byte), and the choice is remembered for the bed. The
 track shows what was last sent. The Speaker sets volume 1-5 and shows the level
-the bed reports: the volume query is sent after startup and after every volume
+the bed reports: the volume query is sent after startup (once the first reply
+reports audio, if that comes later) and after every volume
 change, since the bed answers only when asked. With the **Release** Bluetooth
 connection the link closes before the startup query, so the volume stays
 unknown until the first change. Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning,

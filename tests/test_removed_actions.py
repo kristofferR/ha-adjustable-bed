@@ -149,12 +149,19 @@ def test_solace_audio_repair_names_the_replacement_for_each_operation() -> None:
         matched = [r for r in REMOVALS if r.matches("solace_audio", data)]
         if any(r.field is not None for r in matched):
             matched = [r for r in matched if r.field is not None]
-        return [r.line for r in matched]
+        return [r.line("5.2.0") for r in matched]
 
+    how = (
+        " ([how](https://github.com/kristofferR/ha-adjustable-bed/blob/v5.2.0/"
+        "docs/SERVICES.md#solace))"
+    )
+    # The old 1-5 volume is not the Speaker's 0-1 level.
     assert lines({"action": "set_volume"}) == [
-        "`adjustable_bed.solace_audio` `action: set_volume` → `media_player.volume_set`"
+        "`adjustable_bed.solace_audio` `action: set_volume` → "
+        "`media_player.volume_set volume_level: (volume - 1) / 4`" + how
     ]
-    assert lines({"action": "query"}) == ["`adjustable_bed.solace_audio` `action: query`"]
+    assert lines({"action": "query"}) == ["`adjustable_bed.solace_audio` `action: query`" + how]
     assert lines({}) == [
         "`adjustable_bed.solace_audio` → `select.select_option or media_player.volume_set`"
+        + how
     ]

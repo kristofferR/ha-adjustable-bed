@@ -75,7 +75,9 @@ def _media_player_entities_for(
 ) -> list[MediaPlayerEntity]:
     """Build the speaker of a single (child or standalone) coordinator."""
     controller = coordinator.capability_controller
-    if controller is None:
+    # Both sides of a single-address pair share one receiver and its one
+    # speaker, so only the left side gets it.
+    if controller is None or coordinator.controller_side not in (None, "left"):
         return []
     return [
         AdjustableBedMediaPlayer(coordinator, spec)

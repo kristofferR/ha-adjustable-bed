@@ -637,6 +637,40 @@ async def test_startup_asks_for_the_volume_of_a_bed_with_audio(controller, audio
         assert sent[-1] == "FFFFFFFF0100150B001D04"
 
 
+async def test_late_audio_reply_sends_the_held_volume_query_once(controller):
+    async def run(query, **_):
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller.client.write_gatt_char.reset_mock()
+    session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._session = session
+    with patch(
+        "custom_components.adjustable_bed.beds.solace.sophie.asyncio.sleep", new_callable=AsyncMock
+    ):
+        await controller._startup(session, controller._generation)
+    # Audio is not yet reported, so the volume query waits.
+    assert "FFFFFFFF0100150B001D04" not in frames(controller)
+    controller.client.write_gatt_char.reset_mock()
+    for _ in range(2):
+        controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
+        await asyncio.sleep(0)
+        assert controller._volume_task is not None
+        await controller._volume_task
+    # Sent once, on the session that held it back.
+    assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067
+
+
+async def test_held_volume_query_ends_with_its_session(controller):
+    controller._coordinator.async_execute_controller_query = AsyncMock()
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    await controller._startup_step(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    controller.on_disconnect()
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
+    await asyncio.sleep(0)
+    controller._coordinator.async_execute_controller_query.assert_not_awaited()
+
+
 async def test_a_changed_audio_flag_is_stored_from_the_reply(controller):
     session = MagicMock()
     session.is_current.return_value = True
