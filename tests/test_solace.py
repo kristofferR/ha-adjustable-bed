@@ -459,6 +459,8 @@ class TestSolaceProfiles:
         await hass.async_block_till_done()
         assert hass.states.get(speaker).state == "on"
         assert hass.states.get(speaker).attributes["volume_level"] == 1.0
+        # One of the bed's five levels, for the card's slider.
+        assert hass.states.get(speaker).attributes["volume_step"] == 0.25
 
         notify_callback(
             SOLACE_CHAR_UUID,

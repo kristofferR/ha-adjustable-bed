@@ -1722,6 +1722,9 @@ export class AdjustableBedCard extends LitElement {
     // A volume the bed has not reported yet can still be set.
     const slider = has(PLAYER.VOLUME_SET);
     const percent = typeof level === "number" && Number.isFinite(level) ? Math.round(level * 100) : undefined;
+    // One of the bed's own volume steps, so every slider move changes the level.
+    const stepSize = st?.attributes.volume_step;
+    const step = typeof stepSize === "number" && stepSize > 0 && stepSize <= 1 ? stepSize * 100 : 1;
     const playback = has(PLAYER.PREVIOUS_TRACK) || has(PLAYER.PLAY) || has(PLAYER.PAUSE) ||
       has(PLAYER.NEXT_TRACK);
     const steps = !slider && has(PLAYER.VOLUME_STEP);
@@ -1742,7 +1745,7 @@ export class AdjustableBedCard extends LitElement {
             <span>${name}</span>
             <span aria-hidden="true">${percent === undefined ? "–" : `${percent}%`}</span>
           </span>
-          <input type="range" aria-label=${name} min="0" max="100" step="1"
+          <input type="range" aria-label=${name} min="0" max="100" step=${step}
             .value=${String(percent ?? 0)} ?disabled=${disabled}
             @change=${(e: Event) => {
               const input = e.currentTarget as HTMLInputElement;

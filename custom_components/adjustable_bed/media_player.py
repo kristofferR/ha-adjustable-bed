@@ -129,6 +129,11 @@ class AdjustableBedMediaPlayer(AdjustableBedEntity, MediaPlayerEntity):
         self._attr_sound_mode_list = list(spec.sound_modes) or None
         # One of the bed's own steps, for Home Assistant's volume up and down.
         self._attr_volume_step = 1 / (spec.volume_max - spec.volume_min)
+        if spec.set_volume_fn is not None:
+            # The card's slider moves in the same steps, so each one changes the level.
+            self._attr_extra_state_attributes = self._base_attributes() | {
+                "volume_step": self._attr_volume_step
+            }
         self._unregister_callbacks: list[Callable[[], None]] = []
 
     async def async_added_to_hass(self) -> None:
