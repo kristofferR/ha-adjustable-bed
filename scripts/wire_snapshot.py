@@ -2749,7 +2749,10 @@ def default_scenario(bed_type: str) -> Scenario:
     if bed_type == "muuegm":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="ABF03",
                         entry_data={const.CONF_BED_TYPE: bed_type, const.CONF_PROTOCOL_VARIANT: "ABF03"},
-                        layout_id="dreamsense", replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f"})
+                        layout_id="dreamsense",
+                        # Nordic UART sends the bare query, so its replies key on 01.
+                        replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f",
+                                 "write:01": "6e09010078 6e0e00037f"})
     if bed_type == "dreamsense":
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="blue",
                         entry_data={const.CONF_PROTOCOL_VARIANT: "blue", const.CONF_PRODUCT_TYPE: "blue"})
