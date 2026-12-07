@@ -682,27 +682,37 @@ def test_a_long_press_light_off_stays_a_button_beside_the_light():
 
 
 # The audio receiver keys each of these remotes shows, with the code it sends.
+_RECEIVER = {
+    "Previous track": "d2",
+    "Next track": "d3",
+    "Music volume up": "d4",
+    "Music volume down": "d5",
+    "Music vibration": "d6",
+    "Play or pause music": "d7",
+    "Toggle Bluetooth speaker": "d8",
+    "Music lock": "d9",
+}
+# Every layout's audio buttons: name -> (key, side byte).
 _AUDIO = {
-    "CWRM": {"Change music volume": "b7", "Change music": "b8", "Turn off music": "b9"},
+    "CWRM": {
+        name: (code, 0)
+        for name, code in (
+            ("Change music volume", "b7"), ("Change music", "b8"), ("Turn off music", "b9"),
+        )
+    },
     "F4RM": {
-        "Previous track": "d2",
-        "Next track": "d3",
-        "Music volume down": "d5",
-        "Music vibration": "d6",
-        "Play or pause music": "d7",
-        "Toggle Bluetooth speaker": "d8",
+        name: (code, 0)
+        for name, code in _RECEIVER.items()
+        if name not in ("Music volume up", "Music lock")
     },
-    "FGRM": {
-        "Previous track": "d2",
-        "Next track": "d3",
-        "Music volume up": "d4",
-        "Music volume down": "d5",
-        "Music vibration": "d6",
-        "Play or pause music": "d7",
-        "Toggle Bluetooth speaker": "d8",
-        "Music lock": "d9",
+    "FGRM": {name: (code, 0) for name, code in _RECEIVER.items()},
+    "FMRM": {name: (code, 0) for name, code in _RECEIVER.items()},
+    "FNRM": {
+        f"{side_name} {name}": (code, side)
+        for side_name, side in (("Left", 0), ("Right", 1))
+        for name, code in _RECEIVER.items()
     },
-    "G7RM": {"Toggle Bluetooth speaker": "d8"},
+    "G7RM": {"Toggle Bluetooth speaker": ("d8", 0)},
 }
 
 
@@ -716,23 +726,21 @@ async def test_audio_receiver_keys_send_their_code_then_release(layout):
         if any(w in name.lower() for w in ("music", "track", "volume", "speaker"))
     }
     assert audio == set(_AUDIO[layout])
-    for name, code in _AUDIO[layout].items():
-        assert not buttons[name].entity_registry_enabled_default
-        coordinator.client.write_gatt_char.reset_mock()
-        await buttons[name].press_fn(ctrl)
-        checksum = (0x6E + 0x01 + int(code, 16)) & 0xFF
-        # One audio command, then STOP.
-        assert packets(coordinator) == [f"6e0100{code}{checksum:02x}", "6e01006edd"], name
+    with virtual_clock():
+        for name, (code, side) in _AUDIO[layout].items():
+            assert not buttons[name].entity_registry_enabled_default
+            coordinator.client.write_gatt_char.reset_mock()
+            await buttons[name].press_fn(ctrl)
+            command = (0x6E + 0x01 + side + int(code, 16)) & 0xFF
+            release = (0x6E + 0x01 + side + 0x6E) & 0xFF
+            # One audio command, then END, on the button's own side.
+            assert packets(coordinator) == [
+                f"6e01{side:02x}{code}{command:02x}",
+                f"6e01{side:02x}6e{release:02x}",
+            ], name
 
 
 def test_the_dead_long_volume_up_key_stays_hidden():
     # F4RM's volume up is a long press on a press-once key: the app never sends it.
     ctrl, _ = controller("F4RM")
     assert "Music volume up" not in {s.name for s in ctrl.controller_button_specs}
-
-
-async def test_a_right_side_audio_key_keeps_its_side():
-    ctrl, coordinator = controller("FNRM")
-    button = next(s for s in ctrl.controller_button_specs if s.name == "Right Next track")
-    await button.press_fn(ctrl)
-    assert packets(coordinator) == ["6e0101d343", "6e01016ede"]
