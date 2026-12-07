@@ -7648,6 +7648,18 @@
  "sensor:logicdata_app_massage_mode": {
   "card_section": "hidden"
  },
+ "sensor:lp_comfort_error_codes": {
+  "card_section": "hidden"
+ },
+ "sensor:lp_comfort_firmware_version": {
+  "card_section": "hidden"
+ },
+ "sensor:lp_comfort_serial_number": {
+  "card_section": "hidden"
+ },
+ "sensor:lp_comfort_software_version": {
+  "card_section": "hidden"
+ },
  "sensor:lp_legacy_notification": {
   "card_section": "hidden"
  },

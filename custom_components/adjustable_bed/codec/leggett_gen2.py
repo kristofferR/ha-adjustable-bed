@@ -5,6 +5,9 @@ from typing import Final
 
 LP_ESP_VERSION: Final = b"ESP VER"
 LP_STM_VERSION: Final = b"STM VER"
+LP_SERIAL: Final = b"ESP SERIAL"
+LP_ERROR_LOOKUP: Final = b"FLOOKUP"
+LP_ERROR_GET: Final = b"FGET"
 LP_SYNC_STATUS: Final = b"SYNC STATUS"
 LP_SYNC_DATA: Final = b"SYNC DATA"
 LP_SECONDARY_ESP_VERSION: Final = b"S ESP VER"
@@ -25,6 +28,23 @@ def lp_comfort_version(reply: bytes) -> tuple[int, int, int, bool] | None:
         return None
     major, minor, patch, prerelease = match.groups()
     return int(major), int(minor or b"0"), int(patch or b"0"), prerelease is None
+
+
+def lp_comfort_serial(reply: bytes) -> str | None:
+    """Return the primary serial, which the app accepts only as 16 characters."""
+    if len(reply) != 16 or not reply.isascii() or not reply.decode().isprintable():
+        return None
+    return reply.decode()
+
+
+def lp_comfort_error_codes(reply: bytes) -> str:
+    """Return the reported codes as the app shows them, or "" for none.
+
+    The app drops the reply's last character, unless the reply says "No Errors".
+    """
+    if b"No Errors" in reply:
+        return ""
+    return reply[:-1].decode(errors="replace")
 
 
 def lp_comfort_legacy_secondary(reply: bytes) -> tuple[str, str] | None:
