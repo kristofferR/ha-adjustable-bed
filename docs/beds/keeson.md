@@ -7166,6 +7166,11 @@ Use [`hold_control`](../SERVICES.md#hold_control) for longer movement, memory
 and presets-page timer holds. The address confirmation belongs to the physical
 receiver. Confirm each receiver separately when combining two beds.
 
+[`rename`](../SERVICES.md#rename) writes the app's `EF 02` Bluetooth name frame.
+As in the app, outer spaces are trimmed and the name may hold 1 to 14 characters
+(an emoji counts as two). The frame carries as many UTF-8 bytes as the name has
+characters, so a non-ASCII name is cut short exactly as the app sends it.
+
 #### Evidence
 
 Based on Titan by Enso 2.0 (3) (`com.ore.sfm3`).
@@ -9532,6 +9537,14 @@ notifications or indications. A missing subscription leaves the timer unknown
 and controls available. The massage timer sensor shows the last accepted
 reported bucket. Unrecognized timer bytes, flag combinations and lengths leave
 the display unchanged.
+
+#### Services
+
+[`rename`](../SERVICES.md#rename) writes the app's `EF 02` Bluetooth name frame
+on the qualified link. As in the app, outer spaces are trimmed and the name may
+hold 1 to 14 characters (an emoji counts as two). The frame carries as many
+UTF-8 bytes as the name has characters, so a non-ASCII name is cut short
+exactly as the app sends it.
 
 #### Evidence
 
