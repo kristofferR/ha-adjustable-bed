@@ -100,6 +100,8 @@ def test_only_a_sleep_sensor_keeps_the_connection(sensor):
         MagicMock(address=ADDRESS), app.selected(data(sensor=sensor))
     )
     assert controller.requires_persistent_connection is (sensor != "remote_only")
+    # An unexpected drop reconnects without waiting for a command.
+    assert controller.requests_connection_recovery is (sensor != "remote_only")
 
 
 @pytest.mark.parametrize("variant", app.VARIANTS)

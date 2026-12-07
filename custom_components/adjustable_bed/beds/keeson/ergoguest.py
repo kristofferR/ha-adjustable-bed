@@ -166,6 +166,11 @@ class ErgoGuestController(BedController):
         )
 
     @property
+    def requests_connection_recovery(self) -> bool:
+        # Without recovery a dropped link ends the live readings until the next command.
+        return bool(self._layout.channels)
+
+    @property
     def startup_verifies_control_access(self) -> bool:
         # A discovered GATT route or a subscription does not prove command acceptance.
         return False

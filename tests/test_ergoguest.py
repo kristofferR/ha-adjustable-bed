@@ -955,6 +955,10 @@ async def test_live_sleep_page_reaches_the_sleep_sensors(
     await coordinator.controller.stop_notify()
     for suffix in expected:
         assert state("sensor", f"ergoguest_heart_rate{suffix}") == "unknown"
+    # An unexpected drop reconnects without waiting for a command.
+    coordinator.controller.on_disconnect()
+    assert coordinator.controller.requests_connection_recovery
+    assert coordinator._auto_reconnect_enabled()
 
 
 @pytest.mark.parametrize("problem", ["no_status", "refused"])
@@ -968,6 +972,11 @@ async def test_no_sleep_link_without_a_subscription(
     )
     assert coordinator.controller._subscription is None
     assert not coordinator._uses_persistent_connection()
+
+
+async def test_no_sleep_sensor_asks_no_recovery(hass, bed):
+    coordinator, _ = bed
+    assert not coordinator.controller.requests_connection_recovery
 
 
 def test_configure_leaves_the_sleep_page_to_checked_flows():

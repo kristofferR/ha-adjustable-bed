@@ -179,6 +179,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         return super().requires_persistent_connection or bool(self.profile.sensor_layout.channels)
 
     @property
+    def requests_connection_recovery(self) -> bool:
+        # Without recovery a dropped link ends the live readings until the next command.
+        return bool(self.profile.sensor_layout.channels)
+
+    @property
     def control_characteristic_uuid(self) -> str:
         return codec.WRITE
 
