@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Mapping
+from dataclasses import replace
 from datetime import date
 from typing import TYPE_CHECKING, Any, Final, Literal, cast
 
@@ -23,13 +24,13 @@ from ...alarm_table import (
     one_time_pending,
 )
 from ...app_session import app_session
-from ...card import CARD_MASSAGE_TIMER
+from ...card import CARD_MASSAGE_TIMER, CARD_PRESETS
 from ...codec import keeson as codec
 from ...command_scheduler import Delivery, delivered, note_frame_skipped, note_frame_written
 from ...controller_state import StateKey
 from ...profiles.keeson import AppAction, AppProfile
 from ..base import BedController, ProfileExecution
-from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
+from ..catalog_buttons import PRESET_KEY, Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -241,6 +242,21 @@ class AppController(ProfileExecution[AppProfile], BedController):
             # The covers move head and foot; the shared Flat button sends flat.
             if a.key not in {"head_up", "head_down", "foot_up", "foot_down", "flat"}
         ]
+        # The apps' Music key recalls a stored position, held like TV and Lounge
+        # (Omazz RemoteBFragment btn_music, bit 0x10000; Q-Plus sends TV's 0x4000).
+        # It plays nothing, so it is a preset, not an audio extra.
+        specs = [
+            replace(
+                spec,
+                translation_key=PRESET_KEY,
+                translation_placeholders={"action": "Music"},
+                card=CARD_PRESETS,
+                entity_registry_enabled_default=True,
+            )
+            if spec is not None and spec.key == "music"
+            else spec
+            for spec in specs
+        ]
         if self.profile.shutdown_count:
 
             async def dismiss(controller: BedController) -> None:
@@ -257,6 +273,13 @@ class AppController(ProfileExecution[AppProfile], BedController):
                 )
             )
         return unique_buttons(specs)
+
+    @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # Music was a disabled extra before it became the preset it is.
+        if any(action.key == "music" for action in self.profile.actions):
+            return frozenset({("button", "music")})
+        return frozenset()
 
     def controller_button_available(self, key: str) -> bool:
         """Old layout entities cannot keep a control admitted after reload."""
