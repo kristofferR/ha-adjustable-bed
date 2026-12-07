@@ -43,6 +43,7 @@ from ...const import (
 )
 from ...controller_state import StateKey, StateUpdate
 from ...detection import is_mac_like_name
+from ...errors import invalid
 from ...profiles.posh_lavish import APP as POSH_LAVISH
 from ...profiles.richmat import RICHMAT_MH, RichmatProfile
 from ...profiles.richmat_thomas import APP as THOMAS_APP
@@ -86,9 +87,11 @@ from .protocol import (
     INIT_TASK_SLEEP_S,
     INIT_VER0,
     INIT_VER1,
+    LEFT_RIGHT_MODES,
     MOTOR_MODE_BITS,
     MULTI_ALARM_SLEEP_S,
     MULTI_ALARM_SLOTS,
+    NUMBERED_MODES,
     RX_ALARM,
     RX_ALARM_DEL_SUCCESS,
     RX_ALARM_MULTI,
@@ -469,6 +472,27 @@ _ALARM_POSITIONS: Final = {
     "light": "light",
     "reading": "reading",
 }
+# The legacy motor page's command-mode rows for one receiver (MotorFrag's
+# single-group motorModeMap): Left/Right send mode 0/1, Mode 1-3 send 0/1/2 as
+# the mode byte of every legacy command and its STOP.
+LEGACY_COMMAND_MODE: Final = StateKey[str | None]("ruf_richmat_legacy_command_mode")
+_REVIVE_MODES: Final = {
+    **dict.fromkeys(("6hrm", "dirm", "fnrm", "ghrm", "gsrm", "h4rm", "j7rm", "jmrm"), LEFT_RIGHT_MODES),
+    "7irm": NUMBERED_MODES,
+}
+_LEGACY_COMMAND_MODES: Final[Mapping[str, Mapping[str, Mapping[str, int]]]] = {
+    "revive": _REVIVE_MODES,
+    "harmony": _REVIVE_MODES,
+    "best_mattress": dict.fromkeys(("6hrm", "dirm", "fnrm", "ghrm", "h4rm"), LEFT_RIGHT_MODES),
+    "blvd_home": {
+        **dict.fromkeys(
+            ("6hrm", "dirm", "fnrm", "ghrm", "gsrm", "h4rm", "j7rm", "jmrm", "kurm", "l7rm"),
+            LEFT_RIGHT_MODES,
+        ),
+        **dict.fromkeys(("7irm", "btrm", "ktrm", "kwrm", "l5rm", "lkrm", "lprm"), NUMBERED_MODES),
+    },
+    "idealbed": dict.fromkeys(("6hrm", "dirm", "ghrm", "h4rm"), LEFT_RIGHT_MODES),
+}
 # Wake massage zones and the legacy alarm page's massage options.
 _ALARM_MASSAGE_ZONES: Final = {
     "head": ("head_massage",),
@@ -520,6 +544,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         self._notify_chars: list[BleakGATTCharacteristic] = []
         self._init_task: asyncio.Task[None] | None = None
         self._motor_mode: str | None = None
+        self._legacy_command_mode: str | None = None
+        self._legacy_command_mode_restored = False
         # Slider progress the app keeps between writes; RangeEntity starts at 0.
         self._intensity: dict[str, int] = {"head": 0, "foot": 0}
         self._detection_results: dict[str, str] = {}
@@ -1061,6 +1087,17 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
         specs: list[ControllerSelectSpec] = []
+        if self.route == "L" and (modes := self._legacy_command_modes):
+            specs.append(
+                ControllerSelectSpec(
+                    LEGACY_COMMAND_MODE,
+                    LEGACY_COMMAND_MODE,
+                    LEGACY_COMMAND_MODE,
+                    tuple(modes),
+                    _select_legacy_command_mode,
+                    local_select_fn=self._select_legacy_command_mode,
+                )
+            )
         if heat := self._heat_level_codes:
             specs.append(
                 ControllerSelectSpec(
@@ -1228,6 +1265,63 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 )
             )
         return tuple(specs)
+
+    def _legacy_command_mode_table(self, model_id: str) -> Mapping[str, int]:
+        return _LEGACY_COMMAND_MODES.get(self._app, {}).get(model_id, {})
+
+    @property
+    def _legacy_command_modes(self) -> Mapping[str, int]:
+        # A paired child's data describes one side, so check the entry view too.
+        from ...coordinator import ChildEntryView
+        from ...pairing import is_paired
+
+        entry = self._coordinator.entry
+        if self.model is None or isinstance(entry, ChildEntryView) or is_paired(entry.data):
+            return {}
+        return self._legacy_command_mode_table(self.model.model_id.removesuffix("_mattress"))
+
+    @property
+    def _legacy_mode(self) -> int:
+        """The mode byte the selected legacy command mode puts in each legacy frame."""
+        modes = self._legacy_command_modes if self.route == "L" else {}
+        return modes.get(self._legacy_command_mode or "", 0)
+
+    @property
+    def persisted_app_state_key(self) -> str | None:
+        return self.model.model_id if self.model is not None and self._legacy_command_modes else None
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, object] | None:
+        if not self._legacy_command_modes:
+            return None
+        return {"legacy_command_mode": self._legacy_command_mode} if self._legacy_command_mode else {}
+
+    def restore_persisted_app_state(self, state: Mapping[str, object]) -> None:
+        modes = self._legacy_command_modes
+        option = state.get("legacy_command_mode")
+        self._legacy_command_mode = option if isinstance(option, str) and option in modes else None
+        self._legacy_command_mode_restored = bool(modes)
+        # Existing entries use mode zero, even on Bailey where the app starts on Left.
+        default = next((name for name, mode in modes.items() if mode == 0), None)
+        self.forward_controller_state_update(
+            LEGACY_COMMAND_MODE, self._legacy_command_mode or default
+        )
+
+    def on_app_state_replaced(self) -> None:
+        self._legacy_command_mode_restored = False
+
+    @property
+    def retain_live_controller_offline(self) -> bool:
+        return bool(self._legacy_command_modes)
+
+    def _select_legacy_command_mode(self, option: str) -> None:
+        if self.route != "L" or option not in self._legacy_command_modes:
+            raise invalid("option_unavailable")
+        if not self._legacy_command_mode_restored:
+            # A cancelled startup can discard this controller before its slot is registered.
+            raise invalid("ruf_richmat_legacy_mode_loading")
+        self._legacy_command_mode = option
+        self.forward_controller_state_update(LEGACY_COMMAND_MODE, option)
 
     @property
     def motor_mode_options(self) -> tuple[str, ...]:
@@ -1876,8 +1970,12 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
 
     async def _release(self) -> None:
         """STOP 120 ms after the release, attempted even when cancelled."""
+        await self._release_with_mode(self._legacy_mode)
+
+    async def _release_with_mode(self, mode: int) -> None:
+        """STOP in the mode the command started with, even if the select changed since."""
         await self._release_after(
-            STOP_DELAY_S, lambda: self.write_command(stop_frame(), cancel_event=asyncio.Event())
+            STOP_DELAY_S, lambda: self.write_command(stop_frame(mode), cancel_event=asyncio.Event())
         )
 
     @staticmethod
@@ -1924,10 +2022,11 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
             count, _ = self.motor_pulse_settings()
             await self._run_control(keep, repeat_count=count)
             return
+        mode = self._legacy_mode
         try:
-            await self.write_command(control_frame(code))
+            await self.write_command(control_frame(code, mode))
         finally:
-            await self._release()
+            await self._release_with_mode(mode)
 
     async def move_axis(self, key: str, direction: Literal["up", "down"]) -> None:
         """Hold an axis: KEEP repeats at the control's interval, then releases."""
@@ -1941,14 +2040,15 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         await self._run_control(control, repeat_count=count)
 
     async def _run_control(self, control: Control, *, repeat_count: int) -> None:
+        mode = self._legacy_mode
         try:
             await self.write_command(
-                control_frame(control.code),
+                control_frame(control.code, mode),
                 repeat_count=repeat_count,
                 repeat_delay_ms=control.keep_ms or 100,
             )
         finally:
-            await self._release()
+            await self._release_with_mode(mode)
 
     async def set_motor_mode(self, option: str) -> None:
         if option not in self.motor_mode_options:
@@ -2083,7 +2183,7 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
         await self.stop_all()
 
     async def stop_all(self) -> None:
-        await self.write_command(stop_frame(), cancel_event=asyncio.Event())
+        await self.write_command(stop_frame(self._legacy_mode), cancel_event=asyncio.Event())
 
     async def preset_flat(self) -> None:
         flat = self._flat()
@@ -2155,6 +2255,10 @@ def richmat_mh_target(controller: BedController) -> RichmatMhController:
 
 def _invoke(controller: BedController, method: str, *args: Any) -> Any:
     return getattr(richmat_mh_target(controller), method)(*args)
+
+
+async def _select_legacy_command_mode(controller: BedController, option: str) -> None:
+    richmat_mh_target(controller)._select_legacy_command_mode(option)
 
 
 def _tap_action(code: int) -> MotorCommandCallable:

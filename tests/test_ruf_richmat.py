@@ -15,10 +15,12 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed.app_state_store import AppStateStore, app_state_slot
-from custom_components.adjustable_bed.beds.richmat_mh.controller import resolve_model
+from custom_components.adjustable_bed.beds.richmat_mh.controller import (
+    LEGACY_COMMAND_MODE,
+    resolve_model,
+)
 from custom_components.adjustable_bed.beds.richmat_mh.protocol import GATT_MAPS, Event, finalize
 from custom_components.adjustable_bed.beds.ruf_richmat.controller import (
-    LEGACY_COMMAND_MODE,
     AppClassifier,
     RufRichmatController,
     load_app_model,
@@ -270,9 +272,8 @@ async def test_legacy_catalog_controls_use_selected_mode(
         ("ruf", "bqrm"),
         ("americanstar", "ebrm"),
         ("americanstar", "bprn"),
-        ("americanstar", "dirm"),
-        ("bailey2", "7irm"),
-        ("tx", "7irm_mattress"),
+        ("bailey2", "6brm"),
+        ("tx", "6crm"),
     ],
 )
 async def test_other_app_models_cannot_restore_or_send_legacy_mode(app, model, delays):
@@ -282,6 +283,26 @@ async def test_other_app_models_cannot_restore_or_send_legacy_mode(app, model, d
     assert all(s.key != LEGACY_COMMAND_MODE for s in c.controller_select_specs)
     await c.move_head_up()
     assert frames(c) == ["6e01002493", "6e01002493", "6e01006edd"]
+
+
+@pytest.mark.parametrize(
+    ("app", "model", "options"),
+    [
+        ("americanstar", "dirm", ("left", "right")),
+        ("bailey2", "7irm", ("mode1", "mode2", "mode3")),
+        ("tx", "7irm_mattress", ("mode1", "mode2", "mode3")),
+        ("wsilver2", "n3rm", ("mode1", "mode2", "mode3")),
+    ],
+)
+async def test_every_model_with_a_command_mode_map_offers_its_modes(app, model, options, delays):
+    # The app shows the rows wherever the model's single-bed group has a mode map.
+    c = make(app, model)
+    c._coordinator.capability_controller = c
+    c.restore_persisted_app_state({})
+    assert tuple(legacy_mode_select(c).options) == options
+    await legacy_mode_select(c).async_select_option(options[1])
+    await c.move_head_up()
+    assert frames(c) == ["6e01012494", "6e01012494", "6e01016ede"]
 
 
 def test_wsilver_saved_group_model_has_no_standalone_legacy_mode():
@@ -1216,3 +1237,10 @@ async def test_extended_angle_target_is_asked_as_its_setup_asks(delays, monkeypa
     assert make("bailey2", "7irm", "0002")._angle_queries() == (c._angle_queries()[0], 0.3)
     # RUF Betten's own page shows no angle, so nothing is followed.
     assert not make("ruf", "bqrm", "0001")._follows_moves()
+
+
+async def test_ruf_remote_releases_at_once_through_the_shared_control_path(delays):
+    c = make("ruf", "bqrm")
+    await c.move_head_up()
+    assert frames(c)[-1] == "6e01006edd"
+    assert 0.12 not in delays

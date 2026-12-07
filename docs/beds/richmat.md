@@ -2509,6 +2509,19 @@ Three-slot alarms recall M1/M2/M3 with `2e`/`2f`/`30`.
 | Duration | 15 / 20 / 30 minutes = 1 / 2 / 3 (no off) |
 | Alarm repeat | once `01`, daily `02` |
 
+On the legacy motor page, a model whose single-bed group has a command-mode
+map shows Left/Right or Mode 1–3 rows. They set the mode byte of every legacy
+command and its STOP (Left `00`, Right `01`; Mode 1–3 `00`–`02`), and Home
+Assistant offers them as the **Legacy command mode** select on a standalone
+entry, as for the [RUF-family apps](ruf-richmat-apps.md#legacy-command-mode):
+
+| App | Left / Right | Mode 1–3 |
+|-----|--------------|----------|
+| Revive, HARMONY | 6HRM, DIRM, FNRM, GHRM, GSRM, H4RM, J7RM, JMRM | 7IRM |
+| Best Mattress | 6HRM, DIRM, FNRM, GHRM, H4RM | none |
+| Blvd Home | 6HRM, DIRM, FNRM, GHRM, GSRM, H4RM, J7RM, JMRM, KURM, L7RM | 7IRM, BTRM, KTRM, KWRM, L5RM, LKRM, LPRM |
+| Idealbed | 6HRM, DIRM, GHRM, H4RM | none |
+
 #### Timing
 
 See [Catalog app timing](#catalog-app-timing). KEEP intervals are per control, in

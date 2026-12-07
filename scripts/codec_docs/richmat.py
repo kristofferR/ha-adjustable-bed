@@ -41,7 +41,8 @@ from custom_components.adjustable_bed.beds.rmcontrol import protocol as rmcontro
 from custom_components.adjustable_bed.beds.ruf_richmat.profiles import (
     DISPLAY_NAMES as RUF_RICHMAT_APP_NAMES,
 )
-from custom_components.adjustable_bed.beds.ruf_richmat.profiles import LEGACY_COMMAND_MODES
+from custom_components.adjustable_bed.beds.ruf_richmat.profiles import legacy_command_modes
+from custom_components.adjustable_bed.beds.ruf_richmat.profiles import profiles as ruf_profiles
 from custom_components.adjustable_bed.beds.ruf_richmat.protocol import sleep_frame
 from custom_components.adjustable_bed.beds.sonicsleep import protocol as sonic_protocol
 from custom_components.adjustable_bed.codec import richmat as codec
@@ -1682,22 +1683,23 @@ BLOCKS += _richmat_mh_apps.BLOCKS
 def render_ruf_richmat_legacy_command_modes() -> str:
     apps = {app: RUF_RICHMAT_APP_NAMES[bed_type] for bed_type, app in _const.RUF_RICHMAT_APPS.items()}
     labels = {"left": "Left", "right": "Right", "mode1": "Mode 1", "mode2": "Mode 2", "mode3": "Mode 3"}
+    rows = []
+    for app, name in apps.items():
+        found: dict[tuple[str, ...], list[str]] = {}
+        for model in sorted(ruf_profiles(app)):
+            if modes := legacy_command_modes(app, model):
+                options = tuple(f"{labels[option]} `{mode:02X}`" for option, mode in modes.items())
+                found.setdefault(options, []).append(f"`{model}`")
+        rows.extend((name, ", ".join(options), ", ".join(models)) for options, models in found.items())
     return _block(
+        _table(("App", "Command modes and mode byte", "Models"), rows),
         _table(
-            ("App", "Model", "Command mode", "Mode byte", "Head Up", "END"),
+            ("Mode byte", "Head Up", "END"),
             (
-                (
-                    apps[app],
-                    f"`{model}`",
-                    labels[option],
-                    _hex(bytes([mode])),
-                    _hex(mh_frames.control_frame(0x24, mode)),
-                    _hex(mh_frames.stop_frame(mode)),
-                )
-                for (app, model, _route), choices in LEGACY_COMMAND_MODES.items()
-                for option, mode in choices.items()
+                (_hex(bytes([mode])), _hex(mh_frames.control_frame(0x24, mode)), _hex(mh_frames.stop_frame(mode)))
+                for mode in range(3)
             ),
-        )
+        ),
     )
 
 
