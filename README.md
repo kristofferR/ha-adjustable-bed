@@ -203,9 +203,6 @@ Requires **Home Assistant 2026.11.0 or newer**.
 3. Select **Install**, check the version and select **Install** again
 4. Restart Home Assistant
 
-Upgrading from 4.x? Read the [v5 breaking changes](docs/V5_BREAKING_CHANGES.md)
-and take a Home Assistant backup first: **the backup is the only way back**.
-
 ### Installed through HACS?
 
 Home Assistant 2026.11 replaces HACS with the Marketplace and moves what HACS
