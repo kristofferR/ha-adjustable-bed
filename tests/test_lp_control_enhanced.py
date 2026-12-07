@@ -126,7 +126,10 @@ async def test_the_capabilities_decide_the_entities(
     await _setup(hass, entry)
     assert _keys(hass, entry, "switch") == {
         f"controller_switch_lp_control_{key}"
-        for key in ("massage", "motion_light", "bed_detection", "press_and_hold", "special_memory")
+        for key in (
+            "massage", "speaker_pairing", "motion_light", "bed_detection", "press_and_hold",
+            "special_memory",
+        )
     }
     assert _keys(hass, entry, "select") == {
         f"controller_select_lp_control_{key}"
@@ -277,3 +280,31 @@ async def test_a_head_only_model_shows_only_head_massage(
     assert {"massage_head_up", "massage_head_down", "massage_all_off"} <= buttons
     assert not {"massage_foot_up", "massage_foot_down"} & buttons
     assert _keys(hass, entry, "number") == {"massage_head_intensity"}
+
+
+async def test_the_massage_page_audio_tab_drives_the_bed_speaker(
+    hass, mock_coordinator_connected, enhanced_ble, enable_custom_integrations
+):
+    """Speaker pairing, play/pause, volume and track: function 09 records."""
+    entry = _entry(hass)
+    controller = await _setup(hass, entry)
+    assert "controller_switch_lp_control_speaker_pairing" in _keys(hass, entry, "switch")
+    buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    coordinator = hass.data[const.DOMAIN][entry.entry_id]
+    for key, frame in (
+        ("lp_control_audio_play", "6e20090901010001" ),
+        ("lp_control_audio_pause", "6e20090901010000"),
+        ("lp_control_audio_volume_up", "6e20090902010101"),
+        ("lp_control_audio_volume_down", "6e20090902010100"),
+        ("lp_control_audio_next", "6e20090905010001"),
+        ("lp_control_audio_previous", "6e20090905010000"),
+    ):
+        enhanced_ble.write_gatt_char.reset_mock()
+        await coordinator.async_execute_controller_command(buttons[key].press_fn)
+        (written,) = _writes(enhanced_ble)
+        assert written[:-1].hex() == frame, key
+        assert written[-1] == sum(written[:-1]) & 0xFF
+    enhanced_ble.write_gatt_char.reset_mock()
+    await coordinator.async_execute_controller_command(lambda c: c.set_speaker_pairing(True))
+    assert _writes(enhanced_ble) == [lp_control.speaker_pairing(True)]
+    assert lp_control.speaker_pairing(True)[:-1].hex() == "6e20090903010001"

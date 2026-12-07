@@ -58,6 +58,16 @@ _MOTION_LIGHT: Final = StateKey[bool | None]("lp_control_motion_light")
 _BED_DETECTION: Final = StateKey[bool | None]("lp_control_bed_detection")
 _PRESS_AND_HOLD: Final = StateKey[bool | None]("lp_control_press_and_hold")
 _SPECIAL_MEMORY: Final = StateKey[bool | None]("lp_control_special_memory")
+_SPEAKER_PAIRING: Final = StateKey[bool | None]("lp_control_speaker_pairing")
+# The massage page's Audio tab: (key, name, frame).
+_AUDIO_BUTTONS: Final = (
+    ("lp_control_audio_play", "Play audio", lp_control.audio_play(True)),
+    ("lp_control_audio_pause", "Pause audio", lp_control.audio_play(False)),
+    ("lp_control_audio_volume_up", "Audio volume up", lp_control.audio_volume(True)),
+    ("lp_control_audio_volume_down", "Audio volume down", lp_control.audio_volume(False)),
+    ("lp_control_audio_next", "Next audio track", lp_control.audio_track(True)),
+    ("lp_control_audio_previous", "Previous audio track", lp_control.audio_track(False)),
+)
 _ANY_MASSAGE: Final = (
     lp_control.HEAD_MASSAGE
     | lp_control.FOOT_MASSAGE
@@ -340,6 +350,22 @@ class LpControlRichmatController(RichmatProfileController):
 
     # --- Settings -------------------------------------------------------------
 
+    @property
+    def _has_audio(self) -> bool:
+        """The Audio tab sits on an enhanced receiver's massage page."""
+        return self._enhanced and self._has(_ANY_MASSAGE)
+
+    async def send_audio(self, frame: bytes) -> None:
+        if not self._has_audio:
+            raise self.not_supported("the bed's speaker")
+        await self.write_command(frame)
+
+    async def set_speaker_pairing(self, on: bool) -> None:
+        if not self._has_audio:
+            raise self.not_supported("the bed's speaker")
+        with self.sent_state(_SPEAKER_PAIRING(on)):
+            await self.write_command(lp_control.speaker_pairing(on))
+
     async def set_setting(self, key: StateKey[bool | None], on: bool) -> None:
         frames = {
             _MOTION_LIGHT: lp_control.motion_light,
@@ -406,6 +432,13 @@ class LpControlRichmatController(RichmatProfileController):
         specs: list[ControllerButtonSpec] = []
         if self._offers("massage_wave", lp_control.HEAD_MASSAGE | lp_control.FOOT_MASSAGE):
             specs.append(massage_button("lp_control_massage_wave", "Wave massage", _massage_wave))
+        if self._has_audio:
+            for key, label, frame in _AUDIO_BUTTONS:
+                spec = catalog_button(
+                    key, label, lambda ctrl, frame=frame: _lp_control(ctrl).send_audio(frame)
+                )
+                if spec is not None:
+                    specs.append(spec)
         if self._has(lp_control.FRAME7):
             for number in (1, 2, 3):
                 spec = catalog_button(
@@ -424,7 +457,7 @@ class LpControlRichmatController(RichmatProfileController):
             return ()
         specs: list[ControllerSwitchSpec] = []
         if self._has(_ANY_MASSAGE):
-            specs.append(_MASSAGE_SWITCH)
+            specs += (_MASSAGE_SWITCH, _SPEAKER_PAIRING_SWITCH)
         if self._has(lp_control.RGB_LIGHT):
             specs.append(_MOTION_LIGHT_SWITCH)
         if self._has(lp_control.SLEEP_METRIC_A | lp_control.SLEEP_METRIC_B):
@@ -483,6 +516,17 @@ _MASSAGE_SWITCH: Final = ControllerSwitchSpec(
     set_fn=_set_massage,
     state_key=_MASSAGE_ON,
     card=CARD_MASSAGE,
+)
+async def _set_speaker_pairing(controller: BedController, on: bool) -> None:
+    await _lp_control(controller).set_speaker_pairing(on)
+
+
+_SPEAKER_PAIRING_SWITCH: Final = ControllerSwitchSpec(
+    key="lp_control_speaker_pairing",
+    translation_key="lp_control_speaker_pairing",
+    set_fn=_set_speaker_pairing,
+    state_key=_SPEAKER_PAIRING,
+    icon="mdi:speaker-bluetooth",
 )
 _MOTION_LIGHT_SWITCH: Final = ControllerSwitchSpec(
     key="lp_control_motion_light",

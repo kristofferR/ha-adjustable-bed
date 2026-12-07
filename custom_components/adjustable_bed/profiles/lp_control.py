@@ -198,6 +198,24 @@ def massage_switch(on: bool) -> bytes:
     return _record(0x02, 0x06, 0x00, int(on))
 
 
+# The massage page's Audio tab drives the bed's speaker (function 09).
+def speaker_pairing(on: bool) -> bytes:
+    """Put the bed's Bluetooth speaker into pairing, or take it out."""
+    return _record(0x09, 0x03, 0x00, int(on))
+
+
+def audio_play(play: bool) -> bytes:
+    return _record(0x09, 0x01, 0x00, int(play))
+
+
+def audio_volume(up: bool) -> bytes:
+    return _record(0x09, 0x02, 0x01, int(up))
+
+
+def audio_track(forward: bool) -> bytes:
+    return _record(0x09, 0x05, 0x00, int(forward))
+
+
 def light_color(red: int, green: int, blue: int) -> bytes:
     return _record(0x04, 0x01, 0x00, red, green, blue)
 

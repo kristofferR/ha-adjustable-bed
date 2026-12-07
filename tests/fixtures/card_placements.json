@@ -8780,6 +8780,9 @@
  "switch:lp_control_press_and_hold": {
   "card_section": "utility"
  },
+ "switch:lp_control_speaker_pairing": {
+  "card_section": "utility"
+ },
  "switch:lp_control_special_memory": {
   "card_section": "utility"
  },

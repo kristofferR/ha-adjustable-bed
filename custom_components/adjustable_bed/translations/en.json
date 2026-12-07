@@ -8754,6 +8754,9 @@
       "lp_control_massage": {
         "name": "Massage"
       },
+      "lp_control_speaker_pairing": {
+        "name": "Speaker pairing"
+      },
       "lp_control_motion_light": {
         "name": "Motion-activated light"
       },
