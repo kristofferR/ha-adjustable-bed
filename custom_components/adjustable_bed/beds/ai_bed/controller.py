@@ -10,6 +10,7 @@ from time import monotonic
 from typing import TYPE_CHECKING, Any, Final
 
 from bleak.exc import BleakError
+from homeassistant.const import EntityCategory
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
@@ -29,7 +30,7 @@ from ...codec import ai_bed as codec
 from ...command_scheduler import current_command_context, note_frame_skipped, note_frame_written
 from ...const import BED_TYPE_MPE_V2, CONF_BLE_DEVICE_NAME, CONF_HAS_LIGHT, CONF_HAS_MASSAGE
 from ...controller_state import StateKey, StateUpdate
-from ...errors import BedNotConnectedError, invalid
+from ...errors import BedNotConnectedError, failed, invalid
 from ...execution import ExecutionCapabilities
 from ...profiles.ai_bed import (
     ADAPTIVE_MODELS,
@@ -39,6 +40,7 @@ from ...profiles.ai_bed import (
     V2_DEDICATED_MODELS,
     V2_SELECTORS,
     V2_SHARED_MODELS,
+    VOICE_VOLUME_RANGE,
     Profile,
     esp_name,
 )
@@ -53,7 +55,6 @@ from ..entity_specs import (
     ControllerHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
-    ControllerStateSensorSpec,
     ControllerSwitchSpec,
 )
 from ..lifecycle import ControllerSession
@@ -94,6 +95,8 @@ MUSIC_TOTAL = StateKey[int | None]("ai_bed_music_total")
 BONE_CAPABLE = StateKey[bool | None]("ai_bed_bone_conduction_capable")
 BONE_PLUGGED = StateKey[bool | None]("ai_bed_bone_conduction_plugged")
 MUSIC_REPEATS = {"one": "music_repeat_one", "all": "music_repeat_all"}
+# How long a voice volume read waits for the bed's reply.
+_VOICE_REPLY_SECONDS: Final = 2.0
 
 
 def _massage_switch_states(
@@ -126,6 +129,8 @@ class Link:
     # Plugged, then the raw left and right values the app sends back unchanged.
     bone: tuple[bool, int, int] | None = None
     bone_reply: asyncio.Event = field(default_factory=asyncio.Event)
+    voice: int | None = None
+    voice_reply: asyncio.Event = field(default_factory=asyncio.Event)
 
 
 async def pause(seconds: float, *events: asyncio.Event) -> bool:
@@ -179,6 +184,10 @@ async def select_music_track(controller: BedController, option: str) -> None:
 
 async def set_music_volume(controller: BedController, value: float) -> None:
     await require_controller(controller, AiBedController).set_music_volume(int(value))
+
+
+async def set_voice_volume(controller: BedController, value: float) -> None:
+    await require_controller(controller, AiBedController).set_voice_volume(int(value))
 
 
 async def set_bone_conduction(controller: BedController, on: bool, *, side: str) -> None:
@@ -282,8 +291,7 @@ class AiBedController(BedController):
                 specs.append(_fixed_button(key))
         elif self._has_sleep_aid:
             specs.append(_fixed_button("sleep_aid_reset"))
-        audio = (*(MUSIC_BUTTONS if self.profile.music_page else ()),
-                 *(VOICE_BUTTONS if self._has_settings else ()))
+        audio = MUSIC_BUTTONS if self.profile.music_page else ()
         specs.extend(
             ControllerButtonSpec(
                 f"ai_bed_{key}",
@@ -298,15 +306,24 @@ class AiBedController(BedController):
 
     @property
     def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
-        music = (
+        audio = (
             ControllerNumberSpec(
                 "ai_bed_music_volume", "ai_bed_music_volume", MUSIC_VOLUME, 0, 31, 1,
                 set_music_volume, assumed_state=True, card=CARD_AUDIO_VOLUME,
             ),
         ) if self.profile.music_page else ()
+        if self._has_settings:
+            # The voice prompts' setting, not the speaker: it shows what the bed reports.
+            audio += (
+                ControllerNumberSpec(
+                    "ai_bed_voice_volume", "ai_bed_voice_volume", VOICE_VOLUME,
+                    *VOICE_VOLUME_RANGE, 1, set_voice_volume,
+                    card=CARD_UTILITY, entity_category=EntityCategory.CONFIG,
+                ),
+            )
         if self.profile.key != "305":
-            return music
-        return music + tuple(
+            return audio
+        return audio + tuple(
             ControllerNumberSpec(
                 f"ai_bed_{key}",
                 f"ai_bed_{key}",
@@ -428,17 +445,6 @@ class AiBedController(BedController):
         return tuple(specs)
 
     @property
-    def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
-        if not self._has_settings:
-            return ()
-        return (
-            ControllerStateSensorSpec(
-                "ai_bed_voice_volume", "ai_bed_voice_volume", VOICE_VOLUME,
-                "mdi:account-voice", entity_category=None,
-            ),
-        )
-
-    @property
     def music_track_count(self) -> int:
         return track_count(self._music_total)
 
@@ -474,7 +480,7 @@ class AiBedController(BedController):
         )
 
     async def audio(self, key: str, *states: StateUpdate) -> None:
-        if not (self._has_settings if key.startswith("voice_") else self.profile.music_page):
+        if not self.profile.music_page:
             raise ValueError("This control is not supported by the selected AI Bed route")
         if key in ("music_previous", "music_next"):
             states = (*states, MUSIC_TRACK(None))  # the bed picks the track
@@ -489,6 +495,71 @@ class AiBedController(BedController):
         if not self.profile.music_page:
             raise ValueError("This control is not supported by the selected AI Bed route")
         await self._audio_frame(codec.music_volume(volume), MUSIC_VOLUME(volume))
+
+    async def set_voice_volume(self, volume: int) -> None:
+        """Step the voice prompt volume to ``volume`` with Settings' minus and plus keys.
+
+        The bed takes no absolute volume, so each key waits for the volume the
+        bed then reports, and stepping stops once a key does not move it
+        towards ``volume``.
+        """
+        low, high = VOICE_VOLUME_RANGE
+        if not self._has_settings or not low <= volume <= high:
+            raise ValueError("Voice prompt volume is unavailable for this AI Bed route")
+        link = self._live()
+        cancel = self._coordinator.cancel_command
+        current = await self._voice_volume(link)
+        while current != volume:
+            if current is None:
+                if self._current(link) and not cancel.is_set():
+                    raise failed("ai_bed_voice_volume")
+                return
+            up = volume > current
+            key = "voice_volume_up" if up else "voice_volume_down"
+            if not await self._send(link, codec.frame(*AUDIO_COMMANDS[key]), cancel):
+                return
+            reported = await self._voice_volume(link, current)
+            if reported is not None and not (
+                current < reported <= volume if up else volume <= reported < current
+            ):
+                return  # At its end, or past it: the number shows what the bed reports.
+            current = reported
+
+    async def _voice_volume(self, link: Link, previous: int | None = None) -> int | None:
+        """Ask for Settings' state and wait for a voice volume other than ``previous``.
+
+        A reply still on its way from an earlier query repeats ``previous``, so
+        it does not end the wait. After ``_VOICE_REPLY_SECONDS`` this returns
+        the last volume the bed reported, or None without one.
+        """
+        cancel = self._coordinator.cancel_command
+        link.voice = None
+        link.voice_reply.clear()
+        await self._query_settings(link, cancel)
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + _VOICE_REPLY_SECONDS
+        while (
+            self._current(link)
+            and not cancel.is_set()
+            and (remaining := deadline - loop.time()) > 0
+            and (link.voice is None or link.voice == previous)
+        ):
+            link.voice_reply.clear()
+            await pause(remaining, link.dead, cancel, link.voice_reply)
+        if not self._current(link) or cancel.is_set():
+            return None
+        return link.voice
+
+    async def _query_settings(self, link: Link, cancel: asyncio.Event) -> None:
+        """Send the route's Settings query, as opening Settings does."""
+        if self._has_v2_settings:
+            if await self._send(link, codec.query((2, 4, 7)), cancel, reliable=True):
+                await self._send(link, codec.frame(0x22), cancel, reliable=True)
+            return
+        packages = (2, 4, 5, 7) if self._name_309 else (2, 4, 7) if self._m_name else ()
+        await self._send(
+            link, codec.query(packages) if packages else codec.frame(0x22), cancel, reliable=True
+        )
 
     async def _ask(self, link: Link, query: bytes, reply: asyncio.Event) -> bool:
         """Query and wait up to 2 s for the reply; False once the command ends."""
@@ -907,7 +978,12 @@ class AiBedController(BedController):
                 MUSIC_AUTO_STOP(music.auto_stop),
             )
         elif (volume := codec.voice_volume(data)) is not None:
-            self.forward_controller_state_updates(VOICE_VOLUME(volume))
+            # A level outside Settings' 1-10 is no volume: it neither shows nor ends a wait.
+            low, high = VOICE_VOLUME_RANGE
+            if low <= volume <= high:
+                link.voice = volume
+                link.voice_reply.set()
+                self.forward_controller_state_updates(VOICE_VOLUME(volume))
         elif (caps := codec.capability_byte(data)) is not None:
             link.caps = caps
             link.caps_reply.set()
@@ -1250,17 +1326,8 @@ class AiBedController(BedController):
             )
             await pause(5, link.dead, cancel)
             await self._send(link, codec.sleep_aid(request.head, request.foot, request.duration), cancel)
-        elif request.action == "settings_query" and self._has_v2_settings:
-            if await self._send(link, codec.query((2, 4, 7)), cancel, reliable=True):
-                await self._send(link, codec.frame(0x22), cancel, reliable=True)
         elif request.action == "settings_query":
-            packages = (2, 4, 5, 7) if self._name_309 else (2, 4, 7) if self._m_name else ()
-            await self._send(
-                link,
-                codec.query(packages) if packages else codec.frame(0x22),
-                cancel,
-                reliable=True,
-            )
+            await self._query_settings(link, cancel)
         elif request.action == "vibration_apply":
             link.strengths.pop(request.mode, None)
             await self._send(
@@ -1366,7 +1433,6 @@ _AUDIO_CARDS: Final = {
     "music_previous": CardPlacement(CardSection.AUDIO, CardRole.PREVIOUS),
     "music_next": CardPlacement(CardSection.AUDIO, CardRole.NEXT),
 }
-VOICE_BUTTONS = ("voice_volume_up", "voice_volume_down")
 
 
 def _fixed_button(key: str) -> ControllerButtonSpec:

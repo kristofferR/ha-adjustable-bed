@@ -634,12 +634,6 @@
  "button:ai_bed_status": {
   "card_section": "utility"
  },
- "button:ai_bed_voice_volume_down": {
-  "card_section": "utility"
- },
- "button:ai_bed_voice_volume_up": {
-  "card_section": "utility"
- },
  "button:ai_bed_wake_up_recall": {
   "card_section": "presets"
  },
@@ -5583,6 +5577,9 @@
   "card_section": "audio",
   "card_role": "volume"
  },
+ "number:ai_bed_voice_volume": {
+  "card_section": "utility"
+ },
  "number:ai_bed_waist_left": {
   "card_section": "utility"
  },
@@ -7055,9 +7052,6 @@
   "card_section": "hidden"
  },
  "sensor:agingplace_version": {
-  "card_section": "hidden"
- },
- "sensor:ai_bed_voice_volume": {
   "card_section": "hidden"
  },
  "sensor:amada_alarm_kind": {

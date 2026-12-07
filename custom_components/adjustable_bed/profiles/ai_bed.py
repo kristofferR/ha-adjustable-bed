@@ -191,6 +191,9 @@ AUDIO_COMMANDS: Final = {
     "voice_volume_up": (0x3E, (1,)),
     "voice_volume_down": (0x3E, (2,)),
 }
+# Settings' voice volume: "minimum volume is 1, maximum is 10", stepped by
+# the voice_volume keys.
+VOICE_VOLUME_RANGE: Final = (1, 10)
 # Restoring Sleep Aid defaults sets this music volume, then the gears after 1.5 s.
 SLEEP_AID_RESET_VOLUME: Final = 19
 ROUTE_CHOICES: Final = {

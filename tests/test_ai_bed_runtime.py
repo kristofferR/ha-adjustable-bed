@@ -385,7 +385,8 @@ async def test_native_number_callbacks_emit_frames():
     c, ctrl, _ = make()
     await ctrl.start_notify()
     for spec in ctrl.controller_number_specs:
-        await spec.set_fn(ctrl, spec.native_max_value)
+        if spec.key != "ai_bed_voice_volume":  # it steps from a reply; see test_ai_bed_audio
+            await spec.set_fn(ctrl, spec.native_max_value)
     assert written(c) == [
         "aa05601fd0",  # music volume 31
         "aa051204b9",
@@ -742,8 +743,8 @@ def test_primary_native_control_shapes_and_diagnostics(route):
     c.device_info = {}
     c.entity_side = None
     c.bed_type = "ai_bed"
-    assert [spec.key for spec in ctrl.controller_state_sensor_specs] == (
-        ["ai_bed_voice_volume"] if route == "305" else []
+    assert ("ai_bed_voice_volume" in {spec.key for spec in ctrl.controller_number_specs}) is (
+        route == "305"
     )
     c.controller_state[bed.RAW] = "diagnostic payload"
     assert ctrl.protocol_diagnostics[str(bed.RAW)] == "diagnostic payload"
