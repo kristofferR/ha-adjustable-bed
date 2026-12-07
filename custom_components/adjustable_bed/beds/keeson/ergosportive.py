@@ -95,7 +95,8 @@ class _Stored:
     """What the app keeps in its preferences for the address, across connections."""
 
     control_box: tuple[str, int] | None = None
-    firmware: tuple[str, str] | None = None
+    bluetooth: str | None = None
+    mcu: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -164,6 +165,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._storage_received = asyncio.Event()
         self._diagnosis: settings.Diagnosis | None = None
         self._control_box: tuple[str, int] | None = None
+        self._box_versions = 0
         self._stored = app_session(
             coordinator.hass, coordinator.address, ("ergosportive_preferences",), _Stored
         )
@@ -310,6 +312,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._clock_on_snore_level = False
         self._clock_reply = None
         self._control_box = None
+        self._box_versions = 0
         self._remote_status.clear()
         self._alarm_reports.clear()
         self._massage_report_at = None
@@ -332,8 +335,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
 
     @property
     def _kept_firmware(self) -> tuple[str, str] | None:
-        """This link's firmware report, else the one the app keeps from an earlier link."""
-        return self._firmware or self._stored.firmware
+        """The firmware versions the app keeps, from this and earlier links."""
+        bluetooth, mcu = self._stored.bluetooth, self._stored.mcu
+        return None if bluetooth is None or mcu is None else (bluetooth, mcu)
 
     @property
     def _kept_hardware_218(self) -> bool:
@@ -360,7 +364,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             bt, mcu = self._versions["bt"], self._versions["mcu"]
             if bt is not None and mcu is not None:
                 self._firmware = (bt, mcu)
-                self._stored.firmware = (bt, mcu)
+                # The app keeps each version whose major byte is set.
+                if frame[3]:
+                    self._stored.bluetooth = bt
+                if frame[9]:
+                    self._stored.mcu = mcu
                 self._firmware_received.set()
         if (anti_snore := anti_snore_settings(frame)) is not None:
             self._remote_status["anti_snore"] = asdict(anti_snore)
@@ -382,15 +390,18 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     strict=True,
                 ))
             )
-        if (current := codec.ergosportive_control_box(frame)) is not None:
-            previous = self._control_box
-            # The app stores the latest name. The link's first version replaces
-            # the kept one; later it takes a lower version or one after a zero.
-            if previous is not None and previous[1] and current[1] >= previous[1]:
-                current = (current[0], previous[1])
-            self._control_box = current
-            # The link's first report replaces the kept one, as in the app.
-            self._stored.control_box = current
+        if (report := codec.ergosportive_control_box(frame)) is not None:
+            name, version = report
+            kept_name, kept_version = self._stored.control_box or ("", 0)
+            if name is not None:
+                kept_name = name
+            if version is not None:
+                # The link's first version replaces the kept one; later it takes
+                # a lower version, or any after a zero.
+                self._box_versions += 1
+                if self._box_versions == 1 or not kept_version or version < kept_version:
+                    kept_version = version
+            self._stored.control_box = self._control_box = (kept_name, kept_version)
         if (capacity := mcu_capacity_marker(frame)) is not None:
             self._remote_status["capacity_marker"] = capacity
         if len(frame) == 11 and frame[0] == 0x88:
