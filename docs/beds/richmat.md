@@ -180,7 +180,7 @@ its product, a classic app with its layout, the Eshine app, or the
 [Casper Base](#casper-base) and [Hush Base](#hush-base) are bed types of their
 own: choose the app's row in the bed-type list, then its product.
 
-Choose [Aeroflex 1.1.0](#aeroflex) for beds that use that app.
+Choose [Aeroflex](#aeroflex) for beds that use that app.
 
 ### Home Assistant setup
 
@@ -1760,7 +1760,7 @@ protocol.
 
 #### Setup
 
-Select **Richmat Easy Rest** and confirm the layout used by the Easy Rest
+Select **Easy Rest app · Richmat** and confirm the layout used by the Easy Rest
 app. A8RM has two motors, 400I and 200U&I select the three-motor A0RM, and
 800I selects the four-motor A1RM. Home Assistant checks the receiver's
 recent raw Complete Local Name and current GATT table during setup,
@@ -1882,7 +1882,7 @@ report completion of Set or Cancel.
 
 #### Setup
 
-Choose **BedTech app (newer app)**, then the exact model. Detection cannot select a model.
+Choose **BedTech app**, then the exact model. Detection cannot select a model.
 Existing entries keep **Older BedTech controls, without a model**, including their field-reported
 `^` release and old pillow mapping. Select an explicit model to use the app's
 controls and release behavior. No automatic migration changes a working bed.
@@ -2079,7 +2079,7 @@ LP Control drives three receivers. Its Gen2 and Okin receivers are in
 #### Setup
 
 The `leggett_wilinke` bed type with the `lp_control` variant: answer **LP
-Control app with another base (Richmat receiver)** to the
+Control app with another base** to the
 [L&P question](leggett-platt.md#home-assistant-setup). Setup then asks what
 the app asks: the motors (head; head and foot; pillow, head and foot; head,
 lumbar and foot; pillow, head, lumbar and foot; or two heads and a foot), and
@@ -4263,8 +4263,8 @@ or L&P QRRM configurations.
 
 #### Setup
 
-- Detection: none. Choose the **L&P Adjustable Base app (older version)** row (version 2.2.1),
-  or answer **L&P Adjustable Base app (older version)** in the
+- Detection: none. Choose the **L&P Adjustable Base app (older)** row (version 2.2.1),
+  or answer **L&P Adjustable Base app (older)** in the
   [L&P question](leggett-platt.md#home-assistant-setup), then select the exact
   remote code and packet mode. An existing legacy entry reaches the other L&P
   routes through the same question in **Reconfigure**; **Configure** still
@@ -5248,7 +5248,7 @@ MTU remain for owners to validate.
 
 #### Setup
 
-Choose **MLILY 1.0.3 app · Richmat** and select the matching four-character
+Choose **MLILY app (older) · Richmat** for MLILY 1.0.3 and select the matching four-character
 remote layout from the searchable list. Setup can suggest a layout from the
 advertised name. For `209A05`, `QRRM` or `COOL TOUCH`, choose the code loaded in
 the phone app. If the app opens a ZRS menu, select the final remote layout.
@@ -5610,7 +5610,7 @@ additional library commands and notification formats remain unsupported.
 
 #### Setup
 
-Choose **MLILY 3.1.1 app · Richmat**, then the exact product from the 27 choices.
+Choose **MLILY app · Richmat** for MLILY 3.1.1, then the exact product from the 27 choices.
 The product sets its actuator controls, presets, save buttons, massage, light
 and alarm targets. It is independent of MLILY Control and MLILY Remote.
 Bluetooth names containing `QRRM`, `COOL`, `MPE_`, `209A` or `BED-` can suggest
@@ -7295,7 +7295,7 @@ physical effects, over-air delivery, alarm accuracy or persistence.
 
 #### Setup
 
-Search for **Garvee (CNRN)** when adding the integration or under **Reconfigure**.
+Search for **Garvee app** when adding the integration or under **Reconfigure**.
 Select the Bluetooth receiver you use with the Garvee app and confirm CNRN. The
 app scans for CNRN and shared Richmat name substrings. Those names and services
 leave the app choice up to you.
@@ -9351,7 +9351,7 @@ Based on Majestic Home 1.0.4 (10400).
 
 #### Setup
 
-Choose **L&P Adjustable Base app (newer version)**, then the layout printed on the
+Choose **L&P Adjustable Base app**, then the layout printed on the
 remote or
 selected in the app. The `L&P-ADJBED` and `L&P ADJBED` names open a choice of
 APRM or AQRM. A Bluetooth name or shared service offers an app hint, never a
@@ -14246,8 +14246,8 @@ and STOP response are not yet verified on hardware.
 
 #### Setup
 
-1. Choose **SleepEvolution app · Richmat** or **W.Silver Products app (older
-   version) · Richmat** (W.Silver Products 3.x).
+1. Choose **SleepEvolution app · Richmat** or
+   **W.Silver Products app (older) · Richmat** (W.Silver Products 3.x).
    The newer W.Silver Products app is a separate choice.
 2. Choose the start of the bed's Bluetooth name (**Bed model or remote**). It is
    case-sensitive. A6, U3, U5 and X1 are offered only for SleepEvolution.
@@ -14256,8 +14256,8 @@ and STOP response are not yet verified on hardware.
 each one and combine them; each keeps its own app and name. Left and Right
 controls on one receiver are not supported. **Read bed position** is off.
 
-Search for **SleepEvolution app · Richmat** or **W.Silver Products app (older
-version) · Richmat** in setup or **Reconfigure**, then select the exact case-sensitive two-character name
+Search for **SleepEvolution app · Richmat** or
+**W.Silver Products app (older) · Richmat** in setup or **Reconfigure**, then select the exact case-sensitive two-character name
 prefix. A matching name can suggest a prefix only after app selection. Shared
 prefixes and Nordic UART services cannot choose between the apps. The newer
 W.Silver MH app remains a separate choice. `Ml`, `Mr` and `Ms` are case
@@ -17886,8 +17886,8 @@ parser and event timing. Hardware is not yet tested.
 
 #### Setup
 
-Choose **Bed Tech app (older app) · Richmat**, then your model. This is separate from the modern
-**BedTech app (newer app)** and its legacy controls. Automatic uses the first four Bluetooth
+Choose **Bed Tech app (older) · Richmat**, then your model. This is separate from the modern
+**BedTech app** and its legacy controls. Automatic uses the first four Bluetooth
 name characters. **Cool Touch** and **QRRM** ask for a model. Short model names
 such as **5I** require an explicit selection. BT3000 and BT3000FH select the same
 controls. Combine two Bluetooth devices to control separate physical sides.
@@ -18976,7 +18976,7 @@ Physical behavior and firmware compatibility need real-user testing.
 
 #### Setup
 
-Choose **Super Colchones app (AFEG302, AFEG350) · Richmat** and the product printed on your
+Choose **Super Colchones app · Richmat** and the product printed on your
 bed: **AFEG302** or **AFEG350**. Discovery matches the case-sensitive substring
 `QRRM`. The `NLRN` and `NMRN` product metadata do not select a product from the
 Bluetooth name. The product is always an explicit setup choice.
@@ -19737,7 +19737,7 @@ Google Play on November 18, 2026. Not yet tested on hardware.
 
 #### Setup
 
-Choose **Likimio (ABM10)** and leave the product at **ABM10** for regular controls.
+Choose **Likimio app** and leave the product at **ABM10** for regular controls.
 Advertisements containing `QRRM`, `COOL`, `MPE_`, `209A` or `BED-` can suggest
 Likimio. The match is case-sensitive. These names are shared with other apps.
 The discovered GATT services determine framing. `UTRM` is a product label,
@@ -20613,7 +20613,7 @@ verified on hardware.
 
 #### Setup
 
-Choose **Aeroflex 1.1.0 app** and confirm the address of the Bluetooth receiver you
+Choose **Aeroflex app** and confirm the address of the Bluetooth receiver you
 selected in the app. A name containing the case-sensitive substring `6BR` and
 advertising Nordic UART offers Aeroflex as a setup choice. Home Assistant
 checks the selected address and the exact Bluetooth write role during setup
@@ -23562,7 +23562,7 @@ validation after release.
 #### Setup
 
 Select the receiver you use with the Aminach Control app and choose **Aminach
-Control (SJRN)**. Setup checks for one complete supported service, including
+Control app**. Setup checks for one complete supported service, including
 the expected write characteristic and a notification characteristic. A Bluetooth
 name match only helps find the app choice. The AMINACH Basic and Platinum apps
 have [their own profiles](aminach.md).
@@ -23920,7 +23920,7 @@ controls.
 
 #### Detection and setup
 
-Choose **MUUEGM (ABF03, ABF07, NUPG400)**, then your exact product. Setup owns
+Choose **MUUEGM app**, then your exact product. Setup owns
 the motor layout, massage capability and command timing. Bluetooth proxies and
 adapter selection work as usual. Close the phone app before using the bed in HA.
 
@@ -25158,7 +25158,7 @@ AI Bed 5.7.9 (128), `com.bedding.flutter_ai_bed`; hardware UNVERIFIED.
 
 #### Setup
 
-Choose **SVEN & SON 2.0.1 app**, then select the handset layout used by the
+Choose **SVEN & SON app (older) · Richmat**, then select the handset layout used by the
 phone app. The Bluetooth name can match the layout directly or use one of the
 aliases below. For a bed that opens a layout picker, choose the final handset
 layout. For `209A05`, `Cool Touch` and `QRRM`, use the layout code entered or
@@ -25460,7 +25460,7 @@ mode used by Home Assistant.
 
 #### Setup
 
-Choose **Sven & Son (Classic, Harmony, Bliss, Platinum)**, then the model printed
+Choose **Sven & Son app**, then the model printed
 in your app. This is separate from the older **SVEN & SON** Richmat app.
 **Not sure** offers head and foot movement, presets, memories and massage;
 choose your actual model to add its other actuators and light toggle.

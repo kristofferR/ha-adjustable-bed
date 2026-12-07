@@ -1727,8 +1727,8 @@ async def test_stareep_model_selection_runs_the_probe_before_saving(
         assert const.CONF_STAREEP_APP_PROFILE not in entry.data
         assert result["step_id"] == "migration_confirm"
         review = result["description_placeholders"]
-        assert review["current"] == f"Stareep 1.1.0, {app.CHOICES[variant]}"
-        assert review["selection"] == f"Stareep 1.0.6, {app.CHOICES[variant]}"
+        assert review["current"] == f"Stareep app, {app.CHOICES[variant]}"
+        assert review["selection"] == f"Stareep app (older), {app.CHOICES[variant]}"
         # Both app versions ship the same MI and FI modules: nothing changes.
         assert "**Added:**\nNone" in review["summary"]
         assert "**Removed:**\nNone" in review["summary"]

@@ -1530,7 +1530,7 @@ Based on Dreamotion Smart 1.1.8. Hardware behavior remains unverified.
 
 #### Setup
 
-Choose **Progressive Sleep (Drift A80)** and select Drift Classic, Drift Pro or
+Choose **Progressive Sleep app** and select Drift Classic, Drift Pro or
 Drift Elite. Both Jiecang service UUIDs are shared with other apps. The first
 matching service in GATT discovery order supplies both characteristics.
 

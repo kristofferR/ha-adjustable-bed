@@ -1994,7 +1994,7 @@ Behaves as the [Leggett Okin family](#leggett-okin-family), except as below.
 
 #### Setup
 
-Select **Minamoto Bed (P1 / OKIN)** or **Minamoto Bed (P2 / SmartBed)** in the
+Select **Minamoto Bed app (name starts with OKIN)** or **Minamoto Bed app (name starts with SmartBed)** in the
 app picker. The app lowercases the Android Bluetooth platform name and
 matches the prefix from the first character. A leading space prevents a match.
 It scans for `smartbed` and uses P2 for those receivers. The saved-device
@@ -3996,7 +3996,7 @@ Nectar Motion apps.
 
 #### Setup
 
-[Choose **Independence app (Customatic Demo)**](../CONFIGURATION.md) in setup.
+[Choose **Independence app**](../CONFIGURATION.md) in setup.
 The app accepts Bluetooth device names beginning with `okin`, ignoring case.
 This prefix can suggest the profile. Select the app explicitly because the
 same prefix and service are shared with other Okin receivers.
@@ -6185,7 +6185,7 @@ have yet to be verified.
 
 #### Setup
 
-Choose **Easy Rest app (ER-800)** and select the bed's Bluetooth address.
+Choose **Easy Rest app (OKIN)** and select the bed's Bluetooth address.
 Setup and Reconfigure need to reach that address. The Bluetooth adapter
 must supply a recent raw advertisement with the local name. Home Assistant
 uses the name and any manufacturer selector from that packet to select the
@@ -6881,7 +6881,7 @@ The 15_22_15A massage header is rejected by the app's length rule.
 
 #### Setup
 
-Choose **Superior sleep app (SS350 / SS650)**, then the app's exact product,
+Choose **Superior sleep app**, then the app's exact product,
 **SS350** or **SS650**. **Exact Bluetooth name** selects the transport:
 a case-sensitive `BLE` prefix uses the `ble` route below; every other nonempty
 name uses `nordic`. The app accepts any named device, so an unrelated name must
@@ -8026,7 +8026,7 @@ production encoders and parsers.
 
 #### Setup
 
-Select **Flex Remote (DewertOkin) app** and choose the Bluetooth address used by
+Select **Flex Remote app** and choose the Bluetooth address used by
 the Android app. Other profiles share the key service, so discovery cannot
 choose the app for you. The integration selects K1 when the marker is present
 inside the key service and K0 when it is absent. The receiver must expose the key
@@ -9016,7 +9016,7 @@ Uses the [Legacy Okin remotes family](#legacy-okin-remotes-family) transport.
 
 #### Setup
 
-Choose **Froli remote 1.0 (DewertOkin)** and confirm the four-axis app layout.
+Choose **Froli remote app** and confirm the four-axis app layout.
 For the Vibradorm app, choose [Froli Control](vibradorm.md#froli-control).
 
 #### Controls
@@ -9098,7 +9098,7 @@ Uses the [Legacy Okin remotes family](#legacy-okin-remotes-family) transport.
 
 #### Setup
 
-Choose **RÖWA remote 1.0 (legacy)** and the HS2, HS3 or HS4 layout that the
+Choose **RÖWA remote app** and the HS2, HS3 or HS4 layout that the
 stock app uses. For the newer app, choose [RÖWA Fernbedienung](#röwa-fernbedienung).
 When the receiver provides the AUX service, Home Assistant requires its exact
 write and notify roles. It subscribes to AUX and sends the startup frame on
@@ -9172,7 +9172,7 @@ Based on RÖWA remote 1.0 (4).
 
 #### Setup
 
-Choose **OKIN smart remote 2.1 app (DewertOkin)**, confirm the receiver address in
+Choose **OKIN smart remote app (DewertOkin)**, confirm the receiver address in
 the app, and select its exact handset item. The picker includes the six named
 layouts and the numbered handsets. The shared Okin advertisement can offer this
 app as an option. The connected receiver must expose the control and LED roles

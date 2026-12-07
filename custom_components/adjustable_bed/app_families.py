@@ -905,7 +905,7 @@ OKIN_FAMILY: Final = AppFamily(
             label="No app: single-actuator staircase, RF ECO BT (requires pairing)",
         ),
         BED_TYPE_OKIN_REMOTE_BTS: Answer(
-            BED_TYPE_OKIN_REMOTE_BTS, label="OKIN smart remote 2.1 app (DewertOkin)", member=False,
+            BED_TYPE_OKIN_REMOTE_BTS, label="OKIN smart remote app (DewertOkin)", member=False,
         ),
     },
     routes=frozenset({BED_TYPE_OKIN_UUID, BED_TYPE_OKIN_RF_ECO_BT}),
@@ -1240,7 +1240,7 @@ SLEEPYS_FAMILY: Final = AppFamily(
     step="sleepys_family",
     row=BED_TYPE_SLEEPYS_ELITE_APP,
     name="Sleepy's Elite",
-    apps="MFRM Sleepy's Elite app, BOX15, BOX24 and BOX25 receivers",
+    apps="MFRM Sleepy's Elite app, BOX15, BOX24 and BOX25 control boxes",
     answers={
         "app": Answer(BED_TYPE_SLEEPYS_ELITE_APP),
         "box25": Answer(BED_TYPE_SLEEPYS_BOX25),

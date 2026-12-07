@@ -175,7 +175,7 @@ async def test_new_install_asks_and_saves_layout(hass, route):
     flow.hass, flow.context = hass, {}
     app_form = await flow.async_step_select_app()
     picker = app_form["data_schema"].schema[CONF_BED_TYPE]
-    choice = picker.rows()["Sleeptime Australia app (SmartBed205, 402, 404, 405)"]
+    choice = picker.rows()["Sleeptime Australia app"]
     assert choice == BED_TYPE_SLEEPTIME
     flow._discovery_info = _make_service_info(name="advertisement")
     flow._discovery_info.device.name = "sMaRtBeD404-123"

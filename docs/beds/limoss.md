@@ -824,7 +824,7 @@ Based on FSM Relax 1.9 (20).
 
 #### Setup
 
-Choose **Caresse app (Limoss)** under **Limoss / Stawett**. Select Bed or Chair
+Choose **Caresse app** under **Limoss / Stawett**. Select Bed or Chair
 and choose the optional light and massage controls for a bed. You can reverse
 the first two motors. The receiver's capability reply selects the key count
 for that layout and reports how many memories are available.

@@ -6,7 +6,7 @@ from ..codec.reverie import MAX_LIGHT_TIMEOUT
 from ..execution import LATCHED_HOLD_CEILING_MS, ExecutionCapabilities
 
 NAME: Final = "Reverie"
-LABEL: Final = "Reverie Remote 1.2"
+LABEL: Final = "Reverie Remote app"
 TAP_MS: Final = 250
 EXECUTION: Final = ExecutionCapabilities(hold="latched", max_hold_ms=LATCHED_HOLD_CEILING_MS)
 MOVEMENT: Final = {"back_up": 0x01, "back_down": 0x03, "legs_up": 0x02, "legs_down": 0x04}

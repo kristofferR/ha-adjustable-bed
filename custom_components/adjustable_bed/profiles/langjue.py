@@ -9,9 +9,9 @@ from ..execution import STREAM_HOLD, ExecutionCapabilities
 
 SERVICE: Final = "5a020001-c591-e131-0eb8-a30e24fe1275"
 ALYA_VARIANT: Final = "alya_smart_bed"
-ALYA_LABEL: Final = "Alya Smart Bed app (Affairs)"
+ALYA_LABEL: Final = "Alya Smart Bed app"
 REST_ASSIST_VARIANT: Final = "rest_assist"
-REST_ASSIST_LABEL: Final = "Rest Assist app (Rondure Rotobed)"
+REST_ASSIST_LABEL: Final = "Rest Assist app"
 SMARTBED_NAME_PREFIX: Final = "Smartbed"
 NORDIC_MANUFACTURER_ID: Final = 89
 PRESETS_ONLY: Final = "presets_only"

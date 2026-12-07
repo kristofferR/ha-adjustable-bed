@@ -443,7 +443,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 |---|---|---|---|
 | 1500 Tilt Base (Rondure) | `rondure` | 25 | 50 ms |
 | AdjustaMattress app | `adjustamattress` | 5 | 200 ms |
-| Aeroflex 1.1.0 app | `aeroflex` | 1 | 70 ms |
+| Aeroflex app | `aeroflex` | 1 | 70 ms |
 | Aging in Place / Dawn House app | `agingplace` | 5 | 200 ms |
 | Aireloom Remote | `aireloom_remote` | 2 | 90 ms |
 | Alya Smart Furnishing app | `alya` | 10 | 300 ms |
@@ -456,8 +456,8 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Calma / 까르마 app | `calma` | 4 | 100 ms |
 | Caresse app (Limoss) | `caresse_limoss` | 10 | 60 ms |
 | Comfort Enhancements app | `comfort_enhancements` | 5 | 200 ms |
-| Comfort Smart Bed app (Langjue) | `langjue` | 2 | 500 ms |
-| ComfortBase app (Elevation, Ascend, Triton, Regal, KD400, SS500) | `comfortbase_ore` | 1 | 100 ms |
+| Comfort Smart Bed app | `langjue` | 2 | 500 ms |
+| ComfortBase app | `comfortbase_ore` | 1 | 100 ms |
 | Cosyworld Smart Control | `cosyworld` | 3 | 350 ms |
 | Customatic Clarity app (Rize Clarity) | `customatic_clarity` | 8 | 120 ms |
 | Customatic Jerome's C app | `customatic_jeromes` | 8 | 120 ms |
@@ -466,19 +466,19 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | DAUPHIN SMART CONTROL app (FJORA) | `dauphin` | 1 | 200 ms |
 | Dreamotion Smart (DreamMotion Pro app) | `dreamotion_smart` | 4 | 300 ms |
 | Duroflex Wave app | `duroflex_wave` | 1 | 100 ms |
-| Easy Rest app (ER-800) | `easy_rest` | 2 | 100 ms |
+| Easy Rest app (OKIN) | `easy_rest` | 2 | 100 ms |
 | Ergo Wellness app | `ergo_wellness` | 5 | 200 ms |
 | eShine app (E2000 to E5000) | `eshine_okin` | 10 | 300 ms |
-| Flex Remote (DewertOkin) app | `flex_remote` | 2 | 90 ms |
+| Flex Remote app | `flex_remote` | 2 | 90 ms |
 | Flexispot app | `flexispot` | 5 | 200 ms |
-| Froli remote 1.0 (DewertOkin) | `froli_remote` | 1 | 90 ms |
+| Froli remote app | `froli_remote` | 1 | 90 ms |
 | FSM Relax app | `fsm_relax` | 10 | 60 ms |
 | Gardaflex app | `gardaflex` | 1 | 100 ms |
 | GhostBed app | `ghostbed` | 5 | 200 ms |
 | Hugel / Motion Plus | `hugel` | 1 | 300 ms |
 | iFit app | `ifit` | 10 | 220 ms |
 | Jensen Adjustable Sleep app, JMC400 bed | `jensen` | 4 | 300 ms |
-| Jerome's C3 app (iFlex) | `jerome_c3` | 3 | 200 ms |
+| Jerome's C3 app | `jerome_c3` | 3 | 200 ms |
 | JobsAI智能助眠床 / Jobs AI app | `jobs` | 10 | 200 ms |
 | JunaSleep app | `junasleep` | 10 | 300 ms |
 | King Koil (SUTA) app | `suta_king_koil` | 1 | 150 ms |
@@ -493,8 +493,8 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Logicdata SimplicityFrame (SILVERmotion) | `logicdata` | 10 | 30 ms |
 | LP Comfort (Prodigy, Flight and Gen2 beds) | `lp_comfort` | 4 | 250 ms |
 | LUFFABENZPRO3 app | `luffabenzpro3` | 1 | 100 ms |
-| Luxury 2.0 Remote (Softide) | `luxury_20_remote` | 3 | 190 ms |
-| M-Firm 900 app (iFlex) | `m_firm_900` | 3 | 200 ms |
+| Luxury 2.0 Remote app | `luxury_20_remote` | 3 | 190 ms |
+| M-Firm 900 app | `m_firm_900` | 3 | 200 ms |
 | Malouf Base / Lucid Base apps | `malouf_app` | 7 | 150 ms |
 | Malouf remote, older receiver | `malouf_legacy_okin` | 7 | 150 ms |
 | Mattress1st Remote app | `mattress1st` | 1 | 100 ms |
@@ -506,38 +506,38 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | OCTO Smart Control | `octo` | 3 | 350 ms |
 | OCTO Smart Control: Octo Remote Star2 | `octo` `star2` | 3 | 50 ms |
 | OKIN Motion Bed app | `okin_motionbed` | 5 | 200 ms |
-| Okin receiver (older ORE remotes) | `okin_ore` | 1 | 300 ms |
-| Okin receiver (Sealy Posturematic and DewertOkin Star beds) | `okin_cb35` | 3 | 300 ms |
-| OKIN smart remote 2.1 app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
-| Power Bob Ultra app (iFlex) | `power_bob_ultra` | 3 | 200 ms |
-| Progressive Sleep (Drift A80) | `progressive_sleep` | 4 | 200 ms |
+| OKIN smart remote app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
+| Older ORE remote | `okin_ore` | 1 | 300 ms |
+| Power Bob Ultra app | `power_bob_ultra` | 3 | 200 ms |
+| Progressive Sleep app | `progressive_sleep` | 4 | 200 ms |
 | Resident Adjustable Base app | `resident` | 4 | 300 ms |
-| Restonic app (Prime / Lombar / Infinity) | `restonic` | 10 | 200 ms |
+| Restonic app | `restonic` | 10 | 200 ms |
 | Richmat / RMControl app | `richmat` | 7 | 150 ms |
-| Rize Aviada app (2.5) | `rize_aviada` | 1 | 200 ms |
-| Rize Clarity II app (iFlex) | `rize_clarity_ii` | 3 | 200 ms |
-| Rize Contempo III app (iFlex) | `rize_contempo_iii` | 3 | 200 ms |
+| Rize Aviada app | `rize_aviada` | 1 | 200 ms |
+| Rize Clarity II app | `rize_clarity_ii` | 3 | 200 ms |
+| Rize Contempo III app | `rize_contempo_iii` | 3 | 200 ms |
 | Rize Home app | `rize_home` | 3 | 200 ms |
 | Rummel remote | `rummel_remote` | 4 | 90 ms |
 | RÖWA Fernbedienung | `roewa` | 10 | 80 ms |
-| RÖWA remote 1.0 (legacy) | `roewa_legacy` | 1 | 90 ms |
-| Sealy Smart Life China (direct Bluetooth) | `sealy_smart_life` | 2 | 400 ms |
+| RÖWA remote app | `roewa_legacy` | 1 | 90 ms |
+| Sealy Posturematic or DewertOkin Star bed | `okin_cb35` | 3 | 300 ms |
+| Sealy Smart Life China app | `sealy_smart_life` | 2 | 400 ms |
 | Secret Motion Bed (시크릿 모션베드) app | `secret_motionbed` | 2 | 300 ms |
 | Sherwood Bedding app | `sherwood` | 1 | 100 ms |
 | Shuda app | `shuda` | 5 | 200 ms |
 | SIMMONS app | `simmons` | 4 | 300 ms |
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |
 | Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
-| Sleeptime Australia app (SmartBed205, 402, 404, 405) | `sleeptime` | 4 | 300 ms |
+| Sleeptime Australia app | `sleeptime` | 4 | 300 ms |
 | Smartrest Motion Bed app | `smartrest` | 1 | 100 ms |
 | Soflier app | `soflier` | 1 | 100 ms |
-| Softide (舒福德) 3.3.5 app | `softide_335` | 3 | 300 ms |
+| Softide (舒福德) app | `softide_335` | 3 | 300 ms |
 | Softide app | `softide` | 3 | 300 ms |
 | Softide BLE H | `softide_ble_h` | 3 | 190 ms |
 | Softide BLE M | `softide_ble_m` | 3 | 190 ms |
 | Somos / SomosBeds app | `somos` | 10 | 300 ms |
 | SUTA Smart Home app | `suta` | 7 | 150 ms |
-| Sven & Son (Classic, Harmony, Bliss, Platinum) | `sven` | 1 | 50 ms |
+| Sven & Son app | `sven` | 1 | 50 ms |
 | Swissflex | `swissflex` | 4 | 90 ms |
 | Symphony Sleep app | `symphony_sleep` | 4 | 300 ms |
 | Tempur China app | `tempur_china` | 1 | 100 ms |
@@ -741,7 +741,8 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Cosyworld Smart Control | Asks for the receiver PIN only. Motor layout and accessory controls come from each receiver's current Bluetooth capability list; see [Cosyworld Smart Control](beds/octo.md#cosyworld-smart-control). |
 | Customatic / Jordan's | One question per brand: [Clarity / Jerome's / Remedy](beds/okin-nframe.md#customatic-family), [Independence](beds/okin-nframe.md#independence-customatic-demo) or [Z-Series](beds/okin-nframe.md#customatic-z-series) with its model; [Serenity](beds/okin-nframe.md#jordans-serenity), [Tranquil](beds/okin-nframe.md#jordans-tranquil) or [Restful](beds/okin-nframe.md#jordans-restful). Change an existing bed's app with **Reconfigure**. |
 | Dorsal app / Roomi | Choose CPRN, CORN, a saved Dorsal project, or Roomi controls. Enter the exact case-sensitive code for a saved project. Roomi needs a receiver with QRRM in its Bluetooth name and accepts an optional saved code. See the [Dorsal guide](beds/richmat.md#dorsal--roomi). |
-| Dunlopillo offline | Choose **Dunlopillo app (offline controls)** and select the bed's receiver. Home Assistant uses the app's [two-motor offline layout](beds/furnimove.md#dunlopillo-offline-controls). |
+| Dunlopillo | Choose **Dunlopillo app** and select the bed's receiver. Home Assistant uses the app's [two-motor offline layout](beds/furnimove.md#dunlopillo-offline-controls). |
+| Easy Rest (Richmat) | Choose **Easy Rest app · Richmat**, then confirm A8RM, A0RM or A1RM. Setup checks the complete Bluetooth name and the current connection's GATT roles. See the [Richmat Easy Rest guide](beds/richmat.md#richmat-easy-rest). |
 | ENSO Sleep Control (Enso 2) | Choose the layout shown in the app. The Bluetooth name suggests a layout when it has a recognized prefix. For a generic name, Cool Touch or 209A05, choose the app’s manual layout code. Enable **Property-based Bluetooth receiver** only for receivers that use the third-service fallback. See the [Enso 2 profile](beds/richmat.md#enso-sleep-control). |
 | ErgoBed Control | Choose the app and enter the exact Bluetooth name. The name selects the motor layout and optional controls. See [ErgoBed Control setup](beds/motomotion.md#ergobed-control). |
 | ErgoBQ BED | Select the BED product ID explicitly, with optional six-byte hex serial (byte 4 = 4 selects four motors; blank defaults to two) and optional channel stamp. See [ErgoBQ BED](beds/ergobq.md). |
@@ -806,8 +807,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Reverie | [Setup confirms the receiver](beds/reverie.md#setup-and-model-selection) from its advertised service (Protocol 110 or 108), then asks the model the app shows. Reconfigure lists both receivers. |
 | Richmat | [One question](beds/richmat.md#home-assistant-setup) for the app: [RMControl](beds/richmat.md#rmcontrol) then asks its product code and side; [Revive Control / Best Mattress / Blvd Home / HARMONY / Idealbed](beds/richmat.md#richmat-mh-apps) the app's model, or **Automatic (recommended)** from the Bluetooth name; [Avocado Eco Base / CoasterSleep / Forty Winks / Milemont / Superior / Dynasty DM9000](beds/richmat.md#classic-richmat-apps), [Luuna Rise / Power Cool Sleep System](beds/richmat.md#luuna-rise--power-cool), [Lady Americana / ACAA / STA Homecare / Zero Gravity](beds/richmat.md#lady-americana--acaa--sta-homecare--zero-gravity-family), [Jerome's power base](beds/richmat.md#jeromes-power-base), [Maxprime](beds/richmat.md#maxprime) [Dreamlab Control](beds/richmat.md#dreamlab-control) [TSS Remote](beds/richmat.md#tss-remote) and [AxisDrive Bed Control](beds/richmat.md#axisdrive-bed-control) ask for the app's layout code. [Jerome's Adjustable Base](beds/richmat.md#jeromes-adjustable-base) asks for ELEVATE 2.0, ELEVATE 2.0 SH, WAVE or WAVE SH. [Base Remote](beds/richmat.md#base-remote) asks its layout code and, for a layout with Left and Right tabs, whether the bed is one base. Without one of these apps, the [Richmat remotes](beds/richmat.md#richmat-remotes) ask the remote code. Reconfigure changes the app and lists each one by name, so an entry can switch apps or opt in to RMControl and out of it; Configure changes the app's own settings. |
 | Richmat app | See the [setup steps](beds/richmat.md#richmat-420). |
-| Richmat Easy Rest | Choose Richmat Easy Rest, then confirm A8RM, A0RM or A1RM. Setup checks the complete Bluetooth name and the current connection's GATT roles. See the [Richmat Easy Rest guide](beds/richmat.md#richmat-easy-rest). |
-| Rize Aviada app (2.5) | Confirm the exact address controlled by the app. See the [receiver requirements](beds/okin-5a.md#rize-aviada). |
+| Rize Aviada app | Confirm the exact address controlled by the app. See the [receiver requirements](beds/okin-5a.md#rize-aviada). |
 | Rize Beds | See the [setup steps](beds/kaidi.md#rize-beds). |
 | Rize Remedy II | See the [setup steps](beds/okin-nframe.md#rize-remedy-ii). |
 | Ronco Motion | Choose **Ronco Motion app**, then **ECONOMY (Fk9rm)** or **PREMIUM (Fk8rm)** (adds Pillow and light toggle). Layout settings belong to one physical side of a two-address pair. See [Ronco Motion](beds/richmat.md#ronco-motion). |
@@ -832,7 +832,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Sophie | See the [setup steps](beds/ff_frame.md#sophie). |
 | StarCode apps | One question for the app, then its own settings. Reconfigure lists each StarCode app, so an entry can move to another without being removed. [M5X4](beds/okin-nframe.md#adjustablem5x4): control box and connection type, under **Advanced**. [M5X5](beds/starcode-m5x5.md): layout and up to three configured lift entries. [M1X12](beds/starcode-m1x12.md): layout and up to two ELEVATE accessories. |
 | Stareep | Choose the [model and Stareep app version](beds/stareep.md#choosing-a-profile), then confirm that the selected address controls a standalone bed. |
-| Super Colchones | Choose **Super Colchones app (AFEG302, AFEG350) · Richmat**, then **AFEG302** or **AFEG350**. Choose the product printed on your bed; Bluetooth discovery cannot identify it. See [Super Colchones](beds/richmat.md#super-colchones). |
+| Super Colchones | Choose **Super Colchones app · Richmat**, then **AFEG302** or **AFEG350**. Choose the product printed on your bed; Bluetooth discovery cannot identify it. See [Super Colchones](beds/richmat.md#super-colchones). |
 | Superior sleep | Choose **SS350** or **SS650**, then the **Exact Bluetooth name**. A case-sensitive `BLE` prefix selects the 1000 route; other named beds use Nordic UART. Each side of a two-receiver pair owns its own product/name. See [Superior sleep](beds/okin-nframe.md#superior-sleep-ss350--ss650). |
 | Sven & Son | Choose Classic (200S), Harmony (300S), Bliss (400S), Platinum (500S), or Not sure. This model selects the actuators and light control; Bluetooth names do not select it. See [Sven & Son](beds/richmat.md#sven--son). |
 | Symphony Sleep Sense | [Symphony setup](beds/okin-soundwave.md#symphony-sleep-sense): choose the product the app shows. Split-Head and KGD-SHQ/SHK beds offer Left and Right controls; each bed of a combined pair keeps its own app choices. |

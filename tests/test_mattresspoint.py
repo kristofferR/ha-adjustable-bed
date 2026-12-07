@@ -144,7 +144,7 @@ async def test_native_setup_always_requires_explicit_box(hass, route):
     choice = (
         (await flow.async_step_select_app())["data_schema"]
         .schema[CONF_BED_TYPE]
-        .rows()["MattressPoint app (BOX2422 / BOX2442)"]
+        .rows()["MattressPoint app"]
     )
     flow._discovery_info = _make_service_info(name="advertisement")
     flow._discovery_info.device.name = "SmartBed404-123"

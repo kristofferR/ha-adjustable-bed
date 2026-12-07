@@ -3798,7 +3798,7 @@ def _legacy_title(data: Mapping[str, Any]) -> str:
     from .profiles.richmat_legacy import APP_NAMES
 
     app = data[CONF_BED_TYPE]
-    app_label = "W.Silver Products (older version)" if app == "wsilver_legacy" else APP_NAMES[app]
+    app_label = "W.Silver Products (older)" if app == "wsilver_legacy" else APP_NAMES[app]
     variant = data.get(CONF_PROTOCOL_VARIANT)
     return f"{app_label} {variant}" if variant else app_label
 
@@ -4397,7 +4397,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, {"p1": "P1: E6 / ED", "p2": "P2: 05 / A5"}),),
         title=lambda _data: "アシステック / Yamada",
     ),
-    BED_TYPE_LANGJUE: _langjue_setup_profile(langjue_app.COMFORT, "Comfort Smart Bed (Langjue)"),
+    BED_TYPE_LANGJUE: _langjue_setup_profile(langjue_app.COMFORT, "Comfort Smart Bed"),
     f"{BED_TYPE_LANGJUE}:{langjue_app.ALYA_VARIANT}": _langjue_setup_profile(
         langjue_app.ALYA, langjue_app.ALYA_LABEL,
     ),
@@ -4415,7 +4415,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         }, "40"),),
         derive=lambda data: {CONF_MOTOR_COUNT: {"20": 2, "30": 3, "31": 3, "40": 4}.get(
             data.get(CONF_PRODUCT_TYPE, "40"), 4)},
-        title=lambda _data: "OkinComfortBed Ⅱ (Jalon)",
+        title=lambda _data: "OkinComfortBed Ⅱ",
     ),
     **{
         key: SetupProfile(
@@ -5297,7 +5297,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(
             Question(
                 CONF_TSI_RFP_RECEIVER,
-                lambda data: {data[CONF_ADDRESS]: "Yes, TSI RFP 1.0.3 controls this receiver"},
+                lambda data: {data[CONF_ADDRESS]: "Yes, TSI RFP controls this receiver"},
             ),
             Question(CONF_TSI_RFP_LAYOUT, tsi_rfp_app.LAYOUT_CHOICES, "auto"),
             Question(CONF_TSI_RFP_CHANNEL, {key: label for key, (label, _) in tsi_rfp_app.CHANNELS.items()}, "both"),
@@ -5743,7 +5743,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_PROTOCOL_VARIANT: "auto",
         },
         derive=lambda _data: {CONF_PRODUCT_TYPE: "one"},
-        title=lambda _data: "SonicSleep IQRM",
+        title=lambda _data: "SonicSleep",
         imports=("profiles.sonicsleep",),
     ),
     BED_TYPE_QMS_TRIMIX: _asking(
@@ -6514,7 +6514,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_COUNT: 2,
             CONF_MOTOR_PULSE_DELAY_MS: 100,
         },
-        title=lambda _data: "Easy Rest app (ER-800)",
+        title=lambda _data: "Easy Rest",
     ),
     BED_TYPE_STAREEP: _asking(
         BED_TYPE_STAREEP,

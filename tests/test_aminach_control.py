@@ -395,7 +395,7 @@ def test_detection_offers_an_explicit_candidate():
     assert matched.bed_type == TYPE and matched.confidence < 0.7
     assert detect("SJRN", None).bed_type != TYPE
     assert detect("vendor-sjrn-42", "vendor-sjrn-42").bed_type != TYPE
-    assert {"label": "Aminach Control (SJRN)", "value": TYPE} in get_bed_type_options()
+    assert {"label": "Aminach Control app", "value": TYPE} in get_bed_type_options()
 
 
 def test_shared_scan_hint_keeps_an_existing_richmat_recommendation(monkeypatch):

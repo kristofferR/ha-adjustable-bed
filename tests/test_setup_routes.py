@@ -184,7 +184,7 @@ async def test_a_discovered_dewertokin_bed_is_set_up_as_its_okin_receiver(
     assert not set(options) & set(const.RETIRED_BED_TYPES)
     assert suggested(result, const.CONF_BED_TYPE) == const.BED_TYPE_OKIN_HANDLE
     assert options[const.BED_TYPE_OKIN_HANDLE] == bed_type_label(const.BED_TYPE_OKIN_HANDLE)
-    assert result["description_placeholders"]["family"] == "Okin receiver"
+    assert result["description_placeholders"]["family"] == "DewertOkin or A H Beard bed"
     with patch.object(AdjustableBedConfigFlow, "_verification_possible", return_value=False):
         result = await complete(hass, result)
     assert result["data"][const.CONF_BED_TYPE] == const.BED_TYPE_OKIN_HANDLE
