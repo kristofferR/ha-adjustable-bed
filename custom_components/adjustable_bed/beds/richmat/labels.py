@@ -173,11 +173,17 @@ _RESOURCE_WORDS: Final[dict[str, str]] = {
 
 
 # Resources whose words alone mislead: the remote's Set key arms programming and
-# saves nothing itself, and the light key of the massage remotes is the light.
+# saves nothing itself, the light key of the massage remotes is the light, and
+# the music keys drive the bed's own speaker.
 _RESOURCE_NAMES: Final[dict[str, str]] = {
     "com_set_old": "Program",
     "k_set_old": "Program",
     "com_msg_ubl_on_off_old": "Underbed light on/off",
+    "k_on_off": "Speaker Bluetooth on/off",
+    "k_previous": "Previous track",
+    "k_next": "Next track",
+    "k_start_pause": "Play/pause",
+    "swtch_music": "Change music",
 }
 
 
