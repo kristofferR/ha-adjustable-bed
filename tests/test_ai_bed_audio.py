@@ -240,6 +240,38 @@ async def test_voice_prompt_volume_stops_when_a_key_does_not_move_it_closer(
         await ctrl.stop_keepalive()
 
 
+async def test_voice_prompt_volume_ignores_a_level_outside_settings_range():
+    """A level outside 1-10 neither shows nor ends the wait for the real answer."""
+    client, _ = receiver(name="MpeV3B-5", model="305")
+    c, ctrl = await live_controller(client, "305", "MpeV3B-5")
+    c.handle_controller_state_updates = lambda *updates: c.controller_state.update(
+        (update.key, update.value) for update in updates
+    )
+    try:
+        await ctrl.start_notify()
+        status = "aa04228c"
+        level = answer_settings(ctrl, client, 4, {status})
+        answer = client.write_gatt_char.side_effect
+
+        async def write(char, packet, response=False):
+            if bytes(packet).hex() != status:
+                await answer(char, packet, response)
+                return
+            # The real answer follows an out-of-range one.
+            ctrl._receive(ctrl._live(), voice_reply(12))
+            assert c.controller_state.get(bed.VOICE_VOLUME) != 12
+            asyncio.get_running_loop().call_later(
+                0.1, ctrl._receive, ctrl._live(), voice_reply(level[0])
+            )
+
+        client.write_gatt_char.side_effect = write
+        await specs(ctrl)["ai_bed_voice_volume"].set_fn(ctrl, 5)
+        assert written(c) == [status, UP, status]
+        assert level[0] == c.controller_state[bed.VOICE_VOLUME] == 5
+    finally:
+        await ctrl.stop_keepalive()
+
+
 async def test_voice_prompt_volume_refuses_without_a_reported_volume():
     client, _ = receiver(name="MpeV3B-5", model="305")
     c, ctrl = await live_controller(client, "305", "MpeV3B-5")

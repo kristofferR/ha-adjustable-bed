@@ -530,10 +530,9 @@ class AiBedController(BedController):
 
         A reply still on its way from an earlier query repeats ``previous``, so
         it does not end the wait. After ``_VOICE_REPLY_SECONDS`` this returns
-        the last volume the bed reported, or None without a report in range.
+        the last volume the bed reported, or None without one.
         """
         cancel = self._coordinator.cancel_command
-        low, high = VOICE_VOLUME_RANGE
         link.voice = None
         link.voice_reply.clear()
         await self._query_settings(link, cancel)
@@ -549,8 +548,7 @@ class AiBedController(BedController):
             await pause(remaining, link.dead, cancel, link.voice_reply)
         if not self._current(link) or cancel.is_set():
             return None
-        voice = link.voice
-        return voice if voice is not None and low <= voice <= high else None
+        return link.voice
 
     async def _query_settings(self, link: Link, cancel: asyncio.Event) -> None:
         """Send the route's Settings query, as opening Settings does."""
@@ -980,9 +978,12 @@ class AiBedController(BedController):
                 MUSIC_AUTO_STOP(music.auto_stop),
             )
         elif (volume := codec.voice_volume(data)) is not None:
-            link.voice = volume
-            link.voice_reply.set()
-            self.forward_controller_state_updates(VOICE_VOLUME(volume))
+            # A level outside Settings' 1-10 is no volume: it neither shows nor ends a wait.
+            low, high = VOICE_VOLUME_RANGE
+            if low <= volume <= high:
+                link.voice = volume
+                link.voice_reply.set()
+                self.forward_controller_state_updates(VOICE_VOLUME(volume))
         elif (caps := codec.capability_byte(data)) is not None:
             link.caps = caps
             link.caps_reply.set()
