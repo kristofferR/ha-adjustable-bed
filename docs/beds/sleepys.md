@@ -57,10 +57,10 @@ Other Sleepy's profiles keep their existing generic `2A29`/`2A24` behavior.
 
 | Selector | Write characteristic | Notification characteristic | App-only additions |
 |----------|----------------------|-----------------------------|--------------------|
-| `none`, `BOX24`, `BOX1221`, `BOX2422`, `BOX2442` | Nordic UART `6E400002` | Nordic UART `6E400003` | Position target sliders and raw app state where the app uses them |
-| `BOX15` | `FFE9` in `FFE5` | `FFE4` in `FFE0` | Position target sliders and raw app state where the app uses them |
-| `BOX1220` | `1001` in `1000` | `1002` in `1000` | Position target sliders and raw app state where the app uses them |
-| `BOX3633` | `62741525` in `62741523` | `62741625` in `62741523` | [Massage and lights](#box3633-massage-and-lights) from the app's BOX3633 screens; the position slider the app shows only after a screen race is left out |
+| `none`, `BOX24`, `BOX1221`, `BOX2422`, `BOX2442` | Nordic UART `6E400002` | Nordic UART `6E400003` | Position target sliders, [massage and lights](#massage-and-lights-on-the-other-control-boxes) and raw app state where the app uses them |
+| `BOX15` | `FFE9` in `FFE5` | `FFE4` in `FFE0` | Position target sliders, [massage and lights](#massage-and-lights-on-the-other-control-boxes) and raw app state where the app uses them |
+| `BOX1220` | `1001` in `1000` | `1002` in `1000` | Position target sliders, [massage and lights](#massage-and-lights-on-the-other-control-boxes) and raw app state where the app uses them |
+| `BOX3633` | `62741525` in `62741523` | `62741625` in `62741523` | [Massage and lights](#massage-and-lights-on-the-other-control-boxes); the position slider the app shows only after a screen race is left out |
 | `BOX25`, `BOX25_STAR` | Nordic UART `6E400002` | Nordic UART `6E400003` | Position sliders that show the reported position, and the app's light, massage, timer-code, and voice actions |
 
 Each selector's frames come from the [Okin N-frame](okin-nframe.md#wire-codec),
@@ -158,9 +158,10 @@ release behavior. Voice position calls are one-shot.
 Motion-sensor refresh ends after five seconds by cancelling its repeat; this
 path sends no fabricated STOP frame. The app's
 `setAlarm` and `queryAlarm` routes have no control in the app UI and are not
-exposed. The two empty BOX15 writer calls are retained as exact empty-value
-attempts in the internal route table; no payload bytes or platform acceptance
-are inferred for them, and they do not create public massage controls.
+exposed. BOX15's two empty writer calls stay exact empty-value writes. The
+`massageMode` one has no control; the massage level below 3 sends the
+`meanwhileStrengthReduce` one as a zero-length write, which some Bluetooth
+transports refuse. No payload bytes are inferred for either.
 
 
 Raw RX state is parsed atomically: malformed or bounds-faulting packets, and
@@ -169,9 +170,11 @@ unchanged. Unknown fields are surfaced with neutral raw
 field names instead of guessed physical labels. The protocol follows the app;
 physical behavior has not been verified on a bed.
 
-#### BOX3633 massage and lights
+#### Massage and lights on the other control boxes
 
-On `BOX3633` the app shows its own massage and light screens. The control box
+For every control box but `BOX25` and `BOX25_STAR`, the app shows its own
+massage and light screens (`MassageView36` and `LightView36`), and they send
+the same sequence on each box, from that box's own rows. The control box
 reports neither, so the app keeps massage and light state itself, and so does
 Home Assistant: every control shows what it last sent. Each frame is written
 once, with the app's pauses between frames.
@@ -186,14 +189,20 @@ once, with the app's pauses between frames.
 | Light off | **Under-bed lights** off | `underbedLighting` every 100 ms for 3 seconds, then STOP |
 | Brightness 0-5 | **Light level** | Five `lightReduce` steps to the lowest brightness, then one `lightAdd` per level, each followed by STOP, 200 ms apart |
 
-The frames are the selector's own rows: `massageOff` `05 02 02 00 00 00 00`,
-`massageMode1`-`3` `08 02 00 00 00 00 00 08|10|20 00 00`,
-`meanwhileStrengthAdd` `05 02 00 00 0C 00 00`, `meanwhileStrengthReduce`
-`05 02 01 80 00 00 00`, `underbedLighting` `05 02 00 02 00 00 00`, `lightAdd`
-`08 02 20 00 00 00 00 00 00 00`, `lightReduce` `08 02 00 40 00 00 00 00 00 00`
-and STOP `05 02 00 00 00 00 00`. Stop ends a sequence early and still sends
-STOP after a step it cut off. The app's light colour swatches on this screen
-send nothing, and it has no massage timer for `BOX3633`.
+Every box sends `massageOff` `05 02 02 00 00 00 00` and `massageMode1`-`3`
+`08 02 00 00 00 00 00 08|10|20 00 00`. The other rows depend on the box:
+
+| Box | `meanwhileStrengthAdd` | `meanwhileStrengthReduce` | `underbedLighting` | `lightAdd` | `lightReduce` | STOP |
+|---|---|---|---|---|---|---|
+| `none`, `BOX24`, `BOX1221`, `BOX2422`, `BOX2442` | `05 02 00 00 0C 00 00` | `05 02 01 80 00 00 00` | `08 02 00 02 00 00 00 00 00 00` | `05 02 20 00 00 00 00` | `05 02 00 40 00 00 00` | `05 02 00 00 00 00 00` |
+| `BOX15` | `E6 FE 16 00 00 00 0C 00 F9` | empty | `E6 FE 16 00 00 02 00 00 03` | `05 02 20 00 00 00 00` | `05 02 00 40 00 00 00` | `E6 FE 16 00 00 00 00 00 05` |
+| `BOX1220` | `05 02 00 00 0C 00 00` | `05 02 01 80 00 00 00` | `A5 5A 5F 00 00 20 80` | `05 02 20 00 00 00 00` | `05 02 00 40 00 00 00` | `A5 5A DF 00 00 20 00` |
+| `BOX3633` | `05 02 00 00 0C 00 00` | `05 02 01 80 00 00 00` | `05 02 00 02 00 00 00` | `08 02 20 00 00 00 00 00 00 00` | `08 02 00 40 00 00 00 00 00 00` | `05 02 00 00 00 00 00` |
+
+`BOX15`'s level step down is the empty frame the app writes, so below level 3
+only its STOPs change anything on the wire. Stop ends a sequence early and
+still sends STOP after a step it cut off. The app's light colour swatches on
+these screens send nothing, and they have no massage timer.
 
 ## Home Assistant setup
 
