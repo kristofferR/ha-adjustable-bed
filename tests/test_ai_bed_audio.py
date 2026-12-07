@@ -168,8 +168,19 @@ async def test_bone_conduction_shows_only_after_each_connection_reports_a_speake
         notify(ctrl, "bb07a901000115" if plugged else "bb07a900000114")
         assert switch.available_fn(ctrl) is plugged
         ctrl.on_disconnect()
-    # A later connection that unplugged keeps them hidden until it reports again.
     assert not switch.available_fn(ctrl)
+    # Offline the last reports count; a live link needs its own.
+    notify_plugged = "bb07a901000115"
+    await ctrl.start_notify()
+    notify(ctrl, notify_plugged)
+    notify(ctrl, "bb07a40301041e")
+    ctrl.on_disconnect()
+    assert switch.available_fn(ctrl)
+    await ctrl.start_notify()
+    notify(ctrl, "bb07a40301041e")  # this connection has no speaker reply yet
+    assert not switch.available_fn(ctrl)
+    notify(ctrl, notify_plugged)
+    assert switch.available_fn(ctrl)
 
 
 @pytest.mark.parametrize(

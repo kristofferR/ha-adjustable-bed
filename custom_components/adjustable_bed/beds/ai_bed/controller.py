@@ -174,8 +174,12 @@ async def set_bone_conduction(controller: BedController, on: bool, *, side: str)
 
 
 def bone_conduction_available(controller: BedController) -> bool:
-    # Settings shows the switches once the bed reports capability bit 2 and a plugged speaker.
-    state = require_controller(controller, AiBedController)._coordinator.controller_state
+    # Settings shows the switches once the bed reports capability bit 2 and a
+    # plugged speaker: on a live link its own replies, offline the last ones.
+    bed = require_controller(controller, AiBedController)
+    if (link := bed._link) is not None and bed._current(link):
+        return link.bone is not None and link.bone[0] and bool((link.caps or 0) & 4)
+    state = bed._coordinator.controller_state
     return state.get(BONE_CAPABLE) is True and state.get(BONE_PLUGGED) is True
 
 
