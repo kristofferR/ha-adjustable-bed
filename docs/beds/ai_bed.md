@@ -476,12 +476,12 @@ the integration sends the music state query once, as opening the app's music
 page does, and keeps the count for later connections. Skipping a track leaves
 the current track unknown until the bed reports it.
 
-A bone conduction switch first asks for the speaker and the capability byte on
-that connection when it has no reply yet, and waits up to 2 seconds for each.
-It refuses unless the bed reports a plugged speaker and capability bit 2, the
-same condition under which the app shows the switches. Once the bed reports
-either missing, both switches become unavailable. Each connection then asks
-again whether a speaker is plugged in.
+Like opening the app's Settings, each connection to an ESP32 Settings receiver
+asks for the bone conduction speaker and the capability byte. The switches are
+available once the bed reports a plugged speaker and capability bit 2, the
+condition under which the app shows them, and keep the last reports between
+connections. A switch also checks both on its own connection before writing,
+waiting up to 2 seconds for a missing reply, and refuses if either is missing.
 
 ### Notifications
 

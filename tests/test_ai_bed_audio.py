@@ -151,13 +151,25 @@ async def test_bone_conduction_refuses_an_unplugged_speaker():
         await right
     assert written(c) == ["aa06a9ffff05"]
     assert c.controller_state[bed.BONE_RIGHT] is None
-    # Settings hides the switches until a later connection finds a speaker.
-    switch = specs(ctrl)["ai_bed_bone_conduction_right"]
+
+
+async def test_bone_conduction_shows_only_after_each_connection_reports_a_speaker():
+    c, ctrl = tracked("MpeV3B-5E")
+    switch = specs(ctrl)["ai_bed_bone_conduction_left"]
     assert switch.available_fn is not None and not switch.available_fn(ctrl)
-    await ctrl.async_after_connect(MagicMock())
-    await until(lambda: written(c).count("aa06a9ffff05") == 2)
-    notify(ctrl, "bb07a901000115")
-    assert switch.available_fn(ctrl)
+    for plugged in (True, False):
+        await ctrl.start_notify()
+        before = len(written(c))
+        await ctrl.async_after_connect(MagicMock())
+        # Like opening Settings on an ESP32 receiver.
+        probes = ("aa06a9ffff05", "aa04a30d")
+        await until(lambda: [f for f in written(c)[before:] if f in probes] == list(probes))
+        notify(ctrl, "bb07a40301041e")
+        notify(ctrl, "bb07a901000115" if plugged else "bb07a900000114")
+        assert switch.available_fn(ctrl) is plugged
+        ctrl.on_disconnect()
+    # A later connection that unplugged keeps them hidden until it reports again.
+    assert not switch.available_fn(ctrl)
 
 
 @pytest.mark.parametrize(

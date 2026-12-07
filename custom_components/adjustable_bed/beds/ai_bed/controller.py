@@ -174,9 +174,9 @@ async def set_bone_conduction(controller: BedController, on: bool, *, side: str)
 
 
 def bone_conduction_available(controller: BedController) -> bool:
-    # Settings hides the switches once the bed reports no speaker or no capability.
+    # Settings shows the switches once the bed reports capability bit 2 and a plugged speaker.
     state = require_controller(controller, AiBedController)._coordinator.controller_state
-    return state.get(BONE_CAPABLE) is not False and state.get(BONE_PLUGGED) is not False
+    return state.get(BONE_CAPABLE) is True and state.get(BONE_PLUGGED) is True
 
 
 def track_count(total: int | None) -> int:
@@ -704,13 +704,16 @@ class AiBedController(BedController):
             # Opening music on a 309 queries package 4, whose track count
             # picks the app's track list.
             self._spawn(self._query(self._live(), codec.query((4,))))
-        if self._has_bone_conduction and self._coordinator.controller_state.get(BONE_PLUGGED) is False:
-            # Notice a speaker plugged in since the bed last reported none.
-            self._spawn(self._query(self._live(), codec.BONE_CONDUCTION_QUERY))
+        if self._has_bone_conduction:
+            # Like opening Settings: ask for the speaker, and the capability byte.
+            self._spawn(self._query(
+                self._live(), codec.BONE_CONDUCTION_QUERY, codec.frame(0xA3)
+            ))
 
-    async def _query(self, link: Link, packet: bytes) -> None:
+    async def _query(self, link: Link, *packets: bytes) -> None:
         try:
-            await self._send(link, packet, reliable=True)
+            for packet in packets:
+                await self._send(link, packet, reliable=True)
         except BleakError, TimeoutError:
             return
 
