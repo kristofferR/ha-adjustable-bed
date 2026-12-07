@@ -930,14 +930,17 @@ class JeromeController(RichmatClassicController):
         self.validate_group(name)
         packet = local_group(name)
         cancel = self._coordinator.cancel_command
-        with self._transaction() as session:
-            if cancel.is_set():
-                note_frame_skipped()
-                return
-            try:
-                await self._send(packet, cancel, lane=self._group_lane(session))
-            finally:
-                await settled(self._close_group_link(session))
+        session = self._live()
+        lane = self._group_lane(session)
+        if cancel.is_set():
+            note_frame_skipped()
+            return
+        try:
+            with self._transaction():
+                await self._send(packet, cancel, lane=lane)
+        finally:
+            # Outside the transaction, so a link restored during cleanup can start its own.
+            await settled(self._close_group_link(session))
 
     async def _close_group_link(self, session: Transport) -> None:
         await asyncio.sleep(p.GROUP_SETTLE_MS / 1000)

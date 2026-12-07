@@ -45,8 +45,8 @@ class Transport:
 
 
 def group_lane(client: BleakClient) -> Transport | None:
-    """The receiver's local group lane, when it has the write and notify roles."""
-    spec = codec.LOCAL_GROUP
+    """The receiver's local group lane on W3 (FFE0), when it has the write and notify roles."""
+    spec = codec.TRANSPORTS["w3"]
     service = client.services.get_service(spec.service_uuid)
     write = service.get_characteristic(spec.write_uuid) if service else None
     notify = service.get_characteristic(spec.notify_uuid) if service else None

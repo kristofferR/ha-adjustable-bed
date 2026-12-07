@@ -18,6 +18,7 @@ from ...services import (
     SIDE_FIELD,
     _call_targets,
     _capture_command_admission,
+    _child_side,
     _command_targets,
     _execute_preflighted,
     _family_command,
@@ -55,6 +56,14 @@ async def handle_jerome(call: ServiceCall) -> None:
         raise invalid("confirmation_required", action="change the receiver's Bluetooth group")
     targets = _call_targets(call)
     selection = _Selection.capture(targets)
+    if grouping:
+        # The app closes each receiver before changing the next, so each side
+        # becomes its own target and they run in turn.
+        targets = [
+            (parent, _child_side(parent, side, child))
+            for parent, side in targets
+            for child in _command_targets(parent, side)
+        ]
     utility = grouping or call.data["action"] in ("light_color", "aroma_settings")
     resource = "configuration" if utility else "movement"
     admissions = [

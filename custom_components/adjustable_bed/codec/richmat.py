@@ -57,13 +57,6 @@ TRANSPORTS: Final[dict[TransportKey, Transport]] = {
         )
     },
 }
-LOCAL_GROUP: Final = Transport(
-    "0000ffe0-0000-1000-8000-00805f9b34fb",
-    "0000ffe2-0000-1000-8000-00805f9b34fb",
-    "0000ffe1-0000-1000-8000-00805f9b34fb",
-    True,
-)
-"""The receiver's local group lane, which only ever carries :func:`local_group`."""
 
 BED: Final = 0x6E
 MATTRESS: Final = 0x5E
@@ -299,7 +292,7 @@ def rgb_records(red: int, green: int, blue: int) -> tuple[bytes, bytes]:
 
 
 def local_group(name: str | None) -> bytes:
-    """The ASCII receiver group command on :data:`LOCAL_GROUP`; None leaves the group."""
+    """The ASCII receiver group command, sent on W3's FFE2; None leaves the group."""
     if name is None:
         return b"AT+REBIND\r\n"
     if len(name) != 4 or not all(32 <= ord(c) < 127 for c in name):

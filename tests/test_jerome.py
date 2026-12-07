@@ -1553,3 +1553,100 @@ async def test_group_action_needs_confirmation_then_closes_the_receiver_link(
     assert FFE1 not in {call.args[0].uuid for call in client.start_notify.await_args_list}
     assert events[-2:] == [("Receiver 0", "group"), ("Receiver 0", "disconnect")]
     assert not client.is_connected
+
+
+async def test_link_restored_during_group_cleanup_starts_its_own_session(clock):
+    from tests.error_helpers import raises_key
+
+    ctrl, coord, _ = group_controller((FFE2, "write"), (FFE1, "notify"))
+    restored = []
+
+    @asynccontextmanager
+    async def guard():
+        async def disconnect(_reason):
+            # The disconnect fails and recovery initializes a new session.
+            ctrl._session = replace(ctrl._session)
+            with ctrl._transaction() as current:
+                restored.append(current)
+            return False
+
+        yield disconnect
+
+    coord.async_connection_operation_guard = guard
+    with raises_key("jerome_group_disconnect"):
+        await ctrl.set_group("1234")
+    assert restored == [ctrl._session]
+    assert packets(coord) == ["41542b47524f5550313233340d0a"]
+
+
+async def test_group_on_a_concurrent_pair_closes_each_receiver_before_the_next(
+    hass,
+    radios,  # noqa: F811
+):
+    from unittest.mock import patch
+
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed import services
+    from custom_components.adjustable_bed.const import DOMAIN
+    from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+    from tests.hold_lease_wire import virtual_clock
+
+    make, events = radios
+    left, _ = await make("6BRM", "jerome2")
+    right, _ = await make("6BRM", "jerome2")
+    entry = MockConfigEntry(domain=DOMAIN, version=5, data={"pair_id": "jerome-group"})
+    entry.add_to_hass(hass)
+    pair = PairedBedCoordinator(
+        hass, entry, {"left": left, "right": right}, connection_mode="concurrent"
+    )
+    with (
+        patch.object(services, "_resolve_sided_targets", return_value=([(pair, "both")], [])),
+        virtual_clock(),
+    ):
+        await hass.services.async_call(
+            DOMAIN,
+            "jerome_bed",
+            {"device_id": "bed", "action": "join_group", "group": "1234", "confirm": True},
+            blocking=True,
+        )
+    assert [event for event in events if event[1] != "connect"] == [
+        ("Receiver 0", "group"),
+        ("Receiver 0", "disconnect"),
+        ("Receiver 1", "group"),
+        ("Receiver 1", "disconnect"),
+    ]
+
+
+async def test_one_address_pair_keeps_group_changes_on_a_standalone_entry(
+    hass,
+    radios,  # noqa: F811
+):
+    from unittest.mock import patch
+
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed import services
+    from custom_components.adjustable_bed.const import DOMAIN
+    from custom_components.adjustable_bed.paired_coordinator import (
+        SingleAddressPairedCoordinator,
+    )
+    from custom_components.adjustable_bed.pairing import build_single_address_pair_entry_data
+    from tests.error_helpers import raises_key
+    from tests.hold_lease_wire import virtual_clock
+
+    make, events = radios
+    inner, client = await make("DHRM", "jerome2")
+    data = build_single_address_pair_entry_data(inner.entry.data, name="Bed", transport_proven=True)
+    pair = SingleAddressPairedCoordinator(hass, MockConfigEntry(domain=DOMAIN, data=data), inner)
+    call = {"device_id": "bed", "action": "leave_group", "confirm": True}
+    # Jerome has no native Both, so Both reaches the receiver as Left and Right.
+    for side in ("both", "left"):
+        with (
+            patch.object(services, "_resolve_sided_targets", return_value=([(pair, side)], [])),
+            virtual_clock(),
+            raises_key("jerome_feature_scope"),
+        ):
+            await hass.services.async_call(DOMAIN, "jerome_bed", call, blocking=True)
+    assert not any(c.args[1].startswith(b"AT+") for c in client.write_gatt_char.await_args_list)
+    assert ("Receiver 0", "group") not in events
