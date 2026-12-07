@@ -8799,8 +8799,8 @@ No mandatory bond or PIN is implied by this app.
 |---|---|---|---|
 | Power Bob Elite | elite | head_up, head_down, foot_up, foot_down, reset, light, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0 |
 | Power Bob Elite SH | elite_sh | head_up, head_down, foot_up, foot_down, reset, light, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0, 1 |
-| Power Bob Ultra | ultra | head_up, head_down, foot_up, foot_down, head_foot_up, head_foot_down, lumbar_up, lumbar_down, pillow_up, pillow_down, reset, massage_head, massage_foot, massage_mode, massage_off, massage_10, massage_20, massage_30, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0 |
-| Power Bob Ultra SH | ultra_sh | head_up, head_down, foot_up, foot_down, head_foot_up, head_foot_down, lumbar_up, lumbar_down, pillow_up, pillow_down, reset, massage_head, massage_foot, massage_mode, massage_off, massage_10, massage_20, massage_30, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0, 1 |
+| Power Bob Ultra | ultra | head_up, head_down, foot_up, foot_down, head_foot_up, head_foot_down, lumbar_up, lumbar_down, pillow_up, pillow_down, reset, music, massage_head, massage_foot, massage_mode, massage_off, massage_10, massage_20, massage_30, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0 |
+| Power Bob Ultra SH | ultra_sh | head_up, head_down, foot_up, foot_down, head_foot_up, head_foot_down, lumbar_up, lumbar_down, pillow_up, pillow_down, reset, music, massage_head, massage_foot, massage_mode, massage_off, massage_10, massage_20, massage_30, anti_snore, zero_gravity, tv, memory_1, memory_2 | 0, 1 |
 
 | Installation | Stored layout |
 |---|---|
@@ -8830,6 +8830,7 @@ No mandatory bond or PIN is implied by this app.
 | pillow_up | sustainPress | `41` | `6E 01 00 41 B0` | `6E 01 01 41 B1` | none |
 | pillow_down | sustainPress | `42` | `6E 01 00 42 B1` | `6E 01 01 42 B2` | none |
 | reset | shortPress | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | none |
+| music | shortPress | `D8` | `6E 01 00 D8 47` | `6E 01 01 D8 48` | none |
 | light | shortPress | `3C` | `6E 01 00 3C AB` | `6E 01 01 3C AC` | none |
 | massage_head | shortPress | `4C` | `6E 01 00 4C BB` | `6E 01 01 4C BC` | none |
 | massage_foot | shortPress | `4E` | `6E 01 00 4E BD` | `6E 01 01 4E BE` | none |
@@ -8875,8 +8876,9 @@ No mandatory bond or PIN is implied by this app.
 
 Every product offers head/foot movement, reset, two custom memories, TV,
 zero gravity and anti-snore recall/programming; each preset's long press is its
-**Save** button. Ultra adds combined head/foot, lumbar, pillow and massage. Elite
-retains its direct bed-light button.
+**Save** button. Ultra adds combined head/foot, lumbar, pillow and massage, and
+**Bluetooth music on/off** for the base's built-in speaker (a utility button,
+disabled until enabled). Elite retains its direct bed-light button.
 The normal light menu appears only after the connected bed reports it.
 
 #### Timing
@@ -8890,7 +8892,7 @@ end (or earlier on STOP/cancellation), retains the source FIFO spacing and can
 submit STOP after that end. The public action drains the submitted
 write and its captured-link STOP even if the caller is cancelled. The app's
 FIFO can leave older movement ahead of STOP; HA does not retain that backlog.
-One-shot reset/massage/light actions have no additional release. Presets recall
+One-shot reset/music/massage/light actions have no additional release. Presets recall
 once on a short press or save at the long-press threshold, suppressing recall.
 
 #### Notifications

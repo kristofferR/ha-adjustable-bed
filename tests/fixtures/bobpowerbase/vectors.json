@@ -946,7 +946,7 @@
       "nordic": true
     },
     "expected_bytes": "d8",
-    "scope": "EXCLUDED audio"
+    "scope": "BED"
   },
   {
     "id": "P2-ac6591-short-0",
@@ -959,7 +959,7 @@
       "nordic": false
     },
     "expected_bytes": "6e0100d847",
-    "scope": "EXCLUDED audio"
+    "scope": "BED"
   },
   {
     "id": "P2-ac6591-short-1",
@@ -972,7 +972,7 @@
       "nordic": false
     },
     "expected_bytes": "6e0101d848",
-    "scope": "EXCLUDED audio"
+    "scope": "BED"
   },
   {
     "id": "P1-ac6611-short-0",

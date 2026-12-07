@@ -39,6 +39,8 @@ ACTIONS: Final = {
     "pillow_up": _action("PillowUp", 0x41, "sustainPress"),
     "pillow_down": _action("PillowDown", 0x42, "sustainPress"),
     "reset": _action("MotorReset", 0x31),
+    # The Ultra remote's key for the speaker built into the base.
+    "music": _action("MusicBlueToothSwitch", 0xD8),
     "light": _action("BedLight", 0x3C),
     "massage_head": _action("MassageHeadInstensityStrengthen", 0x4C),
     "massage_foot": _action("MassageFootInstensityStrengthen", 0x4E),
@@ -64,7 +66,7 @@ _MASSAGE: Final = (
 PRODUCTS: Final = {
     key: Product(
         label,
-        (*_MOTORS, *_ULTRA, "reset", *_MASSAGE, *PRESETS)
+        (*_MOTORS, *_ULTRA, "reset", "music", *_MASSAGE, *PRESETS)
         if key.startswith("ultra") else (*_MOTORS, "reset", "light", *PRESETS),
         PRESETS, (0, 1) if key.endswith("_sh") else (0,),
         True, "normal", True, "deviceSleepMonitoringNone", False,
@@ -84,6 +86,7 @@ LABELS: Final = {
     "pillow_up": "Pillow up",
     "pillow_down": "Pillow down",
     "reset": "Reset motors",
+    "music": "Bluetooth music on/off",
     "light": "Bed light",
     "light_off": "Bed light off",
     "massage_head": "Increase head massage",
