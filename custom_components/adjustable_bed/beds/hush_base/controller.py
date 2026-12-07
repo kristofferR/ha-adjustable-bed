@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from homeassistant.util import dt as dt_util
 
 from ...codec import richmat as codec
+from ...command_scheduler import delivered
 from ...profiles.casper import MUSIC_BLUETOOTH
 from ...profiles.hush import ACTIONS, PROFILES
 from ..builder import BuildContext
@@ -91,7 +92,13 @@ class HushBaseController(CasperBaseController):
         self._light_seconds = seconds
         self._light_color = (rgb[0], rgb[1], rgb[2])
 
-    async def _send(self, packet: bytes, *, cleanup: bool = False) -> None:
+    async def _send(
+        self,
+        packet: bytes,
+        *,
+        cleanup: bool = False,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
         client, characteristic, generation = self.client, self._write_char, self._generation
         admitted = self._operation_generation.get()
         if admitted is not None and admitted != generation:
@@ -112,6 +119,7 @@ class HushBaseController(CasperBaseController):
             characteristic=characteristic,
             expected_client=client,
             cancel_event=asyncio.Event() if cleanup else None,
+            on_submit=on_submit,
         )
 
     def on_disconnect(self) -> None:
@@ -200,8 +208,10 @@ class HushBaseController(CasperBaseController):
                 return
             self._music_debounce_until = now + SOUNDTRACK_GUARD_S
             generation = self._generation
+            # The page turns Bluetooth audio on before it switches the sound track.
             if not self._music_bluetooth:
-                await self._send(codec.function(MUSIC_BLUETOOTH, single=self._single))
+                with delivered(self._music_bluetooth_sent(True)):
+                    await self._send(codec.function(MUSIC_BLUETOOTH, single=self._single))
             delay = now + SOUNDTRACK_DELAY_S - asyncio.get_running_loop().time()
             await asyncio.sleep(max(0, delay))
             if generation != self._generation:

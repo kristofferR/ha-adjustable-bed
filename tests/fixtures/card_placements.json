@@ -44,9 +44,6 @@
  "binary_sensor:bedsense_m5_saved": {
   "card_section": "hidden"
  },
- "binary_sensor:bedtech_usb_music": {
-  "card_section": "utility"
- },
  "binary_sensor:berun_alarm_on": {
   "card_section": "hidden"
  },
@@ -413,9 +410,6 @@
  "binary_sensor:taly_child_lock": {
   "card_section": "hidden"
  },
- "binary_sensor:thrivesleep_music_bluetooth": {
-  "card_section": "hidden"
- },
  "binary_sensor:tsi_rfp_music_massage": {
   "card_section": "massage"
  },
@@ -635,12 +629,6 @@
   "card_section": "presets"
  },
  "button:ai_bed_status": {
-  "card_section": "utility"
- },
- "button:ai_bed_voice_volume_down": {
-  "card_section": "utility"
- },
- "button:ai_bed_voice_volume_up": {
   "card_section": "utility"
  },
  "button:ai_bed_wake_up_recall": {
@@ -3735,9 +3723,6 @@
  "button:sleepfunction_scoped_preset_zero_g": {
   "card_section": "presets"
  },
- "button:sleepstar_massage_mode": {
-  "card_section": "massage"
- },
  "button:sleepstar_reset_memory": {
   "card_section": "presets",
   "card_role": "save"
@@ -5592,6 +5577,9 @@
   "card_section": "audio",
   "card_role": "volume"
  },
+ "number:ai_bed_voice_volume": {
+  "card_section": "utility"
+ },
  "number:ai_bed_waist_left": {
   "card_section": "utility"
  },
@@ -5724,10 +5712,6 @@
  },
  "number:cheerssleep_sonic_level": {
   "card_section": "massage"
- },
- "number:cheerssleep_volume": {
-  "card_section": "audio",
-  "card_role": "volume"
  },
  "number:comfortbase_ore_intensity": {
   "card_section": "massage"
@@ -6323,10 +6307,6 @@
  "number:smartbed_sonic_head": {
   "card_section": "massage"
  },
- "number:smartbed_sonic_volume": {
-  "card_section": "audio",
-  "card_role": "volume"
- },
  "number:smartbed_sonic_wave": {
   "card_section": "massage"
  },
@@ -6885,6 +6865,9 @@
  "select:sleepstar_noise_sound": {
   "card_section": "audio"
  },
+ "select:sleepstar_sonic_mode": {
+  "card_section": "massage"
+ },
  "select:sleepstar_sound_preset": {
   "card_section": "utility"
  },
@@ -6950,6 +6933,9 @@
  "select:softide_335_massage_mode": {
   "card_section": "massage"
  },
+ "select:solace_music_track": {
+  "card_section": "audio"
+ },
  "select:starcode_color": {
   "card_section": "lighting",
   "card_role": "mood"
@@ -6989,6 +6975,9 @@
  },
  "select:thermal_timer_right": {
   "card_section": "climate"
+ },
+ "select:thrivesleep_noise_sound": {
+  "card_section": "audio"
  },
  "select:vibradorm_app_massage_wave": {
   "card_section": "massage"
@@ -7058,9 +7047,6 @@
   "card_section": "hidden"
  },
  "sensor:agingplace_version": {
-  "card_section": "hidden"
- },
- "sensor:ai_bed_voice_volume": {
   "card_section": "hidden"
  },
  "sensor:amada_alarm_kind": {
@@ -8366,9 +8352,6 @@
   "card_section": "massage",
   "card_role": "timer"
  },
- "sensor:solace_audio_volume": {
-  "card_section": "hidden"
- },
  "sensor:somos_timer": {
   "card_section": "massage",
   "card_role": "timer"
@@ -8747,6 +8730,12 @@
  "switch:baseremote_switch": {
   "card_section": "utility"
  },
+ "switch:bedtech_usb_music": {
+  "card_section": "audio"
+ },
+ "switch:casper_music_bluetooth": {
+  "card_section": "audio"
+ },
  "switch:comfortfurniture_massage": {
   "card_section": "massage"
  },
@@ -9042,6 +9031,9 @@
  "switch:sleepiq_responsive_air": {
   "card_section": "utility"
  },
+ "switch:sleepstar_usb_music": {
+  "card_section": "audio"
+ },
  "switch:sleeptracker_sound_massage": {
   "card_section": "massage"
  },
@@ -9143,6 +9135,9 @@
  },
  "switch:thrivesleep_anti_snore": {
   "card_section": "utility"
+ },
+ "switch:thrivesleep_music_bluetooth": {
+  "card_section": "audio"
  },
  "switch:truemotion_lock": {
   "card_section": "utility"

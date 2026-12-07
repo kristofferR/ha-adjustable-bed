@@ -345,7 +345,8 @@ async def test_music_switch_optimism_and_later_reply_share_current_state():
     controller, c = make("nisconup355b")
     await controller.start_notify()
     controller._on_notification(None, bytearray(bytes.fromhex("6e16010186")))
-    await controller.async_perform_casper_base_action("MusicBlueToothSwitch", music_page=True)
+    controller._on_notification(None, bytearray(bt_ordinary(False)))
+    await controller.set_music_bluetooth(True)
     assert controller._music_bluetooth
     c.client.write_gatt_char.reset_mock()
     await controller.async_perform_casper_base_action("MusicSwitchSoundTrack", music_page=True)

@@ -175,7 +175,6 @@ ACTION_FLAGS: dict[str, str] = {
     "factory_reset": "supports_factory_reset",
     "solace_music_toggle": "supports_solace_audio",
     "solace_music_off": "supports_solace_audio",
-    "solace_query_audio_volume": "supports_solace_audio",
     "rmcontrol_query_alarms": "supports_rmcontrol_alarm",
     "rmcontrol_query_anti_snore": "supports_rmcontrol_anti_snore",
 }
@@ -221,7 +220,6 @@ FAMILY_ACTIONS = frozenset(
         "rmcontrol_query_anti_snore",
         "solace_music_off",
         "solace_music_toggle",
-        "solace_query_audio_volume",
     }
 )
 
@@ -3201,10 +3199,15 @@ def route_scenarios() -> list[Scenario]:
             entry_data={const.CONF_PRODUCT_TYPE: product}, layout_id="symphony"))
     for product in ("cool_flow", "level5", "eco_comfort"):
         for route in ("n1", "w1", "w2", "w3", "w4", "w5"):
+            replies = {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f",
+                       "write:01": "6e090100786e0e00037f", "write:6e2008060300009f": "6e200d060302004245442d31cf"}
+            if product == "level5":
+                # The music query's status reply: Bluetooth music off.
+                replies["write:6e15010185"] = "6e90b000ae"
+                replies["write:01"] += "6e90b000ae"
             scenarios.append(Scenario(id=f"thrivesleep:{product}:{route}", bed_type="thrivesleep",
                 protocol_variant=product, entry_data={const.CONF_PROTOCOL_VARIANT: product}, layout_id=f"thrivesleep:{route}",
-                replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f",
-                         "write:01": "6e090100786e0e00037f", "write:6e2008060300009f": "6e200d060302004245442d31cf"}))
+                replies=replies))
     for product in ("afeg302", "afeg350"):
         for route in ("n1", "w1", "w2", "w3", "w4", "w5"):
             scenarios.append(Scenario(id=f"super_colchones:{product}:{route}", bed_type="super_colchones",

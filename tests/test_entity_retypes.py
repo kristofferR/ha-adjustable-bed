@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import pytest
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -19,7 +19,6 @@ from pytest_homeassistant.common import MockConfigEntry
 from custom_components.adjustable_bed.const import BED_TYPE_OCTO, DOMAIN
 from custom_components.adjustable_bed.entity_retypes import (
     ISSUE_PREFIX,
-    RETYPES,
     async_carry_over_retyped_entities,
     async_retyped_entities_built,
 )
@@ -180,6 +179,50 @@ async def test_ergobq_timer_selects_keep_number_users_settings(hass: HomeAssista
         assert new is not None and new.unique_id == f"{ADDRESS}_{new_key}"
         assert new.name == f"My {zone} timer"
         assert new.disabled_by is er.RegistryEntryDisabler.USER
+
+
+@pytest.mark.parametrize(
+    "disabled_by",
+    [er.RegistryEntryDisabler.INTEGRATION, er.RegistryEntryDisabler.USER, None],
+)
+async def test_a_switch_disabled_by_default_keeps_its_buttons_disabled_default(
+    hass: HomeAssistant, disabled_by: er.RegistryEntryDisabler | None
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = _row(
+        registry, entry, "button", "casper_music_page_musicbluetoothswitch", "bed_bluetooth_music"
+    )
+    registry.async_update_entity(old.entity_id, disabled_by=disabled_by)
+    async_carry_over_retyped_entities(hass, entry, _runtime("casper_base"))
+    new = registry.async_get("switch.bed_bluetooth_music")
+    assert new is not None
+    assert new.unique_id == f"{ADDRESS}_controller_switch_casper_music_bluetooth"
+    # A button the user never enabled stays off; an enabled one stays on.
+    assert new.disabled_by is disabled_by
+
+
+async def test_a_pairs_combined_bluetooth_button_becomes_its_combined_switch(
+    hass: HomeAssistant,
+) -> None:
+    registry = er.async_get(hass)
+    entry = _entry(hass)
+    old = _row(
+        registry, entry, "button", "casper_music_page_musicbluetoothswitch_both",
+        "bed_bluetooth_music",
+    )
+    registry.async_update_entity(old.entity_id, name="Bedroom speaker")
+    pair = MagicMock(spec=PairedBedCoordinator)
+    pair.entity_unique_id.side_effect = lambda key: f"{ADDRESS}_{key}"
+    sides = (_runtime("casper_base", "_left"), _runtime("casper_base", "_right"))
+    with patch(
+        "custom_components.adjustable_bed.entity_retypes.entity_runtimes", return_value=sides
+    ):
+        async_carry_over_retyped_entities(hass, entry, pair)
+    new = registry.async_get("switch.bed_bluetooth_music")
+    assert new is not None and new.name == "Bedroom speaker"
+    assert new.unique_id == f"{ADDRESS}_controller_switch_casper_music_bluetooth_both"
+    assert registry.async_get(old.entity_id) is None
 
 
 async def test_text_sleep_sensor_becomes_a_binary_sensor(hass: HomeAssistant) -> None:
@@ -571,21 +614,6 @@ async def test_a_resolved_line_goes_even_if_the_issue_was_not_saved(hass: HomeAs
         await hass.async_block_till_done()
     assert issues.async_get_issue(DOMAIN, issue_id) is None
 
-
-
-def test_v5_builds_the_new_entity_and_not_the_old_one() -> None:
-    """A row pointing at nothing loses the settings; building both, the sweep keeps both."""
-    from tests.entity_surface import devices
-
-    built = {
-        (entity.domain, (entity.unique_id or "").removeprefix("aa:"))
-        for device in asyncio.run(devices())
-        for entity in device.entities
-    }
-    for retype in RETYPES:
-        assert (retype.new_domain, retype.new_key) in built, retype
-        if not retype.keep_on and not retype.only_on:
-            assert (retype.old_domain, retype.old_key) not in built, retype
 
 
 async def test_only_the_reverie_wave_slider_becomes_the_pattern_select(

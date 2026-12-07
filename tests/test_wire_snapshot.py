@@ -57,10 +57,10 @@ def wire_catalog(request):
     return hash_seed, ids, committed
 
 
-@pytest.mark.xdist_group("wire_snapshot")
 @pytest.mark.parametrize("part", range(CAPTURE_PARTS))
 def test_wire_bytes_match_committed_snapshot(wire_catalog, part: int) -> None:
     # Bound each case's work while covering the entire catalog under each seed.
+    # Each part runs as one subprocess, so the parts spread over workers and shards.
     hash_seed, ids, committed = wire_catalog
     selected = ids[part::CAPTURE_PARTS]
     assert selected, "Empty wire capture part"

@@ -3090,12 +3090,6 @@
       "ai_bed_music_next": {
         "name": "Next music track"
       },
-      "ai_bed_voice_volume_up": {
-        "name": "Voice volume up"
-      },
-      "ai_bed_voice_volume_down": {
-        "name": "Voice volume down"
-      },
       "ai_bed_sleep_aid_reset": {
         "name": "Sleep aid reset"
       },
@@ -3608,9 +3602,6 @@
       },
       "sleepstar_reset_memory": {
         "name": "Reset saved positions"
-      },
-      "sleepstar_massage_mode": {
-        "name": "Switch to massage"
       },
       "sleeptime_release": {
         "name": "Release held control"
@@ -6862,9 +6853,6 @@
       "shus_right_current_waist_firmness": {
         "name": "Right current waist firmness"
       },
-      "ai_bed_voice_volume": {
-        "name": "Voice volume"
-      },
       "harlequin_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -7415,9 +7403,6 @@
       },
       "linak_alarm_status": {
         "name": "Alarm"
-      },
-      "solace_audio_volume": {
-        "name": "Audio volume"
       },
       "leggett_led_mask": {
         "name": "Display indicators"
@@ -8911,6 +8896,12 @@
       }
     },
     "switch": {
+      "bedtech_usb_music": {
+        "name": "USB music"
+      },
+      "casper_music_bluetooth": {
+        "name": "Bluetooth music"
+      },
       "awmotion_zen_mode": {
         "name": "Zen mode"
       },
@@ -8919,6 +8910,9 @@
       },
       "emons_massage": {
         "name": "Massage"
+      },
+      "sleepstar_usb_music": {
+        "name": "USB music"
       },
       "sleeptracker_sound_massage": {
         "name": "Sound massage"
@@ -9066,6 +9060,9 @@
       },
       "thrivesleep_anti_snore": {
         "name": "Anti-snore setting"
+      },
+      "thrivesleep_music_bluetooth": {
+        "name": "Bluetooth music"
       },
       "okimattmotion_massage_power": {
         "name": "Massage"
@@ -9413,9 +9410,6 @@
     "binary_sensor": {
       "tsi_rfp_music_massage": {
         "name": "Music massage"
-      },
-      "bedtech_usb_music": {
-        "name": "USB music mode"
       },
       "stareep_alarm_enabled": {
         "name": "Wake alarm enabled"
@@ -9863,9 +9857,6 @@
       },
       "konfurt_alarm_on": {
         "name": "Bed alarm enabled"
-      },
-      "thrivesleep_music_bluetooth": {
-        "name": "Bluetooth music"
       }
     },
     "number": {
@@ -10111,6 +10102,9 @@
       },
       "ai_bed_music_volume": {
         "name": "Music volume"
+      },
+      "ai_bed_voice_volume": {
+        "name": "Voice prompt volume"
       },
       "ai_bed_heat": {
         "name": "Heat level"
@@ -10409,9 +10403,6 @@
       "cheerssleep_sonic_level": {
         "name": "Sonic massage level"
       },
-      "cheerssleep_volume": {
-        "name": "Music volume"
-      },
       "cheerssleep_bass": {
         "name": "Music bass"
       },
@@ -10561,9 +10552,6 @@
       },
       "smartbed_sonic_wave": {
         "name": "Sonic massage wave"
-      },
-      "smartbed_sonic_volume": {
-        "name": "Music volume"
       },
       "smartbed_left_massage": {
         "name": "Left massage intensity"
@@ -11089,6 +11077,9 @@
       "ai_bed_music_track": {
         "name": "Music track"
       },
+      "solace_music_track": {
+        "name": "Music track"
+      },
       "ai_bed_music_repeat": {
         "name": "Music repeat",
         "state": {
@@ -11543,7 +11534,23 @@
           "50": "50 Hz"
         }
       },
+      "sleepstar_sonic_mode": {
+        "name": "Sonic mode",
+        "state": {
+          "massage": "Massage",
+          "music": "Music"
+        }
+      },
       "sleepstar_noise_sound": {
+        "name": "White noise sound",
+        "state": {
+          "off": "Off",
+          "white": "White noise",
+          "pink": "Pink noise",
+          "brown": "Brown noise"
+        }
+      },
+      "thrivesleep_noise_sound": {
         "name": "White noise sound",
         "state": {
           "off": "Off",
@@ -15945,32 +15952,6 @@
         }
       }
     },
-    "solace_audio": {
-      "name": "Solace: audio",
-      "description": "Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it.",
-      "fields": {
-        "device_id": {
-          "name": "Bed",
-          "description": "One or more beds to control."
-        },
-        "action": {
-          "name": "Action",
-          "description": "Choose a track, preview one, read the current settings, or set the volume."
-        },
-        "track": {
-          "name": "Track",
-          "description": "Required for Select track and Preview track: track 1 to 5."
-        },
-        "volume": {
-          "name": "Volume",
-          "description": "Required for Volume: volume 1 to 5."
-        },
-        "side": {
-          "name": "Side",
-          "description": "Which side of a combined bed to use. Leave unset for the whole bed, or the side of the device you selected."
-        }
-      }
-    },
     "sonicsleep": {
       "name": "SonicSleep: settings",
       "description": "Read the alarms, create or edit an alarm, turn an alarm on or off without changing it, delete an alarm, or read the bed's link name.",
@@ -17377,6 +17358,12 @@
     }
   },
   "exceptions": {
+    "bedtech_usb_music_unknown": {
+      "message": "The bed has not reported its USB music mode on this connection yet."
+    },
+    "casper_music_bluetooth_unknown": {
+      "message": "The bed has not reported whether its Bluetooth music is on yet."
+    },
     "emons_alarm_weekdays": {
       "message": "Choose at least one weekday for an enabled Emons alarm."
     },
@@ -18841,6 +18828,9 @@
     "ai_bed_bone_conduction": {
       "message": "The bed has not reported a connected bone conduction speaker."
     },
+    "ai_bed_voice_volume": {
+      "message": "The bed did not report its voice prompt volume. Wake the bed and try again."
+    },
     "ai_bed_qc_receiver": {
       "message": "This diagnostic requires a connected AI Bed with an ESP32 M3 Bluetooth name."
     },
@@ -19798,11 +19788,17 @@
     "thrivesleep_light_therapy": {
       "message": "The bed must confirm its light therapy page on this connection first."
     },
+    "thrivesleep_music_bluetooth_unknown": {
+      "message": "The bed has not reported its Bluetooth music state on this connection yet."
+    },
     "dreamsense_alarm_list": {
       "message": "The bed did not return its alarm list. Try again."
     },
     "dreamsense_alarm_record": {
       "message": "Refresh the bed alarm list and choose a current alarm number."
+    },
+    "dreamsense_music_bluetooth_unknown": {
+      "message": "The bed has not reported its Bluetooth music state yet."
     },
     "richmat_repeat_alarm_full": {
       "message": "All seven repeating alarm numbers are in use. Delete an alarm before adding another."
@@ -21114,14 +21110,6 @@
         "head": "Head",
         "legs": "Legs",
         "back": "Back"
-      }
-    },
-    "solace_audio_action": {
-      "options": {
-        "select": "Select track",
-        "preview": "Preview track",
-        "query": "Read current settings",
-        "set_volume": "Volume"
       }
     },
     "leggett_sleep_timer_action": {

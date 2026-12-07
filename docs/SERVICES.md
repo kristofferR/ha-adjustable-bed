@@ -161,7 +161,6 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`shus_set_inflation`](#shus_set_inflation) | SHUS: set automatic inflation | Set or turn off the receiver's repeating inflation schedule. |
 | [`shus_run_firmness_gauge`](#shus_run_firmness_gauge) | SHUS: run firmness gauge | Run the feedback-driven ONE layout sequence on one mattress side. |
 | [`shus_cancel_firmness_gauge`](#shus_cancel_firmness_gauge) | SHUS: cancel firmness gauge | End the active gauge before it sends any remaining steps. |
-| [`solace_audio`](#solace_audio) | Solace: audio | Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it. |
 | [`somos_action`](#somos_action) | Somos: press button | Press one of the selected Somos product's buttons. Every bed is checked before any is changed. |
 | [`sonicsleep`](#sonicsleep) | SonicSleep: settings | Read the alarms, create or edit an alarm, turn an alarm on or off without changing it, delete an alarm, or read the bed's link name. |
 | [`superior_sleep_speech`](#superior_sleep_speech) | Superior Sleep: press button | Sends one bed control: move a motor, move to a preset, stop, turn massage or under-bed motion activation on or off, or toggle the under-bed light. Motor controls run for the duration. |
@@ -772,7 +771,7 @@ has that page: the primary route, MPE 305, 307 and 309, and 202, 207 and 209
 with an M1, M2 or M3 name. All five AI Bed V2 models accept `set_alarm` for
 wake schedules. Models 201 and 203 also accept `sync_clock`.
 
-Bed music, voice volume and bone conduction are entities; see
+Bed music, voice prompt volume and bone conduction are entities; see
 [Bed music, voice and bone conduction](beds/ai_bed.md#bed-music-voice-and-bone-conduction).
 
 See [AI Bed](beds/ai_bed.md) for controls, limits and untested hardware status.
@@ -3145,14 +3144,13 @@ alarms use the weekday.
 
 ## Solace
 
-<a id="solace_audio"></a>
-**`solace_audio`**: Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it.
-
-| Field | Name | Meaning |
-|-------|------|---------|
-| `action` | Action | Choose a track, preview one, read the current settings, or set the volume. One of `select` (Select track), `preview` (Preview track), `query` (Read current settings) or `set_volume` (Volume). |
-| `track` | Track | Required for Select track and Preview track: track 1 to 5. |
-| `volume` | Volume | Required for Volume: volume 1 to 5. |
+`solace_audio`, added in 5.1.0, is gone; calling it raises a repair. Choose a
+MotionFlex or FlexiRest track with the **Music track** select and set the volume
+on the **Speaker** media player, which shows the volume the bed reports. The
+`query` operation has no replacement because the Speaker asks the bed for its
+volume itself after connecting and after every change (with the **Release**
+Bluetooth connection, only after a change), and `preview` (the alarm sound preview) has none. See
+[MotionFlex audio](beds/ff_frame.md#audio).
 
 ## Somos
 

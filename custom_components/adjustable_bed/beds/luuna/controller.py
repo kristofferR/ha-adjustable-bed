@@ -70,7 +70,13 @@ class LuunaController(CasperBaseController):
         """Release ends refresh; the artifact has no live STOP caller."""
         return True
 
-    async def _send(self, packet: bytes, *, cleanup: bool = False) -> None:
+    async def _send(
+        self,
+        packet: bytes,
+        *,
+        cleanup: bool = False,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
         client, characteristic, generation = self.client, self._write_char, self._generation
         await asyncio.sleep(TICK_S)
         if (
@@ -87,6 +93,7 @@ class LuunaController(CasperBaseController):
             response=self._write_with_response,
             characteristic=characteristic,
             expected_client=client,
+            on_submit=on_submit,
         )
 
     async def _initialize(self) -> None:

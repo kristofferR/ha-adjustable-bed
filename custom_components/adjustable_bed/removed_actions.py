@@ -185,6 +185,13 @@ REMOVALS: Final[tuple[Removal, ...]] = (
     Removal("bedsmart", "confirm"),
     # Beta 8 only; the bed's preset, memory and save buttons replace it.
     Removal("symphony_preset"),
+    # 5.1 only; the bed's Music track select and Speaker replace it. The Speaker
+    # asks for the volume itself, and nothing replaces the alarm sound preview.
+    Removal("solace_audio", use="select.select_option or media_player.volume_set"),
+    Removal("solace_audio", "action", "select", use="select.select_option"),
+    Removal("solace_audio", "action", "set_volume", use="media_player.volume_set"),
+    Removal("solace_audio", "action", "query"),
+    Removal("solace_audio", "action", "preview"),
 )
 
 ISSUE_ID: Final = "removed_actions"

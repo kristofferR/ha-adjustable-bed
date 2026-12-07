@@ -94,6 +94,7 @@ async def test_successful_inflight_frame_updates_state_even_when_operation_is_ca
     await ctrl.light_timer(100)
     await ctrl.set_massage_timer(10)
     notify(SimpleNamespace(client=client), "6e200d0501020100071e45f907")
+    notify(SimpleNamespace(client=client), "6e90b000ae")  # Bluetooth music off.
     entered, release = asyncio.Event(), asyncio.Event()
     operations, contexts = [], []
 
@@ -112,7 +113,7 @@ async def test_successful_inflight_frame_updates_state_even_when_operation_is_ca
             case "massage":
                 await live.set_massage_timer(20)
             case "bluetooth":
-                await live.action("music_blue_tooth_switch")
+                await live.set_music_bluetooth(True)
 
     client.write_gatt_char = AsyncMock(side_effect=write)
     task = asyncio.create_task(
@@ -140,12 +141,13 @@ async def test_successful_inflight_frame_updates_state_even_when_operation_is_ca
     elif operation == "delete":
         assert ctrl.alarms == [] and target.controller_state[ALARMS] == []
     elif operation == "bluetooth":
-        # The completed write flipped the page; the next toggle flips it back.
+        # The completed write turned it on, so turning it off toggles again.
         assert target.controller_state[MUSIC_BLUETOOTH] is True
         client.write_gatt_char = AsyncMock()
         await target.async_execute_controller_command(
-            lambda live: live.action("music_blue_tooth_switch"), cancel_running=False
+            lambda live: live.set_music_bluetooth(False), cancel_running=False
         )
+        assert written(client) == [frame]
         assert target.controller_state[MUSIC_BLUETOOTH] is False
     else:
         assert target.controller_state[MASSAGE_TIMER_MINUTES] == 20
