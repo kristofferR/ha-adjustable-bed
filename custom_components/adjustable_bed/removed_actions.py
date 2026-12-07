@@ -185,6 +185,8 @@ REMOVALS: Final[tuple[Removal, ...]] = (
     Removal("bedsmart", "confirm"),
     # Beta 8 only; the bed's preset, memory and save buttons replace it.
     Removal("symphony_preset"),
+    # 5.1 only; the bed's Music track select and Music volume number replace it.
+    Removal("solace_audio", use="select.select_option or number.set_value"),
 )
 
 ISSUE_ID: Final = "removed_actions"
