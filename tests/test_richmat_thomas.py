@@ -259,7 +259,9 @@ async def test_garm_public_accessories_require_stock_page_flags(hass: HomeAssist
     light = rgb_light(hass, coordinator, controller)
     buttons = {spec.key: spec for spec in controller.controller_button_specs}
     assert not any("light_lock" in key for key in buttons)
-    assert not {f"richmat_mh_{code}" for code in ("d4", "d5", "d6", "d8")} & buttons.keys()
+    # The legacy page's volume and vibration cards; D8 renders as a massage-intensity card.
+    assert {f"richmat_mh_{code}" for code in ("d4", "d5", "d6")} <= buttons.keys()
+    assert "richmat_mh_d8" not in buttons
     snore = next(spec for spec in controller.controller_select_specs if "snore" in spec.key)
     assert controller.light_timer_options[-1] == "15 min"
     client.write_gatt_char.reset_mock()
@@ -759,3 +761,42 @@ async def test_cancelled_hold_releases_after_the_in_flight_write():
         with pytest.raises(asyncio.CancelledError):
             await task
     assert frames(client) == ["6e01002493", RELEASE]
+
+
+_MUSIC_GROUPS = {
+    **dict.fromkeys(
+        ("a5rn", "afrn", "dtrm", "garm", "gkrm", "glrm", "gqrm", "hwrm", "hyrm", "ltrm"), ("d4", "d5", "d6")
+    ),
+    **dict.fromkeys(("alrn", "amrn", "born", "crrn", "ddrn", "hxrm", "kgrm"), ("d4", "d5", "d7", "d6")),
+    **dict.fromkeys(
+        ("aern", "d1rn", "e2rn", "fgrm", "fmrm", "fnrm", "k5rm", "mprm"), ("d2", "d3", "d4", "d5", "d7", "d6")
+    ),
+}
+
+
+@pytest.mark.parametrize(("model", "codes"), _MUSIC_GROUPS.items())
+async def test_legacy_massage_page_music_cards_send_their_codes(model, codes):
+    """The cards the app renders: one press, then the legacy release."""
+    client = receiver()
+    _, controller = await build(client, model)
+    await connect(controller)
+    assert controller.route == "L"
+    specs = {spec.key: spec for spec in controller.controller_button_specs}
+    for code in codes:
+        client.write_gatt_char.reset_mock()
+        with virtual_clock():
+            await specs[f"richmat_mh_{code}"].press_fn(controller)
+        press = bytes((0x6E, 0x01, 0x00, int(code, 16)))
+        assert frames(client) == [(press + bytes((sum(press) & 0xFF,))).hex(), RELEASE]
+    # The functions with no music card of their own (B7-B9, D8, C4) send nothing as music.
+    assert not {"richmat_mh_b7", "richmat_mh_d8", "richmat_mh_c4"} & specs.keys()
+
+
+async def test_music_cards_stay_on_the_legacy_page():
+    client = receiver()
+    replies(client, version="6e900001ff")
+    _, controller = await build(client, "amrn")
+    await connect(controller)
+    assert controller.route != "L"
+    keys = {spec.key for spec in controller.controller_button_specs}
+    assert not {"richmat_mh_d4", "richmat_mh_d5", "richmat_mh_d6", "richmat_mh_d7"} & keys

@@ -640,6 +640,13 @@ Memory 4 and 5 have separate recall and save controls where supported.
 Some layouts add All motors, Lift, Tilt or a sixth motor. The motor tab can
 offer separate LED and under-bed light buttons when the layout has both.
 
+On the legacy page, 25 layouts also show the bed's music cards as taps, disabled
+by default: **Music volume up**/**down** (`D4`/`D5`) and **Music vibration mode**
+(`D6`) on all of them, **Music play/pause** (`D7`) on 15, and **Previous**/**Next
+music track** (`D2`/`D3`) on 8. The other music functions a layout lists (`B7`-`B9`,
+`D8`, `C4`) have no card of their own in this app, so nothing sends them. The
+typed pages have no music.
+
 EARm's Yoga and Movie recall controls use the same bed position, with
 separate save commands. Layouts with a reset control require explicit
 confirmation. ACRN and L7RM offer Synchronize.
@@ -702,6 +709,9 @@ Each gesture keeps its chosen mode through release.
 | GARM Standard | 20 minutes | `6E 01 00 63 D2` |
 | GARM Standard | 30 minutes | `6E 01 00 61 D0` |
 | GARM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| GARM Standard | Volume+ | `6E 01 00 D4 43` |
+| GARM Standard | Volume- | `6E 01 00 D5 44` |
+| GARM Standard | Vibration Mode | `6E 01 00 D6 45` |
 | GARM Standard | Child lock (direct) | `6E 01 00 84 F3` |
 | GARM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | GARM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
@@ -1174,6 +1184,9 @@ Each gesture keeps its chosen mode through release.
 | A5RN Standard | 20 minutes | `6E 01 00 63 D2` |
 | A5RN Standard | 30 minutes | `6E 01 00 61 D0` |
 | A5RN Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| A5RN Standard | Volume+ | `6E 01 00 D4 43` |
+| A5RN Standard | Volume- | `6E 01 00 D5 44` |
+| A5RN Standard | Vibration Mode | `6E 01 00 D6 45` |
 | A5RN Standard | Child lock (direct) | `6E 01 00 84 F3` |
 | A5RN | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | A5RN | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
@@ -1248,6 +1261,10 @@ Each gesture keeps its chosen mode through release.
 | HXRM Standard | 20 minutes | `6E 01 00 63 D2` |
 | HXRM Standard | 30 minutes | `6E 01 00 61 D0` |
 | HXRM Standard | Head and foot massage off | `6E 01 00 5E CD` |
+| HXRM Standard | Volume+ | `6E 01 00 D4 43` |
+| HXRM Standard | Volume- | `6E 01 00 D5 44` |
+| HXRM Standard | Pause/Start | `6E 01 00 D7 46` |
+| HXRM Standard | Vibration Mode | `6E 01 00 D6 45` |
 | HXRM | RGB example (18, 52, 86) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
 | HXRM | Always on or maximum timer | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | HXRM | Under-bed light off | `6E 01 00 75 E4` |

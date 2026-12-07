@@ -113486,6 +113486,9 @@
 "button:richmat_mh_4e": {"status":"ok","writes":[[0,"6e400002",false,"6e01004ebd",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_mh_48": {"status":"ok","writes":[[0,"6e400002",false,"6e010048b7",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_mh_5e": {"status":"ok","writes":[[0,"6e400002",false,"6e01005ecd",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d4": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d443",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d5": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d544",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d6": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d645",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_thomas_child_lock": {"status":"ok","writes":[[0,"6e400002",false,"6e010084f3",1,0]]}
 }},
 "richmat_thomas:model_a7rn": {
@@ -114306,6 +114309,9 @@
 "button:richmat_mh_4e": {"status":"ok","writes":[[0,"6e400002",false,"6e01004ebd",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_mh_48": {"status":"ok","writes":[[0,"6e400002",false,"6e010048b7",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_mh_5e": {"status":"ok","writes":[[0,"6e400002",false,"6e01005ecd",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d4": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d443",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d5": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d544",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d6": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d645",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_thomas_child_lock": {"status":"ok","writes":[[0,"6e400002",false,"6e010084f3",1,0]]},
 "select:richmat_mh_snore=off": {"status":"ok","writes":[[0,"6e400002",false,"6e13000081",1,0]]},
 "select:richmat_mh_snore=anti_snore": {"status":"ok","writes":[[0,"6e400002",false,"6e130046c7",1,0]]},
@@ -114410,7 +114416,11 @@
 "button:richmat_mh_4c": {"status":"ok","writes":[[0,"6e400002",false,"6e01004cbb",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_mh_4e": {"status":"ok","writes":[[0,"6e400002",false,"6e01004ebd",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
 "button:richmat_mh_48": {"status":"ok","writes":[[0,"6e400002",false,"6e010048b7",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
-"button:richmat_mh_5e": {"status":"ok","writes":[[0,"6e400002",false,"6e01005ecd",1,0],[127,"6e400002",false,"6e01006edd",1,0]]}
+"button:richmat_mh_5e": {"status":"ok","writes":[[0,"6e400002",false,"6e01005ecd",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d4": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d443",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d5": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d544",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d7": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d746",1,0],[127,"6e400002",false,"6e01006edd",1,0]]},
+"button:richmat_mh_d6": {"status":"ok","writes":[[0,"6e400002",false,"6e0100d645",1,0],[127,"6e400002",false,"6e01006edd",1,0]]}
 }},
 "richmat_thomas:model_l7rm": {
 "info": {"bed_type": "richmat_thomas", "controller": "ThomasController", "module": "richmat_mh.thomas", "pulse": [10, 100]},

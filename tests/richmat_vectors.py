@@ -2206,6 +2206,8 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
         "6e010065d4", "6e010034a3", "6e010048b7", "6e01005fce", "6e010063d2",
         "6e010061d0", "6e01004cbb", "6e01004ebd", "6e01005ecd", "6e01003cab", "6e010084f3",
         "6e0100d443", "6e0100d544", "6e0100d645", "6e0100d847", "6e010075e4",
+        # Legacy massage page music cards: previous, next, pause/start.
+        "6e0100d241", "6e0100d342", "6e0100d746",
         "6e010046b5", "6e010069d8", "6e130046c7", "6e13000081",
         "6e0bffff77", "6e0b038400", "6e0cff128b6e0d345605",
         "6e055e00d1", "6e06012ea3", "6e05000073", "6e06000074",
