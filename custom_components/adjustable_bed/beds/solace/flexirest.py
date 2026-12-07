@@ -314,17 +314,13 @@ class FlexirestController(SophieController):
         self._require_audio()
         await super().solace_music_off()
 
-    async def solace_select_music(self, track: int, *, preview: bool = False) -> None:
+    async def solace_select_music(self, track: int) -> None:
         self._require_audio()
-        await super().solace_select_music(track, preview=preview)
+        await super().solace_select_music(track)
 
     async def solace_set_audio_volume(self, level: int) -> None:
         self._require_audio()
         await super().solace_set_audio_volume(level)
-
-    async def solace_query_audio_volume(self) -> None:
-        self._require_audio()
-        await super().solace_query_audio_volume()
 
     @property
     def has_dynamic_controller_entities(self) -> bool:
@@ -409,17 +405,6 @@ class FlexirestController(SophieController):
             ControllerStateSensorSpec(
                 "flexirest_fault", "flexirest_fault", FAULT, "mdi:alert-circle"
             ),
-        ) + (
-            (
-                ControllerStateSensorSpec(
-                    key="solace_audio_volume",
-                    translation_key="solace_audio_volume",
-                    state_key=AUDIO_VOLUME,
-                    icon="mdi:volume-high",
-                ),
-            )
-            if self.supports_solace_audio
-            else ()
         )
 
     @property

@@ -7416,9 +7416,6 @@
       "linak_alarm_status": {
         "name": "Alarm"
       },
-      "solace_audio_volume": {
-        "name": "Audio volume"
-      },
       "leggett_led_mask": {
         "name": "Display indicators"
       },
@@ -10118,6 +10115,9 @@
       "ai_bed_music_volume": {
         "name": "Music volume"
       },
+      "solace_music_volume": {
+        "name": "Music volume"
+      },
       "ai_bed_heat": {
         "name": "Heat level"
       },
@@ -11093,6 +11093,9 @@
         }
       },
       "ai_bed_music_track": {
+        "name": "Music track"
+      },
+      "solace_music_track": {
         "name": "Music track"
       },
       "ai_bed_music_repeat": {
@@ -15948,32 +15951,6 @@
         "minutes": {
           "name": "Duration (minutes)",
           "description": "How long the massage runs, 5 to 105 minutes in steps of 5. Default 30."
-        }
-      }
-    },
-    "solace_audio": {
-      "name": "Solace: audio",
-      "description": "Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it.",
-      "fields": {
-        "device_id": {
-          "name": "Bed",
-          "description": "One or more beds to control."
-        },
-        "action": {
-          "name": "Action",
-          "description": "Choose a track, preview one, read the current settings, or set the volume."
-        },
-        "track": {
-          "name": "Track",
-          "description": "Required for Select track and Preview track: track 1 to 5."
-        },
-        "volume": {
-          "name": "Volume",
-          "description": "Required for Volume: volume 1 to 5."
-        },
-        "side": {
-          "name": "Side",
-          "description": "Which side of a combined bed to use. Leave unset for the whole bed, or the side of the device you selected."
         }
       }
     },
@@ -21117,14 +21094,6 @@
         "head": "Head",
         "legs": "Legs",
         "back": "Back"
-      }
-    },
-    "solace_audio_action": {
-      "options": {
-        "select": "Select track",
-        "preview": "Preview track",
-        "query": "Read current settings",
-        "set_volume": "Volume"
       }
     },
     "leggett_sleep_timer_action": {

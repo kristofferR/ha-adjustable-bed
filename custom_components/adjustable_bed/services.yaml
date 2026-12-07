@@ -3210,41 +3210,6 @@ sleeptracker_wave:
           max: 105
           step: 5
 
-solace_audio:
-  fields:
-    device_id:
-      required: true
-      selector:
-        device:
-          integration: adjustable_bed
-          multiple: true
-    action:
-      required: true
-      selector:
-        select:
-          options: [select, preview, query, set_volume]
-          translation_key: solace_audio_action
-    track:
-      selector:
-        number:
-          min: 1
-          max: 5
-          step: 1
-          mode: box
-    volume:
-      selector:
-        number:
-          min: 1
-          max: 5
-          step: 1
-          mode: slider
-    side:
-      required: false
-      selector:
-        select:
-          options: [both, left, right]
-          translation_key: side
-
 sonicsleep:
   fields:
     device_id:

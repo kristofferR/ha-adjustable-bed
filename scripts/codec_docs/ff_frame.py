@@ -421,18 +421,13 @@ def render_ff_frame_audio() -> str:
     rows = [
         ("Music toggle", _hex(C.MUSIC_TOGGLE)),
         ("Music off", _hex(C.MUSIC_OFF)),
-        ("Volume query", _hex(C.AUDIO_VOLUME_QUERY)),
     ]
     rows += [
-        (
-            f"Track {track}{' preview' if flag else ''}",
-            _hex(ff_codec.summed(0x01, 0x13, bytes((track | flag,)))),
-        )
+        (f"Music track {track}", _hex(ff_codec.summed(0x01, 0x13, bytes((track,)))))
         for track in range(1, 6)
-        for flag in (0, 0x80)
     ]
     rows += [
-        (f"Volume {level}", _hex(ff_codec.summed(0x01, 0x14, bytes((level,)))))
+        (f"Music volume {level}", _hex(ff_codec.summed(0x01, 0x14, bytes((level,)))))
         for level in range(1, 6)
     ]
     return _block(f"Routes: {_routes(_has('audio'))}.", _table(("Command", "Bytes (hex)"), rows))

@@ -6336,6 +6336,10 @@
  "number:smartbed_wave": {
   "card_section": "massage"
  },
+ "number:solace_music_volume": {
+  "card_section": "audio",
+  "card_role": "volume"
+ },
  "number:starcode_abm5_4_light_level": {
   "card_section": "lighting",
   "card_role": "level"
@@ -6952,6 +6956,9 @@
  },
  "select:softide_335_massage_mode": {
   "card_section": "massage"
+ },
+ "select:solace_music_track": {
+  "card_section": "audio"
  },
  "select:starcode_color": {
   "card_section": "lighting",
@@ -8368,9 +8375,6 @@
  "sensor:softide_timer": {
   "card_section": "massage",
   "card_role": "timer"
- },
- "sensor:solace_audio_volume": {
-  "card_section": "hidden"
  },
  "sensor:somos_timer": {
   "card_section": "massage",
