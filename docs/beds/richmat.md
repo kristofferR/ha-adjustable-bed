@@ -17919,11 +17919,13 @@ P2RM and ZRA0 also list **Light off** (`75`).
 Twenty-eight surfaces have music keys on their massage page for the speaker
 built into the base: volume, vibration mode, play or pause, previous and next
 track and its Bluetooth input (`D2`–`D8`), or EERM's volume, switch and on/off
-(`B7`–`B9`). They are utility buttons, disabled by default. D1RN adds
-**USB music on/off** (`C4`), which toggles the player's USB mode. Its
-disabled-by-default **USB music mode** sensor shows the mode the bed reports;
-on D1RN the integration sends the app's music query at connect so that state
-is known.
+(`B7`–`B9`). They are audio buttons, disabled by default. D1RN adds a
+**USB music** switch, disabled by default, for the player's USB mode. It shows
+the mode the bed reports, and the integration sends the app's music query at
+connect so the mode is known. The USB key (`C4`) toggles the mode, so the
+switch sends it, with the shared release, only when the reported mode differs
+from the request, and refuses while the bed has not reported it; a later report
+wins over the switch's own state.
 
 On CFRM, the light lock state the bed reports is a sensor, disabled by
 default; the light lock has no toggle command, because the app's button for it

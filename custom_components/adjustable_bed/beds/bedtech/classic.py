@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable, Generator, Mapping, Sequence
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager, nullcontext, suppress
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from functools import partial
@@ -13,13 +13,19 @@ from typing import TYPE_CHECKING, Final
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_UTILITY
+from ...card import CARD_AUDIO
 from ...codec import richmat as codec
-from ...command_scheduler import command_frames_counted, current_command_context, note_frame_skipped
+from ...command_scheduler import (
+    Delivery,
+    command_frames_counted,
+    current_command_context,
+    delivered,
+    note_frame_skipped,
+)
 from ...controller_state import StateKey
 from ...errors import failed, invalid
 from ...profiles.bedtech_classic import CALENDAR_MODELS, INIT_INTERVAL_S, RELEASE_S
-from ..base import BedController
+from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
@@ -28,6 +34,7 @@ from ..entity_specs import (
     ControllerHoldSpec,
     ControllerStateBinarySensorSpec,
     ControllerStateSensorSpec,
+    ControllerSwitchSpec,
 )
 from ..richmat_mh import protocol as p
 from ..richmat_mh.app_catalog import catalog
@@ -55,7 +62,7 @@ if TYPE_CHECKING:
 SNORE_ENABLED: Final = StateKey[bool | None]("bedtech_snore_enabled")
 CALENDAR_ROWS: Final = StateKey[list[dict[str, int]]]("bedtech_calendar_rows")
 ACCESSORY: Final = StateKey[dict[str, int]]("bedtech_accessory_state")
-# The music player's USB mode, which the app's USB switch shows.
+# The music player's USB mode, which the app's USB switch shows; None until reported.
 USB_MUSIC: Final = StateKey[bool | None]("bedtech_usb_music")
 USB_MUSIC_CODE: Final = 0xC4
 
@@ -114,6 +121,22 @@ class RequiredFrames:
 _REQUIRED: ContextVar[RequiredFrames | None] = ContextVar("bedtech_required_frames", default=None)
 
 
+@dataclass
+class _UsbRequest:
+    """The USB music switch's mode, checked again as its key is submitted."""
+
+    on: bool
+    # The bed's report count when the key went out.
+    reports: int | None = None
+
+
+_USB_REQUEST: ContextVar[_UsbRequest | None] = ContextVar("bedtech_usb_request", default=None)
+
+
+class _Unneeded(Exception):
+    """A report before submission already shows the requested USB mode."""
+
+
 @contextmanager
 def required_frames(count: int) -> Generator[None]:
     if _REQUIRED.get() is not None:
@@ -163,6 +186,10 @@ class BedTechClassicController(RichmatMHAppController):
         self._calendar_records: dict[tuple[int, int], dict[str, int]] = {}
         self._preparing = False
         self._accessory: dict[str, int] = {}
+        # The USB mode the bed reported on this connection, and a count of its
+        # reports and disconnects so a newer one wins over a sent toggle.
+        self._usb_music_on: bool | None = None
+        self._usb_music_reports = 0
         self._notification_entry = coordinator.entry
         self._notification_data = self._entry_data()
         saved = self._stored_snapshot.get("snore_enabled")
@@ -267,6 +294,11 @@ class BedTechClassicController(RichmatMHAppController):
             if limit is not None and asyncio.get_running_loop().time() >= limit:
                 note_frame_skipped()
                 raise _HoldElapsed
+            if not cleanup and (usb := _USB_REQUEST.get()) is not None:
+                # The write runs in its own task: a report can arrive meanwhile.
+                if self._usb_music_on == usb.on:
+                    raise _Unneeded
+                usb.reports = self._usb_music_reports
 
         # Mode belongs to this admitted operation. A picker cannot redirect a
         # queued frame or its release to another mode while BLE is busy.
@@ -442,10 +474,12 @@ class BedTechClassicController(RichmatMHAppController):
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        # The USB music switch sends the layout's USB key.
+        usb_key = f"richmat_mh_{USB_MUSIC_CODE:02x}" if self._usb_music() else None
         specs: list[ControllerButtonSpec | None] = [
             replace(spec, hold=None) if spec.requires_confirmation else spec
             for spec in super().controller_button_specs
-            if spec.key != "richmat_mh_toggle_smart_light_lock"
+            if spec.key not in ("richmat_mh_toggle_smart_light_lock", usb_key)
         ]
         covered = {c.code for axis in self._axes() for c in (axis.up, axis.down)}
         for control in self._controls():
@@ -503,14 +537,61 @@ class BedTechClassicController(RichmatMHAppController):
         return any(c.code == USB_MUSIC_CODE for c in self._controls() if c.area == "massage")
 
     @property
-    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
-        usb = (
-            ControllerStateBinarySensorSpec(
-                str(USB_MUSIC), str(USB_MUSIC), USB_MUSIC, "mdi:usb",
-                entity_registry_enabled_default=False, card=CARD_UTILITY,
+    def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
+        if not self._usb_music():
+            return super().controller_switch_specs
+        return (
+            *super().controller_switch_specs,
+            ControllerSwitchSpec(
+                "bedtech_usb_music",
+                "bedtech_usb_music",
+                lambda c, on: require_controller(c, BedTechClassicController).set_usb_music(on),
+                USB_MUSIC,
+                icon="mdi:usb",
+                # The mode is reported per connection, and a released link forgets
+                # it, so the switch stays available: a request connects, and the
+                # connection's music query reports the mode before C4 is decided.
+                cancel_running=False,
+                card=CARD_AUDIO,
+                # Off by default, like the page's other music keys.
+                entity_registry_enabled_default=False,
             ),
-        ) if self._usb_music() else ()
-        return usb + tuple(
+        )
+
+    async def set_usb_music(self, on: bool) -> None:
+        """The USB music switch: the app's USB key, sent only to change the reported mode."""
+        if not self._usb_music():
+            raise invalid("option_unavailable")
+        if self._usb_music_on is None:
+            raise invalid("bedtech_usb_music_unknown")
+        if on == self._usb_music_on:
+            return
+        request = _UsbRequest(on)
+
+        def show(delivery: Delivery) -> None:
+            # A report or disconnect after the key went out wins.
+            if request.reports != self._usb_music_reports:
+                return
+            if delivery is Delivery.SENT:
+                self._usb_music_on = on
+                self.forward_controller_state_updates(USB_MUSIC(on))
+            elif delivery is Delivery.PARTIAL:
+                # C4 went out without its release: the bed may have toggled, so
+                # another toggle waits for the bed to report the mode again.
+                self._usb_music_on = None
+                self.forward_controller_state_updates(USB_MUSIC(None))
+
+        token = _USB_REQUEST.set(request)
+        try:
+            # Held back as unneeded, the key's tap still ends with its release.
+            with suppress(_Unneeded), delivered(show):
+                await self.tap(USB_MUSIC_CODE)
+        finally:
+            _USB_REQUEST.reset(token)
+
+    @property
+    def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
+        return tuple(
             ControllerStateBinarySensorSpec(
                 key, str(key), key, "mdi:lock", entity_registry_enabled_default=False
             )
@@ -918,7 +999,9 @@ class BedTechClassicController(RichmatMHAppController):
                 if raw[2] >> 4 == 11:
                     self._accessory.update({"mode": (raw[3] >> 6) & 1, "power": (raw[3] >> 5) & 1})
                     if self._usb_music():
-                        self.forward_controller_state_updates(USB_MUSIC(bool(raw[2] & 1)))
+                        self._usb_music_reports += 1
+                        self._usb_music_on = bool(raw[2] & 1)
+                        self.forward_controller_state_updates(USB_MUSIC(self._usb_music_on))
                 elif raw[2] == 0xD2:
                     self._accessory["intensity"] = int.from_bytes(raw[3:4], signed=True)
             self.forward_controller_state_update(ACCESSORY, dict(self._accessory))
@@ -957,6 +1040,8 @@ class BedTechClassicController(RichmatMHAppController):
         self._calendar_records.clear()
         self._calendar_alarms.clear()
         self._accessory.clear()
+        self._usb_music_on = None
+        self._usb_music_reports += 1
         if self._usb_music():
             self.forward_controller_state_updates(USB_MUSIC(None))
         super().on_disconnect()
