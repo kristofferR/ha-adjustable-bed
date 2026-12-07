@@ -153,6 +153,7 @@ those settings before writing. Mode, setting and heartbeat frames use prefix
 | Music track 1 (1 to 12) | `AA 05 63 01 CD` |
 | Music volume 31 (0 to 31) | `AA 05 60 1F D0` |
 | Music state query (309) | `AA 05 41 04 EA` |
+| Settings query (M1–M3 names) | `AA 07 41 02 04 07 ED` |
 | Bone conduction query | `AA 06 A9 FF FF 05` |
 | Bone conduction left on, right off | `AA 06 A9 01 00 04` |
 | Sleep Aid music: stop after 30 min, volume 19, track 4 | `AA 09 61 01 1E 01 13 04 CB` |
@@ -598,9 +599,12 @@ neither.
 
 | Entity | Sends | Shown for |
 |--------|-------|-----------|
-| Speaker: play, pause | Music play, Music stop | Every music page |
-| Speaker: next and previous track | Music next, Music previous | Every music page |
-| Speaker: volume, 0–31 in the bed's steps | Music volume | Every music page |
+| Speaker: play, pause | Music play, Music stop, then the music query | A 309 or M1–M3 name |
+| Speaker: next and previous track | Music next, Music previous, then the music query | A 309 or M1–M3 name |
+| Speaker: volume, 0–31 in the bed's steps | Music volume, then the music query | A 309 or M1–M3 name |
+| Music switch | Music play or stop | Other names |
+| Previous music track, Next music track | Music previous, Music next | Other names |
+| Music volume, 0–31 | Music volume | Other names |
 | Music track select | Music track 1 to the list size | Every music page |
 | Music repeat select (Repeat one, Repeat all) | Music repeat one or all | Every music page |
 | Music auto stop switch | Music auto stop on or off | Names without M1, M2 or M3 |
@@ -608,16 +612,22 @@ neither.
 | Left and Right bone conduction switches | Bone conduction, with the other side as reported | Settings on an ESP32 name (ending in `E`) |
 | Sleep aid reset button | Sleep Aid reset music, 1.5 s, then the Sleep aid reset gears | Settings with a 309 or M1–M3 name |
 
-The music page has no pause key: pausing the **Speaker** sends Music stop,
-which ends playback, and play starts it again. The bed has only repeat one and
-repeat all, with no repeat off, so repeat stays a select rather than the
-Speaker's repeat control.
+The **Speaker** shows only the playback and volume the bed reports, so only
+names the app asks for its music reply have one: a 309, with the music state
+query its music page sends, and an M1–M3 name, with the Settings query. The
+integration sends that query after connecting and after every Speaker command;
+until the bed replies, the Speaker's state is unknown. Other names keep the
+music switch, volume and track keys, which show the last command sent.
+
+The music page has no pause key: pausing the Speaker sends Music stop, which
+ends playback, and play starts it again. The bed has only repeat one and repeat
+all, with no repeat off, so repeat stays a select rather than the Speaker's
+repeat control.
 
 The track select lists 10 or 12 tracks when the bed reports that many and six
-otherwise, as the app's list does. A 309 reports its count: after connecting,
-the integration sends the music state query once, as opening the app's music
-page does, and keeps the count for later connections. Skipping a track leaves
-the current track unknown until the bed reports it.
+otherwise, as the app's list does. A 309 reports its count in its music reply,
+and the count is kept for later connections. Skipping a track leaves the current
+track unknown until the bed reports it.
 
 Like opening the app's Settings, each connection to an ESP32 Settings receiver
 asks for the bone conduction speaker and the capability byte. The switches are
@@ -637,12 +647,11 @@ report its volume. The number always shows the volume the bed reported last.
 ### Notifications
 
 Music replies (`BB .. 23 04`) update the Speaker's playback and volume and
-the track, repeat and auto stop entities. Only a 309 is asked for one after
-connecting. The Settings query on 309 and M1–M3 names (the `settings_query`
-action and each voice prompt volume step) also asks for it. The app gives no
-evidence that a bed sends one after a music command. Until a reply arrives, the
-Speaker and the music entities show the last command sent, as the app's page
-does. Voice prompt volume follows `BB .. 23 02`, which the primary
+the music switch, volume, track, repeat and auto stop entities. A 309 or M1–M3
+name is asked for one after connecting and after each Speaker command, and the
+`settings_query` action and each voice prompt volume step ask for one too.
+Other names update whenever the bed sends one; the app gives no evidence that
+they do. Voice prompt volume follows `BB .. 23 02`, which the primary
 route's connection clock setup and the `settings_query` action request. Bone
 conduction switches follow `BB .. A9`. Without a reply they show the last
 setting sent. Disconnecting clears them; the track count and whether the bed

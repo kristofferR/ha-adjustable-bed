@@ -8,7 +8,7 @@ screens that send them.
 from __future__ import annotations
 
 import asyncio
-from functools import reduce
+from functools import partial, reduce
 from operator import xor
 from unittest.mock import MagicMock, patch
 
@@ -92,52 +92,94 @@ def notify(ctrl, frame):
     ctrl._receive(ctrl._live(), bytes.fromhex(frame))
 
 
-@pytest.mark.parametrize(("name", "auto_stop"), [("MpeV3B-5", True), ("MpeV3B-5-M2", False)])
-async def test_music_screen_controls_send_the_app_frames(name, auto_stop):
-    c, ctrl = tracked(name)
+SETTINGS_QUERY = "aa0741020407ed"  # packages 2, 4 and 7, as opening Settings on M1-M3
+
+
+def music_reply(playing: bool, track: int, volume: int) -> str:
+    """``BB 0F 23 04``: play state, repeat one, track, volume, auto stop on, 12 tracks."""
+    body = bytes((0xBB, 0x0F, 0x23, 0x04, int(playing), 1, track, volume, 0, 0, 0, 1, 0, 12))
+    return (body + bytes((reduce(xor, body, 0),))).hex()
+
+
+async def test_music_screen_controls_send_the_app_frames():
+    # A name the app never asks for its music reply keeps the blind controls.
+    c, ctrl = tracked("MpeV3B-5")
     await ctrl.start_notify()
     entity = specs(ctrl)
-    # The screen's stop switch is hidden on M1-M3 names.
-    assert ("ai_bed_music_auto_stop" in entity) is auto_stop
+    assert not ctrl.controller_media_player_specs
     assert entity["ai_bed_music_track"].options == ("1", "2", "3", "4", "5", "6")
     assert entity["ai_bed_music_repeat"].options == ("one", "all")
-    # The Speaker replaces the music switch, volume and track buttons.
+    volume = entity["ai_bed_music_volume"]
+    assert (volume.native_min_value, volume.native_max_value, volume.native_step) == (0, 31, 1)
+
+    await entity["ai_bed_music"].set_fn(ctrl, True)
+    await entity["ai_bed_music"].set_fn(ctrl, False)
+    await entity["ai_bed_music_track"].select_fn(ctrl, "6")
+    await entity["ai_bed_music_previous"].press_fn(ctrl)
+    await entity["ai_bed_music_next"].press_fn(ctrl)
+    await entity["ai_bed_music_repeat"].select_fn(ctrl, "one")
+    await entity["ai_bed_music_repeat"].select_fn(ctrl, "all")
+    await volume.set_fn(ctrl, 31)
+    await entity["ai_bed_music_auto_stop"].set_fn(ctrl, True)
+    await entity["ai_bed_music_auto_stop"].set_fn(ctrl, False)
+    expected = [
+        "aa055901f7", "aa055902f4", "aa056306ca", "aa056201cc", "aa056202cf",
+        "aa055801f6", "aa055802f5", "aa05601fd0", "aa056101cf", "aa056102cc",
+    ]
+    assert written(c) == expected
+    state = c.controller_state
+    assert state[bed.MUSIC_PLAYING] is False
+    assert state[bed.MUSIC_TRACK] is None  # skipping leaves the bed's choice unknown
+    assert (state[bed.MUSIC_REPEAT], state[bed.MUSIC_VOLUME]) == ("all", 31)
+    with pytest.raises(ValueError, match="list"):
+        await entity["ai_bed_music_track"].select_fn(ctrl, "7")
+    assert len(written(c)) == len(expected)
+
+
+async def test_speaker_shows_only_what_the_bed_reports():
+    c, ctrl = tracked("MpeV3B-5-M2")
+    await ctrl.start_notify()
+    entity = specs(ctrl)
+    # The Speaker replaces the music switch, volume and track keys; the screen's
+    # stop switch is hidden on M1-M3 names.
     assert not {"ai_bed_music", "ai_bed_music_volume", "ai_bed_music_previous",
-                "ai_bed_music_next"} & entity.keys()
+                "ai_bed_music_next", "ai_bed_music_auto_stop"} & entity.keys()
     player = speaker(ctrl, c)
     await player.async_added_to_hass()
     assert player.supported_features == (
         F.PLAY | F.PAUSE | F.NEXT_TRACK | F.PREVIOUS_TRACK | F.VOLUME_SET
     )
-
-    await player.async_media_play()
-    assert player.state is MediaPlayerState.PLAYING
-    await player.async_media_pause()  # the bed's stop key
+    # Each key is followed by the Settings query that asks for the music reply.
+    for command, frame in (
+        (player.async_media_play, "aa055901f7"),
+        (player.async_media_pause, "aa055902f4"),  # the bed's stop key
+        (player.async_media_previous_track, "aa056201cc"),
+        (player.async_media_next_track, "aa056202cf"),
+        (partial(player.async_set_volume_level, 1), "aa05601fd0"),
+    ):
+        c.client.write_gatt_char.reset_mock()
+        await command()
+        assert written(c) == [frame, SETTINGS_QUERY]
+        # Without a reply nothing is shown.
+        assert (player.state, player.volume_level) == (None, None)
+    notify(ctrl, music_reply(True, 5, 20))
+    assert (player.state, player.volume_level) == (MediaPlayerState.PLAYING, 20 / 31)
+    await player.async_media_pause()
+    assert player.state is MediaPlayerState.PLAYING  # until the bed says otherwise
+    notify(ctrl, music_reply(False, 5, 20))
     assert player.state is MediaPlayerState.PAUSED
-    await entity["ai_bed_music_track"].select_fn(ctrl, "6")
-    await player.async_media_previous_track()
+
+    # A reply that arrives while the key is written is what stays shown.
+    async def write(_char, packet, response=False):
+        if bytes(packet).hex() == "aa056202cf":
+            notify(ctrl, music_reply(True, 6, 12))
+
+    c.client.write_gatt_char.side_effect = write
     await player.async_media_next_track()
-    await entity["ai_bed_music_repeat"].select_fn(ctrl, "one")
-    await entity["ai_bed_music_repeat"].select_fn(ctrl, "all")
-    await player.async_set_volume_level(1)
-    assert player.volume_level == 1
-    await player.async_set_volume_level(0)
-    expected = [
-        "aa055901f7", "aa055902f4", "aa056306ca", "aa056201cc", "aa056202cf",
-        "aa055801f6", "aa055802f5", "aa05601fd0", "aa056000cf",
-    ]
-    if auto_stop:
-        await entity["ai_bed_music_auto_stop"].set_fn(ctrl, True)
-        await entity["ai_bed_music_auto_stop"].set_fn(ctrl, False)
-        expected += ["aa056101cf", "aa056102cc"]
-    assert written(c) == expected
-    state = c.controller_state
-    assert state[bed.MUSIC_PLAYING] is False
-    assert state[bed.MUSIC_TRACK] is None  # skipping leaves the bed's choice unknown
-    assert (state[bed.MUSIC_REPEAT], state[bed.MUSIC_VOLUME]) == ("all", 0)
-    with pytest.raises(ValueError, match="list"):
-        await entity["ai_bed_music_track"].select_fn(ctrl, "7")
-    assert len(written(c)) == len(expected)
+    assert (player.state, player.volume_level) == (MediaPlayerState.PLAYING, 12 / 31)
+    assert c.controller_state[bed.MUSIC_TRACK] == "6"
+    ctrl.on_disconnect()
+    assert player.state is None
 
 
 async def test_309_queries_its_track_list_and_reads_music_state():
@@ -163,13 +205,14 @@ async def test_309_queries_its_track_list_and_reads_music_state():
     ctrl.on_disconnect()
     assert state[bed.MUSIC_PLAYING] is None
     assert player.state is None
-    # The next connection builds a new controller; the reported list stays.
+    # The next connection builds a new controller; the reported list stays,
+    # and the bed is asked again for the music state the Speaker shows.
     after = bed.AiBedController(c, "305", "MpeV3L-9-M1")
     bed_tests_created.append(after)
     await after.start_notify()
     await after.async_after_connect(MagicMock())
+    await until(lambda: written(c).count("aa054104ea") == 2)
     await specs(after)["ai_bed_music_track"].select_fn(after, "12")
-    assert written(c).count("aa054104ea") == 1
     assert written(c)[-1] == "aa05630cc0"
 
 
@@ -447,13 +490,13 @@ async def test_sleep_aid_reset_restores_music_before_the_gears(clock):
     [
         (const.BED_TYPE_MPE_V2, "201", "MpeV2B-1", set()),
         (const.BED_TYPE_MPE_V2, "202", "MpeV2B-2", {"music", "auto_stop"}),
-        (const.BED_TYPE_MPE_V2, "207", "MpeV2L-7-M2", {"music", "voice", "sleep_aid"}),
+        (const.BED_TYPE_MPE_V2, "207", "MpeV2L-7-M2", {"speaker", "voice", "sleep_aid"}),
         (const.BED_TYPE_MPE_V2, "305", "MpeV3B-5", {"music", "auto_stop", "voice"}),
-        (const.BED_TYPE_MPE_V2, "309", "MpeV3L-9", {"music", "auto_stop", "voice", "sleep_aid"}),
-        (const.BED_TYPE_MPE_V2, "309", "MpeV3L-9E", {"music", "auto_stop", "voice", "sleep_aid", "bone"}),
+        (const.BED_TYPE_MPE_V2, "309", "MpeV3L-9", {"speaker", "auto_stop", "voice", "sleep_aid"}),
+        (const.BED_TYPE_MPE_V2, "309", "MpeV3L-9E", {"speaker", "auto_stop", "voice", "sleep_aid", "bone"}),
         (const.BED_TYPE_AI_BED, "203", "MpeV2L-3", set()),
         (const.BED_TYPE_AI_BED, "209", "MpeV2B-9", {"music", "auto_stop"}),
-        (const.BED_TYPE_AI_BED, "202", "MpeV2B-2-M1", {"music", "voice", "sleep_aid"}),
+        (const.BED_TYPE_AI_BED, "202", "MpeV2B-2-M1", {"speaker", "voice", "sleep_aid"}),
     ],
 )
 async def test_audio_follows_each_page_and_name_gate(bed_type, model, name, expected):
@@ -463,7 +506,8 @@ async def test_audio_follows_each_page_and_name_gate(bed_type, model, name, expe
     found = {
         feature
         for feature, key in (
-            ("music", "speaker"),
+            ("music", "ai_bed_music"),
+            ("speaker", "speaker"),
             ("auto_stop", "ai_bed_music_auto_stop"),
             ("voice", "ai_bed_voice_volume"),
             ("sleep_aid", "ai_bed_sleep_aid_reset"),
@@ -472,8 +516,12 @@ async def test_audio_follows_each_page_and_name_gate(bed_type, model, name, expe
         if key in keys
     }
     assert found == expected
-    music = {"speaker", "ai_bed_music_track", "ai_bed_music_repeat"}
-    assert music <= keys if "music" in expected else not music & keys
+    # Names whose bed is asked for its music reply get the Speaker instead
+    # of the blind music switch, volume and track keys.
+    blind = {"ai_bed_music_previous", "ai_bed_music_next", "ai_bed_music_volume"}
+    assert blind <= keys if "music" in expected else not blind & keys
+    music = {"ai_bed_music_track", "ai_bed_music_repeat"}
+    assert music <= keys if expected & {"music", "speaker"} else not music & keys
     if "sleep_aid" in expected:
         controller.validate_request(Request("sleep_aid"))
     else:
@@ -509,7 +557,7 @@ async def test_mpe_309_sleep_aid_and_music_reach_the_bed():
         )
         await controller.execute_request(request, await controller.prepare_request(request))
         assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == [
-            "aa055901f7", "aa0961013c010001ff", "aa0a390f010100000096",
+            "aa055901f7", "aa054104ea", "aa0961013c010001ff", "aa0a390f010100000096",
         ]
     finally:
         await controller.stop_keepalive()

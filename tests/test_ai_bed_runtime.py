@@ -754,6 +754,7 @@ def test_primary_native_control_shapes_and_diagnostics(route):
         return
     assert len(_light_entities_for(c.hass, c)) == 1
     assert isinstance(_light_entities_for(c.hass, c)[0], AdjustableBedOnOffLight)
+    # An M2 name is asked for its music reply, so its music is the Speaker.
     assert len(ctrl.controller_switch_specs) == 3  # massage head, foot and both
     assert [spec.key for spec in ctrl.controller_media_player_specs] == ["speaker"]
     assert len(ctrl.controller_select_specs) == 3  # massage mode, music track and repeat

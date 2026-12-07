@@ -119,6 +119,7 @@ def audio() -> str:
                 ("Music track 1 (1 to 12)", _hex(codec.music_track(1))),
                 ("Music volume 31 (0 to 31)", _hex(codec.music_volume(31))),
                 ("Music state query (309)", _hex(codec.query((4,)))),
+                ("Settings query (M1–M3 names)", _hex(codec.query((2, 4, 7)))),
                 ("Bone conduction query", _hex(codec.BONE_CONDUCTION_QUERY)),
                 ("Bone conduction left on, right off", _hex(codec.bone_conduction(1, 0))),
                 ("Sleep Aid music: stop after 30 min, volume 19, track 4",

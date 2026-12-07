@@ -3084,6 +3084,12 @@
       "ai_bed_calibrate": {
         "name": "Calibrate"
       },
+      "ai_bed_music_previous": {
+        "name": "Previous music track"
+      },
+      "ai_bed_music_next": {
+        "name": "Next music track"
+      },
       "ai_bed_sleep_aid_reset": {
         "name": "Sleep aid reset"
       },
@@ -9022,6 +9028,9 @@
       "ghostbed_snore_left": {
         "name": "Left anti-snore"
       },
+      "ai_bed_music": {
+        "name": "Music"
+      },
       "ai_bed_music_auto_stop": {
         "name": "Music auto stop"
       },
@@ -10090,6 +10099,9 @@
       },
       "suta_king_koil_foot_step": {
         "name": "Foot massage level"
+      },
+      "ai_bed_music_volume": {
+        "name": "Music volume"
       },
       "ai_bed_voice_volume": {
         "name": "Voice prompt volume"
