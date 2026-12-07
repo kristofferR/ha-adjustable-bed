@@ -366,9 +366,19 @@ class _MaloufOkinFeedbackController(BedController):
         """Deliver one light toggle and synchronize cached state on delivery."""
         previous = self._light_status
         generation = self._light_state_generation
+        client = self.client
+        conn_generation = getattr(self._coordinator, "connection_generation", None)
+
+        def is_current() -> bool:
+            return (
+                self._light_state_generation == generation
+                and self.client is client
+                and (client is None or client.is_connected)
+                and getattr(self._coordinator, "connection_generation", None) == conn_generation
+            )
 
         def show(delivery: Delivery) -> None:
-            if self._light_state_generation != generation or previous is None:
+            if previous is None or not is_current():
                 return
             if delivery is Delivery.SENT:
                 self._light_status = 0 if previous else 1

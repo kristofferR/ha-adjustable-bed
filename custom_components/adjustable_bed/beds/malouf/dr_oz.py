@@ -237,6 +237,9 @@ class DrOzController(MaloufAppController):
             await session.async_start_notify()
 
     def on_disconnect(self) -> None:
+        self._light_state_generation += 1
+        self._status_received.clear()
+        self._status_queried = False
         if self._light_status is not None:
             self._light_status = None
             self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, None)
