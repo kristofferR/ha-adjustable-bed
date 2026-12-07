@@ -73,6 +73,7 @@ class MpeAdaptiveController(MpeV2Controller):
     def _reset_monitor(self) -> None:
         self._receiver = codec.Receiver()
         self._modes: list[tuple[int, ...]] = [(), ()]
+        self._pending_mode_sides: set[int] = set()
         self._mode_lock_until = float("-inf")
         self._countdowns: tuple[int, ...] = ()
         self._published_countdowns: tuple[int, ...] = ()
@@ -159,17 +160,16 @@ class MpeAdaptiveController(MpeV2Controller):
             ADJUSTMENT_STATE(None),
         )
 
-    def _publish_modes(self) -> None:
+    def _publish_pending_modes(self) -> None:
         state = self._coordinator.controller_state
         updates = []
-        for side, modes in enumerate(self._modes):
-            if not modes:
-                continue  # The bed has not reported this side on this link.
-            auto, sleep, _ = modes
+        for side in sorted(self._pending_mode_sides):
+            auto, sleep, _ = self._modes[side]
             for mode, enabled in zip(MODES, (auto == 1, sleep == 1, sleep == 2), strict=True):
                 key = MODE_STATES[side, mode]
                 if state.get(key) is not enabled:
                     updates.append(key(enabled))
+        self._pending_mode_sides.clear()
         if updates:
             self.forward_controller_state_updates(*updates)
 
@@ -183,6 +183,9 @@ class MpeAdaptiveController(MpeV2Controller):
         for side, modes in enumerate((report.left_modes, report.right_modes)):
             if modes:
                 self._modes[side] = modes
+                # A report that arrives during the lock never reaches the switches.
+                if now >= self._mode_lock_until:
+                    self._pending_mode_sides.add(side)
         if report.countdowns:
             self._countdowns = report.countdowns
         if (
@@ -194,8 +197,8 @@ class MpeAdaptiveController(MpeV2Controller):
                 self.forward_controller_state_updates(*(
                     key(value) for key, value in zip(COUNTDOWN_STATES, self._countdowns, strict=True)
                 ))
-            if now >= self._mode_lock_until:
-                self._publish_modes()
+            if self._pending_mode_sides:
+                self._publish_pending_modes()
         values = report.manual
         if report.hardness and now - self._last_hardness >= 0.2:
             self._last_hardness = now
@@ -236,6 +239,7 @@ class MpeAdaptiveController(MpeV2Controller):
     async def set_adaptive_mode(self, side: int, mode: codec.Mode, enabled: bool) -> None:
         link = self._live()
         self._mode_lock_until = monotonic() + MODE_LOCK_SECONDS
+        self._pending_mode_sides.discard(side)
         cancel = self._coordinator.cancel_command
         packet = codec.mode(mode, side, enabled)
         updates = {mode: enabled}

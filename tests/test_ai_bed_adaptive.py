@@ -315,6 +315,8 @@ async def test_mode_reports_wait_out_the_local_selection_lock(monkeypatch):
             for pos in range(0, len(packet), 20):
                 notify(0, bytearray(packet[pos : pos + 20]))
 
+        report("68 00 00 00")
+        assert state["mpe_left_auto"] is False
         await controller.set_adaptive_mode(0, "auto", True)
         assert state["mpe_left_auto"] is True
         now[0] += 4.9
@@ -323,9 +325,12 @@ async def test_mode_reports_wait_out_the_local_selection_lock(monkeypatch):
         assert state["mpe_left_auto"] is True
         assert state["mpe_left_adaptive_countdown"] == 30
         now[0] += 0.1
-        report("68 00 00 00 6c 00 00 3c 00 00 00 00")
-        assert state["mpe_left_auto"] is False
+        # A report without mode bytes never replays an older mode report.
+        report("6c 00 00 3c 00 00 00 00")
+        assert state["mpe_left_auto"] is True
         assert state["mpe_left_adaptive_countdown"] == 60
+        report("68 00 00 00")
+        assert state["mpe_left_auto"] is False
         # An unset FF mode byte fails the app's range gate, countdown included.
         report("68 01 00 ff 6c 00 00 1e 00 00 00 00")
         assert state["mpe_left_auto"] is False

@@ -557,7 +557,8 @@ occurrence of each field:
 Mode switches and countdowns update only while every mode byte is at most 10
 and both countdowns are at most 900 seconds. After a mode change from Home
 Assistant, reported mode states are ignored for five seconds, as in the apps,
-so the switch does not flip back while the bed applies it. A firmness slider
+so the switch does not flip back while the bed applies it. A report without
+mode bytes leaves the switches as they are. A firmness slider
 shows a reported value capped at 100; a value below 15 shows as unknown.
 
 ### Services
