@@ -28,7 +28,7 @@
 | Save | Confirmed saves; older receivers repeat recall for the app's long-save gesture |
 | Massage | Direct intensity, wave and 10/20/30 minute timers |
 | Light | Toggle on older receivers; discrete on/off on P5, including its RGB-flag route |
-| Sonic module | Capability-gated intensity, wave, mode and timer |
+| Sonic module | Capability-gated intensity, wave, mode and timer, plus its USB music page: play or pause, previous and next track, music volume 0 to 15 and USB music on or off |
 | Clock and alarm | Shared Set bed clock and Set alarm actions on P2 through P5 |
 | Single-address sides | CB24AB only |
 
@@ -426,6 +426,13 @@ writes; other receivers' GATT properties remain unverified.
 | P5 | Sonic wave 4 | `aa00000603020004` |
 | P5 | Sonic wave 5 | `aa00000603020005` |
 | P5 | Sonic wave 6 | `aa00000603020006` |
+| P5 | Music USB on | `aa0000060a020001` |
+| P5 | Music USB off | `aa0000060a020002` |
+| P5 | Music previous | `aa0000060a020005` |
+| P5 | Music next | `aa0000060a020006` |
+| P5 | Music play or pause | `aa0000060a020007` |
+| P5 | Music volume 0 | `aa00000604020000` |
+| P5 | Music volume 15 | `aa0000060402000f` |
 | P5 | Alarm query | `2a000003810101` |
 | P5 | Disable alarm | `aa000003020701000000000000` |
 <!-- /generated -->
@@ -442,7 +449,8 @@ only when both side records agree.
 
 P5 configuration pages supply motor and massage counts, light type and the sonic
 module. Remaining pages are queried highest first. Every page query clears the
-sonic flag, as in the app. P5 massage, light, alarm and sonic handlers can fall
+sonic flag, as in the app. The sonic status also carries the music volume, in
+the high nibble of its head byte. P5 massage, light, alarm and sonic handlers can fall
 through to the manager's legacy parser, including its state overwrites.
 Malformed short frames are rejected without partial updates. No checksum or
 position-feedback interpretation is added to these notifications.
@@ -510,8 +518,9 @@ app: the earlier controller sent it, and owners confirmed it in the same report.
 
 P5's head, foot and wave arrows read the live receive cache and send absolute
 setters, followed by a status query after 200 ms. They do not update that cache
-optimistically. Light changes query after 100 ms; sonic changes query after
-200 ms. Old massage controls query after 500 ms, after their release on P1 and
+optimistically. Light changes query after 100 ms; sonic massage changes query
+after 200 ms, while each USB music action and volume change is one frame with
+no query. Old massage controls query after 500 ms, after their release on P1 and
 P2. Alarm activation sends the local clock first, then the alarm 300 ms later.
 
 #### Notifications

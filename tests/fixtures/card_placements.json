@@ -6193,6 +6193,9 @@
  "number:smartbed_sonic_head": {
   "card_section": "massage"
  },
+ "number:smartbed_sonic_volume": {
+  "card_section": "utility"
+ },
  "number:smartbed_sonic_wave": {
   "card_section": "massage"
  },
@@ -8823,6 +8826,9 @@
  },
  "switch:smartbed_sonic": {
   "card_section": "massage"
+ },
+ "switch:smartbed_sonic_usb": {
+  "card_section": "utility"
  },
  "switch:stareep_back_massage": {
   "card_section": "massage"

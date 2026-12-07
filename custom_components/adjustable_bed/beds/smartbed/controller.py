@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Final, cast
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -62,6 +62,7 @@ from .state_keys import (
     SONIC_HEAD,
     SONIC_MODE,
     SONIC_TIMER,
+    SONIC_VOLUME,
     SONIC_WAVE,
     WAVE,
 )
@@ -982,11 +983,12 @@ class SmartBedController(BedController):
         sub: int = 0,
         data: bytes | None = None,
         *,
+        query: F | None = F.SONIC,
         updates: tuple[StateUpdate, ...] = (),
     ) -> None:
         if not self._sonic or self.protocol != 5:
             raise invalid("option_unavailable")
-        await self._one(function, sub, data, query=F.SONIC, updates=updates)
+        await self._one(function, sub, data, query=query, updates=updates)
 
     async def set_sonic(self, enabled: bool) -> None:
         await self._sonic_action(F.SONIC, 3 if enabled else 4, updates=(SONIC(enabled),))
@@ -1013,6 +1015,17 @@ class SmartBedController(BedController):
         if option not in ("10", "20", "30"):
             raise invalid("option_unavailable")
         await self._sonic_action(F.SONIC_TIMER, int(option) // 10 + 9)
+
+    # The app's USB page (SonicUSBFragment): each control is one frame, with no
+    # status query after it.
+    async def set_sonic_volume(self, volume: float) -> None:
+        level = _range(volume, 0, 15)
+        await self._sonic_action(
+            F.VOLUME, data=bytes((level,)), query=None, updates=(SONIC_VOLUME(level),)
+        )
+
+    async def sonic_music(self, code: int) -> None:
+        await self._sonic_action(F.MUSIC, data=bytes((code,)), query=None)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
@@ -1104,6 +1117,15 @@ class SmartBedController(BedController):
                     diagnostic=True,
                 )
             )
+        if self._sonic:
+            buttons.extend(
+                catalog_button(f"smartbed_music_{action}", label, _music(code), kind=Kind.EXTRA)
+                for action, label, code in (
+                    ("play_pause", "Play or pause music", _MUSIC_PLAY_PAUSE),
+                    ("previous", "Previous track", _MUSIC_PREVIOUS),
+                    ("next", "Next track", _MUSIC_NEXT),
+                )
+            )
         return unique_buttons(buttons)
 
     @property
@@ -1184,6 +1206,15 @@ class SmartBedController(BedController):
                         lambda c, v: cast(SmartBedController, c).set_sonic_wave(v),
                         card=CARD_MASSAGE,
                     ),
+                    ControllerNumberSpec(
+                        "smartbed_sonic_volume",
+                        "smartbed_sonic_volume",
+                        SONIC_VOLUME,
+                        0,
+                        15,
+                        1,
+                        lambda c, v: cast(SmartBedController, c).set_sonic_volume(v),
+                    ),
 
                 )
             )
@@ -1236,6 +1267,15 @@ class SmartBedController(BedController):
                         SONIC,
                         assumed_state=True,
                         card=CARD_MASSAGE,
+                    ),
+                    # The module reports no USB state: the switch shows what was last sent.
+                    ControllerSwitchSpec(
+                        "smartbed_sonic_usb",
+                        "smartbed_sonic_usb",
+                        lambda c, v: cast(SmartBedController, c).sonic_music(
+                            _MUSIC_USB_ON if v else _MUSIC_USB_OFF
+                        ),
+                        assumed_state=True,
                     ),
 
                 )
@@ -1337,6 +1377,7 @@ class SmartBedController(BedController):
             send(SONIC_WAVE(s.massage_wave))
             send(SONIC_MODE({0: "normal", 1: "acoustic"}.get(s.sonic_massage_mode)))
             send(SONIC_TIMER(str(s.massage_time * 10) if s.massage_time in (1, 2, 3) else None))
+            send(SONIC_VOLUME(s.sonic_volume))
 
     async def _query_page(self, link: Link, page: int) -> None:
         self._check_link(link)
@@ -1483,6 +1524,22 @@ class SmartBedController(BedController):
 def _move(function: F, subfunction: int) -> MotorCommandCallable:
     async def run(controller: BedController) -> None:
         await cast(SmartBedController, controller)._hold(function, subfunction)
+
+    return run
+
+
+# The sonic module's music actions (OREBleDeviceManager.sonicEnterUSB,
+# sonicQuitUSB, sonicPrevious, sonicNext and sonicPlayOrPause).
+_MUSIC_USB_ON: Final = 1
+_MUSIC_USB_OFF: Final = 2
+_MUSIC_PREVIOUS: Final = 5
+_MUSIC_NEXT: Final = 6
+_MUSIC_PLAY_PAUSE: Final = 7
+
+
+def _music(code: int) -> MotorCommandCallable:
+    async def run(controller: BedController) -> None:
+        await cast(SmartBedController, controller).sonic_music(code)
 
     return run
 
