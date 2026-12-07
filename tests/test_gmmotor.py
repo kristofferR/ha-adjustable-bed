@@ -339,10 +339,9 @@ async def test_a_control_without_a_button_sends_what_a_listed_control_sends() ->
             duration = 3000 if key.endswith("_long") or action.gesture == 2 else 0
             duration = 1000 if action.gesture == 1 else duration
             control = key.removesuffix("_long")
-            try:
-                sent = await writes(profile, lambda c, k=control, d=duration: c.hold_control(k, d))
-            except ValueError:
+            if not key.endswith("_long") and action.codes("normal") == {0xD9}:
                 continue  # The music lock key's tap, which no action offers.
+            sent = await writes(profile, lambda c, k=control, d=duration: c.hold_control(k, d))
             if sent not in listed:
                 # An empty slot or heading: a zero command and its STOP, nothing else.
                 assert {frame[0][3] for frame in sent} <= {0x00, 0x6E}, (profile, key, sent)

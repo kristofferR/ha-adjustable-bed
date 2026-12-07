@@ -1508,9 +1508,15 @@ export class AdjustableBedCard extends LitElement {
     entityId: string,
     motor: MotorEntity,
     stopId?: string,
+    icon?: string,
   ): TemplateResult {
-    return html`<button class="tile held"
-      aria-label=${entityLabel(this.hass, entityId)}
+    const label = entityLabel(this.hass, entityId);
+    // An audio key keeps the media row's icon-only button.
+    const content = icon
+      ? html`<ha-icon class="icon" icon=${icon}></ha-icon>`
+      : html`${this._icon(entityId)}<span class="tile-label">${label}</span>`;
+    return html`<button class=${icon ? "tile audio-button held" : "tile held"}
+      aria-label=${label} title=${icon ? label : nothing}
       @pointerdown=${(e: PointerEvent) => this._startHold(e, motor, "up", stopId)}
       @pointerup=${(e: PointerEvent) => this._endPointerHold(e, motor, stopId)}
       @pointercancel=${(e: PointerEvent) => this._endPointerHold(e, motor, stopId)}
@@ -1519,8 +1525,7 @@ export class AdjustableBedCard extends LitElement {
       @blur=${() => this._endHold(motor, stopId, true)}
       @click=${(e: MouseEvent) => this._activateWithoutPointer(e, motor, "up", stopId)}
       ?disabled=${!(stopId || motor.releaseButton || hasHoldLease(motor, "up")) || !this._available(entityId)}>
-      ${this._icon(entityId)}
-      <span class="tile-label">${entityLabel(this.hass, entityId)}</span>
+      ${content}
     </button>`;
   }
 
@@ -1692,7 +1697,7 @@ export class AdjustableBedCard extends LitElement {
   private _audioButton(entityId: string, icon: string, stopId?: string): TemplateResult {
     // A key the bed repeats while held keeps its press-and-hold.
     const held = heldButtonMotor(this.hass, entityId);
-    if (held) return this._heldActionTile(entityId, held, stopId);
+    if (held) return this._heldActionTile(entityId, held, stopId, icon);
     const label = entityLabel(this.hass, entityId);
     return html`<button class="tile audio-button"
       aria-label=${label} title=${label} ?disabled=${!this._available(entityId)}
