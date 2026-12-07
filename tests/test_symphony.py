@@ -369,6 +369,17 @@ def test_other_selectors_have_no_speaker():
     assert not ctrl.controller_number_specs
 
 
+@pytest.mark.parametrize("key", ["symphony_speaker_volume", "symphony_prompt_volume"])
+async def test_a_sent_volume_shows_before_any_reply(key):
+    ctrl = bed("0", 9)
+    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 5, 6, False)
+    ctrl.write_command = AsyncMock()
+    number = next(s for s in ctrl.controller_number_specs if s.key == key)
+    await number.set_fn(ctrl, 11)
+    # No reply arrives; the number shows what reached the bed.
+    assert ctrl._coordinator.controller_state.get(number.state_key) == 11
+
+
 async def test_prompt_volume_after_mute_unmutes_before_the_reply_arrives():
     ctrl = bed("0", 9)
     ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 5, 6, False)

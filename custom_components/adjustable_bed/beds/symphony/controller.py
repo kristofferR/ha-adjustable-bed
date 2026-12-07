@@ -709,7 +709,10 @@ class SymphonyController(KeesonController):
     async def set_speaker_volume(self, volume: int) -> None:
         self._require_audio()
         generation = self._generation
-        await self.write_command(app.speaker_volume(volume))
+        with self.sent_state(
+            k.SPEAKER_VOLUME(volume), is_current=lambda: generation == self._generation
+        ):
+            await self.write_command(app.speaker_volume(volume))
         if generation == self._generation:
             await self.write_command(okin_soundwave.query(6))
 
@@ -730,7 +733,10 @@ class SymphonyController(KeesonController):
             current = self._sonic_state
             if generation != self._generation or current is None:
                 raise BedNotConnectedError
-        await self.write_command(app.prompt_volume(volume))
+        with self.sent_state(
+            k.PROMPT_VOLUME(volume), is_current=lambda: generation == self._generation
+        ):
+            await self.write_command(app.prompt_volume(volume))
         # 0 mutes; the app's step up unmutes a muted prompt sound.
         mute = (
             app.PROMPT_MUTE
