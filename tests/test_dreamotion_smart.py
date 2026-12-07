@@ -11,9 +11,14 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from custom_components.adjustable_bed.beds.jiecang.dreamotion_smart import (
+    ACOUSTIC_VOLUME,
     BACK,
     DURATION,
     SENSOR_ENABLED,
+    WHITE_NOISE,
+    WHITE_NOISE_SOUND,
+    WHITE_NOISE_TIMER,
+    WHITE_NOISE_VOLUME,
     DreamotionSmartController,
 )
 from custom_components.adjustable_bed.codec import jiecang as codec
@@ -199,9 +204,7 @@ async def test_primary_caller_cases(bed, row, monkeypatch):
         assert events == row["expected"]
     elif kind == "schedule":
         actual = app.MAIN_QUERIES if i["screen"] == "main" else app.MASSAGE_QUERIES
-        assert [[t, f.hex().upper()] for t, f in actual] == row["expected"][
-            :-1
-        ]  # Audio 82 is excluded.
+        assert [[t, f.hex().upper()] for t, f in actual] == row["expected"]
     elif kind == "route":
         assert (
             list(app.destinations(i["address"], "main" if i["origin"] == "main" else "control"))
@@ -224,7 +227,10 @@ async def test_primary_caller_cases(bed, row, monkeypatch):
         assert row["id"] == "PC-COUNTDOWN"
         with virtual_time(FakeClock()):
             await c.async_on_connect(SimpleNamespace(async_start_notify=AsyncMock()))
-        assert len(bed.frames()) == 7
+        assert bed.frames() == [
+            app.query(op).hex().upper()
+            for op in (0, 0x43, 0x40, 0x80, 0x81, 0x82, 0x45, 0x44, 0x87, 0x86, 0x58)
+        ]
         assert bed.client.start_notify.await_count == 1
 
 
@@ -277,6 +283,113 @@ async def test_notify_owned_state_and_failure_invalidates_admission(bed):
     assert bed.coordinator.controller_state[BACK] is None
     with pytest.raises(ConnectionError):
         await c.lights_on()
+
+
+async def test_acoustic_massage_volume_reads_back_and_sets_the_level(bed):
+    c = bed.c
+    await c.start_notify()
+    spec = next(
+        s for s in c.controller_number_specs if s.key == "dreamotion_smart_acoustic_volume"
+    )
+    assert (spec.native_min_value, spec.native_max_value, spec.native_step) == (0, 10, 1)
+    notify = bed.callbacks[0]
+    notify(c._link.notify, bytearray.fromhex("f2f28202a107"))
+    assert bed.coordinator.controller_state[ACOUSTIC_VOLUME] == 7
+    await spec.set_fn(c, 3)
+    assert bed.frames() == ["F1F18202A103287E"]
+    assert bed.coordinator.controller_state[ACOUSTIC_VOLUME] == 3
+    with raises_key("option_unavailable"):
+        await spec.set_fn(c, 11)
+    c.on_disconnect()
+    assert bed.coordinator.controller_state[ACOUSTIC_VOLUME] is None
+
+
+@pytest.mark.parametrize(
+    ("duration", "timer"),
+    [
+        ("001e", "30 min"),
+        ("003c", "1 h"),
+        ("005a", "1 h 30 min"),
+        ("fefe", "All night"),
+        ("ffff", "Keep playing"),
+    ],
+)
+async def test_white_noise_state_comes_from_the_bed(bed, duration, timer):
+    c = bed.c
+    await c.start_notify()
+    notify = bed.callbacks[0]
+    notify(c._link.notify, bytearray.fromhex("f2f28705a10305" + duration))
+    notify(c._link.notify, bytearray.fromhex("f2f28603a10305"))
+    state = bed.coordinator.controller_state
+    assert (state[WHITE_NOISE_SOUND], state[WHITE_NOISE_VOLUME]) == ("rain", 5)
+    assert state[WHITE_NOISE_TIMER] == timer
+    assert state[WHITE_NOISE] is True
+    notify(c._link.notify, bytearray.fromhex("f2f28603a10005"))
+    assert state[WHITE_NOISE] is False
+    c.on_disconnect()
+    assert state[WHITE_NOISE] is None and state[WHITE_NOISE_SOUND] is None
+
+
+async def test_white_noise_controls_keep_the_reported_settings(bed):
+    c = bed.c
+    await c.start_notify()
+    bed.callbacks[0](c._link.notify, bytearray.fromhex("f2f28705a10305001e"))
+    switch = next(s for s in c.controller_switch_specs if s.key == "dreamotion_smart_white_noise")
+    await switch.set_fn(c, True)
+    await switch.set_fn(c, False)
+    volume = next(
+        s for s in c.controller_number_specs if s.key == "dreamotion_smart_white_noise_volume"
+    )
+    await volume.set_fn(c, 7)
+    sound = next(
+        s for s in c.controller_select_specs if s.key == "dreamotion_smart_white_noise_sound"
+    )
+    with virtual_time(FakeClock()):
+        await sound.select_fn(c, "waves")
+    assert bed.frames() == [
+        "F1F18603A1A105D07E",  # Play at the reported volume.
+        "F1F18603A100052F7E",  # Stop.
+        "F1F18705A10307001E557E",  # Volume 7, keeping rain and its timer.
+        "F1F18705A10507001E577E",  # Waves with the new volume and timer...
+        "F1F18603A10507367E",  # ...then play it.
+    ]
+    state = bed.coordinator.controller_state
+    assert state[WHITE_NOISE_SOUND] == "waves"
+    assert state[WHITE_NOISE] is True  # Playing, without waiting for an 86 report.
+    with raises_key("option_unavailable"):
+        await sound.select_fn(c, "thunder")
+
+
+@pytest.mark.parametrize(("slot", "frames"), [("00", 0), ("01", 2)])
+async def test_the_custom_sound_needs_a_file_in_the_bed(bed, slot, frames):
+    c = bed.c
+    await c.start_notify()
+    bed.callbacks[0](c._link.notify, bytearray.fromhex("f2f28705a10305001e"))
+    bed.callbacks[0](c._link.notify, bytearray.fromhex("f2f25801a1" + slot))
+    with virtual_time(FakeClock()):
+        if frames:
+            await c.select_white_noise_sound("custom")
+        else:
+            with raises_key("dreamotion_smart_custom_sound"):
+                await c.select_white_noise_sound("custom")
+    assert len(bed.frames()) == frames
+    c.on_disconnect()
+    assert c._custom_sound is None
+
+
+async def test_a_sound_pick_cancelled_before_play_sends_only_its_settings(bed):
+    c = bed.c
+    await c.start_notify()
+    bed.callbacks[0](c._link.notify, bytearray.fromhex("f2f28705a10305001e"))
+    bed.callbacks[0](c._link.notify, bytearray.fromhex("f2f28603a10005"))
+
+    async def cancelled_pause(milliseconds, cancel):
+        return True
+
+    c._pause = cancelled_pause
+    await c.select_white_noise_sound("waves")
+    assert bed.frames() == ["F1F18705A10505001E557E"]
+    assert bed.coordinator.controller_state[WHITE_NOISE] is False
 
 
 async def test_native_specs_and_gatt_admission(bed):

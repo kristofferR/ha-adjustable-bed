@@ -93,6 +93,24 @@ async def test_rgb_entity_and_controller_select_use_current_runtime(hass, runtim
     assert target.client.write_gatt_char.await_count == len(frames)
 
 
+async def test_white_noise_select_entity_sets_and_plays_the_sound(hass, runtime):
+    target = runtime
+    c = target.controller
+    c._receive(bytes.fromhex("f2f28705a10106fefe"))
+    spec = next(
+        s for s in c.controller_select_specs if s.key == "dreamotion_smart_white_noise_sound"
+    )
+    select = AdjustableBedControllerSelect(target, spec)
+    select.async_write_ha_state = MagicMock()
+    assert select.current_option == "campfire"
+    target.client.write_gatt_char.reset_mock()
+    with virtual_time(FakeClock()):
+        await select.async_select_option("rain")
+    frames = [a.args[1] for a in target.client.write_gatt_char.await_args_list]
+    assert frames == [app.white_noise_settings(0x03, 6, 0xFEFE), app.white_noise_play(0x03, 6)]
+    assert select.current_option == "rain"
+
+
 async def test_memory_service_and_two_address_mirror_admission(hass, runtime):
     left = runtime
     right = await receiver(hass, 2)
