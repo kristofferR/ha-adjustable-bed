@@ -161,7 +161,6 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`shus_set_inflation`](#shus_set_inflation) | SHUS: set automatic inflation | Set or turn off the receiver's repeating inflation schedule. |
 | [`shus_run_firmness_gauge`](#shus_run_firmness_gauge) | SHUS: run firmness gauge | Run the feedback-driven ONE layout sequence on one mattress side. |
 | [`shus_cancel_firmness_gauge`](#shus_cancel_firmness_gauge) | SHUS: cancel firmness gauge | End the active gauge before it sends any remaining steps. |
-| [`solace_audio`](#solace_audio) | Solace: audio | Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it. |
 | [`somos_action`](#somos_action) | Somos: press button | Press one of the selected Somos product's buttons. Every bed is checked before any is changed. |
 | [`sonicsleep`](#sonicsleep) | SonicSleep: settings | Read the alarms, create or edit an alarm, turn an alarm on or off without changing it, delete an alarm, or read the bed's link name. |
 | [`superior_sleep_speech`](#superior_sleep_speech) | Superior Sleep: press button | Sends one bed control: move a motor, move to a preset, stop, turn massage or under-bed motion activation on or off, or toggle the under-bed light. Motor controls run for the duration. |
@@ -3139,17 +3138,6 @@ Snore Monitor beds keep their own alarm action instead of
 checked before either changes. See the
 [Snore Monitor guide](beds/onlysnore.md#settings-and-alarms) for how one-time
 alarms use the weekday.
-
-## Solace
-
-<a id="solace_audio"></a>
-**`solace_audio`**: Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it.
-
-| Field | Name | Meaning |
-|-------|------|---------|
-| `action` | Action | Choose a track, preview one, read the current settings, or set the volume. One of `select` (Select track), `preview` (Preview track), `query` (Read current settings) or `set_volume` (Volume). |
-| `track` | Track | Required for Select track and Preview track: track 1 to 5. |
-| `volume` | Volume | Required for Volume: volume 1 to 5. |
 
 ## Somos
 

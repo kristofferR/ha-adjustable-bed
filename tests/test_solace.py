@@ -8,7 +8,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -319,15 +318,11 @@ class TestSolaceProfiles:
         controller.write_command = AsyncMock()
 
         await controller.solace_select_music(3)
-        await controller.solace_select_music(5, preview=True)
         await controller.solace_set_audio_volume(4)
-        await controller.solace_query_audio_volume()
 
         assert [call.args[0].hex() for call in controller.write_command.await_args_list] == [
             "ffffffff0100130b031e04",
-            "ffffffff0100130b85a004",
             "ffffffff0100140b042004",
-            "ffffffff0100150b001d04",
         ]
 
     async def test_alarm_programming_publishes_requested_state(self) -> None:
@@ -401,7 +396,7 @@ class TestSolaceProfiles:
                 "solace_alarm_sound": "music_5",
             }
 
-    async def test_audio_query_reply_updates_sensor_entity(
+    async def test_music_track_and_volume_entities_send_and_show_the_level(
         self,
         hass: HomeAssistant,
         mock_solace_config_entry,
@@ -410,7 +405,7 @@ class TestSolaceProfiles:
         mock_bleak_client: MagicMock,
         enable_custom_integrations,
     ) -> None:
-        """The query result should be observable through Home Assistant state."""
+        """The music panel's track picker and volume slider, then the bed's volume reply."""
         del mock_coordinator_connected, enable_custom_integrations
         mock_async_ble_device_from_address.return_value.name = "SealyMF Base"
         hass.config_entries.async_update_entry(
@@ -425,39 +420,32 @@ class TestSolaceProfiles:
         await hass.async_block_till_done()
         mock_bleak_client.disconnect.reset_mock()
 
-        devices = dr.async_entries_for_config_entry(
-            dr.async_get(hass), mock_solace_config_entry.entry_id
+        registry = er.async_get(hass)
+        track = registry.async_get_entity_id(
+            "select", DOMAIN, "AA:BB:CC:DD:EE:FF_controller_select_solace_music_track"
         )
-        assert devices
+        volume = registry.async_get_entity_id(
+            "number", DOMAIN, "AA:BB:CC:DD:EE:FF_controller_number_solace_music_volume"
+        )
+        assert track is not None and volume is not None
         await hass.services.async_call(
-            DOMAIN,
-            "solace_audio",
-            {"device_id": [devices[0].id], "action": "query"},
-            blocking=True,
+            "select", "select_option", {"entity_id": track, "option": "3"}, blocking=True
         )
-        mock_bleak_client.write_gatt_char.assert_any_call(
-            SOLACE_CHAR_UUID,
-            SolaceCommands.AUDIO_VOLUME_QUERY,
-            response=True,
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": volume, "value": 4}, blocking=True
         )
-        mock_bleak_client.disconnect.assert_not_awaited()
+        writes = [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list]
+        assert writes[-2:] == ["ffffffff0100130b031e04", "ffffffff0100140b042004"]
+        assert hass.states.get(track).state == "3"
+        assert hass.states.get(volume).state == "4.0"
 
         notify_callback = mock_bleak_client.start_notify.await_args.args[1]
         notify_callback(
             SOLACE_CHAR_UUID,
             bytearray.fromhex("FF FF FF FF 01 00 15 0B 05 00 00"),
         )
-
-        registry = er.async_get(hass)
-        entity_id = registry.async_get_entity_id(
-            "sensor",
-            DOMAIN,
-            "AA:BB:CC:DD:EE:FF_solace_audio_volume",
-        )
-        assert entity_id is not None
-        state = hass.states.get(entity_id)
-        assert state is not None
-        assert state.state == "5"
+        await hass.async_block_till_done()
+        assert hass.states.get(volume).state == "5.0"
 
         notify_callback(
             SOLACE_CHAR_UUID,

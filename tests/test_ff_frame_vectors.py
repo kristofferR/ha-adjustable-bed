@@ -68,12 +68,8 @@ def _solace_census(profile: profiles.SolaceProfile) -> set[bytes]:
     if profile.light_timer:
         frames |= {C.LIGHT_TIMER_10_MIN, C.LIGHT_TIMER_8_HOURS, C.LIGHT_TIMER_10_HOURS}
     if profile.audio:
-        frames |= {C.MUSIC_TOGGLE, C.MUSIC_OFF, C.AUDIO_VOLUME_QUERY}
-        frames |= {
-            codec.summed(0x01, 0x13, bytes((track | flag,)))
-            for track in range(1, 6)
-            for flag in (0, 0x80)
-        }
+        frames |= {C.MUSIC_TOGGLE, C.MUSIC_OFF}
+        frames |= {codec.summed(0x01, 0x13, bytes((track,))) for track in range(1, 6)}
         frames |= {codec.summed(0x01, 0x14, bytes((level,))) for level in range(1, 6)}
     if profile.queries in ("q1", "home_k2"):
         frames |= set(C.QUERY_Q1)

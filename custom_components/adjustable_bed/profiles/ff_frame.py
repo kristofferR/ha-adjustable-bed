@@ -97,7 +97,6 @@ class SolaceCommands:
     # MotionFlex audio uses the additive-checksum frames.
     MUSIC_TOGGLE = summed(0x01, 0x13, b"\xff")
     MUSIC_OFF = summed(0x01, 0x13, b"\x00")
-    AUDIO_VOLUME_QUERY = summed(0x01, 0x15, b"\x00")
 
 
 @dataclass(frozen=True, kw_only=True)

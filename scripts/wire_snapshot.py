@@ -175,7 +175,6 @@ ACTION_FLAGS: dict[str, str] = {
     "factory_reset": "supports_factory_reset",
     "solace_music_toggle": "supports_solace_audio",
     "solace_music_off": "supports_solace_audio",
-    "solace_query_audio_volume": "supports_solace_audio",
     "rmcontrol_query_alarms": "supports_rmcontrol_alarm",
     "rmcontrol_query_anti_snore": "supports_rmcontrol_anti_snore",
 }
@@ -221,7 +220,6 @@ FAMILY_ACTIONS = frozenset(
         "rmcontrol_query_anti_snore",
         "solace_music_off",
         "solace_music_toggle",
-        "solace_query_audio_volume",
     }
 )
 
