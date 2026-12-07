@@ -19505,8 +19505,11 @@
     "jerome_group_unavailable": {
       "message": "This receiver does not offer Bluetooth groups."
     },
-    "jerome_group_disconnect": {
-      "message": "The receiver link did not close after changing its Bluetooth group. Stop and disconnect it before continuing."
+    "jerome_group_failed": {
+      "message": "The receiver did not complete the Bluetooth group change. Try again."
+    },
+    "jerome_group_unconfirmed": {
+      "message": "The Bluetooth proxy did not confirm the group change. Try again after the receiver's connection closes."
     },
     "sealy_control_invalid": {
       "message": "Choose a supported Sealy control, product and duration."

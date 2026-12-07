@@ -1664,9 +1664,10 @@ entities. Alarms use [`set_alarm`](#set_alarm), with the choices of your layout.
 
 `action: join_group` with `group: "1234"` adds the receiver to a local Bluetooth
 group, and `action: leave_group` removes it. Both need `confirm: true` and a
-receiver with the group service; the app only offers four digits. The receiver
-does not confirm the change, and Home Assistant closes its connection half a
-second after the write. Several selected beds are changed one after another.
+receiver with the group service; the app only offers four digits. Like the
+app, Home Assistant makes the change on a separate connection and closes it half
+a second after the write; the receiver does not confirm the change. Several
+selected beds are changed one after another.
 This changes the receivers themselves and is separate from combining beds in
 Home Assistant.
 

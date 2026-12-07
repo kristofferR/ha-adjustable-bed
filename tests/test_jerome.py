@@ -1,7 +1,6 @@
 """Jerome's power base: literal frames, lifecycle and layout-owned behavior."""
 
 import asyncio
-from contextlib import asynccontextmanager
 from dataclasses import replace
 from datetime import datetime
 from types import SimpleNamespace
@@ -1441,30 +1440,103 @@ def test_a_nordic_bed_lists_what_its_light_button_sends():
 
 
 FFE0, FFE1, FFE2 = (f"0000ffe{i}-0000-1000-8000-00805f9b34fb" for i in range(3))
+GROUP_ROLES = ((FFE2, ("write",)), (FFE1, ("notify",)))
 
 
-def group_controller(*group_roles):
-    """A Jerome link whose receiver offers the given FFE0 characteristics."""
-    from tests.test_richmat_classic_transport import Service, Services, channel, route
+class GroupTable(list):
+    def get_service(self, uuid):
+        return next((service for service in self if service.uuid == uuid), None)
 
-    ctrl, coord = controller()
-    services = [route(0)]
-    if group_roles:
-        services.append(Service(FFE0, [channel(uuid, prop) for uuid, prop in group_roles]))
-    coord.client.services = Services(services)
-    closed = []
+    def get_characteristic(self, handle):
+        return next((c for s in self for c in s.characteristics if c.handle == handle), None)
 
-    @asynccontextmanager
-    async def guard():
-        async def disconnect(reason):
-            closed.append(reason)
-            coord.client.is_connected = False
-            return True
 
-        yield disconnect
+class GroupService(SimpleNamespace):
+    def get_characteristic(self, uuid):
+        return next((c for c in self.characteristics if c.uuid == uuid), None)
 
-    coord.async_connection_operation_guard = guard
-    return ctrl, coord, closed
+
+def group_table(*roles):
+    """An FFE0 service offering these characteristic roles."""
+    characteristics = [
+        SimpleNamespace(uuid=uuid, properties=list(properties), handle=handle)
+        for handle, (uuid, properties) in enumerate(roles, start=1)
+    ]
+    return GroupTable([GroupService(uuid=FFE0, characteristics=characteristics)])
+
+
+class GroupLink:
+    """A receiver's own group connection, recording everything sent on it."""
+
+    def __init__(self, address, roles, log):
+        self.address = address
+        self.is_connected = False
+        self.services = group_table(*roles)
+        self.log = log
+        self.write_gatt_char = AsyncMock(side_effect=self._write)
+        self.start_notify = AsyncMock()
+        self.read_gatt_char = AsyncMock()
+        self.disconnect = AsyncMock(side_effect=self._disconnect)
+
+    async def _write(self, char, data, *, response):
+        now = asyncio.get_running_loop().time()
+        self.log.append((self.address, "write", now, char.uuid, response, bytes(data)))
+
+    async def _disconnect(self):
+        self.log.append((self.address, "disconnect", asyncio.get_running_loop().time()))
+        self.is_connected = False
+
+
+@pytest.fixture
+def group_links(monkeypatch):
+    """Each receiver's own group connection, opened only after ``released`` links close."""
+    from custom_components.adjustable_bed.beds import settings_link
+
+    links = SimpleNamespace(by_address={}, log=[], released=[])
+
+    def add(address, *roles):
+        links.by_address[address] = GroupLink(address, roles, links.log)
+        return links.by_address[address]
+
+    async def advertised(_hass, address, **_kwargs):
+        return None, SimpleNamespace(address=address, name="6BRM")
+
+    async def connect(_class, _device, address, **kwargs):
+        assert kwargs["use_services_cache"] is False
+        assert not any(client.is_connected for client in links.released)
+        link = links.by_address[address]
+        link.is_connected = True
+        links.log.append((address, "connect"))
+        return link
+
+    links.add = add
+    monkeypatch.setattr(settings_link, "async_wait_for_advertisement", advertised)
+    monkeypatch.setattr(settings_link, "establish_connection", connect)
+    return links
+
+
+def sent(link):
+    """What the receiver's group connection carried, with the write-to-close time."""
+    events = [event for event in link.log if event[0] == link.address and event[1] != "connect"]
+    writes = [(uuid, response, data) for _, kind, _, uuid, response, data in events[:-1]]
+    assert [event[1] for event in events] == ["write"] * len(writes) + ["disconnect"]
+    return writes, (events[-1][2] - events[-2][2] if writes else None)
+
+
+async def call_jerome(hass, target, side, **data):
+    from unittest.mock import patch
+
+    from custom_components.adjustable_bed import services
+    from custom_components.adjustable_bed.const import DOMAIN
+    from tests.hold_lease_wire import virtual_clock
+
+    with (
+        patch.object(services, "_resolve_sided_targets", return_value=([(target, side)], [])),
+        virtual_clock(),
+    ):
+        await hass.services.async_call(
+            DOMAIN, "jerome_bed", {"device_id": "bed", **data}, blocking=True
+        )
 
 
 @pytest.mark.parametrize(("name", "expected"), GROUP_VECTORS)
@@ -1472,181 +1544,247 @@ def test_group_commands_reproduce_the_app(name, expected):
     assert bed.group_command(name).hex() == expected
 
 
-@pytest.mark.parametrize(("name", "expected"), GROUP_VECTORS)
-async def test_group_writes_once_on_ffe2_then_closes_the_link(clock, name, expected):
-    ctrl, coord, closed = group_controller((FFE2, "write"), (FFE1, "notify"))
-    await ctrl.set_group(name)
-    assert packets(coord) == [expected]
-    assert coord.client.write_gatt_char.await_args.args[0].uuid == FFE2
-    # The app enables FFE1 only locally, so nothing subscribes or waits for a reply.
-    coord.client.start_notify.assert_not_awaited()
-    assert closed == ["jerome_group"]
-    assert clock[0] == pytest.approx(0.5)
-
-
-@pytest.mark.parametrize("name", ["123", "12345", "12a4", "abcd", " 123", "\u0661\u0662\u0663\u0664"])
-async def test_group_name_other_than_four_digits_is_refused_before_any_write(clock, name):
+@pytest.mark.parametrize(
+    ("action", "frame"), [("join_group", b"AT+GROUP1234\r\n"), ("leave_group", b"AT+REBIND\r\n")]
+)
+async def test_cold_group_change_sends_only_its_frame_on_its_own_connection(
+    hass,
+    radios,  # noqa: F811
+    group_links,
+    action,
+    frame,
+):
     from tests.error_helpers import raises_key
 
-    ctrl, coord, closed = group_controller((FFE2, "write"), (FFE1, "notify"))
+    make, events = radios
+    coordinator, control = await make("6BRM", "jerome2")
+    link = group_links.add(coordinator.address, *GROUP_ROLES)
+    data = {"action": action, "group": "1234"}
+    with raises_key("confirmation_required"):
+        await call_jerome(hass, coordinator, "both", **data)
+    # A join refuses a name that is not four digits; a leave takes none.
     with raises_key("jerome_group_name"):
-        await ctrl.set_group(name)
-    assert packets(coord) == [] and closed == []
+        await call_jerome(
+            hass, coordinator, "both", action="join_group", group="12a4", confirm=True
+        )
+    assert group_links.log == []
+    await call_jerome(hass, coordinator, "both", **data, confirm=True)
+    # The control connection never opened: no startup, subscription or query ran.
+    assert events == []
+    control.write_gatt_char.assert_not_awaited()
+    control.start_notify.assert_not_awaited()
+    # The app connects, writes once to FFE2 and closes 500 ms later.
+    assert sent(link) == ([(FFE2, True, frame)], pytest.approx(0.5))
+    link.start_notify.assert_not_awaited()
+    link.read_gatt_char.assert_not_awaited()
+    assert not link.is_connected
+
+
+async def test_warm_group_change_releases_the_control_connection_first(
+    hass,
+    radios,  # noqa: F811
+    group_links,
+):
+    make, events = radios
+    coordinator, control = await make("6BRM", "jerome2")
+    assert await coordinator.async_connect()
+    before = list(control.write_gatt_char.await_args_list)
+    assert p.LAMP_QUERY in [call.args[1] for call in before]
+    link = group_links.add(coordinator.address, *GROUP_ROLES)
+    group_links.released.append(control)
+    await call_jerome(hass, coordinator, "both", action="leave_group", confirm=True)
+    assert events[-1] == ("Receiver 0", "disconnect")
+    assert control.write_gatt_char.await_args_list == before
+    assert sent(link) == ([(FFE2, True, b"AT+REBIND\r\n")], pytest.approx(0.5))
+    link.start_notify.assert_not_awaited()
+
+
+async def test_third_service_ffe0_bed_gets_no_subscription_or_query_on_its_group_link(
+    hass,
+    radios,  # noqa: F811
+    group_links,
+):
+    from custom_components.adjustable_bed.const import CONF_RICHMAT_CLASSIC_THIRD_SERVICE
+    from tests.test_richmat_classic_transport import Service
+
+    make, _ = radios
+    coordinator, control = await make("6BRM", "jerome2")
+    hass.config_entries.async_update_entry(
+        coordinator.entry,
+        data={**coordinator.entry.data, CONF_RICHMAT_CLASSIC_THIRD_SERVICE: True},
+    )
+    # No fixed route: the third service, FFE0, is the control lane.
+    group = control.services[1]
+    control.write_gatt_char = AsyncMock()
+    control.services = type(control.services)(
+        [
+            Service("00001800-0000-1000-8000-00805f9b34fb", []),
+            Service("00001801-0000-1000-8000-00805f9b34fb", []),
+            group,
+        ]
+    )
+    assert await coordinator.async_connect()
+    assert control.start_notify.await_args.args[0].uuid == FFE1
+    assert (FFE2, p.LAMP_QUERY) in [
+        (call.args[0].uuid, call.args[1]) for call in control.write_gatt_char.await_args_list
+    ]
+    link = group_links.add(coordinator.address, *GROUP_ROLES)
+    group_links.released.append(control)
+    await call_jerome(hass, coordinator, "both", action="join_group", group="1234", confirm=True)
+    # The group link carries the AT command alone: no FFE1 CCCD, init or probe.
+    assert sent(link) == ([(FFE2, True, b"AT+GROUP1234\r\n")], pytest.approx(0.5))
+    link.start_notify.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    ("properties", "response"),
+    [
+        (("write",), True),
+        (("write", "write-without-response"), False),
+        (("write-without-response",), False),
+    ],
+)
+async def test_group_write_type_follows_android_default(
+    hass,
+    radios,  # noqa: F811
+    group_links,
+    properties,
+    response,
+):
+    from tests.hold_lease_wire import virtual_clock
+
+    make, _ = radios
+    coordinator, _ = await make("6BRM", "jerome2")
+    link = group_links.add(coordinator.address, (FFE2, properties), (FFE1, ("notify",)))
+    with virtual_clock():
+        await bed.async_set_group(coordinator, "1234")
+    assert sent(link)[0] == [(FFE2, response, b"AT+GROUP1234\r\n")]
 
 
 @pytest.mark.parametrize(
     "roles",
-    [(), ((FFE2, "write"),), ((FFE1, "notify"),), ((FFE2, "read"), (FFE1, "notify"))],
+    [(), ((FFE2, ("write",)),), ((FFE1, ("notify",)),), ((FFE2, ("read",)), (FFE1, ("notify",)))],
 )
-async def test_receiver_without_the_group_lane_is_refused(clock, roles):
+async def test_receiver_without_the_group_lane_is_refused(
+    hass,
+    radios,  # noqa: F811
+    group_links,
+    roles,
+):
     from tests.error_helpers import raises_key
+    from tests.hold_lease_wire import virtual_clock
 
-    ctrl, coord, closed = group_controller(*roles)
+    # A live link without the lane refuses before any connection.
+    ctrl, coord = controller()
+    coord.client.services = group_table(*roles)
     with raises_key("jerome_group_unavailable"):
         ctrl.validate_group("1234")
-    with raises_key("jerome_group_unavailable"):
-        await ctrl.set_group(None)
-    assert packets(coord) == [] and closed == []
+    # The group link closes without writing.
+    make, _ = radios
+    coordinator, _ = await make("6BRM", "jerome2")
+    link = group_links.add(coordinator.address, *roles)
+    with virtual_clock(), raises_key("jerome_group_unavailable"):
+        await bed.async_set_group(coordinator, None)
+    assert sent(link) == ([], None)
 
 
-@pytest.mark.parametrize(
-    ("action", "frame"), [("join_group", b"AT+GROUP1234\r\n"), ("leave_group", b"AT+REBIND\r\n")]
-)
-async def test_group_action_needs_confirmation_then_closes_the_receiver_link(
+@pytest.mark.parametrize("name", ["123", "12345", "12a4", "abcd", " 123", "١٢٣٤"])
+async def test_group_name_other_than_four_digits_is_refused_before_connecting(
     hass,
     radios,  # noqa: F811
-    action,
-    frame,
+    group_links,
+    name,
 ):
-    from unittest.mock import patch
-
-    from custom_components.adjustable_bed import services
-    from custom_components.adjustable_bed.const import DOMAIN
-    from tests.error_helpers import raises_key
-    from tests.hold_lease_wire import virtual_clock
-
-    make, events = radios
-    coordinator, client = await make("6BRM", "jerome2")
-    data = {"device_id": "bed", "action": action, "group": "1234"}
-    with (
-        patch.object(
-            services, "_resolve_sided_targets", return_value=([(coordinator, "both")], [])
-        ),
-        virtual_clock(),
-    ):
-        with raises_key("confirmation_required"):
-            await hass.services.async_call(DOMAIN, "jerome_bed", data, blocking=True)
-        # A join refuses a name that is not four digits; a leave takes none.
-        with raises_key("jerome_group_name"):
-            await hass.services.async_call(
-                DOMAIN,
-                "jerome_bed",
-                {**data, "action": "join_group", "group": "12a4", "confirm": True},
-                blocking=True,
-            )
-        assert events == []
-        await hass.services.async_call(
-            DOMAIN, "jerome_bed", {**data, "confirm": True}, blocking=True
-        )
-    last = client.write_gatt_char.await_args
-    assert (last.args[0].uuid, last.args[1]) == (FFE2, frame)
-    assert FFE1 not in {call.args[0].uuid for call in client.start_notify.await_args_list}
-    assert events[-2:] == [("Receiver 0", "group"), ("Receiver 0", "disconnect")]
-    assert not client.is_connected
-
-
-async def test_link_restored_during_group_cleanup_starts_its_own_session(clock):
     from tests.error_helpers import raises_key
 
-    ctrl, coord, _ = group_controller((FFE2, "write"), (FFE1, "notify"))
-    restored = []
-
-    @asynccontextmanager
-    async def guard():
-        async def disconnect(_reason):
-            # The disconnect fails and recovery initializes a new session.
-            ctrl._session = replace(ctrl._session)
-            with ctrl._transaction() as current:
-                restored.append(current)
-            return False
-
-        yield disconnect
-
-    coord.async_connection_operation_guard = guard
-    with raises_key("jerome_group_disconnect"):
-        await ctrl.set_group("1234")
-    assert restored == [ctrl._session]
-    assert packets(coord) == ["41542b47524f5550313233340d0a"]
+    make, _ = radios
+    coordinator, _ = await make("6BRM", "jerome2")
+    group_links.add(coordinator.address, *GROUP_ROLES)
+    with raises_key("jerome_group_name"):
+        await bed.async_set_group(coordinator, name)
+    assert group_links.log == []
 
 
-async def test_group_on_a_concurrent_pair_closes_each_receiver_before_the_next(
+@pytest.mark.parametrize("mode", ["concurrent", "sequential"])
+async def test_group_on_a_pair_closes_each_receiver_before_the_next(
     hass,
     radios,  # noqa: F811
+    group_links,
+    mode,
 ):
-    from unittest.mock import patch
-
     from pytest_homeassistant.common import MockConfigEntry
 
-    from custom_components.adjustable_bed import services
     from custom_components.adjustable_bed.const import DOMAIN
     from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
-    from tests.hold_lease_wire import virtual_clock
 
-    make, events = radios
+    make, _ = radios
     left, _ = await make("6BRM", "jerome2")
     right, _ = await make("6BRM", "jerome2")
     entry = MockConfigEntry(domain=DOMAIN, version=5, data={"pair_id": "jerome-group"})
     entry.add_to_hass(hass)
-    pair = PairedBedCoordinator(
-        hass, entry, {"left": left, "right": right}, connection_mode="concurrent"
-    )
-    with (
-        patch.object(services, "_resolve_sided_targets", return_value=([(pair, "both")], [])),
-        virtual_clock(),
-    ):
-        await hass.services.async_call(
-            DOMAIN,
-            "jerome_bed",
-            {"device_id": "bed", "action": "join_group", "group": "1234", "confirm": True},
-            blocking=True,
-        )
-    assert [event for event in events if event[1] != "connect"] == [
-        ("Receiver 0", "group"),
-        ("Receiver 0", "disconnect"),
-        ("Receiver 1", "group"),
-        ("Receiver 1", "disconnect"),
+    pair = PairedBedCoordinator(hass, entry, {"left": left, "right": right}, connection_mode=mode)
+    for coordinator in (left, right):
+        group_links.add(coordinator.address, *GROUP_ROLES)
+    await call_jerome(hass, pair, "both", action="join_group", group="1234", confirm=True)
+    assert [(event[0], event[1]) for event in group_links.log] == [
+        (left.address, "connect"),
+        (left.address, "write"),
+        (left.address, "disconnect"),
+        (right.address, "connect"),
+        (right.address, "write"),
+        (right.address, "disconnect"),
     ]
+
+
+async def test_one_slot_pair_releases_its_other_side_for_the_group_link(
+    hass,
+    radios,  # noqa: F811
+    group_links,
+):
+    from pytest_homeassistant.common import MockConfigEntry
+
+    from custom_components.adjustable_bed.const import DOMAIN
+    from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+
+    make, events = radios
+    left, left_control = await make("6BRM", "jerome2")
+    right, _ = await make("6BRM", "jerome2")
+    entry = MockConfigEntry(domain=DOMAIN, version=5, data={"pair_id": "jerome-group"})
+    entry.add_to_hass(hass)
+    pair = PairedBedCoordinator(
+        hass, entry, {"left": left, "right": right}, connection_mode="sequential"
+    )
+    assert await left.async_connect()
+    link = group_links.add(right.address, *GROUP_ROLES)
+    group_links.released.append(left_control)
+    await call_jerome(hass, pair, "right", action="leave_group", confirm=True)
+    assert events[-1] == ("Receiver 0", "disconnect")
+    assert sent(link)[0] == [(FFE2, True, b"AT+REBIND\r\n")]
 
 
 async def test_one_address_pair_keeps_group_changes_on_a_standalone_entry(
     hass,
     radios,  # noqa: F811
+    group_links,
 ):
-    from unittest.mock import patch
-
     from pytest_homeassistant.common import MockConfigEntry
 
-    from custom_components.adjustable_bed import services
     from custom_components.adjustable_bed.const import DOMAIN
     from custom_components.adjustable_bed.paired_coordinator import (
         SingleAddressPairedCoordinator,
     )
     from custom_components.adjustable_bed.pairing import build_single_address_pair_entry_data
     from tests.error_helpers import raises_key
-    from tests.hold_lease_wire import virtual_clock
 
     make, events = radios
     inner, client = await make("DHRM", "jerome2")
+    group_links.add(inner.address, *GROUP_ROLES)
     data = build_single_address_pair_entry_data(inner.entry.data, name="Bed", transport_proven=True)
     pair = SingleAddressPairedCoordinator(hass, MockConfigEntry(domain=DOMAIN, data=data), inner)
-    call = {"device_id": "bed", "action": "leave_group", "confirm": True}
     # Jerome has no native Both, so Both reaches the receiver as Left and Right.
     for side in ("both", "left"):
-        with (
-            patch.object(services, "_resolve_sided_targets", return_value=([(pair, side)], [])),
-            virtual_clock(),
-            raises_key("jerome_feature_scope"),
-        ):
-            await hass.services.async_call(DOMAIN, "jerome_bed", call, blocking=True)
-    assert not any(c.args[1].startswith(b"AT+") for c in client.write_gatt_char.await_args_list)
-    assert ("Receiver 0", "group") not in events
+        with raises_key("jerome_feature_scope"):
+            await call_jerome(hass, pair, side, action="leave_group", confirm=True)
+    assert group_links.log == []
+    client.write_gatt_char.assert_not_awaited()
+    assert events == []

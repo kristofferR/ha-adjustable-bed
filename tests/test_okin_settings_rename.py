@@ -11,7 +11,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 
 from custom_components.adjustable_bed import const
-from custom_components.adjustable_bed.beds import okin_remote_bts
+from custom_components.adjustable_bed.beds import settings_link
 from custom_components.adjustable_bed.codec import okin_nframe as codec
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles import okin_remote_bts as app
@@ -50,9 +50,9 @@ async def _rename(hass, monkeypatch, bed_type, name, *, css, plain, advertised="
         return settings
 
     settings.disconnect = AsyncMock(side_effect=close)
-    monkeypatch.setattr(okin_remote_bts, "establish_connection", connect)
+    monkeypatch.setattr(settings_link, "establish_connection", connect)
     monkeypatch.setattr(
-        okin_remote_bts, "async_wait_for_advertisement",
+        settings_link, "async_wait_for_advertisement",
         AsyncMock(return_value=(None, SimpleNamespace(address=ADDRESS, name=advertised))),
     )
     hass.data.setdefault(const.DOMAIN, {})[entry.entry_id] = coordinator

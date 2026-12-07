@@ -34,7 +34,7 @@ from ...const import (
     SIDE_RIGHT,
 )
 from ...controller_state import StateKey
-from ...errors import failed, invalid
+from ...errors import invalid
 from ...execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 from ...profiles.jerome2 import (
     ALARM_CODES,
@@ -54,6 +54,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
+from ..settings_link import SettingsErrors, Writer, async_write_settings
 from . import protocol as p
 from .caller import Selection, selected_operand, short_operand
 from .controller import APP, LAYOUT, PREFERENCES, REJECTION, STATE, STATUS, RichmatClassicController
@@ -63,6 +64,8 @@ from .requests import Request as ClassicRequest
 from .transport import Transport, group_lane, select
 
 if TYPE_CHECKING:
+    from bleak import BleakClient
+
     from ...coordinator import AdjustableBedCoordinator
 
 _SCOPE: ContextVar[tuple[BedController, Transport] | None] = ContextVar(
@@ -84,6 +87,32 @@ def group_command(name: str | None) -> bytes:
     if name is not None and not (len(name) == 4 and name.isascii() and name.isdigit()):
         raise invalid("jerome_group_name")
     return local_group(name)
+
+
+async def async_set_group(coordinator: AdjustableBedCoordinator, name: str | None) -> None:
+    """Join a group, or leave it with None, on the receiver's own connection.
+
+    The app changes a group with its control connection closed: it connects,
+    writes once to FFE2, reads no answer and closes 500 ms later. It enables
+    FFE1 only on the phone, without a CCCD write. So no controller startup,
+    subscription or probe runs here.
+    """
+    packet = group_command(name)
+
+    def select(client: BleakClient) -> tuple[Writer, bytes]:
+        lane = group_lane(client)
+        if lane is None:
+            raise invalid("jerome_group_unavailable")
+        # Android's default write type: without response when FFE2 offers it.
+        return Writer(lane.write, "write-without-response" not in lane.write.properties), packet
+
+    await async_write_settings(
+        coordinator,
+        "jerome_group",
+        select,
+        SettingsErrors("jerome_group_failed", "jerome_group_unconfirmed"),
+        settle_s=p.GROUP_SETTLE_MS / 1000,
+    )
 
 
 class JeromeController(RichmatClassicController):
@@ -164,26 +193,23 @@ class JeromeController(RichmatClassicController):
             raise ConnectionError("The admitted bed session has ended")
         return session
 
-    async def _send(
-        self, packet: bytes, cancel: asyncio.Event | None = None, *, lane: Transport | None = None
-    ) -> None:
+    async def _send(self, packet: bytes, cancel: asyncio.Event | None = None) -> None:
         # A waiting writer rechecks cancellation under the physical wire lock.
         async with self.ble_lock:
 
             async def write() -> None:
                 session = self._live()
-                target = lane or session
                 if cancel is not None and cancel.is_set():
                     note_frame_skipped()
                     return
                 self._record_command_trace(
-                    target.write.uuid,
+                    session.write.uuid,
                     packet,
-                    response=target.response,
-                    characteristic=target.write,
+                    response=session.response,
+                    characteristic=session.write,
                 )
                 await session.client.write_gatt_char(
-                    target.write, packet, response=target.response
+                    session.write, packet, response=session.response
                 )
                 if cancel is None:
                     note_write_not_counted()
@@ -907,52 +933,13 @@ class JeromeController(RichmatClassicController):
                         note_frame_skipped()
                         return
 
-    def _group_lane(self, session: Transport) -> Transport:
-        # The app writes nothing to a receiver without FFE0's write and notify roles.
-        lane = group_lane(session.client)
-        if lane is None:
-            raise invalid("jerome_group_unavailable")
-        return lane
-
     def validate_group(self, name: str | None) -> None:
         """A receiver-wide group change, checked against the live link when there is one."""
         self._require_physical_settings()
         group_command(name)
-        if self._session is not None:
-            self._group_lane(self._session)
-
-    async def set_group(self, name: str | None) -> None:
-        """Join the receiver to a group, or leave it with None, then close its link.
-
-        The app writes once, reads no answer and closes the link 500 ms later. It
-        enables FFE1 only locally, without a CCCD write, so nothing subscribes here.
-        """
-        self.validate_group(name)
-        packet = local_group(name)
-        cancel = self._coordinator.cancel_command
-        session = self._live()
-        lane = self._group_lane(session)
-        if cancel.is_set():
-            note_frame_skipped()
-            return
-        try:
-            with self._transaction():
-                await self._send(packet, cancel, lane=lane)
-        finally:
-            # Outside the transaction, so a link restored during cleanup can start its own.
-            await settled(self._close_group_link(session))
-
-    async def _close_group_link(self, session: Transport) -> None:
-        await asyncio.sleep(p.GROUP_SETTLE_MS / 1000)
-        async with self._coordinator.async_connection_operation_guard() as disconnect:
-            if (
-                self._session is not session
-                or self.client is not session.client
-                or not session.client.is_connected
-            ):
-                return
-            if not await disconnect("jerome_group") or session.client.is_connected:
-                raise failed("jerome_group_disconnect")
+        # The app writes nothing to a receiver without FFE0's write and notify roles.
+        if self._session is not None and group_lane(self._session.client) is None:
+            raise invalid("jerome_group_unavailable")
 
     def validate_richmat_classic_request(self, request: ClassicRequest) -> None:
         raise invalid("jerome_action")
