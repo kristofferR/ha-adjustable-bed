@@ -95,7 +95,7 @@ class _Stored:
     """What the app keeps in its preferences for the address, across connections."""
 
     control_box: tuple[str, int] | None = None
-    hardware_218: bool | None = None
+    firmware: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -331,9 +331,16 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         return self._alarm_edition is app.AlarmEdition.FADE
 
     @property
+    def _kept_firmware(self) -> tuple[str, str] | None:
+        """This link's firmware report, else the one the app keeps from an earlier link."""
+        return self._firmware or self._stored.firmware
+
+    @property
     def _kept_hardware_218(self) -> bool:
         """The app's Hardware218 check, from the firmware report it keeps."""
-        return self._hardware_218 or self._firmware is None and self._stored.hardware_218 is True
+        if (firmware := self._kept_firmware) is not None:
+            return app.alarm_edition(*firmware) is app.AlarmEdition.FADE
+        return self.profile.secondary_release
 
     @property
     def _newer_control_box(self) -> bool:
@@ -353,7 +360,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             bt, mcu = self._versions["bt"], self._versions["mcu"]
             if bt is not None and mcu is not None:
                 self._firmware = (bt, mcu)
-                self._stored.hardware_218 = app.alarm_edition(bt, mcu) is app.AlarmEdition.FADE
+                self._stored.firmware = (bt, mcu)
                 self._firmware_received.set()
         if (anti_snore := anti_snore_settings(frame)) is not None:
             self._remote_status["anti_snore"] = asdict(anti_snore)
@@ -377,8 +384,9 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             )
         if (current := codec.ergosportive_control_box(frame)) is not None:
             previous = self._control_box
-            # The app stores the latest name and the lowest nonzero version.
-            if previous is not None and previous[1] and (not current[1] or current[1] > previous[1]):
+            # The app stores the latest name. The link's first version replaces
+            # the kept one; later it takes a lower version or one after a zero.
+            if previous is not None and previous[1] and current[1] >= previous[1]:
                 current = (current[0], previous[1])
             self._control_box = current
             # The link's first report replaces the kept one, as in the app.
@@ -756,7 +764,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         at = self._massage_report_at
         if at is None:
             return False
-        newer = self._firmware is not None and float(self._firmware[1]) > 2.09
+        newer = (firmware := self._kept_firmware) is not None and float(firmware[1]) > 2.09
         window = app.MASSAGE_REPORT_WINDOW_S[0 if newer else 1]
         if asyncio.get_running_loop().time() - at > window:
             return False

@@ -690,21 +690,58 @@ async def test_all_zone_timer_follows_the_stored_control_box(hass, mock_bleak_cl
         later.validate_massage_timer("all", 10)
 
 
-async def test_all_zone_timer_keeps_the_firmware_report_across_links(hass, mock_bleak_client):
-    # A standard-release bed: Hardware218 comes from the firmware report the app keeps.
-    _, controller = await connected(hass, mock_bleak_client)
+@pytest.mark.parametrize("variant", app.VARIANTS)
+async def test_all_zone_timer_keeps_the_firmware_report_across_links(
+    hass, mock_bleak_client, variant
+):
+    _, controller = await connected(hass, mock_bleak_client, variant)
     sender, receive = mock_bleak_client.start_notify.await_args.args
-    receive(sender, bytearray.fromhex("8b00000218000001050205"))
     receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    if variant != "hardware221":
+        # A standard release learns Hardware218 from its firmware report.
+        with pytest.raises(ServiceValidationError):
+            controller.validate_massage_timer("all", 10)
+        receive(sender, bytearray.fromhex("8b00000218000001050205"))
     controller.validate_massage_timer("all", 10)
     controller.on_disconnect()
-    _, later = await connected(hass, mock_bleak_client)
+    _, later = await connected(hass, mock_bleak_client, variant)
     later.validate_massage_timer("all", 10)
-    # A fresh firmware report replaces the kept one.
+    # A fresh, older firmware report replaces the kept one, also on later links.
     receive = mock_bleak_client.start_notify.await_args.args[1]
     receive(sender, bytearray.fromhex("8b00000217000001050200"))
     with pytest.raises(ServiceValidationError):
         later.validate_massage_timer("all", 10)
+    later.on_disconnect()
+    _, last = await connected(hass, mock_bleak_client, variant)
+    with pytest.raises(ServiceValidationError):
+        last.validate_massage_timer("all", 10)
+
+
+async def test_box_version_follows_the_apps_rule(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    controller.validate_massage_timer("all", 10)
+    # A higher version keeps the lower one; a zero replaces it, and the next replaces the zero.
+    receive(sender, bytearray(_control_box_report("smart_bed", 120)))
+    assert controller._control_box == ("smart_bed", 113)
+    receive(sender, bytearray(_control_box_report("smart_bed", 0)))
+    with pytest.raises(ServiceValidationError):
+        controller.validate_massage_timer("all", 10)
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    controller.validate_massage_timer("all", 10)
+
+
+@pytest.mark.parametrize(("mcu", "running"), [("2.10", False), ("2.05", True)])
+async def test_kept_firmware_sets_the_massage_window_before_this_links_report(
+    hass, mock_bleak_client, mcu, running
+):
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    controller._stored.firmware = ("2.18", mcu)
+    controller._massage_levels = (2, 3)
+    # Three seconds after a report: past the 2.5 s window, inside the 5.5 s one.
+    controller._massage_report_at = asyncio.get_running_loop().time() - 3
+    assert controller._massaging("all") is running
 
 
 @pytest.mark.parametrize("variant", app.VARIANTS)
