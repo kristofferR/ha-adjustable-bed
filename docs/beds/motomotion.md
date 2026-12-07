@@ -739,10 +739,10 @@ the session. The values are what Home Assistant sent, not readback.
 | Treble 22 | `24 23 54 32 32 0D 52 0D` |
 | Bass 22 | `24 23 42 32 32 0D 52 0D` |
 | Vibration 22 | `24 23 56 32 32 0D 52 0D` |
-| Initial custom sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 31 0D 24 23 42 31 31 0D 24 23 56 31 31 0D 52 0D` |
-| Initial vocal sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 30 0D 24 23 42 30 35 0D 24 23 56 30 35 0D 52 0D` |
-| Initial cinema sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 38 0D 24 23 42 31 36 0D 24 23 56 31 35 0D 52 0D` |
-| Initial entertainment sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 35 0D 24 23 42 31 39 0D 24 23 56 31 37 0D 52 0D` |
+| Initial custom sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 31 0D 24 23 42 31 31 0D 24 23 56 31 31 0D 52 0D` |
+| Initial vocal sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 30 0D 24 23 42 30 35 0D 24 23 56 30 35 0D 52 0D` |
+| Initial cinema sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 38 0D 24 23 42 31 36 0D 24 23 56 31 35 0D 52 0D` |
+| Initial entertainment sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 35 0D 24 23 42 31 39 0D 24 23 56 31 37 0D 52 0D` |
 <!-- /generated -->
 
 The layout selector gives pair rules priority: 15, then 35/45/85, then index 8
@@ -1222,10 +1222,10 @@ turning it on from its switch sets the default duration.
 | Treble 22 | `24 23 54 32 32 0D 52 0D` | Music page, M names |
 | Bass 22 | `24 23 42 32 32 0D 52 0D` | Music page, M names |
 | Vibration 22 | `24 23 56 32 32 0D 52 0D` | Music page, M names |
-| Initial custom sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 31 0D 24 23 42 31 31 0D 24 23 56 31 31 0D 52 0D` | Music page, M names |
-| Initial vocal sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 30 0D 24 23 42 30 35 0D 24 23 56 30 35 0D 52 0D` | Music page, M names |
-| Initial cinema sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 38 0D 24 23 42 31 36 0D 24 23 56 31 35 0D 52 0D` | Music page, M names |
-| Initial entertainment sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 35 0D 24 23 42 31 39 0D 24 23 56 31 37 0D 52 0D` | Music page, M names |
+| Initial custom sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 31 0D 24 23 42 31 31 0D 24 23 56 31 31 0D 52 0D` | Music page, M names |
+| Initial vocal sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 30 0D 24 23 42 30 35 0D 24 23 56 30 35 0D 52 0D` | Music page, M names |
+| Initial cinema sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 38 0D 24 23 42 31 36 0D 24 23 56 31 35 0D 52 0D` | Music page, M names |
+| Initial entertainment sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 35 0D 24 23 42 31 39 0D 24 23 56 31 37 0D 52 0D` | Music page, M names |
 <!-- /generated -->
 
 #### Notifications
@@ -1756,10 +1756,10 @@ bed applied it.
 | Treble 22 | `24 23 54 32 32 0D 52 0D` | Music page, M names |
 | Bass 22 | `24 23 42 32 32 0D 52 0D` | Music page, M names |
 | Vibration 22 | `24 23 56 32 32 0D 52 0D` | Music page, M names |
-| Initial custom sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 31 0D 24 23 42 31 31 0D 24 23 56 31 31 0D 52 0D` | Music page, M names |
-| Initial vocal sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 30 0D 24 23 42 30 35 0D 24 23 56 30 35 0D 52 0D` | Music page, M names |
-| Initial cinema sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 38 0D 24 23 42 31 36 0D 24 23 56 31 35 0D 52 0D` | Music page, M names |
-| Initial entertainment sound, volume 11 | `24 23 4D 31 31 0D 24 23 54 31 35 0D 24 23 42 31 39 0D 24 23 56 31 37 0D 52 0D` | Music page, M names |
+| Initial custom sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 31 0D 24 23 42 31 31 0D 24 23 56 31 31 0D 52 0D` | Music page, M names |
+| Initial vocal sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 30 0D 24 23 42 30 35 0D 24 23 56 30 35 0D 52 0D` | Music page, M names |
+| Initial cinema sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 38 0D 24 23 42 31 36 0D 24 23 56 31 35 0D 52 0D` | Music page, M names |
+| Initial entertainment sound, volume 0 | `24 23 4D 30 30 0D 24 23 54 31 35 0D 24 23 42 31 39 0D 24 23 56 31 37 0D 52 0D` | Music page, M names |
 <!-- /generated -->
 
 #### Timing

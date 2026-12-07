@@ -168,7 +168,8 @@ def settings() -> str:
     )
     music = app.VivaSleepProfile("HHC0000015DM0X")
     rows.extend(
-        (setting, frame, "Music page, M names") for setting, frame in sound_rows(music.writer_bytes)
+        (setting, frame, "Music page, M names")
+        for setting, frame in sound_rows(music.writer_bytes, music.music_start_volume)
     )
     return _block(_table(("Setting", "Example bytes", "Range / admission"), rows))
 

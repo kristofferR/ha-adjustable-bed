@@ -82,7 +82,9 @@ def sound() -> str:
     return _block(
         _table(
             ("Setting", "Frame"),
-            sound_rows(lambda text: codec.short_transport(text, wrapped=p.wrapped)),
+            sound_rows(
+                lambda text: codec.short_transport(text, wrapped=p.wrapped), p.music_start_volume
+            ),
         )
     )
 
@@ -292,7 +294,9 @@ def moodbase_auxiliary() -> str:
     music = MoodBaseProfile("HHC0000015DM0X")
     rows.extend(
         (setting, frame, "Music page, M names")
-        for setting, frame in sound_rows(lambda text: codec.short_transport(text, wrapped=music.wrapped))
+        for setting, frame in sound_rows(
+            lambda text: codec.short_transport(text, wrapped=music.wrapped), music.music_start_volume
+        )
     )
     return _block(_table(("Behavior", "Value or example bytes", "Notes"), rows))
 
