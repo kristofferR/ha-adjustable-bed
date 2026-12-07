@@ -3,7 +3,7 @@
 // placement) and renders only the sections that exist. Styling comes entirely from Home
 // Assistant theme variables so it inherits the user's theme.
 import { defineElement } from "./registration";
-import { climateEntities, lightingPresent, massagePresent, motorHasControls, motorsPresent,
+import { audioPresent, climateEntities, lightingPresent, massagePresent, motorHasControls, motorsPresent,
   positionOnlyMotors, presentSections, presetsPresent, utilityPresent } from "./sections";
 import {
   LitElement,
@@ -30,6 +30,7 @@ import {
 import {
   PLATFORM,
   SECTION_ORDER,
+  audioEntityIds,
   bedEntitiesForDevice,
   bedIsEmpty,
   hasLightingControls,
@@ -413,6 +414,7 @@ export class AdjustableBedCard extends LitElement {
       memory: () => (c.show_memory !== false ? this._memory(bed) : nothing),
       lighting: () => (c.show_lighting !== false ? this._lighting(bed) : nothing),
       massage: () => (c.show_massage !== false ? this._massage(bed) : nothing),
+      audio: () => (c.show_audio !== false ? this._audio(bed) : nothing),
       utility: () => (c.show_utility !== false ? this._utility(bed) : nothing),
       climate: () => (c.show_climate !== false ? this._climate(bed) : nothing),
       connection: () =>
@@ -1506,9 +1508,15 @@ export class AdjustableBedCard extends LitElement {
     entityId: string,
     motor: MotorEntity,
     stopId?: string,
+    icon?: string,
   ): TemplateResult {
-    return html`<button class="tile held"
-      aria-label=${entityLabel(this.hass, entityId)}
+    const label = entityLabel(this.hass, entityId);
+    // An audio key keeps the media row's icon-only button.
+    const content = icon
+      ? html`<ha-icon class="icon" icon=${icon}></ha-icon>`
+      : html`${this._icon(entityId)}<span class="tile-label">${label}</span>`;
+    return html`<button class=${icon ? "tile audio-button held" : "tile held"}
+      aria-label=${label} title=${icon ? label : nothing}
       @pointerdown=${(e: PointerEvent) => this._startHold(e, motor, "up", stopId)}
       @pointerup=${(e: PointerEvent) => this._endPointerHold(e, motor, stopId)}
       @pointercancel=${(e: PointerEvent) => this._endPointerHold(e, motor, stopId)}
@@ -1517,8 +1525,7 @@ export class AdjustableBedCard extends LitElement {
       @blur=${() => this._endHold(motor, stopId, true)}
       @click=${(e: MouseEvent) => this._activateWithoutPointer(e, motor, "up", stopId)}
       ?disabled=${!(stopId || motor.releaseButton || hasHoldLease(motor, "up")) || !this._available(entityId)}>
-      ${this._icon(entityId)}
-      <span class="tile-label">${entityLabel(this.hass, entityId)}</span>
+      ${content}
     </button>`;
   }
 
@@ -1654,6 +1661,72 @@ export class AdjustableBedCard extends LitElement {
       ${m.states?.map((id) => this._moreInfoRow(id))}
       ${m.timer ? this._moreInfoRow(m.timer) : nothing}
     `;
+  }
+
+  private _audio(bed: BedEntities): typeof nothing | TemplateResult {
+    if (!audioPresent(bed)) return nothing;
+    const a = bed.audio;
+    const playback = a.previous || a.play_pause || a.next;
+    const volume = a.volume || a.volume_down || a.volume_up;
+    return html`
+      ${this._heading("section.audio")}
+      ${playback || volume ? html`
+        <div class="audio-row">
+          ${playback ? html`<div class="audio-buttons">
+            ${a.previous ? this._audioButton(a.previous, "mdi:skip-previous", bed.stop) : nothing}
+            ${a.play_pause ? this._audioButton(a.play_pause, "mdi:play-pause", bed.stop) : nothing}
+            ${a.next ? this._audioButton(a.next, "mdi:skip-next", bed.stop) : nothing}
+          </div>` : nothing}
+          ${a.volume ? this._audioVolume(a.volume) : nothing}
+          ${a.volume_down || a.volume_up ? html`<div class="audio-buttons">
+            ${a.volume_down ? this._audioButton(a.volume_down, "mdi:minus", bed.stop) : nothing}
+            ${a.volume_up ? this._audioButton(a.volume_up, "mdi:plus", bed.stop) : nothing}
+          </div>` : nothing}
+        </div>
+      ` : nothing}
+      ${a.switches.map((id) => this._switchRow(id))}
+      ${a.selects.map((id) => this._moreInfoRow(id))}
+      ${a.numbers.map((id) => this._moreInfoRow(id))}
+      ${a.buttons.length ? html`<div class="tiles">
+        ${a.buttons.map((id) => this._actionTile(id, bed.stop))}
+      </div>` : nothing}
+      ${a.states.map((id) => this._moreInfoRow(id))}
+    `;
+  }
+
+  private _audioButton(entityId: string, icon: string, stopId?: string): TemplateResult {
+    // A key the bed repeats while held keeps its press-and-hold.
+    const held = heldButtonMotor(this.hass, entityId);
+    if (held) return this._heldActionTile(entityId, held, stopId, icon);
+    const label = entityLabel(this.hass, entityId);
+    return html`<button class="tile audio-button"
+      aria-label=${label} title=${label} ?disabled=${!this._available(entityId)}
+      @click=${() => this._press(entityId)}>
+      <ha-icon class="icon" icon=${icon}></ha-icon>
+    </button>`;
+  }
+
+  private _audioVolume(entityId: string): TemplateResult {
+    const state = this._state(entityId);
+    const { min, max, step } = state?.attributes ?? {};
+    if (typeof min !== "number" || typeof max !== "number" || typeof step !== "number" ||
+        ![min, max, step].every(Number.isFinite) || min >= max || step <= 0) {
+      return this._moreInfoRow(entityId);
+    }
+    const value = Number(state?.state);
+    const name = entityLabel(this.hass, entityId);
+    return html`<label class="audio-volume">
+      <span class="audio-volume-label">
+        <span>${name}</span>
+        <span aria-hidden="true">${this._stateText(entityId)}</span>
+      </span>
+      <input type="range" aria-label=${name} min=${min} max=${max} step=${step}
+        .value=${String(Number.isFinite(value) ? value : min)}
+        ?disabled=${!this._available(entityId)}
+        @change=${(e: Event) => this._call("number", "set_value", entityId, {
+          value: (e.currentTarget as HTMLInputElement).valueAsNumber,
+        })} />
+    </label>`;
   }
 
   private _climate(bed: BedEntities): typeof nothing | TemplateResult {
@@ -2341,6 +2414,7 @@ export class AdjustableBedCard extends LitElement {
     bed.massage.selects?.forEach((x) => ids.add(x));
     bed.massage.states?.forEach((x) => ids.add(x));
     bed.massage.switches?.forEach((x) => ids.add(x));
+    audioEntityIds(bed.audio).forEach((x) => ids.add(x));
     bed.lights.switches?.forEach((x) => ids.add(x));
     bed.lights.mood?.selects.forEach((x) => ids.add(x));
     bed.lights.mood?.numbers.forEach((x) => ids.add(x));
@@ -2560,9 +2634,10 @@ export class AdjustableBedCard extends LitElement {
     domain: string,
     service: string,
     entityId: string,
+    data?: Record<string, unknown>,
   ): void {
     this.hass
-      ?.callService(domain, service, { entity_id: entityId })
+      ?.callService(domain, service, { ...data, entity_id: entityId })
       ?.catch(() => undefined);
   }
 
@@ -3482,6 +3557,51 @@ export class AdjustableBedCard extends LitElement {
       font-size: 0.78rem;
       text-align: center;
       line-height: 1.2;
+    }
+    .audio-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--ab-gap);
+      margin-bottom: var(--ab-gap);
+    }
+    .audio-buttons {
+      display: flex;
+      gap: 6px;
+    }
+    .tile.audio-button {
+      width: 44px;
+      min-height: 44px;
+      padding: 0;
+    }
+    .audio-button:disabled {
+      opacity: .45;
+      cursor: default;
+    }
+    .audio-volume {
+      flex: 1 1 8rem;
+      min-width: 0;
+      color: var(--primary-text-color);
+    }
+    .audio-volume-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.78rem;
+    }
+    .audio-volume-label [aria-hidden] {
+      color: var(--secondary-text-color);
+    }
+    .audio-volume input {
+      display: block;
+      width: 100%;
+      height: 24px;
+      margin: 0;
+      accent-color: var(--primary-color);
+    }
+    .audio-volume input:focus-visible {
+      outline: 2px solid var(--primary-color);
+      outline-offset: 2px;
     }
     .entity-row {
       display: flex;

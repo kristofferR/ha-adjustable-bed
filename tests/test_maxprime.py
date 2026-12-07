@@ -715,15 +715,16 @@ async def test_two_mode_layouts_are_the_apps_left_and_right(layout, translation)
 
 
 _MUSIC_KEYS = {
-    "CWRM": {"Music volume": "b7", "Music switch": "b8", "Music on/off": "b9"},
+    "CWRM": {"Cycle music volume": "b7", "Cycle music track": "b8", "Music off": "b9"},
     "F4RM": {
         "Previous music track": "d2", "Next music track": "d3", "Music volume down": "d5",
-        "Music vibration mode": "d6", "Music play/pause": "d7", "Bluetooth music on/off": "d8",
+        "Music massage mode": "d6", "Play or pause music": "d7", "Bluetooth music on/off": "d8",
     },
+    # The music lock key's tap is not offered.
     **dict.fromkeys(("FGRM", "FMRM", "FNRM"), {
         "Previous music track": "d2", "Next music track": "d3", "Music volume up": "d4",
-        "Music volume down": "d5", "Music vibration mode": "d6", "Music play/pause": "d7",
-        "Bluetooth music on/off": "d8", "Music lock": "d9",
+        "Music volume down": "d5", "Music massage mode": "d6", "Play or pause music": "d7",
+        "Bluetooth music on/off": "d8",
     }),
     "G7RM": {"Bluetooth music on/off": "d8"},
 }

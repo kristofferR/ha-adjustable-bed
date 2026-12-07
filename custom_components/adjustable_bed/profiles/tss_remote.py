@@ -2,6 +2,7 @@
 
 from typing import Final
 
+from ..beds.catalog_buttons import MUSIC_KEYS
 from .resource_runtime import ResourceRuntime
 
 APP: Final = "tss_remote"
@@ -767,17 +768,17 @@ CONTROL_LABELS: Final = {
     "sel_rec_msg_3hours": "Massage timer 3 hours",
     "sel_rec_msg_5h": "Massage timer 5 hours",
     "sel_rec_msg_5hours": "Massage timer 5 hours",
-    # The bed speaker's keys, named after the app's pictures and key names.
-    "sel_cir_previous_song": "Previous track",
-    "sel_cir_next_song": "Next track",
-    "sel_cir_volume_up": "Volume up",
-    "sel_cir_volume_down": "Volume down",
-    "sel_cir_ble_start_stop": "Play or pause",
-    "sel_cir_ble_on_off": "Bluetooth on/off",
-    "sel_cir_ble_on_off2": "Bluetooth on/off",
-    "sel_cir_adjust_volume": "Adjust volume",
-    "sel_cir_switch_music": "Switch music",
-    "sel_cir_turn_off_music": "Music off",
+    # The bed speaker's keys, named by their key codes.
+    "sel_cir_previous_song": MUSIC_KEYS[0xD2],
+    "sel_cir_next_song": MUSIC_KEYS[0xD3],
+    "sel_cir_volume_up": MUSIC_KEYS[0xD4],
+    "sel_cir_volume_down": MUSIC_KEYS[0xD5],
+    "sel_cir_ble_start_stop": MUSIC_KEYS[0xD7],
+    "sel_cir_ble_on_off": MUSIC_KEYS[0xD8],
+    "sel_cir_ble_on_off2": MUSIC_KEYS[0xD8],
+    "sel_cir_adjust_volume": MUSIC_KEYS[0xB7],
+    "sel_cir_switch_music": MUSIC_KEYS[0xB8],
+    "sel_cir_turn_off_music": MUSIC_KEYS[0xB9],
 }
 SLIDER_MINUTES: Final = {0: 0, 120: 2, 180: 3, 300: 5}
 LIGHT_TOGGLE: Final = "3C"

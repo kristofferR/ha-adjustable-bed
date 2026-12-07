@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Final
 
+from ..beds.catalog_buttons import MUSIC_KEYS
 from ..execution import STREAM_HOLD
 from .richmat import Button, RichmatProfile
 
@@ -46,13 +47,16 @@ PILLOW: Final[dict[Button, int]] = {"pillow_up": 0x41, "pillow_down": 0x42}
 # support: its playback row and menu, one frame each. The Zen/USB switch
 # (MUSIC_SOURCE) is a switch of its own.
 MUSIC_PAGE: Final = {
-    "previous_song": ("Previous track", 0xD2),
-    "pause_play": ("Play or pause music", 0xD7),
-    "next_song": ("Next track", 0xD3),
-    "volume_up": ("Music volume up", 0xD4),
-    "volume_down": ("Music volume down", 0xD5),
-    "shake_mode": ("Music vibration mode", 0xD6),
-    "bluetooth": ("Toggle Bluetooth music", 0xD8),
+    key: (MUSIC_KEYS[code], code)
+    for key, code in (
+        ("previous_song", 0xD2),
+        ("pause_play", 0xD7),
+        ("next_song", 0xD3),
+        ("volume_up", 0xD4),
+        ("volume_down", 0xD5),
+        ("shake_mode", 0xD6),
+        ("bluetooth", 0xD8),
+    )
 }
 MUSIC_SOURCE: Final = 0xC4
 # The Zen/USB switch ignores taps for 2 s, turns Bluetooth music on first when

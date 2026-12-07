@@ -12,7 +12,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER
+from ...card import CARD_AUDIO, CARD_AUDIO_VOLUME, CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ...codec import okin_nframe
 from ...command_scheduler import CommandOutcome, Delivery, current_command_context, delivered
 from ...const import (
@@ -1122,8 +1122,8 @@ class SmartBedController(BedController):
                 catalog_button(f"smartbed_music_{action}", label, _music(code), kind=Kind.EXTRA)
                 for action, label, code in (
                     ("play_pause", "Play or pause music", _MUSIC_PLAY_PAUSE),
-                    ("previous", "Previous track", _MUSIC_PREVIOUS),
-                    ("next", "Next track", _MUSIC_NEXT),
+                    ("previous", "Previous music track", _MUSIC_PREVIOUS),
+                    ("next", "Next music track", _MUSIC_NEXT),
                 )
             )
         return unique_buttons(buttons)
@@ -1214,6 +1214,7 @@ class SmartBedController(BedController):
                         15,
                         1,
                         lambda c, v: cast(SmartBedController, c).set_sonic_volume(v),
+                        card=CARD_AUDIO_VOLUME,
                     ),
 
                 )
@@ -1276,6 +1277,7 @@ class SmartBedController(BedController):
                             _MUSIC_USB_ON if v else _MUSIC_USB_OFF
                         ),
                         assumed_state=True,
+                        card=CARD_AUDIO,
                     ),
 
                 )

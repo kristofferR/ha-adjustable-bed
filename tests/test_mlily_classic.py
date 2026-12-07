@@ -1118,8 +1118,7 @@ async def test_numbered_handset_motors_are_held_covers(code, axis, raw, framed, 
     ("CZRM", "mlily_classic_light_off", "75", "6e010075e4"),
     ("F4RM", "mlily_classic_play_pause", "d7", "6e0100d746"),
     ("G7RM", "mlily_classic_speaker_power", "d8", "6e0100d847"),
-    ("FGRM", "mlily_classic_music_lock", "d9", "6e0100d948"),
-    ("CWRM", "mlily_classic_next_track", "b8", "6e0100b827"),
+    ("CWRM", "mlily_classic_music_track", "b8", "6e0100b827"),
 ])
 @pytest.mark.parametrize("route_index", [0, 2])
 async def test_other_handset_buttons_send_their_own_key(code, key, raw, framed, route_index, clock):

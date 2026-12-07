@@ -544,7 +544,11 @@ def test_each_panel_offers_exactly_its_speaker_keys(panel):
 
 @pytest.mark.parametrize(
     ("panel", "key"),
-    [(panel, key) for panel, keys in SMART_BASE_SPEAKER_PANELS.items() for key in sorted(keys)],
+    [
+        (panel, key)
+        for panel, keys in SMART_BASE_SPEAKER_PANELS.items()
+        for key in sorted(keys - {"audio_lock"})
+    ],
 )
 @pytest.mark.parametrize("route", ["w1", "n1"])
 async def test_speaker_keys_send_their_own_key(panel, key, route):
@@ -557,6 +561,13 @@ async def test_speaker_keys_send_their_own_key(panel, key, route):
     framed = bytes((0x6E, 0x01, 0x00, operand, (0x6F + operand) & 0xFF)).hex()
     expected = ["6e02010071", framed, "6e01006edd"] if route == "w1" else [f"{operand:02x}", "6e"]
     assert [packet.hex() for packet in frames(client)] == expected
+
+
+@pytest.mark.parametrize("panel", ["FGRM", "FMRM", "FNRM", "GDRM"])
+def test_the_music_lock_key_is_not_offered(panel):
+    c, _ = controller(client_on(route_service("w1")), product=panel)
+    keys = {spec.key for spec in c.controller_button_specs}
+    assert "smart_base_audio_lock" not in keys and "smart_base_audio_play_pause" in keys
 
 
 async def test_hold_style_still_turns_flat_into_a_held_preset():

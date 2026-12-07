@@ -885,9 +885,9 @@ class SymphonyController(KeesonController):
             )
         if self.app.sonic:
             for key, label in (
-                ("previous_track", "Previous track"),
-                ("play_pause", "Play or pause"),
-                ("next_track", "Next track"),
+                ("previous_track", "Previous music track"),
+                ("play_pause", "Play or pause music"),
+                ("next_track", "Next music track"),
             ):
                 spec = catalog_button(
                     "symphony_" + key,

@@ -599,7 +599,7 @@ neither.
 | Entity | Sends | Shown for |
 |--------|-------|-----------|
 | Music switch | Music play or stop | Every music page |
-| Previous track, Next track | Music previous, Music next | Every music page |
+| Previous music track, Next music track | Music previous, Music next | Every music page |
 | Music track select | Music track 1 to the list size | Every music page |
 | Music repeat select (Repeat one, Repeat all) | Music repeat one or all | Every music page |
 | Music volume, 0–31 | Music volume | Every music page |

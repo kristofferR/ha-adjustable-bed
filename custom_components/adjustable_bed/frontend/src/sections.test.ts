@@ -13,6 +13,7 @@ const emptyBed = (): BedEntities => ({
   presence: [],
   lights: {},
   massage: { buttons: [], numbers: [] },
+  audio: { buttons: [], switches: [], selects: [], numbers: [], states: [] },
   climate: { entities: [], selects: [], numbers: [] },
   utility: [],
 });

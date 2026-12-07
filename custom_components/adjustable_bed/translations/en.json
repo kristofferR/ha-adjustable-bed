@@ -3085,10 +3085,10 @@
         "name": "Calibrate"
       },
       "ai_bed_music_previous": {
-        "name": "Previous track"
+        "name": "Previous music track"
       },
       "ai_bed_music_next": {
-        "name": "Next track"
+        "name": "Next music track"
       },
       "ai_bed_voice_volume_up": {
         "name": "Voice volume up"
@@ -3629,6 +3629,27 @@
       },
       "catalog_action": {
         "name": "{action}"
+      },
+      "catalog_audio": {
+        "name": "{action}"
+      },
+      "catalog_audio_previous": {
+        "name": "{action}"
+      },
+      "catalog_audio_play_pause": {
+        "name": "{action}"
+      },
+      "catalog_audio_next": {
+        "name": "{action}"
+      },
+      "catalog_audio_volume_up": {
+        "name": "{action}"
+      },
+      "catalog_audio_volume_down": {
+        "name": "{action}"
+      },
+      "lp_control_speaker_pairing": {
+        "name": "Speaker pairing"
       },
       "catalog_preset": {
         "name": "{action}"
@@ -5595,6 +5616,24 @@
       "sleepfunction_scoped_catalog_action": {
         "name": "{action}"
       },
+      "sleepfunction_scoped_catalog_audio": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_previous": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_play_pause": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_next": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_volume_up": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_volume_down": {
+        "name": "{action}"
+      },
       "sleepfunction_scoped_massage_mode_step": {
         "name": "{action}"
       },
@@ -7530,7 +7569,7 @@
         "name": "Head massage intensity"
       },
       "motion_bed_audio_volume": {
-        "name": "Audio volume"
+        "name": "Music volume"
       },
       "motion_bed_air_timer": {
         "name": "Air massage timer"
@@ -7575,7 +7614,7 @@
         "name": "Water level"
       },
       "motion_bed_audio_track": {
-        "name": "Audio track"
+        "name": "Music track"
       },
       "coolbase_right_fan_level": {
         "name": "Right fan level"
@@ -8885,9 +8924,6 @@
       "lp_control_massage": {
         "name": "Massage"
       },
-      "lp_control_speaker_pairing": {
-        "name": "Speaker pairing"
-      },
       "lp_control_motion_light": {
         "name": "Motion-activated light"
       },
@@ -9446,7 +9482,7 @@
         "name": "Massage active"
       },
       "lp_control_audio_playing": {
-        "name": "Audio playing"
+        "name": "Music playing"
       },
       "morpheus_alarm_enabled": {
         "name": "Alarm enabled"
@@ -10213,7 +10249,7 @@
         "name": "Relaxation duration"
       },
       "sleepstar_noise_volume": {
-        "name": "Noise volume"
+        "name": "White noise volume"
       },
       "sleeptracker_left_level": {
         "name": "Left ActiveBreeze level"
@@ -10264,16 +10300,16 @@
         "name": "Snore intervention time"
       },
       "motomotion_volume": {
-        "name": "Volume"
+        "name": "Music volume"
       },
       "motomotion_treble": {
-        "name": "Treble"
+        "name": "Music treble"
       },
       "motomotion_bass": {
-        "name": "Bass"
+        "name": "Music bass"
       },
       "motomotion_vibration": {
-        "name": "Vibration"
+        "name": "Music massage strength"
       },
       "motomotion_red": {
         "name": "Red"
@@ -10375,10 +10411,10 @@
         "name": "Sonic massage level"
       },
       "cheerssleep_volume": {
-        "name": "Volume"
+        "name": "Music volume"
       },
       "cheerssleep_bass": {
-        "name": "Bass"
+        "name": "Music bass"
       },
       "okimiki_light_seconds": {
         "name": "Light duration"
@@ -10408,19 +10444,19 @@
         "name": "Right firmness"
       },
       "l2motion_volume": {
-        "name": "Volume"
+        "name": "Music volume"
       },
       "mlily0_music_volume": {
-        "name": "Volume"
+        "name": "Music volume"
       },
       "l2motion_treble": {
-        "name": "Treble"
+        "name": "Music treble"
       },
       "l2motion_bass": {
-        "name": "Bass"
+        "name": "Music bass"
       },
       "l2motion_vibration": {
-        "name": "Vibration"
+        "name": "Music massage strength"
       },
       "adjustable_lift_bed_light_timer": {
         "name": "Night-light motion sensor timer"
@@ -11092,7 +11128,7 @@
         }
       },
       "mlily0_music_sync": {
-        "name": "Music vibration",
+        "name": "Music massage",
         "state": {
           "off": "Off",
           "low": "Low",
@@ -11509,7 +11545,7 @@
         }
       },
       "sleepstar_noise_sound": {
-        "name": "Noise sound",
+        "name": "White noise sound",
         "state": {
           "off": "Off",
           "white": "White noise",

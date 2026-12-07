@@ -339,6 +339,8 @@ async def test_a_control_without_a_button_sends_what_a_listed_control_sends() ->
             duration = 3000 if key.endswith("_long") or action.gesture == 2 else 0
             duration = 1000 if action.gesture == 1 else duration
             control = key.removesuffix("_long")
+            if not key.endswith("_long") and action.codes("normal") == {0xD9}:
+                continue  # The music lock key's tap, which no action offers.
             sent = await writes(profile, lambda c, k=control, d=duration: c.hold_control(k, d))
             if sent not in listed:
                 # An empty slot or heading: a zero command and its STOP, nothing else.
@@ -377,3 +379,12 @@ def test_a_motor_reset_that_sends_another_command_stays_motor_reset() -> None:
     assert spec.translation_placeholders == {"action": "Motor reset"}
     assert not spec.entity_registry_enabled_default
     assert ("button", key) not in ctrl.newly_enabled_entities
+
+
+def test_the_lock_keys_music_lock_tap_is_refused_and_its_long_press_kept() -> None:
+    ctrl = controller("FGRM")
+    keys = {spec.key for spec in ctrl.controller_button_specs}
+    assert "gm_0" not in keys and "gm_0_long" in keys
+    with pytest.raises(ValueError):
+        ctrl.validate_hold_control("gm_0", 0)
+    ctrl.validate_hold_control("gm_0", 3000)

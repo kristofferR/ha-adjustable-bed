@@ -28,7 +28,14 @@ from ...state_keys import (
     UNDER_BED_LIGHTS_RGB,
 )
 from ..base import BedController
-from ..catalog_buttons import Kind, catalog_button, classify, massage_timer_minutes, unique_buttons
+from ..catalog_buttons import (
+    MUSIC_LOCK_CODE,
+    Kind,
+    catalog_button,
+    classify,
+    massage_timer_minutes,
+    unique_buttons,
+)
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerStateBinarySensorSpec,
@@ -363,6 +370,8 @@ class RmcontrolController(RichmatController):
         if not long_press and selected.operate == "longPress":
             raise ValueError("This product action requires a long press")
         command, holds = self._frames(selected, long_press)
+        if command == MUSIC_LOCK_CODE:
+            raise ValueError("This button cannot be used from Home Assistant")
         packet = build_action(command, side=self._side_value, nordic=self._nordic, action=action)
         if not holds:
             await self.write_command(packet)
@@ -466,7 +475,7 @@ class RmcontrolController(RichmatController):
             label = function_label(action.action)
             for long_press in gestures:
                 frames = self._frames(action, long_press)
-                if frames in sent.setdefault(action.action, set()):
+                if frames[0] == MUSIC_LOCK_CODE or frames in sent.setdefault(action.action, set()):
                     continue
                 sent[action.action].add(frames)
                 others = set(shown.setdefault((action.action, long_press), set()))

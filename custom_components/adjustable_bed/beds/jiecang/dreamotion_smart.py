@@ -12,7 +12,7 @@ from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.exceptions import ServiceValidationError
 
-from ...card import CARD_LIGHTING, CARD_MASSAGE, CARD_PRESETS, CARD_UTILITY
+from ...card import CARD_AUDIO, CARD_LIGHTING, CARD_MASSAGE, CARD_PRESETS, CARD_UTILITY
 from ...codec import jiecang as codec
 from ...command_scheduler import Delivery, delivered, note_frame_skipped, note_frame_written
 from ...const import DEVICE_INFO_READ_TIMEOUT
@@ -1029,6 +1029,7 @@ class DreamotionSmartController(JiecangProfileController):
                 lambda c, o: require_controller(
                     c, DreamotionSmartController
                 ).select_white_noise_sound(o),
+                card=CARD_AUDIO,
             ),
             ControllerSelectSpec(
                 "dreamotion_smart_duration",
@@ -1062,6 +1063,7 @@ class DreamotionSmartController(JiecangProfileController):
                 1,
                 _set_white_noise_volume,
                 cancel_running=False,
+                card=CARD_AUDIO,
             ),
         )
 
@@ -1083,7 +1085,7 @@ class DreamotionSmartController(JiecangProfileController):
                 "dreamotion_smart_white_noise",
                 lambda c, on: require_controller(c, DreamotionSmartController).set_white_noise(on),
                 state_key=WHITE_NOISE,
-                card=CARD_UTILITY,
+                card=CARD_AUDIO,
             ),
         )
 
