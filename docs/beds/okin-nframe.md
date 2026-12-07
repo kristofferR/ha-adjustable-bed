@@ -5184,7 +5184,7 @@ Hardware effects, watchdogs, retail compatibility, real replies and preset stora
 
 **Status:** Partly tested (an earlier version ran on a BOX25 Star control box; the current profile needs testing)
 
-Its controls, memory included, worked on a BOX25 Star control box in [#670](https://github.com/kristofferR/ha-adjustable-bed/issues/670).
+Its controls, memory included, worked on a BOX25 Star control box before 4.1.0 in [#670](https://github.com/kristofferR/ha-adjustable-bed/issues/670).
 
 Select **Adjustable bed (Lumbar) app** manually when the bed uses the Android
 app `com.okin.bedding.adjustablelumbar` (shown as "Adjustable bed(Lumbar)").

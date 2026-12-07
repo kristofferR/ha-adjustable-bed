@@ -1,6 +1,6 @@
 # Keeson
 
-**Status:** Partly tested (the remote routes are tested; the app profiles need testing)
+**Status:** Partly tested (several remote routes, and Adjustable Lite partly; the other app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), [alanbixby](https://github.com/alanbixby), [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt) and [MangoScango](https://github.com/MangoScango)
 
@@ -2194,8 +2194,8 @@ MX keys the sparse builder accepts (any other key is sent as zero): `0x1`, `0x2`
 `0x8000000`, `0x40000000`.
 <!-- /generated -->
 
-The bed writes one zero key frame when it connects, as the app does, and needs
-both its write and its notify characteristic. An entry moved from the older
+The bed needs both its write and its notify characteristic; its Timing section
+below lists what each layout sends when it connects. An entry moved from the older
 SBI/Q-Plus bed type uses layout H; if the app shows another remote for your bed,
 pick it in **Configure**.
 
@@ -2332,6 +2332,12 @@ the app's write and notification characteristics (FFE9 and FFE4).
 
 A bed without the notification characteristic is not a Serta MP Remote bed and
 does not connect as one: pick its remote under **Keeson** in **Reconfigure**.
+
+**Memory 1** to **Memory 4** recall the app's own memories. In an entry moved
+from the older Serta Motion Perfect bed type, an automation that used Memory 1,
+2 or 3 for the Lounge, TV or M4 position should press **Lounge**, **TV** or
+**M4** instead. Copy any head and foot angles you changed in the phone app into
+**Configure**.
 
 #### Controls
 
