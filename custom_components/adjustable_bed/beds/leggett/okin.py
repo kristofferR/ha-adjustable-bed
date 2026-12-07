@@ -193,7 +193,10 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         return "zero_g" in self.profile.keys
 
     async def preset_zero_g(self) -> None:
-        await self._recall(self.profile.keys["zero_g"])
+        if (key := self.profile.keys.get("zero_g")) is None:
+            await super().preset_zero_g()
+            return
+        await self._recall(key)
 
     @property
     def app_profile(self) -> str:
