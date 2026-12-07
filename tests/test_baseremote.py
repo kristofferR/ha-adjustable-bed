@@ -220,10 +220,6 @@ def test_every_layout_has_only_real_bed_controls_and_saves_never_hold():
         ctrl, _ = controller(layout)
         for spec in ctrl.controller_button_specs:
             assert not spec.name.startswith(("Button ", "Save button")), (layout, spec.name)
-            assert not any(
-                word in spec.name.lower()
-                for word in ("music", "volume", "previous", "next", "start pause")
-            )
             if spec.requires_confirmation:
                 assert spec.hold is None and spec.key not in ctrl.held_control_options
 
@@ -683,3 +679,68 @@ def test_a_long_press_light_off_stays_a_button_beside_the_light():
     names = [s.name for s in ctrl.controller_button_specs]
     assert sum("light off" in n.lower() for n in names) == 1
     assert not any(n.lower().endswith("light on/off") for n in names)
+
+
+# The audio receiver keys each of these remotes shows, with the code it sends.
+_RECEIVER = {
+    "Previous track": "d2",
+    "Next track": "d3",
+    "Music volume up": "d4",
+    "Music volume down": "d5",
+    "Music vibration": "d6",
+    "Play or pause music": "d7",
+    "Toggle Bluetooth speaker": "d8",
+    "Music lock": "d9",
+}
+# Every layout's audio buttons: name -> (key, side byte).
+_AUDIO = {
+    "CWRM": {
+        name: (code, 0)
+        for name, code in (
+            ("Change music volume", "b7"), ("Change music", "b8"), ("Turn off music", "b9"),
+        )
+    },
+    "F4RM": {
+        name: (code, 0)
+        for name, code in _RECEIVER.items()
+        if name not in ("Music volume up", "Music lock")
+    },
+    "FGRM": {name: (code, 0) for name, code in _RECEIVER.items()},
+    "FMRM": {name: (code, 0) for name, code in _RECEIVER.items()},
+    "FNRM": {
+        f"{side_name} {name}": (code, side)
+        for side_name, side in (("Left", 0), ("Right", 1))
+        for name, code in _RECEIVER.items()
+    },
+    "G7RM": {"Toggle Bluetooth speaker": ("d8", 0)},
+}
+
+
+@pytest.mark.parametrize("layout", _AUDIO)
+async def test_audio_receiver_keys_send_their_code_then_release(layout):
+    ctrl, coordinator = controller(layout)
+    buttons = {s.name: s for s in ctrl.controller_button_specs}
+    audio = {
+        name
+        for name in buttons
+        if any(w in name.lower() for w in ("music", "track", "volume", "speaker"))
+    }
+    assert audio == set(_AUDIO[layout])
+    with virtual_clock():
+        for name, (code, side) in _AUDIO[layout].items():
+            assert not buttons[name].entity_registry_enabled_default
+            coordinator.client.write_gatt_char.reset_mock()
+            await buttons[name].press_fn(ctrl)
+            command = (0x6E + 0x01 + side + int(code, 16)) & 0xFF
+            release = (0x6E + 0x01 + side + 0x6E) & 0xFF
+            # One audio command, then END, on the button's own side.
+            assert packets(coordinator) == [
+                f"6e01{side:02x}{code}{command:02x}",
+                f"6e01{side:02x}6e{release:02x}",
+            ], name
+
+
+def test_the_dead_long_volume_up_key_stays_hidden():
+    # F4RM's volume up is a long press on a press-once key: the app never sends it.
+    ctrl, _ = controller("F4RM")
+    assert "Music volume up" not in {s.name for s in ctrl.controller_button_specs}
