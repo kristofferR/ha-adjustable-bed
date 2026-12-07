@@ -1133,8 +1133,22 @@ MUSIC_KEYS = {
 
 
 def music_record(sub: int, value: int) -> bytes:
-    frame = bytes((0x6E, 0x20, 9, 9, 2, sub, 0, value))
+    frame = bytes((0x6E, 0x20, 9, 9, sub, 2, 0, value))
     return frame + bytes((sum(frame) & 0xFF,))
+
+
+@pytest.mark.parametrize("receive_type", ["dreamsense", "awmotion"])
+def test_music_bluetooth_report_reads_subtype_then_operation(receive_type):
+    from custom_components.adjustable_bed.beds.dreamsense.awmotion_receive import AwMotionReceive
+
+    state = Receive() if receive_type == "dreamsense" else AwMotionReceive()
+    # Subtype 3 (Bluetooth) at byte 4, operation 2 at byte 5, value at byte 7.
+    state.feed(bytes.fromhex("6e20090903020001a6"))
+    assert state.music_bluetooth is True
+    assert music_record(3, 1) == bytes.fromhex("6e20090903020001a6")
+    # Subtype 2 is the volume, not Bluetooth audio.
+    state.feed(music_record(2, 0))
+    assert state.music_bluetooth is True
 
 
 async def test_music_page_sends_the_speaker_controls_without_a_side(hass, monkeypatch):

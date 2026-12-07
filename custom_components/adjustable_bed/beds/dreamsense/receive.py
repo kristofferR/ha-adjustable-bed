@@ -20,7 +20,8 @@ def music_bluetooth(frame: bytes) -> bool | None:
     """The bed speaker's Bluetooth audio, from either report the music page reads."""
     if len(frame) == 5 and frame[:2] == b"\x6e\x90" and frame[2] >> 4 == 0x0B:
         return bool(frame[3] & 4)
-    if len(frame) > 8 and frame[1] == 0x20 and frame[3] == 9 and frame[4] in (2, 3) and frame[5] == 3:
+    # The music handler reads its subtype from byte 4 and the operation from byte 5.
+    if len(frame) > 8 and frame[1] == 0x20 and frame[3] == 9 and frame[4] == 3 and frame[5] in (2, 3):
         return frame[7] == 1
     return None
 
