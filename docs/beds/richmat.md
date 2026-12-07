@@ -5333,6 +5333,18 @@ Use **Set bed clock** to synchronize hours, minutes and seconds. Alarm and
 clock writes stay framed on Nordic too. **Exit Limit** is an explicit operation,
 not an unconditional connect-time unlock.
 
+M10 and M3ProMusic also get the app's music card for the bed's speaker:
+**Bluetooth audio on/off**, **Switch audio source** (Bluetooth or built-in),
+**Previous track**, **Play or pause**, **Next track**, **Volume down** and
+**Volume up** buttons, a **Volume** from 0 to 15 and **Music vibration** (the
+app's Music Sync: Off, Low, Medium or High). They start disabled. No bed reply
+gates them: like the other controls they stay available while the bed is
+disconnected, and none takes a side. The app shows the source, track, volume and
+vibration controls only while the bed reports Bluetooth audio on, and the
+strengths only while it reports Music Sync on; Home Assistant offers them all.
+Volume and Music vibration show what Home Assistant last sent; a volume button
+makes Volume unknown.
+
 #### Commands
 
 <!-- generated:mlily0-commands -->
@@ -5440,6 +5452,23 @@ not an unconditional connect-time unlock.
 | Once | `6E 14 00 FE 80` |
 | Daily | `6E 14 01 FE 81` |
 | Clock, 12:34:56 | `6E 13 0C 22 AF` / `6E 14 38 FF B9` |
+
+Music card (M10, M3ProMusic), with no side:
+
+| Control | Framed | Nordic |
+|---|---|---|
+| Bluetooth audio on/off | `6E 01 00 D8 47` | `D8` |
+| Switch audio source | `6E 01 00 C4 33` | `C4` |
+| Previous track | `6E 01 00 D2 41` then `6E 01 00 6E DD` | `D2` then `6E` |
+| Play or pause | `6E 01 00 D7 46` then `6E 01 00 6E DD` | `D7` then `6E` |
+| Next track | `6E 01 00 D3 42` then `6E 01 00 6E DD` | `D3` then `6E` |
+| Volume down | `6E 01 00 D5 44` | `D5` |
+| Volume up | `6E 01 00 D4 43` | `D4` |
+| Volume 8 (0 to 15) | `6E 88 D1 08 CF` | `6E 88 D1 08 CF` |
+| Music vibration: Off | `6E 88 D2 00 C8` | `6E 88 D2 00 C8` |
+| Music vibration: Low | `6E 88 D2 01 C9` | `6E 88 D2 01 C9` |
+| Music vibration: Medium | `6E 88 D2 02 CA` | `6E 88 D2 02 CA` |
+| Music vibration: High | `6E 88 D2 03 CB` | `6E 88 D2 03 CB` |
 <!-- /generated -->
 
 #### Timing and release
@@ -5447,9 +5476,11 @@ not an unconditional connect-time unlock.
 Movement first refreshes after 100 ms, then every 100 ms. Releasing before the
 first tick sends neither movement nor STOP; after a submitted tick the operation
 ends with global STOP on its original BLE link. Presets send once; Save waits
-three seconds and sends once. A submitted write settles before cancellation
-releases its lane. Reconnect cannot redirect the remaining frames to another
-session. All writes are paced by at least 100 ms.
+three seconds and sends once. The track buttons send STOP one tick after their
+key, as the music card's press-and-release control does; the other music
+controls send once. A submitted write settles before cancellation releases its
+lane. Reconnect cannot redirect the remaining frames to another session. All
+writes are paced by at least 100 ms.
 
 #### Notifications and limits
 
@@ -5461,9 +5492,12 @@ negotiated size or a requirement for these short frames; HA owns MTU negotiation
 
 Complete known ACKs and selected extended motor/white-light/massage/RGB frames
 are diagnostic readbacks. Unknown common records, alarm record fields and full
-fragmented/coalesced stream parity remain unsupported. Raw notifications stay
-in support diagnostics. Sleep-belt and mattress companions, audio, sleep
-services, networking, accounts and OTA are outside this profile.
+fragmented/coalesced stream parity remain unsupported. The bed's music reports
+(Bluetooth audio, source, playback, volume and Music Sync) and its music
+capability reply are not read; the app does not wait for that reply either.
+Raw notifications stay in support diagnostics. Sleep-belt and mattress
+companions, sleep services, networking, accounts and OTA are outside this
+profile.
 
 #### Notes
 

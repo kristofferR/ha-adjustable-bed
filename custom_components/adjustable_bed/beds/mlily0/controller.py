@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass
+from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
@@ -14,13 +15,28 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...codec import richmat as codec
 from ...controller_state import StateKey
 from ...errors import invalid
-from ...profiles.mlily0 import ACTIONS, ALARM_PRESETS, PROFILES
+from ...profiles.mlily0 import (
+    ACTIONS,
+    ALARM_PRESETS,
+    MUSIC_KEYS,
+    MUSIC_SETTING,
+    MUSIC_SYNC,
+    MUSIC_SYNC_LEVELS,
+    MUSIC_VOLUME,
+    MUSIC_VOLUME_MAX,
+    PROFILES,
+)
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..cancellation import settled
 from ..casper_base.protocol import Request
-from ..catalog_buttons import catalog_button
-from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
+from ..catalog_buttons import Kind, catalog_button
+from ..entity_specs import (
+    ControllerButtonSpec,
+    ControllerNumberSpec,
+    ControllerSelectSpec,
+    ControllerStateSensorSpec,
+)
 from ..goodvibe.controller import Link
 from ..mlily_remote.controller import LABELS, MlilyRemoteController
 from .receive import Receiver
@@ -30,6 +46,9 @@ if TYPE_CHECKING:
 
 REAPPLY_ALARM: Final = "mlily0_reapply_alarm"
 SAVED_ALARM_AVAILABLE: Final = StateKey[bool]("mlily0_saved_alarm_available")
+# The music card's settings as last sent; the bed's own reports are not read.
+MUSIC_VOLUME_LEVEL: Final = StateKey[int | None]("mlily0_music_volume")
+MUSIC_SYNC_LEVEL: Final = StateKey[str | None]("mlily0_music_sync")
 
 
 @dataclass(slots=True)
@@ -168,7 +187,7 @@ class MlilyController(MlilyRemoteController):
 
         spec = catalog_button("mlily0_exit_limit", "Exit Limit", initialize)
         assert spec is not None
-        buttons = (*super().controller_button_specs, spec)
+        buttons = (*super().controller_button_specs, spec, *self._music_button_specs)
         if not self.alarm_modes:
             return buttons
         return (*buttons, ControllerButtonSpec(
@@ -186,6 +205,93 @@ class MlilyController(MlilyRemoteController):
         if key == REAPPLY_ALARM:
             return bool(self._alarm)
         return super().controller_button_available(key)
+
+    @property
+    def music(self) -> bool:
+        """Whether the product shows the music card for the bed's speaker."""
+        return PROFILES[self.model].music
+
+    @property
+    def _music_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
+        if not self.music:
+            return ()
+        specs = tuple(
+            catalog_button(
+                key, label, partial(_music_key, key=key), kind=Kind.EXTRA, cancel_movement=False
+            )
+            for key, (label, _, _) in MUSIC_KEYS.items()
+        )
+        return tuple(spec for spec in specs if spec is not None)
+
+    @property
+    def controller_number_specs(self) -> tuple[ControllerNumberSpec, ...]:
+        if not self.music:
+            return ()
+        return (
+            ControllerNumberSpec(
+                "mlily0_music_volume",
+                "mlily0_music_volume",
+                MUSIC_VOLUME_LEVEL,
+                0,
+                MUSIC_VOLUME_MAX,
+                1,
+                lambda controller, level: require_controller(
+                    controller, MlilyController
+                ).set_music_volume(level),
+                cancel_running=False,
+                assumed_state=True,
+                entity_registry_enabled_default=False,
+            ),
+        )
+
+    @property
+    def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
+        if not self.music:
+            return ()
+        return (
+            ControllerSelectSpec(
+                "mlily0_music_sync",
+                "mlily0_music_sync",
+                MUSIC_SYNC_LEVEL,
+                MUSIC_SYNC_LEVELS,
+                lambda controller, option: require_controller(
+                    controller, MlilyController
+                ).set_music_sync(option),
+                entity_registry_enabled_default=False,
+            ),
+        )
+
+    async def music_key(self, key: str) -> None:
+        """Send one of the music card's speaker keys, as the card does."""
+        if not self.music or key not in MUSIC_KEYS:
+            raise invalid("option_unavailable")
+        _, code, releases = MUSIC_KEYS[key]
+        link = self._current()
+        side = self._side(link)
+        # The volume keys step a level the bed does not report.
+        steps = key in ("music_volume_up", "music_volume_down")
+        with self.sent_state(*((MUSIC_VOLUME_LEVEL(None),) if steps else ())):
+            if await self._write(codec.function(code, side, single=link.legacy), link) and releases:
+                await self._write(codec.function(codec.STOP, side, single=link.legacy), link)
+
+    async def set_music_volume(self, level: float) -> None:
+        if not self.music:
+            raise invalid("option_unavailable")
+        if not (0 <= level <= MUSIC_VOLUME_MAX and level == int(level)):
+            raise invalid("value_out_of_range", min=0, max=MUSIC_VOLUME_MAX, step=1)
+        link = self._current()
+        self._side(link)
+        with self.sent_state(MUSIC_VOLUME_LEVEL(int(level))):
+            await self._write(codec.frame(codec.BED, MUSIC_SETTING, MUSIC_VOLUME, int(level)), link)
+
+    async def set_music_sync(self, option: str) -> None:
+        if not self.music or option not in MUSIC_SYNC_LEVELS:
+            raise invalid("option_unavailable")
+        link = self._current()
+        self._side(link)
+        level = MUSIC_SYNC_LEVELS.index(option)
+        with self.sent_state(MUSIC_SYNC_LEVEL(option)):
+            await self._write(codec.frame(codec.BED, MUSIC_SETTING, MUSIC_SYNC, level), link)
 
     @property
     def alarm_modes(self) -> tuple[str, ...]:
@@ -324,6 +430,10 @@ class MlilyController(MlilyRemoteController):
             del self._alarm_replies[name]
             change.acknowledged = True
             self._save_acknowledged_alarm(change)
+
+
+async def _music_key(controller: BedController, key: str) -> None:
+    await require_controller(controller, MlilyController).music_key(key)
 
 
 async def build_controller(ctx: BuildContext) -> MlilyController:

@@ -4,19 +4,27 @@ import asyncio
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from homeassistant.const import CONF_ADDRESS, CONF_NAME
+from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed import button, const, number, select
 from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.goodvibe.controller import Link
 from custom_components.adjustable_bed.beds.mlily0.controller import MlilyController
 from custom_components.adjustable_bed.beds.mlily0.receive import Receiver
 from custom_components.adjustable_bed.codec import richmat as codec
+from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles.mlily0 import ACTIONS, PROFILES
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.test_casper_base import frames
 from tests.test_casper_base import make as casper_make
+from tests.test_mlily_remote_ha import frames as ha_frames
+from tests.test_mlily_remote_ha import shutdown
 
 ROOT = Path(__file__).parent / "fixtures/mlily0"
 
@@ -515,3 +523,129 @@ def test_accepted_massage_and_rgb_fields_are_diagnostics(packet, expected):
     b[-1] ^= 1
     receiver.feed(bytes(b))
     assert events == [] and receiver.rejection == "Invalid notification checksum"
+
+
+# The two products whose objects set the music card flag (offset 0x40).
+MUSIC_PRODUCTS = {"bedm10", "bedm3promusic"}
+MUSIC_KEYS = {
+    "music_bluetooth", "music_source", "music_previous", "music_play_pause",
+    "music_next", "music_volume_down", "music_volume_up",
+}
+
+
+@pytest.mark.parametrize("product", PROFILES)
+def test_music_card_controls_follow_the_product_flag(product):
+    controller, _ = make(product)
+    music = product in MUSIC_PRODUCTS
+    keys = {s.key for s in controller.controller_button_specs if s.key.startswith("music_")}
+    assert keys == (MUSIC_KEYS if music else set())
+    assert [s.key for s in controller.controller_number_specs] == (["mlily0_music_volume"] if music else [])
+    assert [s.key for s in controller.controller_select_specs] == (["mlily0_music_sync"] if music else [])
+    # No capability reply gates the card: it is offered before any connection.
+    assert all(controller.controller_button_available(key) for key in keys)
+    assert not any(
+        s.requires_live_connection for s in controller.controller_button_specs if s.key in keys
+    )
+
+
+def music_runtime(hass, product, *, nordic=False):
+    entry = MockConfigEntry(domain=const.DOMAIN, data={
+        CONF_ADDRESS: "AA:BB:CC:DD:EE:30", CONF_NAME: "MLILY",
+        const.CONF_BED_TYPE: const.BED_TYPE_MLILY0, const.CONF_PROTOCOL_VARIANT: product,
+    })
+    entry.add_to_hass(hass)
+    c = AdjustableBedCoordinator(hass, entry)
+    c._client = MagicMock(is_connected=True)
+    c._client.write_gatt_char = AsyncMock()
+    c._client.stop_notify = AsyncMock()
+    c._client.disconnect = AsyncMock()
+    c._controller = MlilyController(c, product=product)
+    c._offline_controller = MlilyController(c, product=product)
+    c._controller._link = Link(
+        c._client,
+        SimpleNamespace(uuid="tx", handle=1, properties=["write"]),
+        SimpleNamespace(uuid="rx", handle=2, properties=["notify"]),
+        nordic,
+    )
+    c.async_ensure_connected = AsyncMock(return_value=True)
+    c._async_refresh_controller_auth = AsyncMock()
+    return c
+
+
+@pytest.mark.parametrize(("product", "nordic"), [("bedm10", False), ("bedm3promusic", True)])
+async def test_music_card_entities_send_the_cards_frames(hass, product, nordic):
+    c = music_runtime(hass, product, nordic=nordic)
+    buttons = {
+        e._spec.key: e for e in button._button_entities_for(hass, c)
+        if getattr(e, "_spec", None) is not None and e._spec.key in MUSIC_KEYS
+    }
+    volume = next(e for e in number._number_entities_for(hass, c)
+                  if e.translation_key == "mlily0_music_volume")
+    sync = next(e for e in select._select_entities_for(hass, c)
+                if e.translation_key == "mlily0_music_sync")
+    stop = "6e" if nordic else "6e01006edd"
+
+    def key(code):
+        return f"{code:02x}" if nordic else codec.function(code).hex()
+
+    try:
+        expected = {
+            "music_bluetooth": [key(0xD8)],
+            "music_source": [key(0xC4)],
+            # The card's tap-and-release control sends STOP on release.
+            "music_previous": [key(0xD2), stop],
+            "music_play_pause": [key(0xD7), stop],
+            "music_next": [key(0xD3), stop],
+            "music_volume_down": [key(0xD5)],
+            "music_volume_up": [key(0xD4)],
+        }
+        assert set(buttons) == set(expected)
+        with virtual_clock():
+            await volume.async_set_native_value(8)
+            assert volume.native_value == 8
+            for name, sent in expected.items():
+                c._client.write_gatt_char.reset_mock()
+                await buttons[name].async_press()
+                assert ha_frames(c) == sent, name
+            # A volume key moves the level by a step the bed does not report.
+            assert volume.native_value is None
+            c._client.write_gatt_char.reset_mock()
+            await volume.async_set_native_value(15)
+            for option in ("low", "medium", "high", "off"):
+                await sync.async_select_option(option)
+                assert sync.current_option == option
+        # The card's settings stay framed on Nordic too.
+        assert ha_frames(c) == ["6e88d10fd6", "6e88d201c9", "6e88d202ca", "6e88d203cb", "6e88d200c8"]
+        assert volume.native_value == 15
+    finally:
+        await shutdown(c)
+
+
+async def test_track_key_releases_one_tick_later_and_only_after_the_key():
+    controller, c = make("bedm10")
+    await controller.start_notify()
+    loop = asyncio.get_running_loop()
+    times = []
+    c.client.write_gatt_char.side_effect = lambda *_a, **_k: times.append(loop.time())
+    next_track = next(s for s in controller.controller_button_specs if s.key == "music_next")
+    await next_track.press_fn(controller)
+    assert frames(c) == ["6e0100d342", "6e01006edd"]
+    assert times[1] - times[0] == pytest.approx(0.1)
+
+    # A key held back by STOP sends no release of its own.
+    c.client.write_gatt_char.reset_mock()
+    c.cancel_command.set()
+    await next_track.press_fn(controller)
+    assert frames(c) == []
+    await controller.stop_notify()
+
+
+async def test_music_card_has_no_side():
+    controller, c = make("bedm10")
+    await controller.start_notify()
+    with controller.side_scope("right"), raises_key("side_not_supported"):
+        await controller.music_key("music_play_pause")
+    with controller.side_scope("left"), raises_key("side_not_supported"):
+        await controller.set_music_volume(3)
+    assert frames(c) == []
+    await controller.stop_notify()

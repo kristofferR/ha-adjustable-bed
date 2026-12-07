@@ -10147,6 +10147,9 @@
       "l2motion_volume": {
         "name": "Volume"
       },
+      "mlily0_music_volume": {
+        "name": "Volume"
+      },
       "l2motion_treble": {
         "name": "Treble"
       },
@@ -10754,6 +10757,15 @@
         "state": {
           "release": "Press and release",
           "hold": "Press and hold"
+        }
+      },
+      "mlily0_music_sync": {
+        "name": "Music vibration",
+        "state": {
+          "off": "Off",
+          "low": "Low",
+          "medium": "Medium",
+          "high": "High"
         }
       },
       "muuegm_color": {
