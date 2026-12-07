@@ -924,7 +924,7 @@ async def test_public_lease_ends_during_motor_write(
     ids=["one-sleeper", "two-sleepers"],
 )
 async def test_live_sleep_page_reaches_the_sleep_sensors(
-    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations,
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, caplog,
     layout, frames, expected,
 ):
     from homeassistant.helpers import entity_registry as er
@@ -932,9 +932,12 @@ async def test_live_sleep_page_reaches_the_sleep_sensors(
     coordinator, client = await _setup(hass, mock_bleak_client, product_type=layout)
     receive = client.start_notify.await_args.args[1]
     notify = client.services.get_characteristic(codec.NOTIFY)
+    caplog.set_level("DEBUG", "custom_components.adjustable_bed.beds.base")
     for frame, _ in frames:
         receive(notify, bytearray.fromhex(frame))
     await hass.async_block_till_done()
+    # Health data: the debug log keeps only each sample's length.
+    assert "16 bytes" in caplog.text and not any(frame in caplog.text for frame, _ in frames)
     registry = er.async_get(hass)
 
     def state(domain, key):
@@ -954,14 +957,24 @@ async def test_live_sleep_page_reaches_the_sleep_sensors(
         assert state("sensor", f"ergoguest_heart_rate{suffix}") == "unknown"
 
 
-async def test_a_receiver_without_status_keeps_no_sleep_link(
-    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+@pytest.mark.parametrize("problem", ["no_status", "refused"])
+async def test_no_sleep_link_without_a_subscription(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, problem
 ):
+    # Without live samples the link follows the normal connection mode.
     coordinator, _ = await _setup(
-        hass, mock_bleak_client, status=False, product_type="new_dsp_single"
+        hass, mock_bleak_client, status=problem != "no_status",
+        notify_failure=problem == "refused", product_type="new_dsp_single",
     )
-    assert coordinator.controller._link.notify is None
+    assert coordinator.controller._subscription is None
     assert not coordinator._uses_persistent_connection()
+
+
+def test_configure_leaves_the_sleep_page_to_checked_flows():
+    from custom_components.adjustable_bed.config_flow import _configure_questions
+
+    data = {"address": ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_ERGOGUEST}
+    assert _configure_questions(data) is None
 
 
 async def test_no_sleep_sensor_by_default(hass, bed):

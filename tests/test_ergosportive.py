@@ -211,7 +211,7 @@ async def connected(
     ("new_dsp_double", 1, "right", False),
 ])
 async def test_live_sensor_layout_decodes_only_its_sleeper(
-    hass, mock_bleak_client, mode, tag, side, old,
+    hass, mock_bleak_client, caplog, mode, tag, side, old,
 ):
     coordinator, controller = await connected(hass, mock_bleak_client, sensor=mode)
     sender, receive = mock_bleak_client.start_notify.await_args.args
@@ -219,7 +219,10 @@ async def test_live_sensor_layout_decodes_only_its_sleeper(
     frame[15] = tag
     if mode == "new_dsp_single":
         frame[1], frame[14] = 0x0E, 1
+    caplog.set_level("DEBUG", "custom_components.adjustable_bed.beds.base")
     receive(sender, frame)
+    # Health data: the debug log keeps only the sample's length.
+    assert "16 bytes" in caplog.text and frame.hex() not in caplog.text
     keys = bed.SENSOR_KEYS[side]
     state = coordinator.controller_state
     assert state[keys.heart] == 72

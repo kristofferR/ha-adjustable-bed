@@ -2322,6 +2322,8 @@ def _configure_questions(
         BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX,
         BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA,
+        # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
+        BED_TYPE_ERGOGUEST,
     ):
         return None
     profile = setup_profile_for(data)

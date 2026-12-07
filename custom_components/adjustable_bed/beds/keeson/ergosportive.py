@@ -244,7 +244,10 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             except ConnectionError:
                 return
             packet = bytes(data)
-            self.forward_raw_notification(link.notify.uuid, packet)
+            # Live sleep samples are health data: logs keep only their length.
+            self.forward_raw_notification(
+                link.notify.uuid, packet, log_payload=not codec.private_notification(packet)
+            )
             for frame in codec.split_notifications(packet):
                 self._receive_sleep_sample(frame)
                 self._receive_remote(frame)
