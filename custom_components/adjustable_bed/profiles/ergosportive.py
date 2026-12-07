@@ -140,14 +140,20 @@ SOUNDWAVE_MASSAGES: Final = {
 }
 SOUNDWAVE_STEPS: Final = ((300, "massage"), (800, "zero"), (1100, "zero"))
 SOUNDWAVE_221_MS: Final = 1400
-# The massage timer a long press on head or foot massage opens. The all-zone
-# picker also needs a live control-box report, so it is not offered yet.
-MASSAGE_TIMER_ZONES: Final = {"head": "massage_head_up", "feet": "massage_feet_up"}
+# The massage timer a long press on a massage key opens. The all-zone picker
+# needs Hardware218 and a newer control box, as its last report shows.
+MASSAGE_TIMER_ZONES: Final = {
+    "head": "massage_head_up",
+    "feet": "massage_feet_up",
+    "all": "massage_all",
+}
 MASSAGE_TIMER_MINUTES: Final = range(1, 31)
 # When the timer restarts massage: the timer twice, then the Hardware221 zero.
 MASSAGE_TIMER_RESTART_MS: Final = (900, 1100)
 MASSAGE_TIMER_RESTART_221_MS: Final = 1400
 MASSAGE_TIMER_DIRECT_221_MS: Final = 300
+# The app's preferences hold a firmware version it has not been sent as 1.00.
+KEPT_VERSION_DEFAULT: Final = "1.00"
 # How recent a massage report means massage is running: MCU above 2.09, otherwise.
 MASSAGE_REPORT_WINDOW_S: Final = (2.5, 5.5)
 DEFAULT_CONTROLS: Final = ("head", "feet", "flat", "zero_g")

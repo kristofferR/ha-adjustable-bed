@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime
 from unittest.mock import AsyncMock
 
@@ -651,6 +652,121 @@ async def test_little_swallow_pose_follows_the_yoga_screen(hass, mock_bleak_clie
         (800, codec.instruction(0)),
         (1200, codec.instruction(0)),
     ]
+
+
+def _control_box_report(name: str | None, version: int | None) -> bytes:
+    fields = {"BTname": name, "fws": version, "pad": "x" * 20}
+    body = json.dumps({"data": {k: v for k, v in fields.items() if v is not None}}).encode()
+    return b"\xdd\xee\x00\xb0" + body + b"\x00\x00\x00"
+
+
+async def test_all_zone_timer_follows_the_stored_control_box(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    # No control box report yet: the app's picker offers head and foot only.
+    with pytest.raises(ServiceValidationError):
+        controller.validate_massage_timer("all", 10)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    frames = await _timed(
+        controller, mock_bleak_client, lambda: controller.set_zone_massage_timer("all", 10)
+    )
+    timer = b"AA07000F000A00000000000010580200007555"  # 10 minutes, the app's vector
+    secondary = codec.ergosportive_secondary_release()
+    assert frames == [
+        (0, codec.instruction(app.WORDS["massage_all"])),
+        (500, codec.instruction(0)),
+        (800, secondary),
+        (900, timer),
+        (1100, timer),
+        (1400, secondary),
+    ]
+    # The app keeps the report in its preferences; a later connection still offers it.
+    controller.on_disconnect()
+    _, later = await connected(hass, mock_bleak_client, "hardware221")
+    later.validate_massage_timer("all", 10)
+    # An older box does not offer it.
+    receive2 = mock_bleak_client.start_notify.await_args.args[1]
+    receive2(sender, bytearray(_control_box_report("other_box", 200)))
+    with pytest.raises(ServiceValidationError):
+        later.validate_massage_timer("all", 10)
+
+
+@pytest.mark.parametrize("variant", app.VARIANTS)
+async def test_all_zone_timer_keeps_the_firmware_report_across_links(
+    hass, mock_bleak_client, variant
+):
+    _, controller = await connected(hass, mock_bleak_client, variant)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    if variant != "hardware221":
+        # A standard release learns Hardware218 from its firmware report.
+        with pytest.raises(ServiceValidationError):
+            controller.validate_massage_timer("all", 10)
+        receive(sender, bytearray.fromhex("8b00000218000001050205"))
+    controller.validate_massage_timer("all", 10)
+    controller.on_disconnect()
+    _, later = await connected(hass, mock_bleak_client, variant)
+    later.validate_massage_timer("all", 10)
+    # A fresh, older firmware report replaces the kept one, also on later links.
+    receive = mock_bleak_client.start_notify.await_args.args[1]
+    receive(sender, bytearray.fromhex("8b00000217000001050200"))
+    with pytest.raises(ServiceValidationError):
+        later.validate_massage_timer("all", 10)
+    later.on_disconnect()
+    _, last = await connected(hass, mock_bleak_client, variant)
+    with pytest.raises(ServiceValidationError):
+        last.validate_massage_timer("all", 10)
+
+
+async def test_box_version_follows_the_apps_rule(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    controller.validate_massage_timer("all", 10)
+    # A higher version keeps the lower one; a zero replaces it, and the next replaces the zero.
+    receive(sender, bytearray(_control_box_report("smart_bed", 120)))
+    assert controller._control_box == ("smart_bed", 113)
+    # A version-only zero report counts too, as the app applies each field.
+    receive(sender, bytearray(_control_box_report(None, 0)))
+    with pytest.raises(ServiceValidationError):
+        controller.validate_massage_timer("all", 10)
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    controller.validate_massage_timer("all", 10)
+
+
+async def test_a_zero_major_firmware_field_keeps_the_kept_version(hass, mock_bleak_client):
+    _, controller = await connected(hass, mock_bleak_client)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    receive(sender, bytearray.fromhex("8b00000218000001050205"))
+    controller.validate_massage_timer("all", 10)
+    # Bluetooth major byte 0: the app keeps 2.18 and takes only the MCU version.
+    receive(sender, bytearray.fromhex("8b00000000000001050206"))
+    controller.validate_massage_timer("all", 10)
+    assert (controller._stored.bluetooth, controller._stored.mcu) == ("2.18", "2.06")
+
+
+async def test_a_single_kept_version_uses_the_apps_default_for_the_other(hass, mock_bleak_client):
+    # Bluetooth 2.17 with an MCU major byte of 0: the app checks 2.17 against its 1.00 default.
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("smart_bed", 113)))
+    controller.validate_massage_timer("all", 10)
+    receive(sender, bytearray.fromhex("8b00000217000001050005"))
+    with pytest.raises(ServiceValidationError):
+        controller.validate_massage_timer("all", 10)
+
+
+@pytest.mark.parametrize(("mcu", "running"), [("2.10", False), ("2.05", True)])
+async def test_kept_firmware_sets_the_massage_window_before_this_links_report(
+    hass, mock_bleak_client, mcu, running
+):
+    _, controller = await connected(hass, mock_bleak_client, "hardware221")
+    controller._stored.mcu = mcu  # an MCU-only report sets the window too
+    controller._massage_levels = (2, 3)
+    # Three seconds after a report: past the 2.5 s window, inside the 5.5 s one.
+    controller._massage_report_at = asyncio.get_running_loop().time() - 3
+    assert controller._massaging("all") is running
 
 
 @pytest.mark.parametrize("variant", app.VARIANTS)

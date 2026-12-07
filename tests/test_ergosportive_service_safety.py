@@ -116,3 +116,40 @@ async def test_massage_timer_action_restarts_its_zone(
         codec.instruction(app.WORDS[key]), codec.instruction(0), timer, timer,
     ]
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_all_zone_timer_action_needs_the_newer_control_box(
+    hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations
+):
+    from homeassistant.exceptions import ServiceValidationError
+
+    from custom_components.adjustable_bed.profiles import ergosportive as app
+    from tests.test_ergosportive import _control_box_report
+
+    entry, coordinator = await native(hass, mock_bleak_client, "hardware221")
+    device = next(
+        e for e in er.async_get(hass).entities.values() if e.config_entry_id == entry.entry_id
+    ).device_id
+    call = {
+        "device_id": device, "operation": "massage_timer",
+        "massage_zone": "all", "massage_minutes": 10,
+    }
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(const.DOMAIN, "ergosportive_settings", call, blocking=True)
+    sender, receive = mock_bleak_client.start_notify.await_args.args
+    receive(sender, bytearray(_control_box_report("gm_dfu_bed", 130)))
+    # Both zones report a level, so the app only sends the timer.
+    receive(sender, bytearray(b"\xdd\xee\x00\x01" + bytes(4) + bytes((2, 3)) + bytes(12)))
+    writes = []
+
+    async def record(char, frame, **kwargs):
+        writes.append(bytes(frame))
+
+    mock_bleak_client.write_gatt_char.side_effect = record
+    with virtual_clock():
+        await hass.services.async_call(const.DOMAIN, "ergosportive_settings", call, blocking=True)
+    assert writes == [
+        codec.ergosportive_massage_timer(10), codec.ergosportive_secondary_release(),
+    ]
+    assert codec.instruction(app.WORDS["massage_all"]) not in writes
+    assert await hass.config_entries.async_unload(entry.entry_id)

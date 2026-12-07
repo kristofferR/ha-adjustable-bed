@@ -16,6 +16,7 @@ from homeassistant.components.sensor import SensorStateClass
 from homeassistant.util import dt as dt_util
 
 from ...alarm import ALARM_WRITE_ADMISSION, AlarmCapability, AlarmRequest
+from ...app_session import app_session
 from ...card import CARD_LIGHTING, CARD_MASSAGE_TIMER
 from ...codec import ergosportive_settings as settings
 from ...codec import sleep_assistant as codec
@@ -89,6 +90,15 @@ SENSOR_KEYS: Final[dict[app.SensorSide, SensorKeys]] = {
 }
 
 
+@dataclass(slots=True)
+class _Stored:
+    """What the app keeps in its preferences for the address, across connections."""
+
+    control_box: tuple[str, int] | None = None
+    bluetooth: str | None = None
+    mcu: str | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class Link:
     client: BleakClient
@@ -155,6 +165,10 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._storage_received = asyncio.Event()
         self._diagnosis: settings.Diagnosis | None = None
         self._control_box: tuple[str, int] | None = None
+        self._box_versions = 0
+        self._stored = app_session(
+            coordinator.hass, coordinator.address, ("ergosportive_preferences",), _Stored
+        )
         self._remote_status: dict[str, object] = {}
         self._alarm_reports: list[AlarmRecord | None] = []
         self._brightness_pending = False
@@ -298,6 +312,7 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._clock_on_snore_level = False
         self._clock_reply = None
         self._control_box = None
+        self._box_versions = 0
         self._remote_status.clear()
         self._alarm_reports.clear()
         self._massage_report_at = None
@@ -319,8 +334,18 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         return self._alarm_edition is app.AlarmEdition.FADE
 
     @property
+    def _kept_hardware_218(self) -> bool:
+        """The app's Hardware218 check, from the firmware versions it keeps."""
+        bluetooth, mcu = self._stored.bluetooth, self._stored.mcu
+        if bluetooth is None and mcu is None:
+            return self.profile.secondary_release
+        default = app.KEPT_VERSION_DEFAULT
+        return app.alarm_edition(bluetooth or default, mcu or default) is app.AlarmEdition.FADE
+
+    @property
     def _newer_control_box(self) -> bool:
-        box, version = self._control_box or ("", 0)
+        """The app's check of the control box report it keeps."""
+        box, version = self._stored.control_box or ("", 0)
         return (box.lower().startswith("smart_") and version >= 113) or (
             box.lower().startswith("gm_dfu") and version >= 130
         )
@@ -335,6 +360,11 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             bt, mcu = self._versions["bt"], self._versions["mcu"]
             if bt is not None and mcu is not None:
                 self._firmware = (bt, mcu)
+                # The app keeps each version whose major byte is set.
+                if frame[3]:
+                    self._stored.bluetooth = bt
+                if frame[9]:
+                    self._stored.mcu = mcu
                 self._firmware_received.set()
         if (anti_snore := anti_snore_settings(frame)) is not None:
             self._remote_status["anti_snore"] = asdict(anti_snore)
@@ -356,12 +386,18 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                     strict=True,
                 ))
             )
-        if (current := codec.ergosportive_control_box(frame)) is not None:
-            previous = self._control_box
-            # The app stores the latest name and the lowest nonzero version.
-            if previous is not None and previous[1] and (not current[1] or current[1] > previous[1]):
-                current = (current[0], previous[1])
-            self._control_box = current
+        if (report := codec.ergosportive_control_box(frame)) is not None:
+            name, version = report
+            kept_name, kept_version = self._stored.control_box or ("", 0)
+            if name is not None:
+                kept_name = name
+            if version is not None:
+                # The link's first version replaces the kept one; later it takes
+                # a lower version, or any after a zero.
+                self._box_versions += 1
+                if self._box_versions == 1 or not kept_version or version < kept_version:
+                    kept_version = version
+            self._stored.control_box = self._control_box = (kept_name, kept_version)
         if (capacity := mcu_capacity_marker(frame)) is not None:
             self._remote_status["capacity_marker"] = capacity
         if len(frame) == 11 and frame[0] == 0x88:
@@ -378,11 +414,13 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
                 self._alarm_reports.clear()
         newer_box = self._newer_control_box
         hardware_218 = self._hardware_218
+        # The app tracks running massage from the reports it keeps.
+        tracked = self._kept_hardware_218 and newer_box
         massage_report = frame[:2] == b"\xdd\xee" and len(frame) > 3 and frame[3] == 1
-        if massage_report and hardware_218 and newer_box:
+        if massage_report and tracked:
             # Any such report marks massage as running; only the long one carries levels.
             self._massage_report_at = asyncio.get_running_loop().time()
-        if len(frame) == 22 and massage_report and hardware_218 and newer_box:
+        if len(frame) == 22 and massage_report and tracked:
             ticks = int.from_bytes(frame[11:15], "little")
             self._remote_status["massage"] = {
                 "head_level": frame[8], "foot_level": frame[9],
@@ -733,18 +771,20 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         at = self._massage_report_at
         if at is None:
             return False
-        newer = self._firmware is not None and float(self._firmware[1]) > 2.09
+        newer = float(self._stored.mcu or app.KEPT_VERSION_DEFAULT) > 2.09
         window = app.MASSAGE_REPORT_WINDOW_S[0 if newer else 1]
         if asyncio.get_running_loop().time() - at > window:
             return False
         head, foot = self._massage_levels
-        return {"head": head != 0, "feet": foot != 0}[zone]
+        # All zones restart unless both report a level.
+        return {"head": head != 0, "feet": foot != 0, "all": head != 0 and foot != 0}[zone]
 
     def validate_massage_timer(self, zone: str, minutes: int) -> None:
         if (
             zone not in app.MASSAGE_TIMER_ZONES
             or app.MASSAGE_TIMER_ZONES[zone] not in self.profile.controls
             or minutes not in app.MASSAGE_TIMER_MINUTES
+            or zone == "all" and not (self._kept_hardware_218 and self._newer_control_box)
         ):
             raise invalid("ergosportive_settings")
 

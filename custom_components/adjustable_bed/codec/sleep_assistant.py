@@ -505,7 +505,8 @@ def ergosportive_feedback(data: bytes, *, hardware_218: bool) -> ErgoSportiveFee
     return ErgoSportiveFeedback()
 
 
-def ergosportive_control_box(data: bytes) -> tuple[str, int] | None:
+def ergosportive_control_box(data: bytes) -> tuple[str | None, int | None] | None:
+    """The control box report's name and version; the app applies each one it carries."""
     if len(data) <= 36 or data[:2] != b"\xdd\xee" or data[3] != 0xB0:
         return None
     try:
@@ -515,9 +516,9 @@ def ergosportive_control_box(data: bytes) -> tuple[str, int] | None:
     if not isinstance(decoded, dict) or not isinstance(payload := decoded.get("data"), dict):
         return None
     name, version = payload.get("BTname"), payload.get("fws")
-    if isinstance(name, str) and type(version) is int and version >= 0:
-        return name, version
-    return None
+    name = name if isinstance(name, str) else None
+    version = version if type(version) is int and version >= 0 else None
+    return None if name is None and version is None else (name, version)
 
 
 # Softide 1.2.4's auxiliary records are frozen literals, not an inferred

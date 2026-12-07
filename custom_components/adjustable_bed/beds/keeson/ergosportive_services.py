@@ -133,7 +133,7 @@ def register_services(hass: HomeAssistant) -> None:
                 "calibrate_magnitude", "calibrate_leave_bed", "storage", "timed_flat",
                 "massage_timer",
             )),
-            vol.Optional("massage_zone"): vol.In(("head", "feet")),
+            vol.Optional("massage_zone"): vol.In(("head", "feet", "all")),
             vol.Optional("massage_minutes"): vol.All(_whole_number, vol.Range(min=1, max=30)),
             vol.Optional("confirmed"): cv.boolean,
             vol.Optional("enabled"): cv.boolean,
