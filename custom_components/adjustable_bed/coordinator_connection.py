@@ -40,7 +40,7 @@ from .beds.cancellation import settled
 from .beds.gmmotor.sessions import LIVE_ENABLED as GMMOTOR_LIVE_ENABLED
 from .beds.gmmotor.sessions import sleep_intent
 from .ble_auth import is_ble_authentication_error as _is_ble_authentication_error
-from .bluetooth_diagnostics import connection_reachability
+from .bluetooth_diagnostics import connection_reachability, seen_by_connectable_scanner
 from .bluetooth_freshness import async_check_advertisement, async_gate_connection
 from .bluetooth_transport import (
     TransportClass,
@@ -2653,7 +2653,14 @@ class CoordinatorConnectionMixin:
 
                 # Detect connection slot exhaustion and exclude the adapter
                 # on subsequent retries so we try an alternative (issue #152).
-                if "connection slot" in err_str and adapter_result is not None:
+                # HA's no-backend error words an unreachable receiver like a
+                # full adapter. One no connectable scanner sees is unreachable (#1182).
+                if (
+                    "no backend with an available connection slot" in err_str
+                    and not seen_by_connectable_scanner(self.hass, self._address)
+                ):
+                    attempt_details["no_connectable_scanner"] = True
+                elif "connection slot" in err_str and adapter_result is not None:
                     failed_source = attempt_details.get("actual_source") or adapter_result.source
                     if isinstance(failed_source, str) and failed_source:
                         exhausted_adapters.add(failed_source)
