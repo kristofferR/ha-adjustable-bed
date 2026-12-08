@@ -109,9 +109,12 @@ class FlexirestController(SophieController):
 
     async def _startup_step(self, frame: bytes | None, generation: int) -> None:
         # The volume query belongs to the music panel, shown once a reply reports
-        # audio; until then it waits for that reply on this session.
-        if frame == app.VOLUME_QUERY and self._audio is not True:
+        # audio; until then it waits for that reply on this session. It runs on
+        # its own, so a command that preempts startup does not drop it.
+        if frame == app.VOLUME_QUERY:
             self._volume_pending = generation
+            if self._audio is True:
+                self._send_pending_volume_query()
             return
         await super()._startup_step(frame, generation)
 

@@ -627,10 +627,13 @@ async def test_startup_asks_for_the_volume_of_a_bed_with_audio(controller, audio
     controller._remember_audio(audio)
     controller.client.write_gatt_char.reset_mock()
     session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._session = session
     with patch(
         "custom_components.adjustable_bed.beds.solace.sophie.asyncio.sleep", new_callable=AsyncMock
     ):
         await controller._startup(session, controller._generation)
+    if controller._volume_task is not None:
+        await controller._volume_task
     sent = frames(controller)
     assert ("FFFFFFFF0100150B001D04" in sent) is audio  # C067
     if audio:
@@ -751,3 +754,45 @@ async def test_a_cancelled_volume_query_retries_only_after_a_new_command(control
         await controller._volume_task
     assert tries == (2 if preempted else 1)
     assert (frames(controller) == ["FFFFFFFF0100150B001D04"]) is preempted
+
+
+async def test_a_stop_preempting_the_startup_volume_step_still_asks_once(controller):
+    """The scheduled volume query runs on its own, so STOP cannot drop it."""
+    tries = 0
+
+    async def run(query, **_):
+        nonlocal tries
+        tries += 1
+        if tries == 1:
+            controller._coordinator.cancel_counter += 1  # A STOP preempts the query.
+            raise asyncio.CancelledError
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._remember_audio(True)
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    controller.client.write_gatt_char.reset_mock()
+    await controller._startup_step(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    assert controller._volume_task is not None
+    async with asyncio.timeout(1):
+        await controller._volume_task
+    assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067
+
+
+async def test_startup_runs_outside_the_connecting_command(controller):
+    """The connecting command's cancel event would cancel every startup step."""
+    from custom_components.adjustable_bed import command_scheduler
+
+    seen = []
+
+    async def startup(_session, _generation):
+        seen.append(command_scheduler.current_command_context())
+
+    controller._startup = startup
+    token = command_scheduler._CURRENT_COMMAND_CONTEXT.set(object())  # any inherited context fails the test
+    try:
+        await controller.async_after_connect(MagicMock())
+    finally:
+        command_scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
+    await controller._startup_task
+    assert seen == [None]

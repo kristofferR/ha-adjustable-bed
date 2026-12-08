@@ -18,6 +18,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_PRESET_SAVE
 from ...codec import ff_frame as codec
 from ...command_scheduler import (
+    copy_context_without_command,
     current_command_context,
     note_frame_written,
 )
@@ -355,7 +356,10 @@ class SophieControls(SolaceController):
     async def async_after_connect(self, session: ControllerSession) -> None:
         self._cancel_startup()
         generation = self._generation
-        self._startup_task = asyncio.create_task(self._startup(session, generation))
+        # Not the connecting command's: its cancel event would end every step.
+        self._startup_task = asyncio.create_task(
+            self._startup(session, generation), context=copy_context_without_command()
+        )
 
     @abstractmethod
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
