@@ -419,7 +419,7 @@ For a Sealy Posturematic bed with this receiver (a Bluetooth name starting
 with `Star35`), use this profile: it is the one tested on a real bed, a Sealy
 Element. A discovered `Star35` bed offers it as the detected receiver. To add the
 bed yourself, choose **My app isn't listed, or I don't know**, then **Okin
-(other receivers)** and **Sealy Posturematic or DewertOkin Star bed**. The
+(other beds and remotes)** and **Sealy Posturematic or DewertOkin Star bed**. The
 [Sealy Posturematic app](#sealy-posturematic-app) row follows the newer app and
 has not been tested yet.
 
