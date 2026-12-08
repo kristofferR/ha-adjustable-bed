@@ -1424,14 +1424,7 @@ class SequentialTwoLinkTopology(PairTopology):
         del cancel_running
         admission = self._admission
         async with contextlib.AsyncExitStack() as lane:
-            # STOP reserves the transition lane first. Join the command lane
-            # through that same gate so a queued STOP cannot be overtaken.
-            # Release the gate before running: STOP must still preempt a cycle.
-            if any(self._reconnects_for_stop(child) for child in self._children.values()):
-                async with self._pair._connection_mode_transition_lock:
-                    await lane.enter_async_context(self.command_lock)
-            else:
-                await lane.enter_async_context(self.command_lock)
+            await self._join_lane(lane)
             # A STOP (or newer command) bumped one of OUR target sides while we
             # waited — drop this now-stale movement instead of starting it right
             # after the safety stop.
@@ -1573,6 +1566,25 @@ class SequentialTwoLinkTopology(PairTopology):
                 break
         if errors:
             raise PairedSideError(action, errors)
+
+    async def _join_lane(self, lane: contextlib.AsyncExitStack) -> None:
+        # STOP reserves the transition lane first. Join the command lane
+        # through that same gate so a queued STOP cannot be overtaken.
+        # Release the gate before running: STOP must still preempt a cycle.
+        if any(self._reconnects_for_stop(child) for child in self._children.values()):
+            async with self._pair._connection_mode_transition_lock:
+                await lane.enter_async_context(self.command_lock)
+        else:
+            await lane.enter_async_context(self.command_lock)
+
+    @contextlib.asynccontextmanager
+    async def own_link(self, child: BedChild) -> AsyncGenerator[None]:
+        """Hold the one link lane for ``child``'s own connection, other sides released."""
+        async with contextlib.AsyncExitStack() as lane:
+            await self._join_lane(lane)
+            if not await self._release_other_sides(child):
+                raise failed("side_not_released", side="other")
+            yield
 
     async def _release_other_sides(self, keep: BedChild) -> bool:
         """Disconnect every side except ``keep`` (the one-link guard before a

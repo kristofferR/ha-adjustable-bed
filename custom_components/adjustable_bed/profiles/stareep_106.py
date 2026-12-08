@@ -12,7 +12,7 @@ from ..const import STAREEP_APP_PROFILE_106 as VERSION_106
 
 GLOBAL: Final = "global"
 APP_CHOICES: Final = {
-    GLOBAL: "Stareep 1.1.0",
-    VERSION_106: "Stareep 1.0.6",
+    GLOBAL: "Stareep app",
+    VERSION_106: "Stareep app (older)",
 }
 MI_QUERY_DELAY_MS: Final = 1000

@@ -1,6 +1,6 @@
 # ErgoBQ BED
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -186,7 +186,7 @@ No physical STOP-latency or disconnect-failsafe guarantee is established.
 
 **App:** [ErgoBQ](https://play.google.com/store/apps/details?id=com.bestqi.ergobqandroid) 1.8.1 (27), `com.bestqi.ergobqandroid`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

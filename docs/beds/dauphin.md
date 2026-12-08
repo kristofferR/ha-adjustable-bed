@@ -121,7 +121,7 @@ P1 buttons cycle the massage timer, mode, head intensity and foot intensity. P2 
 | Command | P1 | P2 |
 |---|---|---|
 | Clock synchronization (example) | `07 04 7E 0B 01 01 13 17 2A` | `AA 00 00 03 01 08 1A 0C 01 02 13 17 2A 01` |
-| Set daily wake-up to memory 1 at 06:45 | `07 05 06 2D FF 05 00 01 01 01` | `AA 00 00 03 02 08 01 06 2D 01 FF 05 00 01` |
+| Set daily wake-up to memory 1 at 06:45 | `07 05 FF 05 06 2D 00 01 01 01` | `AA 00 00 03 02 08 01 FF 05 01 06 2D 00 01` |
 | Disable alarm | `07 05 00 00 00 00 00 00 00 00` | `AA 00 00 03 02 08 01 00 00 00 00 00 00 00` |
 | Query settings | `00 B0` | `2A 00 00 07 81 00` |
 | Query massage | `00 B0` | `2A 00 00 02 81 01 03` |
@@ -136,7 +136,7 @@ P1 buttons cycle the massage timer, mode, head intensity and foot intensity. P2 
 | massage | `08` |
 <!-- /generated -->
 
-Use `adjustable_bed.set_alarm` with all seven weekdays for a daily alarm. Set the wake action to memory 1 or memory 2 and confirm the saved position. CONFORT and SIGNATURE also offer massage as a wake action. Turning the alarm off uses the receiver's disable command. When setting an alarm, Home Assistant preserves the preference reported by the last enabled alarm during this integration session. Use the shared clock synchronization action if you need to update the bed's clock while connected.
+Use `adjustable_bed.set_alarm` with all seven weekdays for a daily alarm. Set the wake action to memory 1 or memory 2 and confirm the saved position. CONFORT and SIGNATURE also offer massage as a wake action. Turning the alarm off uses the receiver's disable command. When setting an alarm, Home Assistant sends back the soft flag of the last enabled alarm the bed reported during this integration session, or 0 when it has reported none, as the app does. Use the shared clock synchronization action if you need to update the bed's clock while connected.
 
 ## Position Feedback / Notifications
 

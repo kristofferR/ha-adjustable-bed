@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -522,9 +522,6 @@ async def test_native_setup_entities_and_actions(hass, connected_flexirest):
     ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
     await hass.async_block_till_done()
     assert ctrl.supports_solace_audio
-    # Audio volume is registered, and disabled by default like other state sensors.
-    volume = er.async_get(hass).async_get(entity("sensor", "solace_audio_volume"))
-    assert volume is not None and volume.disabled_by is er.RegistryEntryDisabler.INTEGRATION
     for key, expected in (
         ("solace_music_toggle", "FFFFFFFF0100130BFF1A05"),  # C061
         ("solace_music_off", "FFFFFFFF0100130B001B04"),  # C062
@@ -533,16 +530,29 @@ async def test_native_setup_entities_and_actions(hass, connected_flexirest):
             "button", "press", {"entity_id": entity("button", key)}, blocking=True
         )
         assert frames(ctrl)[-1] == expected
-    for data, expected in (
-        ({"action": "select", "track": 1}, "FFFFFFFF0100130B011C04"),  # C065
-        ({"action": "preview", "track": 5}, "FFFFFFFF0100130B85A004"),  # C066
-        ({"action": "query"}, "FFFFFFFF0100150B001D04"),  # C067
-        ({"action": "set_volume", "volume": 5}, "FFFFFFFF0100140B052104"),  # C068
-    ):
-        await hass.services.async_call(
-            DOMAIN, "solace_audio", {"device_id": device_id, **data}, blocking=True
-        )
-        assert frames(ctrl)[-1] == expected
+    # The music panel's track picker (C065) shows what was sent.
+    track = entity("select", "controller_select_solace_music_track")
+    assert hass.states.get(track).attributes["options"] == ["1", "2", "3", "4", "5"]
+    assert hass.states.get(track).attributes["card_section"] == "audio"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": track, "option": "1"}, blocking=True
+    )
+    assert frames(ctrl)[-1] == "FFFFFFFF0100130B011C04"
+    assert hass.states.get(track).state == "1"
+    # The Speaker sets the volume slider's level (C068) and asks for it back (C067);
+    # it shows only the level the bed reports (N8).
+    speaker = entity("media_player", "controller_media_player_speaker")
+    assert hass.states.get(speaker).attributes["card_section"] == "audio"
+    assert hass.states.get(speaker).state == "unknown"
+    await hass.services.async_call(
+        "media_player", "volume_set", {"entity_id": speaker, "volume_level": 1.0}, blocking=True
+    )
+    assert frames(ctrl)[-2:] == ["FFFFFFFF0100140B052104", "FFFFFFFF0100150B001D04"]
+    assert hass.states.get(speaker).state == "unknown"
+    ctrl._parse_notification(bytes.fromhex("FFFFFFFF0100150B032004"))
+    await hass.async_block_till_done()
+    assert hass.states.get(speaker).state == "on"
+    assert hass.states.get(speaker).attributes["volume_level"] == 0.5
 
 
 async def test_explicit_app_setup_and_per_side_ownership():
@@ -576,7 +586,12 @@ async def test_music_controls_follow_the_reported_audio_flag(controller, reply, 
     for description in buttons.values():
         assert description.is_supported is not None
         assert description.is_supported(controller) is audio
-    assert ("solace_audio_volume" in {s.key for s in controller.controller_state_sensor_specs}) is audio
+    music = controller.controller_select_specs
+    assert {s.key for s in music} == ({"solace_music_track"} if audio else set())
+    # Like the music buttons, the track waits for a running movement instead of stopping it.
+    assert not any(s.cancel_running for s in music)
+    speakers = controller.controller_media_player_specs
+    assert [s.key for s in speakers] == (["speaker"] if audio else [])
     assert controller.capability_snapshot() == (None if reply is None else {"audio": audio})
     if audio:
         controller.client.write_gatt_char.reset_mock()
@@ -598,6 +613,65 @@ async def test_volume_reply_reports_the_level(controller):
 
     controller._parse_notification(bytes.fromhex("FFFFFFFF0100150B032004"))  # N8
     assert controller._coordinator.controller_state.get(AUDIO_VOLUME) == 3
+    # The app reads the nibble as the slider's level 1-5; anything else is unknown.
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100150B072404"))
+    assert controller._coordinator.controller_state.get(AUDIO_VOLUME) is None
+
+
+@pytest.mark.parametrize("audio", [False, True])
+async def test_startup_asks_for_the_volume_of_a_bed_with_audio(controller, audio):
+    async def run(query, **_):
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._remember_audio(audio)
+    controller.client.write_gatt_char.reset_mock()
+    session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._session = session
+    with patch(
+        "custom_components.adjustable_bed.beds.solace.sophie.asyncio.sleep", new_callable=AsyncMock
+    ):
+        await controller._startup(session, controller._generation)
+    if controller._volume_task is not None:
+        await controller._volume_task
+    sent = frames(controller)
+    assert ("FFFFFFFF0100150B001D04" in sent) is audio  # C067
+    if audio:
+        assert sent[-1] == "FFFFFFFF0100150B001D04"
+
+
+async def test_late_audio_reply_sends_the_held_volume_query_once(controller):
+    async def run(query, **_):
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller.client.write_gatt_char.reset_mock()
+    session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._session = session
+    with patch(
+        "custom_components.adjustable_bed.beds.solace.sophie.asyncio.sleep", new_callable=AsyncMock
+    ):
+        await controller._startup(session, controller._generation)
+    # Audio is not yet reported, so the volume query waits.
+    assert "FFFFFFFF0100150B001D04" not in frames(controller)
+    controller.client.write_gatt_char.reset_mock()
+    for _ in range(2):
+        controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
+        await asyncio.sleep(0)
+        assert controller._volume_task is not None
+        await controller._volume_task
+    # Sent once, on the session that held it back.
+    assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067
+
+
+async def test_held_volume_query_ends_with_its_session(controller):
+    controller._coordinator.async_execute_controller_query = AsyncMock()
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    controller.on_disconnect()
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
+    await asyncio.sleep(0)
+    controller._coordinator.async_execute_controller_query.assert_not_awaited()
 
 
 async def test_a_changed_audio_flag_is_stored_from_the_reply(controller):
@@ -625,8 +699,123 @@ async def test_audio_writes_recheck_the_reported_flag(controller):
         controller.solace_music_off(),
         controller.solace_select_music(1),
         controller.solace_set_audio_volume(3),
-        controller.solace_query_audio_volume(),
     ):
         with pytest.raises(HomeAssistantError):
             await write
     controller.client.write_gatt_char.assert_not_awaited()
+
+
+async def test_held_volume_query_runs_outside_the_reporting_command(controller):
+    """A command's cancel event would cancel every try of a query that inherited it."""
+    from custom_components.adjustable_bed import command_scheduler
+
+    seen = []
+
+    async def run(query, **_):
+        seen.append(command_scheduler.current_command_context())
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    token = command_scheduler._CURRENT_COMMAND_CONTEXT.set(object())  # any inherited context fails the test
+    try:
+        controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
+    finally:
+        command_scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
+    assert controller._volume_task is not None
+    await controller._volume_task
+    assert seen == [None]
+
+
+@pytest.mark.parametrize("preempted", [False, True])
+async def test_a_cancelled_volume_query_retries_only_after_a_new_command(controller, preempted):
+    """A cancellation no command caused ends the query instead of spinning."""
+    tries = 0
+
+    async def run(query, **_):
+        nonlocal tries
+        tries += 1
+        # A loop that retries without yielding would freeze Home Assistant.
+        assert tries <= 2, "retried without a new command"
+        if tries == 1:
+            if preempted:
+                controller._coordinator.cancel_counter += 1
+            raise asyncio.CancelledError
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    controller.client.write_gatt_char.reset_mock()
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
+    assert controller._volume_task is not None
+    async with asyncio.timeout(1):
+        await controller._volume_task
+    assert tries == (2 if preempted else 1)
+    assert (frames(controller) == ["FFFFFFFF0100150B001D04"]) is preempted
+
+
+async def test_a_stop_preempting_the_startup_volume_step_still_asks_once(controller):
+    """The scheduled volume query runs on its own, so STOP cannot drop it."""
+    tries = 0
+
+    async def run(query, **_):
+        nonlocal tries
+        tries += 1
+        if tries == 1:
+            controller._coordinator.cancel_counter += 1  # A STOP preempts the query.
+            raise asyncio.CancelledError
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._remember_audio(True)
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    controller.client.write_gatt_char.reset_mock()
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    assert controller._volume_task is not None
+    async with asyncio.timeout(1):
+        await controller._volume_task
+    assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067
+
+
+async def test_startup_runs_outside_the_connecting_command(controller):
+    """The connecting command's cancel event would cancel every startup step."""
+    from custom_components.adjustable_bed import command_scheduler
+
+    seen = []
+
+    async def startup(_session, _generation):
+        seen.append(command_scheduler.current_command_context())
+
+    controller._startup = startup
+    token = command_scheduler._CURRENT_COMMAND_CONTEXT.set(object())  # any inherited context fails the test
+    try:
+        await controller.async_after_connect(MagicMock())
+    finally:
+        command_scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
+    await controller._startup_task
+    assert seen == [None]
+
+
+async def test_a_stop_before_startup_reaches_the_link_still_arms_the_volume_query(controller):
+    """Armed at its time, not inside the startup queue a STOP can preempt."""
+
+    async def run(query, **_):
+        # Every startup step is preempted while it waits for the link.
+        if asyncio.current_task() is not controller._volume_task:
+            raise asyncio.CancelledError
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._remember_audio(True)
+    session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._session = session
+    controller.client.write_gatt_char.reset_mock()
+    with patch(
+        "custom_components.adjustable_bed.beds.solace.sophie.asyncio.sleep", new_callable=AsyncMock
+    ):
+        await controller._startup(session, controller._generation)
+    assert controller._volume_task is not None
+    await controller._volume_task
+    assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067

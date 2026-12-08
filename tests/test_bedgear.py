@@ -50,7 +50,9 @@ def client():
     result = MagicMock()
     result.is_connected = True
     # Intentionally noncanonical UUIDs and no characteristic properties.
-    char = SimpleNamespace(uuid="1234FfE10000", handle=7, properties=[])
+    char = SimpleNamespace(
+        uuid="1234FfE10000", handle=7, properties=[], max_write_without_response_size=244
+    )
     result.services = [SimpleNamespace(uuid="abcFFE0123", characteristics=[char])]
     result.disconnect = AsyncMock()
     result.start_notify = AsyncMock()
@@ -490,7 +492,9 @@ async def test_save_snore_release_is_explicit(runtime, clock):
 def test_gatt_last_match_all_subscriptions_and_no_invented_property_gate():
     c = client()
     first = c.services[0].characteristics[0]
-    second = SimpleNamespace(uuid="FFFFffe10001", handle=9, properties=[])
+    second = SimpleNamespace(
+        uuid="FFFFffe10001", handle=9, properties=[], max_write_without_response_size=244
+    )
     c.services.append(SimpleNamespace(uuid="123ffe012", characteristics=[second]))
     link = select_transport(c)
     assert link.write is second and link.notify == (first, second)

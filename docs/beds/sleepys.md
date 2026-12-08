@@ -1,8 +1,10 @@
 # Sleepy's Elite (MFRM)
 
-**Status:** Partly tested (BOX25 STAR receivers work in [#413](https://github.com/kristofferR/ha-adjustable-bed/issues/413), [#617](https://github.com/kristofferR/ha-adjustable-bed/issues/617) and [#702](https://github.com/kristofferR/ha-adjustable-bed/issues/702); BOX15, BOX24 and the Sleepy's Elite app profile need testing)
+**Status:** Partly tested (BOX25 STAR receivers work; BOX15, BOX24 and the Sleepy's Elite app profile need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed) and [SethCalkins](https://github.com/SethCalkins) (BOX25 Star, ported from [ha-dewertokin-bed](https://github.com/sethcalkins/ha-dewertokin-bed))
+
+**Testing:** BOX25 STAR receivers in [#413](https://github.com/kristofferR/ha-adjustable-bed/issues/413), [#617](https://github.com/kristofferR/ha-adjustable-bed/issues/617) and [#702](https://github.com/kristofferR/ha-adjustable-bed/issues/702).
 
 ## Known Models
 
@@ -207,8 +209,8 @@ these screens send nothing, and they have no massage timer.
 ## Home Assistant setup
 
 The bed-type list has one **MFRM Sleepy's Elite app, BOX15, BOX24 and BOX25
-receivers · Sleepy's Elite** row, and the brand list's **Sleepy's Elite: MFRM
-Sleepy's Elite app, BOX15, BOX24 and BOX25 receivers** row opens the same
+control boxes · Sleepy's Elite** row, and the brand list's **Sleepy's Elite: MFRM
+Sleepy's Elite app, BOX15, BOX24 and BOX25 control boxes** row opens the same
 question. The BOX15, BOX24 and BOX25 routes are answers of that question, not
 rows of their own. Setup asks which app or receiver runs the bed:
 

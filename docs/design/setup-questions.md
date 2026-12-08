@@ -71,7 +71,7 @@ returns.
   first: an app its family's question offers is reached through the family
   row, and any other row is its own. The protocol-named routes
   (`PROTOCOL_ROUTES`) are not rows of the app question, so the brand list
-  reaches them through one "Okin (other receivers)" row, and Configure keeps
+  reaches them through one "Okin (other beds and remotes)" row, and Configure keeps
   them by name. Its "Not sure" offers a detected device's controls before
   diagnostics.
 - A family row reads `<apps> · <family>`, and each row of that family's
@@ -217,7 +217,7 @@ These steps serve every bed type or route, so no profile owns them.
 | Step | Purpose |
 |---|---|
 | `user`, `scan`, `scan_result`, `manual`, `select_app`, `select_family`, `bluetooth`, `bluetooth_disambiguate` | Find the bed and pick its app or bed type: `select_app` lists the bed-type list's rows, and its last answer opens the brand list (`select_family`), whose rows are every row of the bed-type list named brand first, an app its family's question offers through the family row |
-| `okin_receiver` | The brand list's "Okin (other receivers)" row: the Okin routes named after their protocol, each by the beds and remotes it came with, and **None of these** |
+| `okin_receiver` | The brand list's "Okin (other beds and remotes)" row: the Okin routes named after their protocol, each by the beds and remotes it came with, and **None of these** |
 | `not_sure_detected` | The brand list's "Not sure" on a device picked first and detected: set it up with the detected controls instead of diagnostics |
 | `bluetooth_confirm` | A discovered bed's app question, from its bed type's own rows, when no family question asks it |
 | `manual_entry` | The address of a bed that is not in range |

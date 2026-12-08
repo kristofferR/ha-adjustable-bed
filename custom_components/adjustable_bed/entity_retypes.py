@@ -37,12 +37,11 @@ from .const import (
     BED_TYPE_SCOTT_LIVING,
     DOMAIN,
 )
-from .paired_coordinator import entity_runtimes
+from .paired_coordinator import PairedBedCoordinator, entity_runtimes
 
 if TYPE_CHECKING:
     from .beds.base import BedController
     from .coordinator import AdjustableBedCoordinator
-    from .paired_coordinator import PairedBedCoordinator
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +61,10 @@ class Retype:
     applies: Callable[[BedController], bool] | None = None
     # A same-domain key rename whose action and arguments stay the same.
     identity_only: bool = False
+    # The new entity starts disabled too: an old row still disabled by default stays so.
+    disabled_by_default: bool = False
+    # A pair's parent "<key>_both" row of the old entity moves to the new one's too.
+    pair_parent: bool = False
 
 
 def _same_key(old_domain: str, new_domain: str, keys: Iterable[str]) -> tuple[Retype, ...]:
@@ -118,6 +121,8 @@ RETYPES: Final[tuple[Retype, ...]] = (
         )
         for zone in ("head", "legs")
     ),
+    # The reported music volume is now the speaker that sets it.
+    Retype("sensor", "solace_audio_volume", "media_player", "controller_media_player_speaker"),
     # Octo's on/off light stays a switch.
     Retype("switch", "under_bed_lights", "light", "under_bed_lights", frozenset({BED_TYPE_OCTO})),
     # Malouf OKIN routes with a usable feedback channel expose feedback-backed light state.
@@ -186,6 +191,14 @@ RETYPES: Final[tuple[Retype, ...]] = (
         "button", "motion_bed_sleepmian", "switch", "controller_switch_motion_bed_sleep_enabled"
     ),
     Retype("button", "adjustamattress_sleep", "switch", "controller_switch_adjustamattress_sleep"),
+    Retype(
+        "button",
+        "casper_music_page_musicbluetoothswitch",
+        "switch",
+        "controller_switch_casper_music_bluetooth",
+        disabled_by_default=True,
+        pair_parent=True,
+    ),
     # Light readings of beds that report their light: the light shows that state.
     *(
         Retype("binary_sensor", key, "light", "under_bed_lights")
@@ -307,7 +320,16 @@ def async_carry_over_retyped_entities(
 ) -> None:
     """Give each retyped entity's new row the old row's ID and user settings."""
     registry = er.async_get(hass)
-    for runtime in entity_runtimes(coordinator):
+
+    def enable(unique_id: str, domain: str) -> None:
+        entity_id = registry.async_get_entity_id(domain, DOMAIN, unique_id)
+        row = registry.async_get(entity_id) if entity_id else None
+        if row is not None and row.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
+            registry.async_update_entity(row.entity_id, disabled_by=None)
+
+    runtimes = entity_runtimes(coordinator)
+    sides_enabled: list[frozenset[tuple[str, str]]] = []
+    for runtime in runtimes:
         for retype in RETYPES:
             if runtime.bed_type in retype.keep_on or (
                 retype.only_on and runtime.bed_type not in retype.only_on
@@ -325,12 +347,25 @@ def async_carry_over_retyped_entities(
                 runtime.entity_unique_id(retype.new_key),
             )
         controller = runtime.capability_controller
-        newly_enabled = controller.newly_enabled_entities if controller is not None else ()
+        newly_enabled = controller.newly_enabled_entities if controller is not None else frozenset()
+        sides_enabled.append(newly_enabled)
         for domain, key in (*NOW_ENABLED, *newly_enabled):
-            entity_id = registry.async_get_entity_id(domain, DOMAIN, runtime.entity_unique_id(key))
-            row = registry.async_get(entity_id) if entity_id else None
-            if row is not None and row.disabled_by is er.RegistryEntryDisabler.INTEGRATION:
-                registry.async_update_entity(row.entity_id, disabled_by=None)
+            enable(runtime.entity_unique_id(key), domain)
+    if isinstance(coordinator, PairedBedCoordinator):
+        for retype in RETYPES:
+            if retype.pair_parent:
+                _carry_over(
+                    registry,
+                    entry,
+                    retype,
+                    coordinator.entity_unique_id(f"{retype.old_key}_both"),
+                    coordinator.entity_unique_id(f"{retype.new_key}_both"),
+                )
+    if isinstance(coordinator, PairedBedCoordinator) and sides_enabled:
+        # A pair's parent offers a button both sides have as one "<key>_both" button.
+        for domain, key in frozenset.intersection(*sides_enabled):
+            if domain == "button":
+                enable(coordinator.entity_unique_id(f"{key}_both"), domain)
 
     @callback
     def report(_hass: HomeAssistant) -> None:
@@ -427,6 +462,7 @@ def _carry_over(
     object_id = split_entity_id(old_id)[1]
     taken = registry.async_is_registered(f"{retype.new_domain}.{object_id}")
     user = er.RegistryEntryDisabler.USER
+    kept = (user, er.RegistryEntryDisabler.INTEGRATION) if retype.disabled_by_default else (user,)
     new = registry.async_get_or_create(
         retype.new_domain,
         DOMAIN,
@@ -434,8 +470,9 @@ def _carry_over(
         config_entry=entry,
         device_id=old.device_id,
         suggested_object_id=None if taken else object_id,
-        # Only the user's choices carry over; v5 decides its own defaults.
-        disabled_by=user if old.disabled_by is user else None,
+        # Only the user's choices carry over, and a default the new entity shares;
+        # v5 decides its own defaults.
+        disabled_by=old.disabled_by if old.disabled_by in kept else None,
         hidden_by=er.RegistryEntryHider.USER
         if old.hidden_by is er.RegistryEntryHider.USER
         else None,

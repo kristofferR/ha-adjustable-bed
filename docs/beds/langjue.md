@@ -58,7 +58,7 @@ Smart Bed and Alya Smart Bed require exactly one characteristic for each role.
 
 ## Detection / Setup
 
-Choose **Comfort Smart Bed app (Langjue)** for the Bluetooth device that the
+Choose **Comfort Smart Bed app** for the Bluetooth device that the
 app uses as its bed. Home Assistant suggests it first when a `Smartbed` name
 has a known catalog code and advertises Nordic manufacturer data without a
 service UUID. Setup asks which app you use and verifies the connected GATT
@@ -286,7 +286,7 @@ Based on Comfort Smart Bed 1.0.6 (`com.sleepthing.langjue_bed`).
 
 #### Setup
 
-Choose **Alya Smart Bed app (Affairs)** and the Bluetooth device you use to
+Choose **Alya Smart Bed app** and the Bluetooth device you use to
 move the bed. Setup suggests the [layout](#catalog-layouts) when the Bluetooth
 name contains a known code in positions `[8:12]`. Code `A206` is Alya with
 head and foot controls.
@@ -435,11 +435,11 @@ this bed profile.
 
 **App:** [Rest Assist](https://play.google.com/store/apps/details?id=com.sleepthing.restassist) 1.0.0, `com.sleepthing.restassist`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **Rest Assist app (Rondure Rotobed)** in the Langjue app list. For an
+Choose **Rest Assist app** in the Langjue app list. For an
 existing entry, use **Reconfigure** to select the app and its layout.
 
 Rest Assist reads Bluetooth name code units `[8:12]`. The name

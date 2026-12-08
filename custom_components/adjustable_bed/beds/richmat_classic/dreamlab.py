@@ -31,7 +31,7 @@ from ...profiles import dreamlab
 from ...profiles.resource_runtime import ResourceRuntime
 from ...state_keys import MASSAGE_TIMER_MINUTES, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
-from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
+from ..catalog_buttons import Kind, catalog_button, classify, is_placeholder, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -381,6 +381,9 @@ class DreamlabController(SessionController):
         name = self._action_name(button, long=long, raw=raw)
         shape = classify(name)
         if shape is None:
+            if not is_placeholder(name):
+                # A control no app's copy is offered for (the music lock tap).
+                return None
             name = f"Control {button.node}"
         save = long or shape is not None and shape.kind is Kind.SAVE
         key = f"{self.button_prefix}_{button.node}" + ("_raw" if raw else "") + ("_long" if long else "")

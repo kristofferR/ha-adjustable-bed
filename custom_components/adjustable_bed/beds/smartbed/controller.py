@@ -12,7 +12,7 @@ from bleak.backends.characteristic import BleakGATTCharacteristic
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
-from ...card import CARD_MASSAGE, CARD_MASSAGE_TIMER
+from ...card import CARD_AUDIO, CARD_MASSAGE, CARD_MASSAGE_TIMER
 from ...codec import okin_nframe
 from ...command_scheduler import CommandOutcome, Delivery, current_command_context, delivered
 from ...const import (
@@ -37,6 +37,7 @@ from ..catalog_buttons import Kind, catalog_button, save_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
+    ControllerMediaPlayerSpec,
     ControllerMotorHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
@@ -1118,12 +1119,13 @@ class SmartBedController(BedController):
                 )
             )
         if self._sonic:
-            buttons.extend(
-                catalog_button(f"smartbed_music_{action}", label, _music(code), kind=Kind.EXTRA)
-                for action, label, code in (
-                    ("play_pause", "Play or pause music", _MUSIC_PLAY_PAUSE),
-                    ("previous", "Previous track", _MUSIC_PREVIOUS),
-                    ("next", "Next track", _MUSIC_NEXT),
+            # A blind toggle: the module never reports playback, so it stays a button.
+            buttons.append(
+                catalog_button(
+                    "smartbed_music_play_pause",
+                    "Play or pause music",
+                    _music(_MUSIC_PLAY_PAUSE),
+                    kind=Kind.EXTRA,
                 )
             )
         return unique_buttons(buttons)
@@ -1206,19 +1208,26 @@ class SmartBedController(BedController):
                         lambda c, v: cast(SmartBedController, c).set_sonic_wave(v),
                         card=CARD_MASSAGE,
                     ),
-                    ControllerNumberSpec(
-                        "smartbed_sonic_volume",
-                        "smartbed_sonic_volume",
-                        SONIC_VOLUME,
-                        0,
-                        15,
-                        1,
-                        lambda c, v: cast(SmartBedController, c).set_sonic_volume(v),
-                    ),
-
                 )
             )
         return tuple(result)
+
+    @property
+    def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
+        if not self._sonic:
+            return ()
+        # The sonic status reports the volume; playback and USB are never reported.
+        return (
+            ControllerMediaPlayerSpec(
+                "smartbed_speaker",
+                volume_key=SONIC_VOLUME,
+                volume_min=0,
+                volume_max=15,
+                set_volume_fn=lambda c, v: cast(SmartBedController, c).set_sonic_volume(v),
+                next_fn=_music(_MUSIC_NEXT),
+                previous_fn=_music(_MUSIC_PREVIOUS),
+            ),
+        )
 
     @property
     def controller_select_specs(self) -> tuple[ControllerSelectSpec, ...]:
@@ -1276,6 +1285,7 @@ class SmartBedController(BedController):
                             _MUSIC_USB_ON if v else _MUSIC_USB_OFF
                         ),
                         assumed_state=True,
+                        card=CARD_AUDIO,
                     ),
 
                 )

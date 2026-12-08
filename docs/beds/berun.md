@@ -1,6 +1,6 @@
 # BERUN
 
-**Status:** Not yet tested (hardware and ATT behavior unverified)
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 

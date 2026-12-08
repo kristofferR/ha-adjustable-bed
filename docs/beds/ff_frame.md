@@ -1,8 +1,10 @@
 # Solace, Woosa Sleep, BedSense, Adjustable bed, Motion Bed and ELECTROBED
 
-**Status:** Partly tested (the Solace S4-Y layout and Woosa Sleep controls are user-confirmed, Woosa in [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606); the other profiles need testing)
+**Status:** Partly tested (the Solace S4-Y layout and Woosa Sleep work; the other profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), Bonopaws and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
+
+**Testing:** Woosa Sleep was confirmed in [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606).
 
 One wire codec (`FF FF FF FF ...` frames on one FFE1 characteristic) serves the
 **Solace** routes, **Woosa Sleep**, **BedSense**, **Adjustable bed**, **Motion Bed**, **Sophie**,
@@ -76,7 +78,7 @@ so the name does not tell which app's controls your bed needs.
   `woosa`), in the [Solace question](#home-assistant-setup).
 - **BedSense** (bed type `bedsense`) is an explicit choice; its layout comes from
   the Bluetooth name or a `bedsense_1` to `bedsense_9` variant.
-- **Adjustable bed 8.0** (bed type `qms_trimix`) requires explicit
+- **Adjustable bed app (QMS / Tri-mix)** (bed type `qms_trimix`) requires explicit
   selection of the app, the model and the confirmed Bluetooth address.
 - **Motion Bed** (bed type `motion_bed`) is an explicit choice that follows the
   app's ordered name routing.
@@ -102,10 +104,10 @@ The **Woosa Sleep app** row in the bed-type list answers the question itself and
 shows the same note. For an existing bed, open the entry's three-dot menu and
 **Reconfigure** (see
 [Changing the app or layout](../CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed));
-**Keep the detected or saved controls** leaves the entry as it is. A Solace entry from before v5 on the name
-routes is asked once, through a repair, whether it uses Woosa Sleep. A Solace
-route change has nothing to check:
-the controller never refuses a link, and Configure never checked one either. A
+**Keep the detected or saved controls** leaves the entry as it is. An older
+Solace entry on the name routes is asked once, through a repair, whether it uses
+Woosa Sleep. A Solace route change has nothing to check, because the controller
+never refuses a link. A
 review lists the added and removed controls before **Apply this change** saves
 it. **Configure** keeps routine settings; the app changes only through
 **Reconfigure**.
@@ -379,21 +381,16 @@ Routes: MotionFlex.
 | Music toggle | `FF FF FF FF 01 00 13 0B FF 1A 05` |
 | Music off | `FF FF FF FF 01 00 13 0B 00 1B 04` |
 | Volume query | `FF FF FF FF 01 00 15 0B 00 1D 04` |
-| Track 1 | `FF FF FF FF 01 00 13 0B 01 1C 04` |
-| Track 1 preview | `FF FF FF FF 01 00 13 0B 81 9C 04` |
-| Track 2 | `FF FF FF FF 01 00 13 0B 02 1D 04` |
-| Track 2 preview | `FF FF FF FF 01 00 13 0B 82 9D 04` |
-| Track 3 | `FF FF FF FF 01 00 13 0B 03 1E 04` |
-| Track 3 preview | `FF FF FF FF 01 00 13 0B 83 9E 04` |
-| Track 4 | `FF FF FF FF 01 00 13 0B 04 1F 04` |
-| Track 4 preview | `FF FF FF FF 01 00 13 0B 84 9F 04` |
-| Track 5 | `FF FF FF FF 01 00 13 0B 05 20 04` |
-| Track 5 preview | `FF FF FF FF 01 00 13 0B 85 A0 04` |
-| Volume 1 | `FF FF FF FF 01 00 14 0B 01 1D 04` |
-| Volume 2 | `FF FF FF FF 01 00 14 0B 02 1E 04` |
-| Volume 3 | `FF FF FF FF 01 00 14 0B 03 1F 04` |
-| Volume 4 | `FF FF FF FF 01 00 14 0B 04 20 04` |
-| Volume 5 | `FF FF FF FF 01 00 14 0B 05 21 04` |
+| Music track 1 | `FF FF FF FF 01 00 13 0B 01 1C 04` |
+| Music track 2 | `FF FF FF FF 01 00 13 0B 02 1D 04` |
+| Music track 3 | `FF FF FF FF 01 00 13 0B 03 1E 04` |
+| Music track 4 | `FF FF FF FF 01 00 13 0B 04 1F 04` |
+| Music track 5 | `FF FF FF FF 01 00 13 0B 05 20 04` |
+| Music volume 1 | `FF FF FF FF 01 00 14 0B 01 1D 04` |
+| Music volume 2 | `FF FF FF FF 01 00 14 0B 02 1E 04` |
+| Music volume 3 | `FF FF FF FF 01 00 14 0B 03 1F 04` |
+| Music volume 4 | `FF FF FF FF 01 00 14 0B 04 20 04` |
+| Music volume 5 | `FF FF FF FF 01 00 14 0B 05 21 04` |
 <!-- /generated -->
 
 #### Queries
@@ -485,7 +482,7 @@ trailers. Each profile section names the replies it consumes:
   `beds/woosa.py` (preset state `FF FF FF FF 03 06 00 <selector>`, program echoes,
   light, volume, alarm and Woosa massage replies).
 - **BedSense**: the ordered memory-indicator rules in `profiles/ff_frame.py`.
-- **Adjustable bed 8.0**: the shared memory and accessory indicator parser with
+- **Adjustable bed app (QMS / Tri-mix)**: the shared memory and accessory indicator parser with
   the app's additional default Q3 observation rules.
 - **Motion Bed**: the state parser in `beds/motion_bed/state.py`.
 - **ELECTROBED S3-4**: forwards raw notifications to support captures.
@@ -567,8 +564,15 @@ observed Bluetooth name. Detection is limited to names beginning with the values
   K2. Both send the same frame ([Massage](#massage)).
 - MotionFlex: brightness 0-10, where level 0 is off; every route with presets
   except Legacy S4-Y has the three light timers ([Lights](#lights)).
-- MotionFlex: relaxing bedtime, music toggle and off buttons
-  ([Audio](#audio)).
+- MotionFlex: relaxing bedtime, **Music** and **Music off** buttons, a
+  **Music track** select (tracks 1-5) showing the track last sent, and a
+  **Speaker** media player that sets the volume (levels 1-5) and shows the
+  level the bed reports ([Audio](#audio)). The bed reports its volume only when
+  asked, so the volume query follows the startup queries, again on its own if a
+  command interrupts them, and every volume change. With the **Release**
+  Bluetooth connection the link can close before the startup query, so the
+  volume stays unknown until the first change. A no-alarm reply that reports no
+  audio makes the Speaker unavailable.
 
 #### Timing
 
@@ -581,16 +585,20 @@ See [Timing](#timing). Presets are single writes without STOP.
   Program frames echoed back ([Presets](#presets), [Memory](#memory)) set or
   clear the same flags. These flags are not position feedback.
 - MotionFlex: brightness (`FF FF FF FF 05 00 01`, level in the next byte),
-  audio volume (`FF FF FF FF 01 00 15 0B`), no-alarm and audio availability
-  (`FF FF FF FF 01 00 03 0B`) and alarm settings (`FF FF FF FF 01 00 04 13`)
-  are decoded into controller state.
+  music volume (`FF FF FF FF 01 00 15 0B`, the low nibble of the next byte,
+  read as the 1-5 level the app's slider sets; other values are unknown),
+  no-alarm and audio availability (`FF FF FF FF 01 00 03 0B`) and alarm
+  settings (`FF FF FF FF 01 00 04 13`) are decoded into controller state.
 
 #### Services
 
-- `adjustable_bed.solace_audio` (MotionFlex, and FlexiRest once it reports
-  audio) selects or previews tracks 1-5, queries the volume and sets volume 1-5.
 - `adjustable_bed.set_alarm` (MotionFlex) programs enabled state, time,
   weekdays, bed action, massage and sound ([Clock and alarm](#clock-and-alarm)).
+- `adjustable_bed.solace_audio` (5.1.0) is gone: the **Music track** select
+  and the **Speaker** replace its track and volume operations. The Speaker's
+  `volume_level` is (`volume` - 1) / 4 of the old 1-5 `volume`. Its volume
+  query is sent by the Speaker itself, and its alarm sound preview has no
+  replacement ([migration](../SERVICES.md#solace)).
 
 #### Evidence
 
@@ -604,7 +612,9 @@ short press.
 
 **App:** [Woosa Sleep](https://play.google.com/store/apps/details?id=com.sn.woosa) 1.1.9 (13), `com.sn.woosa`
 
-**Status:** Tested ([the reporter confirmed working controls](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-5982450770) with v4.0.1 after selecting Woosa, and [everything but the unused alarm](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-6610197925) later)
+**Status:** Tested (everything but the alarm, which the reporter does not use)
+
+Reported in [#606](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-5982450770) and a [later comment](https://github.com/kristofferR/ha-adjustable-bed/issues/606#issuecomment-6610197925).
 
 Behaves as the [Solace name routes](#solace-name-routes), except as below.
 
@@ -856,13 +866,14 @@ replies, lift hold versus click, background taps, massage and light durations.
 
 **App:** Adjustable bed 8.0 (8), `com.wnhz.shidaodianqi`
 
-**Status:** Not yet tested on a physical bed. Signed app commands and app
-indicators were verified with Bluetooth mocks.
+**Status:** Not yet tested
+
+Signed app commands and app indicators were verified with Bluetooth mocks.
 
 #### Setup
 
 Under **Add integration**, choose **Select by app**, then **Adjustable bed app
-(8.0, QMS / Tri-mix)**. Choose the model shown in the app and confirm the
+(QMS / Tri-mix)**. Choose the model shown in the app and confirm the
 Bluetooth address the app controls. Wake the bed and close its app for the
 connection check. Bluetooth names and shared service advertisements do not
 select this profile.
@@ -1406,7 +1417,7 @@ updates after a report or a successful command.
 
 **App:** Sleep Sophie 4.0 (4), `com.sddq.sophie`
 
-**Status:** Not yet tested (hardware unverified)
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1488,7 +1499,7 @@ receiver.
 
 **App:** Sealy FlexiRest 1.0.4 (4), `com.sealy.flexirest`.
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1525,12 +1536,15 @@ the brightness controls accept their supported range after a brightness reply.
 No motor position, angle, extra axes, circulation zones or addressed side controls are exposed.
 
 The bed's own speaker uses MotionFlex's [audio frames](#audio). Like the app's
-music panel, **Music toggle**, **Music off** and **Audio volume** (disabled by
-default) appear once a reply reports audio (the no-alarm or alarm status reply's
-audio byte), and the
-choice is remembered for the bed. `adjustable_bed.solace_audio` then selects
-tracks 1-5, previews the five alarm tracks, reads the volume and sets volume
-1-5. Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning,
+music panel, **Music**, **Music off**, **Music track** (tracks 1-5) and the
+**Speaker** media player appear once a reply reports audio (the no-alarm or
+alarm status reply's audio byte), and the choice is remembered for the bed. The
+track shows what was last sent. The Speaker sets volume 1-5 and shows the level
+the bed reports: the volume query is sent after startup (once the first reply
+reports audio, if that comes later) and after every volume
+change, since the bed answers only when asked. With the **Release** Bluetooth
+connection the link closes before the startup query, so the volume stays
+unknown until the first change. Sleep sensing, phone files, privacy/license screens, Wi-Fi provisioning,
 bed network/cloud/account services and firmware updates are outside this
 profile.
 
@@ -1558,18 +1572,17 @@ profile.
 | Fault query | `FF FF FF FF 03 00 5A 00 02 FE D2` |
 | Music (beds with audio) | `FF FF FF FF 01 00 13 0B FF 1A 05` |
 | Music off (beds with audio) | `FF FF FF FF 01 00 13 0B 00 1B 04` |
-| Audio volume query (beds with audio) | `FF FF FF FF 01 00 15 0B 00 1D 04` |
+| Music volume query (beds with audio) | `FF FF FF FF 01 00 15 0B 00 1D 04` |
 | Saved memory_1 query | `FF FF FF FF 03 00 28 00 03 9F 09` |
 | Saved memory_2 query | `FF FF FF FF 03 00 30 00 03 1F 0E` |
 | Saved tv query | `FF FF FF FF 03 00 18 00 03 9F 06` |
 | Saved zero_g query | `FF FF FF FF 03 00 20 00 03 1E CB` |
 | Saved anti_snore query | `FF FF FF FF 03 00 38 00 03 9E CC` |
 
-| `solace_audio` action | Value 1 | Value 5 |
+| Control | Value 1 | Value 5 |
 |---|---|---|
-| Music track (`select`) | `FF FF FF FF 01 00 13 0B 01 1C 04` | `FF FF FF FF 01 00 13 0B 05 20 04` |
-| Alarm sound preview (`preview`) | `FF FF FF FF 01 00 13 0B 81 9C 04` | `FF FF FF FF 01 00 13 0B 85 A0 04` |
-| Audio volume (`set_volume`) | `FF FF FF FF 01 00 14 0B 01 1D 04` | `FF FF FF FF 01 00 14 0B 05 21 04` |
+| Music track (beds with audio) | `FF FF FF FF 01 00 13 0B 01 1C 04` | `FF FF FF FF 01 00 13 0B 05 20 04` |
+| Music volume (beds with audio) | `FF FF FF FF 01 00 14 0B 01 1D 04` | `FF FF FF FF 01 00 14 0B 05 21 04` |
 
 | Startup / gesture | Milliseconds |
 |---|---|
@@ -1578,6 +1591,7 @@ profile.
 | Controller sync query | 1500 |
 | First saved preset query | 2300 |
 | Between saved preset queries | 500 |
+| Music volume query (beds with audio) | 4800 |
 | Android long-press save / clear threshold | 2000 |
 
 | Selector | Effect |
@@ -1608,7 +1622,7 @@ the brightness entity unknown. No remaining light duration is inferred.
 Alarm replies expose time, enabled state, weekdays, mode and massage. Raw status,
 sound and retained modes outside the selectable set stay in protocol diagnostics.
 The reply's audio flag selects the alarm's chime or music choices and shows the
-music controls. A volume reply (`FF FF FF FF 01 00 15 0B`) reports the volume. A no-alarm reply clears the prior alarm. Fault replies expose
+music controls. A volume reply (`FF FF FF FF 01 00 15 0B`) reports the Speaker's volume. A no-alarm reply clears the prior alarm. Fault replies expose
 the named part and fault, with raw codes retained only in protocol diagnostics.
 Fault part labels do not create extra motor controls.
 
@@ -1645,7 +1659,7 @@ onboard alarm/light behavior still need external user validation.
 
 **App:** [ELECTROBED](https://apkpure.net/electrobed/com.sn.b4u) 1.6 (6), `com.sn.b4u`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

@@ -5,15 +5,16 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Mapping
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import TYPE_CHECKING, Final
 
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
+from ...card import CARD_AUDIO_VOLUME, CARD_MASSAGE
 from ...codec import richmat as codec
-from ...controller_state import StateKey
+from ...controller_state import StateKey, StateUpdate
 from ...errors import invalid
 from ...profiles.mlily0 import (
     ACTIONS,
@@ -33,6 +34,7 @@ from ..casper_base.protocol import Request
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import (
     ControllerButtonSpec,
+    ControllerHoldSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateSensorSpec,
@@ -181,13 +183,88 @@ class MlilyController(MlilyRemoteController):
         await self._write(codec.function(0, action="deviceFunctionItemExitLimit", single=link.legacy), link)
 
     @property
+    def _released_presets(self) -> tuple[str, ...]:
+        """The Mode card's press-only presets: the app sends STOP when they are released."""
+        return PROFILES[self.model].released_presets
+
+    async def async_perform_casper_base_action(
+        self, action: str, *, save: bool = False, music_page: bool = False,
+    ) -> None:
+        if save or music_page or action not in self._released_presets:
+            await super().async_perform_casper_base_action(action, save=save, music_page=music_page)
+            return
+        # A press is the app's tap: the code, then STOP one tick later.
+        await self._press(self.actions[action][0], release_after=0)
+
+    def standard_button_hold_spec(self, key: str) -> ControllerHoldSpec | None:
+        if key == "preset_flat" and "MotorReset" in self._released_presets:
+            return ControllerHoldSpec(self.action_prefix + "MotorReset")
+        return None
+
+    @property
+    def held_control_options(self) -> tuple[str, ...]:
+        return (
+            *super().held_control_options,
+            *(self.action_prefix + name for name in self._released_presets),
+        )
+
+    async def hold_control(self, control: str, duration_ms: int) -> None:
+        self.validate_hold_control(control, duration_ms)
+        action = control.removeprefix(self.action_prefix)
+        if action not in self._released_presets:
+            await super().hold_control(control, duration_ms)
+            return
+        # Held as in the app: the code once at touch-down, with no refresh,
+        # then STOP at release.
+        await self._press(
+            self.actions[action][0], release_after=self.leased_hold_ms(duration_ms) / 1000
+        )
+
+    async def _press(
+        self, code: int, *, release_after: float | None, sent: tuple[StateUpdate, ...] = (),
+    ) -> None:
+        """Send one remote-page key; with ``release_after``, STOP that many seconds later.
+
+        The app's press-only control sends STOP when it is released. STOP follows
+        every key that reached the bed, also when a replacing command cancels the
+        press meanwhile, and the writer's pacing keeps it a tick behind the key.
+        """
+        link = self._current()
+        side = self._side(link)
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        submitted = False
+
+        def submit() -> None:
+            nonlocal submitted
+            submitted = True
+
+        try:
+            with self.sent_state(*sent):
+                pressed = await self._write(
+                    codec.function(code, side, single=link.legacy), link, submitted=submit
+                )
+            if pressed and release_after:
+                await self._wait(started + release_after - loop.time())
+        finally:
+            if release_after is not None and submitted and self._can_release_link(link):
+                await self._release_link(link, side)
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         async def initialize(controller: BedController) -> None:
             await require_controller(controller, MlilyController).exit_limit()
 
         spec = catalog_button("mlily0_exit_limit", "Exit Limit", initialize)
         assert spec is not None
-        buttons = (*super().controller_button_specs, spec, *self._music_button_specs)
+        # The press-only presets hold as in the app; Flat is the standard button.
+        held = {self.action_prefix + name.lower(): name for name in self._released_presets}
+        presets = tuple(
+            replace(s, hold=ControllerHoldSpec(self.action_prefix + held[s.key]))
+            if s.key in held else s
+            for s in super().controller_button_specs
+        )
+        buttons = (*presets, spec, *self._music_button_specs)
         if not self.alarm_modes:
             return buttons
         return (*buttons, ControllerButtonSpec(
@@ -241,6 +318,7 @@ class MlilyController(MlilyRemoteController):
                 cancel_running=False,
                 assumed_state=True,
                 entity_registry_enabled_default=False,
+                card=CARD_AUDIO_VOLUME,
             ),
         )
 
@@ -259,6 +337,7 @@ class MlilyController(MlilyRemoteController):
                 ).set_music_sync(option),
                 cancel_running=False,
                 entity_registry_enabled_default=False,
+                card=CARD_MASSAGE,
             ),
         )
 
@@ -267,24 +346,7 @@ class MlilyController(MlilyRemoteController):
         if not self.music or key not in MUSIC_KEYS:
             raise invalid("option_unavailable")
         _, code, releases = MUSIC_KEYS[key]
-        link = self._current()
-        side = self._side(link)
-        # The volume keys step a level the bed does not report.
-        steps = key in ("music_volume_up", "music_volume_down")
-        submitted = False
-
-        def submit() -> None:
-            nonlocal submitted
-            submitted = True
-
-        try:
-            with self.sent_state(*((MUSIC_VOLUME_LEVEL(None),) if steps else ())):
-                await self._write(codec.function(code, side, single=link.legacy), link, submitted=submit)
-        finally:
-            # The card's tap-up STOP follows every track key that reached the
-            # bed, also when a replacing command cancels the press meanwhile.
-            if releases and submitted and self._can_release_link(link):
-                await self._release_link(link, side)
+        await self._press(code, release_after=0 if releases else None)
 
     async def set_music_volume(self, level: float) -> None:
         if not self.music:

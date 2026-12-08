@@ -56,6 +56,13 @@ class Profile:
         return ai_bed.frame(action.code, action.parameters)
 
 
+# Adaptive mattresses: the factory checks H122 first, then M62BS or M61S.
+ADAPTIVE_MODELS: Final = {"h122": "H122", "m62bs": "M62BS", "m61s": "M61S"}
+ADAPTIVE_SERVICE: Final = "8653000a-43e6-47b7-9cb0-5fc21d4ae340"
+ADAPTIVE_WRITE: Final = "8653000c-43e6-47b7-9cb0-5fc21d4ae340"
+ADAPTIVE_NOTIFY: Final = "8653000b-43e6-47b7-9cb0-5fc21d4ae340"
+# Presentation order and corresponding p1–p6 indexes. The right side adds six.
+ADAPTIVE_ZONES: Final = {"shoulder": 0, "back": 1, "waist": 3, "lumbar": 4, "hip": 5, "leg": 2}
 FFE0: Final = "0000ffe0-0000-1000-8000-00805f9b34fb"
 FFE1: Final = "0000ffe1-0000-1000-8000-00805f9b34fb"
 FEE9: Final = "0000fee9-0000-1000-8000-00805f9b34fb"
@@ -166,6 +173,10 @@ PROFILES: Final = {
         )
         for model in V2_SELECTORS
     },
+    **{
+        model: Profile(model, "ai_bed", 0, {}, ADAPTIVE_SERVICE, ADAPTIVE_WRITE, ADAPTIVE_NOTIFY)
+        for model in ADAPTIVE_MODELS
+    },
 }
 # Bed music, voice prompt volume and their state, identical in both apps.
 AUDIO_COMMANDS: Final = {
@@ -180,6 +191,9 @@ AUDIO_COMMANDS: Final = {
     "voice_volume_up": (0x3E, (1,)),
     "voice_volume_down": (0x3E, (2,)),
 }
+# Settings' voice volume: "minimum volume is 1, maximum is 10", stepped by
+# the voice_volume keys.
+VOICE_VOLUME_RANGE: Final = (1, 10)
 # Restoring Sleep Aid defaults sets this music volume, then the gears after 1.5 s.
 SLEEP_AID_RESET_VOLUME: Final = 19
 ROUTE_CHOICES: Final = {
@@ -189,6 +203,7 @@ ROUTE_CHOICES: Final = {
     "305": "AI Bed: 305, 307 and 309 (shared controls)",
     **{model: f"AI Bed: {model} ({', '.join(V2_SELECTORS[model])})"
        for model in sorted(V2_SELECTORS)},
+    **{model: f"AI Bed: {name} adaptive mattress" for model, name in ADAPTIVE_MODELS.items()},
 }
 
 
@@ -196,6 +211,7 @@ def candidate(name: str) -> bool:
     return any(
         value in name
         for value in (
+            *ADAPTIVE_MODELS.values(),
             "limos",
             "QRRM",
             "MPE_HJ001",

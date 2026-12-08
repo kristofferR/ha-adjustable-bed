@@ -1,6 +1,6 @@
 # Relax Motion
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed).
 
@@ -289,7 +289,7 @@ Based on Relax Motion 1.5.0 (521), `com.motion.rmtrelax`.
 
 **App:** CHEERS Smart Butler 2.0.3 (804), `com.motion.rmtrelax.cheers`.
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

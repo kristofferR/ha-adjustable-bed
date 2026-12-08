@@ -1,6 +1,6 @@
 # Casper Base app
 
-**Status:** Confirmed working on Casper Base MAX
+**Status:** Partly tested (the Casper Base MAX works; other products need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -77,6 +77,11 @@ products and the separate sleep sensors, a
 - Save buttons explicitly request programming; the app's three-second gesture
   does not require holding a Home Assistant button.
 - Actions the bed cannot save have no save button.
+- Stored products with the music flag get the app's music page once the bed
+  answers its music query: a **Bluetooth music** switch and buttons for the
+  sound track, playback, volume and music vibration. The switch shows what the
+  bed reports and stays unavailable until it has; the bed's key toggles, so the
+  switch sends it only to change the state.
 
 ## Protocol Details
 

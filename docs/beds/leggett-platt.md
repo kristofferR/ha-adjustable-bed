@@ -1,6 +1,8 @@
 # Leggett & Platt
 
-**Status:** Partly tested (Gen2 LP Comfort Connect pairing and movement in [discussion #614](https://github.com/kristofferR/ha-adjustable-bed/discussions/614) and [#385](https://github.com/kristofferR/ha-adjustable-bed/issues/385); the QRRM Richmat route's presets in [#504](https://github.com/kristofferR/ha-adjustable-bed/issues/504); other variants and features need more testing)
+**Status:** Partly tested (Gen2 pairing and movement, and the QRRM route's presets; other variants and features need testing)
+
+**Testing:** Gen2 LP Comfort Connect pairing and movement in [discussion #614](https://github.com/kristofferR/ha-adjustable-bed/discussions/614) and [#385](https://github.com/kristofferR/ha-adjustable-bed/issues/385); the QRRM Richmat route's presets in [#504](https://github.com/kristofferR/ha-adjustable-bed/issues/504).
 
 [Discussion #614](https://github.com/kristofferR/ha-adjustable-bed/discussions/614) confirms that a Prodigy LBR with an LP Comfort Connect 209-M001 controller was detected, bonded through an ESPHome Bluetooth proxy, and moved with tested commands. The reporter has not yet checked every motor, preset, massage and lighting control, or long-term connection stability.
 
@@ -53,11 +55,11 @@ Control, LP Comfort and L&P Adjustable Base apps · Leggett & Platt** row. Setup
 | U Series app: back, feet and pillow | Leggett Okin with that app's layout; requires pairing |
 | LP Control app with an LP BED receiver | [Leggett Okin](okin-nframe.md#lp-control) with LP Control's own profile; requires pairing |
 | LP Control app with an LP Comfort Connect base | [Gen2](#gen2-variant); requires pairing |
-| LP Control app with another base (Richmat receiver) | [LP Control](richmat.md#lp-control) on the MlRM receiver; setup asks the motors, massage and light |
+| LP Control app with another base | [LP Control](richmat.md#lp-control) on the MlRM receiver; setup asks the motors, massage and light |
 | LP Comfort | [Prodigy, Flight and other Gen2 catalog receivers](#lp-comfort-prodigy-hf) |
 | L&P Adjustable Base app, MlRM remote | [MlRM](#mlrm-variant) |
 | L&P Adjustable Base app with a QRRM remote (Flat, Zero G, Custom 1, Custom 2) | [Richmat](richmat.md) with the **L&P QRRM (Head, Feet, Flat, Zero G, Custom 1/2)** remote |
-| L&P Adjustable Base app (older version) | [L&P legacy app](richmat.md#lp-legacy-app) (version 2.2.1), which keeps its own row and settings |
+| L&P Adjustable Base app (older) | [L&P legacy app](richmat.md#lp-legacy-app) (version 2.2.1), which keeps its own row and settings |
 | Keep the detected or saved controls | The detected or chosen route |
 
 LP Control on an LP BED receiver has every motor its setup can choose; its
@@ -68,7 +70,7 @@ For an existing bed, open the entry's three-dot menu and **Reconfigure** (see
 **Keep the detected or saved controls** leaves the entry as it is. An entry on the legacy app or on the L&P
 app's QRRM remote gets the same question. A change to the Okin or Gen2 route pairs the
 bed before the review, as setup does; the MlRM, LP Control Richmat, Richmat and
-legacy routes switch unchecked, as Configure did. A bed on the automatic setup of 4.x becomes the
+legacy routes switch unchecked. A bed on the older automatic setup becomes the
 route you choose. A
 review lists the added and removed controls before **Apply this change** saves
 it. **Configure** keeps routine settings; the app, layout and route change only
@@ -343,7 +345,7 @@ fully-featured profile.
 
 **App:** LP Comfort 1.16.0, `com.leggett.patterns`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 ### Setup
 

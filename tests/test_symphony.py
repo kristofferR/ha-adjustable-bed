@@ -149,12 +149,12 @@ def test_dispatch_buffers_only_original_twenty_byte_fe16():
 @pytest.mark.parametrize(
     "packet,expected",
     [
-        ("2a000006810b0024360000040058025902", state.Massage(True, 2, 4, 1, 2, False, 2, 3, True)),
-        ("2a000006810b0024360100040058025902", state.Massage(True, 0, 0, 1, 2, True, 2, 3, True)),
-        ("2a000006810b0000000000040058025902", state.Massage(False, 0, 0, 0, 0, False, 0, 0, True)),
-        # Speaker volume and prompt volume are the high nibbles of bytes 7 and 8;
-        # a prompt-mute nibble other than 0 in byte 12 means unmuted.
-        ("2a000006810b00f4c60000041058025902", state.Massage(True, 2, 4, 1, 2, False, 15, 12, False)),
+        ("2a000006810b0024360000040058025902", state.Massage(True, 2, 4, 1, 2, False, 3, True)),
+        ("2a000006810b0024360100040058025902", state.Massage(True, 0, 0, 1, 2, True, 3, True)),
+        ("2a000006810b0000000000040058025902", state.Massage(False, 0, 0, 0, 0, False, 0, True)),
+        # The prompt volume is the high nibble of byte 8; a prompt-mute nibble
+        # other than 0 in byte 12 means unmuted.
+        ("2a000006810b00f4c60000041058025902", state.Massage(True, 2, 4, 1, 2, False, 12, False)),
     ],
 )
 def test_source_sonic_massage_valid_notifications(packet, expected):
@@ -340,18 +340,17 @@ async def test_sonic_selectors_reach_the_bed_speaker(selector):
     for key in ("previous_track", "play_pause", "next_track", "reset_speaker"):
         await buttons["symphony_" + key].press_fn(ctrl)
     assert buttons["symphony_reset_speaker"].enforce_confirmation
-    await numbers["symphony_speaker_volume"].set_fn(ctrl, 9)
-    assert ctrl._coordinator.controller_state.get(k.SPEAKER_VOLUME) == 8
+    # The app's 2.8.0 page hides the speaker volume slider.
+    assert set(numbers) == {"symphony_prompt_volume"}
     await numbers["symphony_prompt_volume"].set_fn(ctrl, 9)
     await numbers["symphony_prompt_volume"].set_fn(ctrl, 0)
-    # The audio tab's back, play/pause and next keys and Reset Speaker; volume then a
-    # query; prompt volume, unmuting the muted prompt as the app's step up does; 0 mutes.
+    # The audio tab's back, play/pause and next keys and Reset Speaker; prompt volume
+    # after reading the mute, unmuting it as the app's step up does; 0 mutes.
     assert sent == [
         "aa0000060a020005",
         "aa0000060a020007",
         "aa0000060a020006",
         "aa00000609020001",
-        "aa00000604020009",
         "2a0000068100",
         "aa0000060d020009",
         "aa00000609020003",
@@ -369,12 +368,11 @@ def test_other_selectors_have_no_speaker():
     assert not ctrl.controller_number_specs
 
 
-@pytest.mark.parametrize("key", ["symphony_speaker_volume", "symphony_prompt_volume"])
-async def test_a_sent_volume_shows_before_any_reply(key):
+async def test_a_sent_volume_shows_before_any_reply():
     ctrl = bed("0", 9)
-    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 5, 6, False)
+    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 6, False)
     ctrl.write_command = AsyncMock()
-    number = next(s for s in ctrl.controller_number_specs if s.key == key)
+    number = next(s for s in ctrl.controller_number_specs if s.key == "symphony_prompt_volume")
     await number.set_fn(ctrl, 11)
     # No reply arrives; the number shows what reached the bed.
     assert ctrl._coordinator.controller_state.get(number.state_key) == 11
@@ -382,7 +380,7 @@ async def test_a_sent_volume_shows_before_any_reply(key):
 
 async def test_prompt_volume_after_mute_unmutes_before_the_reply_arrives():
     ctrl = bed("0", 9)
-    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 5, 6, False)
+    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 6, False)
     ctrl.write_command = AsyncMock()
     number = next(s for s in ctrl.controller_number_specs if s.key == "symphony_prompt_volume")
     # No sonic reply arrives between the two settings.
@@ -403,7 +401,7 @@ async def test_skipped_unmute_keeps_the_prompt_muted():
     from tests.test_shown_state import _running_command
 
     ctrl = bed("0", 9)
-    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 5, 0, True)
+    ctrl._sonic_state = state.Massage(False, 0, 0, 0, 0, False, 0, True)
     command = _running_command(asyncio.Event())
     token = scheduler._CURRENT_COMMAND_CONTEXT.set(command)
 

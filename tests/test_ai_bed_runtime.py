@@ -385,9 +385,9 @@ async def test_native_number_callbacks_emit_frames():
     c, ctrl, _ = make()
     await ctrl.start_notify()
     for spec in ctrl.controller_number_specs:
-        await spec.set_fn(ctrl, spec.native_max_value)
+        if spec.key != "ai_bed_voice_volume":  # it steps from a reply; see test_ai_bed_audio
+            await spec.set_fn(ctrl, spec.native_max_value)
     assert written(c) == [
-        "aa05601fd0",  # music volume 31
         "aa051204b9",
         codec.frame(0x10, (100, 0)).hex(),
         codec.frame(0x10, (0, 100)).hex(),
@@ -742,8 +742,8 @@ def test_primary_native_control_shapes_and_diagnostics(route):
     c.device_info = {}
     c.entity_side = None
     c.bed_type = "ai_bed"
-    assert [spec.key for spec in ctrl.controller_state_sensor_specs] == (
-        ["ai_bed_voice_volume"] if route == "305" else []
+    assert ("ai_bed_voice_volume" in {spec.key for spec in ctrl.controller_number_specs}) is (
+        route == "305"
     )
     c.controller_state[bed.RAW] = "diagnostic payload"
     assert ctrl.protocol_diagnostics[str(bed.RAW)] == "diagnostic payload"
@@ -754,7 +754,9 @@ def test_primary_native_control_shapes_and_diagnostics(route):
         return
     assert len(_light_entities_for(c.hass, c)) == 1
     assert isinstance(_light_entities_for(c.hass, c)[0], AdjustableBedOnOffLight)
-    assert len(ctrl.controller_switch_specs) == 4  # massage head, foot, both and music
+    # An M2 name is asked for its music reply, so its music is the Speaker.
+    assert len(ctrl.controller_switch_specs) == 3  # massage head, foot and both
+    assert [spec.key for spec in ctrl.controller_media_player_specs] == ["speaker"]
     assert len(ctrl.controller_select_specs) == 3  # massage mode, music track and repeat
     assert ctrl.massage_timer_options == [10, 20, 30]
     assert not ctrl.massage_timer_can_turn_off

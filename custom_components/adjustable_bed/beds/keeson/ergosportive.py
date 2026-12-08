@@ -174,6 +174,16 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
         self._brightness_pending = False
 
     @property
+    def requires_persistent_connection(self) -> bool:
+        # The app's sleep page holds the link while it shows live readings.
+        return super().requires_persistent_connection or bool(self.profile.sensor_layout.channels)
+
+    @property
+    def requests_connection_recovery(self) -> bool:
+        # Without recovery a dropped link ends the live readings until the next command.
+        return bool(self.profile.sensor_layout.channels)
+
+    @property
     def control_characteristic_uuid(self) -> str:
         return codec.WRITE
 
@@ -239,7 +249,10 @@ class ErgoSportiveController(ProfileExecution[app.Profile], BedController):
             except ConnectionError:
                 return
             packet = bytes(data)
-            self.forward_raw_notification(link.notify.uuid, packet)
+            # Live sleep samples are health data: logs keep only their length.
+            self.forward_raw_notification(
+                link.notify.uuid, packet, log_payload=not codec.private_notification(packet)
+            )
             for frame in codec.split_notifications(packet):
                 self._receive_sleep_sample(frame)
                 self._receive_remote(frame)

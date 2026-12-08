@@ -4,20 +4,22 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from math import isfinite
 from time import monotonic
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from homeassistant.components.sensor import SensorDeviceClass
 
 from ...alarm import AlarmCapability, AlarmError, AlarmRequest
 from ...card import (
+    CARD_AUDIO_VOLUME,
     CARD_HIDDEN,
     CARD_LIGHT_TOGGLE,
     CARD_MASSAGE,
+    CARD_UTILITY,
     CardPlacement,
     CardRole,
     CardSection,
@@ -32,7 +34,7 @@ from ...command_scheduler import (
 )
 from ...const import CONF_BLE_DEVICE_NAME
 from ...controller_state import StateKey
-from ...errors import invalid
+from ...errors import failed, invalid
 from ...labels import display_label
 from ...profiles.bedgear import BedgearProfile, Control
 from ...profiles.ergobed import ErgoBedProfile
@@ -222,6 +224,7 @@ class BedgearController(
                 22,
                 1,
                 partial(set_music, index=index),
+                card={"volume": CARD_AUDIO_VOLUME, "vibration": CARD_MASSAGE}.get(channel, CARD_UTILITY),
             )
             for index, (channel, key) in enumerate(
                 zip(CHANNEL_NAMES, (*CHANNELS[:3], self._vibration_state), strict=True)
@@ -318,6 +321,12 @@ class BedgearController(
             raise ValueError("Sound controls are unavailable")
         frame = self._music.aggregate(mode)
         link, cancel = self._current(), self._coordinator.cancel_command
+        # The page writes a mode's four levels as one write without response, so a
+        # link that cannot carry them in one write cannot switch the mode.
+        wrapped = self._text_frame(frame.decode("ascii"))
+        if wrapped is not None and len(wrapped) > link.write.max_write_without_response_size:
+            note_frame_skipped()
+            raise failed("music_mode_write_size")
 
         def commit() -> None:
             self._music.mode = mode
@@ -660,9 +669,25 @@ class BedgearController(
             self._publish_music()
 
     def _reset_music(self) -> None:
+        # The apps store the Custom levels on the phone, so a new session keeps them.
+        custom = self._music.custom
         self._music = Music(volume=self.profile.music_start_volume)
+        self._music.custom = custom
         self._music_sent.clear()
         self._mode_sent = False
+
+    @property
+    def persisted_app_state(self) -> Mapping[str, Any] | None:
+        """The Custom sound levels, which the music page keeps in phone storage."""
+        return {"custom_sound": self._music.custom} if self.profile.music else None
+
+    def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
+        if not self.profile.music or "custom_sound" not in state:
+            return
+        levels = state["custom_sound"]
+        if not isinstance(levels, list):
+            raise TypeError("Stored custom sound levels are not a list")
+        self._music.custom = levels
 
     def _reset_session_state(self) -> None:
         self._receiver = self._receiver_type()

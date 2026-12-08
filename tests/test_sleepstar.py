@@ -31,6 +31,7 @@ from custom_components.adjustable_bed.beds.sleepstar import (
     wrap_environment,
 )
 from custom_components.adjustable_bed.button import ControllerActionButton
+from custom_components.adjustable_bed.card import CARD_AUDIO, CARD_MASSAGE
 from custom_components.adjustable_bed.codec import okin_5a as star
 from custom_components.adjustable_bed.const import (
     BED_TYPE_SLEEPSTAR,
@@ -568,31 +569,81 @@ async def test_reset_saved_positions_needs_confirmation(hass) -> None:
     assert _frames(coordinator) == ["AA00000902075A0103103096A5"] * 55
 
 
-async def test_switch_to_massage_selects_the_normal_sonic_type(hass) -> None:
-    """The massage page's change-mode button leaves acoustic playback."""
-    coordinator = await _runtime(hass)
-    button = _button(coordinator, "sleepstar_massage_mode", hass)
-    with virtual_time(FakeClock()):
-        await button.async_press()
-    normal = "AA00000902075A0103104012A5"
-    assert _frames(coordinator) == [normal, normal, STOP_HEX]
-
-
 def _key(key: int) -> str:
     return f"AA00000902075A01{key:08X}A5"
+
+
+async def test_sonic_mode_selects_massage_or_music_and_shows_what_reached_the_bed(hass) -> None:
+    """changeSonicMassageType: massage (0) or music (1), twice, then STOP."""
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_select_specs if s.key == "sleepstar_sonic_mode")
+    assert spec.options == ("massage", "music")
+    assert spec.card == CARD_MASSAGE
+    assert spec.entity_registry_enabled_default
+    select = AdjustableBedControllerSelect(coordinator, spec)
+    select.hass, select.async_write_ha_state = hass, MagicMock()
+    assert select.current_option is None
+    with virtual_time(FakeClock()):
+        await select.async_select_option("music")
+        assert _frames(coordinator) == [_key(0x03104013)] * 2 + [STOP_HEX]
+        assert select.current_option == "music"
+        coordinator.client.write_gatt_char.reset_mock()
+        await select.async_select_option("massage")
+    assert _frames(coordinator) == [_key(0x03104012)] * 2 + [STOP_HEX]
+    assert select.current_option == "massage"
+
+
+async def test_usb_music_switch_plays_and_leaves_usb_playback(hass) -> None:
+    """playUSBMusic twice then STOP turns it on; exitUSBMode twice turns it off."""
+    from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
+
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_switch_specs if s.key == "sleepstar_usb_music")
+    assert spec.card == CARD_AUDIO
+    assert not spec.entity_registry_enabled_default
+    switch = AdjustableBedControllerSwitch(coordinator, spec)
+    switch.hass, switch.async_write_ha_state = hass, MagicMock()
+    assert switch.assumed_state
+    assert switch.is_on is None
+    with virtual_time(FakeClock()):
+        await switch.async_turn_on()
+        assert _frames(coordinator) == [_key(0x03105003)] * 2 + [STOP_HEX]
+        assert switch.is_on is True
+        coordinator.client.write_gatt_char.reset_mock()
+        await switch.async_turn_off()
+    assert _frames(coordinator) == [_key(0x03104031)] * 2
+    assert switch.is_on is False
+
+
+async def test_usb_music_held_back_keeps_what_was_last_sent(hass) -> None:
+    """A USB command whose frames never reached the bed does not show."""
+    from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
+
+    coordinator = await _runtime(hass)
+    controller = coordinator.controller
+    assert controller is not None
+    spec = next(s for s in controller.controller_switch_specs if s.key == "sleepstar_usb_music")
+    switch = AdjustableBedControllerSwitch(coordinator, spec)
+    switch.hass, switch.async_write_ha_state = hass, MagicMock()
+    with virtual_time(FakeClock()):
+        await switch.async_turn_on()
+        coordinator.client.write_gatt_char.side_effect = RuntimeError("link lost")
+        with pytest.raises(RuntimeError):
+            await switch.async_turn_off()
+    assert switch.is_on is True
 
 
 @pytest.mark.parametrize(
     ("key", "frames"),
     [
-        # changeSonicMassageType(1), prev, play, next, playUSBMusic: twice, then STOP.
-        ("sleepstar_music", [_key(0x03104013)] * 2 + [STOP_HEX]),
+        # prev, play and next: twice, then STOP.
         ("sleepstar_previous_track", [_key(0x03104018)] * 2 + [STOP_HEX]),
         ("sleepstar_play_pause", [_key(0x0310401A)] * 2 + [STOP_HEX]),
         ("sleepstar_next_track", [_key(0x03104019)] * 2 + [STOP_HEX]),
-        ("sleepstar_usb_play", [_key(0x03105003)] * 2 + [STOP_HEX]),
-        # exitUSBMode and resetSoundEffect: twice, no STOP.
-        ("sleepstar_usb_exit", [_key(0x03104031)] * 2),
         # The volume keys repeat while held; one press is one tap, then the
         # button-up's STOP.
         ("sleepstar_volume_up", [_key(0x03104016), STOP_HEX]),

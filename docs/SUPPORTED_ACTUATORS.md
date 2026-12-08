@@ -15,11 +15,11 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 |-------|------------|
 | A H Beard | [Okin](beds/okin-nframe.md) |
 | ActiveBreeze | [Tempur Sleeptracker-AI](beds/sleeptracker.md) |
-| Aeroflex | [Aeroflex 1.1.0](beds/richmat.md#aeroflex), [Aeroflex Bed](beds/richmat.md#aeroflex-bed) |
+| Aeroflex | [Aeroflex](beds/richmat.md#aeroflex), [Aeroflex Bed](beds/richmat.md#aeroflex-bed) |
 | AI Bed | [AI Bed](beds/ai_bed.md) |
 | Alya | [Alya Smart Furnishing](beds/alya.md), [Alya Smart Bed (Affairs)](beds/langjue.md#alya-smart-bed) |
 | Amada | [SmartBed app](beds/smartbed.md), [Amada Smart](beds/okin-nframe.md#amada-smart) |
-| AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control (SJRN)](beds/richmat.md#aminach-control) |
+| AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
 | Avocado | [Richmat](beds/richmat.md) |
@@ -198,7 +198,7 @@ DewertOkin controllers are sold under many more names; see
 The bed's Bluetooth name, shown in **Pick any Bluetooth device** and in
 diagnostics, often points to its family:
 
-- A name beginning with accepted `QMS-IQ`, `QMS-I06`, `QMS-LQ`, `QMS-L04`, `QMS-JQ-D`, `QMS4`, `QMS-NQ`, `QMS3`, `QMS-MQ`, `QMS2`, `My QMS2`, `SealyMF`, or exact `S4-Y-<digits>-<id>` → [Solace](beds/ff_frame.md#solace-name-routes)
+- A name beginning with `QMS-IQ`, `QMS-I06`, `QMS-LQ`, `QMS-L04`, `QMS-JQ-D`, `QMS4`, `QMS-NQ`, `QMS3`, `QMS-MQ`, `QMS2`, `My QMS2`, `SealyMF`, or exact `S4-Y-<digits>-<id>` → [Solace](beds/ff_frame.md#solace-name-routes)
 - `HHC*` → MotoSleep
 - `DPG*` or `Desk*` → Linak
 - `Mouselet*` → Kaidi
@@ -240,12 +240,12 @@ and [request bed support](https://github.com/kristofferR/ha-adjustable-bed/issue
 
 ### TOPSKY TV MOUNT
 
-The **TOPSKY TV MOUNT** app (version 1.2.6) controls a TV mount, not a bed, so
+The **TOPSKY TV MOUNT** app controls a TV mount, not a bed, so
 it is outside this integration. Other Okin apps and beds are not affected.
 
 ### SmartSofa
 
-The **SmartSofa** app (version 1.1.3) controls sofas, recliners and their
+The **SmartSofa** app controls sofas, recliners and their
 accessories, not beds, so it is outside this integration.
 
 ### WiFi and Cloud-Based Beds
@@ -256,10 +256,10 @@ Beds that won't be supported:
 - **Sleeptracker-AI cloud features**: accounts, sleep data, Wi-Fi setup and other cloud services of Tempur-Pedic Ergo, BeautyRest SmartMotion and Serta Motion bases. The Tempur Sleeptracker-AI processor's direct Bluetooth controls on TEMPUR-Ergo ProSmart / ProSmart Air and ActiveBreeze beds are supported; see the [Sleeptracker processor guide](beds/sleeptracker.md)
 - **Logicdata eLift / desk controllers**: use local network control, not Bluetooth
 - **ErgoWifi**: uses a cloud service
-- **Layla Adjustable Base Remote** (version 1.1.5): controls the bed over Wi-Fi
+- **Layla Adjustable Base Remote**: controls the bed over Wi-Fi
   or a cloud service. Other Layla controllers may use Bluetooth.
 
-LOGICDATA MOTIONrelax BLE app layouts have an explicit [LOGICDATA app profile](beds/jiecang.md#motionrelax-phone-and-tablet) over the Jiecang codec; the Sleep Smart Air Mattress app has its own [bed profile](beds/jiecang.md#sleep-smart-air-mattress-bed) and [pump type](beds/logicdata-sleep-smart.md). Existing legacy [Jiecang](beds/jiecang.md#legacy-route) entries retain their original protocol.
+LOGICDATA's Bluetooth beds are supported: the MOTIONrelax app's beds through the [LOGICDATA app profile](beds/jiecang.md#motionrelax-phone-and-tablet), and the Sleep Smart Air Mattress through its [bed profile](beds/jiecang.md#sleep-smart-air-mattress-bed) and [pump](beds/logicdata-sleep-smart.md).
 
 If you have one of these beds, consider running [smartbed-mqtt](https://github.com/richardhopton/smartbed-mqtt) as an add-on or make a separate integration for WiFi/Cloud adjustable beds.
 

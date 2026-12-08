@@ -33,7 +33,7 @@ from ...profiles.richmat import RICHMAT_CLASSIC
 from ...state_keys import DESK_HEIGHT
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController
 from ..builder import BuildContext
-from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
+from ..catalog_buttons import MUSIC_LOCK_CODE, Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     DESK_HEIGHT_SENSOR,
     ControllerButtonSpec,
@@ -43,7 +43,7 @@ from ..entity_specs import (
     ControllerStateSensorSpec,
     MotorControlSpec,
 )
-from ..richmat.labels import resource_label
+from ..richmat.labels import remote_music_name, resource_label
 from . import rise
 from .caller import RETAIN, Selection, effective_status, nordic_label, transition
 from .profiles import RISE_APPS, Control, controls, load_catalog
@@ -227,7 +227,12 @@ class RichmatClassicController(BedController):
         return self._nordic_label(self._button(node)) is not None
 
     def _control_label(self, button: Control) -> str:
-        return self._app_name(button) or self._nordic_label(button) or resource_label(button.label)
+        return (
+            self._app_name(button)
+            or self._nordic_label(button)
+            or remote_music_name(button.short)
+            or resource_label(button.label)
+        )
 
     def _app_name(self, button: Control) -> str | None:
         """The app's name for a control the catalog leaves as "Control N"."""
@@ -257,6 +262,9 @@ class RichmatClassicController(BedController):
 
     def _long_press_label(self, button: Control, label: str) -> str:
         """The name of a key's distinct long press; ``label`` names its tap."""
+        if button.short == f"{MUSIC_LOCK_CODE:02X}" and button.long == "84":
+            # The music lock key's five-second press is the bed's own lock.
+            return "Lock"
         return f"{label} (long press)"
 
     def _validate_saved_alarm_selection(self, selected: object) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import replace
@@ -10,6 +11,7 @@ from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_PRESETS
@@ -18,6 +20,7 @@ from ...command_scheduler import (
     CommandKind,
     capture_caller_cancellation,
     command_frames_counted,
+    copy_context_without_command,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -36,7 +39,7 @@ from ..entity_specs import (
     PositionNumberSpec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy, ControllerSession
-from .controller import AUDIO_VOLUME
+from .controller import AUDIO_VOLUME, reported_volume
 from .sophie import SophieController
 from .sophie_state import (
     ALARM_ENABLED,
@@ -48,6 +51,8 @@ from .sophie_state import (
     ALARM_WEEKDAYS,
     SYNC_SUPPORTED,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 FAULT: Final = StateKey[str]("flexirest_fault")
 ALARM_AUDIO: Final = StateKey[bool]("flexirest_alarm_audio")
@@ -75,6 +80,9 @@ class FlexirestController(SophieController):
         )
         self._reported_alarm: tuple[int, bytes] | None = None
         self._session: ControllerSession | None = None
+        # The startup volume query a session held back until a reply reports audio.
+        self._volume_pending: int | None = None
+        self._volume_task: asyncio.Task[None] | None = None
 
     @property
     def profile(self) -> SolaceProfile:
@@ -97,7 +105,45 @@ class FlexirestController(SophieController):
         return True
 
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
-        return app.startup_schedule()
+        return [*app.startup_schedule(), (app.VOLUME_QUERY_DELAY_MS, app.VOLUME_QUERY)]
+
+    def _startup_detached(self, frame: bytes | None, generation: int) -> bool:
+        # The volume query belongs to the music panel, shown once a reply reports
+        # audio; until then it waits for that reply on this session. It is armed
+        # at its time and runs on its own, so a command that preempts startup,
+        # even while startup waits for the link, does not drop it.
+        if frame != app.VOLUME_QUERY:
+            return False
+        self._volume_pending = generation
+        if self._audio is True:
+            self._send_pending_volume_query()
+        return True
+
+    def _send_pending_volume_query(self) -> None:
+        """Send the held-back startup volume query once, on the session that held it."""
+        generation, session = self._volume_pending, self._session
+        if generation != self._generation or session is None or not session.is_current():
+            return
+        self._volume_pending = None
+
+        def current() -> bool:
+            return generation == self._generation and session.is_current()
+
+        async def read() -> None:
+            try:
+                await self._query_until_sent(lambda: self.write_command(app.VOLUME_QUERY), current)
+            except (BleakError, ConnectionError, RuntimeError) as err:
+                _LOGGER.debug("FlexiRest volume query failed: %s", err)
+
+        # Not the reporting command's context: its cancel event would end every try.
+        self._volume_task = asyncio.create_task(read(), context=copy_context_without_command())
+
+    def _cancel_startup(self) -> None:
+        super()._cancel_startup()
+        self._volume_pending = None
+        if self._volume_task is not None:
+            self._volume_task.cancel()
+            self._volume_task = None
 
     def _current_identity(self) -> tuple[str, object, object, int]:
         data = self._coordinator.entry.data
@@ -314,17 +360,13 @@ class FlexirestController(SophieController):
         self._require_audio()
         await super().solace_music_off()
 
-    async def solace_select_music(self, track: int, *, preview: bool = False) -> None:
+    async def solace_select_music(self, track: int) -> None:
         self._require_audio()
-        await super().solace_select_music(track, preview=preview)
+        await super().solace_select_music(track)
 
     async def solace_set_audio_volume(self, level: int) -> None:
         self._require_audio()
         await super().solace_set_audio_volume(level)
-
-    async def solace_query_audio_volume(self) -> None:
-        self._require_audio()
-        await super().solace_query_audio_volume()
 
     @property
     def has_dynamic_controller_entities(self) -> bool:
@@ -409,17 +451,6 @@ class FlexirestController(SophieController):
             ControllerStateSensorSpec(
                 "flexirest_fault", "flexirest_fault", FAULT, "mdi:alert-circle"
             ),
-        ) + (
-            (
-                ControllerStateSensorSpec(
-                    key="solace_audio_volume",
-                    translation_key="solace_audio_volume",
-                    state_key=AUDIO_VOLUME,
-                    icon="mdi:volume-high",
-                ),
-            )
-            if self.supports_solace_audio
-            else ()
         )
 
     @property
@@ -513,6 +544,8 @@ class FlexirestController(SophieController):
         session = self._session
         if changed and session is not None and session.is_current():
             session.persist_capability_snapshot()
+        if audio:
+            self._send_pending_volume_query()
         return audio
 
     async def lights_off(self) -> None:
@@ -588,9 +621,7 @@ class FlexirestController(SophieController):
             # its sync rows; it does not prove a change in physical sync state.
             self._raw["android_sync_row_after_alarm"] = "hidden"
         if data.startswith(codec.HEADER + bytes((1, 0, 0x15, 11))) and len(data) >= 9:
-            # The volume reply: the app parses byte 8's low nibble as a decimal number.
-            if (volume := data[8] & 0x0F) <= 9:
-                updates.append(AUDIO_VOLUME(volume))
+            updates.append(AUDIO_VOLUME(reported_volume(data[8])))
         if data.startswith(codec.HEADER + bytes((3, 4))) and len(data) >= 10:
             part, fault = data[6:8].hex().upper(), data[8:10].hex().upper()
             self._raw.update(fault_part=part, fault_code=fault)

@@ -1,7 +1,8 @@
 """Layout-owned actions, with STOP admission captured before lazy imports."""
 
 import asyncio
-from contextlib import ExitStack
+from collections.abc import Callable
+from contextlib import ExitStack, nullcontext
 
 import voluptuous as vol
 from homeassistant.const import CONF_DEVICE_ID
@@ -16,6 +17,7 @@ from ...paired_coordinator import BedChild, PairedBedCoordinator, SingleAddressS
 from ...services import (
     DEVICE_IDS,
     SIDE_FIELD,
+    BedTarget,
     _call_targets,
     _capture_command_admission,
     _child_side,
@@ -93,10 +95,11 @@ async def handle_jerome(call: ServiceCall) -> None:
         ):
             raise invalid("action_stopped")
 
+    if grouping:
+        await _change_groups(targets, group, lambda: require_batch(preparing=True))
+        return
+
     def validate(controller: JeromeController) -> None:
-        if grouping:
-            controller.validate_group(group)
-            return
         if utility:
             controller.validate_utility(
                 call.data["action"], call.data.get("rgb_color"), call.data.get("aroma_times")
@@ -112,9 +115,6 @@ async def handle_jerome(call: ServiceCall) -> None:
 
     async def execute(controller: JeromeController) -> None:
         require_batch()
-        if grouping:
-            await controller.set_group(group)
-            return
         if utility:
             if call.data["action"] == "light_color":
                 await controller.set_light_color(call.data["rgb_color"])
@@ -212,6 +212,40 @@ async def handle_jerome(call: ServiceCall) -> None:
             resource=resource,
             admissions=admissions,
         )
+
+
+async def _change_groups(
+    targets: list[tuple[BedTarget, str]], group: str | None, admit: Callable[[], None]
+) -> None:
+    """Change each receiver's group on its own connection, one receiver at a time.
+
+    Every receiver passes before the first changes, without connecting: a
+    connection would run the bed's control startup, which the app's group
+    change never does.
+    """
+    from .jerome import JeromeController, async_set_group
+
+    receivers = []
+    for parent, side in targets:
+        for child in _command_targets(parent, side):
+            if isinstance(child, SingleAddressSideCoordinator):
+                raise invalid("jerome_feature_scope")
+            controller = child.capability_controller
+            if not isinstance(controller, JeromeController):
+                raise invalid("action_for_other_beds", beds="Jerome's power base")
+            controller.validate_group(group)
+            receivers.append((parent, child))
+    for parent, receiver in receivers:
+        admit()
+        # A one-link pair keeps its lane, its other side released, until the
+        # group connection has closed.
+        async with (
+            parent.async_own_link(receiver)
+            if isinstance(parent, PairedBedCoordinator)
+            else nullcontext()
+        ):
+            # A STOP accepted while the link opens cancels the write as well.
+            await async_set_group(receiver, group, admit=admit)
 
 
 def async_register_jerome_services(hass: HomeAssistant) -> None:

@@ -175,7 +175,6 @@ ACTION_FLAGS: dict[str, str] = {
     "factory_reset": "supports_factory_reset",
     "solace_music_toggle": "supports_solace_audio",
     "solace_music_off": "supports_solace_audio",
-    "solace_query_audio_volume": "supports_solace_audio",
     "rmcontrol_query_alarms": "supports_rmcontrol_alarm",
     "rmcontrol_query_anti_snore": "supports_rmcontrol_anti_snore",
 }
@@ -221,7 +220,6 @@ FAMILY_ACTIONS = frozenset(
         "rmcontrol_query_anti_snore",
         "solace_music_off",
         "solace_music_toggle",
-        "solace_query_audio_volume",
     }
 )
 
@@ -3201,10 +3199,15 @@ def route_scenarios() -> list[Scenario]:
             entry_data={const.CONF_PRODUCT_TYPE: product}, layout_id="symphony"))
     for product in ("cool_flow", "level5", "eco_comfort"):
         for route in ("n1", "w1", "w2", "w3", "w4", "w5"):
+            replies = {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f",
+                       "write:01": "6e090100786e0e00037f", "write:6e2008060300009f": "6e200d060302004245442d31cf"}
+            if product == "level5":
+                # The music query's status reply: Bluetooth music off.
+                replies["write:6e15010185"] = "6e90b000ae"
+                replies["write:01"] += "6e90b000ae"
             scenarios.append(Scenario(id=f"thrivesleep:{product}:{route}", bed_type="thrivesleep",
                 protocol_variant=product, entry_data={const.CONF_PROTOCOL_VARIANT: product}, layout_id=f"thrivesleep:{route}",
-                replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f",
-                         "write:01": "6e090100786e0e00037f", "write:6e2008060300009f": "6e200d060302004245442d31cf"}))
+                replies=replies))
     for product in ("afeg302", "afeg350"):
         for route in ("n1", "w1", "w2", "w3", "w4", "w5"):
             scenarios.append(Scenario(id=f"super_colchones:{product}:{route}", bed_type="super_colchones",
@@ -4701,6 +4704,11 @@ def build_scenarios() -> list[Scenario]:
         for layout in ("b1", "b2", "c1", "d1")
     )
     scenarios.extend(Scenario(id=f"ai_bed:{route}", bed_type="ai_bed", protocol_variant=route, layout_id=f"ai_bed:{route}") for route in ("limos", "hj001", "qrrm"))
+    for model, name in (("h122", "H122"), ("m62bs", "M62BS")):
+        scenarios.append(Scenario(
+            id=f"ai_bed:{model}", bed_type="ai_bed", protocol_variant=model,
+            layout_id="mpe_v2:adaptive", entry_data={"ble_device_name": name},
+        ))
     for model, name in (("201", "MpeV2B-3"), ("209", "MpeV2B-9-M1")):
         scenarios.append(Scenario(
             id=f"ai_bed:{model}", bed_type="ai_bed", protocol_variant=model, layout_id="mpe_v2",
@@ -5256,7 +5264,9 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
     if scenario.bed_type == "solace" and scenario.protocol_variant in {"sleep_sophie", "homekobo"}:
         coordinator.ble_device_name = scenario.entry_data["ble_device_name"]
-    if scenario.bed_type == "mpe_v2" or scenario.bed_type == "ai_bed" and scenario.layout_id == "mpe_v2":
+    if scenario.bed_type == "mpe_v2" or scenario.bed_type == "ai_bed" and scenario.layout_id in {
+        "mpe_v2", "mpe_v2:adaptive",
+    }:
         from bleak.backends.device import BLEDevice
 
         client._connected_device = BLEDevice(

@@ -94,6 +94,7 @@ export interface AdjustableBedCardConfig {
   show_memory?: boolean;
   show_lighting?: boolean;
   show_massage?: boolean;
+  show_audio?: boolean;
   show_utility?: boolean;
   show_climate?: boolean;
   show_connection?: boolean;
@@ -192,6 +193,22 @@ export interface LightEntities {
   };
 }
 
+export interface AudioEntities {
+  // The bed speaker as a media player, when the bed reports its state.
+  player?: string;
+  previous?: string;
+  play_pause?: string;
+  next?: string;
+  volume_down?: string;
+  volume_up?: string;
+  volume?: string;
+  buttons: string[];
+  switches: string[];
+  selects: string[];
+  numbers: string[];
+  states: string[];
+}
+
 export interface BedEntities {
   motors: MotorEntity[];
   synchro?: string; // switch.* synchro_mode (link split-bed sides)
@@ -217,6 +234,7 @@ export interface BedEntities {
     states?: string[];
     timer?: string;
   };
+  audio: AudioEntities;
   climate: { entities: string[]; selects: string[]; numbers: string[] }; // numbers: fan_level
   utility: string[]; // button.* sync_positions / child_lock_toggle
   utilitySwitches?: string[]; // switch.* product settings such as a lock or sleep mode

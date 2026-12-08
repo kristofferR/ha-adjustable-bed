@@ -66,6 +66,7 @@ from .entity_specs import (
     POSITION_UNIT_DEGREES,
     ControllerButtonSpec,
     ControllerHoldSpec,
+    ControllerMediaPlayerSpec,
     ControllerNumberSpec,
     ControllerSelectSpec,
     ControllerStateBinarySensorSpec,
@@ -1458,6 +1459,11 @@ class BedController(GattWriter):
     @property
     def controller_switch_specs(self) -> tuple[ControllerSwitchSpec, ...]:
         """Return product on/off settings for the selected profile."""
+        return ()
+
+    @property
+    def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
+        """Return the bed speaker, when it reports its own state."""
         return ()
 
     @property

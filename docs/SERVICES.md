@@ -109,8 +109,8 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`meise_motion_sleep`](#meise_motion_sleep) | meise.motion sleep settings | Configure automatic anti-snore or read local history on Sleep receivers. |
 | [`mline_command`](#mline_command) | M Line: settings | Sets sleep privacy or anti-snore, reads the current settings or alarm, or downloads sleep history. |
 | [`mlily`](#mlily) | MLILY: settings | Sets the alarm, light, massage and anti-snore options of an MLILY bed, or reads and sets its separate sleep sensor. |
-| [`mlily_classic_set_led_color`](#mlily_classic_set_led_color) | MLILY 1.0.3: set LED color | Sets the color of the LED accessory reported by the bed. |
-| [`mlily_classic_set_aroma_timers`](#mlily_classic_set_aroma_timers) | MLILY 1.0.3: set aroma timers | Sets run and pause times for the bed's aromatherapy accessory. |
+| [`mlily_classic_set_led_color`](#mlily_classic_set_led_color) | MLILY app (older): set LED color | Sets the color of the LED accessory reported by the bed. |
+| [`mlily_classic_set_aroma_timers`](#mlily_classic_set_aroma_timers) | MLILY app (older): set aroma timers | Sets run and pause times for the bed's aromatherapy accessory. |
 | [`motion_bed_action`](#motion_bed_action) | Motion Bed: run control | Run a control by its name, such as kuaijie_k2mfragment_flat. The Motion Bed guide lists the common names; the bed's diagnostics list every name it accepts. Saving, clearing, resetting and changing modules need confirmation. |
 | [`motion_bed_air_setting`](#motion_bed_air_setting) | Motion Bed: air settings | Reads or saves the air strength and optional timer of one air mode. |
 | [`motion_bed_audio`](#motion_bed_audio) | Motion Bed: audio | Select a track, preview a track, or set volume on a target that reports audio support. |
@@ -141,7 +141,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`majestichome`](#majestichome) | Majestic Home: settings | Read, create, edit, turn on or off, or delete the bed's alarms. Set the clock with Set bed clock. |
 | [`richmat_mh_control`](#richmat_mh_control) | Richmat app: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
 | [`richmat_mh_sleep_mode`](#richmat_mh_sleep_mode) | Nisco: sleep sensor mode | Set the separate sleep sensor for one or two sleepers. |
-| [`richmat_legacy`](#richmat_legacy) | Richmat legacy: run control | Run a control from the selected app and name prefix, as a press or a save. |
+| [`richmat_legacy`](#richmat_legacy) | SleepEvolution, W.Silver Products (older) and ZERO G: run control | Run a control from the selected app and name prefix, as a press or a save. |
 | [`enso2_light_color`](#enso-2-accessories) | Set bed light color | Sends one RGB update after the receiver reports a color light. |
 | [`enso2_aroma_schedule`](#enso-2-accessories) | Set aroma schedule | Saves startup and pause times after the receiver reports an aroma accessory. |
 | [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
@@ -161,7 +161,6 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`shus_set_inflation`](#shus_set_inflation) | SHUS: set automatic inflation | Set or turn off the receiver's repeating inflation schedule. |
 | [`shus_run_firmness_gauge`](#shus_run_firmness_gauge) | SHUS: run firmness gauge | Run the feedback-driven ONE layout sequence on one mattress side. |
 | [`shus_cancel_firmness_gauge`](#shus_cancel_firmness_gauge) | SHUS: cancel firmness gauge | End the active gauge before it sends any remaining steps. |
-| [`solace_audio`](#solace_audio) | Solace: audio | Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it. |
 | [`somos_action`](#somos_action) | Somos: press button | Press one of the selected Somos product's buttons. Every bed is checked before any is changed. |
 | [`sonicsleep`](#sonicsleep) | SonicSleep: settings | Read the alarms, create or edit an alarm, turn an alarm on or off without changing it, delete an alarm, or read the bed's link name. |
 | [`superior_sleep_speech`](#superior_sleep_speech) | Superior Sleep: press button | Sends one bed control: move a motor, move to a preset, stop, turn massage or under-bed motion activation on or off, or toggle the under-bed light. Motor controls run for the duration. |
@@ -772,7 +771,7 @@ has that page: the primary route, MPE 305, 307 and 309, and 202, 207 and 209
 with an M1, M2 or M3 name. All five AI Bed V2 models accept `set_alarm` for
 wake schedules. Models 201 and 203 also accept `sync_clock`.
 
-Bed music, voice volume and bone conduction are entities; see
+Bed music, voice prompt volume and bone conduction are entities; see
 [Bed music, voice and bone conduction](beds/ai_bed.md#bed-music-voice-and-bone-conduction).
 
 See [AI Bed](beds/ai_bed.md) for controls, limits and untested hardware status.
@@ -1664,9 +1663,10 @@ entities. Alarms use [`set_alarm`](#set_alarm), with the choices of your layout.
 
 `action: join_group` with `group: "1234"` adds the receiver to a local Bluetooth
 group, and `action: leave_group` removes it. Both need `confirm: true` and a
-receiver with the group service; the app only offers four digits. The receiver
-does not confirm the change, and Home Assistant closes its connection half a
-second after the write. Several selected beds are changed one after another.
+receiver with the group service; the app only offers four digits. Like the
+app, Home Assistant makes the change on a separate connection and closes it half
+a second after the write; the receiver does not confirm the change. Several
+selected beds are changed one after another.
 This changes the receivers themselves and is separate from combining beds in
 Home Assistant.
 
@@ -2174,7 +2174,7 @@ action keeps the alarm's action. Saving a repeating alarm needs `alarm_id` (1 to
 complete, so Home Assistant cannot pick a free number. Saving and deleting
 refresh the list. See the [MLILY Control guide](beds/richmat.md#mlily-control).
 
-MLILY 3.1.1 (`com.richmat.mlily0`) uses **Set alarm** for its product-specific
+MLILY 3.1.1 uses **Set alarm** for its product-specific
 wake actions and once/daily repeat, and **Set bed clock** for local time. See
 [MLILY 3.1.1](beds/richmat.md#mlily-311).
 
@@ -2381,7 +2381,8 @@ Use [`set_alarm`](#set_alarm) to add, update or disable alarms.
 
 <a id="mpe_set_firmness"></a>
 
-`adjustable_bed.mpe_set_firmness` takes `mattress_side` (`left` or `right`) and
+`adjustable_bed.mpe_set_firmness` works on H122, M62BS and M61S adaptive
+mattresses set up with either app. It takes `mattress_side` (`left` or `right`) and
 one or more levels from 15 to 100 for `shoulder`, `back`, `waist`, `lumbar`, `hip`
 and `leg`. Values round to steps of five and omitted zones keep their current
 settings. Save the action in a script to recall a firmness preset. The usual
@@ -2390,9 +2391,10 @@ settings. Save the action in a script to recall a firmness preset. The usual
 <a id="mpe_set_sleep_schedule"></a>
 
 `adjustable_bed.mpe_set_sleep_schedule` takes `start_time` and `end_time` as local
-hours and minutes. Use it for H122, M62BS or M61S. The sleep schedule frame
-carries one window for the addressed receiver. See the
-[MPE Smart Bedding guide](beds/ai_bed.md#mpe-smart-bedding) for model setup.
+hours and minutes. Use it for H122, M62BS or M61S, set up with either the AI
+Bed or the MPE Smart Bedding app. The sleep schedule frame carries one window
+for the addressed receiver. See the
+[adaptive mattress guide](beds/ai_bed.md#adaptive-mattresses) for model setup.
 
 ## MUUEGM
 
@@ -3142,14 +3144,19 @@ alarms use the weekday.
 
 ## Solace
 
-<a id="solace_audio"></a>
-**`solace_audio`**: Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it.
-
-| Field | Name | Meaning |
-|-------|------|---------|
-| `action` | Action | Choose a track, preview one, read the current settings, or set the volume. One of `select` (Select track), `preview` (Preview track), `query` (Read current settings) or `set_volume` (Volume). |
-| `track` | Track | Required for Select track and Preview track: track 1 to 5. |
-| `volume` | Volume | Required for Volume: volume 1 to 5. |
+Choose a MotionFlex or FlexiRest track with the **Music track** select and set
+the volume with `media_player.volume_set` on the **Speaker** media player, which
+shows the volume the bed reports and asks the bed for it by itself. With the
+**Release** Bluetooth connection the link can close before the startup query, so
+the volume can stay unknown until the first change. There is no `solace_audio`
+action, so a call to it fails as an unknown action. Once Home Assistant has
+started, a repair lists the automations and scripts that call
+`adjustable_bed.solace_audio` by name (templated action names are not checked),
+with the replacement where there is one. The Speaker takes a level from 0 to 1
+instead of the old 1-5 `volume`, so `volume: 1` becomes `volume_level: 0` and
+`volume: 5` becomes `volume_level: 1`: use `volume_level` = (`volume` - 1) / 4.
+Remove its `query` and `preview` calls; they have no replacement. See
+[MotionFlex audio](beds/ff_frame.md#audio).
 
 ## Somos
 

@@ -127,12 +127,7 @@ authentication step, a model selector, a motor map, or a named posture.
 
 ### Covers and light toggle
 
-The motor covers and **Toggle light** button from earlier releases stay, with
-their entity IDs. Removing working controls from existing entries broke
-automations on other beds
-([#615](https://github.com/kristofferR/ha-adjustable-bed/issues/615),
-[#669](https://github.com/kristofferR/ha-adjustable-bed/issues/669),
-[#670](https://github.com/kristofferR/ha-adjustable-bed/issues/670)).
+The bed also has motor covers and a **Toggle light** button.
 These entities send the same app actions as the buttons, with the same status
 and lock checks. Their names are legacy labels, not a verified motor map:
 

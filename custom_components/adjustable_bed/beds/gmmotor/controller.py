@@ -19,7 +19,14 @@ from ...controller_state import StateKey, sided
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController
 from ..builder import BuildContext
-from ..catalog_buttons import Kind, catalog_button, classify, massage_timer_minutes, unique_buttons
+from ..catalog_buttons import (
+    MUSIC_LOCK_CODE,
+    Kind,
+    catalog_button,
+    classify,
+    massage_timer_minutes,
+    unique_buttons,
+)
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -75,6 +82,21 @@ def _name(action: Action) -> str:
 
 def _label(action: Action) -> str:
     return function_label(_name(action).replace("VersionOne", ""))
+
+
+def _is_flat(action: Action) -> bool:
+    """A MotorReset button showing the app's flat icon that sends Flat (0x31) on both links."""
+    material = action.material
+    return (
+        material.name == "deviceFunctionItemMotorReset"
+        and action.gesture != 2
+        and material.code(single=False) == material.code(single=True) == 0x31
+    )
+
+
+def _music_lock_tap(action: Action) -> bool:
+    """Whether the control's tap is the speaker's music lock key, never offered."""
+    return action.codes("normal") == {MUSIC_LOCK_CODE}
 
 
 def _long_saves(action: Action) -> bool | None:
@@ -202,6 +224,8 @@ class GmmotorController(BedController, GmmotorActions):
         phase = "long" if action.gesture in (2, 3, 4) and duration_ms >= 3000 else "normal"
         if action.gesture == 2 and duration_ms < 3000:
             return  # The source releases a long-only control without sending.
+        if phase == "normal" and _music_lock_tap(action):
+            raise ValueError("The music lock key's tap is not offered")
         action.apply(self._ui_state, phase, side=self._side_value, single=self._single)
 
     def controller_button_available(self, key: str) -> bool:
@@ -255,6 +279,15 @@ class GmmotorController(BedController, GmmotorActions):
             await self.hold_control(control, 0)
 
     @property
+    def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
+        # The Motor reset button was a disabled extra before it became Flat.
+        return frozenset(
+            ("button", f"gm_{i}")
+            for i, action in enumerate(self.profile.controls)
+            if _is_flat(action)
+        )
+
+    @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         specs: list[ControllerButtonSpec | None] = []
         timed = bool(self._massage_timer_controls)
@@ -274,15 +307,16 @@ class GmmotorController(BedController, GmmotorActions):
             duration = 1000 if action.gesture == 1 else 3000 if action.gesture == 2 else 0
             # A long-press-only control's one gesture may be its save.
             saves = action.gesture == 2 and _long_saves(action)
-            specs.append(
-                catalog_button(
-                    control,
-                    "Save " + label if saves else label,
-                    lambda ctrl, c=control, d=duration: ctrl.hold_control(c, d),
-                    kind=Kind.SAVE if saves else None,
-                    hold=ControllerHoldSpec(control, 100, 0) if action.gesture == 1 else None,
+            if not _music_lock_tap(action):
+                specs.append(
+                    catalog_button(
+                        control,
+                        "Save " + label if saves else "Flat" if _is_flat(action) else label,
+                        lambda ctrl, c=control, d=duration: ctrl.hold_control(c, d),
+                        kind=Kind.SAVE if saves else None,
+                        hold=ControllerHoldSpec(control, 100, 0) if action.gesture == 1 else None,
+                    )
                 )
-            )
             if action.gesture in (3, 4) and (saves := _long_saves(action)) is not None:
                 specs.append(
                     catalog_button(

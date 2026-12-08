@@ -3,6 +3,7 @@
 from typing import Final
 
 from ..codec.sleep_assistant import aa_key, serial_identity
+from .ergosportive import SENSOR_LAYOUTS, SensorLayout
 
 WORDS: Final = {
     "head_up": 0x1,
@@ -32,6 +33,21 @@ TOUCH_RELEASE_MS: Final = 500
 INQUIRY_MS: Final = (300, 500, 700)
 # The identity follows a successful subscription after this pause.
 IDENTITY_DELAY_MS: Final = 100
+
+
+# The app's live sleep page, chosen from the guest account's bed: one sleeper
+# (a single bed, or a guest's own side) parses the sensor's single-sleeper
+# frames; two sleepers parse each side's frames. They are ErgoSportive's
+# NewDSP single and OldDSP double layouts, byte for byte.
+SENSORS: Final = {
+    "remote_only": "No sleep sensor",
+    "new_dsp_single": "One sleeper",
+    "old_dsp_double": "Two sleepers",
+}
+
+
+def sensor_layout(key: object) -> SensorLayout:
+    return SENSOR_LAYOUTS[key if isinstance(key, str) and key in SENSORS else "remote_only"]
 
 
 def frame(action: str) -> bytes:

@@ -26,7 +26,7 @@ from ...profiles.lp2 import ALARM_COMBINATIONS
 from ...state_keys import MASSAGE_TIMER_MINUTES
 from ..base import BedController
 from ..cancellation import settled
-from ..catalog_buttons import Kind, catalog_button, classify, unique_buttons
+from ..catalog_buttons import MUSIC_LOCK_CODE, Kind, catalog_button, classify, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -402,8 +402,11 @@ class Lp2Controller(RichmatClassicController):
         ):
             raise ValueError("This control has no long press")
         argument = 3 if long else 1 if button.mem_special else 2 if status == 3 else status
-        if not isinstance(selected_operand(button, wire, argument, selection), bytes):
+        operand = selected_operand(button, wire, argument, selection)
+        if not isinstance(operand, bytes):
             raise ValueError("This gesture has no command on the selected connection")
+        if operand == bytes((MUSIC_LOCK_CODE,)):
+            raise ValueError("The music lock key's tap is not offered")
         field = (
             "press_long"
             if long

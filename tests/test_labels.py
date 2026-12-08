@@ -31,6 +31,9 @@ def test_display_label_drops_artifact_notes_and_shouting(label: str, shown: str)
         (0x4C, "Head+", "Head massage intensity up", True),
         (0x5F, "Hour2", "Massage timer 2 hours", True),
         (0x4C, "Back Fan", "Back fan", False),
+        # A speaker key has one name, whatever the app's label says.
+        (0xB8, "Music on/off", "Cycle music track", True),
+        (0xD6, "Vibration mode", "Music massage mode", True),
     ],
 )
 def test_richmat_mh_controls_are_named_by_their_code(code: int, label: str, name: str, clear: bool) -> None:

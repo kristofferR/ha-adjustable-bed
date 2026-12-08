@@ -75,7 +75,7 @@ async def test_explicit_setup_route(hass, origin, route, label, name):
     info = _make_service_info(name=name, service_uuids=[NUS[0]])
     flow._discovery_info = info
     flow._async_transport_note = AsyncMock(return_value="")
-    result = await start_new_bed(flow, origin, rows[f"Minamoto Bed ({route.upper()} / {label})"])
+    result = await start_new_bed(flow, origin, rows[f"Minamoto Bed app (name starts with {label})"])
     assert result["step_id"] == "finish_settings"
     flow._finish_with_verify = AsyncMock()
     await finish_new_bed(flow, result)

@@ -1,6 +1,6 @@
 # Restonic
 
-**Status:** Not yet tested (app controls, hardware unverified)
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -54,7 +54,7 @@ The selected branch fixes both GATT roles and response mode. Missing roles or un
 
 ## Detection / Setup
 
-Choose **Restonic app (Prime / Lombar / Infinity)**, then the layout and BLE branch. The app chooses BOX24 for the case-sensitive `Smartbed` prefix, BOX1220 for the case-sensitive `BLE` prefix, and BOX15 for every other nonempty name. These broad names do not identify Restonic hardware, so Home Assistant requires explicit selection and does not discover every named Bluetooth device as a bed.
+Choose **Restonic app**, then the layout and BLE branch. The app chooses BOX24 for the case-sensitive `Smartbed` prefix, BOX1220 for the case-sensitive `BLE` prefix, and BOX15 for every other nonempty name. These broad names do not identify Restonic hardware, so Home Assistant requires explicit selection and does not discover every named Bluetooth device as a bed.
 
 Each side of a two-address pair owns its own layout and branch. One-address split control is unavailable.
 

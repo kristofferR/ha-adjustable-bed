@@ -756,7 +756,7 @@ COMFORT_ENHANCEMENTS_VARIANTS: Final = {
 }
 BED_TYPE_SLEEPTIME: Final = "sleeptime"
 BED_TYPE_MINAMOTO: Final = "minamoto"
-MINAMOTO_VARIANTS: Final = {"p1": "P1 (OKIN)", "p2": "P2 (SmartBed)"}
+MINAMOTO_VARIANTS: Final = {"p1": "Name starts with OKIN", "p2": "Name starts with SmartBed"}
 BED_TYPE_BANVILLE: Final = "banville"
 BED_TYPE_CALMA: Final = "calma"
 BED_TYPE_DANDY_HOME: Final = "dandy_home"
@@ -2380,15 +2380,15 @@ OKIN_CST_VARIANT_NECTAR_MOVE: Final = "cst_nectar_move"
 OKIN_CST_VARIANTS: Final = {
     VARIANT_AUTO: AUTOMATIC_LABEL,
     # Each product is named by the app its accepted report identifies.
-    OKIN_CST_VARIANT_SANCTUARY: "Jordan's Sanctuary - O app (Rize Sanctuary)",
+    OKIN_CST_VARIANT_SANCTUARY: "Jordan's Sanctuary - O app",
     OKIN_CST_VARIANT_RESIDENT: "Resident Adjustable Bed app (Rize Resident)",
-    OKIN_CST_VARIANT_AVIADA: "Rize Aviada - O app (Rize Aviada)",
-    OKIN_CST_VARIANT_BOB: "POWER BOB ULTRA-O app (Rize Bob)",
-    OKIN_CST_VARIANT_CONTEMPO: "Rize Contemporary III - O app (Rize Contempo)",
-    OKIN_CST_VARIANT_CAREFREE: "Carefree app (Rize II Carefree)",
-    OKIN_CST_VARIANT_CLARITY: "Rize Clarity II - O app (Rize II Clarity)",
-    OKIN_CST_VARIANT_MF900: "MFirm 900 - O app (Rize MF900 / Mattress Firm 900-O)",
-    OKIN_CST_VARIANT_SUPPORT: "Support 挺你 科技調整床 app (Support)",
+    OKIN_CST_VARIANT_AVIADA: "Rize Aviada - O app",
+    OKIN_CST_VARIANT_BOB: "POWER BOB ULTRA-O app",
+    OKIN_CST_VARIANT_CONTEMPO: "Rize Contemporary III - O app",
+    OKIN_CST_VARIANT_CAREFREE: "Carefree app",
+    OKIN_CST_VARIANT_CLARITY: "Rize Clarity II - O app",
+    OKIN_CST_VARIANT_MF900: "MFirm 900 - O / Mattress Firm 900 - O app",
+    OKIN_CST_VARIANT_SUPPORT: "Support 挺你 科技調整床 app",
     OKIN_CST_VARIANT_NECTAR_MOVE: "Nectar Move",
 }
 OKIN_CST_THREE_MOTOR_VARIANTS: Final = frozenset(

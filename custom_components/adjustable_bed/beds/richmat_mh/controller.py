@@ -52,7 +52,7 @@ from ...profiles.richmat_thomas import MOTOR_GROUP as THOMAS_MOTOR_GROUP
 from ...state_keys import HEAT_LEVEL, MASSAGE_TIMER_MINUTES, massage_intensity
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
-from ..catalog_buttons import Kind, catalog_button, own_label, unique_buttons
+from ..catalog_buttons import MUSIC_KEYS, Kind, catalog_button, own_label, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerNumberSpec,
@@ -1049,7 +1049,8 @@ class RichmatMhController(ProfileExecution[RichmatProfile], BedController, YogaP
                 icon="mdi:content-save" if tap.translation_key == "richmat_mh_save" else "mdi:gesture-tap",
                 # A factory reset forgets every saved position.
                 requires_confirmation=tap.code == FACTORY_RESET_CODE,
-                enabled=tap.clear,
+                # The speaker's keys start disabled, as they did under the app's labels.
+                enabled=tap.clear and tap.code not in MUSIC_KEYS,
             )
             # A control the catalogs do not explain keeps the app's words, never a shared name.
             specs.append(spec if tap.clear or spec is None else own_label(spec))

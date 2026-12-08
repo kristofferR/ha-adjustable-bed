@@ -218,14 +218,14 @@ async def test_the_brand_list_asks_which_okin_receiver_in_plain_words(hass):
 
     rows = dict(_family_rows())
     assert not PROTOCOL_ROUTES & set(rows)
-    assert rows["okin_receivers"] == "Okin (other receivers)"
+    assert rows["okin_receivers"] == "Okin (other beds and remotes)"
     assert {bed_type for bed_type, _ in OKIN_RECEIVER_ROUTES.values()} == {
         *PROTOCOL_ROUTES,
         const.BED_TYPE_KEESON,
     }
     flow = AdjustableBedConfigFlow()
     flow.hass, flow.context = hass, {}
-    result = await flow.async_step_select_family({const.CONF_BED_TYPE: "Okin (other receivers)"})
+    result = await flow.async_step_select_family({const.CONF_BED_TYPE: "Okin (other beds and remotes)"})
     assert result["step_id"] == "okin_receiver"
     selector = result["data_schema"].schema["choice"]
     # The dialog has no Back, so the question itself offers a way out.

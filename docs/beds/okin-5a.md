@@ -1,6 +1,6 @@
 # Nectar, Mattress Firm 900, Sealy Posturematic and DewertOkin ELEVATE (Okin)
 
-**Status:** Tested on the Sealy Posturematic CB35 profile; the other profiles need testing
+**Status:** Partly tested (the Sealy Posturematic CB35 profile; the other profiles need testing)
 
 **Credit:** Reverse engineering by [MaximumWorf](https://github.com/MaximumWorf) ([homeassistant-nectar](https://github.com/MaximumWorf/homeassistant-nectar)), [David Delahoz](https://github.com/daviddelahoz) ([BLEAdjustableBase](https://github.com/daviddelahoz/BLEAdjustableBase)) and [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -322,8 +322,8 @@ framing and actions. Do not interchange the command sets.
   the Nectar Move app profile.
 - Some Nectar bases advertise only as `OKIN-XXXXXX`. Those names are ambiguous
   with classic Okimat, seven-byte Nectar and newer CST controllers, so setup
-  prompts for the Okin-family protocol. Choose **Nectar bed** under **Okin (other
-  receivers)** only for the seven-byte protocol.
+  prompts for the Okin-family protocol. Choose **Nectar bed (Nectar Adjustable app)** under **Okin (other
+  beds and remotes)** only for the seven-byte protocol.
 - Select **Nectar Move · Okin** explicitly when setting up that app profile; shared
   advertisements and Device Information are not sufficient to choose it.
 - The `62741523-...` OKIN service, `90311623-...` CSS service, and Nordic DFU
@@ -368,7 +368,7 @@ controller sent, from MaximumWorf's
   service rather than the OKIN service, so it is not confused with other Okin
   beds during detection.
 - Detection: a device name starting with `iflex` (case-insensitive), or choose
-  **Okin (other receivers)**, then **Mattress Firm 900 or iFlex bed**.
+  **Okin (other beds and remotes)**, then **Mattress Firm 900 or iFlex bed**.
 - Initialization: the two connection frames in the
   [connection table](#framing-and-checksum), in that order, each followed by
   100 ms; the [profile summary](#choosing-a-profile) gives the write mode.
@@ -419,7 +419,7 @@ For a Sealy Posturematic bed with this receiver (a Bluetooth name starting
 with `Star35`), use this profile: it is the one tested on a real bed, a Sealy
 Element. A discovered `Star35` bed offers it as the detected receiver. To add the
 bed yourself, choose **My app isn't listed, or I don't know**, then **Okin
-(other receivers)** and **Sealy Posturematic or DewertOkin Star bed**. The
+(other beds and remotes)** and **Sealy Posturematic or DewertOkin Star bed**. The
 [Sealy Posturematic app](#sealy-posturematic-app) row follows the newer app and
 has not been tested yet.
 
@@ -513,8 +513,9 @@ See [Responses](#responses).
 
 #### Evidence
 
-The profile sends the frames the pre-v5 controller sent, from the `com.okin.sealy` v1.1.1 analysis in
-[#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310).
+Based on Sealy Posturematic 1.1.1
+([#310](https://github.com/kristofferR/ha-adjustable-bed/issues/310)); the profile
+sends the frames the pre-v5 controller sent.
 
 ### Sealy Posturematic app
 
@@ -851,11 +852,11 @@ direction and multi-device fan-out await real-hardware checks.
 
 **App** M-Firm 900 2.2 (16), `com.customatic.mf900`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **M-Firm 900 app (iFlex)** in setup or Reconfigure and confirm the
+Choose **M-Firm 900 app** in setup or Reconfigure and confirm the
 Bluetooth address you control with the app. Close the app and wake the bed
 for the connection check. The scanner that connects must have a recent raw
 packet with a complete local name containing case-sensitive `iFlex`. The
@@ -960,7 +961,7 @@ hardware testing.
 
 #### Setup
 
-Select **Rize Contempo III app (iFlex)** and confirm the Bluetooth address
+Select **Rize Contempo III app** and confirm the Bluetooth address
 you already control with that app. A recent Bluetooth packet must carry a
 complete local name containing the case-sensitive text `iFlex`. That name
 is shared with other receivers, so discovery leaves the app choice to you.
@@ -1068,11 +1069,11 @@ commands, and two-receiver behavior still need hardware verification.
 
 **App** Rize Clarity II 2.2 (7), `com.customatic.rize.clarity2`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **Rize Clarity II app (iFlex)** in setup or Reconfigure and confirm
+Choose **Rize Clarity II app** in setup or Reconfigure and confirm
 the receiver's Bluetooth address in the app. Close the app and wake the bed
 before running the connection check. Home Assistant needs a recent packet
 with a complete local name containing `iFlex` with that capitalization, and
@@ -1159,11 +1160,11 @@ Bluetooth write mode and two-receiver operation still need hardware testing.
 
 **App:** Jerome's C3 1.8 (7), `com.customatic.jeromesContempo3`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **Jerome's C3 app (iFlex)** in setup or **Reconfigure** and confirm the
+Choose **Jerome's C3 app** in setup or **Reconfigure** and confirm the
 Bluetooth address you already control with that app. Close the app and wake the
 bed before verification. Home Assistant checks for a recent complete local
 name containing case-sensitive `iFlex` and a live writable Nordic UART RX on
@@ -1255,11 +1256,11 @@ mode and tandem operation still need hardware testing.
 
 **App** Power Bob Ultra 1.1 (5), `com.customatic.milea`
 
-**Status:** Not yet tested (derived from the Android app)
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **Power Bob Ultra app (iFlex)** and confirm the Bluetooth address
+Choose **Power Bob Ultra app** and confirm the Bluetooth address
 shown for the receiver you control in that app. Disconnect the app and wake
 the bed for verification. The Bluetooth path must have a recent packet with
 a complete local name containing the case-sensitive text `iFlex`, and the
@@ -1355,7 +1356,7 @@ persistence and accessory effects remain to be verified on hardware.
 
 #### Setup
 
-Select **Rize Aviada app (2.5)** and confirm the Bluetooth address that the app
+Select **Rize Aviada app** and confirm the Bluetooth address that the app
 already controls. Close the app after checking the address. Setup checks the
 receiver without sending control or session frames.
 

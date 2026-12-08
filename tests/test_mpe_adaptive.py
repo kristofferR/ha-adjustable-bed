@@ -7,6 +7,8 @@ from datetime import time
 from unittest.mock import call
 
 import pytest
+from cryptography.hazmat.primitives import padding
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.exceptions import ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
@@ -82,9 +84,11 @@ def test_mode_and_settings_write_vectors():
 
 def monitor_packet(plain):
     # Use synthetic AES payloads for the parser offsets. The receive path does
-    # not validate the two trailer bytes.
-    frame = codec.frame(plain, bytes.fromhex("1a6210"))
-    return frame[:-2] + b"\x00\x00"
+    # not validate the two trailer bytes. The header is the addendum's test framing.
+    pad = padding.PKCS7(128).padder()
+    encrypt = Cipher(algorithms.AES(b"mmzn_blue_202309"), modes.ECB()).encryptor()
+    body = encrypt.update(pad.update(plain) + pad.finalize()) + encrypt.finalize()
+    return bytes.fromhex("aa1075") + body + b"\x00\x00"
 
 
 def test_monitor_collection_deduplication_and_feedback():
@@ -110,7 +114,7 @@ def test_monitor_tokens_substitution_clamping_and_family_difference():
     plain = bytes.fromhex("680100ff 69010200 6cff001eff003c00 75aabbccdd")
     plain += b"\x1a\x62" + words + b"\x8c" + words + b"\x63" + words
     report = codec.parse_monitor(plain, h122=True)
-    assert report.left_modes == (1, 0, -1)
+    assert report.left_modes == (1, 0, 255)
     assert report.right_modes == (1, 2, 0)
     assert report.countdowns == (30, 60)
     assert report.manual == (65535, 301, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60)
@@ -166,9 +170,12 @@ async def test_adaptive_link_and_mattress_controls(model, name, h122, monkeypatc
                         if spec.key == "mpe_right_floating")
         await floating.set_fn(controller, True)
         await controller.set_sleep_schedule(time(22, 30), time(7))
+        # The heartbeat always writes without response.
         assert client.write_gatt_char.await_args_list == [
+            call(write, bytes.fromhex(HEARTBEAT), response=False),
+        ] + [
             call(write, bytes.fromhex(packet), response=True)
-            for packet in (HEARTBEAT, MANUAL[h122][0], MANUAL[h122][2],
+            for packet in (MANUAL[h122][0], MANUAL[h122][2],
                            MODE["floating"][1], MODE["floating"][1], SCHEDULE)
         ]
         assert delays == [15, 15, 2]

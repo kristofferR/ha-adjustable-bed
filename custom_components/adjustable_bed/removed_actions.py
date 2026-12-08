@@ -13,14 +13,17 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from typing import Final
 
+from awesomeversion import AwesomeVersion
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.start import async_at_started
 from homeassistant.loader import async_get_integration
 
 from .automation_references import automation_configs
-from .beta_feedback import breaking_changes_url
+from .beta_feedback import REPOSITORY, breaking_changes_url
 from .const import DOMAIN
+
+_DOCS_SINCE: Final = AwesomeVersion("5.1.0")
 
 
 @dataclass(frozen=True, slots=True)
@@ -35,6 +38,9 @@ class Removal:
     # What a call uses now, as the call writes it; None where nothing in an
     # action replaces it (the upgrade guide says what does).
     use: str | None = None
+    # The section of the installed release's docs that explains the change,
+    # for a removal the upgrade guide does not cover.
+    docs: str | None = None
 
     def matches(self, action: str, data: Mapping[object, object]) -> bool:
         if action != self.action:
@@ -54,12 +60,18 @@ class Removal:
             return int(given) == int(self.value)
         return given == self.value
 
-    @property
-    def line(self) -> str:
+    def line(self, version: str | None = None) -> str:
         call = f"`{DOMAIN}.{self.action}`"
         if self.field is not None:
             call += f" `{self.field}`" if self.value is None else f" `{self.field}: {self.value}`"
-        return call if self.use is None else f"{call} → `{self.use}`"
+        if self.use is not None:
+            call += f" → `{self.use}`"
+        if self.docs is not None and version is not None:
+            # A release after 5.1.0 ships these docs under its tag; a build from
+            # main still says 5.1.0, whose tag predates them.
+            ref = f"v{version}" if AwesomeVersion(version) > _DOCS_SINCE else "main"
+            call += f" ([how]({REPOSITORY}/blob/{ref}/{self.docs}))"
+        return call
 
 
 def _actions(actions: str, use: str | None) -> tuple[Removal, ...]:
@@ -185,6 +197,20 @@ REMOVALS: Final[tuple[Removal, ...]] = (
     Removal("bedsmart", "confirm"),
     # Beta 8 only; the bed's preset, memory and save buttons replace it.
     Removal("symphony_preset"),
+    # 5.1 only; the bed's Music track select and Speaker replace it. The Speaker
+    # asks for the volume itself, and nothing replaces the alarm sound preview.
+    # The 5.1 upgrade guide predates this, so each row links the Solace actions.
+    *(
+        Removal("solace_audio", field, value, use, docs="docs/SERVICES.md#solace")
+        for field, value, use in (
+            (None, None, "select.select_option or media_player.volume_set"),
+            ("action", "select", "select.select_option"),
+            # The Speaker's level is 0 to 1, not the old 1 to 5.
+            ("action", "set_volume", "media_player.volume_set volume_level: (volume - 1) / 4"),
+            ("action", "query", None),
+            ("action", "preview", None),
+        )
+    ),
 )
 
 ISSUE_ID: Final = "removed_actions"
@@ -211,7 +237,7 @@ def _calls(config: object) -> Iterator[tuple[str, Mapping[object, object]]]:
             yield from _calls(value)
 
 
-def removed_calls(hass: HomeAssistant) -> dict[str, set[str]]:
+def removed_calls(hass: HomeAssistant, version: str | None = None) -> dict[str, set[str]]:
     """Return each removed call's line with the automations and scripts that make it."""
     callers: dict[str, set[str]] = {}
     for entity_id, config in automation_configs(hass):
@@ -221,7 +247,7 @@ def removed_calls(hass: HomeAssistant) -> dict[str, set[str]]:
             if any(removal.field is not None for removal in matched):
                 matched = [removal for removal in matched if removal.field is not None]
             for removal in matched:
-                callers.setdefault(removal.line, set()).add(entity_id)
+                callers.setdefault(removal.line(version), set()).add(entity_id)
     return callers
 
 
@@ -230,11 +256,11 @@ def async_report_removed_calls(hass: HomeAssistant) -> None:
     """Raise or withdraw the repair once automations and scripts have loaded."""
 
     async def report(_hass: HomeAssistant) -> None:
-        callers = removed_calls(hass)
+        version = (await async_get_integration(hass, DOMAIN)).version
+        callers = removed_calls(hass, str(version) if version is not None else None)
         if not callers:
             ir.async_delete_issue(hass, DOMAIN, ISSUE_ID)
             return
-        version = (await async_get_integration(hass, DOMAIN)).version
         guide = breaking_changes_url(version) if version is not None else None
         ir.async_create_issue(
             hass,

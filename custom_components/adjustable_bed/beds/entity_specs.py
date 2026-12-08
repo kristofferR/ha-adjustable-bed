@@ -12,7 +12,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
 from homeassistant.const import EntityCategory, UnitOfLength
 
-from ..card import CARD_HIDDEN, CARD_UTILITY, CardPlacement, CardSection
+from ..card import CARD_AUDIO, CARD_HIDDEN, CARD_UTILITY, CardPlacement, CardSection
 from ..controller_state import AnyStateKey, StateKey
 from ..state_keys import DESK_HEIGHT
 
@@ -58,6 +58,8 @@ class ControllerButtonSpec:
     # A maintenance action (e.g. a refresh for a bed that never pushes state):
     # a diagnostic entity, disabled by default.
     diagnostic: bool = field(default=False, kw_only=True)
+    # A setting rather than a control (e.g. speaker pairing): shown under Configuration.
+    config: bool = field(default=False, kw_only=True)
     # Only movement, presets, memory, massage and light are on by default.
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
     # Fills a translated name template, e.g. ``{action}``, with an app label.
@@ -165,6 +167,80 @@ class ControllerSwitchSpec:
     # Fills a translated name template, e.g. ``{side}``.
     translation_placeholders: Mapping[str, str] | None = field(default=None, kw_only=True)
     card: CardPlacement = field(default=CARD_UTILITY, kw_only=True)
+
+
+@dataclass(frozen=True, slots=True)
+class ControllerMediaPlayerSpec:
+    """The bed's own speaker as one media player, named "Speaker" on every bed.
+
+    Only for a speaker that reports its state: its power, its playback or its
+    volume. Each feature is offered only when its command is declared. A state
+    key left ``None`` is something the bed never reports; a ``None`` value in a
+    declared key is unknown.
+    """
+
+    key: str
+    # Reported speaker power. Without it the player is on while it reports playback.
+    power_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    # Reported playing (True) or paused (False).
+    playing_key: StateKey[bool | None] | None = field(default=None, kw_only=True)
+    # Reported volume in the bed's own steps, ``volume_min`` to ``volume_max``.
+    volume_key: StateKey[int | None] | None = field(default=None, kw_only=True)
+    volume_min: int = field(default=0, kw_only=True)
+    volume_max: int = field(default=1, kw_only=True)
+    # Home Assistant's repeat mode: "off", "one" or "all". Its more-info cycles
+    # through all three, so a bed offering fewer keeps a select instead.
+    repeat_key: StateKey[str | None] | None = field(default=None, kw_only=True)
+    source_key: StateKey[str | None] | None = field(default=None, kw_only=True)
+    sources: tuple[str, ...] = field(default=(), kw_only=True)
+    sound_mode_key: StateKey[str | None] | None = field(default=None, kw_only=True)
+    sound_modes: tuple[str, ...] = field(default=(), kw_only=True)
+    # Power and playback commands are directional. A bed whose key only toggles
+    # implements them in its controller, which knows its own reports and what
+    # reached the bed; a blind play/pause key stays a button.
+    set_power_fn: Callable[[BedController, bool], Awaitable[None]] | None = field(
+        default=None, kw_only=True
+    )
+    play_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    pause_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    next_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    previous_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    # An absolute level in the bed's steps, and/or volume keys.
+    set_volume_fn: Callable[[BedController, int], Awaitable[None]] | None = field(
+        default=None, kw_only=True
+    )
+    volume_up_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    volume_down_fn: MotorCommandCallable | None = field(default=None, kw_only=True)
+    set_repeat_fn: Callable[[BedController, str], Awaitable[None]] | None = field(
+        default=None, kw_only=True
+    )
+    select_source_fn: Callable[[BedController, str], Awaitable[None]] | None = field(
+        default=None, kw_only=True
+    )
+    select_sound_mode_fn: Callable[[BedController, str], Awaitable[None]] | None = field(
+        default=None, kw_only=True
+    )
+    available_fn: Callable[[BedController], bool] | None = field(default=None, kw_only=True)
+    entity_registry_enabled_default: bool = field(default=True, kw_only=True)
+    card: CardPlacement = field(default=CARD_AUDIO, kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.power_key is None and self.playing_key is None and self.volume_key is None:
+            raise ValueError("A media player needs reported power, playback or volume")
+        if self.volume_max <= self.volume_min:
+            raise ValueError("volume_max must exceed volume_min")
+        if self.set_volume_fn is not None and self.volume_key is None:
+            raise ValueError("A volume level needs the level the bed reports")
+        if self.set_power_fn is not None and self.power_key is None:
+            raise ValueError("A power control needs the power the bed reports")
+        if self.set_repeat_fn is not None and self.repeat_key is None:
+            raise ValueError("A repeat setting needs the mode the bed reports")
+        if (self.volume_up_fn is None) != (self.volume_down_fn is None):
+            raise ValueError("Volume keys come as a pair")
+        if (self.select_source_fn is None) != (not self.sources):
+            raise ValueError("A source select needs both its options and its command")
+        if (self.select_sound_mode_fn is None) != (not self.sound_modes):
+            raise ValueError("A sound mode select needs both its options and its command")
 
 
 @dataclass(frozen=True, slots=True)

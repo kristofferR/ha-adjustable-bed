@@ -189,11 +189,9 @@ async def test_product_startup_and_controls(hass, product, layout):
             assert written(coord) == [c.function(action.save, single=single).hex()]
             coord.client.write_gatt_char.reset_mock()
     if product == "ABF07":
-        # ABF07 titles its all-off key as the music Bluetooth switch.
-        music = next(s for s in ctrl.controller_button_specs if s.key == "MassageModeAllOff")
-        assert music.name == "Bluetooth music on/off"
-        # An extra on the utility card, disabled by default, not a massage control.
-        assert music.card.section.value == "utility" and not music.entity_registry_enabled_default
+        # Its all-off key is titled as the music Bluetooth switch: not offered.
+        with raises_key("dreamsense_action"):
+            await ctrl.press("MassageModeAllOff")
 
 
 @pytest.mark.parametrize("order", [(1, 0), (0, 1)])

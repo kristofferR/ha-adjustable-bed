@@ -414,15 +414,15 @@ async def test_alarm_rejects_partial_week_then_writes_daily_and_reads_back(route
     with virtual_clock():
         await bed.configure_alarm(AlarmRequest(weekdays=tuple(range(7)), **fields))
     expected = (
-        ["0705062dff0500010101", "00c0"] if route == "p1"
-        else ["aa000003020801062d01ff050001", "2a000003810101"]
+        ["0705ff05062d00010100", "00c0"] if route == "p1"
+        else ["aa000003020801ff0501062d0000", "2a000003810101"]
     )
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == expected
 
 
 @pytest.mark.parametrize(("route", "enabled", "disabled", "expected"), [
-    ("p1", "a50c0000ff05062d0001", "a50c0000000000000000", "0705062dff05000101"),
-    ("p2", "2a000003810101ff0501062d", "2a0000038101010000000000", "aa000003020801062d01ff0500"),
+    ("p1", "a50c0000ff05062d0001", "a50c0000000000000000", "0705ff05062d000101"),
+    ("p2", "2a000003810101ff0501062d", "2a0000038101010000000000", "aa000003020801ff0501062d00"),
 ])
 @pytest.mark.parametrize(("reported_flag", "saved_flag"), [(0, 0), (1, 1), (10, 0), (20, 0)])
 async def test_disabled_alarm_does_not_replace_last_enabled_flag(

@@ -765,15 +765,15 @@ async def test_create_alarm_rejects_enabled_input_before_dispatch(hass, monkeypa
 
 
 MUSIC_KEYS = {
-    0xD2: "Previous track",
-    0xD3: "Next track",
+    0xD2: "Previous music track",
+    0xD3: "Next music track",
     0xD4: "Music volume up",
     0xD5: "Music volume down",
     0xD7: "Play or pause music",
     0xD8: "Bluetooth music on/off",
-    0xC4: "Change music mode",
-    0xB7: "Change volume",
-    0xB8: "Change song",
+    0xC4: "USB music on/off",
+    0xB7: "Cycle music volume",
+    0xB8: "Cycle music track",
     0xB9: "Music off",
 }
 
@@ -816,7 +816,7 @@ async def test_music_keys_drive_the_bases_speaker(project, opcodes):
     }
     for code in codes:
         button = buttons[MUSIC_KEYS[code]]
-        assert button.card.section == "utility" and button.hold is None
+        assert button.card.section == "audio" and button.hold is None
         client.write_gatt_char.reset_mock()
         await button.press_fn(controller)
         # The framed opcode, then the app's unconditional release STOP.

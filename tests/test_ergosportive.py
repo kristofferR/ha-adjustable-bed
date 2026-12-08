@@ -91,6 +91,19 @@ async def test_native_setup_requires_explicit_release_and_optional_sensor(hass, 
     assert resolve_profile_id(saved) == f"ergosportive:{variant}"
 
 
+@pytest.mark.parametrize("sensor", app.SENSORS)
+def test_only_a_sleep_sensor_keeps_the_connection(sensor):
+    # The app's sleep page holds the link while it shows live readings.
+    from unittest.mock import MagicMock
+
+    controller = bed.ErgoSportiveController(
+        MagicMock(address=ADDRESS), app.selected(data(sensor=sensor))
+    )
+    assert controller.requires_persistent_connection is (sensor != "remote_only")
+    # An unexpected drop reconnects without waiting for a command.
+    assert controller.requests_connection_recovery is (sensor != "remote_only")
+
+
 @pytest.mark.parametrize("variant", app.VARIANTS)
 async def test_all_selected_actions_and_sensor_entities(
     hass, mock_coordinator_connected, mock_bleak_client, enable_custom_integrations, variant
@@ -200,7 +213,7 @@ async def connected(
     ("new_dsp_double", 1, "right", False),
 ])
 async def test_live_sensor_layout_decodes_only_its_sleeper(
-    hass, mock_bleak_client, mode, tag, side, old,
+    hass, mock_bleak_client, caplog, mode, tag, side, old,
 ):
     coordinator, controller = await connected(hass, mock_bleak_client, sensor=mode)
     sender, receive = mock_bleak_client.start_notify.await_args.args
@@ -208,7 +221,10 @@ async def test_live_sensor_layout_decodes_only_its_sleeper(
     frame[15] = tag
     if mode == "new_dsp_single":
         frame[1], frame[14] = 0x0E, 1
+    caplog.set_level("DEBUG", "custom_components.adjustable_bed.beds.base")
     receive(sender, frame)
+    # Health data: the debug log keeps only the sample's length.
+    assert "16 bytes" in caplog.text and frame.hex() not in caplog.text
     keys = bed.SENSOR_KEYS[side]
     state = coordinator.controller_state
     assert state[keys.heart] == 72

@@ -1,6 +1,6 @@
 # Stareep R3, S3 and MI 70
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -36,7 +36,7 @@
 ## Choosing a profile
 
 In **Add integration → Adjustable Bed**, choose **Select by app**, then
-**Stareep app (R3, S3 and MI 70)**. Select the same model and Bluetooth address
+**Stareep app**. Select the same model and Bluetooth address
 you use in Stareep. Confirm that the address controls a standalone bed. Use
 **Reconfigure** to change the model or app version. Home Assistant checks the Bluetooth roles
 during setup. S3 setup checks for a motor base and MI 70 setup checks for a
@@ -406,11 +406,11 @@ Based on the MI 70 temperature screen in Stareep 1.1.0.
 
 **App:** Stareep 1.0.6 (12), `com.dreames.yuexsleep`
 
-**Status:** Not yet tested (hardware unverified)
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **Stareep 1.0.6**, the FI or MI model you use in the app, and the same
+Choose **Stareep app (older)** for Stareep 1.0.6, the FI or MI model you use in the app, and the same
 standalone receiver address. All ten FI and MI motor models in the model table
 are offered.
 
@@ -429,9 +429,8 @@ and motor parameters. Everything else follows the 1.1.0 timing.
 
 #### Evidence
 
-Based on the FI and MI home routes in Stareep 1.0.6. Apart from renamed
-obfuscated helpers, the FI and MI (motor base) smali of 1.0.6 and 1.1.0 is the
-same: scene catalog, scene execution, settings screens, capability gates and
+Based on the FI and MI home routes in Stareep 1.0.6. The FI and MI (motor base)
+routes of 1.0.6 and 1.1.0 are the same: scene catalog, scene execution, settings screens, capability gates and
 home screens. MI 70 exists only in 1.1.0. The existing FFFF and MI codecs
 reproduce all 67 frozen 1.0.6 builder vectors.
 

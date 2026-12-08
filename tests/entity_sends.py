@@ -155,6 +155,7 @@ def _platforms() -> dict[str, Callable[[Any, Any], Sequence[Entity]]]:
         climate,
         cover,
         light,
+        media_player,
         number,
         select,
         switch,
@@ -165,6 +166,7 @@ def _platforms() -> dict[str, Callable[[Any, Any], Sequence[Entity]]]:
         "climate": climate._climate_entities_for,
         "cover": cover._cover_entities_for,
         "light": light._light_entities_for,
+        "media_player": media_player._media_player_entities_for,
         "number": number._number_entities_for,
         "select": select._select_entities_for,
         "switch": switch._switch_entities_for,
@@ -227,6 +229,8 @@ def operations(domain: str, entity: Any) -> Iterator[Operation]:
     elif domain == "number":
         for value in _number_values(entity):
             yield f"{label}={value:g}", lambda v=value: entity.async_set_native_value(v)
+    elif domain == "media_player":
+        yield from _media_player_operations(label, entity)
     elif domain == "climate":
         for mode in getattr(entity, "hvac_modes", None) or ():
             yield f"{label}:hvac={mode}", lambda m=mode: entity.async_set_hvac_mode(m)
@@ -239,6 +243,44 @@ def operations(domain: str, entity: Any) -> Iterator[Operation]:
                 f"{label}:temperature={temperature:g}",
                 lambda t=temperature: entity.async_set_temperature(temperature=t),
             )
+
+
+def _media_player_operations(label: str, entity: Any) -> Iterator[Operation]:
+    """Each command a speaker's features offer, in its current reported state."""
+    from homeassistant.components.media_player import MediaPlayerEntityFeature, RepeatMode
+
+    spec = entity._spec
+
+    features = entity.supported_features
+    simple = (
+        (MediaPlayerEntityFeature.TURN_ON, "on", entity.async_turn_on),
+        (MediaPlayerEntityFeature.TURN_OFF, "off", entity.async_turn_off),
+        (MediaPlayerEntityFeature.PLAY, "play", entity.async_media_play),
+        (MediaPlayerEntityFeature.PAUSE, "pause", entity.async_media_pause),
+        (
+            MediaPlayerEntityFeature.PLAY | MediaPlayerEntityFeature.PAUSE,
+            "play_pause",
+            entity.async_media_play_pause,
+        ),
+        (MediaPlayerEntityFeature.NEXT_TRACK, "next", entity.async_media_next_track),
+        (MediaPlayerEntityFeature.PREVIOUS_TRACK, "previous", entity.async_media_previous_track),
+        (MediaPlayerEntityFeature.VOLUME_STEP, "volume_up", entity.async_volume_up),
+        (MediaPlayerEntityFeature.VOLUME_STEP, "volume_down", entity.async_volume_down),
+    )
+    for feature, name, call in simple:
+        if feature in features:
+            yield f"{label}:{name}", call
+    if MediaPlayerEntityFeature.VOLUME_SET in features:
+        for level in range(spec.volume_min, spec.volume_max + 1):
+            volume = (level - spec.volume_min) / (spec.volume_max - spec.volume_min)
+            yield f"{label}:volume={level}", lambda v=volume: entity.async_set_volume_level(v)
+    if MediaPlayerEntityFeature.REPEAT_SET in features:
+        for mode in RepeatMode:
+            yield f"{label}:repeat={mode}", lambda m=mode: entity.async_set_repeat(m)
+    for source in entity.source_list or ():
+        yield f"{label}:source={source}", lambda s=source: entity.async_select_source(s)
+    for mode in entity.sound_mode_list or ():
+        yield f"{label}:sound_mode={mode}", lambda m=mode: entity.async_select_sound_mode(m)
 
 
 def _valid(check: Callable[[], object]) -> bool:

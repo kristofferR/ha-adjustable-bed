@@ -197,7 +197,7 @@
         }
       },
       "retry_qms_trimix_receiver": {
-        "title": "Check the Adjustable bed 8.0 receiver",
+        "title": "Check the Adjustable bed receiver",
         "description": "Wake **{name}**, close Adjustable bed and check the selected address. Home Assistant needs a live Bluetooth read, notification and write channel.\n\n{capabilities}",
         "submit": "Continue",
         "data": {
@@ -523,9 +523,9 @@
       },
       "rize_aviada_confirm": {
         "title": "Confirm your Rize Aviada receiver",
-        "description": "Confirm that **Rize Aviada 2.5** already controls your bed at Bluetooth address `{address}`. This setup is for one physical receiver. Close the app after checking the address so Home Assistant can connect.",
+        "description": "Confirm that the **Rize Aviada** app already controls your bed at Bluetooth address `{address}`. This setup is for one physical receiver. Close the app after checking the address so Home Assistant can connect.",
         "data": {
-          "confirm": "I confirmed this address in the Rize Aviada 2.5 app"
+          "confirm": "I confirmed this address in the Rize Aviada app"
         }
       },
       "retry_rize_aviada_receiver": {
@@ -614,7 +614,7 @@
       },
       "hastens_confirm": {
         "title": "Confirm your Hästens receiver",
-        "description": "Use this setup only for the receiver at `{address}` that you already control with **Hästens remote 2.0** using the **{model}** layout. Confirm that the app's head, foot and combined controls move the intended sections on this receiver.",
+        "description": "Use this setup only for the receiver at `{address}` that you already control with **Hästens remote** using the **{model}** layout. Confirm that the app's head, foot and combined controls move the intended sections on this receiver.",
         "data": {
           "confirm": "I confirmed all three movement controls on this receiver"
         }
@@ -650,7 +650,7 @@
           "vmatbasic_profile": "V-MAT Basic product profile",
           "vmatbasic_floor_level": "Saved floor brightness",
           "vmatbasic_floor_minutes": "Saved floor timer (minutes)",
-          "qms_trimix_receiver": "Adjustable bed 8.0 Bluetooth address",
+          "qms_trimix_receiver": "Bluetooth address",
           "comfortbase_ore_receiver": "ComfortBase Bluetooth receiver",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
           "roewa_legacy_receiver": "Legacy RÖWA Bluetooth receiver",
@@ -774,23 +774,23 @@
           "vmatbasic_profile": "The product the V-MAT Basic app shows.",
           "vmatbasic_floor_level": "Optional. CBI accepts 0 to 255; XT-Box accepts 1 to 6.",
           "vmatbasic_floor_minutes": "CBI accepts 0 to 1439 minutes; XT-Box accepts 0 to 255.",
-          "qms_trimix_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
-          "comfortbase_ore_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
-          "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
-          "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
-          "stareep_app_profile": "Choose the version listed in your Stareep app.",
+          "qms_trimix_receiver": "Select the Bluetooth address that the Adjustable bed app controls and choose the model shown in the app.",
+          "comfortbase_ore_receiver": "Confirm that ComfortBase controls the selected address. Choose the model shown in the app.",
+          "froli_remote_receiver": "Confirm that Froli remote moves this bed at the Bluetooth address selected in setup.",
+          "roewa_legacy_receiver": "Confirm that RÖWA remote moves this bed at the Bluetooth address selected in setup.",
+          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
-          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
-          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
-          "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
+          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex. For Double, select the layout for this receiver’s side.",
+          "aeroflex_receiver": "Confirm that Aeroflex Bed controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
-          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
           "tsi_rfp_layout": "Choose the layout shown in the app, or use the Bluetooth name.",
           "tsi_rfp_channel": "Choose A, AB or B as shown in the app.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
-          "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
+          "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
@@ -804,7 +804,7 @@
           "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "has_lamp": "Show the separate lamp key from the DEWERT smart remote layout.",
-          "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
+          "okin_remote_bts_receiver": "Confirm that OKIN smart remote controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_layout": "Choose the controls on the bed's remote. The bed does not report them itself.",
@@ -839,7 +839,7 @@
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
           "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
-          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
+          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
@@ -1045,7 +1045,7 @@
       },
       "okin_family": {
         "title": "Which app or remote controls this bed?",
-        "description": "Choose the app you use on your phone, or the remote if you don't use an app. An Okin receiver's name, label and Bluetooth services don't identify the app or its layout, so choose by the app or remote you use. Current or detected setup: **{current}**.",
+        "description": "Choose the app you use on your phone, or the remote if you don't use an app. An Okin bed's name, label and Bluetooth services don't identify the app or its layout, so choose by the app or remote you use. Current or detected setup: **{current}**.",
         "data": {
           "choice": "App or remote"
         }
@@ -1180,7 +1180,7 @@
         "data": {
           "bed_type": "Brand or family",
           "not_sure": "Not sure, or not listed",
-          "okin_receivers": "Okin (other receivers)"
+          "okin_receivers": "Okin (other beds and remotes)"
         }
       },
       "not_sure": {
@@ -1213,10 +1213,10 @@
         }
       },
       "okin_receiver": {
-        "title": "Which Okin receiver is it?",
-        "description": "Choose the bed or remote the receiver came with. If none matches, choose **None of these**.",
+        "title": "Which Okin bed or remote is it?",
+        "description": "Choose the bed or remote you have. If none matches, choose **None of these**.",
         "data": {
-          "choice": "Receiver"
+          "choice": "Bed or remote"
         }
       },
       "reconfigure": {
@@ -1268,9 +1268,9 @@
       "moteck_adapter_verification_required": "Verify the Bluetooth connection before saving this receiver.",
       "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
-      "ergoguest_receiver_mismatch": "The Bluetooth device lacks the command channel ErgoGuest needs. Check the selected device and app.",
+      "ergoguest_receiver_mismatch": "The Bluetooth device lacks a channel ErgoGuest needs. Check the selected device, the app and its sleep sensor choice.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
-      "qms_trimix_receiver": "Home Assistant could not verify the selected Adjustable bed 8.0 receiver.",
+      "qms_trimix_receiver": "Home Assistant could not verify the selected Adjustable bed receiver.",
       "softide_335_receiver_mismatch": "Home Assistant could not verify the connected Softide receiver's Bluetooth name and control channels.",
       "hilding_anders_receiver": "Home Assistant could not verify the selected HILDING ANDERS receiver.",
       "dauphin_receiver": "Home Assistant could not verify the selected DAUPHIN receiver.",
@@ -1302,7 +1302,7 @@
       "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
       "richmat_easy_rest_product": "Choose the A8RM receiver.",
-      "rize_aviada_confirm": "Confirm that Rize Aviada 2.5 controls the receiver at this address.",
+      "rize_aviada_confirm": "Confirm that Rize Aviada controls the receiver at this address.",
       "rize_contempo_iii_confirm": "Confirm that this is the address of the receiver you control with the Rize Contempo III app.",
       "m_firm_900_confirm": "Confirm that this is the address of the receiver you control with the M-Firm 900 app.",
       "rize_clarity_ii_confirm": "Confirm that this is the address of the receiver you control with the Rize Clarity II app.",
@@ -1313,7 +1313,7 @@
       "emons_model_required": "Select the model shown in the Emons app.",
       "emons_address_confirmation": "Enter the selected Bluetooth address to confirm that the Emons app controls this bed.",
       "hilding_anders_address_confirmation": "Enter the selected Bluetooth address to confirm that the HILDING ANDERS app controls this bed.",
-      "hastens_model_required": "Select the exact receiver model shown in Hästens remote 2.0.",
+      "hastens_model_required": "Select the exact receiver model shown in Hästens remote.",
       "vivasleep_profile": "Enter the exact 14-character Bluetooth name shown in VivaSleep, including uppercase HHC.",
       "ergosportive_selection": "Choose a release mode, sensor stream and controls matching your ErgoSportive bed.",
       "scan_failed": "Bluetooth scanning is unavailable. Check your adapters and try again, or choose a device from the list.",
@@ -1323,10 +1323,10 @@
       "taly_invalid_pin": "Enter up to six hexadecimal digits.",
       "taly_invalid_name": "Enter the full Bluetooth name shown in Taly Sleep.",
       "invalid_pin": "PIN must be empty or exactly 4 digits.",
-      "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
+      "mlily_classic_faceplate": "Choose the matching remote layout from the older MLILY app.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "invalid_motor_count_for_bed_type": "This bed does not support that number of motors. Choose another number, or change the bed model or remote.",
-      "qms_trimix_confirm_receiver": "Select the exact Bluetooth address you control with Adjustable bed 8.0.",
+      "qms_trimix_confirm_receiver": "Select the exact Bluetooth address you control with the Adjustable bed app.",
       "comfortbase_ore_confirm_receiver": "Confirm the exact Bluetooth receiver you use in ComfortBase.",
       "okin_legacy_confirm_receiver": "Confirm that the selected app moves this receiver at the displayed Bluetooth address.",
       "lattoflex_confirm_receiver": "Confirm the Bluetooth receiver you use in the Lattoflex app.",
@@ -1334,7 +1334,7 @@
       "cheers_smart_butler_confirm_receiver": "Enter the address of the selected Bluetooth receiver.",
       "cheers_smart_butler_model": "Choose the receiver model or adjustable mattress you use in CHEERS Smart Butler.",
       "dewert_smart_remote_confirmation_required": "Enter the address of the same receiver you selected from DEWERT smart remote.",
-      "okin_remote_bts_receiver": "Confirm this exact Bluetooth address in OKIN smart remote 2.1.",
+      "okin_remote_bts_receiver": "Confirm this exact Bluetooth address in OKIN smart remote.",
       "secret_motionbed_confirm_receiver": "Enter the address of this exact receiver from the Secret Motion Bed app.",
       "softide_335_name_route": "Enter the exact Bluetooth name shown by Softide and choose the matching Bluetooth option. The 14S and 20S matches are case-sensitive.",
       "dr_oz_confirm_receiver": "Confirm the selected Bluetooth address in the Dr Oz Base app.",
@@ -1347,7 +1347,7 @@
       "zinus_model_required": "Select the controls shown for this bed in Zinus智能.",
       "zinus_confirmation_required": "Confirm the Bluetooth receiver controlled by Zinus智能.",
       "beyond_sleep_receiver": "Confirm the address you selected in Beyond Sleep.",
-      "tsi_rfp_confirmation_required": "Confirm the exact Bluetooth receiver controlled by TSI RFP 1.0.3.",
+      "tsi_rfp_confirmation_required": "Confirm the exact Bluetooth receiver controlled by TSI RFP.",
       "morpheus_confirmation_required": "Confirm the Bluetooth address that your Morpheus Bed app controls.",
       "soflier_receiver_confirmation_required": "Confirm that Soflier controls the selected Bluetooth address.",
       "aeroflex_address_confirmation": "Enter the address of the selected Aeroflex receiver.",
@@ -1578,7 +1578,7 @@
           "motion_bed_restored": "Use a profile restored by the app",
           "starcode_lift_entries": "Independently addressed lifts",
           "starcode_m5x5_profile": "AdjustableM5X5 bed class",
-          "qms_trimix_receiver": "Adjustable bed 8.0 Bluetooth address",
+          "qms_trimix_receiver": "Bluetooth address",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
           "comfortbase_ore_receiver": "ComfortBase Bluetooth receiver",
           "froli_remote_receiver": "Froli remote Bluetooth receiver",
@@ -1702,7 +1702,7 @@
           "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "has_lamp": "Show the separate lamp key from the DEWERT smart remote layout.",
-          "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
+          "okin_remote_bts_receiver": "Confirm that OKIN smart remote controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
@@ -1742,23 +1742,23 @@
           "furnimove_remote": "The handset ID printed on your remote or shown in the FurniMove / OKIN Smart Remote app.",
           "starcode_abm5_4_command_selector": "Automatic works for most beds. Choose the control box type only if the bed responds wrongly.",
           "starcode_abm5_4_transport_selector": "Automatic follows the bed's Bluetooth name. Change it only if the bed doesn't respond.",
-          "qms_trimix_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
+          "qms_trimix_receiver": "Select the Bluetooth address that the Adjustable bed app controls and choose the model shown in the app.",
           "adjustable_lift_bed_receiver": "Confirm that the Adjustable Lift Bed app controls this exact address.",
-          "comfortbase_ore_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
-          "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
-          "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "comfortbase_ore_receiver": "Confirm that ComfortBase controls the selected address. Choose the model shown in the app.",
+          "froli_remote_receiver": "Confirm that Froli remote moves this bed at the Bluetooth address selected in setup.",
+          "roewa_legacy_receiver": "Confirm that RÖWA remote moves this bed at the Bluetooth address selected in setup.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
-          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
-          "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex. For Double, select the layout for this receiver’s side.",
+          "aeroflex_receiver": "Confirm that Aeroflex Bed controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
-          "stareep_app_profile": "Choose the version listed in your Stareep app.",
+          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
-          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
           "tsi_rfp_layout": "Choose the layout shown in the app, or use the Bluetooth name.",
           "tsi_rfp_channel": "Choose A, AB or B as shown in the app.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving.",
-          "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
+          "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "product_type": "The product, model or layout the app shows for this bed.",
           "shus_lift_layout": "Choose the lift layout shown in the SHUS app.",
@@ -1791,7 +1791,7 @@
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
           "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
-          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
+          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
@@ -1851,7 +1851,7 @@
         "title": "Left side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
-          "qms_trimix_receiver": "Adjustable bed 8.0 Bluetooth address",
+          "qms_trimix_receiver": "Bluetooth address",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
           "comfortbase_ore_receiver": "ComfortBase Bluetooth receiver",
           "zinus_receiver": "Zinus智能 Bluetooth receiver",
@@ -2043,7 +2043,7 @@
           "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "has_lamp": "Show the separate lamp key from the DEWERT smart remote layout.",
-          "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
+          "okin_remote_bts_receiver": "Confirm that OKIN smart remote controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -2111,21 +2111,21 @@
           "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data.",
           "beyosa_confirmed_address": "Enter the address of the receiver that the Beyosa app already controls. Choose the same motor layout as in the app.",
           "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
-          "qms_trimix_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
-          "comfortbase_ore_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
-          "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
-          "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "qms_trimix_receiver": "Select the Bluetooth address that the Adjustable bed app controls and choose the model shown in the app.",
+          "comfortbase_ore_receiver": "Confirm that ComfortBase controls the selected address. Choose the model shown in the app.",
+          "froli_remote_receiver": "Confirm that Froli remote moves this bed at the Bluetooth address selected in setup.",
+          "roewa_legacy_receiver": "Confirm that RÖWA remote moves this bed at the Bluetooth address selected in setup.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
-          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
           "tsi_rfp_layout": "Choose the layout shown in the app, or use the Bluetooth name.",
           "tsi_rfp_channel": "Choose A, AB or B as shown in the app.",
-          "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
+          "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
           "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
-          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
+          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
@@ -2135,12 +2135,12 @@
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
-          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
+          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
-          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
-          "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex. For Double, select the layout for this receiver’s side.",
+          "aeroflex_receiver": "Confirm that Aeroflex Bed controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
-          "stareep_app_profile": "Choose the version listed in your Stareep app.",
+          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving."
         }
@@ -2149,7 +2149,7 @@
         "title": "Right side settings",
         "description": "Change connection, movement and app settings for **{name}**. Only this side changes.",
         "data": {
-          "qms_trimix_receiver": "Adjustable bed 8.0 Bluetooth address",
+          "qms_trimix_receiver": "Bluetooth address",
           "adjustable_lift_bed_receiver": "Bluetooth address controlled by Adjustable Lift Bed",
           "comfortbase_ore_receiver": "ComfortBase Bluetooth receiver",
           "zinus_receiver": "Zinus智能 Bluetooth receiver",
@@ -2341,7 +2341,7 @@
           "cheers_smart_butler_receiver": "Enter the Bluetooth address of the receiver you control in CHEERS Smart Butler.",
           "dewert_smart_remote_receiver": "Enter the Bluetooth address of the receiver you control in DEWERT smart remote.",
           "has_lamp": "Show the separate lamp key from the DEWERT smart remote layout.",
-          "okin_remote_bts_receiver": "Confirm that OKIN smart remote 2.1 controls this exact Bluetooth address.",
+          "okin_remote_bts_receiver": "Confirm that OKIN smart remote controls this exact Bluetooth address.",
           "secret_motionbed_receiver": "Enter the Bluetooth address of the exact receiver you control in Secret Motion Bed.",
           "malouf_app_primary": "Match the physical primary/secondary setting in the app. Home Assistant Left/Right labels do not change this role.",
           "malouf_app_transport": "Automatic follows the bed's name. Change it only if setup can't reach the bed.",
@@ -2409,21 +2409,21 @@
           "sleep_assistant_parameters": "Optional local JSON with calibration, gain, out_of_bed, anti_snore and anti_snore_levels values from your selected model. Leave empty if unknown. No account or login data.",
           "beyosa_confirmed_address": "Enter the address of the receiver that the Beyosa app already controls. Choose the same motor layout as in the app.",
           "beyosa_receiver": "Choose the service shown for this address in a Bluetooth scanner. Close the scanner and the Beyosa app before continuing.",
-          "qms_trimix_receiver": "Select the Bluetooth address that Adjustable bed 8.0 controls and choose the model shown in the app.",
-          "comfortbase_ore_receiver": "Confirm that ComfortBase 1.2.3 controls the selected address. Choose the model shown in the app.",
-          "froli_remote_receiver": "Confirm that Froli remote 1.0 moves this bed at the Bluetooth address selected in setup.",
-          "roewa_legacy_receiver": "Confirm that RÖWA remote 1.0 moves this bed at the Bluetooth address selected in setup.",
+          "qms_trimix_receiver": "Select the Bluetooth address that the Adjustable bed app controls and choose the model shown in the app.",
+          "comfortbase_ore_receiver": "Confirm that ComfortBase controls the selected address. Choose the model shown in the app.",
+          "froli_remote_receiver": "Confirm that Froli remote moves this bed at the Bluetooth address selected in setup.",
+          "roewa_legacy_receiver": "Confirm that RÖWA remote moves this bed at the Bluetooth address selected in setup.",
           "beyond_sleep_receiver": "Confirm that you can control this exact Bluetooth device with the selected Beyond Sleep screen.",
-          "tsi_rfp_receiver": "Confirm that TSI RFP 1.0.3 (16) controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
+          "tsi_rfp_receiver": "Confirm that TSI RFP controls this exact Bluetooth address. Home Assistant checks the receiver’s Bluetooth service during setup.",
           "tsi_rfp_layout": "Choose the layout shown in the app, or use the Bluetooth name.",
           "tsi_rfp_channel": "Choose A, AB or B as shown in the app.",
-          "lattoflex_receiver": "Confirm that the Lattoflex 1.3.1 app controls the selected address over Bluetooth.",
+          "lattoflex_receiver": "Confirm that the Lattoflex app controls the selected address over Bluetooth.",
           "jd_jingzao_receiver": "Confirm that the stock JD Jingzao app controls this exact bed over Bluetooth. Select the Normal or Plus layout shown for the bed in the app.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
           "emons_confirmed_address": "Select the same model as in the Emons app, then enter the selected Bluetooth address after confirming that the app moves this bed.",
           "titan_enso_confirmed_address": "Enter the selected Bluetooth address after verifying that the Titan by Enso app moves this bed.",
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
-          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote 1.3 moves this bed at that address.",
+          "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
@@ -2433,12 +2433,12 @@
           "ergobq_serial": "Optional six-byte serial from the bed’s Bluetooth advertisement. Leave blank for the two-motor default.",
           "active_sleep_auth_id": "Use an existing authentication ID from your own registered Active Sleep setup. This integration cannot obtain an ID or register an account. Leave blank to configure it later.",
           "ergobq_stamp": "An existing channel authentication input. This integration does not retrieve account credentials.",
-          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed 1.0.4. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
+          "adjustable_lift_bed_receiver": "Enter the selected Bluetooth address after confirming that this exact receiver works in Adjustable Lift Bed. Use the Bluetooth name from the app’s device picker and close the app before continuing.",
           "zinus_receiver": "Confirm that Zinus智能 controls this exact Bluetooth receiver.",
-          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex 1.1.0. For Double, select the layout for this receiver’s side.",
-          "aeroflex_receiver": "Confirm that Aeroflex Bed 1.0.7 controls this exact Bluetooth device.",
+          "aeroflex_confirmed_address": "Enter the address of the receiver you selected in Aeroflex. For Double, select the layout for this receiver’s side.",
+          "aeroflex_receiver": "Confirm that Aeroflex Bed controls this exact Bluetooth device.",
           "aeroflex_transport": "Choose the receiver’s primary Bluetooth service. Home Assistant checks it before sending commands.",
-          "stareep_app_profile": "Choose the version listed in your Stareep app.",
+          "stareep_app_profile": "Choose Stareep app (older) for Stareep 1.0.6, or Stareep app for 1.1.0, as your app's settings list.",
           "stareep_receiver": "Confirm that the Stareep app controls a single standalone bed at this address.",
           "morpheus_receiver": "Confirm the exact Bluetooth address controlled by your Morpheus Bed app. Home Assistant checks its Bluetooth service before saving."
         }
@@ -2572,7 +2572,7 @@
       "zinus_model_required": "Select the controls shown for this bed in Zinus智能.",
       "zinus_confirmation_required": "Confirm the Bluetooth receiver controlled by Zinus智能.",
       "beyond_sleep_receiver": "Confirm the address you selected in Beyond Sleep.",
-      "tsi_rfp_confirmation_required": "Confirm the exact Bluetooth receiver controlled by TSI RFP 1.0.3.",
+      "tsi_rfp_confirmation_required": "Confirm the exact Bluetooth receiver controlled by TSI RFP.",
       "morpheus_confirmation_required": "Confirm the Bluetooth address that your Morpheus Bed app controls.",
       "ergo_wellness_name_mismatch": "The bed ID must appear exactly, including capitalization, in this bed’s Bluetooth advertisement. Wake the bed and check its ID.",
       "invalid_angle": "Enter an angle greater than 0 and up to 180 degrees.",
@@ -2634,7 +2634,7 @@
       "rmcontrol_needs_reconfigure_paired": "This product needs another bed model or remote. Separate the combined bed, change the affected bed in Reconfigure, then combine them again.",
       "cheerssleep_model_required": "Choose the bed model the CheersSleep app shows.",
       "suta_name": "Enter the complete case-sensitive SUTA Bluetooth name. Names shorter than nine characters and drawer controllers have no supported bed controls.",
-      "mlily_classic_faceplate": "Choose the matching MLILY 1.0.3 remote layout.",
+      "mlily_classic_faceplate": "Choose the matching remote layout from the older MLILY app.",
       "invalid_variant_for_bed_type": "This bed model or remote does not fit the chosen app. Choose another one, or Automatic.",
       "axis_invalid_model": "Select the model shown in Axis Adjustable Base.",
       "wellness_retreat_identity": "Enter the Bluetooth ID from Wellness Retreat. It ends in eight digits.",
@@ -3085,16 +3085,10 @@
         "name": "Calibrate"
       },
       "ai_bed_music_previous": {
-        "name": "Previous track"
+        "name": "Previous music track"
       },
       "ai_bed_music_next": {
-        "name": "Next track"
-      },
-      "ai_bed_voice_volume_up": {
-        "name": "Voice volume up"
-      },
-      "ai_bed_voice_volume_down": {
-        "name": "Voice volume down"
+        "name": "Next music track"
       },
       "ai_bed_sleep_aid_reset": {
         "name": "Sleep aid reset"
@@ -3609,9 +3603,6 @@
       "sleepstar_reset_memory": {
         "name": "Reset saved positions"
       },
-      "sleepstar_massage_mode": {
-        "name": "Switch to massage"
-      },
       "sleeptime_release": {
         "name": "Release held control"
       },
@@ -3629,6 +3620,27 @@
       },
       "catalog_action": {
         "name": "{action}"
+      },
+      "catalog_audio": {
+        "name": "{action}"
+      },
+      "catalog_audio_previous": {
+        "name": "{action}"
+      },
+      "catalog_audio_play_pause": {
+        "name": "{action}"
+      },
+      "catalog_audio_next": {
+        "name": "{action}"
+      },
+      "catalog_audio_volume_up": {
+        "name": "{action}"
+      },
+      "catalog_audio_volume_down": {
+        "name": "{action}"
+      },
+      "lp_control_speaker_pairing": {
+        "name": "Speaker pairing"
       },
       "catalog_preset": {
         "name": "{action}"
@@ -5595,6 +5607,24 @@
       "sleepfunction_scoped_catalog_action": {
         "name": "{action}"
       },
+      "sleepfunction_scoped_catalog_audio": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_previous": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_play_pause": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_next": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_volume_up": {
+        "name": "{action}"
+      },
+      "sleepfunction_scoped_catalog_audio_volume_down": {
+        "name": "{action}"
+      },
       "sleepfunction_scoped_massage_mode_step": {
         "name": "{action}"
       },
@@ -6823,9 +6853,6 @@
       "shus_right_current_waist_firmness": {
         "name": "Right current waist firmness"
       },
-      "ai_bed_voice_volume": {
-        "name": "Voice volume"
-      },
       "harlequin_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -7377,9 +7404,6 @@
       "linak_alarm_status": {
         "name": "Alarm"
       },
-      "solace_audio_volume": {
-        "name": "Audio volume"
-      },
       "leggett_led_mask": {
         "name": "Display indicators"
       },
@@ -7530,7 +7554,7 @@
         "name": "Head massage intensity"
       },
       "motion_bed_audio_volume": {
-        "name": "Audio volume"
+        "name": "Music volume"
       },
       "motion_bed_air_timer": {
         "name": "Air massage timer"
@@ -7575,7 +7599,7 @@
         "name": "Water level"
       },
       "motion_bed_audio_track": {
-        "name": "Audio track"
+        "name": "Music track"
       },
       "coolbase_right_fan_level": {
         "name": "Right fan level"
@@ -8866,12 +8890,20 @@
         "name": "Under-bed lights"
       }
     },
+    "media_player": {
+      "speaker": {
+        "name": "Speaker"
+      }
+    },
     "switch": {
+      "bedtech_usb_music": {
+        "name": "USB music"
+      },
+      "casper_music_bluetooth": {
+        "name": "Bluetooth music"
+      },
       "awmotion_zen_mode": {
         "name": "Zen mode"
-      },
-      "motionflex_music_usb": {
-        "name": "USB music"
       },
       "symphony_bed_massage": {
         "name": "Bed massage"
@@ -8879,14 +8911,14 @@
       "emons_massage": {
         "name": "Massage"
       },
+      "sleepstar_usb_music": {
+        "name": "USB music"
+      },
       "sleeptracker_sound_massage": {
         "name": "Sound massage"
       },
       "lp_control_massage": {
         "name": "Massage"
-      },
-      "lp_control_speaker_pairing": {
-        "name": "Speaker pairing"
       },
       "lp_control_motion_light": {
         "name": "Motion-activated light"
@@ -9028,6 +9060,9 @@
       },
       "thrivesleep_anti_snore": {
         "name": "Anti-snore setting"
+      },
+      "thrivesleep_music_bluetooth": {
+        "name": "Bluetooth music"
       },
       "okimattmotion_massage_power": {
         "name": "Massage"
@@ -9376,9 +9411,6 @@
       "tsi_rfp_music_massage": {
         "name": "Music massage"
       },
-      "bedtech_usb_music": {
-        "name": "USB music mode"
-      },
       "stareep_alarm_enabled": {
         "name": "Wake alarm enabled"
       },
@@ -9446,7 +9478,7 @@
         "name": "Massage active"
       },
       "lp_control_audio_playing": {
-        "name": "Audio playing"
+        "name": "Music playing"
       },
       "morpheus_alarm_enabled": {
         "name": "Alarm enabled"
@@ -9825,18 +9857,9 @@
       },
       "konfurt_alarm_on": {
         "name": "Bed alarm enabled"
-      },
-      "thrivesleep_music_bluetooth": {
-        "name": "Bluetooth music"
-      },
-      "motionflex_music_bluetooth": {
-        "name": "Bluetooth music"
       }
     },
     "number": {
-      "symphony_speaker_volume": {
-        "name": "Speaker volume"
-      },
       "symphony_prompt_volume": {
         "name": "Prompt sound volume"
       },
@@ -10080,6 +10103,9 @@
       "ai_bed_music_volume": {
         "name": "Music volume"
       },
+      "ai_bed_voice_volume": {
+        "name": "Voice prompt volume"
+      },
       "ai_bed_heat": {
         "name": "Heat level"
       },
@@ -10216,7 +10242,7 @@
         "name": "Relaxation duration"
       },
       "sleepstar_noise_volume": {
-        "name": "Noise volume"
+        "name": "White noise volume"
       },
       "sleeptracker_left_level": {
         "name": "Left ActiveBreeze level"
@@ -10267,16 +10293,16 @@
         "name": "Snore intervention time"
       },
       "motomotion_volume": {
-        "name": "Volume"
+        "name": "Music volume"
       },
       "motomotion_treble": {
-        "name": "Treble"
+        "name": "Music treble"
       },
       "motomotion_bass": {
-        "name": "Bass"
+        "name": "Music bass"
       },
       "motomotion_vibration": {
-        "name": "Vibration"
+        "name": "Music massage strength"
       },
       "motomotion_red": {
         "name": "Red"
@@ -10377,11 +10403,8 @@
       "cheerssleep_sonic_level": {
         "name": "Sonic massage level"
       },
-      "cheerssleep_volume": {
-        "name": "Volume"
-      },
       "cheerssleep_bass": {
-        "name": "Bass"
+        "name": "Music bass"
       },
       "okimiki_light_seconds": {
         "name": "Light duration"
@@ -10411,19 +10434,19 @@
         "name": "Right firmness"
       },
       "l2motion_volume": {
-        "name": "Volume"
+        "name": "Music volume"
       },
       "mlily0_music_volume": {
-        "name": "Volume"
+        "name": "Music volume"
       },
       "l2motion_treble": {
-        "name": "Treble"
+        "name": "Music treble"
       },
       "l2motion_bass": {
-        "name": "Bass"
+        "name": "Music bass"
       },
       "l2motion_vibration": {
-        "name": "Vibration"
+        "name": "Music massage strength"
       },
       "adjustable_lift_bed_light_timer": {
         "name": "Night-light motion sensor timer"
@@ -10529,9 +10552,6 @@
       },
       "smartbed_sonic_wave": {
         "name": "Sonic massage wave"
-      },
-      "smartbed_sonic_volume": {
-        "name": "Music volume"
       },
       "smartbed_left_massage": {
         "name": "Left massage intensity"
@@ -11057,6 +11077,9 @@
       "ai_bed_music_track": {
         "name": "Music track"
       },
+      "solace_music_track": {
+        "name": "Music track"
+      },
       "ai_bed_music_repeat": {
         "name": "Music repeat",
         "state": {
@@ -11095,7 +11118,7 @@
         }
       },
       "mlily0_music_sync": {
-        "name": "Music vibration",
+        "name": "Music massage",
         "state": {
           "off": "Off",
           "low": "Low",
@@ -11511,8 +11534,24 @@
           "50": "50 Hz"
         }
       },
+      "sleepstar_sonic_mode": {
+        "name": "Sonic mode",
+        "state": {
+          "massage": "Massage",
+          "music": "Music"
+        }
+      },
       "sleepstar_noise_sound": {
-        "name": "Noise sound",
+        "name": "White noise sound",
+        "state": {
+          "off": "Off",
+          "white": "White noise",
+          "pink": "Pink noise",
+          "brown": "Brown noise"
+        }
+      },
+      "thrivesleep_noise_sound": {
+        "name": "White noise sound",
         "state": {
           "off": "Off",
           "white": "White noise",
@@ -15913,32 +15952,6 @@
         }
       }
     },
-    "solace_audio": {
-      "name": "Solace: audio",
-      "description": "Chooses or previews a MotionFlex or FlexiRest music track, reads the volume, or sets it.",
-      "fields": {
-        "device_id": {
-          "name": "Bed",
-          "description": "One or more beds to control."
-        },
-        "action": {
-          "name": "Action",
-          "description": "Choose a track, preview one, read the current settings, or set the volume."
-        },
-        "track": {
-          "name": "Track",
-          "description": "Required for Select track and Preview track: track 1 to 5."
-        },
-        "volume": {
-          "name": "Volume",
-          "description": "Required for Volume: volume 1 to 5."
-        },
-        "side": {
-          "name": "Side",
-          "description": "Which side of a combined bed to use. Leave unset for the whole bed, or the side of the device you selected."
-        }
-      }
-    },
     "sonicsleep": {
       "name": "SonicSleep: settings",
       "description": "Read the alarms, create or edit an alarm, turn an alarm on or off without changing it, delete an alarm, or read the bed's link name.",
@@ -16066,7 +16079,7 @@
       }
     },
     "mlily_classic_set_led_color": {
-      "name": "MLILY 1.0.3: set LED color",
+      "name": "MLILY app (older): set LED color",
       "description": "Sets the color of the LED accessory reported by the bed.",
       "fields": {
         "device_id": {
@@ -16084,7 +16097,7 @@
       }
     },
     "mlily_classic_set_aroma_timers": {
-      "name": "MLILY 1.0.3: set aroma timers",
+      "name": "MLILY app (older): set aroma timers",
       "description": "Sets run and pause times for the bed's aromatherapy accessory.",
       "fields": {
         "device_id": {
@@ -16140,7 +16153,7 @@
       }
     },
     "richmat_legacy": {
-      "name": "Richmat legacy: run control",
+      "name": "SleepEvolution, W.Silver Products (older) and ZERO G: run control",
       "description": "Run a control from the selected app and name prefix, as a press or a save.",
       "fields": {
         "device_id": {
@@ -17345,6 +17358,12 @@
     }
   },
   "exceptions": {
+    "bedtech_usb_music_unknown": {
+      "message": "The bed has not reported its USB music mode on this connection yet."
+    },
+    "casper_music_bluetooth_unknown": {
+      "message": "The bed has not reported whether its Bluetooth music is on yet."
+    },
     "emons_alarm_weekdays": {
       "message": "Choose at least one weekday for an enabled Emons alarm."
     },
@@ -17353,6 +17372,9 @@
     },
     "music_custom_mode_required": {
       "message": "Treble and bass change only in the Custom sound mode."
+    },
+    "music_mode_write_size": {
+      "message": "The current Bluetooth connection cannot send a sound mode in a single write."
     },
     "luna_receiver": {
       "message": "The selected Luna route did not find a writable characteristic on this receiver."
@@ -17493,19 +17515,19 @@
       "message": "The Duroflex Wave receiver did not report its layout on the current Bluetooth connection. Wake the bed and try again."
     },
     "mpe_v2_address": {
-      "message": "The connection did not reach the selected MPE Smart Bedding receiver."
+      "message": "The connection did not reach the selected receiver."
     },
     "mpe_v2_model": {
-      "message": "The live Bluetooth name does not match the MPE Smart Bedding model you selected. Check the model in the stock app."
+      "message": "The live Bluetooth name does not match the model you selected. Check the model in the stock app."
     },
     "mpe_v2_gatt": {
-      "message": "The receiver is missing a Bluetooth command or notification characteristic required by the selected MPE Smart Bedding model."
+      "message": "The receiver is missing a Bluetooth command or notification characteristic required by the selected model."
     },
     "ortho_falcon_gatt": {
       "message": "This receiver does not expose the expected command and status channels."
     },
     "ortho_titan_10_address": {
-      "message": "The Bluetooth connection did not reach the selected Ortho Titan 1.0 address."
+      "message": "The Bluetooth connection did not reach the address selected for the older Ortho Titan app."
     },
     "ergo_wellness_bed_id": {
       "message": "Enter the full Ergo Wellness bed ID starting with KSWF. KSWF19S alone is a shared Bluetooth name."
@@ -17562,7 +17584,7 @@
       "message": "Could not read the manufacturer value needed to select the Beyond Sleep base’s command format."
     },
     "tsi_rfp_receiver": {
-      "message": "Confirm the Bluetooth address that TSI RFP 1.0.3 controls in Reconfigure."
+      "message": "Confirm the Bluetooth address that TSI RFP controls in Reconfigure."
     },
     "richmat_thomas_layout": {
       "message": "Choose the layout shown in the Thomas Cole Sleep app under Reconfigure."
@@ -17745,13 +17767,13 @@
       "message": "This receiver does not expose the expected command channel."
     },
     "qms_trimix_selection": {
-      "message": "Choose the model and confirm the receiver address in Adjustable bed 8.0 setup."
+      "message": "Choose the model and confirm the receiver address for the Adjustable bed app (QMS / Tri-mix) in Reconfigure."
     },
     "qms_trimix_write_mode": {
       "message": "This Bluetooth adapter or proxy cannot submit the receiver's write mode within the command's lifetime."
     },
     "qms_trimix_m1_recall": {
-      "message": "Adjustable bed 8.0 can save and clear Memory 1. It does not send a recall command for this slot."
+      "message": "The Adjustable bed app (QMS / Tri-mix) can save and clear Memory 1. It does not send a recall command for this slot."
     },
     "mattress1st_receiver": {
       "message": "Home Assistant could not verify the selected address, recent Reverie name and Mattress1st Bluetooth control channel."
@@ -18291,10 +18313,10 @@
       "message": "The connected bed did not provide an unambiguous {receiver} receiver for the selected Leva model. Check the Bluetooth device and receiver selection."
     },
     "softide_335_receiver_mismatch": {
-      "message": "This device did not provide the Bluetooth name and control channels required by the selected Softide 3.3.5 route. Check the device and the Bluetooth option."
+      "message": "This device did not provide the Bluetooth name and control channels the Softide (舒福德) app needs. Check the device and the Bluetooth option."
     },
     "softide_335_live_name": {
-      "message": "The connected scanner did not provide a recent Bluetooth advertisement with the exact Softide 3.3.5 device name. Check the device and the name in the app."
+      "message": "The connected scanner did not provide a recent Bluetooth advertisement with the exact device name the Softide (舒福德) app uses. Check the device and the name in the app."
     },
     "aminach_hold_duration": {
       "message": "Choose a hold duration from 100 to 60000 milliseconds."
@@ -18531,7 +18553,7 @@
       "message": "The selected Garvee receiver needs a supported Bluetooth write characteristic and a working notification subscription."
     },
     "garvee_operation_unsupported": {
-      "message": "This operation is unavailable on Garvee (CNRN)."
+      "message": "This operation is unavailable on Garvee beds."
     },
     "garvee_alarm_unavailable": {
       "message": "Wait for the Garvee receiver to report alarm support, then choose one of its available wake positions."
@@ -18806,6 +18828,9 @@
     "ai_bed_bone_conduction": {
       "message": "The bed has not reported a connected bone conduction speaker."
     },
+    "ai_bed_voice_volume": {
+      "message": "The bed did not report its voice prompt volume. Wake the bed and try again."
+    },
     "ai_bed_qc_receiver": {
       "message": "This diagnostic requires a connected AI Bed with an ESP32 M3 Bluetooth name."
     },
@@ -18829,6 +18854,9 @@
     },
     "option_unavailable": {
       "message": "The bed no longer offers this option. Reload the bed, then try again."
+    },
+    "speaker_playback_unknown": {
+      "message": "The bed has not reported whether its speaker is playing. Choose play or pause instead."
     },
     "ruf_richmat_legacy_mode_loading": {
       "message": "Home Assistant is restoring the bed's command mode. Try again in a moment."
@@ -18972,7 +19000,7 @@
       "message": "Confirm this exact Bluetooth receiver and choose its handset layout in setup."
     },
     "okin_remote_bts_gatt": {
-      "message": "This receiver does not offer the Bluetooth channels used by OKIN smart remote 2.1."
+      "message": "This receiver does not offer the Bluetooth channels used by the OKIN smart remote app."
     },
     "okin_remote_bts_hold": {
       "message": "Choose a control available on the configured handset."
@@ -19066,6 +19094,9 @@
     },
     "ergoguest_gatt": {
       "message": "The selected ErgoGuest receiver did not provide its Bluetooth command channel."
+    },
+    "ergoguest_sleep_gatt": {
+      "message": "The selected ErgoGuest receiver has no status channel, so it cannot send live sleep data. Choose No sleep sensor, or check the selected device."
     },
     "hugel_native_bluez": {
       "message": "Hugel Motion Plus requires a BlueZ adapter or an active ESPHome Bluetooth proxy."
@@ -19403,6 +19434,9 @@
     "motionflex_music_source_unknown": {
       "message": "The bed has not reported its music source on this connection yet."
     },
+    "motionflex_music_bluetooth_unknown": {
+      "message": "The bed has not reported its Bluetooth music state on this connection yet."
+    },
     "motionflex_music_not_reported": {
       "message": "The bed has not reported music support on this connection yet."
     },
@@ -19434,7 +19468,7 @@
       "message": "Aminach Control can only move the head of this bed."
     },
     "aminach_control_no_memory": {
-      "message": "Aminach Control does not offer memory presets for SJRN."
+      "message": "Aminach Control does not offer memory presets."
     },
     "jerome_gatt_route": {
       "message": "The bed must provide one supported writable Jerome Bluetooth service."
@@ -19505,8 +19539,11 @@
     "jerome_group_unavailable": {
       "message": "This receiver does not offer Bluetooth groups."
     },
-    "jerome_group_disconnect": {
-      "message": "The receiver link did not close after changing its Bluetooth group. Stop and disconnect it before continuing."
+    "jerome_group_failed": {
+      "message": "The receiver did not complete the Bluetooth group change. Try again."
+    },
+    "jerome_group_unconfirmed": {
+      "message": "The Bluetooth proxy did not confirm that it wrote the group command or closed the receiver's connection. Try again after that connection closes."
     },
     "sealy_control_invalid": {
       "message": "Choose a supported Sealy control, product and duration."
@@ -19632,7 +19669,7 @@
       "message": "Choose a bed layout. Desk, manufacturing and test layouts are excluded."
     },
     "mlily_classic_faceplate": {
-      "message": "Choose the matching MLILY 1.0.3 remote layout in Reconfigure."
+      "message": "Choose the matching remote layout for the older MLILY app in Reconfigure."
     },
     "mlily_classic_gatt": {
       "message": "The receiver does not offer a complete Bluetooth connection for this MLILY app with the selected settings."
@@ -19751,11 +19788,17 @@
     "thrivesleep_light_therapy": {
       "message": "The bed must confirm its light therapy page on this connection first."
     },
+    "thrivesleep_music_bluetooth_unknown": {
+      "message": "The bed has not reported its Bluetooth music state on this connection yet."
+    },
     "dreamsense_alarm_list": {
       "message": "The bed did not return its alarm list. Try again."
     },
     "dreamsense_alarm_record": {
       "message": "Refresh the bed alarm list and choose a current alarm number."
+    },
+    "dreamsense_music_bluetooth_unknown": {
+      "message": "The bed has not reported its Bluetooth music state yet."
     },
     "richmat_repeat_alarm_full": {
       "message": "All seven repeating alarm numbers are in use. Delete an alarm before adding another."
@@ -20010,13 +20053,13 @@
       "message": "Choose a layout the selected app offers."
     },
     "svenson_receiver": {
-      "message": "The Bluetooth name does not match the layout selected for SVEN & SON 2.0.1."
+      "message": "The Bluetooth name does not match the layout selected for the older SVEN & SON app."
     },
     "svenson_probe_release": {
       "message": "Home Assistant could not release the Bluetooth connection used to check this bed. Try again after the connection closes."
     },
     "svenson_gatt": {
-      "message": "The receiver is missing the matching command and notification characteristics for SVEN & SON 2.0.1."
+      "message": "The receiver is missing the matching command and notification characteristics for the older SVEN & SON app."
     },
     "svenson_accessory": {
       "message": "The bed did not report support for this setting on the current Bluetooth connection."
@@ -20699,8 +20742,8 @@
     "okin_family_choice": {
       "options": {
         "furnimove": "FurniMove / OKIN Smart Remote app",
-        "dunlopillo_offline": "Dunlopillo app (offline controls)",
-        "okin_remote_bts": "OKIN smart remote 2.1 app (DewertOkin)",
+        "dunlopillo_offline": "Dunlopillo app",
+        "okin_remote_bts": "OKIN smart remote app (DewertOkin)",
         "okin_uuid": "No app: Okimat or OKIN handset code (requires pairing)",
         "okin_rf_eco_bt": "No app: single-actuator staircase, RF ECO BT (requires pairing)",
         "another": "Another app or remote: search every app",
@@ -20744,11 +20787,11 @@
         "useries": "U Series app: back, feet and pillow",
         "lp_control_okin": "LP Control app with an LP BED receiver",
         "lp_control_gen2": "LP Control app with an LP Comfort Connect base",
-        "lp_control_richmat": "LP Control app with another base (Richmat receiver)",
+        "lp_control_richmat": "LP Control app with another base",
         "lp_comfort": "LP Comfort (Prodigy, Flight and Gen2 beds)",
         "lp_app_mlrm": "L&P Adjustable Base app, MlRM remote",
         "lp_app_qrrm": "L&P Adjustable Base app with a QRRM remote (Flat, Zero G, Custom 1, Custom 2)",
-        "lp_legacy": "L&P Adjustable Base app (older version)",
+        "lp_legacy": "L&P Adjustable Base app (older)",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"
       }
@@ -20814,8 +20857,8 @@
     },
     "reverie_family_choice": {
       "options": {
-        "protocol_110": "Nightstand receiver (Reverie Nightstand app)",
-        "protocol_108": "Older receiver (Reverie app)",
+        "protocol_110": "Reverie Nightstand app",
+        "protocol_108": "Reverie app",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"
       }
@@ -20824,7 +20867,7 @@
       "options": {
         "limoss_remote": "Limoss Remote app: bed or chair layouts and eight local memories",
         "fsm_relax": "FSM Relax app: bed or chair profile with app-labelled controls",
-        "caresse_limoss": "Caresse app (Limoss): bed or chair with local memory positions",
+        "caresse_limoss": "Caresse app: bed or chair with local memory positions",
         "generic": "No app: Stawett or older Limoss controls",
         "another": "Another app or remote: search every app",
         "keep": "Keep the detected or saved controls"
@@ -20871,12 +20914,12 @@
         "motionflex": "MotionFlex app",
         "topcare": "TOP CARE",
         "smart_base": "Smart Base",
-        "bedtech_bed_control": "Bedtech Bed Control (200IV2 / A8RM)",
-        "richmat_easy_rest": "Richmat Easy Rest (A8RM)",
+        "bedtech_bed_control": "Bedtech Bed Control app",
+        "richmat_easy_rest": "Easy Rest app",
         "comfort_bed": "Comfort Bed (ComfortCareBed)",
         "thrivesleep": "Thrive Sleep app",
         "atlas_lift": "Atlas Lift (Cama Lift)",
-        "purely_sleep": "Purely Sleep (NXPS200 / PS200, normal mode)",
+        "purely_sleep": "Purely Sleep app",
         "enso2": "ENSO Sleep Control (Enso 2)",
         "rmcontrol": "RMControl app",
         "revive": "Revive Control app",
@@ -20887,7 +20930,7 @@
         "idealbed": "Idealbed app",
         "thomas": "Thomas Cole Sleep app",
         "ruf": "RUF Betten app",
-        "wsilver2": "W.Silver Products app (newer version)",
+        "wsilver2": "W.Silver Products app",
         "americanstar": "AMERICANSTAR app",
         "bailey2": "Bailey's Bed Control app",
         "tx": "TX app",
@@ -20896,7 +20939,7 @@
         "fortywinks": "Forty Winks app",
         "milemont": "Milemont app",
         "superior": "Superior app",
-        "remote": "SVEN & SON app, or a Richmat remote",
+        "remote": "No app: Richmat remote",
         "another": "Another app or remote: search every app",
         "luuna": "Luuna + app",
         "richmat_420": "Richmat app",
@@ -20909,10 +20952,10 @@
         "sta2": "STA Homecare app",
         "zerogravity": "Zero Gravity app",
         "mlily_remote": "MLILY Remote app",
-        "mlily0": "MLILY 3.1.1 app",
-        "mlily_classic": "MLILY 1.0.3 app",
+        "mlily0": "MLILY app",
+        "mlily_classic": "MLILY app (older)",
         "sleep_evolution": "SleepEvolution app",
-        "wsilver_legacy": "W.Silver Products app (older version)",
+        "wsilver_legacy": "W.Silver Products app (older)",
         "zero_g": "ZERO G app (Remfit)",
         "nisco": "Nisco app",
         "mlily_supreme": "MLILY Supreme app",
@@ -20928,7 +20971,7 @@
         "jerome_adjustable_base": "Jerome's Adjustable Base app",
         "baseremote": "Base Remote app",
         "maxprime": "Maxprime app",
-        "svenson": "SVEN & SON 2.0.1 app",
+        "svenson": "SVEN & SON app (older)",
         "dreamlab2": "Dreamlab Control app",
         "tss_remote": "TSS Remote app",
         "axisdrive": "AxisDrive Bed Control app",
@@ -21067,14 +21110,6 @@
         "head": "Head",
         "legs": "Legs",
         "back": "Back"
-      }
-    },
-    "solace_audio_action": {
-      "options": {
-        "select": "Select track",
-        "preview": "Preview track",
-        "query": "Read current settings",
-        "set_volume": "Volume"
       }
     },
     "leggett_sleep_timer_action": {
@@ -22323,10 +22358,10 @@
     },
     "okin_receiver_choice": {
       "options": {
-        "okin_64bit": "Receiver named NORA_CON or NORACON",
-        "okin_7byte": "Nectar bed",
+        "okin_64bit": "Nectar Premier or Resident base, or a bed named NORA_CON or NORACON",
+        "okin_7byte": "Nectar bed (Nectar Adjustable app)",
         "okin_cb35": "Sealy Posturematic or DewertOkin Star bed",
-        "keeson_okin": "Okin 13 or 15 series receiver",
+        "keeson_okin": "Okin 13 or 15 series control box",
         "okin_handle": "DewertOkin or A H Beard bed",
         "okin_nordic": "Mattress Firm 900 or iFlex bed",
         "okin_ore": "Older ORE remote",

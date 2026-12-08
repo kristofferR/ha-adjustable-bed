@@ -290,9 +290,9 @@ async def test_product_buttons_take_the_catalog_shape_and_send_what_they_sent() 
     save = specs[zero_g + "_long"]
     assert save.name == "Save Zero gravity" and save.requires_confirmation and save.hold is None
     assert specs[named(ctrl, "deviceFunctionItemHeadUp")].translation_key == "head_up"
+    # MotorReset is the app's Flat (its flat icon, 0x31).
     reset = specs[named(ctrl, "deviceFunctionItemMotorReset")]
-    assert reset.translation_placeholders == {"action": "Motor reset"}
-    assert not reset.entity_registry_enabled_default
+    assert reset.translation_key == "preset_flat" and reset.entity_registry_enabled_default
     for key in (zero_g, zero_g + "_long"):
         ctrl.write_command = AsyncMock()
         await specs[key].press_fn(ctrl)
@@ -339,6 +339,8 @@ async def test_a_control_without_a_button_sends_what_a_listed_control_sends() ->
             duration = 3000 if key.endswith("_long") or action.gesture == 2 else 0
             duration = 1000 if action.gesture == 1 else duration
             control = key.removesuffix("_long")
+            if not key.endswith("_long") and action.codes("normal") == {0xD9}:
+                continue  # The music lock key's tap, which no action offers.
             sent = await writes(profile, lambda c, k=control, d=duration: c.hold_control(k, d))
             if sent not in listed:
                 # An empty slot or heading: a zero command and its STOP, nothing else.
@@ -353,3 +355,36 @@ def test_a_control_the_app_lists_twice_gets_one_button():
     keys = [spec.key for spec in controller("DWRN").controller_button_specs]
     assert {"gm_0", "gm_1"} <= set(keys)
     assert not {"gm_2", "gm_3"} & set(keys)  # The same pillow up and down again.
+
+
+async def test_motor_reset_is_the_flat_preset() -> None:
+    # The app's MotorReset image button shows its flat icon and sends 0x31.
+    ctrl = controller("6CRM")
+    key = named(ctrl, "deviceFunctionItemMotorReset")
+    spec = next(s for s in ctrl.controller_button_specs if s.key == key)
+    assert spec.translation_key == "preset_flat"
+    assert spec.card.section == "presets" and spec.entity_registry_enabled_default
+    assert ("button", key) in ctrl.newly_enabled_entities
+    ctrl.write_command = AsyncMock()
+    ctrl._pause = AsyncMock(return_value=True)
+    await spec.press_fn(ctrl)
+    assert ctrl.write_command.call_args_list[0].args[0][3] == 0x31
+
+
+def test_a_motor_reset_that_sends_another_command_stays_motor_reset() -> None:
+    # K6RN's Motor reset sends 0x47, not Flat: it keeps its name and default.
+    ctrl = controller("K6RN")
+    key = named(ctrl, "deviceFunctionItemMotorReset")
+    spec = next(s for s in ctrl.controller_button_specs if s.key == key)
+    assert spec.translation_placeholders == {"action": "Motor reset"}
+    assert not spec.entity_registry_enabled_default
+    assert ("button", key) not in ctrl.newly_enabled_entities
+
+
+def test_the_lock_keys_music_lock_tap_is_refused_and_its_long_press_kept() -> None:
+    ctrl = controller("FGRM")
+    keys = {spec.key for spec in ctrl.controller_button_specs}
+    assert "gm_0" not in keys and "gm_0_long" in keys
+    with pytest.raises(ValueError):
+        ctrl.validate_hold_control("gm_0", 0)
+    ctrl.validate_hold_control("gm_0", 3000)

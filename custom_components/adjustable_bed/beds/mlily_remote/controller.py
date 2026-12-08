@@ -222,8 +222,14 @@ class MlilyRemoteController(CasperBaseController):
         else:
             note_frame_written(cancel_event)
 
-    async def _send(self, packet: bytes, *, cleanup: bool = False) -> None:
-        await self._write(packet, self._current(), cleanup=cleanup)
+    async def _send(
+        self,
+        packet: bytes,
+        *,
+        cleanup: bool = False,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
+        await self._write(packet, self._current(), cleanup=cleanup, submitted=on_submit)
 
     async def _wait(self, delay: float) -> bool:
         try:

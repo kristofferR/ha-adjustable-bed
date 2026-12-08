@@ -11,7 +11,13 @@ from math import isfinite
 from time import monotonic
 from typing import TYPE_CHECKING, Final
 
-from ...card import CARD_CONTROLLED_SIDE, CARD_HIDDEN, CARD_UTILITY
+from ...card import (
+    CARD_AUDIO_VOLUME,
+    CARD_CONTROLLED_SIDE,
+    CARD_HIDDEN,
+    CARD_MASSAGE,
+    CARD_UTILITY,
+)
 from ...codec import motomotion as codec
 from ...codec.motomotion import Position, ascii_command, binary_command, music_command
 from ...command_scheduler import (
@@ -44,6 +50,8 @@ if TYPE_CHECKING:
 
     from ...coordinator import AdjustableBedCoordinator
 
+# The music page's volume belongs with the speaker, its vibration with the massage.
+_MUSIC_CARDS: Final = {"volume": CARD_AUDIO_VOLUME, "vibration": CARD_MASSAGE}
 MUSIC = {
     "custom": (8, 2, 2, 7),
     "wide": (8, 10, 5, 5),
@@ -134,8 +142,8 @@ _ACTION_NAMES: Final = {
     "rgb_apply": "Apply light color",
     "timer_apply": "Start light timer",
     "music_play": "Play or pause music",
-    "music_next": "Next track",
-    "music_previous": "Previous track",
+    "music_next": "Next music track",
+    "music_previous": "Previous music track",
     "posture_recall": "Recall posture",
     "posture_save": "Save posture",
     "posture_reset": "Reset posture",
@@ -1165,6 +1173,7 @@ class MotoMotionController(BedController):
                     key=key,
                 ),
                 "s" if key == "timer" else "cm" if key in _DIMENSIONS else None,
+                card=_MUSIC_CARDS.get(key, CARD_UTILITY),
             )
             for key, (low, high) in ranges.items()
         )

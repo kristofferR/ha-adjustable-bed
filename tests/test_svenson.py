@@ -1113,23 +1113,23 @@ _MUSIC = {
     "svenson_bluetooth_music": ("Bluetooth music on/off", "6e0100d847", "d8"),
     "svenson_music_volume_up": ("Music volume up", "6e0100d443", "d4"),
     "svenson_music_volume_down": ("Music volume down", "6e0100d544", "d5"),
-    "svenson_music_play_pause": ("Music play/pause", "6e0100d746", "d7"),
+    "svenson_music_play_pause": ("Play or pause music", "6e0100d746", "d7"),
     "svenson_previous_music_track": ("Previous music track", "6e0100d241", "d2"),
     "svenson_next_music_track": ("Next music track", "6e0100d342", "d3"),
     "svenson_music_lock": ("Music lock", "6e0100d948", "d9"),
-    "svenson_music_volume": ("Music volume", "6e0100b726", "b7"),
-    "svenson_music_switch": ("Music switch", "6e0100b827", "b8"),
-    "svenson_music_off": ("Turn off music", "6e0100b928", "b9"),
+    "svenson_music_volume": ("Cycle music volume", "6e0100b726", "b7"),
+    "svenson_music_switch": ("Cycle music track", "6e0100b827", "b8"),
+    "svenson_music_off": ("Music off", "6e0100b928", "b9"),
 }
 _PANEL = ("svenson_bluetooth_music", "svenson_music_volume_up", "svenson_music_volume_down",
-          "svenson_music_play_pause", "svenson_previous_music_track", "svenson_next_music_track", "svenson_music_lock")
+          "svenson_music_play_pause", "svenson_previous_music_track", "svenson_next_music_track")
 
 
 @pytest.mark.parametrize(
     ("layout", "keys"),
     [
         ("CWRM", ("svenson_music_volume", "svenson_music_switch", "svenson_music_off")),
-        # F4RM's volume up key sends nothing, and it has no lock key.
+        # F4RM's volume up key sends nothing. No remote offers its music lock key.
         ("F4RM", ("svenson_bluetooth_music", "svenson_music_volume_down", "svenson_music_play_pause",
                   "svenson_previous_music_track", "svenson_next_music_track")),
         ("FGRM", _PANEL),

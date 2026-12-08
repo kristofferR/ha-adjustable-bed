@@ -49,7 +49,7 @@ For Symphony Sleep Sense, choose the product in the following table during setup
 | Presets | Recall by product; save on ES700, SS800 and HILO | Flat, Zero gravity, Anti-snore and timed TV position |
 | Memory | Two recalls normally, one on HILO, none on ST800 | Home Assistant saved positions after calibration |
 | Massage | By product; sonic massage with control box selectors 8 and 9, whatever the product, beside the product's own massage on/off where the product's **Legacy massage** is `normal`, `premier`, `ss400` or `kgd` | ❌ |
-| Speaker | Track keys, speaker volume, prompt sound volume and speaker reset with control box selectors 8 and 9 | ❌ |
+| Speaker | Track keys, prompt sound volume and speaker reset with control box selectors 8 and 9 | ❌ |
 | Lights | Toggle on most products; on/off, color and brightness on ES700/SS800; none on 400E/HILO | ❌ |
 | Bed alarm | Mode, clock and date by product, per side on split beds | Home Assistant automations can schedule movement |
 | Privacy | Settings actions with control box selectors 2 and 9 | ❌ |
@@ -180,7 +180,6 @@ encoder output are listed in the profile below.
 | previous track | P2 | `AA 00 00 06 0A 02 00 05` |
 | next track | P2 | `AA 00 00 06 0A 02 00 06` |
 | play pause | P2 | `AA 00 00 06 0A 02 00 07` |
-| speaker volume 15 | P2 | `AA 00 00 06 04 02 00 0F` |
 | reset speaker | P2 | `AA 00 00 06 09 02 00 01` |
 | prompt sound volume 15 | P2 | `AA 00 00 06 0D 02 00 0F` |
 | mute prompt sound | P2 | `AA 00 00 06 09 02 00 02` |
@@ -326,11 +325,11 @@ for it. The ES500 Split-Head and ES500KGD-SHQ/SHK pages use their own
 sided helpers instead and have no such switch.
 
 Selectors 8 and 9 also have the app's Audio Control tab for the bed's own
-speaker. **Previous track**, **Play or pause** and **Next track** send its keys;
-like the other catalog extras they start disabled.
-**Speaker volume** (0-15) sends the volume, then queries the sonic state, whose
-reply carries the volume in the high nibble of byte 7. **Reset speaker**
-(confirmed, also disabled by default) resets the sound source. **Prompt sound
+speaker. **Previous music track**, **Play or pause music** and **Next music track** send its keys;
+like the other catalog extras they start disabled. The app's 2.8.0 page hides
+its speaker volume slider, so Home Assistant offers no speaker volume either.
+**Reset speaker** (confirmed, also disabled by default) resets the sound
+source. **Prompt sound
 volume** (0-15) is the Settings row: the reply carries it in the high nibble of
 byte 8 and its mute in byte 12 (high nibble 0 is muted). Setting 0 also mutes
 the prompt sound, as the app's last step down does; any other value unmutes a
@@ -364,7 +363,7 @@ responds.
 
 **App:** [Secret Motion Bed (시크릿 모션베드)](https://play.google.com/store/apps/details?id=com.secret.motionbed) 1.0.2 (7), `com.secret.motionbed`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 

@@ -13,7 +13,9 @@ SERVICE_UUID: Final = "0000fff0-0000-1000-8000-00805f9b34fb"
 WRITE_UUID: Final = "0000fff3-0000-1000-8000-00805f9b34fb"
 
 STORAGE_101: Final = "storage_101"
-APP_NAME_101: Final = f"{APP_NAME} 1.0.1"
+# Two store listings share the name; 1.0.1 is the older one.
+APP_LABEL: Final = f"{APP_NAME} app"
+APP_NAME_101: Final = f"{APP_NAME} app (older)"
 STORAGE_101_UNIQUE_PREFIX: Final = "MANWAH"
 
 STORAGE_PLATFORM: Final = "storage_platform"

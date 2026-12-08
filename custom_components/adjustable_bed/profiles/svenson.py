@@ -12,7 +12,7 @@ from . import svenson_catalog as catalog
 from .richmat import CLASSIC_TRANSPORTS, Button, RichmatProfile
 
 APP: Final = "svenson"
-NAME: Final = "SVEN & SON 2.0.1"
+NAME: Final = "SVEN & SON (older)"
 STARTUP_MS: Final = 300
 TAP_RELEASE_MS: Final = 150
 HELD_RELEASE_MS: Final = 50

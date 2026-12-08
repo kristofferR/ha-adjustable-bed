@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 from typing import Final
 
-from ..beds.catalog_buttons import Kind
+from ..beds.catalog_buttons import MUSIC_KEYS, Kind
 from ..execution import STREAM_HOLD
 from .mlily_classic_data import (
     ALARMS,
@@ -110,16 +110,16 @@ EXTRA_LABELS: Final[dict[str, tuple[str, Kind | None]]] = {
     "wave": ("Massage wave", Kind.MASSAGE), "wave_3": ("Massage wave 3", Kind.MASSAGE),
     "pulse": ("Pulse massage", Kind.MASSAGE), "constant": ("Constant massage", Kind.MASSAGE),
     "intensity_1": ("Massage intensity 1", Kind.MASSAGE), "intensity_2": ("Massage intensity 2", Kind.MASSAGE),
-    "intensity_3": ("Massage intensity 3", Kind.MASSAGE), "vibration": ("Massage vibration", Kind.MASSAGE),
+    "intensity_3": ("Massage intensity 3", Kind.MASSAGE), "vibration": (MUSIC_KEYS[0xD6], Kind.MASSAGE),
     "motion_massage_15": ("Motion massage 15 minutes", Kind.MASSAGE),
     "motion_massage_30": ("Motion massage 30 minutes", Kind.MASSAGE),
     "aroma": ("Aroma", Kind.EXTRA),
-    # The bed's own speaker.
-    "speaker_power": ("Toggle speaker", Kind.EXTRA), "play_pause": ("Play or pause music", Kind.EXTRA),
-    "previous_track": ("Previous track", Kind.EXTRA), "next_track": ("Next track", Kind.EXTRA),
-    "volume_up": ("Speaker volume up", Kind.EXTRA), "volume_down": ("Speaker volume down", Kind.EXTRA),
-    "volume": ("Change speaker volume", Kind.EXTRA), "music_off": ("Turn off music", Kind.EXTRA),
-    "music_lock": ("Toggle music lock", Kind.EXTRA),
+    # The bed's own speaker, by key code; its music lock key (D9) is not exposed.
+    "speaker_power": (MUSIC_KEYS[0xD8], None), "play_pause": (MUSIC_KEYS[0xD7], None),
+    "previous_track": (MUSIC_KEYS[0xD2], None), "next_track": (MUSIC_KEYS[0xD3], None),
+    "volume_up": (MUSIC_KEYS[0xD4], None), "volume_down": (MUSIC_KEYS[0xD5], None),
+    "volume": (MUSIC_KEYS[0xB7], None), "music_track": (MUSIC_KEYS[0xB8], None),
+    "music_off": (MUSIC_KEYS[0xB9], None),
 }
 
 

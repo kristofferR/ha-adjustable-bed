@@ -573,6 +573,7 @@ from .profile_migration import (
     reconfigure_family,
 )
 from .profiles import aeroflex as aeroflex_profile
+from .profiles import ergoguest as ergoguest_app
 from .profiles import langjue as langjue_app
 from .profiles import lp_control, sealy_smart_life, svenson
 from .profiles.axisdrive import is_axisdrive
@@ -1433,7 +1434,7 @@ def _offer_another_app(schema: vol.Schema) -> vol.Schema:
 
 
 def _family_rows(
-    detected: str | None = None, other_receivers: str = "Okin (other receivers)"
+    detected: str | None = None, other_receivers: str = "Okin (other beds and remotes)"
 ) -> list[tuple[str, str]]:
     """Return the brand list's rows, as (choice, label), from the bed-type list.
 
@@ -1748,6 +1749,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         "cheerssleep",
         "easyctrl",
         "ergo_wellness",
+        BED_TYPE_ERGOGUEST,
         BED_TYPE_LEGGETT_LP_LEGACY,
         *STARCODE_FAMILY.direct,
     }
@@ -2320,6 +2322,8 @@ def _configure_questions(
         BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX,
         BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA,
+        # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
+        BED_TYPE_ERGOGUEST,
     ):
         return None
     profile = setup_profile_for(data)
@@ -6412,7 +6416,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # A device picked first keeps its confidently detected route.
         detected = self._detected_route()
         other_receivers = await self._get_config_translation(
-            "step.select_family.data.okin_receivers", "Okin (other receivers)"
+            "step.select_family.data.okin_receivers", "Okin (other beds and remotes)"
         )
         picker = _SearchableSelect(
             [
@@ -8719,7 +8723,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             wait_progress=self.async_report_progress,
             path_reporter=self.async_report_path,
             client_tracker=self.async_track_client,
-            a8rm_product=self._pending_entry.get(CONF_PRODUCT_TYPE),
+            product_type=self._pending_entry.get(CONF_PRODUCT_TYPE),
             **(
                 {"sealy_smart_life_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
@@ -9213,7 +9217,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         hilding_anders_selection: Mapping[str, object] | None = None,
         migration_check: Callable[[BleakClient], None] | None = None,
         require_fresh_gatt: bool = False,
-        a8rm_product: object = None,
+        product_type: object = None,
         jd_jingzao_selection: Mapping[str, Any] | None = None,
         comfortbase_ore_selection: Mapping[str, object] | None = None,
         qms_trimix_selection: Mapping[str, object] | None = None,
@@ -9649,7 +9653,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await async_import_modules(self.hass, "beds.richmat.smart_base")
                         from .beds.richmat.smart_base import require_receiver
 
-                        require_receiver(self.hass, address, a8rm_app, a8rm_product)
+                        require_receiver(self.hass, address, a8rm_app, product_type)
                         if device.address.upper() != address.upper():
                             raise BedNotConnectedError(a8rm_app.receiver_error)
                     if iflex_receiver is not None:
@@ -10291,7 +10295,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
                         if not services_discovered:
                             raise BedNotConnectedError(a8rm_app.gatt_error)
-                        require_receiver(self.hass, address, a8rm_app, a8rm_product)
+                        require_receiver(self.hass, address, a8rm_app, product_type)
                         select_link(client, a8rm_app, address=address)
                         report.a8rm_receiver_verified = True
                         report.service_count = len(list(client.services))
@@ -10544,7 +10548,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             report.connected = False
                             return report
                         try:
-                            select_link(client, address)
+                            select_link(
+                                client,
+                                address,
+                                sleep=bool(ergoguest_app.sensor_layout(product_type).channels),
+                            )
                         except BedNotConnectedError as err:
                             report.ergoguest_transport_valid = False
                             report.error = str(err)

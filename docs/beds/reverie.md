@@ -82,7 +82,8 @@ entry in the app or brand list. The advertised service selects the route.
 | `1b1d9641-b942-4da8-89cc-98e6a58fbd93` | Protocol 108 (`reverie`) |
 
 When Home Assistant has seen the advertisement, setup confirms the route from
-it without asking. Otherwise it asks which receiver the bed has, and a detected
+it without asking. Otherwise it asks whether you use the **Reverie Nightstand
+app** or the **Reverie app**, and a detected
 route stays one answer away. Either route then asks the model the app shows,
 with the app's explicit **Other** fallback as the default (nothing the bed
 advertises identifies the model, so there is no automatic choice), and, for
@@ -103,7 +104,7 @@ integration does not create a Pillow control.
 
 **App:** Mattress1st Remote 1.3 (3), `com.reverie.Mattress1st_Remote`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -237,11 +238,11 @@ Based on Mattress1st Remote 1.3 (3).
 
 **App:** Reverie Remote 1.2 (3), `com.reverie.Reverie_Remote`.
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
-Select **Reverie Remote 1.2** after choosing the Bluetooth receiver. A device
+Select **Reverie Remote app** after choosing the Bluetooth receiver. A device
 named exactly `Reverie` can suggest the app. The profile checks the Protocol
 108 service and writer before admitting controls. If you use the app's
 **All Other Beds** mode, add one receiver. For **King/Cal King**, add the two

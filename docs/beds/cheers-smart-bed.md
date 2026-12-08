@@ -1,6 +1,6 @@
 # CHEERS Smart Bed
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed).
 
@@ -93,7 +93,7 @@ After a failed release, Home Assistant blocks further movement on that receiver,
 
 **App:** 芝华仕智能床 / CHEERS Smart Bed 1.3.0 (130), `uni.UNIEBB7B09`.
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -134,11 +134,11 @@ Based on the CHEERS Smart Bed 1.3.0 (130) Up/Down controls, `uni.UNIEBB7B09`.
 
 **App:** 芝华仕智能床 / CHEERS Smart Bed 1.0.1, `uni.UNI98B6645`.
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **CHEERS Smart Bed (芝华仕智能床) 1.0.1**. The app's picker accepts
+Choose **CHEERS Smart Bed (芝华仕智能床) app (older)**. The app's picker accepts
 `MANWAH`, `E104-B`, and `MW-ZNC` as case-sensitive name prefixes. The picker
 suggests the CHEERS family. Select the app version explicitly if the receiver
 is shared by multiple apps.

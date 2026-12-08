@@ -37,7 +37,7 @@ from ...state_keys import (
 )
 from ..base import LIGHT_REPORT_WAIT_SECONDS, BedController, require_controller
 from ..cancellation import cancellable
-from ..catalog_buttons import catalog_button, unique_buttons
+from ..catalog_buttons import MUSIC_KEYS, catalog_button, unique_buttons
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerHoldSpec,
@@ -87,18 +87,17 @@ _BUTTON_LABELS: Final = {
     "movement_timer_15": "Set motor timer to 15 minutes",
     "movement_timer_30": "Set motor timer to 30 minutes",
     "aroma_mode": "Change aroma mode",
-    # The bed speaker's keys.
-    "audio_volume_cycle": "Change speaker volume",
-    "audio_track_cycle": "Change music track",
-    "audio_off": "Turn off music",
-    "audio_lock": "Music lock",
-    "audio_previous_track": "Previous track",
-    "audio_next_track": "Next track",
-    "audio_toggle": "Turn speaker on or off",
-    "audio_play_pause": "Play or pause music",
-    "audio_volume_down": "Speaker volume down",
-    "audio_volume_up": "Speaker volume up",
-    "audio_vibration": "Music vibration",
+    # The bed speaker's keys. The music lock key (D9) is not exposed.
+    "audio_volume_cycle": MUSIC_KEYS[0xB7],
+    "audio_track_cycle": MUSIC_KEYS[0xB8],
+    "audio_off": MUSIC_KEYS[0xB9],
+    "audio_previous_track": MUSIC_KEYS[0xD2],
+    "audio_next_track": MUSIC_KEYS[0xD3],
+    "audio_toggle": MUSIC_KEYS[0xD8],
+    "audio_play_pause": MUSIC_KEYS[0xD7],
+    "audio_volume_down": MUSIC_KEYS[0xD5],
+    "audio_volume_up": MUSIC_KEYS[0xD4],
+    "audio_vibration": MUSIC_KEYS[0xD6],
     **{
         f"motor_{axes}_{direction}": f"{label} {direction}"
         for axes, label in {"1_2": "Motor 1+2", "2_3": "Motor 2+3", "3_4": "Motor 3+4", "3_4_tilt": "Tilt"}.items()
@@ -710,7 +709,7 @@ class SmartBaseController(AtlasLiftController):
             }
             for action, binding in self._layout.bindings.items():
                 if (
-                    action in (*_PRESETS, "light_toggle", "child_lock", "sync_on", "sync_off")
+                    action in (*_PRESETS, "light_toggle", "child_lock", "sync_on", "sync_off", "audio_lock")
                     or action.startswith(("memory_", "save_memory_", "massage_timer_", "style_", "hold:"))
                     or action in motor_directions
                 ):

@@ -488,10 +488,6 @@ def audio_key(key: str) -> bytes:
     return okin_soundwave.record(6, 10, (0, AUDIO_KEYS[key]))
 
 
-def speaker_volume(volume: int) -> bytes:
-    return okin_soundwave.record(6, 4, (0, volume))
-
-
 def prompt_volume(volume: int) -> bytes:
     return okin_soundwave.record(6, 13, (0, volume))
 

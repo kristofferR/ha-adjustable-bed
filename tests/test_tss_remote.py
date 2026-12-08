@@ -118,37 +118,36 @@ def test_all_frozen_literals_select_the_existing_codec(vector):
 # node 4 names only a long operand on a press-once key, so the app writes
 # nothing and it stays out.
 AUDIO_APPEARANCES = [
-    ("CWRM", 2, "Adjust volume", "b7"),
-    ("CWRM", 5, "Switch music", "b8"),
+    ("CWRM", 2, "Cycle music volume", "b7"),
+    ("CWRM", 5, "Cycle music track", "b8"),
     ("CWRM", 17, "Music off", "b9"),
-    ("F4RM", 1, "Previous track", "d2"),
-    ("F4RM", 3, "Next track", "d3"),
-    ("F4RM", 6, "Volume down", "d5"),
-    ("F4RM", 8, "Toggle Bluetooth audio", "d8"),
-    ("F4RM", 9, "Play or pause", "d7"),
-    ("FGRM", 1, "Music lock", "d9"),
-    ("FGRM", 3, "Toggle Bluetooth audio", "d8"),
-    ("FGRM", 4, "Volume up", "d4"),
-    ("FGRM", 5, "Volume down", "d5"),
-    ("FGRM", 7, "Play or pause", "d7"),
-    ("FGRM", 8, "Previous track", "d2"),
-    ("FGRM", 9, "Next track", "d3"),
-    ("FMRM", 2, "Music lock", "d9"),
-    ("FMRM", 4, "Toggle Bluetooth audio", "d8"),
-    ("FMRM", 5, "Volume up", "d4"),
-    ("FMRM", 6, "Volume down", "d5"),
-    ("FMRM", 8, "Play or pause", "d7"),
-    ("FMRM", 9, "Previous track", "d2"),
-    ("FMRM", 10, "Next track", "d3"),
-    ("FNRM", 5, "Music lock", "d9"),
-    ("FNRM", 7, "Toggle Bluetooth audio", "d8"),
-    ("FNRM", 8, "Volume up", "d4"),
-    ("FNRM", 9, "Volume down", "d5"),
-    ("FNRM", 11, "Play or pause", "d7"),
-    ("FNRM", 12, "Previous track", "d2"),
-    ("FNRM", 13, "Next track", "d3"),
-    ("G7RM", 6, "Toggle Bluetooth audio", "d8"),
+    ("F4RM", 1, "Previous music track", "d2"),
+    ("F4RM", 3, "Next music track", "d3"),
+    ("F4RM", 6, "Music volume down", "d5"),
+    ("F4RM", 8, "Bluetooth music on/off", "d8"),
+    ("F4RM", 9, "Play or pause music", "d7"),
+    ("FGRM", 3, "Bluetooth music on/off", "d8"),
+    ("FGRM", 4, "Music volume up", "d4"),
+    ("FGRM", 5, "Music volume down", "d5"),
+    ("FGRM", 7, "Play or pause music", "d7"),
+    ("FGRM", 8, "Previous music track", "d2"),
+    ("FGRM", 9, "Next music track", "d3"),
+    ("FMRM", 4, "Bluetooth music on/off", "d8"),
+    ("FMRM", 5, "Music volume up", "d4"),
+    ("FMRM", 6, "Music volume down", "d5"),
+    ("FMRM", 8, "Play or pause music", "d7"),
+    ("FMRM", 9, "Previous music track", "d2"),
+    ("FMRM", 10, "Next music track", "d3"),
+    ("FNRM", 7, "Bluetooth music on/off", "d8"),
+    ("FNRM", 8, "Music volume up", "d4"),
+    ("FNRM", 9, "Music volume down", "d5"),
+    ("FNRM", 11, "Play or pause music", "d7"),
+    ("FNRM", 12, "Previous music track", "d2"),
+    ("FNRM", 13, "Next music track", "d3"),
+    ("G7RM", 6, "Bluetooth music on/off", "d8"),
 ]
+# The music lock key's tap still routes, but no entity offers it.
+MUSIC_LOCK_TAPS = [("FGRM", 1, None, "d9"), ("FMRM", 2, None, "d9"), ("FNRM", 5, None, "d9")]
 
 
 def test_every_route_action_matches_the_frozen_membership_in_both_directions():
@@ -156,7 +155,7 @@ def test_every_route_action_matches_the_frozen_membership_in_both_directions():
     # other excluded control (phone torch, voice, sports, desk, hidden) stays out.
     expected = {
         (layout, node, "initial", "normal", wire, False, operand, literal)
-        for layout, node, _, operand in AUDIO_APPEARANCES
+        for layout, node, _, operand in AUDIO_APPEARANCES + MUSIC_LOCK_TAPS
         for wire, literal in (
             ("RAW", operand),
             ("FRAMED", "6e0100" + operand + f"{(0x6F + int(operand, 16)) & 255:02x}"),
@@ -249,21 +248,18 @@ async def test_real_named_gatt_route_startup_and_movement(index, clock):
 
 @pytest.mark.parametrize("wire", ["RAW", "FRAMED"])
 @pytest.mark.parametrize(("layout", "node"), [("FGRM", 1), ("FMRM", 2), ("FNRM", 5)])
-async def test_mixed_lock_taps_music_lock_and_long_presses_bed_lock(layout, node, wire, clock):
+async def test_mixed_lock_offers_only_the_long_press_bed_lock(layout, node, wire, clock):
     ctrl, coord = controller(layout, wire)
     specs = {s.key: s for s in ctrl.controller_button_specs}
-    tap, long = specs[f"tss_{node}"], specs[f"tss_{node}_long"]
-    assert tap.name == "Music lock" and tap.hold is None and not tap.requires_confirmation
+    # The music lock tap is not offered; the long press is the bed's own lock.
+    assert f"tss_{node}" not in specs
+    long = specs[f"tss_{node}_long"]
     assert long.name == "Lock" and long.hold is None and long.requires_confirmation
     end = "6e" if wire == "RAW" else "6e01006edd"
-    await tap.press_fn(ctrl)
-    assert packets(coord) == ["d9" if wire == "RAW" else "6e0100d948", end]
-    assert clock[0] == pytest.approx(0.15)
-    coord.client.write_gatt_char.reset_mock()
     # Releasing after the long action only ends it: the music lock never follows.
     await long.press_fn(ctrl)
     assert packets(coord) == ["84" if wire == "RAW" else "6e010084f3", end]
-    assert clock[0] == pytest.approx(0.15 + 4.95 + 0.15)
+    assert clock[0] == pytest.approx(4.95 + 0.15)
 
 
 @pytest.mark.parametrize(

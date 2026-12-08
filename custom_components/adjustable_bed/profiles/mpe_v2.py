@@ -5,6 +5,10 @@ from typing import Final
 
 from .ai_bed import (
     AA_MOTION,
+    ADAPTIVE_MODELS,
+    ADAPTIVE_NOTIFY,
+    ADAPTIVE_SERVICE,
+    ADAPTIVE_WRITE,
     BED_PRESETS,
     FFE0,
     FFE1,
@@ -14,13 +18,6 @@ from .ai_bed import (
     V2_SELECTORS,
     Profile,
 )
-
-ADAPTIVE_MODELS: Final = {"h122": "H122", "m62bs": "M62BS", "m61s": "M61S"}
-ADAPTIVE_SERVICE: Final = "8653000a-43e6-47b7-9cb0-5fc21d4ae340"
-ADAPTIVE_WRITE: Final = "8653000c-43e6-47b7-9cb0-5fc21d4ae340"
-ADAPTIVE_NOTIFY: Final = "8653000b-43e6-47b7-9cb0-5fc21d4ae340"
-# Presentation order and corresponding p1–p6 indexes. The right side adds six.
-ADAPTIVE_ZONES: Final = {"shoulder": 0, "back": 1, "waist": 3, "lumbar": 4, "hip": 5, "leg": 2}
 
 # The app checks these case-sensitive substrings in factory order.
 # The 201 branch consumes MpeV2B-3 before the 203 branch can see it.

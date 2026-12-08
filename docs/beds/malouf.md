@@ -1,6 +1,6 @@
 # Malouf, Lucid and Dr Oz Base
 
-**Status:** Tested on the NEW_OKIN and legacy FFE5 routes; the Malouf Base, Lucid Base and Dr Oz Base app profiles need testing
+**Status:** Partly tested (the NEW_OKIN and legacy FFE5 routes; the Malouf Base, Lucid Base and Dr Oz Base app profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
@@ -523,7 +523,7 @@ except as below.
 
 **App:** Dr Oz Base 1.0.6 (6), `com.oz.base`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

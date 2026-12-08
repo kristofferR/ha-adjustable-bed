@@ -76,7 +76,7 @@ from tests.test_vibradorm_family_flow import bluetooth_patches
 
 BED = const.BED_TYPE_RIZE_AVIADA
 CONF_RECEIVER = const.CONF_RIZE_AVIADA_RECEIVER
-APP = "Rize Aviada app (2.5)"
+APP = "Rize Aviada app"
 SOURCE = "AA:BB:CC:DD:EE:FF"
 OTHER = "11:22:33:44:55:67"
 NUS = okin_5a.TRANSPORTS["nus"]

@@ -115,11 +115,11 @@ for your existing include/exclude configuration. A new bridge can be added via
 **Settings → Devices & services → Add integration → HomeKit Bridge**.
 
 HA exports scripts as action switches. Turning one **on** runs its action;
-HomeKit Bridge ignores **off** commands and resets the switch display on a
-timer (10 seconds in HA 2026.9.3), independently of script completion. The
+HomeKit Bridge ignores **off** commands and resets the switch display after
+10 seconds, independently of script completion. The
 switch state does not report movement or position. To stop, turn on **Bed back
 stop** or **Bed legs stop**. Turning the movement switch off does not stop
-the bed. This behavior is defined by [HA's script switch mapping](https://github.com/home-assistant/core/blob/2026.9.3/homeassistant/components/homekit/type_switches.py).
+the bed. This behavior is defined by [HA's script switch mapping](https://github.com/home-assistant/core/blob/2026.11.0/homeassistant/components/homekit/type_switches.py).
 
 Keep the original covers if you still use their HomeKit controls. Optionally
 exclude only those covers from the bridge to remove duplicate sliders. Do not
@@ -173,8 +173,8 @@ buttons for voice presets.
 
 For an adjustment with an explicit duration, create a separate custom script
 using an [`adjustable_bed.timed_move` action](SERVICES.md#examples). The blueprint
-intentionally offers the existing cover actions only; leave its shared file intact.
-Choose the actual motor and device/side and start with the documented one-second
+offers only the cover actions, so write this script yourself instead of editing
+the blueprint. Choose the actual motor and device/side and start with the documented one-second
 example. Duration is a ceiling, not a guaranteed amount of travel. Keep a
 separate stop script. Do not build an unbounded repeat loop that depends on a
 later Siri command arriving. Position targets are available through existing
@@ -194,6 +194,5 @@ entity ID. If tapping the scene works but speaking does not, check the Siri
 language and scene/shortcut name. A short movement is expected from a single
 cover command; use the bounded timed action for an explicit duration.
 
-The scripts use existing HA services and do not require a BLE implementation
-change. Actual Siri recognition and Apple Home presentation depend on the
-Apple device and language and need validation on that setup.
+Siri recognition and how Apple Home shows the switches depend on your Apple
+device and language, so test them on the devices you use.

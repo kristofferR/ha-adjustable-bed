@@ -13,6 +13,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import button, const, number, select
 from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.entity_specs import ControllerHoldSpec
 from custom_components.adjustable_bed.beds.goodvibe.controller import Link
 from custom_components.adjustable_bed.beds.mlily0.controller import MlilyController
 from custom_components.adjustable_bed.beds.mlily0.receive import Receiver
@@ -477,13 +478,154 @@ def test_frozen_gatt_routes(row):
     )
 
 
-async def test_get_up_is_a_preset_not_a_sustained_motor():
+def spec_for(controller, key):
+    return next(s for s in controller.controller_button_specs if s.key == key)
+
+
+async def preset_flat(controller):
+    await controller.preset_flat()
+
+
+@pytest.mark.parametrize(
+    ("product", "transport", "press", "expected"),
+    [
+        ("bedc", 1, preset_flat, ["6e010031a0", "6e01006edd"]),
+        ("bedc", 0, preset_flat, ["31", "6e"]),
+        ("bedc", 1, "mlily0_helpgetup", ["6e01003dac", "6e01006edd"]),
+        ("M2Pro", 1, "mlily0_sleepposition", ["6e0100c534", "6e01006edd"]),
+        ("bedM6", 1, "mlily0_helpgetup", ["6e010059c8", "6e01006edd"]),
+        ("bedM6", 0, "mlily0_helpgetup", ["59", "6e"]),
+    ],
+)
+async def test_press_only_mode_preset_stops_one_tick_later(product, transport, press, expected):
+    # The Mode card's press-only control sends STOP at touch-up; a tap puts it
+    # on the wire one 100 ms tick after the preset.
+    controller, c = make(product, transport=transport)
+    await controller.start_notify()
+    loop = asyncio.get_running_loop()
+    times = []
+    c.client.write_gatt_char.side_effect = lambda *_a, **_k: times.append(loop.time())
+    await (press(controller) if callable(press) else spec_for(controller, press).press_fn(controller))
+    assert frames(c) == expected
+    assert times[1] - times[0] == pytest.approx(0.1)
+
+    # A preset held back by STOP sends no release of its own.
+    c.client.write_gatt_char.reset_mock()
+    c.cancel_command.set()
+    await controller.preset_flat()
+    assert frames(c) == []
+    await controller.stop_notify()
+
+
+@pytest.mark.parametrize(
+    ("product", "key", "expected"),
+    [
+        # HP's Get Up is a short and long Mode button: no STOP, and a save.
+        ("bedHP", "mlily0_helpgetup", ["6e01003dac"]),
+        ("bedHP", "mlily0_helpgetup_save", ["6e0100f867"]),
+        ("bedc", "mlily0_zerogravity", ["6e010045b4"]),
+        ("bedc", "mlily0_zerogravity_save", ["6e010066d5"]),
+    ],
+)
+async def test_short_and_long_presets_send_once(product, key, expected):
+    controller, c = make(product)
+    await controller.start_notify()
+    spec = spec_for(controller, key)
+    assert spec.hold is None
+    await spec.press_fn(controller)
+    assert frames(c) == expected
+    await controller.stop_notify()
+
+
+async def test_memory_recall_and_save_send_once():
     controller, c = make("bedc")
     await controller.start_notify()
-    assert "mlily0_HelpGetUp" not in controller.held_control_options
-    spec = next(s for s in controller.controller_button_specs if s.name == "Get Up")
-    await spec.press_fn(controller)
-    assert frames(c) == ["6e01003dac"]
+    await controller.preset_memory(1)
+    await controller.program_memory(1)
+    assert frames(c) == ["6e01002e9d", "6e01002b9a"]
+    await controller.stop_notify()
+
+
+@pytest.mark.parametrize(
+    ("product", "held"),
+    [
+        ("bedc", ("mlily0_MotorReset", "mlily0_HelpGetUp")),
+        ("M2Pro", ("mlily0_MotorReset", "mlily0_HelpGetUp", "mlily0_SleepPosition")),
+        ("bedHP", ("mlily0_MotorReset",)),
+    ],
+)
+def test_press_only_presets_offer_the_apps_hold(product, held):
+    controller, _ = make(product)
+    assert tuple(
+        o for o in controller.held_control_options
+        if o.removeprefix("mlily0_") not in controller.movement_actions
+    ) == held
+    assert controller.standard_button_hold_spec("preset_flat") == ControllerHoldSpec("mlily0_MotorReset")
+    holds = {s.key: s.hold for s in controller.controller_button_specs if s.hold is not None}
+    assert holds == {
+        "mlily0_" + control.removeprefix("mlily0_").lower(): ControllerHoldSpec(control)
+        for control in held if control != "mlily0_MotorReset"
+    }
+
+
+async def test_card_holds_the_press_only_presets(hass):
+    c = music_runtime(hass, "bedc")
+    try:
+        # What the card reads to press-and-hold a button.
+        held = {
+            spec.key if (spec := getattr(e, "_spec", None)) else e.entity_description.key:
+            e.extra_state_attributes.get("held_control")
+            for e in button._button_entities_for(hass, c)
+        }
+        assert held["preset_flat"] == "mlily0_MotorReset"
+        assert held["mlily0_helpgetup"] == "mlily0_HelpGetUp"
+        assert held["mlily0_zerogravity"] is None
+    finally:
+        await shutdown(c)
+
+
+async def test_held_preset_sends_once_then_stop_at_release():
+    # No 100 ms refresh: the app sends the preset once at touch-down.
+    controller, c = make("bedc")
+    await controller.start_notify()
+    loop = asyncio.get_running_loop()
+    times = []
+    c.client.write_gatt_char.side_effect = lambda *_a, **_k: times.append(loop.time())
+    held = loop.time()
+    await controller.hold_control("mlily0_HelpGetUp", 1500)
+    assert frames(c) == ["6e01003dac", "6e01006edd"]
+    # The preset waits at most one pacing tick; STOP goes out when the hold ends.
+    assert times[0] - held <= 0.1
+    assert times[1] - held == pytest.approx(1.5)
+
+    c.client.write_gatt_char.reset_mock()
+    c.cancel_command.set()
+    await controller.hold_control("mlily0_MotorReset", 1500)
+    assert frames(c) == []
+    await controller.stop_notify()
+
+
+@pytest.mark.parametrize("replacement", ("stop_event", "task_cancel"))
+async def test_released_or_cancelled_hold_still_stops(replacement):
+    controller, c = make("bedc")
+    await controller.start_notify()
+    pressed = asyncio.Event()
+
+    async def write(_char, packet, **_kwargs):
+        if bytes(packet) == codec.function(0x31):
+            pressed.set()
+
+    c.client.write_gatt_char.side_effect = write
+    task = asyncio.create_task(controller.hold_control("mlily0_MotorReset", 30000))
+    await pressed.wait()
+    c.cancel_command.set()
+    if replacement == "task_cancel":
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    else:
+        await task
+    assert frames(c) == ["6e010031a0", "6e01006edd"]
     await controller.stop_notify()
 
 
@@ -527,9 +669,9 @@ def test_accepted_massage_and_rgb_fields_are_diagnostics(packet, expected):
 
 # The two products whose objects set the music card flag (offset 0x40).
 MUSIC_PRODUCTS = {"bedm10", "bedm3promusic"}
+# The volume step keys are left out: the Music volume number sets any level.
 MUSIC_KEYS = {
-    "music_bluetooth", "music_source", "music_previous", "music_play_pause",
-    "music_next", "music_volume_down", "music_volume_up",
+    "music_bluetooth", "music_source", "music_previous", "music_play_pause", "music_next",
 }
 
 
@@ -596,8 +738,6 @@ async def test_music_card_entities_send_the_cards_frames(hass, product, nordic):
             "music_previous": [key(0xD2), stop],
             "music_play_pause": [key(0xD7), stop],
             "music_next": [key(0xD3), stop],
-            "music_volume_down": [key(0xD5)],
-            "music_volume_up": [key(0xD4)],
         }
         assert set(buttons) == set(expected)
         with virtual_clock():
@@ -607,8 +747,8 @@ async def test_music_card_entities_send_the_cards_frames(hass, product, nordic):
                 c._client.write_gatt_char.reset_mock()
                 await buttons[name].async_press()
                 assert ha_frames(c) == sent, name
-            # A volume key moves the level by a step the bed does not report.
-            assert volume.native_value is None
+            # No key steps the volume, so the level sent stays shown.
+            assert volume.native_value == 8
             c._client.write_gatt_char.reset_mock()
             await volume.async_set_native_value(15)
             for option in ("low", "medium", "high", "off"):

@@ -17,7 +17,6 @@ These guides describe version 5 of the integration. It requires **Home Assistant
 | [Wake-up automation](WAKE_UP.md) | Importable scheduled raise, memory recall or saved position, with optional lighting |
 | [Apple Home and Siri](HOMEKIT.md) | Importable control blueprint, HomeKit scenes and Siri Shortcuts |
 | [Troubleshooting](TROUBLESHOOTING.md) | Card loading, connections, position feedback and upgrade problems |
-| [v5 breaking changes](V5_BREAKING_CHANGES.md) | What the 4.x to v5 upgrade migrates, adds and moves, and why a backup is the only rollback |
 | [Getting help](GETTING_HELP.md) | Support bundles, diagnostics, issue reports and app traffic captures |
 
 ## Bed Guides
@@ -34,7 +33,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | Guide | Covers | Shared |
 |-------|--------|--------|
 | [Active Sleep](beds/active-sleep.md) | Active Sleep (Paramount) | |
-| [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001 and QRRM | Shared |
+| [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001, QRRM and the H122, M62BS and M61S adaptive mattresses | Shared |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |
 | [AVEK Ergo System and MOTECK Bluetooth adapters](beds/avek.md) | AVEK firmness controls and MOTECK TBA5, BLE Adapter and UMEC BLE Adapter motor controls | Shared |
@@ -119,6 +118,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 |-------------|----------|
 | [Protocol codecs and app profiles](design/protocol-codecs.md) | The codec, profile and controller layers, family registration, the app catalog convention, the vector harness and execution capabilities |
 | [Bluetooth discovery hints](design/discovery-hints.md) | Per-family hints, the generated manifest matchers and detection's first pass |
+| [Profile recommendations](design/profile-recommendations.md) | Which configured beds the integration suggests another profile for, and the limits of that matching |
 | [Profile ids and schema 5](design/profile-id.md) | The profile id each entry and paired side runs, its migration record and which aliases share one |
 | [Command lifecycle](COMMAND_LIFECYCLE.md) | Serialization, cancellation, STOP, timed movement and connection handoff |
 | [Paired runtimes and registry ownership](design/paired-runtime-and-registry.md) | Runtime interfaces and registry transfer and rollback |

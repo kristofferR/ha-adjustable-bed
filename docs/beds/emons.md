@@ -1,6 +1,6 @@
 # Emons Motion Bed
 
-**Status:** Not yet tested on a physical receiver
+**Status:** Not yet tested
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 

@@ -61,7 +61,7 @@ from tests.test_okin_family_flow import ADDRESS, finish_check
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
 BED = const.BED_TYPE_QMS_TRIMIX
-APP_LABEL = "Adjustable bed app (8.0, QMS / Tri-mix)"
+APP_LABEL = "Adjustable bed app (QMS / Tri-mix)"
 OTHER = "11:22:33:44:55:67"
 FFE1 = codec.CHARACTERISTIC_UUID
 SERVICE1 = "10000001-2222-3333-4444-555555555555"

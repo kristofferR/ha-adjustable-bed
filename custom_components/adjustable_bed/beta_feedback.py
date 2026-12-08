@@ -46,8 +46,11 @@ FEEDBACK_ISSUES: Final[dict[int, str]] = {
     5: "https://github.com/kristofferR/ha-adjustable-bed/issues/914",
 }
 REPOSITORY: Final = "https://github.com/kristofferR/ha-adjustable-bed"
-# What each major version changes for users upgrading from the one before.
-BREAKING_CHANGES: Final[dict[int, str]] = {5: "docs/V5_BREAKING_CHANGES.md"}
+# What each major version changes for users upgrading from the one before, pinned
+# to a release tag that ships the page, since later releases no longer do.
+BREAKING_CHANGES: Final[dict[int, str]] = {
+    5: f"{REPOSITORY}/blob/v5.1.0/docs/V5_BREAKING_CHANGES.md",
+}
 BUG_REPORT_URL: Final = (
     "https://github.com/kristofferR/ha-adjustable-bed/issues/new?template=bug-report.yml"
 )
@@ -67,9 +70,8 @@ def is_prerelease(version: AwesomeVersion) -> bool:
 
 
 def breaking_changes_url(version: AwesomeVersion) -> str | None:
-    """Return what this version's major changed, as released with this version."""
-    page = BREAKING_CHANGES.get(version.section(0))
-    return f"{REPOSITORY}/blob/v{version}/{page}" if page else None
+    """Return the page listing what this version's major changed."""
+    return BREAKING_CHANGES.get(version.section(0))
 
 
 def feedback_message(version: AwesomeVersion) -> str:

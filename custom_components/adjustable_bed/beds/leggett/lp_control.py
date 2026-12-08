@@ -31,7 +31,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles import lp_control
 from ...state_keys import LIGHT_LEVEL, UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_RGB, massage_intensity
 from ..base import BedController, require_controller
-from ..catalog_buttons import Kind, catalog_button, massage_button
+from ..catalog_buttons import MUSIC_KEYS, Kind, catalog_button, massage_button
 from ..entity_specs import (
     ControllerButtonSpec,
     ControllerSelectSpec,
@@ -70,13 +70,11 @@ _MOTION_LIGHT: Final = StateKey[bool | None]("lp_control_motion_light")
 _BED_DETECTION: Final = StateKey[bool | None]("lp_control_bed_detection")
 _PRESS_AND_HOLD: Final = StateKey[bool | None]("lp_control_press_and_hold")
 _SPECIAL_MEMORY: Final = StateKey[bool | None]("lp_control_special_memory")
-_SPEAKER_PAIRING: Final = StateKey[bool | None]("lp_control_speaker_pairing")
 _AUDIO_PLAYING: Final = StateKey[bool | None]("lp_control_audio_playing")
-# The settings each reported switch shows; the app shows no anti-snore or
-# Frame7 state, so neither has one.
+# The settings each reported switch shows. The app shows no anti-snore or
+# Frame7 state; the reported Frame7 decides its saved positions instead.
 _SETTINGS: Final[dict[lp_control.Setting, StateKey[bool | None]]] = {
     "audio_playing": _AUDIO_PLAYING,
-    "speaker_pairing": _SPEAKER_PAIRING,
     "motion_light": _MOTION_LIGHT,
     "bed_detection": _BED_DETECTION,
     "press_and_hold": _PRESS_AND_HOLD,
@@ -114,12 +112,12 @@ _ALARMS: Final = {
 }
 # The massage page's Audio tab: (key, name, frame).
 _AUDIO_BUTTONS: Final = (
-    ("lp_control_audio_play", "Play audio", lp_control.audio_play(True)),
-    ("lp_control_audio_pause", "Pause audio", lp_control.audio_play(False)),
-    ("lp_control_audio_volume_up", "Audio volume up", lp_control.audio_volume(True)),
-    ("lp_control_audio_volume_down", "Audio volume down", lp_control.audio_volume(False)),
-    ("lp_control_audio_next", "Next audio track", lp_control.audio_track(True)),
-    ("lp_control_audio_previous", "Previous audio track", lp_control.audio_track(False)),
+    ("lp_control_audio_play", "Play music", lp_control.audio_play(True)),
+    ("lp_control_audio_pause", "Pause music", lp_control.audio_play(False)),
+    ("lp_control_audio_volume_up", MUSIC_KEYS[0xD4], lp_control.audio_volume(True)),
+    ("lp_control_audio_volume_down", MUSIC_KEYS[0xD5], lp_control.audio_volume(False)),
+    ("lp_control_audio_next", MUSIC_KEYS[0xD3], lp_control.audio_track(True)),
+    ("lp_control_audio_previous", MUSIC_KEYS[0xD2], lp_control.audio_track(False)),
 )
 _ANY_MASSAGE: Final = (
     lp_control.HEAD_MASSAGE
@@ -142,6 +140,7 @@ class LpControlRichmatController(RichmatProfileController):
         light: bool,
         enhanced: bool = False,
         capabilities: int = 0,
+        frame7: bool | None = None,
     ) -> None:
         super().__init__(
             coordinator,
@@ -151,10 +150,24 @@ class LpControlRichmatController(RichmatProfileController):
         self._motors = lp_control.motors(motors)
         self._enhanced = enhanced
         self._caps = capabilities if enhanced else 0
+        # The last Frame7 state the box reported, kept as the app keeps it;
+        # None until a first report, when the model's Frame7 bit still decides.
+        self._frame7 = frame7 if enhanced else None
         self._rx_client: BleakClient | None = None
+        # The link whose reports may store a changed Frame7.
+        self._session: ControllerSession | None = None
 
     def _has(self, capability: int) -> bool:
         return bool(self._caps & capability)
+
+    @property
+    def _sleep_positions(self) -> bool:
+        """Sleep 1 to 3: the reported Frame7 state, else the model's Frame7 bit.
+
+        A link that ends before the box reports Frame7 (release mode) keeps the
+        buttons the model's bit gave before any report.
+        """
+        return self._frame7 if self._frame7 is not None else self._has(lp_control.FRAME7)
 
     def _offers(self, button: str, capability: int) -> bool:
         """A legacy key the user's pages, or an enhanced receiver's model, offer.
@@ -214,7 +227,7 @@ class LpControlRichmatController(RichmatProfileController):
 
     async def recall_sleep_position(self, number: int) -> None:
         """A Frame7 base's Sleep 1 to 3, streamed like the other positions."""
-        if not self._has(lp_control.FRAME7) or not 1 <= number <= 3:
+        if not self._sleep_positions or not 1 <= number <= 3:
             raise self.not_supported(f"Sleep {number}")
         side, code = lp_control.SLEEP_POSITIONS[number - 1]
         recall = self.profile.recall
@@ -240,6 +253,8 @@ class LpControlRichmatController(RichmatProfileController):
                     model = bytes(await client.read_gatt_char(lp_control.MODEL_NUMBER))
                 self._caps = lp_control.capabilities(model.decode("utf-8", "replace").strip("\x00 "))
         session.persist_capability_snapshot()
+        if self._enhanced:
+            self._session = session
         if self._rx_client is not None:
             self._queue_state_reads(session.is_current)
 
@@ -294,6 +309,7 @@ class LpControlRichmatController(RichmatProfileController):
     def on_disconnect(self) -> None:
         super().on_disconnect()
         self._rx_client = None
+        self._session = None
 
     def _queue_state_reads(self, is_current: Callable[[], bool]) -> None:
         """Send the app's state reads, 200 ms apart, on this link while it lasts.
@@ -362,6 +378,8 @@ class LpControlRichmatController(RichmatProfileController):
                     updates.append(_SONIC_LEVEL(level))
                 case lp_control.SonicFrequency(frequency):
                     updates.append(_SONIC_FREQUENCY(frequency))
+                case lp_control.SettingState("frame7", on):
+                    self._report_frame7(on)
                 case lp_control.SettingState(setting, on):
                     if key := _SETTINGS.get(setting):
                         updates.append(key(on))
@@ -375,6 +393,20 @@ class LpControlRichmatController(RichmatProfileController):
             updates += self._light_report(light)
         if updates:
             self.forward_controller_state_updates(*updates)
+
+    def _report_frame7(self, on: bool) -> None:
+        """Keep a reported Frame7 state, which decides the saved positions.
+
+        The app shows Sleep 1 to 3 while the box reports Frame7 and keeps the
+        last report for later. A change is stored like a model learned on the
+        link, so the buttons follow.
+        """
+        if on == self._frame7:
+            return
+        self._frame7 = on
+        session = self._session
+        if session is not None and session.is_current() and self._coordinator.controller is self:
+            session.persist_capability_snapshot()
 
     def _light_report(self, rgb: tuple[int, int, int]) -> tuple[StateUpdate, ...]:
         """A reported colour: any but black is on.
@@ -402,11 +434,15 @@ class LpControlRichmatController(RichmatProfileController):
         return CapabilitySnapshotPolicy(deferred_reload=True, reconcile_on_persistent_link=True)
 
     def capability_snapshot(self) -> dict[str, object]:
-        return {"enhanced": self._enhanced, "capabilities": self._caps}
+        return {"enhanced": self._enhanced, "capabilities": self._caps, "frame7": self._frame7}
 
     @property
     def protocol_diagnostics(self) -> dict[str, Any]:
-        return {"enhanced": self._enhanced, "capabilities": f"{self._caps:05X}"}
+        return {
+            "enhanced": self._enhanced,
+            "capabilities": f"{self._caps:05X}",
+            "frame7": self._frame7,
+        }
 
     # --- Lights -------------------------------------------------------------
 
@@ -629,11 +665,9 @@ class LpControlRichmatController(RichmatProfileController):
             raise self.not_supported("the bed's speaker")
         await self.write_command(frame)
 
-    async def set_speaker_pairing(self, on: bool) -> None:
-        if not self._has_audio:
-            raise self.not_supported("the bed's speaker")
-        with self.sent_state(_SPEAKER_PAIRING(on)):
-            await self.write_command(lp_control.speaker_pairing(on))
+    async def start_speaker_pairing(self) -> None:
+        """Put the bed's Bluetooth speaker into pairing."""
+        await self.send_audio(lp_control.speaker_pairing(True))
 
     async def set_setting(self, key: StateKey[bool | None], on: bool) -> None:
         frames = {
@@ -714,7 +748,18 @@ class LpControlRichmatController(RichmatProfileController):
                 )
                 if spec is not None:
                     specs.append(spec)
-        if self._has(lp_control.FRAME7):
+            specs.append(
+                ControllerButtonSpec(
+                    "lp_control_speaker_pairing",
+                    "Speaker pairing",
+                    lambda ctrl: _lp_control(ctrl).start_speaker_pairing(),
+                    "mdi:speaker-bluetooth",
+                    translation_key="lp_control_speaker_pairing",
+                    config=True,
+                    entity_registry_enabled_default=False,
+                )
+            )
+        if self._sleep_positions:
             for number in (1, 2, 3):
                 spec = catalog_button(
                     f"lp_control_sleep_{number}",
@@ -732,7 +777,7 @@ class LpControlRichmatController(RichmatProfileController):
             return ()
         specs: list[ControllerSwitchSpec] = []
         if self._has(_ANY_MASSAGE):
-            specs += (_MASSAGE_SWITCH, _SPEAKER_PAIRING_SWITCH)
+            specs.append(_MASSAGE_SWITCH)
         if self._has(lp_control.RGB_LIGHT):
             specs.append(_MOTION_LIGHT_SWITCH)
         if self._has(lp_control.SLEEP_METRIC_A | lp_control.SLEEP_METRIC_B):
@@ -823,17 +868,6 @@ _MASSAGE_SWITCH: Final = ControllerSwitchSpec(
     set_fn=_set_massage,
     state_key=_MASSAGE_ON,
     card=CARD_MASSAGE,
-)
-async def _set_speaker_pairing(controller: BedController, on: bool) -> None:
-    await _lp_control(controller).set_speaker_pairing(on)
-
-
-_SPEAKER_PAIRING_SWITCH: Final = ControllerSwitchSpec(
-    key="lp_control_speaker_pairing",
-    translation_key="lp_control_speaker_pairing",
-    set_fn=_set_speaker_pairing,
-    state_key=_SPEAKER_PAIRING,
-    icon="mdi:speaker-bluetooth",
 )
 _MOTION_LIGHT_SWITCH: Final = ControllerSwitchSpec(
     key="lp_control_motion_light",

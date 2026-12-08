@@ -1,6 +1,6 @@
 # Richmat
 
-**Status:** Partly tested (the Richmat remotes and legacy BedTech controls are tested; the app profiles need testing). Each profile states its own status.
+**Status:** Partly tested (the Richmat remotes and legacy BedTech controls are tested; each profile states its own status)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), getrav, [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt) and [Josh Pearce](https://github.com/joshpearce) (L&P MlRM)
 
@@ -180,12 +180,11 @@ its product, a classic app with its layout, the Eshine app, or the
 [Casper Base](#casper-base) and [Hush Base](#hush-base) are bed types of their
 own: choose the app's row in the bed-type list, then its product.
 
-Choose [Aeroflex 1.1.0](#aeroflex) for beds that use that app.
+Choose [Aeroflex](#aeroflex) for beds that use that app.
 
 ### Home Assistant setup
 
-The bed-type list has one **RMControl and SVEN & SON apps, and Richmat remotes ·
-Richmat** row, and each other Richmat app has a row of its own,
+The bed-type list has one **RMControl app and Richmat remotes · Richmat** row, and each other Richmat app has a row of its own,
 such as **Revive Control app · Richmat**. A detected Richmat bed opens the same
 question.
 Setup then asks which app you use; the bed's name and services never decide it.
@@ -201,7 +200,7 @@ Setup then asks which app you use; the bed's name and services never decide it.
    [Classic Richmat apps](#classic-richmat-apps)).
 4. **SleepFunction Bed Control:** choose the four-character layout under
    [SleepFunction Bed Control](#sleepfunction-bed-control).
-5. **SVEN & SON app, or a Richmat remote:** choose the remote
+5. **No app: Richmat remote:** choose the remote
    code. A code the Bluetooth name carries is preselected (see
    [Richmat remotes](#richmat-remotes)).
 
@@ -612,7 +611,7 @@ every product's catalog codes are frozen.
 
 **App:** Thomas Cole Sleep 1.0.1 (2), `com.richmat.thomas`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -641,8 +640,8 @@ Some layouts add All motors, Lift, Tilt or a sixth motor. The motor tab can
 offer separate LED and under-bed light buttons when the layout has both.
 
 On the legacy page, 25 layouts also show the bed's music cards as taps, disabled
-by default: **Music volume up**/**down** (`D4`/`D5`) and **Music vibration mode**
-(`D6`) on all of them, **Music play/pause** (`D7`) on 15, and **Previous**/**Next
+by default: **Music volume up**/**down** (`D4`/`D5`) and **Music massage mode**
+(`D6`) on all of them, **Play or pause music** (`D7`) on 15, and **Previous**/**Next
 music track** (`D2`/`D3`) on 8. The other music functions a layout lists (`B7`-`B9`,
 `D8`, `C4`) have no card of their own in this app, so nothing sends them. The
 typed pages have no music.
@@ -1646,7 +1645,7 @@ its 120 ms delay); the other frames are the pre-v5 controller's.
 
 **App:** Bedtech Bed Control 2.2.11 (24), `com.richmat.bedtech3`
 
-**Status:** Hardware unverified.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -1668,9 +1667,10 @@ mode selection on framed transports. Child lock, synchronization and reset
 are offered where the panel binds them. Reset requires confirmation.
 The bed speaker's keys are buttons too:
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
-volume, vibration, play/pause, speaker on/off and music-lock tap keys
-(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
-has no volume-up or music-lock key, and G7RM only speaker on/off. They start disabled.
+volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
+F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
+tap, `D9`, is not offered): F4RM has no volume-up key, and G7RM only Bluetooth
+music on/off. They start disabled.
 
 **Refresh bed settings** reads the receiver's accessory flags. A light
 report enables RGB and a 0–300 second timeout. A qualifying layout with a
@@ -1753,13 +1753,13 @@ mode remain unverified.
 
 **App:** Easy Rest 1.1.1 (3), `com.richmat.easyrest`
 
-**Status:** Hardware unverified. This app covers A8RM, A0RM, A1RM and 545
-other remote layouts. The Okin Easy Rest ER-800 A30 uses a different
-protocol.
+**Status:** Not yet tested
+
+This app covers A8RM, A0RM, A1RM and 545 other remote layouts. The Okin Easy Rest ER-800 A30 uses a different protocol.
 
 #### Setup
 
-Select **Richmat Easy Rest** and confirm the layout used by the Easy Rest
+Select **Easy Rest app · Richmat** and confirm the layout used by the Easy Rest
 app. A8RM has two motors, 400I and 200U&I select the three-motor A0RM, and
 800I selects the four-motor A1RM. Home Assistant checks the receiver's
 recent raw Complete Local Name and current GATT table during setup,
@@ -1780,9 +1780,10 @@ Every other layout shows the keys its app panel draws: numbered motors and
 grouped moves, presets and their saves, massage keys and timers, the light,
 child lock, reset and the bed speaker's keys. These include
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
-volume, vibration, play/pause, speaker on/off and music-lock tap keys
-(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
-has no volume-up or music-lock key, and G7RM only speaker on/off;
+volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
+F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
+tap, `D9`, is not offered): F4RM has no volume-up key, and G7RM only Bluetooth
+music on/off;
 they start disabled. A key's long press, such as turning massage off on
 D7RM's wave key or the light off on CZRM, is its own button and waits for the
 app's hold time. On
@@ -1880,7 +1881,7 @@ report completion of Set or Cancel.
 
 #### Setup
 
-Choose **BedTech app (newer app)**, then the exact model. Detection cannot select a model.
+Choose **BedTech app**, then the exact model. Detection cannot select a model.
 Existing entries keep **Older BedTech controls, without a model**, including their field-reported
 `^` release and old pillow mapping. Select an explicit model to use the app's
 controls and release behavior. No automatic migration changes a working bed.
@@ -1963,8 +1964,8 @@ Foot movement remains shared. Every FH command replaces the single physical
 refresh timer, and STOP from either head ends activity on both banks. These
 are model gates, not inferred hardware features.
 
-The legacy route still offers its old Lounge, light off and pillow controls.
-Their codes were previously exposed in response to hardware reports. Explicit
+The legacy route still offers its old Lounge, light off and pillow controls,
+whose codes come from hardware reports. Explicit
 7.1.3 models do not expose those unused catalog actions. In particular `)`/`*`
 mean **both heads** in this app, and BT6500 pillow uses `?`/`@`, lumbar `A`/`B`.
 The old integration labels stay confined to Legacy. Unused head/foot massage-down,
@@ -2077,7 +2078,7 @@ LP Control drives three receivers. Its Gen2 and Okin receivers are in
 #### Setup
 
 The `leggett_wilinke` bed type with the `lp_control` variant: answer **LP
-Control app with another base (Richmat receiver)** to the
+Control app with another base** to the
 [L&P question](leggett-platt.md#home-assistant-setup). Setup then asks what
 the app asks: the motors (head; head and foot; pillow, head and foot; head,
 lumbar and foot; pillow, head, lumbar and foot; or two heads and a foot), and
@@ -2108,13 +2109,21 @@ controls follow it after the first connection:
 | `00800` and `00400` sonic massage | **Sonic massage level**: off to high (`02 05`), **Sonic massage frequency**: 28 or 40 Hz (`02 04`) |
 | `00080` colour light | Light colour and brightness (`04 01 00 R G B`; the app's brightness slider scales each channel by brightness/255, and so does the light's brightness and the **Light level** number), **Motion-activated light** (`04 03`) |
 | `00100` light | The light's on and off, which toggle. A colour light instead turns on with its last colour and off with black, as the app's brightness at zero sends, so it never needs to know the current power |
-| any massage bit (the massage page's Audio tab) | **Speaker pairing** switch (`09 03`); **Play audio**, **Pause audio** (`09 01`), **Audio volume up**, **Audio volume down** (`09 02 01`), **Next audio track**, **Previous audio track** (`09 05`); **Audio playing** (disabled by default) |
+| any massage bit (the massage page's Audio tab) | **Speaker pairing** configuration button (`09 03`, disabled by default); **Play music**, **Pause music** (`09 01`), **Music volume up**, **Music volume down** (`09 02 01`), **Next music track**, **Previous music track** (`09 05`); **Music playing** (disabled by default) |
 | `00040` or `00020` sleep metrics | **Occupancy detection** (`06 02`) |
-| `00001` Frame7 | **Sleep 1**, **Sleep 2** and **Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`) |
 | any enhanced receiver | **Press and hold** (`0B 01`), **Non-synchronized memory mode** (`0B 04`: on moves the head first, then the foot), seven alarms through `set_alarm` and **Alarm 1** to **Alarm 7** (disabled by default), and the clock through `sync_clock` |
 
 On an enhanced receiver the model, not the setup answers, decides whether the
 massage and light controls exist, as it decides the app's tabs.
+
+A base that reports Frame7 (`0B 03 00 01`) gets **Sleep 1**, **Sleep 2** and
+**Sleep 3** (`6E 01 45 00`, `6E 01 2E 00`, `6E 01 46 00`), which replace
+Zero-G, Anti-Snore and the memories on the app's saved-positions page; here
+those stay too. As in the app, the last report stands until the next, across
+restarts. Until a base has reported Frame7 once, for example when the link
+is released before the read, the model's Frame7 bit (`00001`) decides, as it
+did before. A changed report adds or removes the buttons once the link is
+released, as a changed model does.
 
 An alarm (`05 01 slot 00 hour minute key repeats`) wakes to Zero-G, Flat,
 Anti-Snore, TV, Memory 1 to 4, massage or the light; its repeat byte turns it on
@@ -2122,7 +2131,7 @@ at bit 0 and names Monday at bit 7 down to Sunday at bit 1. `set_alarm` names
 the slot, 1 to 7. Setting one first sets the box's clock (`08 03`), as the app
 does; turning one off deletes the slot (`05 02 slot`), as the app's delete does.
 On a Frame7 base, Sleep 1, 2 and 3 wake with the Zero-G, Memory 1 and Anti-Snore
-keys.
+keys, and the app offers only those three.
 
 #### Timing
 
@@ -2130,6 +2139,11 @@ A held motor repeats every 200 ms; releasing ends the refresh without a release
 frame. Presets and memories are one write, or on an enhanced receiver repeat
 every 200 ms for 3 s, as the app's home widget streams them. Saving a memory repeats its save key
 (`2B` or `2C`) 30 times at 200 ms, about six seconds.
+
+**Press and hold** changes no frame. On an enhanced receiver the app streams
+Flat and a saved position every 200 ms while it is held, in either mode, and
+stops on release; with press and hold on, its touch screen only waits for a
+500 ms long press before it starts.
 
 #### Notifications
 
@@ -2156,14 +2170,15 @@ byte after `00`:
 | `04 01 00 R G B` | The light: on unless black (the app sums the signed bytes, so it also calls a few lit colours such as `FF 01 00` off). A colour equal to the last published colour at its brightness keeps both; any other shows at full brightness, as the app's slider does |
 | `04 03 00 v`, `06 02 00 v` | **Motion-activated light**, **Occupancy detection**: on for `01` |
 | `0B 01 00 v` | **Press and hold**, from a read, reply or report, never an echoed write |
-| `0B 04 00 v`, `09 03 00 v`, `09 01 00 v` | **Non-synchronized memory mode**, **Speaker pairing**, **Audio playing**: `00` or `01` only |
+| `0B 04 00 v`, `09 01 00 v` | **Non-synchronized memory mode**, **Music playing**: `00` or `01` only |
 | `05 01 slot 00 hour minute key repeats` | **Alarm 1** to **Alarm 7**: the time, with its days, wake action (named as `set_alarm` names it) and whether it is on as attributes. The alarm read first clears every slot, as the app's list does |
 | `05 02 slot` | That slot's alarm is gone |
 
 Like the app, the integration checks no record checksum. The app shows no
-anti-snore (`06 01`) or Frame7 (`0B 03`) state, so neither has an entity, and
-it has no decoder for the massage switch (`02 06`), so **Massage** shows the
-last command sent.
+anti-snore (`06 01`) or Frame7 (`0B 03 00 v`, `00` or `01` only) state, so
+neither has an entity; Frame7 decides the Sleep buttons instead. It has
+no decoder for the massage switch (`02 06`), so **Massage** shows the last
+command sent.
 
 #### Evidence
 
@@ -2783,6 +2798,12 @@ timer off. All eight independent
 MusicPage actions are available, including next/previous, even when the
 profile has no music tab. Music packets always use left 0, as configured.
 
+The app's **Motor reset** button shows its flat icon; where it sends the Flat
+command (`0x31`) on both links, it is the **Flat** preset, enabled in the card's
+presets, and a Motor reset that sends another command keeps its name. An earlier
+release created it as a disabled "Motor reset" button; startup enables that row
+unless you disabled it yourself.
+
 The pulse count bounds a normal HA action. The card uses a bounded held action;
 its release button cancels refresh and runs that action's own cleanup. Motors,
 normal reset, bed light and massage send their configured STOP where applicable.
@@ -2896,12 +2917,12 @@ in single-code mode they send `00` and `01`.
 
 | Command (detail) | Single code | Framed left | Framed right | Gesture / release |
 |---|---|---|---|---|
-| Music Bluetooth on/off (`9748e1`) | `D8` | `6E 01 00 D8 47` | `6E 01 00 D8 47` | Once; no extra STOP |
-| Music next song (`974661`) | `D3` | `6E 01 00 D3 42` | `6E 01 00 D3 42` | Once; no extra STOP |
-| Music pause play (`9745e1`) | `D7` | `6E 01 00 D7 46` | `6E 01 00 D7 46` | Once; no extra STOP |
-| Music previous song (`9746e1`) | `D2` | `6E 01 00 D2 41` | `6E 01 00 D2 41` | Once; no extra STOP |
-| Music vibration mode (`974861`) | `D6` | `6E 01 00 D6 45` | `6E 01 00 D6 45` | Once; no extra STOP |
-| Music switch soundtrack (`975ae1`) | `C4` | `6E 01 00 C4 33` | `6E 01 00 C4 33` | Once; no extra STOP |
+| Bluetooth music on/off (`9748e1`) | `D8` | `6E 01 00 D8 47` | `6E 01 00 D8 47` | Once; no extra STOP |
+| Next music track (`974661`) | `D3` | `6E 01 00 D3 42` | `6E 01 00 D3 42` | Once; no extra STOP |
+| Play or pause music (`9745e1`) | `D7` | `6E 01 00 D7 46` | `6E 01 00 D7 46` | Once; no extra STOP |
+| Previous music track (`9746e1`) | `D2` | `6E 01 00 D2 41` | `6E 01 00 D2 41` | Once; no extra STOP |
+| Music massage mode (`974861`) | `D6` | `6E 01 00 D6 45` | `6E 01 00 D6 45` | Once; no extra STOP |
+| USB music on/off (`975ae1`) | `C4` | `6E 01 00 C4 33` | `6E 01 00 C4 33` | Once; no extra STOP |
 | Music volume down (`974761`) | `D5` | `6E 01 00 D5 44` | `6E 01 00 D5 44` | Once; no extra STOP |
 | Music volume up (`9747e1`) | `D4` | `6E 01 00 D4 43` | `6E 01 00 D4 43` | Once; no extra STOP |
 
@@ -2910,8 +2931,8 @@ in single-code mode they send `00` and `01`.
 | Command (detail) | Single code | Framed left | Framed right | Gesture / release |
 |---|---|---|---|---|
 | Exit limit (`973761`) | `00` | `6E 02 01 00 71` | `6E 02 01 00 71` | Once; no extra STOP |
-| Motor reset (`973e61`) | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Once; STOP; Motion once |
-| Motor reset (`974f61`) | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Refresh 100 ms; STOP; Motion once |
+| Flat (`973e61`) | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Once; STOP; Motion once |
+| Flat (`974f61`) | `31` | `6E 01 00 31 A0` | `6E 01 01 31 A1` | Refresh 100 ms; STOP; Motion once |
 | Stop (`975a61`) | `6E` | `6E 01 00 6E DD` | `6E 01 01 6E DE` | Once; no extra STOP |
 | Sync off (`9752e1`) | `BD` | `6E 01 00 BD 2C` | `6E 01 01 BD 2D` | Once; no extra STOP |
 | Sync on (`974b61`) | `BC` | `6E 01 00 BC 2B` | `6E 01 01 BC 2C` | Once; no extra STOP |
@@ -3224,8 +3245,8 @@ lock, music, mode and component checks.
 - Common frames keep the app's delimiter and notification-boundary behavior,
   including loss of partial common frames and splitting at an embedded `6e`;
   they have no generic checksum rule.
-- Malformed lengths and short fields are rejected safely. The accepted audit
-  corrections show that `6e2007060302a0`, `6e2007060303a1`, `6e200806050200a3`
+- Malformed lengths and short fields are rejected safely. The frames
+  `6e2007060302a0`, `6e2007060303a1`, `6e200806050200a3`
   and `6e200806050300a4` cannot emit parsed anti-snore state; HA drops them
   rather than reproducing Dart range errors.
 - The receive buffer has a 65535-byte safety bound; that is not a bed
@@ -3316,9 +3337,7 @@ Native buttons carry each node's app label. `GVRM`'s buttons send only a
 legacy operand, so they carry the app's name for it (**Motor 2 up**, **M1**,
 **Save M1**, **Flat**, **Lounge**, **Massage pulse** and so on). A key whose
 operand the connection or the head/foot choice leaves out is unavailable, and
-its saves ask for confirmation. Earlier releases created these buttons, and
-U3RM's arrows, disabled as **Button N**; the next start enables them unless you
-disabled them yourself. A node's tag, selector,
+its saves ask for confirmation. A node's tag, selector,
 visibility, current mode and short or long gesture decide what it sends. Local
 mode, head/foot, memory-arm and Hold/Release selectors appear where the layout
 has them.
@@ -4241,8 +4260,8 @@ or L&P QRRM configurations.
 
 #### Setup
 
-- Detection: none. Choose the **L&P Adjustable Base app (older version)** row (version 2.2.1),
-  or answer **L&P Adjustable Base app (older version)** in the
+- Detection: none. Choose the **L&P Adjustable Base app (older)** row (version 2.2.1),
+  or answer **L&P Adjustable Base app (older)** in the
   [L&P question](leggett-platt.md#home-assistant-setup), then select the exact
   remote code and packet mode. An existing legacy entry reaches the other L&P
   routes through the same question in **Reconfigure**; **Configure** still
@@ -4433,9 +4452,12 @@ Setup, the separate sleep sensors and the remote finder are in the
   code has no save button, avoiding the apps' unsafe zero-code long-press
   fallback.
 - **Music page:** capability-gated on music products, always side `00`. The
-  music Bluetooth flag follows the latest ordinary or extended reply or the
-  optimistic page switch, while raw events stay separate. The soundtrack switch
-  keeps its debounce and delay (see [Catalog app timing](#catalog-app-timing)).
+  page's Bluetooth switch is the **Bluetooth music** switch. It shows the latest
+  ordinary or extended reply, and the page's own switch once its frame went out;
+  a later reply wins. `D8` toggles, so the switch sends it only to change that
+  state and is unavailable until the bed has reported it. Raw events stay
+  separate. The soundtrack switch keeps its debounce and delay (see
+  [Catalog app timing](#catalog-app-timing)).
 
 <!-- generated:casper-music -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -5219,11 +5241,11 @@ MTU remain for owners to validate.
 
 **App:** MLILY 1.0.3 (4), `com.richmat.mily`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **MLILY 1.0.3 app · Richmat** and select the matching four-character
+Choose **MLILY app (older) · Richmat** for MLILY 1.0.3 and select the matching four-character
 remote layout from the searchable list. Setup can suggest a layout from the
 advertised name. For `209A05`, `QRRM` or `COOL TOUCH`, choose the code loaded in
 the phone app. If the app opens a ZRS menu, select the final remote layout.
@@ -5258,8 +5280,9 @@ assist**, **Raise head and lower legs** or **Position 1**) are buttons. Extra
 named positions have a recall button and a confirmed save where the remote can
 save them. Massage keys such as speed, pulse, wave, constant, the intensity
 levels, vibration and the motion massage timers are buttons. So are the bed
-speaker's keys on CWRM, F4RM, FGRM, FMRM, FNRM and G7RM (speaker on/off,
-play/pause, tracks, volume and the music lock), which start disabled. Keys that match a
+speaker's keys on CWRM, F4RM, FGRM, FMRM, FNRM and G7RM (Bluetooth music
+on/off, play/pause, tracks and volume), which start disabled; the music lock
+key is not offered. Keys that match a
 shared control use it: overall massage intensity, head and foot massage
 toggles, the massage toggle, massage off, **Child lock** and the
 **Synchronized movement** switch on E3RM and DXRM. The app sends the AORM and
@@ -5403,9 +5426,9 @@ MLRM has a separate **Reset bed settings** button that requires confirmation.
 | Second flat position | `6E 01 00 6C DB` | `6C` | C6RM, C7RM, VRRM, ZNRM, ZRRM |
 | Second zero gravity position | `6E 01 00 6B DA` | `6B` | C7RM, DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, M9RM, ZNRM, ZRRM |
 | Save second zero gravity position | `6E 01 00 6A D9` | `6A` | C7RM, DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM, G7RM, M9RM, ZNRM, ZRRM |
-| Turn off music | `6E 01 00 B9 28` | `B9` | CWRM |
-| Next track | `6E 01 00 B8 27` | `B8` | CWRM |
-| Change speaker volume | `6E 01 00 B7 26` | `B7` | CWRM |
+| Music off | `6E 01 00 B9 28` | `B9` | CWRM |
+| Cycle music track | `6E 01 00 B8 27` | `B8` | CWRM |
+| Cycle music volume | `6E 01 00 B7 26` | `B7` | CWRM |
 | Turn under-bed light off | `6E 01 00 75 E4` | `75` | CZRM, FGRM, FMRM, FNRM, P2RM, W3RM, W9RM, WARM, WDRM, WERM, ZRA0 |
 | Massage timer (120 minutes) | `6E 01 00 5F CE` | `5F` | D0RM, D3RM |
 | Massage timer (180 minutes) | `6E 01 00 63 D2` | `63` | D0RM, D3RM |
@@ -5434,17 +5457,16 @@ MLRM has a separate **Reset bed settings** button that requires confirmation.
 | Motor 7 up | `6E 01 00 D0 3F` | `D0` | EURM |
 | Reading position | `6E 01 00 F2 61` | `F2` | EZRM, FIRM, FRRM, Y4RM |
 | Save reading position | `6E 01 00 F3 62` | `F3` | EZRM, FIRM, FRRM, Y4RM |
-| Next track | `6E 01 00 D3 42` | `D3` | F4RM, FGRM, FMRM, FNRM |
+| Next music track | `6E 01 00 D3 42` | `D3` | F4RM, FGRM, FMRM, FNRM |
 | Play or pause music | `6E 01 00 D7 46` | `D7` | F4RM, FGRM, FMRM, FNRM |
-| Previous track | `6E 01 00 D2 41` | `D2` | F4RM, FGRM, FMRM, FNRM |
-| Toggle speaker | `6E 01 00 D8 47` | `D8` | F4RM, FGRM, FMRM, FNRM, G7RM |
-| Massage vibration | `6E 01 00 D6 45` | `D6` | F4RM, FGRM, FMRM, FNRM |
-| Speaker volume down | `6E 01 00 D5 44` | `D5` | F4RM, FGRM, FMRM, FNRM |
+| Previous music track | `6E 01 00 D2 41` | `D2` | F4RM, FGRM, FMRM, FNRM |
+| Bluetooth music on/off | `6E 01 00 D8 47` | `D8` | F4RM, FGRM, FMRM, FNRM, G7RM |
+| Music massage mode | `6E 01 00 D6 45` | `D6` | F4RM, FGRM, FMRM, FNRM |
+| Music volume down | `6E 01 00 D5 44` | `D5` | F4RM, FGRM, FMRM, FNRM |
 | Massage off | `6E 01 00 61 D0` | `61` | FCRM |
 | Sleep position | `6E 01 00 F6 65` | `F6` | FERM, FFRM |
 | Save sleep position | `6E 01 00 F7 66` | `F7` | FERM, FFRM |
-| Toggle music lock | `6E 01 00 D9 48` | `D9` | FGRM, FMRM, FNRM |
-| Speaker volume up | `6E 01 00 D4 43` | `D4` | FGRM, FMRM, FNRM |
+| Music volume up | `6E 01 00 D4 43` | `D4` | FGRM, FMRM, FNRM |
 | Recline position | `6E 01 00 F6 65` | `F6` | FIRM |
 | Save recline position | `6E 01 00 F7 66` | `F7` | FIRM |
 | Relax position | `6E 01 00 F6 65` | `F6` | FRRM |
@@ -5580,12 +5602,13 @@ cover both formats and the faceplate bindings.
 
 **App:** MLILY 3.1.1 (31100), `com.richmat.mlily0`
 
-**Status:** Not yet tested. Bed controls and selected readbacks are supported;
-additional library commands and notification formats remain unsupported.
+**Status:** Not yet tested
+
+Bed controls and selected readbacks are supported; additional library commands and notification formats remain unsupported.
 
 #### Setup
 
-Choose **MLILY 3.1.1 app · Richmat**, then the exact product from the 27 choices.
+Choose **MLILY app · Richmat** for MLILY 3.1.1, then the exact product from the 27 choices.
 The product sets its actuator controls, presets, save buttons, massage, light
 and alarm targets. It is independent of MLILY Control and MLILY Remote.
 Bluetooth names containing `QRRM`, `COOL`, `MPE_`, `209A` or `BED-` can suggest
@@ -5615,16 +5638,16 @@ clock writes stay framed on Nordic too. **Exit Limit** is an explicit operation,
 not an unconditional connect-time unlock.
 
 M10 and M3ProMusic also get the app's music card for the bed's speaker:
-**Bluetooth audio on/off**, **Switch audio source** (Bluetooth or built-in),
-**Previous track**, **Play or pause**, **Next track**, **Volume down** and
-**Volume up** buttons, a **Volume** from 0 to 15 and **Music vibration** (the
-app's Music Sync: Off, Low, Medium or High). They start disabled. No bed reply
+**Bluetooth music on/off**, **USB music on/off** (Bluetooth or built-in),
+**Previous music track**, **Play or pause music** and **Next music track**
+buttons, a **Music volume** from 0 to 15 and **Music massage** (the app's Music
+Sync: Off, Low, Medium or High). They start disabled. No bed reply
 gates them: like the other controls they stay available while the bed is
 disconnected, and none takes a side. The app shows the source, track, volume and
 vibration controls only while the bed reports Bluetooth audio on, and the
 strengths only while it reports Music Sync on; Home Assistant offers them all.
-Volume and Music vibration show what Home Assistant last sent; a volume button
-makes Volume unknown.
+Music volume and Music massage show what Home Assistant last sent. The card's
+volume step keys (`D4`, `D5`) are left out: Music volume sets any level directly.
 
 #### Commands
 
@@ -5725,6 +5748,15 @@ makes Volume unknown.
 | LumberDown | `42` | none | `6E 01 00 42 B1` | P, X3 |
 | LumberUp | `41` | none | `6E 01 00 41 B0` | P, X3 |
 
+Mode presets that send STOP when released, with no side:
+
+| Action | Framed | Nordic | Products |
+|---|---|---|---|
+| MotorReset | `6E 01 00 31 A0` then `6E 01 00 6E DD` | `31` then `6E` | C, HP, M10, M11, M11P, M11W, M12, M12P, M12W, M2Pro, M3, M3Pro, M3ProMusic, M4, M5, M6, NL400, P, PowerCool, S, SA, SE, SL, Smart, ThreePro, X3, Zero |
+| HelpGetUp | `6E 01 00 3D AC` then `6E 01 00 6E DD` | `3D` then `6E` | C, M10, M11, M11P, M11W, M12, M12P, M12W, M2Pro, M3Pro, M3ProMusic, M4, M5, P, SE, SL, X3 |
+| SleepPosition | `6E 01 00 C5 34` then `6E 01 00 6E DD` | `C5` then `6E` | M2Pro |
+| HelpGetUp | `6E 01 00 59 C8` then `6E 01 00 6E DD` | `59` then `6E` | M6, SA |
+
 | Setting | Frames |
 |---|---|
 | 300 minutes, memory 1 | `6E 05 2C 00 9F` / `6E 06 01 2E A3` |
@@ -5738,26 +5770,36 @@ Music card (M10, M3ProMusic), with no side:
 
 | Control | Framed | Nordic |
 |---|---|---|
-| Bluetooth audio on/off | `6E 01 00 D8 47` | `D8` |
-| Switch audio source | `6E 01 00 C4 33` | `C4` |
-| Previous track | `6E 01 00 D2 41` then `6E 01 00 6E DD` | `D2` then `6E` |
-| Play or pause | `6E 01 00 D7 46` then `6E 01 00 6E DD` | `D7` then `6E` |
-| Next track | `6E 01 00 D3 42` then `6E 01 00 6E DD` | `D3` then `6E` |
-| Volume down | `6E 01 00 D5 44` | `D5` |
-| Volume up | `6E 01 00 D4 43` | `D4` |
-| Volume 8 (0 to 15) | `6E 88 D1 08 CF` | `6E 88 D1 08 CF` |
-| Music vibration: Off | `6E 88 D2 00 C8` | `6E 88 D2 00 C8` |
-| Music vibration: Low | `6E 88 D2 01 C9` | `6E 88 D2 01 C9` |
-| Music vibration: Medium | `6E 88 D2 02 CA` | `6E 88 D2 02 CA` |
-| Music vibration: High | `6E 88 D2 03 CB` | `6E 88 D2 03 CB` |
+| Bluetooth music on/off | `6E 01 00 D8 47` | `D8` |
+| USB music on/off | `6E 01 00 C4 33` | `C4` |
+| Previous music track | `6E 01 00 D2 41` then `6E 01 00 6E DD` | `D2` then `6E` |
+| Play or pause music | `6E 01 00 D7 46` then `6E 01 00 6E DD` | `D7` then `6E` |
+| Next music track | `6E 01 00 D3 42` then `6E 01 00 6E DD` | `D3` then `6E` |
+| Music volume 8 (0 to 15) | `6E 88 D1 08 CF` | `6E 88 D1 08 CF` |
+| Music massage: Off | `6E 88 D2 00 C8` | `6E 88 D2 00 C8` |
+| Music massage: Low | `6E 88 D2 01 C9` | `6E 88 D2 01 C9` |
+| Music massage: Medium | `6E 88 D2 02 CA` | `6E 88 D2 02 CA` |
+| Music massage: High | `6E 88 D2 03 CB` | `6E 88 D2 03 CB` |
 <!-- /generated -->
 
 #### Timing and release
 
 Movement first refreshes after 100 ms, then every 100 ms. Releasing before the
 first tick sends neither movement nor STOP; after a submitted tick the operation
-ends with global STOP on its original BLE link. Presets send once; Save waits
-three seconds and sends once. The track buttons send STOP one tick after their
+ends with global STOP on its original BLE link.
+
+Flat, and Get Up and Sleep where the product's Mode button is press-only (see
+the table above), are the app's press-and-hold buttons: the preset goes out at
+touch-down and STOP at release. A press in Home Assistant is the app's quick
+tap: the preset, then STOP one tick later. Holding the button in the card, or
+`hold_control` with `mlily0_MotorReset`, `mlily0_HelpGetUp` or
+`mlily0_SleepPosition`, sends the preset once, with no refresh, and STOP when
+the hold ends or is cancelled. The app's code does not show whether the bed
+stops a running preset on STOP. If it does, a press moves the bed only briefly,
+as a quick tap in the app does, so hold these buttons instead.
+
+The other presets and memory recall send once, with no STOP; Save waits three
+seconds and sends once. The track buttons send STOP one tick after their
 key, as the music card's press-and-release control does, also when another
 command cancels the press after the key went out; the other music controls send
 once and queue behind movement. A submitted write settles before cancellation
@@ -5984,6 +6026,12 @@ A normal None, title or logo descriptor can send zero and is not assumed to be a
 hardware no-op. Labels identify the app's controls without guessing
 physical axes to motor numbers.
 
+MLILY Control's **Motor reset** button shows its flat icon; where it sends the Flat
+command (`0x31`) on both links, it is the **Flat** preset, enabled in the card's
+presets, and a Motor reset that sends another command keeps its name. An earlier
+release created it as a disabled "Motor reset" button; startup enables that row
+unless you disabled it yourself.
+
 BRRM, APRM, YFRM and YGRM start in release mode. BRRM, YFRM and YGRM replace
 force-long controls with None while release mode is set; APRM does not. Flagged
 head/foot controls change the local release/hold latch. The Memory button sends
@@ -6063,8 +6111,8 @@ bottom massage countdown; D9RM has its own off operand.
 | 1c485e495380 | Music volume up | shortPress | `6E 01 00 D4 43` / `6E 01 00 00 6F` | `D4` / `00` |  |
 | 598c167cdd86 | Motor 3 down | sustainPress | `6E 01 00 72 E1` / `6E 01 00 00 6F` | `72` / `00` |  |
 | 3af051d36602 | Music volume down | shortPress | `6E 01 00 D5 44` / `6E 01 00 00 6F` | `D5` / `00` |  |
-| e9ada0a12c3f | Music Bluetooth on/off | shortPress | `6E 01 00 D8 47` / `6E 01 00 00 6F` | `D8` / `00` |  |
-| 9b1697fdff0d | Music vibration mode | shortPress | `6E 01 00 D6 45` / `6E 01 00 00 6F` | `D6` / `00` |  |
+| e9ada0a12c3f | Bluetooth music on/off | shortPress | `6E 01 00 D8 47` / `6E 01 00 00 6F` | `D8` / `00` |  |
+| 9b1697fdff0d | Music massage mode | shortPress | `6E 01 00 D6 45` / `6E 01 00 00 6F` | `D6` / `00` |  |
 | 4deb18342f34 | Motor reset | shortPress | `6E 01 00 31 A0` / `6E 01 00 00 6F` | `38` / `00` |  |
 | 67bd828daaae | Zero gravity | shortAndLongPress | `6E 01 00 45 B4` / `6E 01 00 66 D5` | `34` / `66` |  |
 | c51a841b2c8c | Massage mode all off | shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `5F` / `00` |  |
@@ -6145,8 +6193,8 @@ bottom massage countdown; D9RM has its own off operand.
 | 747268a767c1 | Sync on | shortPress | `6E 01 00 BC 2B` / `6E 01 00 BC 2B` | `BC` / `BC` |  |
 | aae5ac3a0d37 | Sync off | shortPress | `6E 01 00 BD 2C` / `6E 01 00 BD 2C` | `BD` / `BD` |  |
 | 9d89827e6527 | Massage mode all off | shortPress | `6E 01 00 47 B6` / `6E 01 00 00 6F` | `47` / `00` |  |
-| 0430aa1692b3 | Adjust volume | shortPress | `6E 01 00 B7 26` / `6E 01 00 00 6F` | `B7` / `00` |  |
-| 32f839e744fc | Music cut | shortPress | `6E 01 00 B8 27` / `6E 01 00 00 6F` | `B8` / `00` |  |
+| 0430aa1692b3 | Cycle music volume | shortPress | `6E 01 00 B7 26` / `6E 01 00 00 6F` | `B7` / `00` |  |
+| 32f839e744fc | Cycle music track | shortPress | `6E 01 00 B8 27` / `6E 01 00 00 6F` | `B8` / `00` |  |
 | 01681d7f89d6 | Music off | shortPress | `6E 01 00 B9 28` / `6E 01 00 00 6F` | `B9` / `00` |  |
 | 6242308520dd | Fan menu | shortPress | `6E 01 00 00 6F` / `6E 01 00 00 6F` | `00` / `00` |  |
 | b47a34f44021 | Timer menu | shortPress | `6E 01 00 00 6F` / `6E 01 00 00 6F` | `00` / `00` |  |
@@ -6169,16 +6217,16 @@ bottom massage countdown; D9RM has its own off operand.
 | e6916fcf70cf | Relieve snore setting | shortPress | `6E 01 00 CB 3A` / `6E 01 00 00 6F` | `CB` / `00` |  |
 | df262cafa7c3 | Motor 5 up | sustainPress | `6E 01 00 D0 3F` / `6E 01 00 00 6F` | `D0` / `00` |  |
 | bbd8006f52ed | Motor 5 down | sustainPress | `6E 01 00 D1 40` / `6E 01 00 00 6F` | `D1` / `00` |  |
-| f74a6c435973 | Music previous song | shortPress | `6E 01 00 D2 41` / `6E 01 00 00 6F` | `D2` / `00` |  |
-| 93cf8e749e1a | Music next song | shortPress | `6E 01 00 D3 42` / `6E 01 00 00 6F` | `D3` / `00` |  |
-| 6b7e45adcd7e | Music pause play | shortPress | `6E 01 00 D7 46` / `6E 01 00 00 6F` | `D7` / `00` |  |
+| f74a6c435973 | Previous music track | shortPress | `6E 01 00 D2 41` / `6E 01 00 00 6F` | `D2` / `00` |  |
+| 93cf8e749e1a | Next music track | shortPress | `6E 01 00 D3 42` / `6E 01 00 00 6F` | `D3` / `00` |  |
+| 6b7e45adcd7e | Play or pause music | shortPress | `6E 01 00 D7 46` / `6E 01 00 00 6F` | `D7` / `00` |  |
 | 358f52a6aa0d | Massage mode all off | shortPress | `6E 01 00 61 D0` / `6E 01 00 00 6F` | `61` / `00` |  |
 | e8fe7d3e6212 | Deep sleep position | shortAndLongPress | `6E 01 00 F6 65` / `6E 01 00 F7 66` | `F6` / `F7` |  |
 | 48c2bc0ceadb | Control box lock | shortAndLongPress | `6E 01 00 D9 48` / `6E 01 00 84 F3` | `D9` / `84` |  |
 | e68e9e2f64d9 | Reading position | shortAndLongPress | `6E 01 00 F3 62` / `6E 01 00 F2 61` | `F3` / `F2` |  |
 | 1d5e03f74fc5 | Deep sleep position | shortAndLongPress | `6E 01 00 F7 66` / `6E 01 00 F6 65` | `F7` / `F6` |  |
 | 88f0e2ac71b6 | Massage mode all off | shortPress | `6E 01 00 34 A3` / `6E 01 00 00 6F` | `34` / `00` |  |
-| c6bace77098c | Music switch soundtrack | shortPress | `6E 01 00 C4 33` / `6E 01 00 00 6F` | `C4` / `00` |  |
+| c6bace77098c | USB music on/off | shortPress | `6E 01 00 C4 33` / `6E 01 00 00 6F` | `C4` / `00` |  |
 | 650eafce0eaa | Memory position 5 | shortAndLongPress | `6E 01 00 F4 63` / `6E 01 00 F5 64` | `F4` / `F5` |  |
 | 3df9197ac546 | Massage mode change | shortPress | `6E 01 00 48 B7` / `6E 01 00 00 6F` | `48` / `00` | hidden |
 | 4674d65a3f82 | Massage mode all off | shortPress | `6E 01 00 5F CE` / `6E 01 00 00 6F` | `5F` / `00` | hidden |
@@ -7241,11 +7289,11 @@ physical effects, over-air delivery, alarm accuracy or persistence.
 **App:** [Garvee](https://play.google.com/store/apps/details?id=com.richmat.garvee)
 1.0.2 (10200), `com.richmat.garvee`
 
-**Status:** Not yet tested on a physical receiver.
+**Status:** Not yet tested
 
 #### Setup
 
-Search for **Garvee (CNRN)** when adding the integration or under **Reconfigure**.
+Search for **Garvee app** when adding the integration or under **Reconfigure**.
 Select the Bluetooth receiver you use with the Garvee app and confirm CNRN. The
 app scans for CNRN and shared Richmat name substrings. Those names and services
 leave the app choice up to you.
@@ -7432,8 +7480,8 @@ controls keep their own product gates. Catalog declarations without a live contr
 | `caf4d1` | Exit limit | `6E 02 01 00 71` | `6E 02 01 00 71` |
 | `caf551` | Stop detection | `6E 01 00 00 6F` | `6E 01 00 00 6F` |
 | `caf5d1` | Start detection | `6E 88 C2 10 C8` | `6E 88 C2 00 B8` |
-| `caf651` | Music switch soundtrack | `6E 01 00 C4 33` | `6E 01 00 00 6F` |
-| `caf6d1` | Music Bluetooth on/off | `6E 01 00 D8 47` | `6E 01 00 00 6F` |
+| `caf651` | USB music on/off | `6E 01 00 C4 33` | `6E 01 00 00 6F` |
+| `caf6d1` | Bluetooth music on/off | `6E 01 00 D8 47` | `6E 01 00 00 6F` |
 | `caf751` | Control box lock | `6E 01 00 84 F3` | `6E 01 00 84 F3` |
 | `caf7d1` | Relieve zero gravity setting | `6E 01 00 62 D1` | `6E 01 00 00 6F` |
 | `caf851` | Memory position 3 | `6E 01 00 30 9F` | `6E 01 00 2D 9C` |
@@ -7575,8 +7623,8 @@ controls keep their own product gates. Catalog declarations without a live contr
 | `cb3c51` | Massage fan intensity up | `6E 01 00 E1 50` | `6E 01 00 00 6F` |
 | `cb3cd1` | Music volume down | `6E 01 00 D5 44` | `6E 01 00 00 6F` |
 | `cb3d51` | Music volume up | `6E 01 00 D4 43` | `6E 01 00 00 6F` |
-| `cb3dd1` | Music pause play | `6E 01 00 D7 46` | `6E 01 00 00 6F` |
-| `cb3e51` | Music vibration mode | `6E 01 00 D6 45` | `6E 01 00 00 6F` |
+| `cb3dd1` | Play or pause music | `6E 01 00 D7 46` | `6E 01 00 00 6F` |
+| `cb3e51` | Music massage mode | `6E 01 00 D6 45` | `6E 01 00 00 6F` |
 | `cb3ed1` | Massage mode wave | `6E 01 00 39 A8` | `6E 01 00 00 6F` |
 | `cb3f51` | Massage mode all off | `6E 01 00 5A C9` | `6E 01 00 00 6F` |
 | `cb3fd1` | Massage intensity level 1 | `6E 01 00 67 D6` | `6E 01 00 00 6F` |
@@ -7591,8 +7639,8 @@ controls keep their own product gates. Catalog declarations without a live contr
 | `cb4451` | Massage on/off | `6E 01 00 5D CC` | `6E 01 00 00 6F` |
 | `cb44d1` | Massage mode all off | `6E 01 00 5D CC` | `6E 01 00 00 6F` |
 | `cb4551` | Motor and massage all off | `6E 01 00 47 B6` | `6E 01 00 00 6F` |
-| `cb45d1` | Music cut | `6E 01 00 B8 27` | `6E 01 00 00 6F` |
-| `cb4651` | Adjust volume | `6E 01 00 B7 26` | `6E 01 00 00 6F` |
+| `cb45d1` | Cycle music track | `6E 01 00 B8 27` | `6E 01 00 00 6F` |
+| `cb4651` | Cycle music volume | `6E 01 00 B7 26` | `6E 01 00 00 6F` |
 | `cb46d1` | Music off | `6E 01 00 B9 28` | `6E 01 00 00 6F` |
 | `cb4751` | Massage 15 minute timer | `6E 01 00 60 CF` | `6E 01 00 00 6F` |
 | `cb47d1` | Massage lumbar intensity up | `6E 01 00 E0 4F` | `6E 01 00 00 6F` |
@@ -7600,8 +7648,8 @@ controls keep their own product gates. Catalog declarations without a live contr
 | `cb48d1` | Swing mode on/off | `6E 01 00 D6 45` | `6E 01 00 00 6F` |
 | `cb4951` | Swing on and off | `6E 01 00 D8 47` | `6E 01 00 00 6F` |
 | `cb49d1` | Swing sleep aid | `6E 01 00 76 E5` | `6E 01 00 00 6F` |
-| `cb4a51` | Music next song | `6E 01 00 D3 42` | `6E 01 00 00 6F` |
-| `cb4ad1` | Music previous song | `6E 01 00 D2 41` | `6E 01 00 00 6F` |
+| `cb4a51` | Next music track | `6E 01 00 D3 42` | `6E 01 00 00 6F` |
+| `cb4ad1` | Previous music track | `6E 01 00 D2 41` | `6E 01 00 00 6F` |
 | `cb4b51` | Music lock | `6E 01 00 D9 48` | `6E 01 00 00 6F` |
 | `cb4bd1` | Massage mode all off | `6E 01 00 61 D0` | `6E 01 00 00 6F` |
 | `cb4c51` | Massage mode all off | `6E 01 00 34 A3` | `6E 01 00 00 6F` |
@@ -9301,7 +9349,7 @@ Based on Majestic Home 1.0.4 (10400).
 
 #### Setup
 
-Choose **L&P Adjustable Base app (newer version)**, then the layout printed on the
+Choose **L&P Adjustable Base app**, then the layout printed on the
 remote or
 selected in the app. The `L&P-ADJBED` and `L&P ADJBED` names open a choice of
 APRM or AQRM. A Bluetooth name or shared service offers an app hint, never a
@@ -12217,9 +12265,10 @@ defined release end their pending refresh without inventing a STOP.
 Wi-Fi, mesh administration, cloud/accounts, OTA, standalone desks and the
 phone's own media controls are outside this bed integration. The UYRM/VYRM
 **Massage aroma** button (`3B`) is a bed control, like the aroma settings. So are
-the keys of the bed's own music module (`B7`-`B9` on CWRM, `D2`-`D9` on the music
-layouts), taps disabled by default; holding the FGRM/FMRM/FNRM/GDRM music lock
-key sends the bed lock (`84`), its own button. F4RM's volume-up key sends
+the keys of the bed's own music module (`B7`-`B9` on CWRM, `D2`-`D8` on the music
+layouts), taps disabled by default. The music lock key's tap (`D9`) is not
+offered; holding the FGRM/FMRM/FNRM/GDRM music lock key sends the bed lock
+(`84`), its own button. F4RM's volume-up key sends
 nothing, as in the app, so its button stays unavailable in every classic app.
 Luuna's manufacturing layouts remain excluded; Power Cool's separately accepted
 direct bed diagnostics are available only through their explicit layouts.
@@ -12863,7 +12912,7 @@ Based on Okimiki 1.0.1 (`com.richmat.okimiki`).
 
 **App:** [Posh+ Lavish](https://play.google.com/store/apps/details?id=com.richmat.posh_lavish) 2.8.4, `com.richmat.posh_lavish`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -13008,9 +13057,9 @@ one of `Massage 10Min`, `Massage 20Min` and `Massage 30Min` shows them as the
 **Massage timer** select (durations only); a model with one keeps its button.
 
 EERM and GARM also carry the bed's music module on the legacy route, as taps
-that are disabled by default: **Music volume**, **Music switch** and **Music
-on/off** (EERM, `B7`-`B9`), and **Music volume up**/**down**, **Music vibration
-mode** and **Bluetooth music on/off** (GARM, `D4`-`D6`, `D8`). A bed that
+that are disabled by default: **Cycle music volume**, **Cycle music track** and
+**Music off** (EERM, `B7`-`B9`), and **Music volume up**/**down**, **Music
+massage mode** and **Bluetooth music on/off** (GARM, `D4`-`D6`, `D8`). A bed that
 answers version 1 hides them, as the app leaves the legacy page on that reply.
 MLILY Supreme
 lists the same functions on those models, but its massage page renders a
@@ -14126,7 +14175,7 @@ Based on MLILY Supreme 1.3.1 (5).
 
 **App:** [ZERO G](https://play.google.com/store/apps/details?id=com.remfit.kk) 1.1, `com.remfit.kk`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -14195,8 +14244,8 @@ and STOP response are not yet verified on hardware.
 
 #### Setup
 
-1. Choose **SleepEvolution app · Richmat** or **W.Silver Products app (older
-   version) · Richmat** (W.Silver Products 3.x).
+1. Choose **SleepEvolution app · Richmat** or
+   **W.Silver Products app (older) · Richmat** (W.Silver Products 3.x).
    The newer W.Silver Products app is a separate choice.
 2. Choose the start of the bed's Bluetooth name (**Bed model or remote**). It is
    case-sensitive. A6, U3, U5 and X1 are offered only for SleepEvolution.
@@ -14205,8 +14254,8 @@ and STOP response are not yet verified on hardware.
 each one and combine them; each keeps its own app and name. Left and Right
 controls on one receiver are not supported. **Read bed position** is off.
 
-Search for **SleepEvolution app · Richmat** or **W.Silver Products app (older
-version) · Richmat** in setup or **Reconfigure**, then select the exact case-sensitive two-character name
+Search for **SleepEvolution app · Richmat** or
+**W.Silver Products app (older) · Richmat** in setup or **Reconfigure**, then select the exact case-sensitive two-character name
 prefix. A matching name can suggest a prefix only after app selection. Shared
 prefixes and Nordic UART services cannot choose between the apps. The newer
 W.Silver MH app remains a separate choice. `Ml`, `Mr` and `Ms` are case
@@ -16602,7 +16651,7 @@ Based on SleepEvolution 3.5.5 (13) and W.Silver Products 3.3.7 (9).
 
 **App:** [SleepFunction Bed Control](https://play.google.com/store/apps/details?id=com.richmat.sleepfunction) 1.3.0, `com.richmat.sleepfunction`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -16628,8 +16677,9 @@ Raw Nordic writes ignore the mode, as in the app.
 
 Remotes with music keys (CWRM, F4RM, FGRM, FMRM, FNRM and G7RM) drive the
 speaker built into the base: volume, play or pause, previous and next track,
-its Bluetooth input, music lock and CWRM's volume, switch and off keys. They
-are utility buttons, disabled by default. F4RM's volume-up key sends nothing in
+its Bluetooth input and CWRM's volume, track and off keys. They are buttons in
+the card's Audio section, disabled by default; the music lock key is not
+offered. F4RM's volume-up key sends nothing in
 the app, so it has no button.
 
 RGB lighting and its 0–300 second timeout appear after a valid LED reply.
@@ -16642,10 +16692,11 @@ idempotent off. There is no measured bed position feedback.
 
 | Control | Framed operand | Raw override | Long operand | Layouts |
 |---|---|---|---|---|
-| Adjust volume | B7 | none | none | CWRM |
 | Anti-snore | 46 | none | 69 | 6DRM, 6ERM, A0RM, A9RM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AURM, AWRM, AXRM, AYRM, B4RM, BDRM, BFRM, BGRM, BHRM, BIRM, BNRM, BORM, BRRM, BVRM, C3RM, C4RM, C5RM, CBRM, CERM, CGRM, CIRM, CJRM, CLRM, CORM, CSRM, CTRM, CURM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D3RM, D4RM, D7RM, D9RM, DARM, DBRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DTRM, DURM, DVRM, DWRM, DZRM, E1RM, E5RM, E6RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EMRM, ENRM, EORM, EPRM, EQRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, F0RM, F1RM, F3RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FHRM, FKRM, FMRM, FNRM, FPRM, FQRM, FSRM, FTRM, FURM, FXRM, FYRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IBRM, ICRM, IERM, IFRM, IGRM, IHRM, IRRM, M6RM, MLRM, O0RM, O1RM, O4RM, O7RM, O8RM, OARM, OPRM, OQRM, OTRM, OYRM, OZRM, P2RM, P3RM, P4RM, P5RM, P6RM, S9RM, SARM, T3RM, T5RM, T7RM, T9RM, TBRM, TCRM, TDRM, TERM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, UARM, UBRM, UCRM, UDRM, UGRM, UIRM, UJRM, ULRM, UNRM, UORM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, V1RM, V4RM, V6RM, V7RM, V9RM, VARM, VBRM, VERM, VGRM, VHRM, VIRM, VKRM, VLRM, VMRM, VNRM, VORM, VSRM, VVRM, VWRM, WDRM, WERM, WIRM, WJRM, WKRM, WLRM, WNRM, WURM, WVRM, WWRM, WXRM, WYRM, X1RM, X4RM, X5RM, X7RM, X9RM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XLRM, XMRM, XPRM, XSRM, XTRM, XURM, XVRM, XYRM, Y1RM, Y4RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YDRM, YERM, YGRM, YHRM, YIRM, YJRM, YORM, YPRM, YQRM, YYRM, YZRM, Z2RM, Z3RM, Z4RM, Z6RM, Z8RM, Z9RM, ZARM, ZDRM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZMRM, ZORM, ZR40, ZR50, ZR51, ZRA0, ZRA2, ZRI0, ZSRM, ZTRM, ZURM, ZWRM, ZYRM |
 | Anti-snore | 46 | none | none | APRM, C2RM, C9RM, P1RM, UKRM |
 | Bluetooth music on/off | D8 | none | none | F4RM, FGRM, FMRM, FNRM, G7RM |
+| Cycle music track | B8 | none | none | CWRM |
+| Cycle music volume | B7 | none | none | CWRM |
 | Flat | 31 | 32 | none | TWRM, TZRM |
 | Flat | 31 | 38 | none | A6RM, ONRM |
 | Flat | 31 | none | none | 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A3RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, AQRM, ARRM, ATRM, AURM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B7RM, B8RM, B8TT, B9RM, B9TT, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BORM, BPRM, BRRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CCRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DSRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IKRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M6RM, M7RM, M9RM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O7RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OWRM, OXRM, OYRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T2RM, T3RM, T5RM, T6RM, T7RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UGRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, WZRM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XNRM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YTRM, YURM, YVRM, YXRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z7RM, Z8RM, Z9RM, ZARM, ZCRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZR10, ZR11, ZR12, ZR21, ZR40, ZR50, ZR51, ZR60, ZRA2, ZRI0, ZRRM, ZSRM, ZTRM, ZURM, ZVRM, ZWRM, ZXRM, ZYRM |
@@ -16782,10 +16833,12 @@ idempotent off. There is no measured bed position feedback.
 | Motor keep 15 | 76 | none | none | AURM, E5RM |
 | Motor keep 30 | 90 | none | none | AURM, ILRM |
 | Music lock | D9 | none | 84 | FGRM, FMRM, FNRM |
-| Music play/pause | D7 | none | none | F4RM, FGRM, FMRM, FNRM |
+| Music massage mode | D6 | none | none | F4RM, FGRM, FMRM, FNRM |
+| Music off | B9 | none | none | CWRM |
 | Music volume down | D5 | none | none | F4RM, FGRM, FMRM, FNRM |
 | Music volume up | D4 | none | none | FGRM, FMRM, FNRM |
 | Next music track | D3 | none | none | F4RM, FGRM, FMRM, FNRM |
+| Play or pause music | D7 | none | none | F4RM, FGRM, FMRM, FNRM |
 | Previous music track | D2 | none | none | F4RM, FGRM, FMRM, FNRM |
 | Read | F2 | none | F3 | EZRM, Y4RM |
 | Relax | 70 | none | 95 | ZHRM, ZIRM |
@@ -16806,7 +16859,6 @@ idempotent off. There is no measured bed position feedback.
 | Save read | F3 | none | F2 | FIRM, FRRM |
 | Side sleeper | BA | none | BB | DMRM, DPRM |
 | Sleep | 8E | none | 8F | ZHRM, ZIRM |
-| Switch music | B8 | none | none | CWRM |
 | Sync off | BD | none | none | E3RM |
 | Sync off | none | none | BD | DXRM |
 | Sync on | BC | none | none | E3RM |
@@ -16814,7 +16866,6 @@ idempotent off. There is no measured bed position feedback.
 | TV | 58 | 33 | none | A3RM, BERM, MMRM, ONRM, R2RM, THRM |
 | TV | 58 | none | 64 | A0RM, A9RM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, ALRM, AMRM, ANRM, ATRM, AURM, AWRM, AXRM, AYRM, B4RM, B5RM, BDRM, BFRM, BGRM, BHRM, BIRM, BKRM, BLRM, BNRM, BRRM, BURM, BVRM, BZRM, C5RM, CBRM, CCRM, CDRM, CERM, CIRM, CKRM, CMRM, CORM, CQRM, CSRM, CTRM, CURM, CXRM, CYRM, CZRM, D4RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DHRM, DIRM, DLRM, DNRM, DQRM, DURM, DVRM, DWRM, DZRM, E1RM, E5RM, E9RM, EDRM, EFRM, EIRM, EMRM, ENRM, ESRM, ETRM, EWRM, F0RM, F3RM, F8RM, F9RM, FCRM, FDRM, FFRM, FHRM, FSRM, FXRM, FYRM, FZRM, G3RM, G5RM, G6RM, G8RM, G9RM, I1RM, I2RM, I3RM, IARM, IBRM, IDRM, IGRM, IORM, IRRM, M3RM, M5RM, MRRM, O1RM, O3RM, O4RM, O6RM, O7RM, O9RM, OARM, OMRM, OPRM, OQRM, ORRM, OSRM, OXRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, R5RM, T3RM, T5RM, T7RM, TARM, TBRM, TCRM, TERM, U1RM, U2RM, U3RM, U4RM, U5RM, UCRM, UERM, UFRM, UGRM, UIRM, UMRM, UNRM, UORM, UPRM, UQRM, UVRM, UWRM, V0RM, V2RM, V4RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VHRM, VKRM, VMRM, VORM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W2RM, W3RM, W6RM, WARM, WBRM, WCRM, WIRM, WJRM, WLRM, WNRM, WPRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, X0RM, X5RM, X6RM, X7RM, X9RM, XERM, XFRM, XHRM, XIRM, XJRM, XKRM, XMRM, XSRM, XURM, XVRM, XYRM, XZRM, Y3RM, Y4RM, Y8RM, YERM, YGRM, YHRM, YIRM, YJRM, YMRM, YORM, YPRM, YWRM, YYRM, Z2RM, Z4RM, Z5RM, Z6RM, Z8RM, Z9RM, ZARM, ZBRM, ZDRM, ZERM, ZFRM, ZGRM, ZMRM, ZR10, ZR11, ZR12, ZR50, ZR51, ZRA0, ZSRM, ZTRM, ZURM, ZWRM |
 | TV | 58 | none | none | APRM, BJRM, C2RM, C9RM, D2RM, O2RM, O5RM, UZRM, YRRM |
-| Turn off music | B9 | none | none | CWRM |
 | Underbed light off | 75 | none | none | P2RM, ZRA0 |
 | Underbed light on/off | 3C | 36 | none | BERM, MMRM |
 | Underbed light on/off | 3C | 43 | none | ONRM, THRM |
@@ -16822,7 +16873,6 @@ idempotent off. There is no measured bed position feedback.
 | Underbed light on/off | 3C | none | 75 | CZRM, FGRM, FMRM, FNRM, W3RM, W9RM, WARM, WDRM, WERM |
 | Underbed light on/off | 3C | none | none | 6ERM, 6FRM, A1RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AHRM, AIRM, ALRM, AMRM, APRM, AQRM, ARRM, AWRM, AXRM, AYRM, B1RM, B4RM, BDRM, BHRM, BIRM, BJRM, BLRM, BMRM, BNRM, BORM, BRRM, BURM, BXRM, BZRM, C0RM, C2RM, C3RM, C4RM, C5RM, C7RM, C9RM, CBRM, CCRM, CGRM, CIRM, CJRM, CKRM, CLRM, CMRM, CPRM, CQRM, CSRM, CTRM, CURM, CVRM, CWRM, CXRM, CYRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DARM, DBRM, DCRM, DFRM, DHRM, DIRM, DJRM, DPRM, DQRM, DSRM, DWRM, DZRM, E1RM, E3RM, E5RM, E7RM, E9RM, EDRM, EFRM, EMRM, EORM, ESRM, EURM, EVRM, EWRM, EXRM, F0RM, F1RM, F5RM, F7RM, F9RM, FARM, FCRM, FHRM, FIRM, FJRM, FKRM, FPRM, FQRM, FRRM, FSRM, FTRM, FZRM, G2RM, G3RM, G7RM, G9RM, I0RM, I1RM, I2RM, I4RM, I5RM, I7RM, I8RM, IARM, IBRM, ICRM, IDRM, IERM, IGRM, IHRM, IMRM, M3RM, M5RM, M6RM, M7RM, MARM, MLRM, MRRM, O0RM, O1RM, O2RM, O4RM, O5RM, O7RM, O8RM, O9RM, OARM, OMRM, OORM, OPRM, ORRM, OSRM, OTRM, OYRM, OZRM, P0RM, P1RM, P2RM, R5RM, T1RM, T5RM, T7RM, T9RM, TARM, TBRM, TCRM, TDRM, TLRM, U1RM, U2RM, U3RM, U4RM, U5RM, U7RM, U8RM, U9RM, UARM, UBRM, UFRM, UGRM, UHRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UVRM, UWRM, UYRM, V0RM, V2RM, V3RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VIRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W2RM, W5RM, W6RM, W7RM, WBRM, WCRM, WHRM, WIRM, WJRM, WKRM, WNRM, WORM, WSRM, WURM, WVRM, WXRM, WYRM, X0RM, X8RM, X9RM, XCRM, XERM, XFRM, XIRM, XJRM, XKRM, XLRM, XMRM, XPRM, XSRM, XTRM, XYRM, XZRM, Y2RM, Y3RM, Y6RM, Y8RM, YARM, YERM, YFRM, YGRM, YHRM, YIRM, YJRM, YORM, YPRM, YWRM, YZRM, Z3RM, Z4RM, Z5RM, Z6RM, ZARM, ZBRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZORM, ZR10, ZR11, ZR12, ZR50, ZR51, ZR60, ZRA0, ZRI0, ZSRM, ZTRM, ZURM, ZWRM, ZXRM, ZYRM |
 | Unwind | 8C | none | 8D | ZHRM, ZIRM |
-| Vibration | D6 | none | none | F4RM, FGRM, FMRM, FNRM |
 | Wakeup | 93 | none | 94 | ZHRM, ZIRM |
 | Yoga | F0 | none | F1 | DNRM, G5RM, G6RM, Y4RM |
 | Zero Gravity | 45 | 34 | 66 | A6RM |
@@ -16934,9 +16984,9 @@ mode. Saves do not accept a renewable hold. **Reset** (`62`, on 40 layouts
 such as ABRM) also asks for confirmation. Extras
 start disabled. The music remotes (CWRM, F4RM, FGRM, FMRM, FNRM and G7RM) also
 have buttons for the bed's own speaker: Bluetooth music on/off, music volume,
-play/pause, previous and next track and music vibration mode. A tap of the
-FGRM, FMRM and FNRM lock key is **Music lock**; holding it for five seconds is
-the separate **Lock**. F4RM's volume up key sends nothing in the app, so it has
+play/pause, previous and next track and music massage mode. The tap of the
+FGRM, FMRM and FNRM music lock key is not offered; holding it for five seconds
+is the separate **Lock**. F4RM's volume up key sends nothing in the app, so it has
 no button. A toggle-only light offers an optional estimated on/off light.
 Massage durations use the **Massage timer** select. D1RM and D9RM offer
 the slider's four stops on D1RM and D9RM (off, 10, 20 and 30 minutes: the same three commands the popup shows as 10, 20 and 30 minutes, although the slider's own stop labels read 0, 2H, 3H and 5H; the real duration is not verified on a bed).
@@ -17038,6 +17088,8 @@ is listed only for the bed's own format, once that is known.
 | Button 7 | 1 | none | 44 | none |  |
 | Button 8 | 1 | none | 32 | none |  |
 | Button 9 | 1 | none | 38 | none |  |
+| Cycle music track | 2 | 6E0100B827 | B8 | none |  |
+| Cycle music volume | 2 | 6E0100B726 | B7 | none |  |
 | Flat | 1 | 6E010031A0 | 31 | none |  |
 | Flat | 2 | 6E010031A0 | 31 | none |  |
 | Flat | 2 | 6E010031A0 | 32 | none |  |
@@ -17177,13 +17229,12 @@ is listed only for the bed's own format, once that is known.
 | Motor keep 15 | 2 | 6E010076E5 | 76 | none |  |
 | Motor keep 30 | 2 | 6E010090FF | 90 | none |  |
 | Music lock | 3 | 6E0100D948 | D9 | 84 | 5000 |
-| Music play/pause | 2 | 6E0100D746 | D7 | none |  |
-| Music switch | 2 | 6E0100B827 | B8 | none |  |
-| Music vibration mode | 2 | 6E0100D645 | D6 | none |  |
-| Music volume | 2 | 6E0100B726 | B7 | none |  |
+| Music massage mode | 2 | 6E0100D645 | D6 | none |  |
+| Music off | 2 | 6E0100B928 | B9 | none |  |
 | Music volume down | 2 | 6E0100D544 | D5 | none |  |
 | Music volume up | 2 | 6E0100D443 | D4 | none |  |
 | Next music track | 2 | 6E0100D342 | D3 | none |  |
+| Play or pause music | 2 | 6E0100D746 | D7 | none |  |
 | Previous music track | 2 | 6E0100D241 | D2 | none |  |
 | Read | 3 | 6E0100F261 | F2 | F3 | 3000 |
 | Relax | 2 | 6E010070DF | 70 | none |  |
@@ -17211,7 +17262,6 @@ is listed only for the bed's own format, once that is known.
 | TV | 3 | 6E010058C7 | 58 | none | 3000 |
 | TV | 3 | 6E010058C7 | 58 | 64 | 3000 |
 | TV | 3 | 6E010058C7 | 58 | 64 | 5000 |
-| Turn off music | 2 | 6E0100B928 | B9 | none |  |
 | Underbed light off | 2 | 6E010075E4 | 75 | none |  |
 | Underbed light on/off | 2 | 6E01003CAB | 3C | none |  |
 | Underbed light on/off | 2 | 6E01003CAB | 36 | none |  |
@@ -17834,8 +17884,8 @@ parser and event timing. Hardware is not yet tested.
 
 #### Setup
 
-Choose **Bed Tech app (older app) · Richmat**, then your model. This is separate from the modern
-**BedTech app (newer app)** and its legacy controls. Automatic uses the first four Bluetooth
+Choose **Bed Tech app (older) · Richmat**, then your model. This is separate from the modern
+**BedTech app** and its legacy controls. Automatic uses the first four Bluetooth
 name characters. **Cool Touch** and **QRRM** ask for a model. Short model names
 such as **5I** require an explicit selection. BT3000 and BT3000FH select the same
 controls. Combine two Bluetooth devices to control separate physical sides.
@@ -17870,11 +17920,13 @@ P2RM and ZRA0 also list **Light off** (`75`).
 Twenty-eight surfaces have music keys on their massage page for the speaker
 built into the base: volume, vibration mode, play or pause, previous and next
 track and its Bluetooth input (`D2`–`D8`), or EERM's volume, switch and on/off
-(`B7`–`B9`). They are utility buttons, disabled by default. D1RN adds
-**USB music on/off** (`C4`), which toggles the player's USB mode. Its
-disabled-by-default **USB music mode** sensor shows the mode the bed reports;
-on D1RN the integration sends the app's music query at connect so that state
-is known.
+(`B7`–`B9`). They are audio buttons, disabled by default. D1RN adds a
+**USB music** switch, disabled by default, for the player's USB mode. It shows
+the mode the bed reports, and the integration sends the app's music query at
+connect so the mode is known. The USB key (`C4`) toggles the mode, so the
+switch sends it, with the shared release, only when the reported mode differs
+from the request, and refuses while the bed has not reported it; a later report
+wins over the switch's own state.
 
 On CFRM, the light lock state the bed reports is a sensor, disabled by
 default; the light lock has no toggle command, because the app's button for it
@@ -18181,7 +18233,7 @@ Based on Bed Tech 2.8.3 (`com.richmat.bed_tech`). Hardware is not yet tested.
 
 **App:** Jerome's Adjustable Base 1.0.3, `com.richmat.jeromesadjustablebase`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
@@ -18398,11 +18450,18 @@ are diagnostic events and do not prove a stored alarm time or selected action.
 Receivers with the FFE0 service, FFE2 write and FFE1 notification
 characteristics can join a local Bluetooth group. Use `action: join_group` with
 a four-digit `group`, or `action: leave_group`, on
-[`jerome_bed`](../SERVICES.md#jerome_bed), with `confirm: true`. One ASCII
-command goes to FFE2 without a subscription or reply, and the connection closes
-500 ms later. Selected beds change one at a time. This is receiver-local setup,
-independent of combining beds in Home Assistant, and like the other whole-bed
-settings it needs a standalone or two-address entry.
+[`jerome_bed`](../SERVICES.md#jerome_bed), with `confirm: true`. As in the app,
+the change has a connection of its own: Home Assistant releases the bed's
+control connection, connects again without its startup, subscriptions or
+queries, writes one ASCII command to FFE2 and closes the connection 500 ms
+later. The write goes without response when FFE2 offers it, and the receiver
+sends no reply. Selected beds change one at a time, and a STOP accepted before a
+bed's write cancels the rest. A combined bed that shares one Bluetooth
+connection releases its other side first and keeps that connection until the
+group change has closed. If a group connection fails to close, the other side's
+next connection can fail until the receiver drops it. This is receiver-local setup, independent of combining
+beds in Home Assistant, and like the other whole-bed settings it needs a
+standalone or two-address entry.
 
 #### Timing
 
@@ -18805,7 +18864,7 @@ tested.
 
 **App:** [Saatva](https://play.google.com/store/apps/details?id=com.saatva) 1.1.0, `com.saatva`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -18911,11 +18970,11 @@ Physical behavior and firmware compatibility need real-user testing.
 
 **App:** [Super Colchones](https://play.google.com/store/apps/details?id=com.richmat.supercolchones) 1.0.2, `com.richmat.supercolchones`
 
-**Status:** Not yet tested (app-derived support)
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **Super Colchones app (AFEG302, AFEG350) · Richmat** and the product printed on your
+Choose **Super Colchones app · Richmat** and the product printed on your
 bed: **AFEG302** or **AFEG350**. Discovery matches the case-sensitive substring
 `QRRM`. The `NLRN` and `NMRN` product metadata do not select a product from the
 Bluetooth name. The product is always an explicit setup choice.
@@ -19042,7 +19101,7 @@ exposed here. Microphone/audio detection is outside this integration.
 
 **App:** ENSO Sleep Control (Enso 2) 1.0.7 (8), `com.richmat.enso2`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -19402,7 +19461,7 @@ and release independently.
 
 **App:** [Dream Sense Bed](https://play.google.com/store/apps/details?id=com.richmat.dreamsense) 1.0.4, `com.richmat.dreamsense`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -19560,13 +19619,13 @@ not imply absolute intensity levels.
 | RGB example: red | `6E 0C FF FF 78 6E 0D 00 00 7B` |
 | Light off, side 0, no release | `6E 01 00 75 E4` |
 | Vibration mode, side 0, no release | `6E 01 00 D6 45` |
-| Play or pause, side 0, no release | `6E 01 00 D7 46` |
-| Previous track, side 0, no release | `6E 01 00 D2 41` |
-| Next track, side 0, no release | `6E 01 00 D3 42` |
-| Volume up, side 0, no release | `6E 01 00 D4 43` |
-| Volume down, side 0, no release | `6E 01 00 D5 44` |
-| Bluetooth audio on/off, side 0, no release | `6E 01 00 D8 47` |
-| Switch audio source, side 0, no release | `6E 01 00 C4 33` |
+| Play or pause music, side 0, no release | `6E 01 00 D7 46` |
+| Previous music track, side 0, no release | `6E 01 00 D2 41` |
+| Next music track, side 0, no release | `6E 01 00 D3 42` |
+| Music volume up, side 0, no release | `6E 01 00 D4 43` |
+| Music volume down, side 0, no release | `6E 01 00 D5 44` |
+| Bluetooth music on/off, side 0, no release | `6E 01 00 D8 47` |
+| USB music on/off, side 0, no release | `6E 01 00 C4 33` |
 | Single alarm: cancel | `6E 05 00 00 73` then `6E 06 00 00 74` |
 | List existing repeat alarms | `6E 20 08 05 01 00 00 9C` |
 | Save repeat alarm 1 example | `6E 20 0D 05 01 01 01 01 45 07 1E 00 0E` |
@@ -19580,7 +19639,14 @@ alarm choices. Lighting settings and light off require a current light reply and
 the product’s lighting flag. Vibration mode and the music page’s speaker controls
 require the product’s music flag and a music-capability reply on the current
 connection. Once the bed has answered, they stay available between connections and
-a press waits up to one second for the new reply. Switching the audio source is
+a press waits up to one second for the new reply. The page is the **Speaker**
+media player, disabled by default: on and off is the bed's Bluetooth audio, plus
+next and previous track and volume up and down. Its state is the Bluetooth audio
+the bed reports, kept between connections as the app keeps it, and the speaker is
+unavailable until the bed has reported it. Turning it on or off sends the
+Bluetooth key, which toggles, only when the request differs; a bed report after
+the key is sent wins. **Play or pause music** and **USB music on/off** stay
+buttons: they toggle and the bed never reports them. Switching the audio source is
 ignored for 2 s after a switch; when Bluetooth audio is off it turns it on first,
 then sends the switch 0.9 s after the press. Green, Orange and Blue offer
 split/standard control independently of GATT framing.
@@ -19665,11 +19731,11 @@ Google Play on November 18, 2026. Not yet tested on hardware.
 
 **App:** Likimio 1.0.2, `com.richmat.likomio`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **Likimio (ABM10)** and leave the product at **ABM10** for regular controls.
+Choose **Likimio app** and leave the product at **ABM10** for regular controls.
 Advertisements containing `QRRM`, `COOL`, `MPE_`, `209A` or `BED-` can suggest
 Likimio. The match is case-sensitive. These names are shared with other apps.
 The discovered GATT services determine framing. `UTRM` is a product label,
@@ -19974,11 +20040,10 @@ after 500 ms without another notification.
 | Anti-snore setting | `CB` / `CB` |  |  |
 | Aromatherapy | `3B` / `3B` |  | `00` / `00` |
 | Bluetooth music on/off | `D8` / `D8` |  |  |
-| Change music mode | `C4` / `C4` |  |  |
-| Change song | `B8` / `B8` |  |  |
-| Change volume | `B7` / `B7` |  |  |
 | Controller lock on/off | `84` / `84` |  |  |
 | Controller lock on/off | `84` / `84` |  | `84` / `84` |
+| Cycle music track | `B8` / `B8` |  |  |
+| Cycle music volume | `B7` / `B7` |  |  |
 | Deep sleep position | `F6` / `F6` |  | `F7` / `F7` |
 | Deep sleep position | `F7` / `F7` |  | `F6` / `F6` |
 | Fan 1 intensity up | `8A` / `8A` |  |  |
@@ -20158,15 +20223,15 @@ after 500 ms without another notification.
 | Motor 5 down |  | `D1` / `D1` |  |
 | Motor 5 up |  | `D0` / `D0` |  |
 | Motor and massage all off | `47` / `47` |  |  |
+| Music massage level 1 | `DD` / `DD` |  |  |
+| Music massage level 2 | `DE` / `DE` |  |  |
+| Music massage level 3 | `DF` / `DF` |  |  |
+| Music massage mode | `D6` / `D6` |  |  |
+| Music massage off | `DC` / `DC` |  |  |
 | Music off | `B9` / `B9` |  |  |
-| Music vibration level 1 | `DD` / `DD` |  |  |
-| Music vibration level 2 | `DE` / `DE` |  |  |
-| Music vibration level 3 | `DF` / `DF` |  |  |
-| Music vibration mode | `D6` / `D6` |  |  |
-| Music vibration off | `DC` / `DC` |  |  |
 | Music volume down | `D5` / `D5` |  |  |
 | Music volume up | `D4` / `D4` |  |  |
-| Next track | `D3` / `D3` |  |  |
+| Next music track | `D3` / `D3` |  |  |
 | Pillow 2 down |  | `7B` / `7B` |  |
 | Pillow 2 up |  | `7A` / `7A` |  |
 | Pillow down |  | `40` / `40` |  |
@@ -20178,7 +20243,7 @@ after 500 ms without another notification.
 | Pillow up |  | `44` / `44` |  |
 | Pillow up | `41` / `41` |  |  |
 | Play or pause music | `D7` / `D7` |  |  |
-| Previous track | `D2` / `D2` |  |  |
+| Previous music track | `D2` / `D2` |  |  |
 | Raise head and stop foot | `3D` / `3D` |  |  |
 | Reading position | `F2` / `F2` |  |  |
 | Reading position | `F2` / `F2` |  | `F3` / `F3` |
@@ -20213,6 +20278,7 @@ after 500 ms without another notification.
 | Toggle under-bed light | `3C` / `3C` |  |  |
 | Toggle under-bed light | `43` / `3C` |  |  |
 | Toggle under-bed light | `46` / `3C` |  |  |
+| USB music on/off | `C4` / `C4` |  |  |
 | Under-bed light off | `75` / `75` |  |  |
 | Unwind position | `8C` / `8C` |  | `8D` / `8D` |
 | Wake up | `85` / `85` |  | `00` / `00` |
@@ -20344,7 +20410,7 @@ Based on ROOMI bed 1.0.3 as delivered by Google Play on November 18, 2026.
 
 **App:** [Atlas Lift](https://play.google.com/store/apps/details?id=com.richmat.atlaslift) 1.0.2, `com.richmat.atlaslift`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -20424,7 +20490,7 @@ service assignment and physical response await validation.
 
 **App:** [Ronco Motion](https://play.google.com/store/apps/details?id=com.richmat.ronco_motion) 1.2, `com.richmat.ronco_motion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -20541,11 +20607,13 @@ verified on hardware.
 
 **App:** Aeroflex 1.1.0 (14), `com.aeroflex.aeroflex`
 
-**Status:** Not yet tested on physical hardware. The six motion frames were verified against the Android app.
+**Status:** Not yet tested
+
+The six motion frames match the Android app.
 
 #### Setup
 
-Choose **Aeroflex 1.1.0 app** and confirm the address of the Bluetooth receiver you
+Choose **Aeroflex app** and confirm the address of the Bluetooth receiver you
 selected in the app. A name containing the case-sensitive substring `6BR` and
 advertising Nordic UART offers Aeroflex as a setup choice. Home Assistant
 checks the selected address and the exact Bluetooth write role during setup
@@ -20668,13 +20736,13 @@ off by default, each sending its key once and then END:
 
 | Key | Button | Layouts |
 |---|---|---|
-| `B7`, `B8`, `B9` | **Change music volume**, **Change music**, **Turn off music** | CWRM |
-| `D2`, `D3` | **Previous track**, **Next track** | F4RM, FGRM, FMRM, FNRM |
+| `B7`, `B8`, `B9` | **Cycle music volume**, **Cycle music track**, **Music off** | CWRM |
+| `D2`, `D3` | **Previous music track**, **Next music track** | F4RM, FGRM, FMRM, FNRM |
 | `D4`, `D5` | **Music volume up**, **Music volume down** | FGRM, FMRM, FNRM; F4RM has only volume down, because its volume up key is a long press the app never sends |
-| `D6` | **Music vibration** | F4RM, FGRM, FMRM, FNRM |
+| `D6` | **Music massage mode** | F4RM, FGRM, FMRM, FNRM |
 | `D7` | **Play or pause music** | F4RM, FGRM, FMRM, FNRM |
-| `D8` | **Toggle Bluetooth speaker** | F4RM, FGRM, FMRM, FNRM, G7RM |
-| `D9` | **Music lock**; its long press stays the bed **Lock** | FGRM, FMRM, FNRM |
+| `D8` | **Bluetooth music on/off** | F4RM, FGRM, FMRM, FNRM, G7RM |
+| `D9` | Not offered; its long press stays the bed **Lock** | FGRM, FMRM, FNRM |
 
 The **Massage timer** select offers the slider's four stops on D1RM and D9RM (off, 10, 20 and 30 minutes: the same three commands the popup shows as 10, 20 and 30 minutes, although the slider's own stop labels read 0, 2H, 3H and 5H; the real duration is not verified on a bed),
 and 10, 20 or 30 minutes on layouts with the timer popup, which has no
@@ -21003,7 +21071,7 @@ Based on Base Remote 1.0.1 (`com.richmat.baseremote`).
 
 **App:** [Maxprime](https://play.google.com/store/apps/details?id=com.richmat.maxprime) 1.0.7, `com.richmat.maxprime`
 
-**Status:** Not yet tested on a physical bed.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -21035,13 +21103,13 @@ select the additional motor for the next movement, and the **Additional motor**
 selector can change it directly. GVRM provides the head-selection commands.
 
 CWRM, F4RM, FGRM, FMRM, FNRM and G7RM also carry the keys of the bed's own
-music module, as buttons that are disabled by default: **Music volume**,
-**Music switch** and **Music on/off** (CWRM, `B7`-`B9`), and **Previous music
-track**, **Next music track**, **Music volume up**/**down**, **Music play/pause**,
-**Music vibration mode**, **Bluetooth music on/off** and **Music lock** (`D2`-`D9`,
-as each layout binds them). Each is a tap followed by the release. The app sends
-the bed lock when its music lock key is held; here that is the separate **Lock**
-button.
+music module, as buttons that are disabled by default: **Cycle music volume**,
+**Cycle music track** and **Music off** (CWRM, `B7`-`B9`), and **Previous music
+track**, **Next music track**, **Music volume up**/**down**, **Play or pause
+music**, **Music massage mode** and **Bluetooth music on/off** (`D2`-`D8`, as
+each layout binds them). Each is a tap followed by the release. The music lock
+key's tap (`D9`) is not offered; the app sends the bed lock when the key is held,
+here the separate **Lock** button.
 
 BRRM, YFRM and YGRM offer **Button press mode**. **Press and hold** makes the
 layout's supported recalls continuous and reveals their separate save
@@ -21133,7 +21201,7 @@ Based on Maxprime 1.0.7 (11), `com.richmat.maxprime`.
 
 **App:** [Dreamlab Control](https://play.google.com/store/apps/details?id=com.richmat.dreamlab2) 5.1.8 (14), `com.richmat.dreamlab2`
 
-**Status:** Not yet tested on physical hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -21735,7 +21803,7 @@ The tested Android artifact is the standalone APKPure selection from July 14,
 
 **App:** [S&S Base](https://play.google.com/store/apps/details?id=com.richmat.silksnow) 1.0.3, `com.richmat.silksnow`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -21761,14 +21829,16 @@ the two side frames separately. The current three products have no side selector
 The Nisco NXC450G has a **Sleep soothing** preset with recall only.
 
 Products with the music flag (NUP355B, NUP503B, NXC455B, NXC513M, NSF550,
-NXC450G and Base Plus) offer the app's music page for the bed's speaker:
-Bluetooth on/off, sound track, play/pause, previous and next song, volume up
-and down, and the vibration mode. The buttons start disabled and become
-available once the bed answers the music query Home Assistant sends after
-connecting. They stay available between connections, and a press waits briefly
-for the new connection's answer. Switching the sound track turns Bluetooth
-music on first when it is off, as the app does. NXC303 also lists the
-Bluetooth switch with its other controls.
+NXC450G and Base Plus) offer the app's music page for the bed's speaker: a
+**Bluetooth music** switch, and buttons for the sound track, play/pause,
+previous and next song, volume up and down, and the vibration mode. The
+controls start disabled and become available once the bed answers the music
+query Home Assistant sends after connecting. They stay available between
+connections, and a press waits briefly for the new connection's answer. The
+switch shows Bluetooth music as the bed reports it and needs that report: the
+bed's key toggles, so the switch sends it only to change the state. Switching
+the sound track turns Bluetooth music on first when it is off, as the app does.
+NXC303 lists the Bluetooth key with its other controls, as a button.
 
 For ENHANCED and PREMIER, the first light turn-on chooses white when no color
 has been selected or reported. Later turn-ons reuse the chosen color. Power
@@ -21984,7 +22054,7 @@ Based on S&S Base 1.0.3. Hardware behavior remains unverified.
 
 **App:** [Home Zone Adjustable](https://play.google.com/store/apps/details?id=com.richmat.remedy) 1.0.3, `com.richmat.remedy`
 
-**Status:** Not yet tested with hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -22012,9 +22082,9 @@ down** once; on YFRM, YGRM and BRRM pressing them also switches that selection t
 Release or Hold, as the app does. Like the layout's other combination buttons,
 they start disabled; enable them on the bed's device page. Head/foot and selected-motor controls
 use the selected binding. A missing alternate operand does not create another motor.
-The bed's speaker keys on F4RM, FGRM, FMRM, FNRM and G7RM (Previous, Next, Volume
-up and down, Vibration, Start pause, On/off and the Music lock tap, `D2`–`D9`) are
-buttons that start disabled; the Music lock long press still locks. Factory
+The bed's speaker keys on F4RM, FGRM, FMRM, FNRM and G7RM (`D2`–`D8`) are
+buttons that start disabled; the music lock key's tap is not offered, and its
+long press still locks. Factory
 diagnostics, desks and phone-side media controls are not offered.
 
 <!-- generated:homezone-controls -->
@@ -22281,7 +22351,7 @@ Based on Home Zone Adjustable 1.0.3 (4), `com.richmat.remedy`.
 
 **App:** [Innova Control](https://play.google.com/store/apps/details?id=com.richmat.innova2) 1.1.0 (10), `com.richmat.innova2`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Features
 
@@ -22293,9 +22363,9 @@ numbers retain their app names; their physical geometry is unverified.
 
 Remotes with music keys (CWRM, F4RM, FGRM, FMRM, FNRM and G7RM) drive the
 speaker built into the base: volume, play or pause, previous and next track,
-its Bluetooth input and the music lock. They are utility buttons, disabled by
-default. The music-lock key's five-second press is a separate **Lock** button
-(`84`). F4RM's volume-up key sends nothing in the app.
+its Bluetooth input. They are buttons in the card's Audio section, disabled by
+default. The music lock key's tap is not offered; its five-second press is a
+separate **Lock** button (`84`). F4RM's volume-up key sends nothing in the app.
 
 #### Detection / Setup
 
@@ -22622,7 +22692,7 @@ Based on Innova Control 1.1.0 (10), `com.richmat.innova2`.
 
 **App:** [Purely Sleep](https://play.google.com/store/apps/details?id=com.richmat.purely_sleep) 2.0.1, `com.richmat.purely_sleep`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23033,7 +23103,7 @@ Based on Purely Sleep 2.0.1 (20103).
 
 **App:** [MotionFlex](https://play.google.com/store/apps/details?id=com.richmat.motionflex) 1.0.2 (10200), `com.richmat.motionflex`
 
-**Status:** Not yet tested.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23067,18 +23137,20 @@ Massage includes head and foot intensity steps, mode steps, all-off and a
 10, 20 or 30 minute timer. Series 3's RGB control appears after the connected bed
 reports its light capability.
 
-Series 3's music page appears after the connected bed reports music support:
-**Previous track**, **Play or pause music**, **Next track**, **Music volume
-up**, **Music volume down**, **Music vibration mode** and **Toggle Bluetooth
-music** each send one frame. The **USB music** switch is the page's Zen/USB
-switch: it first turns Bluetooth music on when the page shows it off, sends the
-source change (`C4`) 0.9 s later and ignores taps for 2 s, as the app does; it
-sends nothing when the requested source is already shown, including when the bed
-reports it while the switch waits. It needs the bed's reported source first and
-does not interrupt a running movement. **Bluetooth music**
-shows the bed's report. The Bluetooth toggle and the USB switch show their new
-state once sent, as the app does, and a later bed report wins. Music buttons are
-off by default and do not stop a running movement. RGB accepts integer byte channels and its timer
+Series 3's music page appears after the connected bed reports music support.
+The **Speaker** media player is on while the bed reports Bluetooth music on.
+Turning it on or off sends the Bluetooth key (`D8`), which toggles, only when
+the request differs from the reported state. Next and previous track send `D3`
+and `D2`, and volume up and down send `D4` and `D5`. Its source is **Bluetooth**
+or **USB**, the page's Zen/USB switch: choosing one first turns Bluetooth music
+on when the page shows it off, sends the source change (`C4`) 0.9 s later and
+ignores taps for 2 s, as the app does. Power and source need the bed's reported
+state first and send nothing when the requested state is already shown,
+including when the bed reports it while the request waits. They show their new
+state once sent, as the app does, and a later bed report wins. **Play or pause
+music** (`D7`) stays a button, since the bed reports no playback, and **Music
+massage mode** (`D6`) sends one frame. The speaker and music buttons are off by
+default and do not stop a running movement. RGB accepts integer byte channels and its timer
 offers one-minute steps up to 15 minutes or Always On. Turning the light on
 sends the selected color, or the shared Richmat RGB default when no color has
 been chosen. Turning it off sends the dedicated close command. Home Assistant
@@ -23244,13 +23316,13 @@ reloads. Each connection needs a fresh reply before the controls are available.
 | deviceFunctionItemCheckClock | `6E 08 01 01 78` / `01` |
 | deviceFunctionItemCheckLight | `6E 0A 00 01 79` / `01` |
 | deviceFunctionItemCheckMusic | `6E 15 01 01 85` / `01` |
-| Series 3 Previous track | `6E 01 00 D2 41` / `D2` |
+| Series 3 Previous music track | `6E 01 00 D2 41` / `D2` |
 | Series 3 Play or pause music | `6E 01 00 D7 46` / `D7` |
-| Series 3 Next track | `6E 01 00 D3 42` / `D3` |
+| Series 3 Next music track | `6E 01 00 D3 42` / `D3` |
 | Series 3 Music volume up | `6E 01 00 D4 43` / `D4` |
 | Series 3 Music volume down | `6E 01 00 D5 44` / `D5` |
-| Series 3 Music vibration mode | `6E 01 00 D6 45` / `D6` |
-| Series 3 Toggle Bluetooth music | `6E 01 00 D8 47` / `D8` |
+| Series 3 Music massage mode | `6E 01 00 D6 45` / `D6` |
+| Series 3 Bluetooth music on/off | `6E 01 00 D8 47` / `D8` |
 | Series 3 USB music switch | `6E 01 00 C4 33` / `C4` |
 | Light timer, always on / maximum | `6E 0B FF FF 77` / `6E 0B 03 84 00` |
 | RGB byte channels 18,52,86 (one write) | `6E 0C FF 12 8B 6E 0D 34 56 05` |
@@ -23267,8 +23339,8 @@ Protocol diagnostics retain the current connection's capabilities, alarm
 acknowledgments, reported box mode and direct-bed feedback such as massage,
 light, numbered motors and receiver checks. MotionFlex reports the Series box
 mode as standard or head split. The Series movement commands always address
-the same side. Numbered motor observations remain in diagnostics. Series 3's
-music sensors follow the music status reply (`6E 90 Bx`: USB in bit 0 of byte 2,
+the same side. Numbered motor observations remain in diagnostics. The Series 3
+speaker's power and source follow the music status reply (`6E 90 Bx`: USB in bit 0 of byte 2,
 Bluetooth in bit 5 of byte 3) and the category 9 Bluetooth record.
 Malformed extra frames are rejected. Common-frame fragmentation retains the
 app's limited delimiter-based behavior. Raw notifications remain available in
@@ -23317,7 +23389,7 @@ completed two-frame write. A partial write leaves alarm state unknown.
 
 **App:** [AW MOTION](https://play.google.com/store/apps/details?id=com.richmat.awmotion) 1.0.1, `com.richmat.awmotion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23452,7 +23524,7 @@ clock and light queries, as in the app.
 Clock, light and music availability and alarm acknowledgements gate optional
 controls. HC800's audio tab is Dream Sense's music page: its speaker controls
 and vibration mode follow the [Dream Sense](#dream-sense-bed) rules, including
-the Bluetooth audio reports. The source toggle (`C4`) is the page's **Zen mode**
+the Bluetooth audio reports and the **Speaker**. The source toggle (`C4`) is the page's **Zen mode**
 switch rather than a button, disabled by default. Its state comes from bit 0 of
 the selector in the music status report (`6E 90 Bx VV`), and is unknown while
 the bed is disconnected. The switch is offered with the rest of the page, but
@@ -23485,12 +23557,12 @@ validation after release.
 
 **App:** Aminach Control 1.0.1 (`com.richmat.aminachcontrol`)
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
 Select the receiver you use with the Aminach Control app and choose **Aminach
-Control (SJRN)**. Setup checks for one complete supported service, including
+Control app**. Setup checks for one complete supported service, including
 the expected write characteristic and a notification characteristic. A Bluetooth
 name match only helps find the app choice. The AMINACH Basic and Platinum apps
 have [their own profiles](aminach.md).
@@ -23549,7 +23621,7 @@ cannot move to its replacement connection.
 
 **App:** [My Side](https://play.google.com/store/apps/details?id=com.richmat.myside) 1.0.6, `com.richmat.myside`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -23692,7 +23764,9 @@ delivery through disconnection, still needs testing.
 
 **App:** [Comfort Bed](https://play.google.com/store/apps/details?id=com.richmat.comfortbed) 1.0.2, `com.richmat.comfortbed`
 
-**Status:** Not yet tested on hardware. Covers the current ComfortCareBed product only.
+**Status:** Not yet tested
+
+Covers the current ComfortCareBed product only.
 
 #### Setup
 
@@ -23837,9 +23911,8 @@ All three products provide direction controls, Flat, preset recall and save,
 massage intensity steps, mode steps and a 10/20/30 minute massage timer.
 NUPG400 includes pillow controls and two memory presets. ABF03 and ABF07 have
 one memory preset, plus Lounge; both also have Zero gravity, Anti-snore and TV.
-ABF03 and NUPG400 offer Massage off. ABF07 sends the same code (`5E`, then STOP)
-from a key the app titles as its Bluetooth music switch, here **Bluetooth music
-on/off**; its physical effect is not yet verified on a bed.
+ABF03 and NUPG400 offer Massage off. ABF07's app titles its key for the same
+code as its Bluetooth music switch, so it is not offered.
 
 ABF03 has a light toggle that releases with STOP. After the connected bed
 confirms lighting support, ABF03 also offers **Under-bed light off**, which
@@ -23849,7 +23922,7 @@ controls.
 
 #### Detection and setup
 
-Choose **MUUEGM (ABF03, ABF07, NUPG400)**, then your exact product. Setup owns
+Choose **MUUEGM app**, then your exact product. Setup owns
 the motor layout, massage capability and command timing. Bluetooth proxies and
 adapter selection work as usual. Close the phone app before using the bed in HA.
 
@@ -23904,7 +23977,6 @@ settings use the retained writer unchanged.
 | ABF07 | Head massage intensity step | `4C` | `6E 01 00 4C BB` | None | STOP |
 | ABF07 | Foot massage intensity step | `4E` | `6E 01 00 4E BD` | None | STOP |
 | ABF07 | Massage mode step | `48` | `6E 01 00 48 B7` | None | STOP |
-| ABF07 | Bluetooth music on/off | `5E` | `6E 01 00 5E CD` | None | STOP |
 | ABF07 | Massage 10 min | `5F` | `6E 01 00 5F CE` | None | STOP |
 | ABF07 | Massage 20 min | `63` | `6E 01 00 63 D2` | None | STOP |
 | ABF07 | Massage 30 min | `61` | `6E 01 00 61 D0` | None | STOP |
@@ -24091,15 +24163,15 @@ bed target, including when combining two separate bed addresses.
 
 Other saved product IDs, advanced mattress and health controls, control-box
 mode selection and single-address side controls are unavailable. No MUUEGM
-product shows the app's music page; ABF07's **Bluetooth music on/off** button is
-disabled by default. Wi-Fi setup, network administration, cloud/accounts and OTA
+product shows the app's music page, and ABF07's music switch key is not
+offered. Wi-Fi setup, network administration, cloud/accounts and OTA
 are outside this integration's scope. Hardware behavior remains untested.
 
 ### Thrive Sleep
 
 **App:** [Thrive Sleep](https://play.google.com/store/apps/details?id=com.richmat.thrivesleep) 1.1.2, `com.richmat.thrivesleep`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -24137,25 +24209,30 @@ cancellation. RGB accepts three byte channels. Eco Comfort's therapy choices sen
 RGB directly; selecting a color does not send a separate power-on command.
 Its ON/OFF, SLEEP SOOTHING and SM actions keep their app labels.
 
-Level 5 has the app's music page: **Previous track**, **Play or pause music**,
-**Next track**, **Music volume up**, **Music volume down**, **Music vibration
-mode** and **Toggle Bluetooth music**. The app hides that page's Zen/USB switch
-on Level 5. **Bluetooth music** shows the state the bed reports; the Bluetooth
-toggle flips it as the app does, and a newer bed report wins. Music buttons are
-off by default and do not stop a running movement.
+Level 5 has the app's music page: **Previous music track**, **Play or pause
+music**, **Next music track**, **Music volume up**, **Music volume down** and
+**Music massage mode**, plus the **Bluetooth music** switch. The app hides that
+page's Zen/USB switch on Level 5. The switch shows the state the bed reports and
+is unavailable until the bed reports it on the current connection; after the
+link drops, press **Connect** to bring it back. Its key
+toggles, so the switch sends it only when the request differs from the reported
+state, and a bed report after the key is sent wins. Music controls are off by
+default and do not stop a running movement.
 
-Eco Comfort has **Toggle Bluetooth music** in its motor list. Its light therapy
-page adds **Sound therapy off**, **White noise**, **Pink noise** and **Brown
-noise**, plus music volume up and down. Like the rest of that page, they are
-refused until the bed confirms lighting on the current connection.
+Eco Comfort has **Bluetooth music on/off** in its motor list. The bed reports no
+state for it there, so it stays a button. Its light therapy page adds **White
+noise sound** (off, white, pink or brown noise), which shows the sound last sent
+on the current connection, plus music volume up and down. Like the rest of that
+page, they are refused until the bed confirms lighting on the current
+connection. Both are off by default.
 
 <!-- generated:thrivesleep -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
 
 | Product | Controls | Alarm modes |
 |---|---|---|
-| Level 5 | Head up, Head down, Foot up, Foot down, Lumbar up, Lumbar down, Pillow up, Pillow down, Motor 3 up, Motor 3 down, Flat, Light board, Massage head intensity increase, Massage foot intensity increase, Massage constant, Massage pulse, Massage wave, Massage off, Massage 10 minute timer, Massage 20 minute timer, Massage 30 minute timer, Anti-snore, Zero Gravity, TV, Lounge, Memory 1, Memory 2, Memory 3, Coaxing sleep mode, Toggle Bluetooth music, Music vibration mode, Previous track, Play or pause music, Next track, Music volume up, Music volume down | Anti-snore, Zero Gravity, TV, Lounge, Memory 1, Memory 2, Memory 3 |
-| Eco Comfort | Head up, Head down, Foot up, Foot down, Lumbar up, Lumbar down, Flat, Massage head intensity increase, Massage foot intensity increase, Massage off, Massage mode change, Massage 10 minute timer, Massage 20 minute timer, Massage 30 minute timer, Zero Gravity, Memory 1, Anti-snore, Toggle Bluetooth music, ON/OFF, SLEEP SOOTHING, SM, Music volume up, Music volume down | Zero Gravity, Memory 1, Anti-snore |
+| Level 5 | Head up, Head down, Foot up, Foot down, Lumbar up, Lumbar down, Pillow up, Pillow down, Motor 3 up, Motor 3 down, Flat, Light board, Massage head intensity increase, Massage foot intensity increase, Massage constant, Massage pulse, Massage wave, Massage off, Massage 10 minute timer, Massage 20 minute timer, Massage 30 minute timer, Anti-snore, Zero Gravity, TV, Lounge, Memory 1, Memory 2, Memory 3, Coaxing sleep mode, Bluetooth music on/off, Music massage mode, Previous music track, Play or pause music, Next music track, Music volume up, Music volume down | Anti-snore, Zero Gravity, TV, Lounge, Memory 1, Memory 2, Memory 3 |
+| Eco Comfort | Head up, Head down, Foot up, Foot down, Lumbar up, Lumbar down, Flat, Massage head intensity increase, Massage foot intensity increase, Massage off, Massage mode change, Massage 10 minute timer, Massage 20 minute timer, Massage 30 minute timer, Zero Gravity, Memory 1, Anti-snore, Bluetooth music on/off, ON/OFF, SLEEP SOOTHING, SM, Music volume up, Music volume down | Zero Gravity, Memory 1, Anti-snore |
 | Cool flow | Head up, Head down, Foot up, Foot down, Lumbar up, Lumbar down, Pillow up, Pillow down, Flat, Fan 1 intensity increase, Fan 2 intensity increase, Fan mode change, Fan forward/backward change, Fan off, Fan 2 hour timer, Fan 3 hour timer, Fan 5 hour timer, Anti-snore, Zero Gravity, TV, Lounge, Memory 1, Memory 2 | Anti-snore, Zero Gravity, TV, Lounge, Memory 1, Memory 2 |
 
 | Route | Service | Write | Nominal notify | Generic encoding |
@@ -24210,13 +24287,13 @@ refused until the bed confirms lighting on the current connection.
 | ON/OFF | `87` | `6E 01 00 87 F6` | none | none |
 | SLEEP SOOTHING | `86` | `6E 01 00 86 F5` | none | none |
 | SM | `89` | `6E 01 00 89 F8` | none | none |
-| Previous track | `D2` | `6E 01 00 D2 41` | none | none |
+| Previous music track | `D2` | `6E 01 00 D2 41` | none | none |
 | Play or pause music | `D7` | `6E 01 00 D7 46` | none | none |
-| Next track | `D3` | `6E 01 00 D3 42` | none | none |
+| Next music track | `D3` | `6E 01 00 D3 42` | none | none |
 | Music volume up | `D4` | `6E 01 00 D4 43` | none | none |
 | Music volume down | `D5` | `6E 01 00 D5 44` | none | none |
-| Music vibration mode | `D6` | `6E 01 00 D6 45` | none | none |
-| Toggle Bluetooth music | `D8` | `6E 01 00 D8 47` | none | none |
+| Music massage mode | `D6` | `6E 01 00 D6 45` | none | none |
+| Bluetooth music on/off | `D8` | `6E 01 00 D8 47` | none | none |
 
 | Startup/release | Raw | Framed |
 |---|---|---|
@@ -24241,7 +24318,7 @@ refused until the bed confirms lighting on the current connection.
 | ECO therapy warm | `6E 20 0B 04 01 01 00 FF 8C 14 3E` |
 | ECO therapy neutral | `6E 20 0B 04 01 01 00 FF DC 78 F2` |
 | ECO therapy cool | `6E 20 0B 04 01 01 00 FF FF FF 9C` |
-| ECO sound therapy close | `6E 20 09 09 04 01 00 00 A5` |
+| ECO sound therapy off | `6E 20 09 09 04 01 00 00 A5` |
 | ECO sound therapy white | `6E 20 0A 09 04 01 00 02 01 A9` |
 | ECO sound therapy pink | `6E 20 0A 09 04 01 00 02 02 AA` |
 | ECO sound therapy brown | `6E 20 0A 09 04 01 00 02 03 AB` |
@@ -24275,7 +24352,7 @@ Clock and light replies open their respective controls. All three products use
 repeat alarms; none opens the separate sleep-sensor tab. Level 5's anti-snore
 setting requires a nonempty returned sleep-device name. Refresh its setting
 with the `query_snore` operation; the switch changes state only on a bed reply.
-On Level 5, the Bluetooth music sensor follows both the music status reply
+On Level 5, the Bluetooth music switch follows both the music status reply
 (`6E 90 Bx`, bit 5 of byte 3) and the category 9 Bluetooth record (byte 7).
 USB, play, volume and mute values have no shown consumer on these products and
 stay in diagnostics at most.
@@ -24315,7 +24392,7 @@ Other stored product choices and separate sleep receivers are not offered.
 
 **App:** TOP CARE 1.0.0, `com.richmat.topcare`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -24415,7 +24492,7 @@ those reports. Physical behavior has not been verified.
 
 **App:** [Flexx Motion](https://play.google.com/store/apps/details?id=com.richmat.flexx_motion) 2.0.1, `com.richmat.flexx_motion`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -24455,14 +24532,16 @@ setting (split is 0, standard is 2); changing it neither switches connection nor
 
 PB450, PB450-SH, HC800, Blue and Series 3 have the bed speaker's music page,
 the same page as Dream Sense. Once the bed answers the music query it offers
-**Vibration mode** (vibration follows the music), **Play or pause**,
-**Previous track**, **Next track**, **Volume up**, **Volume down**,
-**Bluetooth audio on/off** and **Switch audio source**. Writes go to the
-left/default side, even with Right selected, and each press is one write except
-the source switch: it is ignored for 2 s after a switch, and when Bluetooth
-audio is off it turns it on first, then sends the switch 0.9 s after the press.
-Vibration mode is enabled by default; enable the other music buttons in the
-device's entity list. Music played by the phone itself is not part of this
+**Vibration mode** (vibration follows the music), the **Play or pause music**
+and **USB music on/off** buttons, and the **Speaker** media player: on and off
+(the bed's Bluetooth audio), next and previous track, and volume up and down.
+Writes go to the left/default side, even with Right selected, and each command
+is one write except the source switch: it is ignored for 2 s after a switch,
+and when Bluetooth audio is off it turns it on first, then sends the switch
+0.9 s after the press. The Speaker shows the Bluetooth audio the bed reports,
+is unavailable until the bed has reported it, and sends the Bluetooth key, which
+toggles, only when the request differs. Vibration mode is enabled by default;
+enable the Speaker and the other music buttons in the device's entity list. Music played by the phone itself is not part of this
 integration.
 
 <!-- generated:flexx-motion -->
@@ -24573,13 +24652,13 @@ integration.
 | Music page button | Nordic | Framed, default side |
 |---|---|---|
 | Vibration mode | `D6` | `6E 01 00 D6 45` |
-| Play or pause | `D7` | `6E 01 00 D7 46` |
-| Previous track | `D2` | `6E 01 00 D2 41` |
-| Next track | `D3` | `6E 01 00 D3 42` |
-| Volume up | `D4` | `6E 01 00 D4 43` |
-| Volume down | `D5` | `6E 01 00 D5 44` |
-| Bluetooth audio on/off | `D8` | `6E 01 00 D8 47` |
-| Switch audio source | `C4` | `6E 01 00 C4 33` |
+| Play or pause music | `D7` | `6E 01 00 D7 46` |
+| Previous music track | `D2` | `6E 01 00 D2 41` |
+| Next music track | `D3` | `6E 01 00 D3 42` |
+| Music volume up | `D4` | `6E 01 00 D4 43` |
+| Music volume down | `D5` | `6E 01 00 D5 44` |
+| Bluetooth music on/off | `D8` | `6E 01 00 D8 47` |
+| USB music on/off | `C4` | `6E 01 00 C4 33` |
 
 | Transport | Service | Required write UUID | Nominal notify UUID |
 |---|---|---|---|
@@ -24661,8 +24740,8 @@ for a bed acknowledgement. Every model sends the three queries.
 Known replies update capability gates, alarm responses and supported box mode.
 Bluetooth audio comes from bit `0x20` of the byte after `Bx` in the common
 `6E 90 Bx yy` music report, or from byte 7 of an extended music record (group 9,
-selector 3), and each Bluetooth audio press flips it. A report that arrives
-while that press is being written wins.
+selector 3); the **Speaker** shows it as on or off. A report that arrives
+after the Speaker's key is sent wins.
 Repeating-alarm list records are deduplicated by their complete contents;
 unsolicited updates replace an existing matching alarm number. There is no
 list-complete marker. Refresh shows only records actually received. A mutation
@@ -24705,7 +24784,7 @@ still need verification.
 
 **App:** [FLEXX LINK](https://play.google.com/store/apps/details?id=com.richmat.flexxlink) 1.0.0, `com.richmat.flexxlink`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -24737,8 +24816,10 @@ The QSRN music reply enables the bed speaker's music page: **Vibration mode**
 (vibration follows the music), **Play or pause**, **Previous track**, **Next
 track**, **Volume up**, **Volume down** and **Bluetooth audio on/off**. Each
 sends a single default-side write in both QSRN layouts. The app hides its audio
-source switch on QSRN, so that control is not offered. Vibration mode is
-enabled by default; enable the other music buttons in the device's entity list.
+source switch on QSRN, so that control is not offered. No QSRN report of
+Bluetooth audio is documented, so Bluetooth audio on/off stays a button. Vibration
+mode is enabled by default; enable the other music buttons in the device's entity
+list.
 
 <!-- generated:flexx-link -->
 <!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
@@ -24787,12 +24868,12 @@ enabled by default; enable the other music buttons in the device's entity list.
 | QSRN music page button | Nordic | Framed default side |
 |---|---|---|
 | Vibration mode | `D6` | `6E 01 00 D6 45` |
-| Play or pause | `D7` | `6E 01 00 D7 46` |
-| Previous track | `D2` | `6E 01 00 D2 41` |
-| Next track | `D3` | `6E 01 00 D3 42` |
-| Volume up | `D4` | `6E 01 00 D4 43` |
-| Volume down | `D5` | `6E 01 00 D5 44` |
-| Bluetooth audio on/off | `D8` | `6E 01 00 D8 47` |
+| Play or pause music | `D7` | `6E 01 00 D7 46` |
+| Previous music track | `D2` | `6E 01 00 D2 41` |
+| Next music track | `D3` | `6E 01 00 D3 42` |
+| Music volume up | `D4` | `6E 01 00 D4 43` |
+| Music volume down | `D5` | `6E 01 00 D5 44` |
+| Bluetooth music on/off | `D8` | `6E 01 00 D8 47` |
 
 | Direct write | Model | Example |
 |---|---|---|
@@ -24873,7 +24954,7 @@ and the captured literals under `tests/fixtures/flexx_link/`.
 
 ## Smart Base
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 ### Known Models
 
@@ -24913,9 +24994,10 @@ locally saved settings.
 
 The bed speaker's keys are buttons too:
 CWRM's volume, track and music-off keys (`B7`–`B9`) and the previous, next,
-volume, vibration, play/pause, speaker on/off and music-lock tap keys
-(`D2`–`D9`) of F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them: F4RM
-has no volume-up or music-lock key, and G7RM only speaker on/off. Smart Base also offers them on GARM, GDRM,
+volume, music massage, play/pause and Bluetooth music keys (`D2`–`D8`) of
+F4RM, FGRM, FMRM, FNRM and G7RM, as each panel draws them (the music lock key's
+tap, `D9`, is not offered): F4RM has no volume-up key, and G7RM only Bluetooth
+music on/off. Smart Base also offers them on GARM, GDRM,
 GKRM, HWRM, HXRM and HYRM. They start disabled.
 
 ### Protocol Details
@@ -25004,7 +25086,7 @@ D1RM and D9RM timers use their own sliders and commands.
 
 ## AI Bed HJ001 and QRRM
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 ### Setup
 
@@ -25074,11 +25156,11 @@ AI Bed 5.7.9 (128), `com.bedding.flutter_ai_bed`; hardware UNVERIFIED.
 
 **App:** SVEN & SON 2.0.1, `com.richmat.svenson`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **SVEN & SON 2.0.1 app**, then select the handset layout used by the
+Choose **SVEN & SON app (older) · Richmat**, then select the handset layout used by the
 phone app. The Bluetooth name can match the layout directly or use one of the
 aliases below. For a bed that opens a layout picker, choose the final handset
 layout. For `209A05`, `Cool Touch` and `QRRM`, use the layout code entered or
@@ -25124,10 +25206,10 @@ Zero gravity 2 have a recall button and, where the app can save them, a
 confirmed save. One-click moves, extra massage keys, the under-bed light off
 key and the control lock follow the app's tap, long press or hold. The music
 remotes' keys for the bed's own speaker (Bluetooth music on/off, music volume,
-play/pause, previous and next track, and CWRM's music volume, music switch and
-Turn off music keys) are taps that start disabled. A tap of the FGRM, FMRM,
-FNRM and GDRM lock key is **Music lock**; its five-second press stays the
-control lock. F4RM's volume up key sends nothing in the app and has no button.
+play/pause, previous and next track, and CWRM's cycle music volume, cycle music
+track and music off keys) are taps that start disabled. The tap of the FGRM,
+FMRM, FNRM and GDRM lock key, the music lock, is not offered; its five-second
+press stays the control lock. F4RM's volume up key sends nothing in the app and has no button.
 Each button
 sends the operand the app binds to it on the connected wire, so a layout whose
 key sends a different legacy operand on Nordic keeps that operand. U3RM's
@@ -25279,6 +25361,8 @@ mode used by Home Assistant.
 |---|---|---|---|---|
 | Aroma | Tap | ``3B`` | ``6E 01 00 3B AA`` | UYRM, VYRM |
 | Bluetooth music on/off | Tap | ``D8`` | ``6E 01 00 D8 47`` | F4RM, FGRM, FMRM, FNRM, G7RM, GARM, GDRM, GKRM |
+| Cycle music track | Tap | ``B8`` | ``6E 01 00 B8 27`` | CWRM |
+| Cycle music volume | Tap | ``B7`` | ``6E 01 00 B7 26`` | CWRM |
 | Flat 2 | Tap | ``6C`` | ``6E 01 00 6C DB`` | C6RM, C7RM, VRRM, ZNRM, ZRRM |
 | Flat sleep | Tap | ``F6`` | ``6E 01 00 F6 65`` | FERM, FFRM |
 | Get-up assist | Tap | ``3D`` | ``6E 01 00 3D AC`` | DJRM, DKRM, DLRM, EVRM, EWRM, FDRM, FFRM |
@@ -25294,15 +25378,12 @@ mode used by Home Assistant.
 | Massage intensity 3 | Tap | ``68`` | ``6E 01 00 68 D7`` | B1RM |
 | Massage timer / all off | Tap | ``49`` | ``6E 01 00 5F CE`` | MMRM |
 | Massage timer / all on | Tap | ``4C`` | ``6E 01 00 5F CE`` | A3RM |
-| Massage vibration | Tap | ``D6`` | ``6E 01 00 D6 45`` | F4RM, FGRM, FMRM, GARM, GDRM, GKRM |
 | Massage wave 3 | Tap | ``4B`` | ``6E 01 00 4B BA`` | B8RM |
 | Motion massage 15 minutes | Tap | ``76`` | ``6E 01 00 76 E5`` | AURM, E5RM |
 | Motion massage 30 minutes | Tap | ``90`` | ``6E 01 00 90 FF`` | AURM, ILRM |
 | Motor 5 up | Held | ``71`` | ``6E 01 00 71 E0`` | CARM |
-| Music lock | Tap | ``D9`` | ``6E 01 00 D9 48`` | FGRM, FMRM, FNRM, GDRM |
-| Music play/pause | Tap | ``D7`` | ``6E 01 00 D7 46`` | F4RM, FGRM, FMRM, FNRM, GDRM |
-| Music switch | Tap | ``B8`` | ``6E 01 00 B8 27`` | CWRM |
-| Music volume | Tap | ``B7`` | ``6E 01 00 B7 26`` | CWRM |
+| Music massage mode | Tap | ``D6`` | ``6E 01 00 D6 45`` | F4RM, FGRM, FMRM, GARM, GDRM, GKRM |
+| Music off | Tap | ``B9`` | ``6E 01 00 B9 28`` | CWRM |
 | Music volume down | Tap | ``D5`` | ``6E 01 00 D5 44`` | F4RM, FGRM, FMRM, FNRM, GARM, GDRM, GKRM |
 | Music volume up | Tap | ``D4`` | ``6E 01 00 D4 43`` | FGRM, FMRM, FNRM, GARM, GDRM, GKRM |
 | Next music track | Tap | ``D3`` | ``6E 01 00 D3 42`` | F4RM, FGRM, FMRM, FNRM, GDRM |
@@ -25311,6 +25392,7 @@ mode used by Home Assistant.
 | One-click head and foot up | Tap | ``23`` | ``6E 01 00 23 92`` | AERM, AFRM, AGRM, ALRM, AMRM, ANRM, Y1RM, YQRM |
 | One-click head down | Tap | ``22`` | ``6E 01 00 22 91`` | OWRM |
 | One-click head up | Tap | ``3D`` | ``6E 01 00 3D AC`` | OWRM, YIRM, YMRM, YNRM, YORM, YPRM |
+| Play or pause music | Tap | ``D7`` | ``6E 01 00 D7 46`` | F4RM, FGRM, FMRM, FNRM, GDRM |
 | Position 1 | Tap | ``21`` | ``6E 01 00 21 90`` | OORM |
 | Position 1 | Tap | ``31`` | ``6E 01 00 31 A0`` | ONRM |
 | Position 2 | Tap | ``22`` | ``6E 01 00 22 91`` | OORM |
@@ -25355,7 +25437,6 @@ mode used by Home Assistant.
 | Turn off massage | Tap | ``47`` | ``6E 01 00 47 B6`` | BHRM, BIRM, CPRM, E9RM, O4RM, OURM, OWRM, P5RM, V6RM, YERM |
 | Turn off massage | Tap | ``47`` | ``6E 01 00 5F CE`` | BERM |
 | Turn off massage | Tap | ``5A`` | ``6E 01 00 5A C9`` | B1RM |
-| Turn off music | Tap | ``B9`` | ``6E 01 00 B9 28`` | CWRM |
 | Under-bed light off | Long press (3000 ms) | ``75`` | ``6E 01 00 75 E4`` | CZRM, FGRM, W3RM, W9RM, WARM, WDRM, WERM |
 | Under-bed light off | Long press (5000 ms) | ``75`` | ``6E 01 00 75 E4`` | FMRM, FNRM, GARM |
 | Under-bed light off | Tap | ``75`` | ``6E 01 00 75 E4`` | P2RM, ZRA0 |
@@ -25381,7 +25462,7 @@ mode used by Home Assistant.
 
 #### Setup
 
-Choose **Sven & Son (Classic, Harmony, Bliss, Platinum)**, then the model printed
+Choose **Sven & Son app**, then the model printed
 in your app. This is separate from the older **SVEN & SON** Richmat app.
 **Not sure** offers head and foot movement, presets, memories and massage;
 choose your actual model to add its other actuators and light toggle.
@@ -25681,15 +25762,14 @@ position slider. Fragrance, phone flashlight, voice and factory controls do
 not appear as bed controls.
 
 The bed speaker's keys are buttons that send once and start disabled. F4RM,
-FGRM, FMRM and FNRM offer Previous track, Next track, Volume down, Play or
-pause and Toggle Bluetooth audio, which the app's Bluetooth on/off icon
-suggests switches the speaker's Bluetooth audio; FGRM, FMRM and FNRM add
-Volume up. F4RM's volume up key sends
-nothing in the app and has no button. CWRM offers Adjust volume, Switch music
-and Music off, and G7RM offers Toggle Bluetooth audio. The lock key on FGRM,
-FMRM and FNRM is two buttons: Music lock sends its short press, and Lock asks
-for confirmation and sends its five-second long press, never followed by the
-music lock.
+FGRM, FMRM and FNRM offer Previous music track, Next music track, Music volume
+down, Play or pause music and Bluetooth music on/off, named after the app's
+Bluetooth ON/OFF key; FGRM, FMRM and FNRM add Music volume up. F4RM's volume up key sends
+nothing in the app and has no button. CWRM offers Cycle music volume, Cycle
+music track and Music off, and G7RM offers Bluetooth music on/off. The lock key
+on FGRM, FMRM and FNRM offers only **Lock**, which asks for confirmation and
+sends its five-second long press, never followed by the music lock; its tap is
+not offered.
 
 YFRM, YGRM and BRRM retain their Release/Hold selection and dedicated save
 buttons. Saves require confirmation and never offer renewable card holds.
@@ -25702,10 +25782,10 @@ Fixed massage durations use the shared Massage timer select. ZWRM offers
 minutes. Other layouts retain their own durations. No Off option is added
 unless that layout has a separate supported timer-off command.
 
-When upgrading from the separate duration buttons, one existing button's name
-and user settings carry over to the select. The remaining duration buttons are
-removed; Repairs identifies automations that still use them. Replace
-`button.press` with `select.select_option` on Massage timer, using an option
+An older entry's separate duration buttons became this select, which kept one
+button's name and user settings. Update every automation and script that
+pressed a former duration button; Repairs names the ones that press a removed
+button. Replace `button.press` with `select.select_option` on Massage timer, using an option
 such as `15 min` or `120 min`. Independent massage-mode and on/off actions remain.
 
 On/off pairs use one switch, including DXRM synchronization and APRM massage.
@@ -25730,8 +25810,6 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 
 | Control | Selection | Route | Frame | Gesture | Nominal threshold (ms) | END delay (ms) | Layouts |
 |---|---|---|---|---|---|---|---|
-| Adjust volume | Layout binding | FRAMED | `6E 01 00 B7 26` | Once | 0 | 150 | CWRM |
-| Adjust volume | Layout binding | RAW | `B7` | Once | 0 | 150 | CWRM |
 | Anti-snore | Hold | FRAMED | `6E 01 00 46 B5` | Repeat | 0 | 50 | BRRM, YGRM |
 | Anti-snore | Hold | RAW | `46` | Repeat | 0 | 50 | BRRM, YGRM |
 | Anti-snore | Layout binding | FRAMED | `6E 01 00 46 B5` | Once | 0 | 150 | 6DRM, 6ERM, A0RM, A9RM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AURM, AWRM, AXRM, AYRM, B4RM, BDRM, BFRM, BGRM, BHRM, BIRM, BNRM, BORM, BVRM, C3RM, C4RM, C5RM, CBRM, CERM, CGRM, CIRM, CJRM, CLRM, CORM, CSRM, CTRM, CURM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D3RM, D4RM, D7RM, D9RM, DARM, DBRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DTRM, DURM, DVRM, DWRM, DZRM, E1RM, E5RM, E6RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EMRM, ENRM, EORM, EPRM, EQRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, F0RM, F1RM, F3RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FHRM, FKRM, FMRM, FNRM, FPRM, FQRM, FSRM, FTRM, FURM, FXRM, FYRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IBRM, ICRM, IERM, IFRM, IGRM, IHRM, IRRM, M6RM, MLRM, O0RM, O1RM, O4RM, O7RM, O8RM, OARM, OPRM, OQRM, OTRM, OYRM, OZRM, P1RM, P2RM, P3RM, P4RM, P5RM, P6RM, S9RM, SARM, T3RM, T5RM, T7RM, T9RM, TBRM, TCRM, TDRM, TERM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, UARM, UBRM, UCRM, UDRM, UGRM, UIRM, UJRM, UKRM, ULRM, UNRM, UORM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, V1RM, V4RM, V6RM, V7RM, V9RM, VARM, VBRM, VERM, VGRM, VHRM, VIRM, VKRM, VLRM, VMRM, VNRM, VORM, VSRM, VVRM, VWRM, WDRM, WERM, WIRM, WJRM, WKRM, WLRM, WNRM, WURM, WVRM, WWRM, WXRM, WYRM, X1RM, X4RM, X5RM, X7RM, X9RM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XLRM, XMRM, XPRM, XSRM, XTRM, XURM, XVRM, XYRM, Y1RM, Y4RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YDRM, YERM, YHRM, YIRM, YJRM, YORM, YPRM, YQRM, YYRM, YZRM, Z2RM, Z3RM, Z4RM, Z6RM, Z8RM, Z9RM, ZARM, ZDRM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZMRM, ZORM, ZR40, ZR50, ZR51, ZRA0, ZRA2, ZRI0, ZSRM, ZTRM, ZURM, ZWRM, ZYRM |
@@ -25744,6 +25822,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Bed height down | Layout binding | RAW | `44` | Repeat | 0 | 50 | FLRM |
 | Bed height up | Layout binding | FRAMED | `6E 01 00 43 B2` | Repeat | 0 | 50 | FLRM |
 | Bed height up | Layout binding | RAW | `43` | Repeat | 0 | 50 | FLRM |
+| Bluetooth music on/off | Layout binding | FRAMED | `6E 01 00 D8 47` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
+| Bluetooth music on/off | Layout binding | RAW | `D8` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
 | Cycle foot massage | Layout binding | FRAMED | `6E 01 00 4E BD` | Once | 0 | 150 | A0RM, A1RM, A2RM, A9RM, AARM, ACRM, ADRM, AFRM, AGRM, AHRM, AIRM, AJRM, AMRM, ANRM, APRM, AURM, AWRM, AXRM, AYRM, B4RM, B8TT, B9TT, BDRM, BERM, BHRM, BIRM, BLRM, BNRM, BORM, BURM, C2RM, C4RM, C5RM, C7RM, C9RM, CARM, CBRM, CGRM, CIRM, CJRM, CLRM, CMRM, CORM, CPRM, CQRM, CSRM, CTRM, CURM, CVRM, CWRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D9RM, DARM, DCRM, DERM, DFRM, DHRM, DJRM, DPRM, DSRM, DWRM, DZRM, E1RM, E5RM, E9RM, EDRM, EFRM, EMRM, EORM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, F0RM, F1RM, F3RM, F4RM, F5RM, F7RM, F9RM, FARM, FDRM, FERM, FGRM, FHRM, FIRM, FKRM, FMRM, FNRM, FPRM, FQRM, FRRM, FTRM, FZRM, G3RM, G5RM, G7RM, G9RM, I0RM, I1RM, I2RM, I4RM, I5RM, I7RM, I8RM, IARM, IBRM, ICRM, IERM, IGRM, IHRM, IIRM, IORM, IRRM, M3RM, M6RM, M7RM, MARM, MLRM, MRRM, O0RM, O1RM, O3RM, O4RM, O7RM, O8RM, O9RM, OARM, ONRM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P4RM, P5RM, P6RM, R2RM, R5RM, T5RM, T7RM, TARM, TBRM, TCRM, TDRM, TERM, THRM, U3RM, U4RM, U5RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, UJRM, ULRM, UNRM, URRM, UTRM, UVRM, UYRM, V0RM, V2RM, V4RM, V6RM, V7RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VIRM, VKRM, VLRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W2RM, W3RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WHRM, WIRM, WJRM, WKRM, WNRM, WSRM, WURM, WXRM, X0RM, X7RM, X9RM, XBRM, XCRM, XERM, XFRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XPRM, XQRM, XSRM, XTRM, XVRM, XWRM, XYRM, XZRM, Y3RM, Y6RM, Y8RM, YARM, YERM, YGRM, YHRM, YIRM, YJRM, YMRM, YORM, YPRM, YYRM, YZRM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z8RM, ZARM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZKRM, ZLRM, ZMRM, ZORM, ZR50, ZR51, ZRI0, ZSRM, ZTRM, ZURM, ZWRM |
 | Cycle foot massage | Layout binding | RAW | `48` | Once | 0 | 150 | A3RM, BERM, MMRM |
 | Cycle foot massage | Layout binding | RAW | `4E` | Once | 0 | 150 | A0RM, A1RM, A2RM, A9RM, AARM, ACRM, ADRM, AFRM, AGRM, AHRM, AIRM, AJRM, AMRM, ANRM, APRM, AURM, AWRM, AXRM, AYRM, B4RM, B8TT, B9TT, BDRM, BHRM, BIRM, BLRM, BNRM, BORM, BURM, C2RM, C4RM, C5RM, C7RM, C9RM, CARM, CBRM, CGRM, CIRM, CJRM, CLRM, CMRM, CORM, CPRM, CQRM, CSRM, CTRM, CURM, CVRM, CWRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D9RM, DARM, DCRM, DERM, DFRM, DHRM, DJRM, DPRM, DSRM, DWRM, DZRM, E1RM, E5RM, E9RM, EDRM, EFRM, EMRM, EORM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, F0RM, F1RM, F3RM, F4RM, F5RM, F7RM, F9RM, FARM, FDRM, FERM, FGRM, FHRM, FIRM, FKRM, FMRM, FNRM, FPRM, FQRM, FRRM, FTRM, FZRM, G3RM, G5RM, G7RM, G9RM, I0RM, I1RM, I2RM, I4RM, I5RM, I7RM, I8RM, IARM, IBRM, ICRM, IERM, IGRM, IHRM, IIRM, IORM, IRRM, M3RM, M6RM, M7RM, MARM, MLRM, MRRM, O0RM, O1RM, O3RM, O4RM, O7RM, O8RM, O9RM, OARM, OPRM, OQRM, ORRM, OSRM, OTRM, OXRM, OYRM, OZRM, P0RM, P1RM, P4RM, P5RM, P6RM, R5RM, T5RM, T7RM, TARM, TBRM, TCRM, TDRM, TERM, U3RM, U4RM, U5RM, U9RM, UARM, UBRM, UERM, UFRM, UGRM, UHRM, UJRM, ULRM, UNRM, URRM, UTRM, UVRM, UYRM, V0RM, V2RM, V4RM, V6RM, V7RM, V8RM, V9RM, VBRM, VCRM, VDRM, VERM, VFRM, VIRM, VKRM, VLRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VXRM, VYRM, VZRM, W0RM, W2RM, W3RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WHRM, WIRM, WJRM, WKRM, WNRM, WSRM, WURM, WXRM, X0RM, X7RM, X9RM, XBRM, XCRM, XERM, XFRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XPRM, XQRM, XSRM, XTRM, XVRM, XWRM, XYRM, XZRM, Y3RM, Y6RM, Y8RM, YARM, YERM, YGRM, YHRM, YIRM, YJRM, YMRM, YORM, YPRM, YYRM, YZRM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z8RM, ZARM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZKRM, ZLRM, ZMRM, ZORM, ZR50, ZR51, ZRI0, ZSRM, ZTRM, ZURM, ZWRM |
@@ -25753,6 +25833,10 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Cycle massage intensity | Layout binding | FRAMED | `6E 01 00 34 A3` | Once | 0 | 150 | A2RM, A3RM, BZRM, FJRM, M6RM, MMRM, O2RM, O6RM, OMRM, ONRM, OORM, R6RM, THRM, U1RM, U2RM, UKRM, UZRM, W7RM, WDRM, WERM, YWRM |
 | Cycle massage intensity | Layout binding | RAW | `34` | Once | 0 | 150 | A2RM, BZRM, FJRM, M6RM, O2RM, O6RM, OMRM, OORM, R6RM, U1RM, U2RM, UKRM, UZRM, W7RM, WDRM, WERM, YWRM |
 | Cycle massage intensity | Layout binding | RAW | `4A` | Once | 0 | 150 | ONRM, R2RM, THRM |
+| Cycle music track | Layout binding | FRAMED | `6E 01 00 B8 27` | Once | 0 | 150 | CWRM |
+| Cycle music track | Layout binding | RAW | `B8` | Once | 0 | 150 | CWRM |
+| Cycle music volume | Layout binding | FRAMED | `6E 01 00 B7 26` | Once | 0 | 150 | CWRM |
+| Cycle music volume | Layout binding | RAW | `B7` | Once | 0 | 150 | CWRM |
 | Flat | Hold | FRAMED | `6E 01 00 31 A0` | Repeat | 0 | 50 | BRRM, YFRM, YGRM |
 | Flat | Hold | RAW | `31` | Repeat | 0 | 50 | BRRM, YFRM, YGRM |
 | Flat | Layout binding | FRAMED | `6E 01 00 31 A0` | Once | 0 | 150 | 6CRM, 6DRM, 6ERM, 6FRM, A0RM, A1RM, A3RM, A6RM, A7RM, A8RM, A9RM, AARM, ABRM, ACRM, ADRM, AERM, AFRM, AGRM, AHRM, AIRM, AJRM, AKRM, ALRM, AMRM, ANRM, AORM, APRM, ARRM, ATRM, AURM, AWRM, AXRM, AYRM, AZRM, B0RM, B1RM, B4RM, B5RM, B7RM, B8RM, B8TT, B9RM, B9TT, BCRM, BDRM, BERM, BFRM, BGRM, BHRM, BIRM, BJRM, BKRM, BLRM, BMRM, BORM, BPRM, BTRM, BURM, BVRM, BWRM, BXRM, BYRM, BZRM, C0RM, C1RM, C2RM, C3RM, C4RM, C5RM, C6RM, C7RM, C8RM, C9RM, CARM, CBRM, CDRM, CERM, CGRM, CHRM, CIRM, CJRM, CKRM, CLRM, CMRM, CNRM, CORM, CPRM, CQRM, CRRM, CSRM, CTRM, CURM, CWRM, CXRM, CYRM, CZRM, D0RM, D1RM, D2RM, D3RM, D4RM, D7RM, D8RM, D9RM, DARM, DBRM, DCRM, DDRM, DERM, DFRM, DGRM, DHRM, DIRM, DJRM, DKRM, DLRM, DMRM, DNRM, DPRM, DQRM, DRRM, DTRM, DURM, DVRM, DWRM, DXRM, DZRM, E1RM, E4RM, E5RM, E6RM, E7RM, E8RM, E9RM, ECRM, EDRM, EFRM, EGRM, EIRM, EKRM, EMRM, ENRM, EORM, EPRM, EQRM, ERRM, ESRM, ETRM, EURM, EVRM, EWRM, EXRM, EYRM, EZRM, F0RM, F1RM, F3RM, F4RM, F5RM, F6RM, F7RM, F8RM, F9RM, FARM, FBRM, FCRM, FDRM, FERM, FFRM, FGRM, FHRM, FIRM, FJRM, FKRM, FLRM, FMRM, FNRM, FPRM, FQRM, FRRM, FSRM, FTRM, FURM, FVRM, FXRM, FYRM, FZRM, G2RM, G3RM, G4RM, G5RM, G6RM, G7RM, G8RM, G9RM, I0RM, I1RM, I2RM, I3RM, I4RM, I5RM, I7RM, I8RM, I9RM, IARM, IBRM, ICRM, IDRM, IERM, IFRM, IGRM, IHRM, IIRM, IKRM, IMRM, INRM, IORM, IPRM, IQRM, IRRM, ISRM, M3RM, M6RM, M7RM, M9RM, MLRM, MMRM, MRRM, O0RM, O1RM, O2RM, O3RM, O4RM, O5RM, O6RM, O7RM, O8RM, O9RM, OARM, OMRM, ONRM, OORM, OPRM, OQRM, ORRM, OSRM, OTRM, OWRM, OXRM, OYRM, OZRM, P0RM, P1RM, P3RM, P4RM, P5RM, P6RM, P9RM, R2RM, R5RM, R6RM, S9RM, SARM, T0RM, T2RM, T3RM, T5RM, T6RM, T7RM, T9RM, TARM, TBRM, TCRM, TDRM, TERM, TWRM, TZRM, U0RM, U1RM, U2RM, U3RM, U4RM, U5RM, U6RM, U7RM, U8RM, U9RM, UARM, UBRM, UCRM, UDRM, UERM, UFRM, UGRM, UHRM, UIRM, UJRM, UKRM, ULRM, UMRM, UNRM, UORM, UPRM, UQRM, URRM, UTRM, UURM, UVRM, UWRM, UXRM, UYRM, UZRM, V0RM, V1RM, V2RM, V4RM, V5RM, V6RM, V7RM, V8RM, V9RM, VARM, VBRM, VCRM, VDRM, VERM, VFRM, VGRM, VHRM, VIRM, VJRM, VKRM, VLRM, VMRM, VNRM, VORM, VPRM, VQRM, VRRM, VSRM, VTRM, VURM, VVRM, VWRM, VYRM, VZRM, W0RM, W1RM, W2RM, W3RM, W4RM, W5RM, W6RM, W7RM, W9RM, WARM, WBRM, WCRM, WDRM, WERM, WHRM, WIRM, WJRM, WKRM, WLRM, WNRM, WORM, WRRM, WSRM, WTRM, WURM, WVRM, WWRM, WXRM, WYRM, WZRM, X1RM, X2RM, X4RM, X5RM, X6RM, X7RM, X8RM, X9RM, XARM, XBRM, XCRM, XERM, XFRM, XGRM, XHRM, XIRM, XJRM, XKRM, XLRM, XMRM, XNRM, XPRM, XQRM, XRRM, XSRM, XTRM, XURM, XVRM, XWRM, XXRM, XYRM, XZRM, Y0RM, Y1RM, Y2RM, Y3RM, Y4RM, Y5RM, Y6RM, Y7RM, Y8RM, Y9RM, YARM, YBRM, YCRM, YDRM, YERM, YHRM, YIRM, YJRM, YKRM, YMRM, YNRM, YORM, YPRM, YQRM, YRRM, YTRM, YURM, YVRM, YXRM, YZRM, Z0RM, Z1RM, Z2RM, Z3RM, Z4RM, Z5RM, Z6RM, Z7RM, Z8RM, Z9RM, ZARM, ZCRM, ZERM, ZFRM, ZGRM, ZHRM, ZIRM, ZJRM, ZKRM, ZLRM, ZMRM, ZNRM, ZORM, ZPRM, ZR10, ZR11, ZR12, ZR21, ZR40, ZR50, ZR51, ZR60, ZRA2, ZRI0, ZRRM, ZSRM, ZTRM, ZURM, ZWRM, ZXRM, ZYRM |
@@ -26019,18 +26103,22 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Music lock | Layout binding | RAW | `D9` | Once | 0 | 150 | FGRM, FMRM, FNRM |
 | Music off | Layout binding | FRAMED | `6E 01 00 B9 28` | Once | 0 | 150 | CWRM |
 | Music off | Layout binding | RAW | `B9` | Once | 0 | 150 | CWRM |
+| Music volume down | Layout binding | FRAMED | `6E 01 00 D5 44` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Music volume down | Layout binding | RAW | `D5` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Music volume up | Layout binding | FRAMED | `6E 01 00 D4 43` | Once | 0 | 150 | FGRM, FMRM, FNRM |
+| Music volume up | Layout binding | RAW | `D4` | Once | 0 | 150 | FGRM, FMRM, FNRM |
 | Neck down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck down | Layout binding | RAW | `40` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
 | Neck up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | YPRM, YSRM, YURM |
-| Next track | Layout binding | FRAMED | `6E 01 00 D3 42` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
-| Next track | Layout binding | RAW | `D3` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Next music track | Layout binding | FRAMED | `6E 01 00 D3 42` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Next music track | Layout binding | RAW | `D3` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Pillow down | Layout binding | FRAMED | `6E 01 00 40 AF` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
 | Pillow down | Layout binding | RAW | `40` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
 | Pillow up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
 | Pillow up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | ZIRM, ZKRM, ZLRM |
-| Play or pause | Layout binding | FRAMED | `6E 01 00 D7 46` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
-| Play or pause | Layout binding | RAW | `D7` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Play or pause music | Layout binding | FRAMED | `6E 01 00 D7 46` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Play or pause music | Layout binding | RAW | `D7` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 21 90` | Once | 0 | 150 | OORM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 2E 9D` | Once | 0 | 150 | R6RM |
 | Position 1 | Layout binding | FRAMED | `6E 01 00 31 A0` | Once | 0 | 150 | ONRM, THRM |
@@ -26043,8 +26131,8 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Position 2 | Layout binding | RAW | `22` | Once | 0 | 150 | OORM |
 | Position 3 | Layout binding | FRAMED | `6E 01 00 23 92` | Once | 0 | 150 | OORM |
 | Position 3 | Layout binding | RAW | `23` | Once | 0 | 150 | OORM |
-| Previous track | Layout binding | FRAMED | `6E 01 00 D2 41` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
-| Previous track | Layout binding | RAW | `D2` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Previous music track | Layout binding | FRAMED | `6E 01 00 D2 41` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
+| Previous music track | Layout binding | RAW | `D2` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Program | Layout binding | RAW | `35` | Once | 0 | 150 | ONRM, THRM |
 | Raise foot | Layout binding | FRAMED | `6E 01 00 3E AD` | Once | 0 | 150 | OWRM |
 | Raise foot | Layout binding | RAW | `3E` | Once | 0 | 150 | OWRM |
@@ -26197,8 +26285,6 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Spine guard massage 15 minutes | Layout binding | FRAMED | `6E 01 00 76 E5` | Once | 0 | 150 | E5RM |
 | Spine guard massage 15 minutes | Layout binding | RAW | `76` | Once | 0 | 150 | E5RM |
 | Start massage | Layout binding | FRAMED | `6E 01 00 5F CE` | Once | 0 | 150 | A3RM |
-| Switch music | Layout binding | FRAMED | `6E 01 00 B8 27` | Once | 0 | 150 | CWRM |
-| Switch music | Layout binding | RAW | `B8` | Once | 0 | 150 | CWRM |
 | Synchronization off | Layout binding | FRAMED | `6E 01 00 BD 2C` | Long press | 3000 | 50 | DXRM |
 | Synchronization off | Layout binding | FRAMED | `6E 01 00 BD 2C` | Once | 0 | 150 | E3RM |
 | Synchronization off | Layout binding | RAW | `BD` | Long press | 3000 | None | DXRM |
@@ -26227,8 +26313,6 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Tilt down | Layout binding | RAW | `40` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
 | Tilt up | Layout binding | FRAMED | `6E 01 00 3F AE` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
 | Tilt up | Layout binding | RAW | `3F` | Repeat | 0 | 50 | BLRM, D4RM, EFRM, I8RM, ICRM, V9RM, VCRM, VDRM, VERM, VFRM, VLRM, VMRM, VNRM, VORM, VPRM, VTRM, WIRM, X0RM, ZR11 |
-| Toggle Bluetooth audio | Layout binding | FRAMED | `6E 01 00 D8 47` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
-| Toggle Bluetooth audio | Layout binding | RAW | `D8` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM, G7RM |
 | Toggle foot massage | Layout binding | FRAMED | `6E 01 00 33 A2` | Once | 0 | 150 | B1RM, O6RM, OMRM, OORM, R6RM |
 | Toggle foot massage | Layout binding | RAW | `33` | Once | 0 | 150 | B1RM, O6RM, OMRM, OORM, R6RM |
 | Toggle foot massage | Layout binding | RAW | `44` | Once | 0 | 150 | ONRM, THRM |
@@ -26251,10 +26335,6 @@ Framed examples use mode zero. Other modes change the mode byte and checksum.
 | Unwind | Layout binding | RAW | `8C` | Once | 0 | 150 | ZHRM, ZIRM |
 | Vibration | Layout binding | FRAMED | `6E 01 00 D6 45` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
 | Vibration | Layout binding | RAW | `D6` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
-| Volume down | Layout binding | FRAMED | `6E 01 00 D5 44` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
-| Volume down | Layout binding | RAW | `D5` | Once | 0 | 150 | F4RM, FGRM, FMRM, FNRM |
-| Volume up | Layout binding | FRAMED | `6E 01 00 D4 43` | Once | 0 | 150 | FGRM, FMRM, FNRM |
-| Volume up | Layout binding | RAW | `D4` | Once | 0 | 150 | FGRM, FMRM, FNRM |
 | Wakeup | Layout binding | FRAMED | `6E 01 00 93 02` | Once | 0 | 150 | ZHRM, ZIRM |
 | Wakeup | Layout binding | RAW | `93` | Once | 0 | 150 | ZHRM, ZIRM |
 | Yoga | Layout binding | FRAMED | `6E 01 00 F0 5F` | Once | 0 | 150 | DNRM, G5RM, G6RM, Y4RM |
@@ -26373,8 +26453,7 @@ Based on TSS Remote 1.0.4 (5). Hardware operation remains unverified.
 
 ### Aeroflex Bed
 
-**Status:** Tested with a simulated Bluetooth receiver in Home Assistant.
-Physical bed compatibility and movement remain unverified.
+**Status:** Not yet tested (checked only against a simulated receiver)
 
 #### Setup
 
@@ -26655,7 +26734,7 @@ the signed app's layout and GATT tables.
 
 **App:** AxisDrive Bed Control 3.3.6 (8), `com.hettich.hettich`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 
@@ -26744,7 +26823,7 @@ Based on AxisDrive Bed Control 3.3.6.
 
 **App:** [Nordic-Ergo](https://play.google.com/store/apps/details?id=com.richmat.nordicergo) 1.0.0, `com.richmat.nordicergo`
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 #### Setup
 

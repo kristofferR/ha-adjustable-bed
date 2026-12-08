@@ -245,6 +245,19 @@ class PairedBedCoordinator:
                 await stack.enter_async_context(child.async_command_operation_guard())
             yield
 
+    @contextlib.asynccontextmanager
+    async def async_own_link(self, child: BedChild) -> AsyncGenerator[None]:
+        """Keep a one-link pair's lane while ``child`` opens a connection of its own.
+
+        A sequential pair releases its other side first and starts no cycle until
+        the caller's connection has closed. Other topologies give each side a link.
+        """
+        if self._sequential is not None and self._topology is self._sequential:
+            async with self._sequential.own_link(child):
+                yield
+        else:
+            yield
+
     async def async_remove_child(self, side: str) -> None:
         """Drop a side whose standalone entry could not be absorbed safely."""
         child = self._children.pop(side, None)

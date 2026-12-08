@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Final
 
+from ..beds.catalog_buttons import MUSIC_KEYS
 from ..codec import richmat as codec
 from ..execution import STREAM_HOLD, ExecutionCapabilities
 
@@ -56,13 +57,13 @@ ACTIONS: Final = {
     "eco_sleep_power": Action("ON/OFF", 135),
     "eco_sleep_soothing": Action("SLEEP SOOTHING", 134),
     "eco_sleep_sm": Action("SM", 137),
-    "music_previous_song": Action("Previous track", 210),
-    "music_pause_play": Action("Play or pause music", 215),
-    "music_next_song": Action("Next track", 211),
-    "music_volumu_up": Action("Music volume up", 212),
-    "music_volumu_down": Action("Music volume down", 213),
-    "music_shake_mode": Action("Music vibration mode", 214),
-    "music_blue_tooth_switch": Action("Toggle Bluetooth music", 216),
+    "music_previous_song": Action(MUSIC_KEYS[0xD2], 210),
+    "music_pause_play": Action(MUSIC_KEYS[0xD7], 215),
+    "music_next_song": Action(MUSIC_KEYS[0xD3], 211),
+    "music_volumu_up": Action(MUSIC_KEYS[0xD4], 212),
+    "music_volumu_down": Action(MUSIC_KEYS[0xD5], 213),
+    "music_shake_mode": Action(MUSIC_KEYS[0xD6], 214),
+    "music_blue_tooth_switch": Action(MUSIC_KEYS[0xD8], 216),
 }
 # Level 5's music page: menu and playback row. Its Zen/USB switch is hidden on Level 5.
 MUSIC_PAGE: Final = (
@@ -102,8 +103,9 @@ STARTUP: Final = (
     ("deviceFunctionItemCheckMusic", 1),
 )
 THERAPY: Final = {"warm": (255, 140, 20), "neutral": (255, 220, 120), "cool": (255, 255, 255)}
-# Eco Comfort sound therapy: (source, mode) of the music source record.
-SOUND_THERAPY: Final = {"close": (0, 0), "white": (2, 1), "pink": (2, 2), "brown": (2, 3)}
+# Eco Comfort sound therapy: (source, mode) of the music source record. Off is
+# the page's close.
+SOUND_THERAPY: Final = {"off": (0, 0), "white": (2, 1), "pink": (2, 2), "brown": (2, 3)}
 
 
 def sound_therapy_frame(option: str) -> bytes:

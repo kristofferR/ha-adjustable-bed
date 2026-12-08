@@ -572,7 +572,7 @@ async def test_titan_10_runtime_rejects_a_different_address(offline_controller):
     coordinator, _ = offline_controller
     ctrl = OrthoFalconController(coordinator, app_key=TITAN_10)
     client = fake_client(address="AA:BB:CC:DD:EE:35")
-    with pytest.raises(BedNotConnectedError, match="did not reach the selected"):
+    with pytest.raises(BedNotConnectedError, match="did not reach the address selected"):
         await connect(coordinator, ctrl, client)
     with pytest.raises(BedNotConnectedError):
         await ctrl.preset_memory(1)
@@ -981,10 +981,10 @@ async def test_titan_10_setup_requires_the_exact_live_receiver(hass, monkeypatch
 @pytest.mark.parametrize(
     ("route", "label", "axes"),
     [
-        (V1, "Ortho Falcon 1.0 app", ["head", "feet", "lumbar"]),
-        (V102, "Ortho Falcon 1.0.2 app", ["head", "feet", "lumbar"]),
-        (TITAN, "Ortho Titan 1.0.2 app", ["head", "feet"]),
-        (TITAN_10, "Ortho Titan 1.0 app", ["head", "feet"]),
+        (V1, "Ortho Falcon app (older)", ["head", "feet", "lumbar"]),
+        (V102, "Ortho Falcon app", ["head", "feet", "lumbar"]),
+        (TITAN, "Ortho Titan app", ["head", "feet"]),
+        (TITAN_10, "Ortho Titan app (older)", ["head", "feet"]),
     ],
 )
 async def test_manual_app_selection_applies_fixed_profile(hass, route, label, axes):

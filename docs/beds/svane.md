@@ -1,8 +1,10 @@
 # Svane Remote
 
-**Status:** Partly tested (a LinON Pro bed moved and recalled memory with the earlier LinonPI implementation in [#152](https://github.com/kristofferR/ha-adjustable-bed/issues/152); the Svane Remote 1.8 profiles need testing)
+**Status:** Partly tested (a LinON Pro bed with an earlier implementation; the Svane Remote 1.8 profiles need testing)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
+
+**Testing:** The bed moved and recalled memory with the earlier LinonPI implementation in [#152](https://github.com/kristofferR/ha-adjustable-bed/issues/152).
 
 ## Known Models
 

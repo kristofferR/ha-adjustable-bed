@@ -820,11 +820,11 @@ Based on FSM Relax 1.9 (20).
 
 **App:** [Caresse](https://play.google.com/store/apps/details?id=com.limoss.caresse) 1.3, `com.limoss.caresse`
 
-**Status:** Not yet tested on hardware
+**Status:** Not yet tested
 
 #### Setup
 
-Choose **Caresse app (Limoss)** under **Limoss / Stawett**. Select Bed or Chair
+Choose **Caresse app** under **Limoss / Stawett**. Select Bed or Chair
 and choose the optional light and massage controls for a bed. You can reverse
 the first two motors. The receiver's capability reply selects the key count
 for that layout and reports how many memories are available.
@@ -891,7 +891,7 @@ are settings of that profile, not separate routes.
 
 ## AI Bed Limos
 
-**Status:** Not yet tested on hardware.
+**Status:** Not yet tested
 
 ### Setup
 

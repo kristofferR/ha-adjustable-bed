@@ -110,7 +110,8 @@ custom_components/adjustable_bed/
 │   │                     # controller.py plus protocol, catalog, state, services, ...
 │   └── <protocol>.py     # A family with only a controller stays one module
 ├── cover.py / button.py / sensor.py / switch.py / light.py / climate.py /
-│       select.py / number.py / binary_sensor.py   # HA entity platforms
+│       select.py / number.py / binary_sensor.py /
+│       media_player.py   # HA entity platforms
 ├── diagnostics.py        # HA diagnostics download support
 ├── ble_diagnostics.py    # BLE protocol capture for new bed support
 ├── bluetooth_transport.py # Which path (host adapter vs proxy) reaches a bed
@@ -333,6 +334,8 @@ A new app is normally a profile plus its vectors, not a new controller.
 13. **Use the shared shapes and plumbing.**
     - A control takes its shared shape: an on/off light is a `light`, timers are
       the shared massage and light timer selects, a settable level is a number,
+      a bed speaker that reports its power, playback or volume is one
+      `ControllerMediaPlayerSpec` (blind speaker keys stay buttons),
       sleep readings use the shared sleep sensor builders, and app-catalog
       buttons go through `beds/catalog_buttons.py`. A type change of an existing
       entity needs a `Retype` row in `entity_retypes.py`.
@@ -432,8 +435,7 @@ When creating a release:
    - Do NOT include an "Upgrading" section - users already know how to update.
      Exception: a new major version opens its notes with one, naming the
      minimum Home Assistant version, saying that a Home Assistant backup taken
-     before the upgrade is the only way back, and linking the upgrade page
-     (`docs/V5_BREAKING_CHANGES.md` for 5.0.0).
+     before the upgrade is the only way back, and linking the upgrade page.
 
 ## Frontend (Lovelace Card)
 
@@ -448,8 +450,10 @@ under `custom_components/adjustable_bed/frontend/`.
     (`card.py`): each spec type has a default (controller buttons, selects and
     numbers go to utility, controller state stays hidden), so **when you add an
     entity that belongs elsewhere in the card, set `card=` on its spec or
-    description**; never add key lists to the card. Then regenerate the card's
-    test fixture with `uv run --no-sync python -m tests.card_placements`.
+    description**; never add key lists to the card. The placement attributes are
+    capability attributes, so the card still finds an entity while it is
+    unavailable. Then regenerate the card's test fixture with
+    `uv run --no-sync python -m tests.card_placements`.
   - `adjustable-bed-card.ts` — the card element (renders only sections that have
     entities; all colour comes from HA theme CSS variables).
   - `editor.ts` — visual editor (`ha-form` + device picker + section toggles).
@@ -464,7 +468,10 @@ under `custom_components/adjustable_bed/frontend/`.
   bun install --frozen-lockfile
   bun run check   # tsc (TypeScript 7) typecheck + esbuild bundle
   bun test        # discovery, paired-state and hold behavior
+  bun run test:browser  # compact card in Chromium; set CHROMIUM_PATH if needed
   ```
+  The browser check uses synthetic Home Assistant state and recorded service
+  calls.
   The bundle is written to `frontend/dist/adjustable-bed-card.js` and is
   **committed** (it ships with the integration). Rebuild and commit it whenever
   you change `frontend/src`.
