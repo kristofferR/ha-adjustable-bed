@@ -19,6 +19,7 @@ from homeassistant.util import dt as dt_util
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_AUDIO
 from ...codec import ff_frame as codec
+from ...command_scheduler import copy_context_without_command
 from ...const import (
     SOLACE_CHAR_UUID,
     SOLACE_VARIANT_HOMEKOBO,
@@ -263,9 +264,11 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
 
         if self._query_task is not None:
             self._query_task.cancel()
+        # Not the connecting command's: its cancel event would end every query.
         self._query_task = asyncio.create_task(
             self._async_query_preset_states(query_family),
             name=f"solace-preset-state-{self._coordinator.address}",
+            context=copy_context_without_command(),
         )
 
     async def _async_query_preset_states(self, query_family: str) -> None:
@@ -347,13 +350,18 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     async def _query_until_sent(
         self, send: Callable[[], Awaitable[None]], current: Callable[[], bool]
     ) -> None:
-        """Queue one state query, again after every command that preempts it."""
+        """Queue one state query, again after every command that preempts it.
+
+        A cancellation no new command caused ends the query instead of retrying,
+        so it can never spin.
+        """
 
         async def query(controller: BedController) -> None:
             if controller is self and current():
                 await send()
 
         while current():
+            preemptions = self._coordinator.cancel_counter
             try:
                 await self._coordinator.async_execute_controller_query(
                     query, skip_disconnect=True, preemptible=True, run_if=current
@@ -363,6 +371,8 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
                 task = asyncio.current_task()
                 if task is None or task.cancelling():
                     raise
+                if self._coordinator.cancel_counter == preemptions:
+                    return
 
     async def stop_notify(self) -> None:
         """Stop the FFE1 state subscription."""

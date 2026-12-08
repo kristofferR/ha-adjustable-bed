@@ -20,6 +20,7 @@ from ...command_scheduler import (
     CommandKind,
     capture_caller_cancellation,
     command_frames_counted,
+    copy_context_without_command,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -130,7 +131,8 @@ class FlexirestController(SophieController):
             except (BleakError, ConnectionError, RuntimeError) as err:
                 _LOGGER.debug("FlexiRest volume query failed: %s", err)
 
-        self._volume_task = asyncio.create_task(read())
+        # Not the reporting command's context: its cancel event would end every try.
+        self._volume_task = asyncio.create_task(read(), context=copy_context_without_command())
 
     def _cancel_startup(self) -> None:
         super()._cancel_startup()

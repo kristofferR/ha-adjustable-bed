@@ -700,3 +700,54 @@ async def test_audio_writes_recheck_the_reported_flag(controller):
         with pytest.raises(HomeAssistantError):
             await write
     controller.client.write_gatt_char.assert_not_awaited()
+
+
+async def test_held_volume_query_runs_outside_the_reporting_command(controller):
+    """A command's cancel event would cancel every try of a query that inherited it."""
+    from custom_components.adjustable_bed import command_scheduler
+
+    seen = []
+
+    async def run(query, **_):
+        seen.append(command_scheduler.current_command_context())
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    await controller._startup_step(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    token = command_scheduler._CURRENT_COMMAND_CONTEXT.set(object())  # any inherited context fails the test
+    try:
+        controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
+    finally:
+        command_scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
+    assert controller._volume_task is not None
+    await controller._volume_task
+    assert seen == [None]
+
+
+@pytest.mark.parametrize("preempted", [False, True])
+async def test_a_cancelled_volume_query_retries_only_after_a_new_command(controller, preempted):
+    """A cancellation no command caused ends the query instead of spinning."""
+    tries = 0
+
+    async def run(query, **_):
+        nonlocal tries
+        tries += 1
+        # A loop that retries without yielding would freeze Home Assistant.
+        assert tries <= 2, "retried without a new command"
+        if tries == 1:
+            if preempted:
+                controller._coordinator.cancel_counter += 1
+            raise asyncio.CancelledError
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    await controller._startup_step(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    controller.client.write_gatt_char.reset_mock()
+    controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
+    assert controller._volume_task is not None
+    async with asyncio.timeout(1):
+        await controller._volume_task
+    assert tries == (2 if preempted else 1)
+    assert (frames(controller) == ["FFFFFFFF0100150B001D04"]) is preempted
