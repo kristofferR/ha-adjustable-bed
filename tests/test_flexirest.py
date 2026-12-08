@@ -820,19 +820,3 @@ async def test_a_stop_before_startup_reaches_the_link_still_arms_the_volume_quer
     await controller._volume_task
     assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067
 
-
-async def test_a_stop_after_the_volume_query_was_written_does_not_send_it_again(controller):
-    async def run(query, **_):
-        await query(controller)
-        controller._coordinator.cancel_counter += 1  # A STOP lands during the write.
-        raise asyncio.CancelledError
-
-    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
-    controller._remember_audio(True)
-    controller._session = MagicMock(is_current=MagicMock(return_value=True))
-    controller.client.write_gatt_char.reset_mock()
-    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
-    assert controller._volume_task is not None
-    async with asyncio.timeout(1):
-        await controller._volume_task
-    assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067, once

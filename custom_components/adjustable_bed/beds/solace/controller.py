@@ -353,18 +353,16 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
         """Queue one state query, again after every command that preempts it.
 
         A cancellation no new command caused ends the query instead of retrying,
-        so it can never spin, and one that came after the query started writing
-        does not send it again.
+        so it can never spin. A command that preempts it mid-write may get it
+        sent twice: a read asked again costs one more reply, while one not asked
+        again leaves its state unknown.
         """
-        started = False
 
         async def query(controller: BedController) -> None:
-            nonlocal started
             if controller is self and current():
-                started = True
                 await send()
 
-        while current() and not started:
+        while current():
             preemptions = self._coordinator.cancel_counter
             try:
                 await self._coordinator.async_execute_controller_query(
