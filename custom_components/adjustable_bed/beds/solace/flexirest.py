@@ -107,16 +107,17 @@ class FlexirestController(SophieController):
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
         return [*app.startup_schedule(), (app.VOLUME_QUERY_DELAY_MS, app.VOLUME_QUERY)]
 
-    async def _startup_step(self, frame: bytes | None, generation: int) -> None:
+    def _startup_detached(self, frame: bytes | None, generation: int) -> bool:
         # The volume query belongs to the music panel, shown once a reply reports
-        # audio; until then it waits for that reply on this session. It runs on
-        # its own, so a command that preempts startup does not drop it.
-        if frame == app.VOLUME_QUERY:
-            self._volume_pending = generation
-            if self._audio is True:
-                self._send_pending_volume_query()
-            return
-        await super()._startup_step(frame, generation)
+        # audio; until then it waits for that reply on this session. It is armed
+        # at its time and runs on its own, so a command that preempts startup,
+        # even while startup waits for the link, does not drop it.
+        if frame != app.VOLUME_QUERY:
+            return False
+        self._volume_pending = generation
+        if self._audio is True:
+            self._send_pending_volume_query()
+        return True
 
     def _send_pending_volume_query(self) -> None:
         """Send the held-back startup volume query once, on the session that held it."""

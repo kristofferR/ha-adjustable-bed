@@ -365,6 +365,10 @@ class SophieControls(SolaceController):
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
         """Return timed queries or app-owned startup operations."""
 
+    def _startup_detached(self, frame: bytes | None, generation: int) -> bool:
+        """Take a step that runs on its own task instead of the startup queue."""
+        return False
+
     async def _startup_step(self, frame: bytes | None, generation: int) -> None:
         if frame is None:
             await self.sync_clock()
@@ -380,6 +384,8 @@ class SophieControls(SolaceController):
                 await asyncio.sleep(max(0, start + offset / 1000 - loop.time()))
                 if generation != self._generation or not session.is_current():
                     return
+                if self._startup_detached(frame, generation):
+                    continue
 
                 async def query(controller: BedController, frame: bytes | None = frame) -> None:
                     if (

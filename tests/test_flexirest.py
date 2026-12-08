@@ -667,7 +667,7 @@ async def test_late_audio_reply_sends_the_held_volume_query_once(controller):
 async def test_held_volume_query_ends_with_its_session(controller):
     controller._coordinator.async_execute_controller_query = AsyncMock()
     controller._session = MagicMock(is_current=MagicMock(return_value=True))
-    await controller._startup_step(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
     controller.on_disconnect()
     controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))
     await asyncio.sleep(0)
@@ -717,7 +717,7 @@ async def test_held_volume_query_runs_outside_the_reporting_command(controller):
 
     controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
     controller._session = MagicMock(is_current=MagicMock(return_value=True))
-    await controller._startup_step(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
     token = command_scheduler._CURRENT_COMMAND_CONTEXT.set(object())  # any inherited context fails the test
     try:
         controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
@@ -746,7 +746,7 @@ async def test_a_cancelled_volume_query_retries_only_after_a_new_command(control
 
     controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
     controller._session = MagicMock(is_current=MagicMock(return_value=True))
-    await controller._startup_step(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
     controller.client.write_gatt_char.reset_mock()
     controller._parse_notification(bytes.fromhex("FFFFFFFF0100030B010C04"))  # N6, audio
     assert controller._volume_task is not None
@@ -772,7 +772,7 @@ async def test_a_stop_preempting_the_startup_volume_step_still_asks_once(control
     controller._remember_audio(True)
     controller._session = MagicMock(is_current=MagicMock(return_value=True))
     controller.client.write_gatt_char.reset_mock()
-    await controller._startup_step(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
     assert controller._volume_task is not None
     async with asyncio.timeout(1):
         await controller._volume_task
@@ -796,3 +796,43 @@ async def test_startup_runs_outside_the_connecting_command(controller):
         command_scheduler._CURRENT_COMMAND_CONTEXT.reset(token)
     await controller._startup_task
     assert seen == [None]
+
+
+async def test_a_stop_before_startup_reaches_the_link_still_arms_the_volume_query(controller):
+    """Armed at its time, not inside the startup queue a STOP can preempt."""
+
+    async def run(query, **_):
+        # Every startup step is preempted while it waits for the link.
+        if asyncio.current_task() is not controller._volume_task:
+            raise asyncio.CancelledError
+        await query(controller)
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._remember_audio(True)
+    session = MagicMock(is_current=MagicMock(return_value=True))
+    controller._session = session
+    controller.client.write_gatt_char.reset_mock()
+    with patch(
+        "custom_components.adjustable_bed.beds.solace.sophie.asyncio.sleep", new_callable=AsyncMock
+    ):
+        await controller._startup(session, controller._generation)
+    assert controller._volume_task is not None
+    await controller._volume_task
+    assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067
+
+
+async def test_a_stop_after_the_volume_query_was_written_does_not_send_it_again(controller):
+    async def run(query, **_):
+        await query(controller)
+        controller._coordinator.cancel_counter += 1  # A STOP lands during the write.
+        raise asyncio.CancelledError
+
+    controller._coordinator.async_execute_controller_query = AsyncMock(side_effect=run)
+    controller._remember_audio(True)
+    controller._session = MagicMock(is_current=MagicMock(return_value=True))
+    controller.client.write_gatt_char.reset_mock()
+    controller._startup_detached(bytes.fromhex("FFFFFFFF0100150B001D04"), controller._generation)
+    assert controller._volume_task is not None
+    async with asyncio.timeout(1):
+        await controller._volume_task
+    assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067, once
