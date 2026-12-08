@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable, Mapping
 from contextlib import AbstractContextManager
 from dataclasses import replace
@@ -10,6 +11,7 @@ from typing import TYPE_CHECKING, Final
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
+from bleak.exc import BleakError
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_PRESETS
@@ -18,6 +20,7 @@ from ...command_scheduler import (
     CommandKind,
     capture_caller_cancellation,
     command_frames_counted,
+    copy_context_without_command,
     current_command_context,
     note_frame_skipped,
     note_frame_written,
@@ -49,6 +52,8 @@ from .sophie_state import (
     SYNC_SUPPORTED,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 FAULT: Final = StateKey[str]("flexirest_fault")
 ALARM_AUDIO: Final = StateKey[bool]("flexirest_alarm_audio")
 
@@ -75,6 +80,9 @@ class FlexirestController(SophieController):
         )
         self._reported_alarm: tuple[int, bytes] | None = None
         self._session: ControllerSession | None = None
+        # The startup volume query a session held back until a reply reports audio.
+        self._volume_pending: int | None = None
+        self._volume_task: asyncio.Task[None] | None = None
 
     @property
     def profile(self) -> SolaceProfile:
@@ -99,11 +107,43 @@ class FlexirestController(SophieController):
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
         return [*app.startup_schedule(), (app.VOLUME_QUERY_DELAY_MS, app.VOLUME_QUERY)]
 
-    async def _startup_step(self, frame: bytes | None, generation: int) -> None:
-        # The volume query belongs to the music panel, shown once a reply reports audio.
-        if frame == app.VOLUME_QUERY and self._audio is not True:
+    def _startup_detached(self, frame: bytes | None, generation: int) -> bool:
+        # The volume query belongs to the music panel, shown once a reply reports
+        # audio; until then it waits for that reply on this session. It is armed
+        # at its time and runs on its own, so a command that preempts startup,
+        # even while startup waits for the link, does not drop it.
+        if frame != app.VOLUME_QUERY:
+            return False
+        self._volume_pending = generation
+        if self._audio is True:
+            self._send_pending_volume_query()
+        return True
+
+    def _send_pending_volume_query(self) -> None:
+        """Send the held-back startup volume query once, on the session that held it."""
+        generation, session = self._volume_pending, self._session
+        if generation != self._generation or session is None or not session.is_current():
             return
-        await super()._startup_step(frame, generation)
+        self._volume_pending = None
+
+        def current() -> bool:
+            return generation == self._generation and session.is_current()
+
+        async def read() -> None:
+            try:
+                await self._query_until_sent(lambda: self.write_command(app.VOLUME_QUERY), current)
+            except (BleakError, ConnectionError, RuntimeError) as err:
+                _LOGGER.debug("FlexiRest volume query failed: %s", err)
+
+        # Not the reporting command's context: its cancel event would end every try.
+        self._volume_task = asyncio.create_task(read(), context=copy_context_without_command())
+
+    def _cancel_startup(self) -> None:
+        super()._cancel_startup()
+        self._volume_pending = None
+        if self._volume_task is not None:
+            self._volume_task.cancel()
+            self._volume_task = None
 
     def _current_identity(self) -> tuple[str, object, object, int]:
         data = self._coordinator.entry.data
@@ -504,6 +544,8 @@ class FlexirestController(SophieController):
         session = self._session
         if changed and session is not None and session.is_current():
             session.persist_capability_snapshot()
+        if audio:
+            self._send_pending_volume_query()
         return audio
 
     async def lights_off(self) -> None:

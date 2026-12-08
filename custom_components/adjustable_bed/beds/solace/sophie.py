@@ -18,6 +18,7 @@ from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_PRESET_SAVE
 from ...codec import ff_frame as codec
 from ...command_scheduler import (
+    copy_context_without_command,
     current_command_context,
     note_frame_written,
 )
@@ -355,11 +356,18 @@ class SophieControls(SolaceController):
     async def async_after_connect(self, session: ControllerSession) -> None:
         self._cancel_startup()
         generation = self._generation
-        self._startup_task = asyncio.create_task(self._startup(session, generation))
+        # Not the connecting command's: its cancel event would end every step.
+        self._startup_task = asyncio.create_task(
+            self._startup(session, generation), context=copy_context_without_command()
+        )
 
     @abstractmethod
     def _startup_schedule(self) -> list[tuple[int, bytes | None]]:
         """Return timed queries or app-owned startup operations."""
+
+    def _startup_detached(self, frame: bytes | None, generation: int) -> bool:
+        """Take a step that runs on its own task instead of the startup queue."""
+        return False
 
     async def _startup_step(self, frame: bytes | None, generation: int) -> None:
         if frame is None:
@@ -376,6 +384,8 @@ class SophieControls(SolaceController):
                 await asyncio.sleep(max(0, start + offset / 1000 - loop.time()))
                 if generation != self._generation or not session.is_current():
                     return
+                if self._startup_detached(frame, generation):
+                    continue
 
                 async def query(controller: BedController, frame: bytes | None = frame) -> None:
                     if (

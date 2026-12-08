@@ -128636,8 +128636,8 @@
 "solace:flexirest:qms2": {
 "info": {"bed_type": "solace", "controller": "FlexirestController", "module": "solace.flexirest", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"0000ffe1","notify","",1,0],[1000,"0000ffe1",true,"ffffffff01000111030406052601024a04",1,0],[1007,"0000ffe1",true,"ffffffff050005ff23c728",1,0],[1500,"0000ffe1",true,"ffffffff01000a0b0f2104",1,0],[2300,"0000ffe1",true,"ffffffff03002800039f09",1,0],[2800,"0000ffe1",true,"ffffffff03003000031f0e",1,0],[3300,"0000ffe1",true,"ffffffff03001800039f06",1,0],[3800,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[4300,"0000ffe1",true,"ffffffff03003800039ecc",1,0],[4800,"0000ffe1",true,"ffffffff0100150b001d04",1,0]]},
-"head_up": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000000116c0",1,0],[5000,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
+"connect": {"status":"ok","writes":[[0,"0000ffe1","notify","",1,0],[1000,"0000ffe1",true,"ffffffff01000111030406052601024a04",1,0],[1007,"0000ffe1",true,"ffffffff050005ff23c728",1,0],[1500,"0000ffe1",true,"ffffffff01000a0b0f2104",1,0],[2300,"0000ffe1",true,"ffffffff03002800039f09",1,0],[2800,"0000ffe1",true,"ffffffff03003000031f0e",1,0],[3300,"0000ffe1",true,"ffffffff03001800039f06",1,0],[3800,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[4300,"0000ffe1",true,"ffffffff03003800039ecc",1,0]]},
+"head_up": {"status":"ok","writes":[[7,"0000ffe1",true,"ffffffff050000000116c0",1,0],[5000,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
 "head_down": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000000256c1",1,0],[5000,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
 "head_stop": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
 "back_up": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000000039701",1,0],[5000,"0000ffe1",true,"ffffffff0500000000d700",1,0]]},
@@ -128732,7 +128732,8 @@
 "select:solace_music_track=3": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0100130b031e04",1,0]]},
 "select:solace_music_track=4": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0100130b041f04",1,0]]},
 "select:solace_music_track=5": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0100130b052004",1,0]]},
-"massage_circulation_lumbar": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000500e6468b",1,0]]}
+"massage_circulation_lumbar": {"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000500e6468b",1,0]]},
+"background": {"status":"background","writes":[[4800,"0000ffe1",true,"ffffffff0100150b001d04",1,0]]}
 }},
 "solace:flexirest:standard": {
 "info": {"bed_type": "solace", "controller": "FlexirestController", "module": "solace.flexirest", "pulse": [10, 100]},

@@ -654,13 +654,12 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
         if not self.model.as_layout:
             raise ValueError("This bed model's speaker has no such control")
         link = self._live()
-        # Like the app, assume the new state until the bed's next D0 report.
-        shown = (keys.PLAYING(playing),) if self._burst.sends_command else ()
-        with self.sent_state(*shown, is_current=lambda: self._link is link):
-            await self._tap(
-                codec.setting(11, *(app.AS_PLAY if playing else app.AS_PAUSE)),
-                codec.setting(0xAA),
-            )
+        await self._tap(
+            codec.setting(11, *(app.AS_PLAY if playing else app.AS_PAUSE)),
+            codec.setting(0xAA),
+        )
+        # A delivered key does not prove playback changed: show only the D0 reply.
+        await self._send(codec.query(True), link)
 
     @property
     def controller_media_player_specs(self) -> tuple[ControllerMediaPlayerSpec, ...]:
@@ -826,10 +825,15 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
                 "Only the I and HI models have this slider. Choose a level from 0 to 100"
             )
         link = self._live()
-        # The bed reports the level only when queried, so show what was sent.
-        shown = (_LEVELS[name](value),) if self._burst.sends_command else ()
+        # The bed reports levels only when queried. The sliders show what was
+        # sent; the speaker shows only the volume the bed reports, so ask it.
+        shown = (
+            (_LEVELS[name](value),) if name != "volume" and self._burst.sends_command else ()
+        )
         with self.sent_state(*shown, is_current=lambda: self._link is link):
             await self._tap(codec.setting(11, app.I_LEVELS[name], value), codec.setting(0xAA))
+        if name == "volume":
+            await self._send(codec.query(True), link)
 
     def validate_request(self, request: Request) -> None:
         op = request.operation

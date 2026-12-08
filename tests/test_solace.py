@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -458,6 +459,8 @@ class TestSolaceProfiles:
         await hass.async_block_till_done()
         assert hass.states.get(speaker).state == "on"
         assert hass.states.get(speaker).attributes["volume_level"] == 1.0
+        # One of the bed's five levels, for the card's slider.
+        assert hass.states.get(speaker).attributes["volume_step"] == 0.25
 
         notify_callback(
             SOLACE_CHAR_UUID,
@@ -491,6 +494,93 @@ class TestSolaceProfiles:
         light_state = hass.states.get(light_entity_id)
         assert light_state is not None
         assert light_state.state == "7.0"
+
+    async def test_speaker_follows_a_reported_no_audio_bed(
+        self,
+        hass: HomeAssistant,
+        mock_solace_config_entry,
+        mock_coordinator_connected,
+        mock_async_ble_device_from_address: MagicMock,
+        mock_bleak_client: MagicMock,
+        enable_custom_integrations,
+    ) -> None:
+        """The name promises audio until the bed's own reply says it has none."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        from custom_components.adjustable_bed.runtime_data import entry_runtime
+
+        del mock_coordinator_connected, enable_custom_integrations
+        mock_async_ble_device_from_address.return_value.name = "SealyMF Base"
+        hass.config_entries.async_update_entry(
+            mock_solace_config_entry,
+            data={**mock_solace_config_entry.data, CONF_CONNECTION_MODE: "release"},
+        )
+        await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+        await hass.async_block_till_done()
+        speaker = er.async_get(hass).async_get_entity_id(
+            "media_player", DOMAIN, "AA:BB:CC:DD:EE:FF_controller_media_player_speaker"
+        )
+        assert speaker is not None
+        assert hass.states.get(speaker).state != "unavailable"
+
+        notify_callback = mock_bleak_client.start_notify.await_args.args[1]
+        notify_callback(SOLACE_CHAR_UUID, bytearray.fromhex("FFFFFFFF0100030B000B04"))
+        await hass.async_block_till_done()
+        assert hass.states.get(speaker).state == "unavailable"
+        mock_bleak_client.write_gatt_char.reset_mock()
+        await hass.services.async_call(
+            "media_player", "volume_set", {"entity_id": speaker, "volume_level": 0.5}, blocking=True
+        )
+        # A queued or scripted call that reaches the controller is refused too.
+        controller = entry_runtime(hass, mock_solace_config_entry.entry_id).controller
+        with pytest.raises(HomeAssistantError):
+            await controller.solace_set_audio_volume(3)
+        mock_bleak_client.write_gatt_char.assert_not_awaited()
+
+    async def test_motor_command_preempting_startup_still_gets_the_volume_asked(
+        self,
+        hass: HomeAssistant,
+        mock_solace_config_entry,
+        mock_coordinator_connected,
+        mock_async_ble_device_from_address: MagicMock,
+        mock_bleak_client: MagicMock,
+        enable_custom_integrations,
+    ) -> None:
+        """A movement during the startup queries does not leave the Speaker's volume unknown."""
+        del mock_coordinator_connected, enable_custom_integrations
+        mock_async_ble_device_from_address.return_value.name = "SealyMF Base"
+        hass.config_entries.async_update_entry(
+            mock_solace_config_entry,
+            data={**mock_solace_config_entry.data, CONF_CONNECTION_MODE: "always"},
+        )
+        held = asyncio.Event()
+        real_sleep = asyncio.sleep
+
+        async def sleep(delay: float, *args: object) -> None:
+            # Hold the batch after its first query, where a movement preempts it.
+            if delay == 0.5 and not held.is_set():
+                held.set()
+                await asyncio.Event().wait()
+            await real_sleep(0)
+
+        with patch("custom_components.adjustable_bed.beds.solace.controller.asyncio.sleep", sleep):
+            await hass.config_entries.async_setup(mock_solace_config_entry.entry_id)
+            await hass.async_block_till_done(wait_background_tasks=False)
+            async with asyncio.timeout(5):
+                await held.wait()
+            registry = er.async_get(hass)
+            flat = registry.async_get_entity_id("button", DOMAIN, "AA:BB:CC:DD:EE:FF_preset_flat")
+            assert flat is not None
+            await hass.services.async_call("button", "press", {"entity_id": flat}, blocking=True)
+            await hass.async_block_till_done()
+        writes = [call.args[1].hex() for call in mock_bleak_client.write_gatt_char.await_args_list]
+        # The movement preempted the batch after its first query; the volume query follows it.
+        assert writes[1:] == [
+            SolaceCommands.QUERY_Q2[0].hex(),
+            resolve_solace_profile("SealyMF Base").flat.hex(),
+            "ffffffff0100150b001d04",
+        ]
+        await hass.config_entries.async_unload(mock_solace_config_entry.entry_id)
 
     async def test_non_motionflex_setup_removes_motionflex_only_entities(
         self,
