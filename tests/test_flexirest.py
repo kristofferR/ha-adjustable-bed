@@ -819,4 +819,3 @@ async def test_a_stop_before_startup_reaches_the_link_still_arms_the_volume_quer
     assert controller._volume_task is not None
     await controller._volume_task
     assert frames(controller) == ["FFFFFFFF0100150B001D04"]  # C067
-
