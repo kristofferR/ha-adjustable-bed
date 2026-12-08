@@ -184,8 +184,7 @@ Choose [Aeroflex](#aeroflex) for beds that use that app.
 
 ### Home Assistant setup
 
-The bed-type list has one **RMControl and SVEN & SON apps, and Richmat remotes ·
-Richmat** row, and each other Richmat app has a row of its own,
+The bed-type list has one **RMControl app and Richmat remotes · Richmat** row, and each other Richmat app has a row of its own,
 such as **Revive Control app · Richmat**. A detected Richmat bed opens the same
 question.
 Setup then asks which app you use; the bed's name and services never decide it.
@@ -201,7 +200,7 @@ Setup then asks which app you use; the bed's name and services never decide it.
    [Classic Richmat apps](#classic-richmat-apps)).
 4. **SleepFunction Bed Control:** choose the four-character layout under
    [SleepFunction Bed Control](#sleepfunction-bed-control).
-5. **SVEN & SON app, or a Richmat remote:** choose the remote
+5. **No app: Richmat remote:** choose the remote
    code. A code the Bluetooth name carries is preselected (see
    [Richmat remotes](#richmat-remotes)).
 

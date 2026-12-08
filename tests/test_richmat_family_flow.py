@@ -141,7 +141,7 @@ async def test_generic_richmat_switch_requires_a_majestic_product(hass):
 
 def test_every_app_has_a_searchable_row_and_the_family_row_stays_short():
     rows = {option["value"]: option["label"] for option in get_bed_type_options()}
-    for app in ("RMControl", "SVEN & SON", "Richmat remotes"):
+    for app in ("RMControl", "Richmat remotes"):
         assert app in rows[const.BED_TYPE_RICHMAT]
     assert len(rows[const.BED_TYPE_RICHMAT]) < 100
     # Each other app is found by its own name and selects its own route.

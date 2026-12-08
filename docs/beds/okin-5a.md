@@ -322,8 +322,8 @@ framing and actions. Do not interchange the command sets.
   the Nectar Move app profile.
 - Some Nectar bases advertise only as `OKIN-XXXXXX`. Those names are ambiguous
   with classic Okimat, seven-byte Nectar and newer CST controllers, so setup
-  prompts for the Okin-family protocol. Choose **Nectar bed** under **Okin (other
-  receivers)** only for the seven-byte protocol.
+  prompts for the Okin-family protocol. Choose **Nectar bed (Nectar Adjustable app)** under **Okin (other
+  beds and remotes)** only for the seven-byte protocol.
 - Select **Nectar Move · Okin** explicitly when setting up that app profile; shared
   advertisements and Device Information are not sufficient to choose it.
 - The `62741523-...` OKIN service, `90311623-...` CSS service, and Nordic DFU
@@ -368,7 +368,7 @@ controller sent, from MaximumWorf's
   service rather than the OKIN service, so it is not confused with other Okin
   beds during detection.
 - Detection: a device name starting with `iflex` (case-insensitive), or choose
-  **Okin (other receivers)**, then **Mattress Firm 900 or iFlex bed**.
+  **Okin (other beds and remotes)**, then **Mattress Firm 900 or iFlex bed**.
 - Initialization: the two connection frames in the
   [connection table](#framing-and-checksum), in that order, each followed by
   100 ms; the [profile summary](#choosing-a-profile) gives the write mode.
@@ -419,7 +419,7 @@ For a Sealy Posturematic bed with this receiver (a Bluetooth name starting
 with `Star35`), use this profile: it is the one tested on a real bed, a Sealy
 Element. A discovered `Star35` bed offers it as the detected receiver. To add the
 bed yourself, choose **My app isn't listed, or I don't know**, then **Okin
-(other receivers)** and **Sealy Posturematic or DewertOkin Star bed**. The
+(other beds and remotes)** and **Sealy Posturematic or DewertOkin Star bed**. The
 [Sealy Posturematic app](#sealy-posturematic-app) row follows the newer app and
 has not been tested yet.
 

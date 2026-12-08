@@ -780,7 +780,7 @@ async def test_link_admission_refuses_before_any_write(
         advertise(client, NAMES["sfd1_p1"], source="different-source", connected=False)
     coordinator, control, session = await connected(hass, client)
     try:
-        with pytest.raises(BedNotConnectedError, match="Softide 3.3.5"):
+        with pytest.raises(BedNotConnectedError, match="Softide"):
             await control.async_on_connect(session)
         with pytest.raises(BedNotConnectedError):
             await control.preset_flat()

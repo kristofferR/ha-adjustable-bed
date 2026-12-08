@@ -71,7 +71,7 @@ you chose:
 Some apps need a choice no advertisement can make, such as the model in the
 Glideaway Motion app. Each bed guide's setup section says what to pick.
 
-**Older ORE remote**, under **Okin (other receivers)** in the brand list, keeps
+**Older ORE remote**, under **Okin (other beds and remotes)** in the brand list, keeps
 older ORE setups working. Beds you control
 with the Dynasty Bases, MaxCoil Una, Bedsense Bases, Avanti Bases,
 AMERICANSTAR, SIALIY or INNOVA app use [that app's row](beds/keeson.md#ore-comfort-bed-profiles)

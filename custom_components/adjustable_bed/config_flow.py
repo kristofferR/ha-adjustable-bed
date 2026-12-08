@@ -1434,7 +1434,7 @@ def _offer_another_app(schema: vol.Schema) -> vol.Schema:
 
 
 def _family_rows(
-    detected: str | None = None, other_receivers: str = "Okin (other receivers)"
+    detected: str | None = None, other_receivers: str = "Okin (other beds and remotes)"
 ) -> list[tuple[str, str]]:
     """Return the brand list's rows, as (choice, label), from the bed-type list.
 
@@ -6416,7 +6416,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # A device picked first keeps its confidently detected route.
         detected = self._detected_route()
         other_receivers = await self._get_config_translation(
-            "step.select_family.data.okin_receivers", "Okin (other receivers)"
+            "step.select_family.data.okin_receivers", "Okin (other beds and remotes)"
         )
         picker = _SearchableSelect(
             [

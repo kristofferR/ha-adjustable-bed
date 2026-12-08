@@ -1474,7 +1474,7 @@ RICHMAT_FAMILY: Final = AppFamily(
     row=BED_TYPE_RICHMAT,
     name="Richmat",
     # Each other app is its own row too (lists_members).
-    apps="RMControl and SVEN & SON apps, and Richmat remotes",
+    apps="RMControl app and Richmat remotes",
     answers={
         "richmat_420": Answer("richmat_app"),
         "jerome_adjustable_base": Answer(BED_TYPE_JEROME_ADJUSTABLE_BASE, data=_NO_RMCONTROL),
