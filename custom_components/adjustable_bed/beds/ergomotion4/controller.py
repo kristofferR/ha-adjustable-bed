@@ -649,9 +649,9 @@ class Ergomotion4Controller(AppController):
             await self.await_report(
                 lambda: self._light is not None, lambda: self.write_command(codec.STATUS_QUERY)
             )
+        if self._coordinator.cancel_command.is_set():
+            return
         if self._light is None:
-            if self._coordinator.cancel_command.is_set():
-                return
             raise ValueError("Wait for reported light state before changing power")
         if self._light is enabled:
             return
