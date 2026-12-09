@@ -385,6 +385,20 @@ async def test_first_press_after_reconnect_waits_for_the_state_reply(pauses, pre
         await pressed
     assert frames(ctrl) == ["00b0", *expected]
 
+
+@pytest.mark.parametrize("press", ["lights_off", "massage_mode_step", "massage_toggle"])
+async def test_stop_while_waiting_for_the_state_reply_returns_quietly(pauses, press):
+    ctrl = make()
+    await ctrl.async_discover_capabilities()
+
+    async def stop_after_query(*args, **kwargs):
+        ctrl._coordinator.cancel_command.set()
+
+    ctrl.client.write_gatt_char.side_effect = stop_after_query
+    async with asyncio.timeout(1):
+        await getattr(ctrl, press)()
+    assert frames(ctrl) == ["00b0"]
+
 async def test_held_named_preset_and_chord_use_same_frames_without_invented_save(pauses):
     ctrl = make()
     await ctrl.async_discover_capabilities()

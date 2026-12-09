@@ -623,6 +623,8 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
             if self._coordinator.cancel_command.is_set():
                 return
             raise ValueError("Read automatic-light state before changing its toggle")
+        if not self.supports_automatic_light:
+            raise ValueError("Automatic lighting requires the bed's reported capability")
         if self._automatic_light != enabled:
             if self.dreamhd:
                 await self._click(codec.AUTOMATIC_LIGHT_TOGGLE)

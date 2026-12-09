@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from bleak.exc import BleakError
 
-from custom_components.adjustable_bed.beds.leggett.okin import LeggettOkinController
+from custom_components.adjustable_bed.beds.leggett.okin import STATUS_UUID, LeggettOkinController
 from custom_components.adjustable_bed.const import (
     LEGGETT_OKIN_CHAR_UUID,
     LEGGETT_OKIN_NOTIFY_CHAR_UUID,
@@ -568,6 +568,7 @@ async def test_unknown_or_unconfirmed_light_state_never_causes_a_retry_toggle():
     from homeassistant.exceptions import HomeAssistantError
 
     controller = make_controller()
+    controller._notify_started.add(STATUS_UUID)
     no_wait = patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0)
     with no_wait, raises_key("light_state_unknown", HomeAssistantError):
         await controller.lights_on()
@@ -590,6 +591,7 @@ async def test_unknown_or_unconfirmed_light_state_never_causes_a_retry_toggle():
 
 async def test_first_light_press_after_reconnect_waits_for_the_status_reply():
     controller = make_controller()
+    controller._notify_started.add(STATUS_UUID)
     controller._tap_keycode = AsyncMock()
     pressed = asyncio.create_task(controller.lights_on())
     async with asyncio.timeout(1):

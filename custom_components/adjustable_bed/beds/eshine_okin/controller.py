@@ -186,7 +186,9 @@ class EshineOkinController(BedController):
     async def _set_light(self, desired: bool) -> None:
         if not self.supports_lights:
             raise ValueError("E2000 has no Night Light control")
-        observed = (await self._massage_state()).get("light")
+        if (state := await self._massage_state()) is None:
+            return
+        observed = state.get("light")
         if observed is None:
             raise ValueError(
                 "Refresh light state before using turn_on or turn_off; toggle is available"
@@ -268,18 +270,19 @@ class EshineOkinController(BedController):
             for group in (("massage", "alarm") if self.supports_massage else ("alarm",))
         )
 
-    async def _massage_state(self) -> dict[str, StateValue]:
+    async def _massage_state(self) -> dict[str, StateValue] | None:
         """Return the reported massage and light state, asking the bed when unknown.
 
         A disconnect clears it, so the first control after a reconnect can run
-        before the bed has answered the query sent on connect.
+        before the bed has answered the query sent on connect. None means STOP
+        ended the wait; an empty dict means the bed did not answer.
         """
         session = self._live()
         if not await self.await_report(
             lambda: "massage" in self._observed,
             lambda: self.write_command(COMMANDS["query_state"]),
         ):
-            return {}
+            return None if self._coordinator.cancel_command.is_set() else {}
         self._live(session)
         return self._observed["massage"]
 
@@ -465,8 +468,11 @@ class EshineOkinController(BedController):
             raise ValueError("Head Tilt is only exposed by E5000")
         if action == "light" and not self.supports_lights:
             raise ValueError("E2000 has no Night Light control")
-        if action == "massage_wave" and not (await self._massage_state()).get("enabled"):
-            raise ValueError("Refresh massage state and enable massage before changing the wave")
+        if action == "massage_wave":
+            if (state := await self._massage_state()) is None:
+                return
+            if not state.get("enabled"):
+                raise ValueError("Refresh massage state and enable massage before changing the wave")
         session = self._live()
         if action == "stop":
             await self._send_stop()
@@ -653,7 +659,8 @@ class EshineOkinController(BedController):
     async def massage_toggle(self) -> None:
         if not self.supports_massage:
             raise ValueError("E2000 has no massage controls")
-        state = await self._massage_state()
+        if (state := await self._massage_state()) is None:
+            return
         if "enabled" not in state:
             raise ValueError("Refresh massage state before toggling massage")
         await self.execute_action("massage_off" if state["enabled"] else "massage_on")

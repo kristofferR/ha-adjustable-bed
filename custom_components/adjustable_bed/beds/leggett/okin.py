@@ -1135,9 +1135,14 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         if not self.supports_light_state_feedback:
             await self.lights_toggle()
             return
-        if not await self.await_report(
-            lambda: self._light_is_on is not None, self._request_status
-        ):
+        # Without the status subscription no report can arrive.
+        if STATUS_UUID not in self._notify_started:
+            known = self._light_is_on is not None
+        else:
+            known = await self.await_report(
+                lambda: self._light_is_on is not None, self._request_status
+            )
+        if not known:
             if self._coordinator.cancel_command.is_set():
                 return
             raise failed("light_state_unknown")
