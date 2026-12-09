@@ -1,6 +1,6 @@
 # Okin and DewertOkin
 
-**Status:** Partly tested (Okimat, Prodigy CE / CU170 and the RF ECO BT stair lift; each profile states its own status)
+**Status:** Partly tested (Okimat, Prodigy CE / CU170, eShine E3000 / E3100 and the RF ECO BT stair lift; each profile states its own status)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), david_nagy, corne, PT, MarcusW and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
 
@@ -3505,7 +3505,11 @@ Based on AdjustableM5X4 1.0.1 (`com.starcode.abm5_4`).
 
 **App:** [eShine](https://play.google.com/store/apps/details?id=com.okin.eshine) 1.1.8 (22), `com.okin.eshine`
 
-**Status:** Not yet tested
+**Status:** Partly tested (E3000 / E3100; E2000 and E5000 need testing)
+
+E3000 / E3100 was tested on two beds in [discussion #1011](https://github.com/kristofferR/ha-adjustable-bed/discussions/1011):
+movement, presets, the under-bed lights, massage and the alarm sensor work.
+Combining the two beds was not tried.
 
 One profile per product selector in the app: E2000 (`eshine_e2000`),
 E3000/E3100 (`eshine_e30003100`, one selector) and E5000 (`eshine_e5000`). They
@@ -3571,7 +3575,7 @@ column lists the products that expose it.
 | Massage on, off | `massage_on`, `massage_off` | One write, then a state query |
 | Head and Foot strength, timer | `massage_head_strength`, `massage_foot_strength`, `massage_timer` | One increment or cycle, then a state query |
 | Massage wave | `massage_wave` | One increment, only while massage is reported on |
-| STOP | `stop` | Movement and release request |
+| STOP | `stop` | Ends a movement Home Assistant is running; the bed's remote has no Stop key and massage keeps running |
 
 | Request | Bytes | Description |
 |---|---|---|

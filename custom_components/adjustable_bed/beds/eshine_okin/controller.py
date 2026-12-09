@@ -104,7 +104,12 @@ class EshineOkinController(BedController):
 
     @property
     def protocol_diagnostics(self) -> dict[str, object]:
-        return {"app": "com.okin.eshine", "profile": self.profile.key, "hardware_verified": False}
+        return {
+            "app": "com.okin.eshine",
+            "profile": self.profile.key,
+            # Tested on hardware in discussion #1011.
+            "hardware_verified": self.profile.key == "eshine_e30003100",
+        }
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
