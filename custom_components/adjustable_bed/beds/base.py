@@ -2650,7 +2650,8 @@ class BedController(GattWriter):
         reconnect can run before the bed answers what was asked on connect.
         ``ask`` sends a query the bed already understands; it only prepares the
         control, so its frames are not counted as the command's own. Returns
-        whether the state is known, giving up early on STOP.
+        whether the state is known; a STOP during the wait wins over a report
+        that arrived with it, so the caller stops rather than acts.
         """
         if known():
             return True
@@ -2659,11 +2660,10 @@ class BedController(GattWriter):
                 await ask()
         loop = asyncio.get_running_loop()
         deadline = loop.time() + LIGHT_REPORT_WAIT_SECONDS
-        while not known() and loop.time() < deadline:
-            if self._coordinator.cancel_command.is_set():
-                break
+        cancel = self._coordinator.cancel_command
+        while not known() and loop.time() < deadline and not cancel.is_set():
             await asyncio.sleep(0.05)
-        return known()
+        return known() and not cancel.is_set()
 
     async def _apply_light_toggle(self, on: bool) -> None:
         """Toggle and publish the intended state until the next report."""

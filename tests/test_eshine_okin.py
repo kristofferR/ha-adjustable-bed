@@ -387,12 +387,18 @@ async def test_first_press_after_reconnect_waits_for_the_state_reply(pauses, pre
 
 
 @pytest.mark.parametrize("press", ["lights_off", "massage_mode_step", "massage_toggle"])
-async def test_stop_while_waiting_for_the_state_reply_returns_quietly(pauses, press):
+@pytest.mark.parametrize("with_report", [False, True])
+async def test_stop_while_waiting_for_the_state_reply_returns_quietly(pauses, press, with_report):
     ctrl = make()
     await ctrl.async_discover_capabilities()
+    await ctrl.start_notify()
+    notify, receive = ctrl.client.start_notify.call_args.args
+    ctrl.client.write_gatt_char.reset_mock()
 
     async def stop_after_query(*args, **kwargs):
         ctrl._coordinator.cancel_command.set()
+        if with_report:  # A report arriving with STOP does not resume the control.
+            receive(notify, bytearray.fromhex("a50b0e000258010101000000000100"))
 
     ctrl.client.write_gatt_char.side_effect = stop_after_query
     async with asyncio.timeout(1):
