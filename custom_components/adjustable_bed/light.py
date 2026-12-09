@@ -26,7 +26,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from .beds.octo.runtime import octo_controller
 from .card import CARD_LIGHTING
-from .command_scheduler import Delivery, delivered
+from .command_scheduler import Delivery, current_command_context, delivered
 from .controller_state import ControllerState, sided
 from .entity import AdjustableBedEntity
 from .entity_discovery import async_setup_dynamic_entities
@@ -78,6 +78,13 @@ def _normalize_rgb_color(value: Any) -> tuple[int, int, int] | None:
     if any(channel < 0 or channel > 255 for channel in rgb):
         return None
     return rgb
+
+
+def _stopped() -> bool:
+    """Whether STOP ended the running command, e.g. while the power step waited
+    for the bed's report, so the colour step must not follow."""
+    context = current_command_context()
+    return context is not None and context.cancel_event.is_set()
 
 
 def _brightness_to_level(brightness: int, max_level: int, *, min_level: int) -> int:
@@ -655,6 +662,8 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                         await ctrl.lights_toggle()
                 else:
                     raise ValueError("No RGB color available for this light")
+            if _stopped():
+                return self._shown_on
             if target_rgb is not None:
                 if level is None:
                     await ctrl.set_light_color(target_rgb)
@@ -684,6 +693,8 @@ class AdjustableBedLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         )
         if ctrl.supports_explicit_light_on_control:
             await ctrl.lights_on()
+            if _stopped():
+                return self._shown_on
         await ctrl.set_light_color_rgbw(target_rgbw, intensity)
 
         def shown() -> None:
