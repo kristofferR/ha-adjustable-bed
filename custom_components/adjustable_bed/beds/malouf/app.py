@@ -45,6 +45,7 @@ from ..entity_specs import (
     MotorControlSpec,
     massage_timer_sensor_spec,
 )
+from . import state as malouf_state
 from .state import MASSAGE_REMAINING_MINUTES
 
 if TYPE_CHECKING:
@@ -100,6 +101,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         self._massage_remaining: int | None = None
         self._light_status: int | None = None
         self._light_state_generation = 0
+        self._legacy_assembler = codec.LegacyOkinNotificationAssembler()
 
     @property
     def transport(self) -> TransportKey | None:
@@ -631,6 +633,10 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         """Keep massage/light telemetry active with angle sensing disabled."""
         return self._family == "okin"
 
+    def _light_report_wait_seconds(self) -> float | None:
+        """Use a longer passive wait on legacy OKIN links without a status query."""
+        return None if self._route.status_query else malouf_state.LEGACY_LIGHT_REPORT_WAIT_SECONDS
+
     async def _light_known(self) -> bool:
         """Get the light report, asking on routes with a status query; False on STOP."""
         if self.supports_light_state_feedback:
@@ -638,10 +644,12 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             async def ask() -> None:
                 await self.write_command(codec.STATUS_QUERY)
 
+            query = ask if self._route.status_query else None
             if (
                 not await self.await_report(
                     lambda: self._light_status is not None,
-                    ask if self._route.status_query else None,
+                    query,
+                    timeout=self._light_report_wait_seconds(),
                 )
                 and self._coordinator.cancel_command.is_set()
             ):
@@ -869,6 +877,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         client = self.client
         if client is None:
             raise ConnectionError("Not connected to bed")
+        self._legacy_assembler.reset()
         async with self.ble_lock:
             await client.start_notify(uuid, self._notification_handler)
         self._notify_uuid = uuid
@@ -893,10 +902,16 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             await self.async_refresh_diagnostics()
 
     def _notification_handler(self, sender: BleakGATTCharacteristic, data: bytearray) -> None:
-        self.forward_raw_notification(sender.uuid, bytes(data))
+        raw = bytes(data)
+        self.forward_raw_notification(sender.uuid, raw)
         if self._transport is None:
             return
-        state = codec.parse_notification(self._transport, bytes(data))
+        payload: bytes | None = raw
+        if self._transport == "okin_legacy":
+            payload = self._legacy_assembler.feed(raw)
+            if payload is None:
+                return
+        state = codec.parse_notification(self._transport, payload)
         if state is None:
             return
         updates: list[StateUpdate] = []
@@ -916,6 +931,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
 
     def on_disconnect(self) -> None:
         """Forget the light and massage timer reports of the dropped link."""
+        self._legacy_assembler.reset()
         self._light_state_generation += 1
         updates: list[StateUpdate] = []
         if self.supports_light_state_feedback and self._light_status is not None:

@@ -1158,3 +1158,25 @@ async def test_unchanged_inflight_status_report_preserves_delivered_toggle_state
     await ctrl.lights_on()
     assert written(ctrl) == []
 
+
+async def test_legacy_app_reassembles_split_f4_frames_during_lights_off() -> None:
+    ctrl = make_controller("okin_legacy", "S750")
+    session = MagicMock()
+    session.async_start_notify = AsyncMock(side_effect=ctrl.start_notify)
+    await ctrl.async_on_connect(session)
+    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
+
+    async def deliver_split() -> None:
+        await asyncio.sleep(0.02)
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe1600000000000000001000000000000040")
+        )
+        ctrl._notification_handler(sender, bytearray.fromhex("010001a5"))
+
+    loop = asyncio.get_running_loop()
+    loop.call_soon(lambda: loop.create_task(deliver_split()))
+    with patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0):
+        await ctrl.lights_off()
+
+    assert written(ctrl) == [bytes.fromhex("e6fe16000002000003")]
+    assert ctrl.protocol_diagnostics["massage_remaining_minutes"] == 10

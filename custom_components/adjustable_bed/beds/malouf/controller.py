@@ -49,6 +49,7 @@ from ..entity_specs import (
     massage_timer_sensor_spec,
 )
 from ..lifecycle import CapabilitySnapshotPolicy
+from . import state as malouf_state
 from .state import MASSAGE_REMAINING_MINUTES
 
 if TYPE_CHECKING:
@@ -270,6 +271,7 @@ class _MaloufOkinFeedbackController(BedController):
         self._massage_remaining: int | None = None
         self._light_status: int | None = None
         self._light_state_generation = 0
+        self._legacy_assembler = malouf_codec.LegacyOkinNotificationAssembler()
         stored = capability_snapshot.get("feedback_channel") if capability_snapshot else None
         self._stored_feedback_channel: bool | None = stored if isinstance(stored, bool) else None
         if feedback_channel_available is not None:
@@ -349,10 +351,13 @@ class _MaloufOkinFeedbackController(BedController):
 
     async def _light_known(self) -> bool:
         """Wait briefly for light state (asking when supported); False on STOP."""
+        query = self._light_status_query()
+        timeout = None if query is not None else malouf_state.LEGACY_LIGHT_REPORT_WAIT_SECONDS
         if (
             not await self.await_report(
                 lambda: self._light_status is not None,
-                self._light_status_query(),
+                query,
+                timeout=timeout,
             )
             and self._coordinator.cancel_command.is_set()
         ):
@@ -431,6 +436,7 @@ class _MaloufOkinFeedbackController(BedController):
                 uuid,
             )
             return
+        self._legacy_assembler.reset()
         try:
             async with self.ble_lock:
                 await client.start_notify(uuid, self._notification_handler)
@@ -460,8 +466,14 @@ class _MaloufOkinFeedbackController(BedController):
         self._notify_callback = None
 
     def _notification_handler(self, sender: BleakGATTCharacteristic, data: bytearray) -> None:
-        self.forward_raw_notification(sender.uuid, bytes(data))
-        state = malouf_codec.parse_notification(self._transport_key, bytes(data))
+        raw = bytes(data)
+        self.forward_raw_notification(sender.uuid, raw)
+        payload: bytes | None = raw
+        if self._transport_key == "okin_legacy":
+            payload = self._legacy_assembler.feed(raw)
+            if payload is None:
+                return
+        state = malouf_codec.parse_notification(self._transport_key, payload)
         if state is None:
             return
         updates: list[StateUpdate] = []
@@ -479,6 +491,7 @@ class _MaloufOkinFeedbackController(BedController):
 
     def on_disconnect(self) -> None:
         """Forget light and massage timer reports of the dropped link."""
+        self._legacy_assembler.reset()
         self._light_state_generation += 1
         updates: list[StateUpdate] = []
         if self._light_status is not None:

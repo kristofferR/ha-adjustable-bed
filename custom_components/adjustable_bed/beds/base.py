@@ -2643,6 +2643,8 @@ class BedController(GattWriter):
         self,
         known: Callable[[], bool],
         ask: Callable[[], Awaitable[object]] | None = None,
+        *,
+        timeout: float | None = None,
     ) -> bool:
         """Wait briefly for state a fresh link has not reported yet.
 
@@ -2658,10 +2660,14 @@ class BedController(GattWriter):
         if ask is not None:
             with command_frames_not_counted():
                 await ask()
+        wait_seconds = LIGHT_REPORT_WAIT_SECONDS if timeout is None else timeout
+        client = self.client
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + LIGHT_REPORT_WAIT_SECONDS
+        deadline = loop.time() + wait_seconds
         cancel = self._coordinator.cancel_command
         while not known() and loop.time() < deadline and not cancel.is_set():
+            if client is not None and (self.client is not client or not client.is_connected):
+                return False
             await asyncio.sleep(0.05)
         return known() and not cancel.is_set()
 

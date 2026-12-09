@@ -619,10 +619,11 @@ Some Lucid L600 / DewertOKIN `OKIN-BLE` controllers advertise the Malouf/Lucid
 family UUID (`01000001-...`) but expose only the FFE5/FFE9 command service after
 connection. Their advertising manufacturer payload commonly contains `BTCB`.
 Those devices are treated as this route. When the FFE0/FFE4 notify
-characteristic is present, this route subscribes and parses 10-, 16- and 20-byte
-status notifications for under-bed light state (exposing a stateful light entity
-alongside the native light toggle button) and remaining massage time. Receivers
-without FFE0/FFE4 keep the opt-in assumed light and native toggle button.
+characteristic is present, this route subscribes and parses 10-, 16-, 20- and
+23-byte (including split `F4 FE 16` MTU-23) status notifications for under-bed
+light state (exposing a stateful light entity alongside the native light toggle
+button) and remaining massage time. Receivers without FFE0/FFE4 keep the opt-in
+assumed light and native toggle button.
 
 | Operation | Timing |
 |-----------|--------|
