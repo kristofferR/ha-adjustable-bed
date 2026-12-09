@@ -43,6 +43,7 @@ from ..alarm_table import (
 from ..bed_traits import BedTraits
 from ..command_scheduler import (
     Delivery,
+    command_frames_not_counted,
     current_command_context,
     delivered,
     sequence_continues,
@@ -83,7 +84,7 @@ from .lifecycle import CapabilitySnapshotPolicy, ControllerSession
 
 _LOGGER = logging.getLogger(__name__)
 
-# Host-side bound for a toggle-only light's first report on a fresh link.
+# Host-side bound for a state report a control needs on a fresh link.
 LIGHT_REPORT_WAIT_SECONDS: Final = 2.0
 
 # Host-side bounds for following a move the bed finishes on its own. None is a
@@ -2628,20 +2629,41 @@ class BedController(GattWriter):
         if not (self.supports_light_state_feedback and self.supports_light_toggle_control):
             raise NotImplementedError("Light control not supported on this bed")
         state = self._coordinator.controller_state
-        if state.get(UNDER_BED_LIGHTS_ON) is None:
-            # A fresh link has no report yet: ask once, then wait briefly for it.
-            await self.async_refresh_diagnostics()
-            loop = asyncio.get_running_loop()
-            deadline = loop.time() + LIGHT_REPORT_WAIT_SECONDS
-            while state.get(UNDER_BED_LIGHTS_ON) is None and loop.time() < deadline:
-                if self._coordinator.cancel_command.is_set():
-                    return
-                await asyncio.sleep(0.05)
-        reported = state.get(UNDER_BED_LIGHTS_ON)
-        if reported is None:
+        if not await self.await_report(
+            lambda: state.get(UNDER_BED_LIGHTS_ON) is not None, self.async_refresh_diagnostics
+        ):
+            if self._coordinator.cancel_command.is_set():
+                return
             raise invalid("light_state_unknown")
+        reported = state.get(UNDER_BED_LIGHTS_ON)
         if reported is not on:
             await self._apply_light_toggle(on)
+
+    async def await_report(
+        self,
+        known: Callable[[], bool],
+        ask: Callable[[], Awaitable[object]] | None = None,
+    ) -> bool:
+        """Wait briefly for state a fresh link has not reported yet.
+
+        A disconnect forgets reported state, so the first control after a
+        reconnect can run before the bed answers what was asked on connect.
+        ``ask`` sends a query the bed already understands; it only prepares the
+        control, so its frames are not counted as the command's own. Returns
+        whether the state is known, giving up early on STOP.
+        """
+        if known():
+            return True
+        if ask is not None:
+            with command_frames_not_counted():
+                await ask()
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + LIGHT_REPORT_WAIT_SECONDS
+        while not known() and loop.time() < deadline:
+            if self._coordinator.cancel_command.is_set():
+                break
+            await asyncio.sleep(0.05)
+        return known()
 
     async def _apply_light_toggle(self, on: bool) -> None:
         """Toggle and publish the intended state until the next report."""

@@ -13,8 +13,8 @@ from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.app_profiles import hidden_generic_fields, per_side_profile
 from custom_components.adjustable_bed.bed_traits import bed_traits
+from custom_components.adjustable_bed.beds import base
 from custom_components.adjustable_bed.beds.base import BedController
-from custom_components.adjustable_bed.beds.eshine_okin import controller as eshine_controller
 from custom_components.adjustable_bed.beds.eshine_okin.controller import EshineOkinController
 from custom_components.adjustable_bed.beds.eshine_okin.protocol import (
     COMMANDS,
@@ -718,7 +718,7 @@ async def test_reported_light_drives_enabled_entity_and_safe_desired_state(
     try:
         assert entity.is_on is None
         # A bed that never answers still refuses, after asking once.
-        monkeypatch.setattr(eshine_controller, "STATE_REPLY_TIMEOUT_S", 0)
+        monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
         ctrl.client.write_gatt_char.reset_mock()
         with pytest.raises(ValueError, match="Refresh light state"):
             await ctrl.lights_on()
