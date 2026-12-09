@@ -388,9 +388,37 @@ async def test_dispatched_toggle_without_report_invalidates_old_sample(hass):
         with virtual_clock():
             await ctrl.lights_toggle()
         assert bed.controller_state[UNDER_BED_LIGHTS_ON] is None
-        with pytest.raises(ServiceValidationError, match=str(invalid("light_state_unknown"))):
+        with (
+            patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0),
+            pytest.raises(ServiceValidationError, match=str(invalid("light_state_unknown"))),
+        ):
             await ctrl.lights_on()
         assert ble.write_gatt_char.await_count == 1
+    finally:
+        await bed.async_shutdown()
+
+
+async def test_first_light_press_after_reconnect_waits_for_the_report(hass):
+    from custom_components.adjustable_bed.codec import okin_nframe as codec
+    from custom_components.adjustable_bed.profiles import roewa as app
+    from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
+    from tests.test_roewa import callback
+
+    bed, ctrl, ble, _ = await runtime(hass, 6)
+    try:
+        assert bed.controller_state.get(UNDER_BED_LIGHTS_ON) is None
+        with virtual_clock():
+            pressed = asyncio.create_task(ctrl.lights_on())
+            for _ in range(5):
+                await asyncio.sleep(0)
+            assert not pressed.done()
+            ble.write_gatt_char.assert_not_awaited()
+            callback(bed)(None, bytearray.fromhex("000b0003000000000000"))  # Light off.
+            async with asyncio.timeout(1):
+                await pressed
+        assert [bytes(call.args[1]) for call in ble.write_gatt_char.await_args_list] == [
+            codec.frame(app.COMMON["light_toggle"])
+        ]
     finally:
         await bed.async_shutdown()
 

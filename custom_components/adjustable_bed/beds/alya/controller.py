@@ -514,17 +514,41 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
             await session.client.stop_notify(session.notify)
         self._notify_callback = None
 
+    @staticmethod
+    def _massage_setting(control: str) -> bool:
+        return control.startswith(("time", "wave")) or "intensity" in control
+
+    def _massage_known(self) -> bool:
+        return "head" in self._observed or "foot" in self._observed
+
+    def _require_massage_on(self) -> None:
+        if not (self._observed.get("head", 0) > 0 or self._observed.get("foot", 0) > 0):
+            raise self._unavailable(
+                "Refresh massage state and enable massage before changing its settings"
+            )
+
     def _check(self, control: str) -> None:
         if control not in self.held_control_options:
             raise self._unavailable("The selected layout does not expose this control")
-        if control.startswith(("time", "wave")) or "intensity" in control:
-            if not (self._observed.get("head", 0) > 0 or self._observed.get("foot", 0) > 0):
-                raise self._unavailable(
-                    "Refresh massage state and enable massage before changing its settings"
-                )
+        # An unknown massage state is asked for when the control runs.
+        if self._massage_setting(control) and self._massage_known():
+            self._require_massage_on()
+
+    async def _query_report(self, known: Callable[[], bool]) -> bool:
+        """Ask with the app's state query when ``known`` is False, then wait for the reply."""
+        return await self.await_report(
+            known, lambda: self.write_command(query(self.profile.protocol))
+        )
 
     async def _hold(self, control: str, duration_ms: int) -> None:
         self._check(control)
+        if self._massage_setting(control):
+            if (
+                not await self._query_report(self._massage_known)
+                and self._coordinator.cancel_command.is_set()
+            ):
+                return
+            self._require_massage_on()
         op = Operation(self._live(), self._side_now())
         cancel = self._coordinator.cancel_command
         frame = self.profile.commands[control].encode(self.profile.protocol, op.side)
@@ -669,14 +693,24 @@ class AlyaController(ProfileExecution[AlyaProfile], BedController):
     async def lights_toggle(self) -> None:
         await self.execute("light")
 
+    async def _light_known(self) -> bool:
+        # Only P1's state reply carries the light.
+        return self.supports_light_state_feedback and await self._query_report(
+            lambda: "light" in self._observed
+        )
+
     async def lights_on(self) -> None:
-        if "light" not in self._observed:
+        if not await self._light_known():
+            if self._coordinator.cancel_command.is_set():
+                return
             raise self._unavailable("Refresh the light report before turn_on; use toggle otherwise")
         if not self._observed["light"]:
             await self.lights_toggle()
 
     async def lights_off(self) -> None:
-        if "light" not in self._observed:
+        if not await self._light_known():
+            if self._coordinator.cancel_command.is_set():
+                return
             raise self._unavailable(
                 "Refresh the light report before turn_off; use toggle otherwise"
             )

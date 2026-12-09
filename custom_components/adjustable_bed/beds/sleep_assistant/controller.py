@@ -8,7 +8,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -81,6 +81,9 @@ class Intent:
 
 class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedController):
     """One physical receiver. Physiological sides are never motor selectors."""
+
+    # The status query sent on connect whose reply reports the light.
+    _light_query: ClassVar[bytes] = codec.light()
 
     def __init__(
         self,
@@ -938,16 +941,31 @@ class SleepAssistantController(ProfileExecution[app.SleepAssistantProfile], BedC
             await self._cleanup(link, (400, 200, 200, 200))
 
     async def lights_on(self) -> None:
-        if self._light_on is None:
-            raise invalid("sleep_assistant_light_unknown")
+        if not await self._await_light():
+            return
         if not self._light_on:
             await self.lights_toggle()
 
     async def lights_off(self) -> None:
-        if self._light_on is None:
-            raise invalid("sleep_assistant_light_unknown")
+        if not await self._await_light():
+            return
         if self._light_on:
             await self.lights_toggle()
+
+    async def _await_light(self) -> bool:
+        """Ask for the light state a fresh link has not reported yet.
+
+        Returns False when STOP ended the wait; raises when it stays unknown.
+        """
+        link = self._live()
+        if await self.await_report(
+            lambda: self._light_on is not None,
+            lambda: self._async_send(self._light_query, link=link, track=False),
+        ):
+            return True
+        if self._coordinator.cancel_command.is_set():
+            return False
+        raise invalid("sleep_assistant_light_unknown")
 
     async def set_light_color(self, rgb_color: tuple[int, int, int]) -> None:
         if self.profile.lighting != "4193" or self._level is None:

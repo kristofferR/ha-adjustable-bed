@@ -608,15 +608,18 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
             and STATUS_UUID in self._notify_started
             and not self._coordinator.cancel_command.is_set()
         ):
-            # The app starts with idle frames. CU170 replies with live status,
-            # so subscribe first and use zero, which does not toggle the light.
-            await self.write_command(
-                self._build_command(0),
-                repeat_count=self.profile.hold.releases,
-                repeat_delay_ms=self.profile.hold.release_ms,
-            )
+            await self._request_status()
 
         await self._read_device_information(characteristic_uuids)
+
+    async def _request_status(self) -> None:
+        # The app starts with idle frames. CU170 replies with live status,
+        # so subscribe first and use zero, which does not toggle the light.
+        await self.write_command(
+            self._build_command(0),
+            repeat_count=self.profile.hold.releases,
+            repeat_delay_ms=self.profile.hold.release_ms,
+        )
 
     async def _read_device_information(self, available: frozenset[str]) -> None:
         """Read the six standard fields serially; values never select capabilities."""
@@ -1132,7 +1135,16 @@ class LeggettOkinController(ProfileExecution[OkinNFrameProfile], BedController):
         if not self.supports_light_state_feedback:
             await self.lights_toggle()
             return
-        if self._light_is_on is None:
+        # Without the status subscription no report can arrive.
+        if STATUS_UUID not in self._notify_started:
+            known = self._light_is_on is not None
+        else:
+            known = await self.await_report(
+                lambda: self._light_is_on is not None, self._request_status
+            )
+        if not known:
+            if self._coordinator.cancel_command.is_set():
+                return
             raise failed("light_state_unknown")
         if self._light_is_on == is_on:
             return

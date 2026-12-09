@@ -420,9 +420,13 @@ class RoewaController(Okin64BitController):
 
     async def _set_light(self, on: bool) -> None:
         self._live()
-        state = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_ON)
-        if not isinstance(state, bool):
+        states = self._coordinator.controller_state
+        # No frame asks for a report, so wait for the one the bed sends by itself.
+        if not await self.await_report(lambda: isinstance(states.get(UNDER_BED_LIGHTS_ON), bool)):
+            if self._coordinator.cancel_command.is_set():
+                return
             raise invalid("light_state_unknown")
+        state = states.get(UNDER_BED_LIGHTS_ON)
         if state is not on:
             await self._press(app.COMMON["light_toggle"], light_target=on)
 

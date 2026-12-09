@@ -232,7 +232,10 @@ async def test_aireloom_publishes_current_light_and_outlet_indicators(hass, k1):
     assert isinstance(controller, AireloomRemoteController)
     try:
         await controller.async_on_connect(session)
-        with pytest.raises(ServiceValidationError) as error:
+        with (
+            patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0),
+            pytest.raises(ServiceValidationError) as error,
+        ):
             await controller.set_outlet(True)
         assert error.value.translation_key == "aireloom_outlet_state_unknown"
         receiver.emit(receiver.notifier, "0306000200" if k1 else "e4fe06000200")
@@ -254,6 +257,29 @@ async def test_aireloom_publishes_current_light_and_outlet_indicators(hass, k1):
         await controller.stop_notify()
         assert coordinator.controller_state.get(UNDER_BED_LIGHTS_ON) is None
         assert coordinator.controller_state.get(AIRELOOM_OUTLET_ON) is None
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("k1", [False, True])
+async def test_first_outlet_press_after_reconnect_waits_for_the_indicator_report(hass, k1):
+    receiver = Receiver(k1=k1)
+    if k1:
+        receiver.writer.properties.append("write")
+    _, coordinator, controller, session = await attach(hass, receiver, AIRELOOM)
+    assert isinstance(controller, AireloomRemoteController)
+    try:
+        await controller.async_on_connect(session)
+        with virtual_clock():
+            pressed = asyncio.create_task(controller.set_outlet(False))
+            for _ in range(5):
+                await asyncio.sleep(0)
+            assert not pressed.done()
+            assert not receiver.frames
+            receiver.emit(receiver.notifier, "0306000200" if k1 else "e4fe06000200")  # Outlet on.
+            async with asyncio.timeout(1):
+                await pressed
+        assert receiver.frames[0] == vector("outlet", k1)
     finally:
         await coordinator.async_shutdown()
 

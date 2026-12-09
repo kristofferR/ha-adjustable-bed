@@ -223,6 +223,15 @@ class JalonController(KeesonController):
         await self.query_massage()
 
     async def _massage_action(self, action: str) -> None:
+        # A reconnect forgets the massage state: ask for it and wait for the reply.
+        if (
+            not await self.await_report(
+                lambda: self._timer is not None,
+                lambda: self.write_command(app.massage_query(self.profile)),
+            )
+            and self._coordinator.cancel_command.is_set()
+        ):
+            return
         if not self._timer:
             raise ValueError("Refresh massage state and turn massage on first")
         await self.write_command(self._build_command(app.COMMANDS[action]))

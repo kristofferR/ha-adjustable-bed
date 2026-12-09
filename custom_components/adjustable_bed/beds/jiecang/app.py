@@ -617,8 +617,14 @@ class JiecangAppController(JiecangProfileController, YogaPresetActions):
     async def set_automatic_light(self, enabled: bool) -> None:
         if not self.supports_automatic_light:
             raise ValueError("Automatic lighting requires the bed's reported capability")
-        if self._automatic_light is None:
+        # No startup query is known to ask for this report, so only wait for
+        # one still in flight from the connect-time queries.
+        if not await self.await_report(lambda: self._automatic_light is not None):
+            if self._coordinator.cancel_command.is_set():
+                return
             raise ValueError("Read automatic-light state before changing its toggle")
+        if not self.supports_automatic_light:
+            raise ValueError("Automatic lighting requires the bed's reported capability")
         if self._automatic_light != enabled:
             if self.dreamhd:
                 await self._click(codec.AUTOMATIC_LIGHT_TOGGLE)

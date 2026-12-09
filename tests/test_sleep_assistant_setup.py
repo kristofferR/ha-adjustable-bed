@@ -236,7 +236,11 @@ async def test_late_version_hydrates_native_buttons_and_rgb_power_is_guarded(
             await hass.services.async_call(
                 "light", "turn_on", {"entity_id": light.entity_id}, blocking=True
             )
-        assert not mock_bleak_client.write_gatt_char.call_args_list
+        # Only the light query went out; no reply came, so nothing was toggled.
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            module.codec.light()
+        ]
+        mock_bleak_client.write_gatt_char.reset_mock()
         controller._receive(bytes.fromhex("dd000000000000000000000000004002000000"))
         await hass.async_block_till_done()
         await hass.services.async_call(

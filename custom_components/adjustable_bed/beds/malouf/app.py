@@ -626,18 +626,33 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         """Keep massage/light telemetry active with angle sensing disabled."""
         return self._family == "okin"
 
-    async def lights_on(self) -> None:
-        self._require_function("light")
+    async def _light_known(self) -> bool:
+        """Get the light report, asking on routes with a status query; False on STOP."""
+        if self.supports_light_state_feedback:
+
+            async def ask() -> None:
+                await self.write_command(codec.STATUS_QUERY)
+
+            if (
+                not await self.await_report(
+                    lambda: self._light_status is not None,
+                    ask if self._route.status_query else None,
+                )
+                and self._coordinator.cancel_command.is_set()
+            ):
+                return False
         if self._light_status is None:
             raise ValueError("Light state is unknown; use the native light toggle")
-        if not self._light_status:
+        return True
+
+    async def lights_on(self) -> None:
+        self._require_function("light")
+        if await self._light_known() and not self._light_status:
             await self.lights_toggle()
 
     async def lights_off(self) -> None:
         self._require_function("light")
-        if self._light_status is None:
-            raise ValueError("Light state is unknown; use the native light toggle")
-        if self._light_status:
+        if await self._light_known() and self._light_status:
             await self.lights_toggle()
 
     async def lights_toggle(self) -> None:

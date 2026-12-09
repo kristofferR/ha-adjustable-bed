@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from custom_components.adjustable_bed.beds import base
 from custom_components.adjustable_bed.beds.jiecang.app import JiecangAppController
 from custom_components.adjustable_bed.codec import jiecang as codec
 from custom_components.adjustable_bed.codec.jiecang import TRANSPORTS
@@ -395,7 +396,8 @@ async def test_legacy_light_status_wins_over_cached_rgb_for_later_writes(make_co
     ]
 
 
-async def test_auto_light_is_state_guarded_and_idempotent(make_controller):
+async def test_auto_light_is_state_guarded_and_idempotent(make_controller, monkeypatch):
+    monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
     controller, coordinator, client = make_controller()
     sender = SimpleNamespace(uuid=astuple(TRANSPORTS["g1"])[2])
     controller._handle_notification(sender, bytearray.fromhex("f2f20e00070000"))
@@ -407,6 +409,21 @@ async def test_auto_light_is_state_guarded_and_idempotent(make_controller):
     await controller.set_automatic_light(False)
     assert packets(client) == [codec.AUTOMATIC_LIGHT_TOGGLE]
     assert published(*coordinator.handle_controller_state_updates.call_args.args)["automatic_light"] is False
+
+
+async def test_first_auto_light_press_after_reconnect_waits_for_the_report(make_controller):
+    controller, _coordinator, client = make_controller()
+    sender = SimpleNamespace(uuid=astuple(TRANSPORTS["g1"])[2])
+    controller._handle_notification(sender, bytearray.fromhex("f2f20e00070000"))
+    pressed = asyncio.create_task(controller.set_automatic_light(False))
+    await asyncio.sleep(0.1)
+    # No query is known to ask for this report, so nothing is written meanwhile.
+    assert not pressed.done()
+    assert not packets(client)
+    controller._handle_notification(sender, bytearray.fromhex("f2f25300000000"))
+    async with asyncio.timeout(1):
+        await pressed
+    assert packets(client) == [codec.AUTOMATIC_LIGHT_TOGGLE]
 
 
 async def test_clock_reply_uses_coordinator_serialization(make_controller):

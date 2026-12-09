@@ -313,6 +313,40 @@ async def test_release_never_moves_to_replacement_connection(no_delays):
     assert not ctrl.client.write_gatt_char.called
 
 
+@pytest.mark.parametrize(
+    ("press", "ask", "reply", "sent"),
+    [
+        # The wave steps from the reported one, asked for as on connect.
+        (
+            "massage_mode_step",
+            [codec.query("p2", "massage")],
+            MASSAGE,
+            [codec.wave_cycle(codec.parse(MASSAGE, "p2").wave)],
+        ),
+        # No query asks for the light; its report alone lets the toggle turn it off.
+        ("lights_toggle", [], LIGHT, [codec.stop("p2"), codec.light("p2", False)]),
+    ],
+)
+async def test_first_press_after_reconnect_waits_for_the_state_report(
+    no_delays, press, ask, reply, sent
+):
+    ctrl = controller("p2")
+    ctrl._wait_cancel = AsyncMock(return_value=False)
+    await ctrl.start_notify()
+    char, receive = ctrl.client.start_notify.call_args.args
+    write = ctrl.client.write_gatt_char
+    pressed = asyncio.create_task(getattr(ctrl, press)())
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert [c.args[1] for c in write.call_args_list] == ask
+    assert not pressed.done()
+    receive(char, bytearray(reply))
+    async with asyncio.timeout(1):
+        await pressed
+    frames = [c.args[1] for c in write.call_args_list]
+    assert frames[: len(ask) + len(sent)] == ask + sent
+
+
 @pytest.mark.parametrize("fmt", ["p1", "p2"])
 async def test_all_real_entity_specs_build_and_actions_reach_wire(fmt, no_delays):
     from custom_components.adjustable_bed.button import ControllerActionButton
