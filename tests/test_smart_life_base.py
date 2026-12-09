@@ -148,7 +148,8 @@ async def test_light_actions_require_fresh_feedback(
             with pytest.raises(ServiceValidationError) as exc:
                 await controller.lights_off()
             assert exc.value.translation_key == "sleep_assistant_light_unknown"
-            assert [event[3].hex() for event in recorder.events] == first_writes
+            # It asked with the zero status inquiry; no report came.
+            assert [event[3].hex() for event in recorder.events] == [*first_writes, release]
             notify(sender, light_on)
 
         replies.clear()
@@ -156,6 +157,48 @@ async def test_light_actions_require_fresh_feedback(
         await controller.lights_off()
         assert [event[3].hex() for event in recorder.events] == [toggle, *([release] * 4)]
         assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is None
+
+
+async def test_first_light_press_after_reconnect_asks_and_waits_for_the_state() -> None:
+    tool = _tool()
+    coordinator = _FactoryCoordinator()
+    coordinator.record_command_trace = Mock()
+    coordinator.bed_type = const.BED_TYPE_SMART_LIFE_BASE
+    coordinator.entry.data[const.CONF_HAS_LIGHT] = True
+
+    def publish(*updates):
+        coordinator.controller_state.update((update.key, update.value) for update in updates)
+
+    coordinator.handle_controller_state_updates = publish
+    light_off = bytearray.fromhex("dd000000000000000000000000000000000000")
+    toggle = "aa03000a00040100000200f8f355"
+    zero = "aa03000a00040100000000faf355"
+
+    with virtual_clock() as clock:
+        recorder = tool.Recorder(clock)
+        coordinator.client = client = tool.FakeClient(
+            recorder,
+            {
+                "services": {codec.SERVICE: [codec.WRITE, codec.NOTIFY]},
+                "properties": {codec.WRITE: ["write"], codec.NOTIFY: ["notify"]},
+            },
+            {},
+        )
+        controller = await create_controller(coordinator, coordinator.bed_type, None, client)
+        coordinator.controller = controller
+        await controller.async_discover_capabilities()
+        await controller.start_notify()
+        sender, notify = client._subscribers[0]
+        recorder.events.clear()
+
+        pressed = asyncio.create_task(controller.lights_on())
+        while not recorder.events and not pressed.done():
+            await asyncio.sleep(0)
+        assert [event[3].hex() for event in recorder.events] == [zero]
+        assert not pressed.done()
+        notify(sender, light_off)
+        await pressed
+        assert [event[3].hex() for event in recorder.events][1] == toggle
 
 
 @pytest.mark.parametrize("marker", (0x89, 0x8A, 0x8D))

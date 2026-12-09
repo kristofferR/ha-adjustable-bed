@@ -503,10 +503,16 @@ class CheersSleepController(ProfileExecution[app.CheersSleepProfile], SynDataCon
             selected = 0 if self.model.rgb else self._side()
             if selected in self._light_pending:
                 raise invalid("light_state_unknown")
-            observed = self._light_feedback.get(selected)
-            if observed is None:
+            # A reconnect forgets the light: ask as on connect (the side's query,
+            # unscoped for the shared RGB light) and wait for its report.
+            if not await self.await_report(
+                lambda: self._light_feedback.get(selected) is not None,
+                lambda: self._send(codec.query(self.model.shared, selected), self._live()),
+            ):
+                if self._coordinator.cancel_command.is_set():
+                    return
                 raise invalid("light_state_unknown")
-            if observed != enabled:
+            if self._light_feedback[selected] != enabled:
                 await self._toggle_light(selected)
             return
         await self._tap(self._counters.control(0x501 if enabled else 0x500))

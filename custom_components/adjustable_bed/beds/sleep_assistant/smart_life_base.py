@@ -53,6 +53,8 @@ async def _clock_reply(controller: BedController, *, link: Link) -> None:
 class SmartLifeBaseController(SleepAssistantController):
     """Keep the known receiver, role pair and releases on their original link."""
 
+    _light_query = codec.instruction(0)
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -226,8 +228,8 @@ class SmartLifeBaseController(SleepAssistantController):
         await self.run_action("light_toggle")
 
     async def _set_light(self, on: bool) -> None:
-        if self._light_on is None:
-            raise invalid("sleep_assistant_light_unknown")
+        if not await self._await_light():
+            return
         if self._light_on != on:
             if not self.supports_lights:
                 raise invalid("sleep_assistant_control_unavailable")

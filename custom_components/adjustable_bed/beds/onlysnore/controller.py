@@ -398,6 +398,14 @@ class OnlySnoreController(ProfileExecution[app.OnlySnoreProfile], BedController)
         raise NotImplementedError("Only a light action is proven")
 
     async def massage_toggle(self) -> None:
+        # A reconnect forgets the status: ask as on connect and wait for the reply.
+        if (
+            not await self.await_report(
+                lambda: self._status is not None, lambda: self.write_command(codec.query(176))
+            )
+            and self._coordinator.cancel_command.is_set()
+        ):
+            return
         if self._status is None:
             raise ValueError("Refresh BED state before toggling massage")
         await self.utility(

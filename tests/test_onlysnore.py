@@ -288,6 +288,26 @@ async def test_notifications_state_writers_alarm_capability_and_stale_cache():
     assert ctrl._coordinator.controller_state.get(state.ALARM_COUNT) is None
 
 
+async def test_first_massage_toggle_after_reconnect_waits_for_the_status():
+    ctrl = controller()
+    ctrl._wait = AsyncMock(return_value=False)
+    await ctrl.start_notify()
+    char, callback = ctrl.client.start_notify.call_args.args
+    # The connect-time status reply has not arrived yet when the toggle runs.
+    pressed = asyncio.create_task(ctrl.massage_toggle())
+    async with asyncio.timeout(1):
+        while not ctrl.client.write_gatt_char.called:
+            await asyncio.sleep(0)
+    assert frames(ctrl) == [codec.query(176)]
+    assert not pressed.done()
+    callback(char, bytearray(STATUS))  # Massage is running, so the toggle stops it.
+    async with asyncio.timeout(1):
+        await pressed
+    assert frames(ctrl)[:3] == [codec.query(176)] + [
+        codec.control(app.KEYS["massage_stop_all"])
+    ] * 2
+
+
 async def test_real_specs_reach_wire_through_entities(hass):
     from custom_components.adjustable_bed.button import ControllerActionButton
     from custom_components.adjustable_bed.cover import _cover_entities_for

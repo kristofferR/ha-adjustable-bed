@@ -384,9 +384,10 @@ connected transport removes routes it has no endpoint for:
   Richmat-only.
 - Framed Richmat sends selector 1 on a secondary bed only for the actions listed
   under the command table; every other action, STOP included, uses selector 0.
-- The light toggle is native. For a feedback light whose state is still unknown,
-  use the card's light toggle or Home Assistant's `light.toggle`; explicit
-  `light.turn_on` and `light.turn_off` need known feedback.
+- The light toggle is native. Explicit `light.turn_on` and `light.turn_off`
+  need known feedback: with none yet, they send the status query on OKIN new
+  (OKIN legacy has none) and wait up to two seconds for a report. If none
+  arrives, use the card's light toggle or Home Assistant's `light.toggle`.
 
 ##### Two-address split-head routing
 

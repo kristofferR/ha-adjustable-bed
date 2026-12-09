@@ -13,6 +13,7 @@ from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.app_profiles import hidden_generic_fields, per_side_profile
 from custom_components.adjustable_bed.bed_traits import bed_traits
+from custom_components.adjustable_bed.beds import base
 from custom_components.adjustable_bed.beds.base import BedController
 from custom_components.adjustable_bed.beds.eshine_okin.controller import EshineOkinController
 from custom_components.adjustable_bed.beds.eshine_okin.protocol import (
@@ -354,6 +355,56 @@ async def test_receive_state_entity_attributes_stale_callbacks_and_reconnect(pau
     assert state["under_bed_lights_on"] is None
 
 
+
+@pytest.mark.parametrize(
+    ("press", "reply", "expected"),
+    [
+        # Light on in the reply, so Off toggles it.
+        ("lights_off", "a50b0e000258010101000000000100", ["05020002000000"] * 3 + ["05020000000000", "00b0"]),
+        # Massage on in the reply, so the wave steps.
+        ("massage_mode_step", "a50b0e000258010101000000000000", ["05021000000000", "00b0"]),
+        # Massage on in the reply, so the toggle turns it off.
+        ("massage_toggle", "a50b0e000258010101000000000000", ["05020200000000", "00b0"]),
+    ],
+)
+async def test_first_press_after_reconnect_waits_for_the_state_reply(pauses, press, reply, expected):
+    ctrl = make()
+    await ctrl.async_discover_capabilities()
+    await ctrl.start_notify()
+    notify, receive = ctrl.client.start_notify.call_args.args
+    ctrl.client.write_gatt_char.reset_mock()
+    # The connect-time reply has not arrived yet when the control runs.
+    pressed = asyncio.create_task(getattr(ctrl, press)())
+    async with asyncio.timeout(1):
+        while not ctrl.client.write_gatt_char.called:
+            await asyncio.sleep(0)
+    assert frames(ctrl) == ["00b0"]
+    assert not pressed.done()
+    receive(notify, bytearray.fromhex(reply))
+    async with asyncio.timeout(1):
+        await pressed
+    assert frames(ctrl) == ["00b0", *expected]
+
+
+@pytest.mark.parametrize("press", ["lights_off", "massage_mode_step", "massage_toggle"])
+@pytest.mark.parametrize("with_report", [False, True])
+async def test_stop_while_waiting_for_the_state_reply_returns_quietly(pauses, press, with_report):
+    ctrl = make()
+    await ctrl.async_discover_capabilities()
+    await ctrl.start_notify()
+    notify, receive = ctrl.client.start_notify.call_args.args
+    ctrl.client.write_gatt_char.reset_mock()
+
+    async def stop_after_query(*args, **kwargs):
+        ctrl._coordinator.cancel_command.set()
+        if with_report:  # A report arriving with STOP does not resume the control.
+            receive(notify, bytearray.fromhex("a50b0e000258010101000000000100"))
+
+    ctrl.client.write_gatt_char.side_effect = stop_after_query
+    async with asyncio.timeout(1):
+        await getattr(ctrl, press)()
+    assert frames(ctrl) == ["00b0"]
+
 async def test_held_named_preset_and_chord_use_same_frames_without_invented_save(pauses):
     ctrl = make()
     await ctrl.async_discover_capabilities()
@@ -686,8 +737,12 @@ async def test_reported_light_drives_enabled_entity_and_safe_desired_state(
     await entity.async_added_to_hass()
     try:
         assert entity.is_on is None
+        # A bed that never answers still refuses, after asking once.
+        monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
+        ctrl.client.write_gatt_char.reset_mock()
         with pytest.raises(ValueError, match="Refresh light state"):
             await ctrl.lights_on()
+        assert frames(ctrl) == ["00b0"]
         receive(notify, bytearray.fromhex("a50b0e000258010101000000000100"))
         assert entity.is_on is True
         ctrl.client.write_gatt_char.reset_mock()

@@ -487,8 +487,10 @@ the colour 500 ms later.
 
 P2 light on and off need the light's current state. If the light is already in
 the asked state nothing is sent; otherwise the toggle and its release are sent.
-With the state unknown, or a toggle still unconfirmed, on and off are refused:
-press **Refresh bed state** first. There are no separate P2 on and off frames.
+With the state unknown, as after a reconnect, on and off ask for that side's
+state and wait up to 2 s for the reply. They are refused if it does not come, or
+while a toggle is still unconfirmed: press **Refresh bed state** first. There are
+no separate P2 on and off frames.
 
 #### State
 

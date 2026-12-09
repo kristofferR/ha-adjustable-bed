@@ -713,6 +713,36 @@ async def test_rgb_entity_power_waits_for_report_before_color(enabled):
     assert len(packets(coord)) == count
 
 
+
+async def test_stop_during_rgb_power_wait_skips_the_color_step():
+    from custom_components.adjustable_bed.command_scheduler import (
+        _CURRENT_COMMAND_CONTEXT,
+        CommandContext,
+        CommandKind,
+    )
+
+    ctrl, coord = await ready("M19")
+    entity = _rgb_entity(ctrl, coord)  # A fresh link: the light is not reported yet.
+    context = CommandContext(
+        object(), coord.cancel_command, 0, "light on", CommandKind.COMMAND, None, frozenset({"*"})
+    )
+
+    async def execute(command, **_kwargs):
+        token = _CURRENT_COMMAND_CONTEXT.set(context)
+        try:
+            await command(ctrl)
+        finally:
+            _CURRENT_COMMAND_CONTEXT.reset(token)
+
+    async def write(_char, payload, **_kwargs):
+        if bytes(payload) == codec.STATUS_QUERY:
+            coord.cancel_command.set()  # STOP while waiting for the power report.
+
+    coord.async_execute_controller_command = AsyncMock(side_effect=execute)
+    coord.client.write_gatt_char.side_effect = write
+    await entity.async_turn_on(rgb_color=(127, 200, 255))
+    assert packets(coord) == [codec.STATUS_QUERY]
+
 async def test_rgb_power_confirmation_timeout_never_sends_unguarded_color():
     ctrl, coord = await ready("M19")
     entity = _rgb_entity(ctrl, coord)
@@ -727,6 +757,26 @@ async def test_rgb_power_confirmation_timeout_never_sends_unguarded_color():
         await entity.async_turn_on(rgb_color=(127, 200, 255))
     assert all(not p.startswith(b"\x09\x0a") for p in packets(coord))
     assert ctrl._light is False
+
+
+async def test_first_light_press_after_reconnect_asks_and_waits_for_the_report():
+    ctrl, coord = await ready("M19")
+    query, toggle = b"\x00\xb0", bytes.fromhex("040200020000")
+    # The connect-time status reply has not arrived yet when the control runs.
+    pressed = asyncio.create_task(ctrl.lights_on())
+    async with asyncio.timeout(1):
+        while not packets(coord):
+            await asyncio.sleep(0)
+    assert packets(coord) == [query]
+    assert not pressed.done()
+    _reported_light(ctrl, False)
+    async with asyncio.timeout(1):
+        while toggle not in packets(coord):
+            await asyncio.sleep(0)
+    _reported_light(ctrl, True)
+    async with asyncio.timeout(1):
+        await pressed
+    assert packets(coord) == [query, toggle] + [query] * 3
 
 
 @pytest.mark.parametrize("interruption", ("disconnect", "replacement", "cancel"))

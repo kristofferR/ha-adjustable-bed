@@ -1,6 +1,6 @@
 # Okin and DewertOkin
 
-**Status:** Partly tested (Okimat, Prodigy CE / CU170 and the RF ECO BT stair lift; each profile states its own status)
+**Status:** Partly tested (Okimat, Prodigy CE / CU170, eShine E3000 / E3100 and the RF ECO BT stair lift; each profile states its own status)
 
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed), david_nagy, corne, PT, MarcusW and [Richard Hopton](https://github.com/richardhopton/smartbed-mqtt)
 
@@ -1956,7 +1956,8 @@ unknown and reports an error without retrying. State is not restored across Home
 Assistant sessions and clears on disconnect. After subscribing, startup sends the
 app's four idle zero frames, which request live status without toggling the
 light (the September report confirms a key write refreshes status); without a
-valid reply the state stays unknown. The redundant **Toggle light** button is
+valid reply the state stays unknown. On or off with an unknown state sends those
+idle frames again and waits up to two seconds for the reply. The redundant **Toggle light** button is
 removed; `light.toggle` stays available, as does the physical remote.
 
 **Remaining hardware observations:**
@@ -3505,7 +3506,11 @@ Based on AdjustableM5X4 1.0.1 (`com.starcode.abm5_4`).
 
 **App:** [eShine](https://play.google.com/store/apps/details?id=com.okin.eshine) 1.1.8 (22), `com.okin.eshine`
 
-**Status:** Not yet tested
+**Status:** Partly tested (E3000 / E3100; E2000 and E5000 need testing)
+
+E3000 / E3100 was tested on two beds in [discussion #1011](https://github.com/kristofferR/ha-adjustable-bed/discussions/1011):
+movement, presets, the under-bed lights, massage and the alarm sensor work.
+Combining the two beds was not tried.
 
 One profile per product selector in the app: E2000 (`eshine_e2000`),
 E3000/E3100 (`eshine_e30003100`, one selector) and E5000 (`eshine_e5000`). They
@@ -3571,7 +3576,7 @@ column lists the products that expose it.
 | Massage on, off | `massage_on`, `massage_off` | One write, then a state query |
 | Head and Foot strength, timer | `massage_head_strength`, `massage_foot_strength`, `massage_timer` | One increment or cycle, then a state query |
 | Massage wave | `massage_wave` | One increment, only while massage is reported on |
-| STOP | `stop` | Movement and release request |
+| STOP | `stop` | Ends a movement Home Assistant is running; the bed's remote has no Stop key and massage keeps running |
 
 | Request | Bytes | Description |
 |---|---|---|
@@ -3606,6 +3611,7 @@ table; the rest of the app's sequences:
 | Release / STOP | Captured literal after 200 ms, with uncancelled cleanup to original session |
 | Night Light state refresh | 300 ms after release request |
 | Massage increment/on/off | One write, query after 50 ms, no movement STOP |
+| Light on/off, massage toggle and wave after a reconnect | Query state first, wait up to 2 s for the reply (a Home Assistant bound) |
 | Clock | Wait 100 ms, clock write, alarm query after 200 ms |
 | Alarm enable | Set, wait 200 ms, query then set, wait 200 ms, query |
 | Connect | Subscribe once, query massage/light, wait 200 ms, query alarm |
@@ -8932,7 +8938,8 @@ Bluetooth target throughout an action and never redirects a late write to a
 replacement connection.
 
 The light accepts on/off requests only after a feedback report establishes its
-state; it toggles only when needed. Unknown state gives a clear error. A dispatched
+state; it toggles only when needed. Without a report yet, on/off waits up to two
+seconds for one, then gives a clear error. A dispatched
 toggle invalidates the old sample until the next report. Notifications received
 during an acknowledged write remain authoritative; no commanded value replaces them.
 The light toggle and memory-store action send once. Home Assistant awaits the

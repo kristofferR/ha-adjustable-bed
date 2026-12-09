@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from bleak.exc import BleakError
 
-from custom_components.adjustable_bed.beds.leggett.okin import LeggettOkinController
+from custom_components.adjustable_bed.beds.leggett.okin import STATUS_UUID, LeggettOkinController
 from custom_components.adjustable_bed.const import (
     LEGGETT_OKIN_CHAR_UUID,
     LEGGETT_OKIN_NOTIFY_CHAR_UUID,
@@ -568,9 +568,14 @@ async def test_unknown_or_unconfirmed_light_state_never_causes_a_retry_toggle():
     from homeassistant.exceptions import HomeAssistantError
 
     controller = make_controller()
-    with raises_key("light_state_unknown", HomeAssistantError):
+    controller._notify_started.add(STATUS_UUID)
+    no_wait = patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0)
+    with no_wait, raises_key("light_state_unknown", HomeAssistantError):
         await controller.lights_on()
-    controller.write_command.assert_not_awaited()
+    # Only the idle status request went out, never the light key.
+    assert [call.args[0] for call in controller.write_command.await_args_list] == [
+        bytes.fromhex("040200000000")
+    ]
     report_cu170(controller, 0)
     controller._tap_keycode = AsyncMock()
     with (
@@ -579,9 +584,33 @@ async def test_unknown_or_unconfirmed_light_state_never_causes_a_retry_toggle():
     ):
         await controller.lights_on()
     controller._tap_keycode.assert_awaited_once()
-    with raises_key("light_state_unknown", HomeAssistantError):
+    with no_wait, raises_key("light_state_unknown", HomeAssistantError):
         await controller.lights_on()
     controller._tap_keycode.assert_awaited_once()
+
+
+async def test_first_light_press_after_reconnect_waits_for_the_status_reply():
+    controller = make_controller()
+    controller._notify_started.add(STATUS_UUID)
+    controller._tap_keycode = AsyncMock()
+    pressed = asyncio.create_task(controller.lights_on())
+    async with asyncio.timeout(1):
+        while not controller.write_command.await_count:
+            await asyncio.sleep(0)
+    idle = controller.write_command.await_args
+    assert idle.args[0] == bytes.fromhex("040200000000")
+    assert idle.kwargs["repeat_count"] == controller.profile.hold.releases
+    assert not pressed.done()
+    report_cu170(controller, 0)
+    async with asyncio.timeout(1):
+        while not controller._tap_keycode.await_count:
+            await asyncio.sleep(0)
+    controller._tap_keycode.assert_awaited_once_with(
+        controller.profile.keys["light"], "lights_toggle"
+    )
+    report_cu170(controller, 0x20000)
+    async with asyncio.timeout(1):
+        await pressed
 
 
 async def test_disconnect_invalidates_cu170_light_state():

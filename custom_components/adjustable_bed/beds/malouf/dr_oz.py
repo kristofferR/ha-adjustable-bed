@@ -236,14 +236,8 @@ class DrOzController(MaloufAppController):
         if self.requires_notification_channel:
             await session.async_start_notify()
 
-    @property
-    def _has_active_notify_subscription(self) -> bool:
-        return self._notifying is not None
-
     def on_disconnect(self) -> None:
         self._light_state_generation += 1
-        self._status_received.clear()
-        self._awaiting_initial_status = False
         if self._light_status is not None:
             self._light_status = None
             self.forward_controller_state_update(UNDER_BED_LIGHTS_ON, None)
@@ -277,8 +271,6 @@ class DrOzController(MaloufAppController):
             except BaseException:
                 self._notifying = None
                 raise
-            if self.supports_light_state_feedback:
-                self._awaiting_initial_status = True
 
     async def stop_notify(self) -> None:
         async with self.ble_lock:

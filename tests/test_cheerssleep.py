@@ -8,6 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from custom_components.adjustable_bed.beds import base
 from custom_components.adjustable_bed.beds.cheerssleep import controller as bed
 from custom_components.adjustable_bed.beds.cheerssleep import state_keys as keys
 from custom_components.adjustable_bed.codec import cheerssleep as codec
@@ -879,11 +880,15 @@ def test_every_exposed_axis_uses_its_own_accepted_caller_catalog(row):
 
 @pytest.mark.parametrize("key", [135, 141])
 @pytest.mark.parametrize("desired", [False, True])
-async def test_native_p2_light_desired_state_requires_current_feedback(hass, clock, key, desired):
+async def test_native_p2_light_desired_state_requires_current_feedback(
+    hass, clock, monkeypatch, key, desired
+):
     from homeassistant.exceptions import ServiceValidationError
 
     from custom_components.adjustable_bed.light import AdjustableBedOnOffLight, _light_entities_for
 
+    # A bed that never answers still refuses, after asking once.
+    monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
     ctrl, c = make(key)
     await ctrl.start_notify()
     c.client.write_gatt_char.reset_mock()
@@ -902,21 +907,23 @@ async def test_native_p2_light_desired_state_requires_current_feedback(hass, clo
         callback(None, data)
 
     action = light.async_turn_on if desired else light.async_turn_off
+    selected = 1 if ctrl.model.split else 0
+    ask = codec.query(ctrl.model.shared, selected).hex()
     try:
         with raises_key("light_state_unknown", ServiceValidationError):
             await action()
-        assert frames(c) == []
+        assert frames(c) == [ask]
         if ctrl.model.split:
             report(not desired, selected=2)
             with raises_key("light_state_unknown", ServiceValidationError):
                 await action()
             assert light.is_on is None
+        c.client.write_gatt_char.reset_mock()
         report(desired)
         await action()
         assert frames(c) == [] and light.is_on is desired
         report(not desired)
         await action()
-        selected = 1 if ctrl.model.split else 0
         expected = [codec.normal(0x20000, selected).hex()] * 3 + [
             codec.normal(0, selected).hex()
         ] * 4
@@ -936,7 +943,7 @@ async def test_native_p2_light_desired_state_requires_current_feedback(hass, clo
         report(not desired)  # Callback from the old physical session is ignored.
         with raises_key("light_state_unknown", ServiceValidationError):
             await action()
-        assert frames(c) == expected
+        assert frames(c) == [*expected, ask]
     finally:
         await light.async_will_remove_from_hass()
 
@@ -1063,11 +1070,12 @@ async def test_registered_ten_services_keep_ordinary_arrays_on_split_models(
 
 
 @pytest.mark.parametrize("key", [153, 172])
-async def test_native_rgb_turn_on_uses_guarded_power_before_color(hass, clock, key):
+async def test_native_rgb_turn_on_uses_guarded_power_before_color(hass, clock, monkeypatch, key):
     from homeassistant.exceptions import ServiceValidationError
 
     from custom_components.adjustable_bed.light import _light_entities_for
 
+    monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
     ctrl, c = make(key)
     await ctrl.start_notify()
     light = _light_entities_for(hass, entity_runtime(ctrl, c))[0]
@@ -1078,7 +1086,8 @@ async def test_native_rgb_turn_on_uses_guarded_power_before_color(hass, clock, k
     try:
         with raises_key("light_state_unknown", ServiceValidationError):
             await light.async_turn_on(rgb_color=(9, 8, 7))
-        assert not frames(c) and not light.is_on
+        assert frames(c) == ["eed00100c0"] and not light.is_on  # Asked, unscoped.
+        c.client.write_gatt_char.reset_mock()
         callback = c.client.start_notify.call_args.args[1]
         data = bytearray.fromhex("eed00000112233000100003c0100000000")
         callback(None, data)
@@ -1105,7 +1114,9 @@ async def test_native_rgb_turn_on_uses_guarded_power_before_color(hass, clock, k
 
 
 @pytest.mark.parametrize("key", [140, 141])
-async def test_native_paired_lights_keep_independent_feedback_and_action_sides(hass, clock, key):
+async def test_native_paired_lights_keep_independent_feedback_and_action_sides(
+    hass, clock, monkeypatch, key
+):
     from homeassistant.config_entries import ConfigEntryState
     from homeassistant.exceptions import ServiceValidationError
 
@@ -1192,8 +1203,11 @@ async def test_native_paired_lights_keep_independent_feedback_and_action_sides(h
         await ctrl.start_notify()
         report(0xBB, True)  # Old callback is tied to the previous physical link.
         assert lights["left"].is_on is None and lights["right"].is_on is None
+        monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
+        transport.client.write_gatt_char.reset_mock()
         with raises_key("light_state_unknown", ServiceValidationError):
             await lights["right"].async_turn_on()
+        assert frames(transport) == [codec.query(ctrl.model.shared, 2).hex()]
     finally:
         for light in lights.values():
             await light.async_will_remove_from_hass()
@@ -1201,7 +1215,37 @@ async def test_native_paired_lights_keep_independent_feedback_and_action_sides(h
         await pair.async_shutdown()
 
 
-async def test_native_paired_rgb_off_waits_for_shared_receiver_feedback(hass, clock):
+@pytest.mark.parametrize("key", [140, 141])
+async def test_first_light_press_after_reconnect_waits_for_its_side(clock, key):
+    ctrl, c = make(key)
+    await ctrl.start_notify()
+    callback = c.client.start_notify.call_args.args[1]
+
+    def report(tag, enabled):
+        data = bytearray.fromhex("eeb00000000002020300")
+        data[3], data[9] = tag, int(enabled)
+        callback(None, data)
+
+    c.client.write_gatt_char.reset_mock()
+    with ctrl.side_scope("right"):
+        pressed = asyncio.create_task(ctrl.lights_on())
+    async with asyncio.timeout(1):
+        while not c.client.write_gatt_char.called:
+            await asyncio.sleep(0)
+    ask = codec.query(ctrl.model.shared, 2).hex()
+    assert frames(c) == [ask]
+    report(0xAA, False)  # The other side's report does not answer for this one.
+    await asyncio.sleep(0)
+    assert not pressed.done()
+    report(0xBB, False)
+    async with asyncio.timeout(1):
+        await pressed
+    assert frames(c) == [ask] + [codec.normal(0x20000, 2).hex()] * 3 + [
+        codec.normal(0, 2).hex()
+    ] * 4
+
+
+async def test_native_paired_rgb_off_waits_for_shared_receiver_feedback(hass, clock, monkeypatch):
     from homeassistant.config_entries import ConfigEntryState
     from homeassistant.exceptions import ServiceValidationError
 
@@ -1256,10 +1300,13 @@ async def test_native_paired_rgb_off_waits_for_shared_receiver_feedback(hass, cl
     callback = transport.client.start_notify.call_args.args[1]
     data = bytearray.fromhex("eed00000112233000100003c0100000001")
     toggle = ["ee01050002000000c0"] * 3 + ["ee01050000000000c0"] * 4
+    ask = "eed00100c0"
+    monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
     try:
         with raises_key("light_state_unknown", ServiceValidationError):
             await lights["left"].async_turn_off()
-        assert not frames(transport)
+        assert frames(transport) == [ask]
+        transport.client.write_gatt_char.reset_mock()
         callback(None, data)
         assert all(light.is_on for light in lights.values())
         await lights["left"].async_turn_off()
@@ -1282,7 +1329,7 @@ async def test_native_paired_rgb_off_waits_for_shared_receiver_feedback(hass, cl
         callback(None, data)  # Previous-session feedback cannot re-enable either light.
         with raises_key("light_state_unknown", ServiceValidationError):
             await lights["right"].async_turn_off()
-        assert frames(transport) == toggle
+        assert frames(transport) == [*toggle, ask]
     finally:
         for light in lights.values():
             await light.async_will_remove_from_hass()

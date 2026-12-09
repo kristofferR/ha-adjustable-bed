@@ -257,7 +257,6 @@ class _MaloufOkinFeedbackController(BedController):
 
     _transport_key: ClassVar[malouf_codec.TransportKey]
     _default_light_state_feedback: ClassVar[bool]
-    _status_query_timeout: float = 1.0
 
     def __init__(
         self,
@@ -271,8 +270,6 @@ class _MaloufOkinFeedbackController(BedController):
         self._massage_remaining: int | None = None
         self._light_status: int | None = None
         self._light_state_generation = 0
-        self._status_received = asyncio.Event()
-        self._awaiting_initial_status = False
         stored = capability_snapshot.get("feedback_channel") if capability_snapshot else None
         self._stored_feedback_channel: bool | None = stored if isinstance(stored, bool) else None
         if feedback_channel_available is not None:
@@ -346,21 +343,23 @@ class _MaloufOkinFeedbackController(BedController):
             )
         return ()
 
-    async def _ensure_light_status(self) -> None:
-        """Wait briefly for the initial status notification before rejecting."""
+    def _light_status_query(self) -> Callable[[], Awaitable[object]] | None:
+        """Return the status query action when this route can ask the bed."""
+        return None
+
+    async def _light_known(self) -> bool:
+        """Wait briefly for light state (asking when supported); False on STOP."""
         if (
-            self.supports_light_state_feedback
-            and self._light_status is None
-            and self._awaiting_initial_status
-            and self._notify_uuid is not None
-            and not self._status_received.is_set()
+            not await self.await_report(
+                lambda: self._light_status is not None,
+                self._light_status_query(),
+            )
+            and self._coordinator.cancel_command.is_set()
         ):
-            try:
-                await asyncio.wait_for(
-                    self._status_received.wait(), timeout=self._status_query_timeout
-                )
-            except TimeoutError:
-                self._awaiting_initial_status = False
+            return False
+        if self._light_status is None:
+            raise ValueError("Light state is unknown; use the native light toggle")
+        return True
 
     async def _write_light_toggle_with_state(
         self, write_toggle: Callable[[], Awaitable[None]]
@@ -399,10 +398,7 @@ class _MaloufOkinFeedbackController(BedController):
         if not self.supports_light_state_feedback:
             await self.lights_toggle()
             return
-        await self._ensure_light_status()
-        if self._light_status is None:
-            raise ValueError("Light state is unknown; use the native light toggle")
-        if not self._light_status:
+        if await self._light_known() and not self._light_status:
             await self.lights_toggle()
 
     async def lights_off(self) -> None:
@@ -410,10 +406,7 @@ class _MaloufOkinFeedbackController(BedController):
         if not self.supports_light_state_feedback:
             await self.lights_toggle()
             return
-        await self._ensure_light_status()
-        if self._light_status is None:
-            raise ValueError("Light state is unknown; use the native light toggle")
-        if self._light_status:
+        if await self._light_known() and self._light_status:
             await self.lights_toggle()
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -454,7 +447,6 @@ class _MaloufOkinFeedbackController(BedController):
             return
         self._notify_uuid = uuid
         self._feedback_channel_available = True
-        self._awaiting_initial_status = True
 
     async def stop_notify(self) -> None:
         uuid, self._notify_uuid = self._notify_uuid, None
@@ -482,16 +474,12 @@ class _MaloufOkinFeedbackController(BedController):
             if old_light is None or bool(self._light_status) != bool(old_light):
                 self._light_state_generation += 1
                 updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
-        self._awaiting_initial_status = False
-        self._status_received.set()
         if updates:
             self.forward_controller_state_updates(*updates)
 
     def on_disconnect(self) -> None:
         """Forget light and massage timer reports of the dropped link."""
         self._light_state_generation += 1
-        self._status_received.clear()
-        self._awaiting_initial_status = False
         updates: list[StateUpdate] = []
         if self._light_status is not None:
             self._light_status = None
@@ -726,10 +714,18 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], _MaloufOkinF
             repeat_delay_ms=save.interval_ms,
         )
 
+    def _light_status_query(self) -> Callable[[], Awaitable[object]] | None:
+        if not self.profile.status_query:
+            return None
+
+        async def ask() -> None:
+            await self.write_command(malouf_codec.STATUS_QUERY)
+
+        return ask
+
     async def async_refresh_diagnostics(self) -> None:
         """Interrogate light and massage timer state with ``00 B0``."""
         if self.profile.status_query and self.supports_light_state_feedback:
-            self._awaiting_initial_status = True
             await self.write_command(malouf_codec.STATUS_QUERY, cancel_event=asyncio.Event())
 
     async def async_on_connect(self, session: ControllerSession) -> None:

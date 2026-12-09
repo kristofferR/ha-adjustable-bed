@@ -495,6 +495,18 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
     ) -> None:
         self._admit()
         action = {"all": "massage_all", "off": "massage_off"}.get(action, action)
+        # A reconnect forgets the massage state that a stepped p2 option needs:
+        # ask as on connect and wait for the reply.
+        if (
+            self.profile.key == "p2"
+            and index is None
+            and action not in ("massage_all", "massage_off")
+            and not await self.await_report(
+                lambda: self._massage is not None, lambda: self.refresh("massage")
+            )
+            and self._coordinator.cancel_command.is_set()
+        ):
+            return
         frame = self._massage_frame(action, index)
         session, client = self._session, self.client
         try:
@@ -727,7 +739,12 @@ class SmartSleepController(ProfileExecution[app.SmartSleepProfile], BedControlle
         await self._light_set(False)
 
     async def lights_toggle(self) -> None:
-        if self.profile.key == "p2" and self._light is None:
+        # No query is known to ask for the light, so only wait for its report.
+        if self.profile.key == "p2" and not await self.await_report(
+            lambda: self._light is not None
+        ):
+            if self._coordinator.cancel_command.is_set():
+                return
             raise ValueError("Light state is unknown; choose on or off explicitly")
         await self._light_set(self._light.state == 0 if self._light else True)
 

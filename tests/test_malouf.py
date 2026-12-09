@@ -632,6 +632,7 @@ class TestMaloufStateFeedback:
         await coordinator.controller.lights_off()
 
         assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            malouf_codec.STATUS_QUERY,
             _new_okin_frame(MaloufCommands.LIGHT_SWITCH),
             malouf_codec.STATUS_QUERY,
         ]
@@ -858,14 +859,14 @@ class TestMaloufStateFeedback:
             coordinator.controller._build_command(MaloufCommands.LIGHT_SWITCH)
         ]
 
-    async def test_silent_feedback_link_clears_initial_wait_after_first_timeout(
+    async def test_silent_feedback_link_rejects_after_timeout_and_returns_on_stop(
         self,
         hass: HomeAssistant,
         mock_malouf_legacy_config_entry,
         mock_coordinator_connected,
         mock_bleak_client: MagicMock,
     ):
-        """After timing out once on a silent link, subsequent calls reject without waiting again."""
+        """A silent feedback link rejects after waiting, and returns quietly on STOP."""
         ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
         ffe4_char = MagicMock(
             uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
@@ -877,14 +878,16 @@ class TestMaloufStateFeedback:
 
         coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
         assert await coordinator.async_connect() is True
-        coordinator.controller._status_query_timeout = 0.01
 
-        with pytest.raises(ValueError, match="Light state is unknown"):
+        with (
+            patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0),
+            pytest.raises(ValueError, match="Light state is unknown"),
+        ):
             await coordinator.controller.lights_off()
-        assert coordinator.controller._awaiting_initial_status is False
 
-        with pytest.raises(ValueError, match="Light state is unknown"):
-            await coordinator.controller.lights_on()
+        coordinator.cancel_command.set()
+        await coordinator.controller.lights_on()
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
 
     @pytest.mark.parametrize(
         ("bed_type", "service_uuid", "notify_uuid"),

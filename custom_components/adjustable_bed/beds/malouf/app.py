@@ -70,7 +70,6 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
 
     _profiles = {key: profile for key, profile in APP_PROFILES.items() if key != APP_PROFILE_DR_OZ}
     _models = MALOUF_APP_MODELS
-    _status_query_timeout: float = 1.0
 
     def __init__(
         self,
@@ -101,8 +100,6 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         self._massage_remaining: int | None = None
         self._light_status: int | None = None
         self._light_state_generation = 0
-        self._status_received = asyncio.Event()
-        self._awaiting_initial_status = False
 
     @property
     def transport(self) -> TransportKey | None:
@@ -634,40 +631,33 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         """Keep massage/light telemetry active with angle sensing disabled."""
         return self._family == "okin"
 
-    @property
-    def _has_active_notify_subscription(self) -> bool:
-        return self._notify_uuid is not None
+    async def _light_known(self) -> bool:
+        """Get the light report, asking on routes with a status query; False on STOP."""
+        if self.supports_light_state_feedback:
 
-    async def _ensure_light_status(self) -> None:
-        """Wait briefly for the initial status notification before rejecting."""
-        if (
-            self.supports_light_state_feedback
-            and self._light_status is None
-            and self._awaiting_initial_status
-            and self._has_active_notify_subscription
-            and not self._status_received.is_set()
-        ):
-            try:
-                await asyncio.wait_for(
-                    self._status_received.wait(), timeout=self._status_query_timeout
+            async def ask() -> None:
+                await self.write_command(codec.STATUS_QUERY)
+
+            if (
+                not await self.await_report(
+                    lambda: self._light_status is not None,
+                    ask if self._route.status_query else None,
                 )
-            except TimeoutError:
-                self._awaiting_initial_status = False
+                and self._coordinator.cancel_command.is_set()
+            ):
+                return False
+        if self._light_status is None:
+            raise ValueError("Light state is unknown; use the native light toggle")
+        return True
 
     async def lights_on(self) -> None:
         self._require_function("light")
-        await self._ensure_light_status()
-        if self._light_status is None:
-            raise ValueError("Light state is unknown; use the native light toggle")
-        if not self._light_status:
+        if await self._light_known() and not self._light_status:
             await self.lights_toggle()
 
     async def lights_off(self) -> None:
         self._require_function("light")
-        await self._ensure_light_status()
-        if self._light_status is None:
-            raise ValueError("Light state is unknown; use the native light toggle")
-        if self._light_status:
+        if await self._light_known() and self._light_status:
             await self.lights_toggle()
 
     async def lights_toggle(self) -> None:
@@ -882,8 +872,6 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         async with self.ble_lock:
             await client.start_notify(uuid, self._notification_handler)
         self._notify_uuid = uuid
-        if self.supports_light_state_feedback:
-            self._awaiting_initial_status = True
 
     async def stop_notify(self) -> None:
         uuid, self._notify_uuid = self._notify_uuid, None
@@ -896,7 +884,6 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
     async def async_refresh_diagnostics(self) -> None:
         """Interrogate light and massage timer state on OKIN new transports."""
         if self._transport is not None and self.profile.routes[self._transport].status_query:
-            self._awaiting_initial_status = True
             await self.write_command(codec.STATUS_QUERY, cancel_event=asyncio.Event())
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -924,16 +911,12 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
                 # RemoteFragment.setLightStatus selects the light for every
                 # nonzero integer, including signed legacy notification values.
                 updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
-            self._awaiting_initial_status = False
-            self._status_received.set()
         if updates:
             self.forward_controller_state_updates(*updates)
 
     def on_disconnect(self) -> None:
         """Forget the light and massage timer reports of the dropped link."""
         self._light_state_generation += 1
-        self._status_received.clear()
-        self._awaiting_initial_status = False
         updates: list[StateUpdate] = []
         if self.supports_light_state_feedback and self._light_status is not None:
             self._light_status = None

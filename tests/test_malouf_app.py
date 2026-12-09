@@ -585,15 +585,43 @@ async def test_callback_specs_invoke_current_controller_after_reconnect() -> Non
 async def test_feedback_light_power_uses_known_state_and_native_toggle() -> None:
     ctrl = make_controller("okin_new", "S750")
     assert ctrl.requires_notification_channel
-    with pytest.raises(ValueError):
+    with (
+        patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0),
+        pytest.raises(ValueError),
+    ):
         await ctrl.lights_on()
-    assert written(ctrl) == []
+    assert written(ctrl) == [b"\x00\xb0"]  # Asked, but no toggle without a report.
+    ctrl.client.write_gatt_char.reset_mock()
     sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
     ctrl._notification_handler(sender, bytearray.fromhex("000b0000030000000001"))
     await ctrl.lights_on()
     assert written(ctrl) == []
     await ctrl.lights_off()
     assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
+
+
+@pytest.mark.parametrize(
+    ("transport", "query", "report"),
+    [
+        ("okin_new", [b"\x00\xb0"], "000b0000030000000000"),
+        ("okin_legacy", [], "00000000000000000000"),  # No query: wait for the bed's report.
+    ],
+)
+async def test_first_light_press_after_reconnect_waits_for_the_report(
+    transport: str, query: list[bytes], report: str
+) -> None:
+    ctrl = make_controller(transport, "S750")
+    assert ctrl.supports_light_state_feedback
+    pressed = asyncio.create_task(ctrl.lights_on())
+    for _ in range(5):
+        await asyncio.sleep(0)
+    assert written(ctrl) == query
+    assert not pressed.done()
+    sender = MagicMock(uuid=TRANSPORTS[transport].notify_characteristic)
+    ctrl._notification_handler(sender, bytearray.fromhex(report))  # Light off.
+    async with asyncio.timeout(1):
+        await pressed
+    assert written(ctrl)[len(query)] == ctrl._frame("light")
 
 
 async def test_name_factory_precedence_and_duplicate_role_rejection() -> None:
@@ -1069,7 +1097,7 @@ async def test_on_connect_reply_unblocks_lights_off_for_remote_lit_bed() -> None
     )
 
     await ctrl.lights_off()
-    assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
+    assert written(ctrl) == [b"\x00\xb0", bytes.fromhex("0502000200000000"), b"\x00\xb0"]
 
 
 async def test_legacy_connect_reply_unblocks_lights_off_for_remote_lit_bed() -> None:
