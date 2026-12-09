@@ -26,7 +26,7 @@ from homeassistant.helpers.restore_state import RestoreEntity
 
 from .beds.octo.runtime import octo_controller
 from .card import CARD_LIGHTING
-from .command_scheduler import Delivery, current_command_context, delivered
+from .command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
 from .controller_state import ControllerState, sided
 from .entity import AdjustableBedEntity
 from .entity_discovery import async_setup_dynamic_entities
@@ -81,10 +81,17 @@ def _normalize_rgb_color(value: Any) -> tuple[int, int, int] | None:
 
 
 def _stopped() -> bool:
-    """Whether STOP ended the running command, e.g. while the power step waited
-    for the bed's report, so the colour step must not follow."""
+    """Whether STOP ended the running command before its colour step.
+
+    The power step may return quietly once STOP ends its wait for the bed's
+    report. The colour frame it holds back is marked skipped, so a power frame
+    that did go out leaves the light unknown rather than shown on.
+    """
     context = current_command_context()
-    return context is not None and context.cancel_event.is_set()
+    if context is None or not context.cancel_event.is_set():
+        return False
+    note_frame_skipped()
+    return True
 
 
 def _brightness_to_level(brightness: int, max_level: int, *, min_level: int) -> int:
