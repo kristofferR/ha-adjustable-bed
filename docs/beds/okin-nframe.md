@@ -3610,6 +3610,7 @@ table; the rest of the app's sequences:
 | Release / STOP | Captured literal after 200 ms, with uncancelled cleanup to original session |
 | Night Light state refresh | 300 ms after release request |
 | Massage increment/on/off | One write, query after 50 ms, no movement STOP |
+| Light on/off, massage toggle and wave after a reconnect | Query state first, wait up to 2 s for the reply (a Home Assistant bound) |
 | Clock | Wait 100 ms, clock write, alarm query after 200 ms |
 | Alarm enable | Set, wait 200 ms, query then set, wait 200 ms, query |
 | Connect | Subscribe once, query massage/light, wait 200 ms, query alarm |
