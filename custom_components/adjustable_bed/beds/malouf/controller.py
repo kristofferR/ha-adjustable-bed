@@ -477,10 +477,10 @@ class _MaloufOkinFeedbackController(BedController):
             self._massage_remaining = state.massage_remaining_minutes
             updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
         if state.light_status is not None:
-            self._light_state_generation += 1
             old_light = self._light_status
             self._light_status = state.light_status
             if old_light is None or bool(self._light_status) != bool(old_light):
+                self._light_state_generation += 1
                 updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
         self._awaiting_initial_status = False
         self._status_received.set()

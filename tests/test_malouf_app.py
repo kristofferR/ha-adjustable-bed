@@ -1107,3 +1107,26 @@ async def test_serialized_light_commands_sync_state_before_next_notification() -
     await ctrl.lights_off()
     assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
 
+
+async def test_unchanged_inflight_status_report_preserves_delivered_toggle_state() -> None:
+    ctrl = make_controller("okin_new", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+    off_frame = bytearray.fromhex("000b0000000000000000")
+    ctrl._notification_handler(sender, off_frame)
+    ctrl.client.write_gatt_char.reset_mock()
+
+    async def write_with_stale_report(_uuid: str, data: bytes, *, response: bool = True) -> None:
+        if data == bytes.fromhex("0502000200000000"):
+            ctrl._notification_handler(sender, off_frame)
+
+    ctrl.client.write_gatt_char.side_effect = write_with_stale_report
+
+    await ctrl.lights_on()
+    assert ctrl._light_status == 1
+    ctrl.client.write_gatt_char.reset_mock()
+    ctrl.client.write_gatt_char.side_effect = None
+
+    # A second turn_on before the post-toggle notification arrives must be a no-op.
+    await ctrl.lights_on()
+    assert written(ctrl) == []
+

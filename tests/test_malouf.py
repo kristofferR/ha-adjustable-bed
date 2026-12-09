@@ -981,5 +981,39 @@ class TestMaloufStateFeedback:
         )
         assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
 
+    async def test_unchanged_inflight_status_report_preserves_delivered_toggle_state(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """An unchanged status report during a toggle write must not suppress Delivery.SENT."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        sender = MagicMock(uuid=malouf_codec.TRANSPORTS["okin_new"].notify_characteristic)
+        off_frame = bytearray.fromhex("000b0000000000000000")
+        coordinator.controller._notification_handler(sender, off_frame)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+        async def write_with_stale_report(
+            _uuid: str, data: bytes, *, response: bool = True
+        ) -> None:
+            if data == _new_okin_frame(MaloufCommands.LIGHT_SWITCH):
+                coordinator.controller._notification_handler(sender, off_frame)
+
+        mock_bleak_client.write_gatt_char.side_effect = write_with_stale_report
+
+        await coordinator.controller.lights_on()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        mock_bleak_client.write_gatt_char.reset_mock()
+        mock_bleak_client.write_gatt_char.side_effect = None
+
+        # Second turn_on before the post-toggle response arrives must be a no-op.
+        await coordinator.controller.lights_on()
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
+
 
 

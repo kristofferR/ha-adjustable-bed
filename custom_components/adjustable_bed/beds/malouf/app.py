@@ -917,10 +917,10 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             self._massage_remaining = state.massage_remaining_minutes
             updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
         if self._transport != "okin_custom":
-            self._light_state_generation += 1
             old_light = self._light_status
             self._light_status = state.light_status
             if old_light is None or bool(self._light_status) != bool(old_light):
+                self._light_state_generation += 1
                 # RemoteFragment.setLightStatus selects the light for every
                 # nonzero integer, including signed legacy notification values.
                 updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
