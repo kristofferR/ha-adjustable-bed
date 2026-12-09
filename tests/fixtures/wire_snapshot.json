@@ -56040,7 +56040,7 @@
 "massage_foot_toggle": {"status":"ok","writes":[[0,"6e400002",true,"0502000004000000",1,0],[7,"6e400002",true,"00b0",1,0]]},
 "massage_head_toggle": {"status":"ok","writes":[[0,"6e400002",true,"0502000008000000",1,0],[7,"6e400002",true,"00b0",1,0]]},
 "massage_mode_step": {"status":"ok","writes":[[0,"6e400002",true,"0502100000000000",1,0],[7,"6e400002",true,"00b0",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"6e400002",true,"0704ea010205030417",1,0]]},
+"sync_clock": {"status":"ok","writes":[[0,"6e400002",true,"0704ea010205030418",1,0]]},
 "move_back_legs_up": {"error":"ValueError","status":"error","writes":[]},
 "stop:back_open": {"status":"ok","writes":[[0,"6e400002",true,"0502000000010000",3,150],[600,"6e400002",true,"0502000000000000",2,7]]},
 "stop:back_close": {"status":"ok","writes":[[0,"6e400002",true,"0502000000020000",3,150],[600,"6e400002",true,"0502000000000000",2,7]]},

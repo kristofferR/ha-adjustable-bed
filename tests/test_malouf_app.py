@@ -1072,6 +1072,23 @@ async def test_on_connect_reply_unblocks_lights_off_for_remote_lit_bed() -> None
     assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
 
 
+async def test_legacy_connect_reply_unblocks_lights_off_for_remote_lit_bed() -> None:
+    ctrl = make_controller("okin_legacy", "S750")
+    session = MagicMock()
+    session.async_start_notify = AsyncMock(side_effect=ctrl.start_notify)
+    await ctrl.async_on_connect(session)
+    assert written(ctrl) == []
+
+    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
+    payload = bytearray(10)
+    payload[7] = 0x40
+    loop = asyncio.get_running_loop()
+    loop.call_soon(ctrl._notification_handler, sender, payload)
+
+    await ctrl.lights_off()
+    assert written(ctrl) == [bytes.fromhex("e6fe16000002000003")]
+
+
 async def test_serialized_light_commands_sync_state_before_next_notification() -> None:
     ctrl = make_controller("okin_new", "S750")
     sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)

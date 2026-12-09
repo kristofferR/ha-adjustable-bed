@@ -827,6 +827,65 @@ class TestMaloufStateFeedback:
         assert coordinator.controller.supports_light_state_feedback is True
         assert coordinator.controller.capability_snapshot() == {"feedback_channel": True}
 
+    async def test_legacy_with_ffe4_waits_for_initial_notification_before_lights_off(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Subscribed legacy receivers wait briefly for their first FFE4 notification."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        sender = MagicMock(uuid=malouf_codec.TRANSPORTS["okin_legacy"].notify_characteristic)
+        payload = bytearray(10)
+        payload[7] = 0x40
+        hass.loop.call_soon(coordinator.controller._notification_handler, sender, payload)
+
+        await coordinator.controller.lights_off()
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            coordinator.controller._build_command(MaloufCommands.LIGHT_SWITCH)
+        ]
+
+    async def test_silent_feedback_link_clears_initial_wait_after_first_timeout(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """After timing out once on a silent link, subsequent calls reject without waiting again."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        coordinator.controller._status_query_timeout = 0.01
+
+        with pytest.raises(ValueError, match="Light state is unknown"):
+            await coordinator.controller.lights_off()
+        assert coordinator.controller._awaiting_initial_status is False
+
+        with pytest.raises(ValueError, match="Light state is unknown"):
+            await coordinator.controller.lights_on()
+
     @pytest.mark.parametrize(
         ("bed_type", "service_uuid", "notify_uuid"),
         [
