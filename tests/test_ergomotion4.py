@@ -729,6 +729,26 @@ async def test_rgb_power_confirmation_timeout_never_sends_unguarded_color():
     assert ctrl._light is False
 
 
+async def test_first_light_press_after_reconnect_asks_and_waits_for_the_report():
+    ctrl, coord = await ready("M19")
+    query, toggle = b"\x00\xb0", bytes.fromhex("040200020000")
+    # The connect-time status reply has not arrived yet when the control runs.
+    pressed = asyncio.create_task(ctrl.lights_on())
+    async with asyncio.timeout(1):
+        while not packets(coord):
+            await asyncio.sleep(0)
+    assert packets(coord) == [query]
+    assert not pressed.done()
+    _reported_light(ctrl, False)
+    async with asyncio.timeout(1):
+        while toggle not in packets(coord):
+            await asyncio.sleep(0)
+    _reported_light(ctrl, True)
+    async with asyncio.timeout(1):
+        await pressed
+    assert packets(coord) == [query, toggle] + [query] * 3
+
+
 @pytest.mark.parametrize("interruption", ("disconnect", "replacement", "cancel"))
 async def test_rgb_power_confirmation_stays_on_original_session(interruption):
     ctrl, coord = await ready("M19")

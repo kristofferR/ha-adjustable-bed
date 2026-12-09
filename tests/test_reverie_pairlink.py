@@ -18,6 +18,7 @@ from custom_components.adjustable_bed.beds.reverie.pairlink_protocol import (
     PAIRLINK_WRITE_UUID,
     a7_payload,
     build_user_frame,
+    dashboard_payload,
     decrypt_user_frame,
     encrypt_login_block,
     encrypt_user_frame,
@@ -203,6 +204,43 @@ async def _join_reporting_positions(
     await controller.start_notify(positions.__setitem__)
     await _notify(client, tasks, _login_packet())
     await _notify(client, tasks, b"\x02\x31\x08")
+
+
+@pytest.mark.parametrize(
+    ("press", "selector", "value", "expected"),
+    [
+        ("lights_toggle", 17, 1, dashboard_payload(93)),
+        ("massage_head_up", 5, 20, dashboard_payload(77, 25)),
+        ("massage_mode_step", 12, 3, a7_payload(21, 4)),
+    ],
+)
+async def test_first_press_after_reconnect_asks_for_the_state_it_needs(press, selector, value, expected) -> None:
+    """The connect-time reads queue behind the control, so it asks for its selector."""
+    pytest.importorskip("cryptography")
+    controller, client, runtime, tasks = _controller()
+    await _join_central(controller, client, runtime, tasks)
+    sent = len(client.writes)
+
+    def payloads() -> list[bytes]:
+        return [
+            decrypt_user_frame(
+                value, event_key=runtime.current_event_key, device_key=bytes.fromhex("10203040")
+            )[10:]
+            for _characteristic, value, _response in client.writes[sent:]
+        ]
+
+    query = bytes((0x01, 0xA7, 0x20, selector))
+    pressed = asyncio.create_task(getattr(controller, press)())
+    async with asyncio.timeout(1):
+        while len(client.writes) == sent:
+            await asyncio.sleep(0)
+    assert payloads() == [query]
+    assert not pressed.done()
+    report = b"\x03\xff\xff\xff\xff\x20" + bytes.fromhex("11223344") + bytes((0x02, 0xA7, selector, value))
+    await _notify(client, tasks, report)
+    async with asyncio.timeout(1):
+        await pressed
+    assert payloads() == [query, expected]
 
 
 async def test_central_release_by_home_assistant_keeps_the_last_positions() -> None:

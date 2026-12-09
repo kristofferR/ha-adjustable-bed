@@ -2455,8 +2455,11 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
         await self._move(93, 0)
 
     async def lights_toggle(self) -> None:
+        await self._await_selector("under_bed_lights_on", 17)
         current = self._state.get("under_bed_lights_on")
         if not isinstance(current, bool):
+            if self._coordinator.cancel_command.is_set():
+                return
             raise ValueError("Pairlink light state is unknown; refresh state before toggling")
         await (self.lights_off() if current else self.lights_on())
 
@@ -2514,8 +2517,11 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
 
     async def _step_massage(self, zone: str, delta: int) -> None:
         key = f"massage_{zone}_intensity"
+        await self._await_selector(key, 5 if zone == "head" else 6)
         current = self._state.get(key)
         if isinstance(current, bool) or not isinstance(current, int):
+            if self._coordinator.cancel_command.is_set():
+                return
             raise ValueError(f"Pairlink {zone} massage intensity is unknown")
         await self.set_massage_intensity(zone, current + delta)
 
@@ -2547,10 +2553,25 @@ class ReveriePairlinkController(BedController, PairlinkComfortActions):
         await self.async_send_payload(a7_payload(20, 1 if enabled else 0))
 
     async def massage_mode_step(self) -> None:
+        await self._await_selector("reverie_massage_mode", 12)
         current = self._state.get("reverie_massage_mode")
         if isinstance(current, bool) or not isinstance(current, int):
+            if self._coordinator.cancel_command.is_set():
+                return
             raise ValueError("Pairlink massage mode is unknown")
         await self.set_massage_mode((current + 1) % 5)
+
+    async def _await_selector(self, key: str, selector: int) -> None:
+        """Ask for one state selector a fresh link has not reported yet.
+
+        The connect-time reads queue behind the running command, and an A8/A9
+        reply only names selectors for a later queued read, so the control sends
+        that selector's own A7 query and waits for its reply.
+        """
+        query = next(payload for payload in state_query_payloads() if payload[3] == selector)
+        await self.await_report(
+            lambda: self._state.get(key) is not None, lambda: self.async_send_payload(query)
+        )
 
     @property
     def _comfort_field_names(self) -> tuple[str, ...]:

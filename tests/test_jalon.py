@@ -14,6 +14,7 @@ import pytest
 from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.bed_traits import reads_positions
+from custom_components.adjustable_bed.beds import base
 from custom_components.adjustable_bed.beds.builder import BuildContext
 from custom_components.adjustable_bed.beds.keeson import jalon as controller
 from custom_components.adjustable_bed.beds.keeson.jalon_state import parse_notification
@@ -180,15 +181,34 @@ async def test_repeated_task_cancellation_cannot_abandon_cleanup(monkeypatch):
     assert len(writes) == 2
 
 
-async def test_massage_toggle_effective_single_write_and_gate(bed):
+async def test_massage_toggle_effective_single_write_and_gate(bed, monkeypatch):
     ctrl, _, _, writes = bed
+    # A bed that never answers still refuses, after asking once.
+    monkeypatch.setattr(base, "LIGHT_REPORT_WAIT_SECONDS", 0)
     with pytest.raises(ValueError, match="turn massage on"):
         await ctrl._massage_action("strengthHeadUp")
+    assert [f for _, f, _ in writes] == [app.massage_query(ctrl.profile)]
+    writes.clear()
     await ctrl.massage_toggle()
     assert [(t, f.hex()) for t, f, _ in writes] == [(0, "e6fe16000100000004"), (0.1, "00000000")]
     ctrl._timer = 2
     await ctrl._massage_action("strengthHeadUp")
     assert writes[-1][1].hex() == "e6fe160008000000fd"
+
+
+async def test_first_massage_action_after_reconnect_asks_for_the_state(bed, monkeypatch):
+    ctrl, _, _, writes = bed
+    query = app.massage_query(ctrl.profile)
+    write = ctrl.write_command
+
+    async def answer(frame, **kwargs):
+        await write(frame, **kwargs)
+        if frame == query:  # Massage running with timer 3.
+            ctrl._on_notification(MagicMock(), bytearray.fromhex("edfe00000000000005000000000023"))
+
+    monkeypatch.setattr(ctrl, "write_command", answer)
+    await ctrl._massage_action("strengthHeadUp")
+    assert [f.hex() for _, f, _ in writes] == [query.hex(), "e6fe160008000000fd"]
 
 
 @pytest.mark.parametrize("protocol,count", [("P1", 0), ("P2", 2), ("P3", 3)])

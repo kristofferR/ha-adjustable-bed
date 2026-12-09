@@ -582,7 +582,7 @@ Memory actions recall only. The app's save-named success callback sends no progr
 
 ### Massage and Lights
 
-Use the massage timer select for 10, 20 or 30 minutes, and the intensity sliders for levels 1 to 3. The selected layout determines whether one combined intensity slider or separate head and foot sliders exist. No Off timer option or level zero is inferred. These settings remain unknown in HA; received fields stay in the diagnostic report, without guessing an aggregate level or which side a report describes. Other massage adjustments use the shared catalog buttons. All adjustments require a current-session report showing active head or foot massage. Toggle-only commands do not claim on/off state. Light on/off requires an actual current-session light report; toggle remains available. Refresh reports explicitly; no polling runs while idle.
+Use the massage timer select for 10, 20 or 30 minutes, and the intensity sliders for levels 1 to 3. The selected layout determines whether one combined intensity slider or separate head and foot sliders exist. No Off timer option or level zero is inferred. These settings remain unknown in HA; received fields stay in the diagnostic report, without guessing an aggregate level or which side a report describes. Other massage adjustments use the shared catalog buttons. All adjustments require a current-session report showing active head or foot massage. Toggle-only commands do not claim on/off state. Light on/off requires an actual current-session light report; toggle remains available. When an adjustment or P1 light on/off has no report yet, it sends the state query and waits up to two seconds for the reply. Refresh reports explicitly; no polling runs while idle.
 
 ### Clock and Alarms
 

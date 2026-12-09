@@ -7,7 +7,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
@@ -477,7 +477,10 @@ async def test_rename_respects_live_att_bound_and_preserves_utf16_modulo_count()
 async def test_light_on_off_uses_confirmed_state_and_unknown_is_translated():
     c, coordinator = await connected()
     coordinator.client.write_gatt_char.reset_mock()
-    with pytest.raises(ServiceValidationError, match="state"):
+    with (
+        patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0),
+        pytest.raises(ServiceValidationError, match="state"),
+    ):
         await c.lights_on()
     assert not written(coordinator)
     coordinator.controller_state[UNDER_BED_LIGHTS_ON] = False

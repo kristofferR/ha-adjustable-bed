@@ -470,3 +470,19 @@ async def test_matching_flat_readback_keeps_duration_and_changed_slot_invalidate
         for _ in range(6):
             controller._receive(bytes.fromhex("83000000000000000000"))
         assert co.controller_state[keys.FLAT_MINUTES] == 0
+
+
+async def test_first_light_press_after_reconnect_asks_and_waits_for_the_state():
+    with virtual_clock() as clock:
+        _co, controller, _client, recorder = make(
+            clock, profile=app.SleepAssistantProfile(lighting="4193")
+        )
+        await controller.async_discover_capabilities()
+        pressed = asyncio.create_task(controller.lights_on())
+        while not frames(recorder) and not pressed.done():
+            await asyncio.sleep(0)
+        assert frames(recorder) == [codec.light()]
+        assert not pressed.done()
+        controller._receive(bytes.fromhex("dd000000000000000000000000008001000000"))
+        await pressed
+        assert frames(recorder)[1] == codec.instruction(app.WORDS["light_toggle"])

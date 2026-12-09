@@ -759,7 +759,8 @@ sections list what differs.
 - Light toggle: RGB state write, the toggle after 150 ms, then short and long
   release 80 ms later.
 - Automatic light: the toggle frame is written once, only when the reported state
-  differs.
+  differs. With no report yet, HA waits up to 2 s for one without sending a query,
+  since no known query asks for it.
 - Color, brightness, timeout and automatic lighting require the light option, a
   non-bilateral layout and the bed's reported light-configuration capability.
   Dream Motion HD has its own visibility rules (see its Notifications).

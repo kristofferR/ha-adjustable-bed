@@ -1956,7 +1956,8 @@ unknown and reports an error without retrying. State is not restored across Home
 Assistant sessions and clears on disconnect. After subscribing, startup sends the
 app's four idle zero frames, which request live status without toggling the
 light (the September report confirms a key write refreshes status); without a
-valid reply the state stays unknown. The redundant **Toggle light** button is
+valid reply the state stays unknown. On or off with an unknown state sends those
+idle frames again and waits up to two seconds for the reply. The redundant **Toggle light** button is
 removed; `light.toggle` stays available, as does the physical remote.
 
 **Remaining hardware observations:**
@@ -8937,7 +8938,8 @@ Bluetooth target throughout an action and never redirects a late write to a
 replacement connection.
 
 The light accepts on/off requests only after a feedback report establishes its
-state; it toggles only when needed. Unknown state gives a clear error. A dispatched
+state; it toggles only when needed. Without a report yet, on/off waits up to two
+seconds for one, then gives a clear error. A dispatched
 toggle invalidates the old sample until the next report. Notifications received
 during an acknowledged write remain authoritative; no commanded value replaces them.
 The light toggle and memory-store action send once. Home Assistant awaits the

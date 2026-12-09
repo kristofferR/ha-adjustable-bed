@@ -643,7 +643,15 @@ class Ergomotion4Controller(AppController):
 
     async def _set_light_power(self, enabled: bool) -> None:
         self._ready()
+        if self.supports_light_state_feedback:
+            # A reconnect forgets the light. Every product whose status reports
+            # it queries status on connect: ask again and wait for the reply.
+            await self.await_report(
+                lambda: self._light is not None, lambda: self.write_command(codec.STATUS_QUERY)
+            )
         if self._light is None:
+            if self._coordinator.cancel_command.is_set():
+                return
             raise ValueError("Wait for reported light state before changing power")
         if self._light is enabled:
             return

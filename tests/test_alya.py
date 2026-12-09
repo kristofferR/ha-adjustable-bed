@@ -7,7 +7,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.exceptions import ServiceValidationError
@@ -225,8 +225,46 @@ async def test_light_toggle_invalidates_last_report(pauses):
     c._observed["light"] = False
     await c.lights_on()
     assert "light" not in c._observed
-    with pytest.raises(ServiceValidationError):
+    c.client.write_gatt_char.reset_mock()
+    with (
+        patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0),
+        pytest.raises(ServiceValidationError),
+    ):
         await c.lights_on()
+    assert frames(c) == [query("P1").hex()]  # Asked, but no toggle without a report.
+
+
+@pytest.mark.parametrize(
+    ("control", "report"),
+    [
+        # P1 state reply 0x2050: head 1, light off.
+        ("lights_on", "a55a000007205000010203020001"),
+        ("massage", "a55a000007205000010203020001"),
+    ],
+)
+async def test_first_press_after_reconnect_asks_and_waits_for_the_state(pauses, control, report):
+    c = make("bluetooth_2")
+    await c.async_discover_capabilities()
+    await c.start_notify()
+    notify = c.client.start_notify.call_args.args[1]
+    if control == "massage":
+        zone = c.massage_intensity_zones[0]
+        pressed = asyncio.create_task(c.set_massage_intensity(zone, 2))
+        expected = c.profile.commands[
+            f"{'' if zone == 'all' else zone}intensity2"
+        ].encode("P1", c._side)
+    else:
+        pressed = asyncio.create_task(c.lights_on())
+        expected = c.profile.commands["light"].encode("P1", c._side)
+    async with asyncio.timeout(1):
+        while not c.client.write_gatt_char.await_count:
+            await asyncio.sleep(0)
+    assert frames(c) == [query("P1").hex()]
+    assert not pressed.done()
+    notify(c._session.notify, bytearray.fromhex(report))
+    async with asyncio.timeout(1):
+        await pressed
+    assert frames(c)[1] == expected.hex()
 
 
 async def test_bluetooth_massage_page_can_be_disabled():

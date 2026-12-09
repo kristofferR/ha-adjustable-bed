@@ -282,7 +282,8 @@ selected cycle controls. Combined massage also requires the timer control.
 
 Ordinary lights use notification state to avoid blind toggle-based on/off commands.
 The Sleep8 palette selects off or one of six colors. The 4193 light supports RGB and
-three brightness steps. Unknown light state requires fresh feedback before on/off.
+three brightness steps. When the light state is unknown, on/off first sends the light
+query and waits up to 2 s for the reply.
 Alarms use Monday-based Home Assistant weekdays mapped to the app's Sunday bit.
 Automatic flat offers 20–120 minutes in 20-minute steps; zero clears slot 6.
 
@@ -1206,7 +1207,8 @@ which buttons they make.
 The remote may offer Anti-snore, Memory, Relax and TV, a massage timer and
 combined massage, or head and foot massage, as its series sets. The under-bed
 light can be toggled or set to a requested state when the receiver has reported
-its current state.
+its current state. With no report yet, on/off first sends the zero status inquiry
+and waits up to 2 s for one.
 Memory recalls the app's single memory position.
 
 <!-- generated:smart-life-base-commands -->

@@ -768,11 +768,19 @@ class AireloomRemoteController(FlexRemoteController):
         ))
 
     async def set_outlet(self, on: bool) -> None:
-        link = self._ready_link()
         bit = app.INDICATORS["outlet"]
-        if link.mask is None or not link.known_indicators & bit:
+
+        def known() -> bool:
+            link = self._ready_link()
+            return link.mask is not None and bool(link.known_indicators & bit)
+
+        # Like the light: nothing asks, so wait briefly for the bed's own report.
+        if not await self.await_report(known):
+            if self._coordinator.cancel_command.is_set():
+                return
             raise invalid("aireloom_outlet_state_unknown")
-        if bool(link.mask & bit) != on:
+        link = self._ready_link()
+        if link.mask is not None and bool(link.mask & bit) != on:
             await self._press_accessory("outlet")
 
     @property
