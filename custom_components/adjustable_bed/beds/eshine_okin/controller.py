@@ -651,6 +651,8 @@ class EshineOkinController(BedController):
         await self.execute_action("massage_on")
 
     async def massage_toggle(self) -> None:
+        if not self.supports_massage:
+            raise ValueError("E2000 has no massage controls")
         state = await self._massage_state()
         if "enabled" not in state:
             raise ValueError("Refresh massage state before toggling massage")
