@@ -14,6 +14,8 @@ from .controller_state import StateKey
 
 # Under-bed lights.
 UNDER_BED_LIGHTS_ON: Final = StateKey[bool | None]("under_bed_lights_on")
+# Sequence incremented when a stateless light toggle is delivered without live state.
+UNDER_BED_LIGHTS_TOGGLED: Final = StateKey[int]("under_bed_lights_toggled")
 LIGHT_LEVEL: Final = StateKey[int | None]("light_level")
 LIGHT_TIMER_OPTION: Final = StateKey[str | None]("light_timer_option")
 LIGHT_TIMER_MINUTES: Final = StateKey[int]("light_timer_minutes")

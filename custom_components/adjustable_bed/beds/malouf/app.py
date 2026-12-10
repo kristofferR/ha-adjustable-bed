@@ -34,7 +34,7 @@ from ...profiles.malouf import (
     MaloufAppProfile,
     Route,
 )
-from ...state_keys import UNDER_BED_LIGHTS_ON
+from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_TOGGLED
 from ..base import BedController, ProfileExecution
 from ..builder import BuildContext
 from ..catalog_buttons import SAVE_KEY
@@ -731,7 +731,13 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             )
 
         def show(delivery: Delivery) -> None:
-            if previous is None or not is_current():
+            if not is_current():
+                return
+            if previous is None:
+                if delivery is Delivery.SENT and self.light_state_retention_seconds is not None:
+                    prev_seq = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
+                    next_seq = prev_seq + 1 if type(prev_seq) is int else 1
+                    self.forward_controller_state_updates(UNDER_BED_LIGHTS_TOGGLED(next_seq))
                 return
             if delivery is Delivery.SENT:
                 self._light_status = 0 if previous else 1

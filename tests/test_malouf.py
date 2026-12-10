@@ -1158,3 +1158,13 @@ class TestMaloufStateFeedback:
         ctrl._notification_handler(sender, off_chunk)
         assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
 
+        # Stateless lights_toggle after disconnect publishes monotonic toggle sequence.
+        from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_TOGGLED
+
+        ctrl.on_disconnect()
+        await ctrl.lights_toggle()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_TOGGLED] == 1
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is None
+        await ctrl.lights_toggle()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_TOGGLED] == 2
+

@@ -42,6 +42,7 @@ from .state_keys import (
     UNDER_BED_LIGHTS_ON,
     UNDER_BED_LIGHTS_RGB,
     UNDER_BED_LIGHTS_RGBW,
+    UNDER_BED_LIGHTS_TOGGLED,
 )
 
 if TYPE_CHECKING:
@@ -873,6 +874,8 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
         self._retention_timer: asyncio.TimerHandle | None = None
         self._poll_task: asyncio.Task[None] | None = None
         self._fast_toggle_settle_until = 0.0
+        raw_toggle_seq = coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
+        self._seen_light_toggle_seq: int = raw_toggle_seq if type(raw_toggle_seq) is int else 0
         # Counts published light state, so a command's assumed result never
         # overwrites state the bed published while the command ran.
         self._state_generation = 0
@@ -1068,19 +1071,41 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                 return
             self._attr_is_on = is_on
         else:
+            toggle_key = sided(UNDER_BED_LIGHTS_TOGGLED, self._coordinator.controller_side)
+            if toggle_key not in state:
+                toggle_key = UNDER_BED_LIGHTS_TOGGLED
+            raw_toggle_seq = state.get(toggle_key)
+            toggled_now = (
+                type(raw_toggle_seq) is int and raw_toggle_seq != self._seen_light_toggle_seq
+            )
+            if toggled_now:
+                assert type(raw_toggle_seq) is int
+                self._seen_light_toggle_seq = raw_toggle_seq
+
             key = sided(UNDER_BED_LIGHTS_ON, self._coordinator.controller_side)
             if key not in state:
                 key = UNDER_BED_LIGHTS_ON
-            if key not in state:
+            if key not in state and not toggled_now:
                 return
-            value = state[key]
+            value = state.get(key)
             if self._feedback_only and self._coordinator.controller is None:
                 value = None
             if value is None:
-                if self._retained_across_disconnect():
+                if (
+                    toggled_now
+                    and self._feedback_only
+                    and self._coordinator.controller is not None
+                    and self._retained_across_disconnect()
+                ):
+                    assert self._attr_is_on is not None
+                    self._attr_is_on = not self._attr_is_on
+                    self._arm_retention_timer()
+                    self._arm_fast_toggle_settle()
+                elif self._retained_across_disconnect():
                     return
-                self._cancel_retention_timer()
-                self._attr_is_on = None
+                else:
+                    self._cancel_retention_timer()
+                    self._attr_is_on = None
             else:
                 reported = bool(value)
                 hass = getattr(self, "hass", None)
