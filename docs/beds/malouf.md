@@ -627,8 +627,12 @@ holding BLE open against vendor phone apps, the light entity polls briefly every
 45 s, retains its last reported on/off state for up to 3 minutes before
 reverting to unknown, and uses that retained state to toggle immediately on
 opposite-state taps instead of waiting ~4 s for the passive FFE4 telemetry
-stream to warm up. Receivers without FFE0/FFE4 keep the opt-in assumed light
-and native toggle button.
+stream to warm up. The `Massage remaining time` sensor shares that 3-minute
+retention TTL, counts down minute-by-minute between reported 10-minute buckets
+(snapping when a new bucket or `0` arrives, or immediately to `0` on `Massage
+off`), and triggers a debounced background refresh after massage button presses.
+Receivers without FFE0/FFE4 keep the opt-in assumed light and native toggle
+button.
 
 | Operation | Timing |
 |-----------|--------|

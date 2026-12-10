@@ -269,6 +269,7 @@ class _MaloufOkinFeedbackController(BedController):
         super().__init__(coordinator)
         self._notify_uuid: str | None = None
         self._massage_remaining: int | None = None
+        self._massage_off_settle_until = 0.0
         self._light_status: int | None = None
         self._light_state_generation = 0
         self._light_toggle_settle_until = 0.0
@@ -356,11 +357,23 @@ class _MaloufOkinFeedbackController(BedController):
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         if self._coordinator.has_massage and self.supports_light_state_feedback:
+            retention = self.light_state_retention_seconds
             return (
                 massage_timer_sensor_spec(
                     "malouf_massage_remaining",
                     "malouf_massage_remaining",
                     MASSAGE_REMAINING_MINUTES,
+                    retention_seconds=retention,
+                    countdown_bucket_minutes=(
+                        malouf_state.MASSAGE_COUNTDOWN_BUCKET_MINUTES
+                        if retention is not None
+                        else None
+                    ),
+                    refresh_trigger_key=(
+                        malouf_state.MASSAGE_ACTION_SEQUENCE
+                        if self._transport_key == "okin_legacy" and retention is not None
+                        else None
+                    ),
                 ),
             )
         return ()
@@ -377,20 +390,61 @@ class _MaloufOkinFeedbackController(BedController):
             return 0.0
 
     async def async_poll_light_state(self) -> None:
-        """Refresh reported light state on the current link."""
+        """Refresh reported light and massage timer state on the current link."""
         if not self.supports_light_state_feedback:
             return
         query = self._light_status_query()
-        if self._light_status is not None:
+        if self._light_status is not None and self._massage_remaining is not None:
             if query is not None:
                 await query()
             return
         timeout = None if query is not None else malouf_state.LEGACY_LIGHT_REPORT_WAIT_SECONDS
         await self.await_report(
-            lambda: self._light_status is not None,
+            lambda: self._light_status is not None and self._massage_remaining is not None,
             query,
             timeout=timeout,
         )
+
+    async def _write_massage_action(
+        self, write_action: Callable[[], Awaitable[None]], *, turns_off: bool = False
+    ) -> None:
+        """Deliver one massage command and synchronize/trigger timer feedback."""
+        client = self.client
+        conn_generation = getattr(self._coordinator, "connection_generation", None)
+
+        def is_current() -> bool:
+            return (
+                self.client is client
+                and (client is None or client.is_connected)
+                and getattr(self._coordinator, "connection_generation", None) == conn_generation
+            )
+
+        def show(delivery: Delivery) -> None:
+            if delivery is not Delivery.SENT or not is_current():
+                return
+            if not self.supports_light_state_feedback:
+                return
+            if turns_off:
+                self._massage_remaining = 0
+                if self._transport_key == "okin_legacy":
+                    self._massage_off_settle_until = (
+                        self._loop_time() + malouf_state.LEGACY_LIGHT_TOGGLE_SETTLE_SECONDS
+                    )
+                self.forward_controller_state_updates(MASSAGE_REMAINING_MINUTES(0))
+            elif (
+                self._transport_key == "okin_legacy"
+                and self.light_state_retention_seconds is not None
+            ):
+                prev_seq = self._coordinator.controller_state.get(
+                    malouf_state.MASSAGE_ACTION_SEQUENCE
+                )
+                next_seq = prev_seq + 1 if type(prev_seq) is int else 1
+                self.forward_controller_state_updates(
+                    malouf_state.MASSAGE_ACTION_SEQUENCE(next_seq)
+                )
+
+        with delivered(show):
+            await write_action()
 
     async def _light_known(self) -> bool:
         """Wait briefly for light state (asking when supported); False on STOP."""
@@ -531,9 +585,18 @@ class _MaloufOkinFeedbackController(BedController):
         if state is None:
             return
         updates: list[StateUpdate] = []
-        if state.massage_remaining_minutes != self._massage_remaining:
-            self._massage_remaining = state.massage_remaining_minutes
-            updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
+        if (
+            state.massage_remaining_minutes > 0
+            and self._massage_remaining == 0
+            and self._loop_time() < self._massage_off_settle_until
+        ):
+            pass
+        else:
+            if state.massage_remaining_minutes == 0:
+                self._massage_off_settle_until = 0.0
+            if state.massage_remaining_minutes != self._massage_remaining:
+                self._massage_remaining = state.massage_remaining_minutes
+                updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
         if state.light_status is not None:
             old_light = self._light_status
             if (
@@ -556,6 +619,7 @@ class _MaloufOkinFeedbackController(BedController):
         """Forget light and massage timer reports of the dropped link."""
         self._legacy_assembler.reset()
         self._light_toggle_settle_until = 0.0
+        self._massage_off_settle_until = 0.0
         self._light_state_generation += 1
         updates: list[StateUpdate] = []
         if self._light_status is not None:
@@ -842,7 +906,9 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], _MaloufOkinF
         await self._write_status_action("massage_foot_minus")
 
     async def massage_off(self) -> None:
-        await self._write_status_action("massage_off")
+        await self._write_massage_action(
+            lambda: self._write_status_action("massage_off"), turns_off=True
+        )
 
     async def massage_toggle(self) -> None:
         """Step the massage timer."""
@@ -1136,35 +1202,52 @@ class MaloufLegacyOkinController(
     # Massage control
     async def massage_head_toggle(self) -> None:
         """Increase head massage intensity."""
-        await self.write_command(self._build_command(MaloufCommands.MASSAGE_HEAD))
+        await self._write_massage_action(
+            lambda: self.write_command(self._build_command(MaloufCommands.MASSAGE_HEAD))
+        )
 
     async def massage_foot_toggle(self) -> None:
         """Increase foot massage intensity."""
-        await self.write_command(self._build_command(MaloufCommands.MASSAGE_FOOT))
+        await self._write_massage_action(
+            lambda: self.write_command(self._build_command(MaloufCommands.MASSAGE_FOOT))
+        )
 
     async def massage_head_up(self) -> None:
         """Increase head massage intensity."""
-        await self.write_command(self._build_command(MaloufCommands.MASSAGE_HEAD))
+        await self._write_massage_action(
+            lambda: self.write_command(self._build_command(MaloufCommands.MASSAGE_HEAD))
+        )
 
     async def massage_head_down(self) -> None:
         """Decrease head massage intensity."""
-        await self.write_command(self._build_command(MaloufCommands.MASSAGE_HEAD_MINUS))
+        await self._write_massage_action(
+            lambda: self.write_command(self._build_command(MaloufCommands.MASSAGE_HEAD_MINUS))
+        )
 
     async def massage_foot_up(self) -> None:
         """Increase foot massage intensity."""
-        await self.write_command(self._build_command(MaloufCommands.MASSAGE_FOOT))
+        await self._write_massage_action(
+            lambda: self.write_command(self._build_command(MaloufCommands.MASSAGE_FOOT))
+        )
 
     async def massage_foot_down(self) -> None:
         """Decrease foot massage intensity."""
-        await self.write_command(self._build_command(MaloufCommands.MASSAGE_FOOT_MINUS))
+        await self._write_massage_action(
+            lambda: self.write_command(self._build_command(MaloufCommands.MASSAGE_FOOT_MINUS))
+        )
 
     async def massage_off(self) -> None:
         """Turn off massage."""
-        await self.write_command(self._build_command(MaloufCommands.MASSAGE_OFF))
+        await self._write_massage_action(
+            lambda: self.write_command(self._build_command(MaloufCommands.MASSAGE_OFF)),
+            turns_off=True,
+        )
 
     async def massage_toggle(self) -> None:
         """Toggle massage timer."""
-        await self.write_command(self._build_command(MaloufCommands.MASSAGE_TIMER))
+        await self._write_massage_action(
+            lambda: self.write_command(self._build_command(MaloufCommands.MASSAGE_TIMER))
+        )
 
 
 def _live_feedback_availability(

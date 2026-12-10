@@ -227,7 +227,34 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         return codec.command(transport, commands[action], selector=selector)
 
     async def _action(self, action: str) -> None:
-        await self.write_command(self._frame(action))
+        if (
+            action in {"massage_head", "massage_foot", "massage_timer_step", "massage_wave"}
+            and self._transport == "okin_legacy"
+            and self.light_state_retention_seconds is not None
+        ):
+            client = self.client
+            conn_generation = getattr(self._coordinator, "connection_generation", None)
+
+            def show(delivery: Delivery) -> None:
+                if (
+                    delivery is Delivery.SENT
+                    and self.client is client
+                    and (client is None or client.is_connected)
+                    and getattr(self._coordinator, "connection_generation", None)
+                    == conn_generation
+                ):
+                    prev_seq = self._coordinator.controller_state.get(
+                        malouf_state.MASSAGE_ACTION_SEQUENCE
+                    )
+                    next_seq = prev_seq + 1 if type(prev_seq) is int else 1
+                    self.forward_controller_state_updates(
+                        malouf_state.MASSAGE_ACTION_SEQUENCE(next_seq)
+                    )
+
+            with delivered(show):
+                await self.write_command(self._frame(action))
+        else:
+            await self.write_command(self._frame(action))
         if self._route.status_query and action in self.profile.status_actions:
             await self.write_command(codec.STATUS_QUERY)
 
@@ -663,12 +690,12 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             await self.write_command(codec.STATUS_QUERY)
 
         query = ask if self._route.status_query else None
-        if self._light_status is not None:
+        if self._light_status is not None and self._massage_remaining is not None:
             if query is not None:
                 await query()
             return
         await self.await_report(
-            lambda: self._light_status is not None,
+            lambda: self._light_status is not None and self._massage_remaining is not None,
             query,
             timeout=self._light_report_wait_seconds(),
         )
@@ -915,11 +942,23 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
         if self.supports_massage and self._family == "okin":
+            retention = self.light_state_retention_seconds
             return (
                 massage_timer_sensor_spec(
                     "malouf_massage_remaining",
                     "malouf_massage_remaining",
                     MASSAGE_REMAINING_MINUTES,
+                    retention_seconds=retention,
+                    countdown_bucket_minutes=(
+                        malouf_state.MASSAGE_COUNTDOWN_BUCKET_MINUTES
+                        if retention is not None
+                        else None
+                    ),
+                    refresh_trigger_key=(
+                        malouf_state.MASSAGE_ACTION_SEQUENCE
+                        if self._transport == "okin_legacy" and retention is not None
+                        else None
+                    ),
                 ),
             )
         return ()

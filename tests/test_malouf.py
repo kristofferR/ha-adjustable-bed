@@ -1168,3 +1168,36 @@ class TestMaloufStateFeedback:
         await ctrl.lights_toggle()
         assert coordinator.controller_state[UNDER_BED_LIGHTS_TOGGLED] == 2
 
+        # Massage actions trigger debounced refresh; massage_off immediately publishes 0
+        # and suppresses a brief in-flight nonzero frame during its settle window.
+        from custom_components.adjustable_bed.beds.malouf.state import (
+            MASSAGE_ACTION_SEQUENCE,
+            MASSAGE_REMAINING_MINUTES,
+        )
+
+        await ctrl.massage_head_up()
+        assert coordinator.controller_state[MASSAGE_ACTION_SEQUENCE] == 1
+        await ctrl.massage_toggle()
+        assert coordinator.controller_state[MASSAGE_ACTION_SEQUENCE] == 2
+
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe160000000000000000100000000000000002")
+        )
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 20
+
+        await ctrl.massage_off()
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 0
+        # Brief stale 20-min frame during settle window is ignored.
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe160000000000000000100000000000000002")
+        )
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 0
+        # Confirming 0 clears settle window; subsequent 10-min report is accepted.
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe160000000000000000100000000000000000")
+        )
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe160000000000000000100000000000000001")
+        )
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 10
+
