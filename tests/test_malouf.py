@@ -1116,3 +1116,44 @@ class TestMaloufStateFeedback:
             with pytest.raises(ValueError, match="Light state is unknown"):
                 await coordinator.controller.lights_on()
 
+    async def test_legacy_okin_poll_capabilities_and_stale_toggle_bounce_suppression(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Legacy OKIN exposes poll/retention TTLs and ignores brief in-flight stale frames."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        ctrl = coordinator.controller
+        assert ctrl.light_state_poll_interval == 45.0
+        assert ctrl.light_state_retention_seconds == 180.0
+
+        sender = MagicMock(uuid=ffe4_char.uuid)
+        off_chunk = bytearray.fromhex("f4fe1600000000000000001000000000000000ff")
+        on_chunk = bytearray.fromhex("f4fe1600000000000000001000000000000040ff")
+        ctrl._notification_handler(sender, off_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+        # Deliver light toggle -> state becomes True, settle window suppresses immediate stale OFF.
+        await ctrl.lights_on()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        ctrl._notification_handler(sender, off_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+
+        # Matching ON report clears settle window; subsequent OFF report is accepted immediately.
+        ctrl._notification_handler(sender, on_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        ctrl._notification_handler(sender, off_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+

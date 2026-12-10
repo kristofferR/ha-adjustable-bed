@@ -622,8 +622,11 @@ Those devices are treated as this route. When the FFE0/FFE4 notify
 characteristic is present, this route subscribes and parses 10-, 16-, 20- and
 23-byte (including split `F4 FE 16` MTU-23) status notifications for under-bed
 light state (exposing a stateful light entity alongside the native light toggle
-button) and remaining massage time. Receivers without FFE0/FFE4 keep the opt-in
-assumed light and native toggle button.
+button) and remaining massage time. To keep the light switch stateful without
+holding BLE open against vendor phone apps, the light entity polls briefly every
+45 s and retains its last reported on/off state for up to 3 minutes before
+reverting to unknown. Receivers without FFE0/FFE4 keep the opt-in assumed light
+and native toggle button.
 
 | Operation | Timing |
 |-----------|--------|

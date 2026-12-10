@@ -1155,6 +1155,24 @@ class BedController(GattWriter):
         return False
 
     @property
+    def light_state_poll_interval(self) -> float | None:
+        """Optional interval (seconds) for periodic light-state polling across disconnects."""
+        return None
+
+    @property
+    def light_state_retention_seconds(self) -> float | None:
+        """Optional TTL (seconds) to retain reported light state across disconnects."""
+        return None
+
+    async def async_poll_light_state(self) -> None:
+        """Refresh reported light state on the current connection."""
+        state = self._coordinator.controller_state
+        await self.await_report(
+            lambda: state.get(UNDER_BED_LIGHTS_ON) is not None,
+            self.async_refresh_diagnostics,
+        )
+
+    @property
     def exposes_light_toggle_beside_light(self) -> bool:
         """Offer the native toggle alongside a discrete or colour light, as the app does."""
         return False

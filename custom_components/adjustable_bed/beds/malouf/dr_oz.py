@@ -186,6 +186,14 @@ class DrOzController(MaloufAppController):
     def supports_light_state_feedback(self) -> bool:
         return self.supports_lights and self._verified_feedback
 
+    @property
+    def light_state_poll_interval(self) -> float | None:
+        return None
+
+    @property
+    def light_state_retention_seconds(self) -> float | None:
+        return None
+
     def _light_report_wait_seconds(self) -> float | None:
         return None
 
@@ -241,6 +249,7 @@ class DrOzController(MaloufAppController):
 
     def on_disconnect(self) -> None:
         self._legacy_assembler.reset()
+        self._light_toggle_settle_until = 0.0
         self._light_state_generation += 1
         if self._light_status is not None:
             self._light_status = None

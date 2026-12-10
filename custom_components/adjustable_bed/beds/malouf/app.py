@@ -101,6 +101,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         self._massage_remaining: int | None = None
         self._light_status: int | None = None
         self._light_state_generation = 0
+        self._light_toggle_settle_until = 0.0
         self._legacy_assembler = codec.LegacyOkinNotificationAssembler()
 
     @property
@@ -629,6 +630,43 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         return True
 
     @property
+    def light_state_poll_interval(self) -> float | None:
+        if self.supports_light_state_feedback:
+            return malouf_state.LIGHT_STATE_POLL_INTERVAL_SECONDS
+        return None
+
+    @property
+    def light_state_retention_seconds(self) -> float | None:
+        if self.supports_light_state_feedback:
+            return malouf_state.LIGHT_STATE_RETENTION_SECONDS
+        return None
+
+    @staticmethod
+    def _loop_time() -> float:
+        try:
+            return asyncio.get_running_loop().time()
+        except RuntimeError:
+            return 0.0
+
+    async def async_poll_light_state(self) -> None:
+        if not self.supports_light_state_feedback:
+            return
+
+        async def ask() -> None:
+            await self.write_command(codec.STATUS_QUERY)
+
+        query = ask if self._route.status_query else None
+        if self._light_status is not None:
+            if query is not None:
+                await query()
+            return
+        await self.await_report(
+            lambda: self._light_status is not None,
+            query,
+            timeout=self._light_report_wait_seconds(),
+        )
+
+    @property
     def requires_notification_channel(self) -> bool:
         """Keep massage/light telemetry active with angle sensing disabled."""
         return self._family == "okin"
@@ -690,11 +728,16 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
                 return
             if delivery is Delivery.SENT:
                 self._light_status = 0 if previous else 1
+                if self._transport == "okin_legacy":
+                    self._light_toggle_settle_until = (
+                        self._loop_time() + malouf_state.LEGACY_LIGHT_TOGGLE_SETTLE_SECONDS
+                    )
                 self.forward_controller_state_updates(
                     UNDER_BED_LIGHTS_ON(bool(self._light_status))
                 )
             elif delivery is Delivery.PARTIAL:
                 self._light_status = None
+                self._light_toggle_settle_until = 0.0
                 self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
 
         with delivered(show):
@@ -920,18 +963,28 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             updates.append(MASSAGE_REMAINING_MINUTES(self._massage_remaining))
         if self._transport != "okin_custom":
             old_light = self._light_status
-            self._light_status = state.light_status
-            if old_light is None or bool(self._light_status) != bool(old_light):
-                self._light_state_generation += 1
-                # RemoteFragment.setLightStatus selects the light for every
-                # nonzero integer, including signed legacy notification values.
-                updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
+            if (
+                old_light is not None
+                and bool(state.light_status) != bool(old_light)
+                and self._loop_time() < self._light_toggle_settle_until
+            ):
+                pass
+            else:
+                if old_light is not None and bool(state.light_status) == bool(old_light):
+                    self._light_toggle_settle_until = 0.0
+                self._light_status = state.light_status
+                if old_light is None or bool(self._light_status) != bool(old_light):
+                    self._light_state_generation += 1
+                    # RemoteFragment.setLightStatus selects the light for every
+                    # nonzero integer, including signed legacy notification values.
+                    updates.append(UNDER_BED_LIGHTS_ON(bool(self._light_status)))
         if updates:
             self.forward_controller_state_updates(*updates)
 
     def on_disconnect(self) -> None:
         """Forget the light and massage timer reports of the dropped link."""
         self._legacy_assembler.reset()
+        self._light_toggle_settle_until = 0.0
         self._light_state_generation += 1
         updates: list[StateUpdate] = []
         if self.supports_light_state_feedback and self._light_status is not None:

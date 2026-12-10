@@ -1180,3 +1180,7 @@ async def test_legacy_app_reassembles_split_f4_frames_during_lights_off() -> Non
 
     assert written(ctrl) == [bytes.fromhex("e6fe16000002000003")]
     assert ctrl.protocol_diagnostics["massage_remaining_minutes"] == 10
+    assert ctrl.light_state_poll_interval == 45.0
+    assert ctrl.light_state_retention_seconds == 180.0
+    assert make_controller("richmat_framed", "S750").light_state_poll_interval is None
+    assert make_controller("okin_custom", "S750").light_state_retention_seconds is None
