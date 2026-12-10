@@ -1138,6 +1138,7 @@ class TestMaloufStateFeedback:
         ctrl = coordinator.controller
         assert ctrl.light_state_poll_interval == 45.0
         assert ctrl.light_state_retention_seconds == 180.0
+        assert ctrl.light_state_uses_retained_fast_toggle is True
 
         sender = MagicMock(uuid=ffe4_char.uuid)
         off_chunk = bytearray.fromhex("f4fe1600000000000000001000000000000000ff")

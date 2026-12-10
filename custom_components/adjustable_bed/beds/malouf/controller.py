@@ -338,6 +338,11 @@ class _MaloufOkinFeedbackController(BedController):
         return None
 
     @property
+    def light_state_uses_retained_fast_toggle(self) -> bool:
+        """Toggle immediately from retained state on passive links without status query."""
+        return self.supports_light_state_feedback and self._light_status_query() is None
+
+    @property
     def newly_enabled_entities(self) -> frozenset[tuple[str, str]]:
         if self.supports_light_state_feedback:
             return frozenset({("light", "under_bed_lights")})

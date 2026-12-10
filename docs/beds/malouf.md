@@ -624,8 +624,10 @@ characteristic is present, this route subscribes and parses 10-, 16-, 20- and
 light state (exposing a stateful light entity alongside the native light toggle
 button) and remaining massage time. To keep the light switch stateful without
 holding BLE open against vendor phone apps, the light entity polls briefly every
-45 s and retains its last reported on/off state for up to 3 minutes before
-reverting to unknown. Receivers without FFE0/FFE4 keep the opt-in assumed light
+45 s, retains its last reported on/off state for up to 3 minutes before
+reverting to unknown, and uses that retained state to toggle immediately on
+opposite-state taps instead of waiting ~4 s for the passive FFE4 telemetry
+stream to warm up. Receivers without FFE0/FFE4 keep the opt-in assumed light
 and native toggle button.
 
 | Operation | Timing |

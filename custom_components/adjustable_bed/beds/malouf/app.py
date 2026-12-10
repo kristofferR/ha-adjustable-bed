@@ -641,6 +641,13 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             return malouf_state.LIGHT_STATE_RETENTION_SECONDS
         return None
 
+    @property
+    def light_state_uses_retained_fast_toggle(self) -> bool:
+        return (
+            self.supports_light_state_feedback
+            and self._light_report_wait_seconds() is not None
+        )
+
     @staticmethod
     def _loop_time() -> float:
         try:
