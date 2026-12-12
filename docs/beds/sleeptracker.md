@@ -113,8 +113,10 @@ its Tempur-specific massage and preset workarounds are removed.
 
 - These are app controls, not a measurement of physical motor count. Wire
   `head` is exposed as HA **Back**, and wire `foot` as **Legs**.
-- The generic layout has no lumbar position sensor. Motor and massager
-  bitfields never create additional axes.
+- The generic layout has no lumbar position sensor. The processor does not
+  report bed height.
+- Raw motor and massager bitfields are diagnostic metadata. They never create
+  additional axes.
 - Select the persisted app layout explicitly. Hello names `SLIM_GOOD`,
   `SLIM_BETTER` and `SLIM_BEST` alias 17, 18 and 19 in the app, while saved Slim
   layouts use 22, 23 and 24. A hello alias does not overwrite the selected
