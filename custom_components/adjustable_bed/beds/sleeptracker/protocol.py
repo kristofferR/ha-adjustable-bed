@@ -55,6 +55,10 @@ class Model:
     premium: bool = False
     breeze: bool = False
 
+    @property
+    def axes(self) -> tuple[Axis, ...]:
+        return ("head", "foot", "lumbar") if self.lumbar else ("head", "foot")
+
 
 MODELS = {
     "ergo": Model(17, "Ergo", "GOOD", extra_presets=False, zones=False),
@@ -521,12 +525,12 @@ class RemoteSnapshotError(ValueError):
 def status(
     value: dict[str, Json], selected_snapshot: int, previous: dict[str, Json]
 ) -> dict[str, Json]:
-    """Update only the remote and fan fields this reply actually carries.
+    """Update remote, motor and fan state from a processor reply.
 
     The app's remote screen draws zeros for fields a reply omits: no snapshot,
     an unmatched split ordinal, or the strengths and light of a split reply.
     Those are display defaults, not reports, so the last reported value stays.
-    Within a consumed snapshot, a missing field keeps the app's own default.
+    Massage and light fields within a consumed snapshot use the app's defaults.
     """
     snapshots = child(value, "body").get("snapshots", [])
     if not isinstance(snapshots, list):
@@ -547,6 +551,15 @@ def status(
             strength = integer(child(child(snapshot, axis), "massage").get("strength"))
             updates["massage_" + axis + "_strength"] = strength
             updates["massage_" + axis + "_level"] = STRENGTH_LEVELS.get(strength, "off")
+        # A missing or invalid reading is not a report of zero pulses or sync off.
+        for axis in ("head", "foot", "lumbar"):
+            section = snapshot.get(axis)
+            motor = section.get("motor") if isinstance(section, dict) else None
+            count = motor.get("pulseCount") if isinstance(motor, dict) else None
+            if type(count) is int and 0 <= count <= 2147483647:
+                updates[axis + "_pulse_count"] = count
+        if isinstance(sync := snapshot.get("wirelessSync"), bool):
+            updates["wireless_sync"] = sync
         fan_value = child(snapshot, "fan")
         for side in ("left", "right"):
             if (key := side + "IsHeating") in fan_value:
