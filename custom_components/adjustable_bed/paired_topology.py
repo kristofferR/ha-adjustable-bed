@@ -397,6 +397,19 @@ def connection_attempts_since(
     return attempts
 
 
+def _slot_exhausted_attempt(attempt: Mapping[str, object]) -> bool:
+    """Return whether a failed attempt ran out of slots on a path that saw the receiver.
+
+    The coordinator marks a slot error for a receiver no connectable scanner
+    could see: that receiver was unreachable, so its link says nothing about
+    whether both links fit on one adapter (#1182).
+    """
+    return (
+        attempt.get("no_connectable_scanner") is not True
+        and "connection slot" in str(attempt.get("error", "")).lower()
+    )
+
+
 def connection_slot_exhausted(
     child: BedChild,
     result: object,
@@ -408,7 +421,7 @@ def connection_slot_exhausted(
     if isinstance(result, BaseException) and "connection slot" in str(result).lower():
         return True
     return any(
-        "connection slot" in str(attempt.get("error", "")).lower()
+        _slot_exhausted_attempt(attempt)
         for attempt in connection_attempts_since(child, attempt_cursor)
     )
 
@@ -423,7 +436,7 @@ def connection_slot_exhausted_sources(
         return set()
     sources: set[str] = set()
     for attempt in connection_attempts_since(child, attempt_cursor):
-        if "connection slot" not in str(attempt.get("error", "")).lower():
+        if not _slot_exhausted_attempt(attempt):
             continue
         source = attempt.get("actual_source") or attempt.get("selected_source")
         if isinstance(source, str) and source:

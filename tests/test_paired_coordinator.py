@@ -2396,6 +2396,33 @@ class TestConnectionModeResolution:
         await coordinator.async_execute_controller_command(_noop, side=SIDE_RIGHT)
         assert not right.is_connected
 
+    async def test_auto_command_keeps_concurrent_mode_for_unseen_receiver(self):
+        """HA's slot wording for an unreachable receiver is not slot pressure (#1182)."""
+        coordinator = self._coord(BED_TYPE_OCTO)
+        left = coordinator.children[SIDE_LEFT]
+        right = coordinator.children[SIDE_RIGHT]
+        right._connected = False
+        right.connection_attempt_details = []
+
+        async def fail_unseen(*_args, **_kwargs):
+            right.connection_attempt_details.append(
+                {
+                    "error": "No backend with an available connection slot that "
+                    "can reach address AA:BB was found",
+                    "selected_source": left.connection_source,
+                    "no_connectable_scanner": True,
+                }
+            )
+            raise ConnectionError("Not connected to bed")
+
+        right.async_execute_controller_command = fail_unseen
+
+        with pytest.raises(ConnectionError, match="Not connected"):
+            await coordinator.async_execute_controller_command(_noop, side=SIDE_RIGHT)
+
+        assert coordinator.connection_mode == PAIR_CONNECTION_MODE_CONCURRENT
+        assert left.is_connected
+
     async def test_auto_command_disconnects_inside_held_connection_lane(self):
         class ConnectionLockedChild(RecordingChild):
             def __init__(self):

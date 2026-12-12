@@ -1012,7 +1012,10 @@ Each receiver keeps its own **Bluetooth connection** setting. Selecting one
 side does not disconnect the other, and Both can operate the two receivers
 concurrently. This also applies to OCTO/Star2 pairs. If the active adapter
 reports that the second link exhausted its connection slots, the pair falls
-back to switching between the receivers one at a time for that runtime.
+back to switching between the receivers one at a time for that runtime. A
+receiver that no connectable adapter or proxy can currently see does not
+trigger this, even though Home Assistant reports it with the same
+connection-slot error.
 
 The wizard checks protocol and motor-layout compatibility. Some controllers need
 a successful connection first to discover their capabilities. One-motor OCTO

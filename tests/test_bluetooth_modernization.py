@@ -1,12 +1,13 @@
 """User-triggered scans and best-effort reachability evidence."""
 
 import asyncio
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType
 
+from custom_components.adjustable_bed import bluetooth_diagnostics
 from custom_components.adjustable_bed.bluetooth_diagnostics import connection_reachability
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.redaction import redact_data
@@ -140,6 +141,44 @@ async def test_proxy_loss_during_slot_wait_records_failure_and_allows_retry(
     assert details["error"] == "Proxy removed while waiting for connection slot"
     assert details["reachability"] == "No scanner currently reachable"
     assert await coordinator.async_connect()
+    await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("sightings", [[], [object()]], ids=["unseen", "seen"])
+async def test_slot_error_records_whether_a_connectable_scanner_saw_the_receiver(
+    hass,
+    mock_config_entry,
+    mock_coordinator_connected,
+    mock_establish_connection,
+    sightings,
+):
+    """HA words an unreachable receiver as a missing connection slot (#1182)."""
+    from bleak.exc import BleakError
+
+    from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+
+    coordinator = AdjustableBedCoordinator(hass, mock_config_entry)
+    coordinator._max_retries = 1
+    mock_establish_connection.side_effect = BleakError(
+        "No backend with an available connection slot that can reach address "
+        f"{coordinator.address} was found"
+    )
+    # Replace only this helper module's view of HA Bluetooth: adapter selection
+    # keeps its usual lookup and falls back to the mocked history device.
+    lookup = MagicMock(return_value=sightings)
+    with (
+        patch.object(
+            bluetooth_diagnostics, "bluetooth", MagicMock(async_scanner_devices_by_address=lookup)
+        ),
+        patch(
+            "custom_components.adjustable_bed.coordinator_connection.connection_reachability",
+            return_value=None,
+        ),
+    ):
+        assert not await coordinator.async_connect()
+    lookup.assert_called_once_with(hass, coordinator.address.upper(), connectable=True)
+    details = coordinator.connection_attempt_details[-1]
+    assert details.get("no_connectable_scanner") is (True if not sightings else None)
     await coordinator.async_shutdown()
 
 
