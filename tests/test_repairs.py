@@ -183,9 +183,15 @@ async def test_combine_suggestion_preserves_dismissal_during_startup(
     assert issue is not None
     assert issue.dismissed_version == dismissed_version
 
-    right._async_set_state(hass, ConfigEntryState.LOADED, None)
+    # Beds wait for startup to finish before they set up (#1666).
+    left._async_set_state(hass, ConfigEntryState.SETUP_RETRY, None)
+    right._async_set_state(hass, ConfigEntryState.SETUP_RETRY, None)
     hass.set_state(CoreState.running)
     hass.bus.async_fire_internal(EVENT_HOMEASSISTANT_STARTED)
+    left._async_set_state(hass, ConfigEntryState.SETUP_IN_PROGRESS, None)
+    right._async_set_state(hass, ConfigEntryState.SETUP_IN_PROGRESS, None)
+    left._async_set_state(hass, ConfigEntryState.LOADED, None)
+    right._async_set_state(hass, ConfigEntryState.LOADED, None)
     issue = registry.async_get_issue(DOMAIN, COMBINE_BEDS_ISSUE_ID)
     assert issue is not None
     assert issue.dismissed_version == dismissed_version

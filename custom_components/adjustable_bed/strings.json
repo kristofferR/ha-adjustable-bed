@@ -19284,6 +19284,9 @@
     "setup_retry": {
       "message": "The bed's setup changed while it was starting. Home Assistant will try again."
     },
+    "setup_waiting_for_startup": {
+      "message": "{name} connects once Home Assistant has finished starting."
+    },
     "pairlink_source_required": {
       "message": "Choose the Bluetooth adapter on this Home Assistant machine that Pairlink uses, in the bed's settings. Each side of a combined bed needs its own adapter."
     },

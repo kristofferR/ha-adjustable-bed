@@ -14,7 +14,7 @@ from homeassistant.config_entries import (
     ConfigEntryState,
 )
 from homeassistant.const import CONF_ADDRESS, Platform
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import CoreState, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -2983,6 +2983,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     async_refresh_profile_review_issue(hass, entry)
     async_report_removed_entities(hass, entry)
     await async_register_services(hass)
+
+    if hass.state is not CoreState.running:
+        # A first connection can take a minute when a path stalls (#1666). Home
+        # Assistant retries a not-ready entry once it has started, so its startup
+        # never waits on a bed.
+        raise not_ready("setup_waiting_for_startup", name=entry.title)
 
     # Paired beds (Dual Bed 4.0) route to a dedicated setup path; single-bed
     # entries (no pair_id) fall through to the unchanged logic below.
