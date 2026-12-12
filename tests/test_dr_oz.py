@@ -409,6 +409,31 @@ async def test_acknowledged_toggle_does_not_require_a_followup_link():
     assert [call.args[1].hex() for call in client.write_gatt_char.await_args_list] == ["3c"]
 
 
+async def test_disconnect_during_okin_light_toggle_does_not_republish_stale_state():
+    client = receiver("p3")
+    coordinator, controller = await connected(client, raw=OKIN_NAME)
+    rx = client.services.get_characteristic(P3.notify_characteristic)
+    _, notify = client.start_notify.await_args.args
+    frame = bytearray(16)
+    frame[13] = 0x40
+    notify(rx, frame)
+    assert controller._light_status == 1
+
+    client.write_gatt_char.side_effect = lambda *_args, **_kwargs: controller.on_disconnect()
+    with (
+        patch.object(coordinator, "handle_controller_state_update") as single_update,
+        patch.object(coordinator, "handle_controller_state_updates") as batch_update,
+    ):
+        await controller.lights_toggle()
+
+    assert controller._light_status is None
+    assert [c.args for c in single_update.call_args_list] == [
+        (UNDER_BED_LIGHTS_ON, None),
+        ("massage_remaining_minutes", None),
+    ]
+    batch_update.assert_not_called()
+
+
 @pytest.mark.parametrize("operation", ("move_back_up", "preset_flat"))
 async def test_link_change_never_retargets_original_cleanup(operation):
     client = receiver("p2")

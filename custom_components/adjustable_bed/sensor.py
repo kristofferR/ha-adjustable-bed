@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
+from bleak.exc import BleakError
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
@@ -18,6 +20,7 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, Platform, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 
 from .bed_traits import bed_traits
 from .card import CARD_HIDDEN, motor_card
@@ -47,6 +50,8 @@ _LOGGER = logging.getLogger(__name__)
 
 # Unit constant for angle measurements
 UNIT_DEGREES = "°"
+_COUNTDOWN_TICK_SECONDS: Final = 60.0
+_POST_ACTION_REFRESH_DEBOUNCE_SECONDS: Final = 0.5
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -336,6 +341,29 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
         self._attr_state_class = spec.state_class or (
             SensorStateClass.MEASUREMENT if spec.native_unit_of_measurement is not None else None
         )
+        self._retention_seconds: float | None = (
+            float(spec.retention_seconds)
+            if spec.retention_seconds is not None and spec.retention_seconds > 0
+            else None
+        )
+        self._countdown_bucket_minutes: int | None = (
+            spec.countdown_bucket_minutes
+            if spec.countdown_bucket_minutes is not None and spec.countdown_bucket_minutes > 0
+            else None
+        )
+        self._refresh_trigger_key = spec.refresh_trigger_key
+        self._retained_value: str | int | float | datetime | None = None
+        self._reported_bucket: int | None = None
+        self._countdown_value: int | None = None
+        self._retention_timer: asyncio.TimerHandle | None = None
+        self._countdown_timer: asyncio.TimerHandle | None = None
+        self._refresh_timer: asyncio.TimerHandle | None = None
+        self._refresh_task: asyncio.Task[None] | None = None
+        self._seen_refresh_trigger: object = (
+            coordinator.controller_state.get(spec.refresh_trigger_key)
+            if spec.refresh_trigger_key is not None
+            else None
+        )
         self._unregister_callback: Callable[[], None] | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -347,20 +375,186 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
 
     async def async_will_remove_from_hass(self) -> None:
         """Unsubscribe from controller-state changes."""
+        self._cancel_retention_timer()
+        self._cancel_countdown_timer()
+        self._cancel_refresh_timer()
+        refresh_task, self._refresh_task = self._refresh_task, None
+        if refresh_task is not None:
+            refresh_task.cancel()
         if self._unregister_callback is not None:
             self._unregister_callback()
+            self._unregister_callback = None
         await super().async_will_remove_from_hass()
+
+    def _cancel_retention_timer(self) -> None:
+        if self._retention_timer is not None:
+            self._retention_timer.cancel()
+            self._retention_timer = None
+
+    def _cancel_countdown_timer(self) -> None:
+        if self._countdown_timer is not None:
+            self._countdown_timer.cancel()
+            self._countdown_timer = None
+
+    def _cancel_refresh_timer(self) -> None:
+        if self._refresh_timer is not None:
+            self._refresh_timer.cancel()
+            self._refresh_timer = None
+
+    def _countdown_floor(self) -> int:
+        assert self._reported_bucket is not None
+        assert self._countdown_bucket_minutes is not None
+        return max(1, self._reported_bucket - self._countdown_bucket_minutes + 1)
+
+    def _arm_retention_timer(self) -> None:
+        self._cancel_retention_timer()
+        if self._retention_seconds is None:
+            return
+        hass = getattr(self, "hass", None)
+        if hass is None:
+            return
+
+        def expire() -> None:
+            self._retention_timer = None
+            if self._coordinator.controller is not None:
+                live = self._coordinator.controller_state.get(self._spec.state_key)
+                if isinstance(live, (str, int, float, datetime)) and not isinstance(live, bool):
+                    self._arm_retention_timer()
+                    return
+            self._cancel_countdown_timer()
+            if self._retained_value is not None or self._countdown_value is not None:
+                self._retained_value = None
+                self._reported_bucket = None
+                self._countdown_value = None
+                self.async_write_ha_state()
+
+        self._retention_timer = hass.loop.call_later(self._retention_seconds, expire)
+
+    def _arm_countdown_timer(self) -> None:
+        self._cancel_countdown_timer()
+        if (
+            self._countdown_bucket_minutes is None
+            or self._reported_bucket is None
+            or self._reported_bucket <= 0
+            or self._countdown_value is None
+        ):
+            return
+        if self._countdown_value <= self._countdown_floor():
+            return
+        hass = getattr(self, "hass", None)
+        if hass is None:
+            return
+
+        def tick() -> None:
+            self._countdown_timer = None
+            if self._reported_bucket is None or self._countdown_value is None:
+                return
+            floor = self._countdown_floor()
+            if self._countdown_value > floor:
+                self._countdown_value -= 1
+                self._retained_value = self._countdown_value
+                self.async_write_ha_state()
+                if self._countdown_value > floor:
+                    self._arm_countdown_timer()
+
+        self._countdown_timer = hass.loop.call_later(_COUNTDOWN_TICK_SECONDS, tick)
+
+    def _schedule_post_action_refresh(self) -> None:
+        self._cancel_refresh_timer()
+        hass = getattr(self, "hass", None)
+        if hass is None:
+            return
+
+        def launch() -> None:
+            self._refresh_timer = None
+            if self._refresh_task is not None and not self._refresh_task.done():
+                return
+            self._refresh_task = hass.async_create_background_task(
+                self._async_run_post_action_refresh(),
+                name=f"adjustable_bed_sensor_refresh_{self._coordinator.address}_{self._spec.key}",
+            )
+
+        self._refresh_timer = hass.loop.call_later(_POST_ACTION_REFRESH_DEBOUNCE_SECONDS, launch)
+
+    async def _async_run_post_action_refresh(self) -> None:
+        """Run one debounced, preemptible telemetry poll after a massage action."""
+        try:
+            await self._coordinator.async_execute_controller_query(
+                lambda ctrl: ctrl.async_poll_light_state(),
+                cancel_running=False,
+                skip_disconnect=False,
+                preemptible=True,
+            )
+        except asyncio.CancelledError:
+            task = asyncio.current_task()
+            if task is not None and task.cancelling():
+                raise
+            _LOGGER.debug("Post-action sensor refresh preempted for %s", self._coordinator.address)
+        except (HomeAssistantError, BleakError, ConnectionError, TimeoutError, RuntimeError) as err:
+            _LOGGER.debug(
+                "Post-action sensor refresh skipped for %s: %s",
+                self._coordinator.address,
+                err,
+            )
+        finally:
+            if self._refresh_task is asyncio.current_task():
+                self._refresh_task = None
 
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
         """Refresh when this sensor or one of its attributes changed."""
+        if self._refresh_trigger_key is not None and self._refresh_trigger_key in state:
+            trigger = state[self._refresh_trigger_key]
+            if trigger != self._seen_refresh_trigger:
+                self._seen_refresh_trigger = trigger
+                self._schedule_post_action_refresh()
         watched = {self._spec.state_key, *self._spec.attribute_keys}
-        if watched.intersection(state):
-            self.async_write_ha_state()
+        if not watched.intersection(state):
+            return
+        if self._spec.state_key in state and (
+            self._retention_seconds is not None or self._countdown_bucket_minutes is not None
+        ):
+            raw = state[self._spec.state_key]
+            value: str | int | float | datetime | None = (
+                raw if isinstance(raw, (str, int, float, datetime)) and not isinstance(raw, bool) else None
+            )
+            if value is None:
+                if self._retention_timer is not None and self._retained_value is not None:
+                    if not set(self._spec.attribute_keys).intersection(state):
+                        return
+                else:
+                    self._cancel_retention_timer()
+                    self._cancel_countdown_timer()
+                    self._retained_value = None
+                    self._reported_bucket = None
+                    self._countdown_value = None
+            else:
+                if self._retention_seconds is not None:
+                    self._arm_retention_timer()
+                if self._countdown_bucket_minutes is not None and type(value) is int:
+                    if value <= 0:
+                        self._reported_bucket = 0
+                        self._countdown_value = 0
+                        self._retained_value = 0
+                        self._cancel_countdown_timer()
+                    elif value != self._reported_bucket:
+                        self._reported_bucket = value
+                        self._countdown_value = value
+                        self._retained_value = value
+                        self._arm_countdown_timer()
+                    elif self._countdown_timer is None:
+                        self._arm_countdown_timer()
+                else:
+                    self._retained_value = value
+        self.async_write_ha_state()
 
     @property
     def native_value(self) -> str | int | float | datetime | None:
         """Return the latest controller-published value."""
+        if self._countdown_value is not None:
+            return self._countdown_value
+        if self._retained_value is not None:
+            return self._retained_value
         value = self._coordinator.controller_state.get(self._spec.state_key)
         return value if isinstance(value, (str, int, float, datetime)) else None
 

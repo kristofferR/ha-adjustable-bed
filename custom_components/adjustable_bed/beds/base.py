@@ -1155,6 +1155,29 @@ class BedController(GattWriter):
         return False
 
     @property
+    def light_state_poll_interval(self) -> float | None:
+        """Optional interval (seconds) for periodic light-state polling across disconnects."""
+        return None
+
+    @property
+    def light_state_retention_seconds(self) -> float | None:
+        """Optional TTL (seconds) to retain reported light state across disconnects."""
+        return None
+
+    @property
+    def light_state_uses_retained_fast_toggle(self) -> bool:
+        """Toggle immediately from retained state on slow passive feedback links."""
+        return False
+
+    async def async_poll_light_state(self) -> None:
+        """Refresh reported light state on the current connection."""
+        state = self._coordinator.controller_state
+        await self.await_report(
+            lambda: state.get(UNDER_BED_LIGHTS_ON) is not None,
+            self.async_refresh_diagnostics,
+        )
+
+    @property
     def exposes_light_toggle_beside_light(self) -> bool:
         """Offer the native toggle alongside a discrete or colour light, as the app does."""
         return False
@@ -2643,6 +2666,8 @@ class BedController(GattWriter):
         self,
         known: Callable[[], bool],
         ask: Callable[[], Awaitable[object]] | None = None,
+        *,
+        timeout: float | None = None,
     ) -> bool:
         """Wait briefly for state a fresh link has not reported yet.
 
@@ -2658,10 +2683,14 @@ class BedController(GattWriter):
         if ask is not None:
             with command_frames_not_counted():
                 await ask()
+        wait_seconds = LIGHT_REPORT_WAIT_SECONDS if timeout is None else timeout
+        client = self.client
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + LIGHT_REPORT_WAIT_SECONDS
+        deadline = loop.time() + wait_seconds
         cancel = self._coordinator.cancel_command
         while not known() and loop.time() < deadline and not cancel.is_set():
+            if client is not None and (self.client is not client or not client.is_connected):
+                return False
             await asyncio.sleep(0.05)
         return known() and not cancel.is_set()
 

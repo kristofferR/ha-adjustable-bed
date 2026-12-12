@@ -183,6 +183,7 @@ ACTION_FLAGS: dict[str, str] = {
 NOT_ACTIONS = frozenset(
     {
         "async_discover_capabilities",
+        "async_poll_light_state",
         "start_notify",
         "stop_notify",
         "read_bed_presence_cached",

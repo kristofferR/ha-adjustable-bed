@@ -217,9 +217,10 @@ _DR_OZ_REPORT = frozenset(frame for _, p1, p2 in DR_OZ_ROWS for frame in (p1, *p
 }
 
 FROZEN_FRAMES: dict[str, frozenset[str]] = {
-    # pre-v5 MaloufNewOkinController
+    # MaloufNewOkinController (pre-v5 frames plus the 00 B0 status query)
     "malouf_new_okin": frozenset(
         {
+            "00b0",
             "0502000000000000",
             "0502000000010000",
             "0502000000020000",

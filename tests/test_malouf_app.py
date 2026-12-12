@@ -1058,3 +1058,129 @@ async def test_oz_memory_editor_callback_uses_current_controller() -> None:
         await old.controller_button_specs[0].press_fn(current)
     assert written(old) == []
     assert written(current) == [bytes.fromhex("6e01002c9b")]
+
+
+@pytest.mark.parametrize(
+    ("transport", "expects_query"),
+    [
+        ("okin_new", True),
+        ("okin_legacy", False),
+        ("okin_custom", False),
+        ("richmat_framed", False),
+        ("richmat_single", False),
+    ],
+)
+async def test_on_connect_queries_initial_state_only_on_okin_new(
+    transport: str, expects_query: bool
+) -> None:
+    ctrl = make_controller(transport, "S750")
+    session = MagicMock()
+    session.async_start_notify = AsyncMock(side_effect=ctrl.start_notify)
+
+    await ctrl.async_on_connect(session)
+
+    expected = [b"\x00\xb0"] if expects_query else []
+    assert written(ctrl) == expected
+
+
+async def test_on_connect_reply_unblocks_lights_off_for_remote_lit_bed() -> None:
+    ctrl = make_controller("okin_new", "S750")
+    session = MagicMock()
+    session.async_start_notify = AsyncMock(side_effect=ctrl.start_notify)
+    await ctrl.async_on_connect(session)
+    ctrl.client.write_gatt_char.reset_mock()
+
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+    loop = asyncio.get_running_loop()
+    loop.call_soon(
+        ctrl._notification_handler, sender, bytearray.fromhex("000b0000000000000001")
+    )
+
+    await ctrl.lights_off()
+    assert written(ctrl) == [b"\x00\xb0", bytes.fromhex("0502000200000000"), b"\x00\xb0"]
+
+
+async def test_legacy_connect_reply_unblocks_lights_off_for_remote_lit_bed() -> None:
+    ctrl = make_controller("okin_legacy", "S750")
+    session = MagicMock()
+    session.async_start_notify = AsyncMock(side_effect=ctrl.start_notify)
+    await ctrl.async_on_connect(session)
+    assert written(ctrl) == []
+
+    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
+    payload = bytearray(10)
+    payload[7] = 0x40
+    loop = asyncio.get_running_loop()
+    loop.call_soon(ctrl._notification_handler, sender, payload)
+
+    await ctrl.lights_off()
+    assert written(ctrl) == [bytes.fromhex("e6fe16000002000003")]
+
+
+async def test_serialized_light_commands_sync_state_before_next_notification() -> None:
+    ctrl = make_controller("okin_new", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+    ctrl._notification_handler(sender, bytearray.fromhex("000b0000000000000000"))
+    ctrl.client.write_gatt_char.reset_mock()
+
+    await ctrl.lights_on()
+    assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
+    ctrl.client.write_gatt_char.reset_mock()
+
+    # Back-to-back turn_on before notification arrives must not invert the light.
+    await ctrl.lights_on()
+    assert written(ctrl) == []
+
+    # Back-to-back turn_off before notification arrives must toggle it back off.
+    await ctrl.lights_off()
+    assert written(ctrl) == [bytes.fromhex("0502000200000000"), b"\x00\xb0"]
+
+
+async def test_unchanged_inflight_status_report_preserves_delivered_toggle_state() -> None:
+    ctrl = make_controller("okin_new", "S750")
+    sender = MagicMock(uuid=TRANSPORTS["okin_new"].notify_characteristic)
+    off_frame = bytearray.fromhex("000b0000000000000000")
+    ctrl._notification_handler(sender, off_frame)
+    ctrl.client.write_gatt_char.reset_mock()
+
+    async def write_with_stale_report(_uuid: str, data: bytes, *, response: bool = True) -> None:
+        if data == bytes.fromhex("0502000200000000"):
+            ctrl._notification_handler(sender, off_frame)
+
+    ctrl.client.write_gatt_char.side_effect = write_with_stale_report
+
+    await ctrl.lights_on()
+    assert ctrl._light_status == 1
+    ctrl.client.write_gatt_char.reset_mock()
+    ctrl.client.write_gatt_char.side_effect = None
+
+    # A second turn_on before the post-toggle notification arrives must be a no-op.
+    await ctrl.lights_on()
+    assert written(ctrl) == []
+
+
+async def test_legacy_app_reassembles_split_f4_frames_during_lights_off() -> None:
+    ctrl = make_controller("okin_legacy", "S750")
+    session = MagicMock()
+    session.async_start_notify = AsyncMock(side_effect=ctrl.start_notify)
+    await ctrl.async_on_connect(session)
+    sender = MagicMock(uuid=TRANSPORTS["okin_legacy"].notify_characteristic)
+
+    async def deliver_split() -> None:
+        await asyncio.sleep(0.02)
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe1600000000000000001000000000000040")
+        )
+        ctrl._notification_handler(sender, bytearray.fromhex("010001a5"))
+
+    loop = asyncio.get_running_loop()
+    loop.call_soon(lambda: loop.create_task(deliver_split()))
+    with patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0):
+        await ctrl.lights_off()
+
+    assert written(ctrl) == [bytes.fromhex("e6fe16000002000003")]
+    assert ctrl.protocol_diagnostics["massage_remaining_minutes"] == 10
+    assert ctrl.light_state_poll_interval == 45.0
+    assert ctrl.light_state_retention_seconds == 180.0
+    assert make_controller("richmat_framed", "S750").light_state_poll_interval is None
+    assert make_controller("okin_custom", "S750").light_state_retention_seconds is None

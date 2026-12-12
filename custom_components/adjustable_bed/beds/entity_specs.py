@@ -400,6 +400,14 @@ class ControllerStateSensorSpec:
     entity_category: EntityCategory | None = field(default=EntityCategory.DIAGNOSTIC, kw_only=True)
     # A timestamp reading publishes an aware datetime.
     device_class: SensorDeviceClass | None = field(default=None, kw_only=True)
+    # Retain last reported value across BLE disconnects for this many seconds
+    # before expiring to unknown (None clears immediately on disconnect).
+    retention_seconds: float | None = field(default=None, kw_only=True)
+    # Count down integer minutes every 60 s between coarse bucket reports
+    # (e.g. 30/20/10/0) until a new bucket or 0 arrives.
+    countdown_bucket_minutes: int | None = field(default=None, kw_only=True)
+    # Optional state key whose updates schedule a debounced background poll.
+    refresh_trigger_key: AnyStateKey | None = field(default=None, kw_only=True)
 
 
 # A standing desk's height. Always cm, whichever unit the desk reports in: Home
@@ -538,6 +546,9 @@ def massage_timer_sensor_spec(
     *,
     card: CardPlacement = CARD_HIDDEN,
     attribute_keys: tuple[AnyStateKey, ...] = (),
+    retention_seconds: float | None = None,
+    countdown_bucket_minutes: int | None = None,
+    refresh_trigger_key: AnyStateKey | None = None,
 ) -> ControllerStateSensorSpec:
     """A massage timer as a duration in minutes on the dashboard.
 
@@ -555,6 +566,9 @@ def massage_timer_sensor_spec(
         card=card,
         entity_category=None,
         device_class=SensorDeviceClass.DURATION,
+        retention_seconds=retention_seconds,
+        countdown_bucket_minutes=countdown_bucket_minutes,
+        refresh_trigger_key=refresh_trigger_key,
     )
 
 

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.exc import BleakError
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -14,6 +16,8 @@ from custom_components.adjustable_bed.beds.malouf.controller import (
     MaloufCommands,
     _save_memory_command,
 )
+from custom_components.adjustable_bed.beds.malouf.state import MASSAGE_REMAINING_MINUTES
+from custom_components.adjustable_bed.button import _button_entities_for
 from custom_components.adjustable_bed.codec import malouf as malouf_codec
 from custom_components.adjustable_bed.const import (
     BED_TYPE_MALOUF_LEGACY_OKIN,
@@ -30,6 +34,13 @@ from custom_components.adjustable_bed.const import (
     MALOUF_LAYOUT_HILO,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.light import (
+    AdjustableBedAssumedLight,
+    AdjustableBedOnOffLight,
+    _light_entities_for,
+)
+from custom_components.adjustable_bed.sensor import _sensor_entities_for
+from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_ON
 from tests.error_helpers import raises_key
 
 
@@ -520,4 +531,673 @@ class TestMaloufCapabilities:
         ]
         assert coordinator.controller.has_bed_height_support is False
 
+
+class TestMaloufStateFeedback:
+    """Test startup state interrogation, notification parsing, and stateful light controls."""
+
+    async def test_new_okin_connect_subscribes_and_queries_status(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Connecting to NEW_OKIN subscribes to 6e400003 and sends 00 B0."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        await coordinator.async_connect()
+
+        notify_uuid = malouf_codec.TRANSPORTS["okin_new"].notify_characteristic
+        mock_bleak_client.start_notify.assert_awaited_once()
+        assert mock_bleak_client.start_notify.await_args.args[0] == notify_uuid
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            malouf_codec.STATUS_QUERY
+        ]
+
+    async def test_legacy_okin_connect_subscribes_without_status_query(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Connecting to LEGACY_OKIN subscribes to ffe4 and writes no query packet."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        await coordinator.async_connect()
+
+        notify_uuid = malouf_codec.TRANSPORTS["okin_legacy"].notify_characteristic
+        mock_bleak_client.start_notify.assert_awaited_once()
+        assert mock_bleak_client.start_notify.await_args.args[0] == notify_uuid
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
+
+    async def test_new_okin_notification_updates_light_and_massage_state(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """0x0B notifications populate light state, massage timer, and idempotent on/off."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        sender = MagicMock(uuid=malouf_codec.TRANSPORTS["okin_new"].notify_characteristic)
+        # Light ON via byte 9, massage timer 20 min via byte 4 = 3
+        coordinator.controller._notification_handler(
+            sender, bytearray.fromhex("000b0000030000000001")
+        )
+
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 20
+        assert coordinator.controller.protocol_diagnostics == {
+            "massage_remaining_minutes": 20,
+            "underbed_light_status": 1,
+        }
+
+        # Turning on when already on is a no-op
+        await coordinator.controller.lights_on()
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
+
+        # Turning off sends light toggle followed by 00 B0 status query
+        await coordinator.controller.lights_off()
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            _new_okin_frame(MaloufCommands.LIGHT_SWITCH),
+            malouf_codec.STATUS_QUERY,
+        ]
+
+        # Disconnect clears both light and massage state
+        coordinator.controller.on_disconnect()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is None
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] is None
+
+    async def test_new_okin_waits_for_inflight_connect_reply_before_lights_off(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """lights_off waits briefly for an in-flight connect 00 B0 reply."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        sender = MagicMock(uuid=malouf_codec.TRANSPORTS["okin_new"].notify_characteristic)
+
+        async def deliver_reply() -> None:
+            coordinator.controller._notification_handler(
+                sender, bytearray.fromhex("000b000000000000000000000001")
+            )
+
+        hass.loop.call_soon(lambda: hass.async_create_task(deliver_reply()))
+        await coordinator.controller.lights_off()
+
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            malouf_codec.STATUS_QUERY,
+            _new_okin_frame(MaloufCommands.LIGHT_SWITCH),
+            malouf_codec.STATUS_QUERY,
+        ]
+
+    @pytest.mark.parametrize(
+        ("method", "word"),
+        [
+            ("lights_toggle", MaloufCommands.LIGHT_SWITCH),
+            ("massage_head_up", MaloufCommands.MASSAGE_HEAD),
+            ("massage_head_down", MaloufCommands.MASSAGE_HEAD_MINUS),
+            ("massage_foot_up", MaloufCommands.MASSAGE_FOOT),
+            ("massage_foot_down", MaloufCommands.MASSAGE_FOOT_MINUS),
+            ("massage_toggle", MaloufCommands.MASSAGE_TIMER),
+            ("massage_off", MaloufCommands.MASSAGE_OFF),
+        ],
+    )
+    async def test_new_okin_light_and_massage_actions_query_status(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        method: str,
+        word: int,
+    ):
+        """Every NEW_OKIN light and massage command follows with 00 B0."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        await getattr(coordinator.controller, method)()
+
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            _new_okin_frame(word),
+            malouf_codec.STATUS_QUERY,
+        ]
+
+    @pytest.mark.parametrize(
+        ("length", "light_offset", "timer_offset", "light_byte", "timer_byte", "is_on", "minutes"),
+        [
+            (10, 7, 8, 0x40, 0x01, True, 10),
+            (16, 13, 14, 0x80, 0x02, True, 20),
+            (20, 18, 19, 0x00, 0x03, False, 30),
+        ],
+    )
+    async def test_legacy_okin_notifications_update_light_and_massage_state(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        length: int,
+        light_offset: int,
+        timer_offset: int,
+        light_byte: int,
+        timer_byte: int,
+        is_on: bool,
+        minutes: int,
+    ):
+        """LEGACY_OKIN decodes 10-, 16-, and 20-byte status notifications."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        await coordinator.async_connect()
+
+        sender = MagicMock(uuid=malouf_codec.TRANSPORTS["okin_legacy"].notify_characteristic)
+        payload = bytearray(length)
+        payload[light_offset] = light_byte
+        payload[timer_offset] = timer_byte
+        coordinator.controller._notification_handler(sender, payload)
+
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is is_on
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == minutes
+
+        # Idempotent light control follows reported state
+        if is_on:
+            await coordinator.controller.lights_on()
+            assert mock_bleak_client.write_gatt_char.call_args_list == []
+            await coordinator.controller.lights_off()
+        else:
+            await coordinator.controller.lights_off()
+            assert mock_bleak_client.write_gatt_char.call_args_list == []
+            await coordinator.controller.lights_on()
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            coordinator.controller._build_command(MaloufCommands.LIGHT_SWITCH)
+        ]
+
+    @pytest.mark.parametrize("bed_type", [BED_TYPE_MALOUF_NEW_OKIN, BED_TYPE_MALOUF_LEGACY_OKIN])
+    async def test_exposes_stateful_light_toggle_button_and_massage_timer_sensor(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        bed_type: str,
+    ):
+        """Both OKIN routes expose stateful light, stateless toggle button, and timer sensor."""
+        hass.config_entries.async_update_entry(
+            mock_malouf_new_config_entry,
+            data={**mock_malouf_new_config_entry.data, CONF_BED_TYPE: bed_type},
+        )
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        await coordinator.async_connect()
+
+        lights = _light_entities_for(hass, coordinator)
+        assert len(lights) == 1
+        assert isinstance(lights[0], AdjustableBedOnOffLight)
+        assert lights[0].entity_description.key == "under_bed_lights"
+
+        buttons = _button_entities_for(hass, coordinator)
+        toggle_buttons = [btn for btn in buttons if btn.entity_description.key == "toggle_light"]
+        assert len(toggle_buttons) == 1
+        assert toggle_buttons[0].extra_state_attributes["light_toggle_fallback"] is True
+
+        sensors = _sensor_entities_for(hass, coordinator)
+        assert any(
+            sensor.unique_id is not None and sensor.unique_id.endswith("_malouf_massage_remaining")
+            for sensor in sensors
+        )
+
+    @pytest.mark.parametrize("bed_type", [BED_TYPE_MALOUF_NEW_OKIN, BED_TYPE_MALOUF_LEGACY_OKIN])
+    async def test_missing_notify_characteristic_retains_assumed_light(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        bed_type: str,
+    ):
+        """A receiver without the notify characteristic retains assumed light control."""
+        hass.config_entries.async_update_entry(
+            mock_malouf_new_config_entry,
+            data={**mock_malouf_new_config_entry.data, CONF_BED_TYPE: bed_type},
+        )
+        mock_bleak_client.start_notify.side_effect = BleakError("Characteristic not found")
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        assert await coordinator.async_connect() is True
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
+
+        assert coordinator.controller.supports_light_state_feedback is False
+        lights = _light_entities_for(hass, coordinator)
+        assert len(lights) == 1
+        assert isinstance(lights[0], AdjustableBedAssumedLight)
+        assert lights[0].entity_description.key == "under_bed_lights_assumed"
+        sensors = _sensor_entities_for(hass, coordinator)
+        assert not any(
+            sensor.unique_id is not None and sensor.unique_id.endswith("_malouf_massage_remaining")
+            for sensor in sensors
+        )
+
+        # Light on/off still toggles rather than failing indefinitely without feedback.
+        await coordinator.controller.lights_on()
+        assert len(mock_bleak_client.write_gatt_char.call_args_list) == 1
+
+    async def test_legacy_ffe5_only_gatt_services_keep_assumed_light_and_no_snapshot_reload(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Legacy FFE5/FFE9-only receivers never subscribe to FFE4 or migrate to feedback light."""
+        ffe9_service = MagicMock(uuid="0000ffe5-0000-1000-8000-00805f9b34fb")
+        ffe9_service.get_characteristic.return_value = None
+        mock_bleak_client.services = [ffe9_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        mock_bleak_client.start_notify.assert_not_awaited()
+        assert coordinator.controller.supports_light_state_feedback is False
+        assert coordinator.controller.capability_snapshot() is None
+
+        lights = _light_entities_for(hass, coordinator)
+        assert len(lights) == 1
+        assert isinstance(lights[0], AdjustableBedAssumedLight)
+
+    async def test_legacy_with_ffe4_persists_feedback_capability_snapshot(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Legacy receiver exposing FFE4 discovers and persists feedback capability."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        assert coordinator.controller.supports_light_state_feedback is True
+        assert coordinator.controller.capability_snapshot() == {"feedback_channel": True}
+
+    async def test_legacy_with_ffe4_waits_for_initial_notification_before_lights_off(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Subscribed legacy receivers wait briefly for their first FFE4 notification."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        sender = MagicMock(uuid=malouf_codec.TRANSPORTS["okin_legacy"].notify_characteristic)
+        payload = bytearray(10)
+        payload[7] = 0x40
+        hass.loop.call_soon(coordinator.controller._notification_handler, sender, payload)
+
+        await coordinator.controller.lights_off()
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            coordinator.controller._build_command(MaloufCommands.LIGHT_SWITCH)
+        ]
+
+    async def test_silent_feedback_link_rejects_after_timeout_and_returns_on_stop(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """A silent feedback link rejects after waiting, and returns quietly on STOP."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+
+        with (
+            patch(
+                "custom_components.adjustable_bed.beds.malouf.state.LEGACY_LIGHT_REPORT_WAIT_SECONDS",
+                0,
+            ),
+            pytest.raises(ValueError, match="Light state is unknown"),
+        ):
+            await coordinator.controller.lights_off()
+
+        coordinator.cancel_command.set()
+        await coordinator.controller.lights_on()
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
+
+    @pytest.mark.parametrize(
+        ("bed_type", "service_uuid", "notify_uuid"),
+        [
+            (
+                BED_TYPE_MALOUF_NEW_OKIN,
+                "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+                "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+            ),
+            (
+                BED_TYPE_MALOUF_LEGACY_OKIN,
+                "0000ffe0-0000-1000-8000-00805f9b34fb",
+                "0000ffe4-0000-1000-8000-00805f9b34fb",
+            ),
+        ],
+    )
+    async def test_present_notify_characteristic_failure_propagates_for_retry(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+        bed_type: str,
+        service_uuid: str,
+        notify_uuid: str,
+    ):
+        """A subscription error on a known-present notify channel propagates for retry."""
+        hass.config_entries.async_update_entry(
+            mock_malouf_new_config_entry,
+            data={**mock_malouf_new_config_entry.data, CONF_BED_TYPE: bed_type},
+        )
+        service = MagicMock(uuid=service_uuid)
+        notify_char = MagicMock(uuid=notify_uuid, properties=["notify"])
+        service.get_characteristic.side_effect = (
+            lambda u: notify_char if u == notify_uuid else None
+        )
+        mock_bleak_client.services = [service]
+        mock_bleak_client.start_notify.side_effect = [BleakError("CCCD write failed"), None]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        assert await coordinator.async_connect() is True
+        assert mock_bleak_client.start_notify.await_count == 2
+        assert coordinator.controller._notify_uuid == notify_uuid
+
+    async def test_serialized_light_commands_sync_state_before_next_notification(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Delivery updates cached light state so back-to-back commands stay accurate."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        sender = MagicMock(uuid=malouf_codec.TRANSPORTS["okin_new"].notify_characteristic)
+        coordinator.controller._notification_handler(
+            sender, bytearray.fromhex("000b0000000000000000")
+        )
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+        # First turn_on sends toggle + query and flips cached state to on immediately.
+        await coordinator.controller.lights_on()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            _new_okin_frame(MaloufCommands.LIGHT_SWITCH),
+            malouf_codec.STATUS_QUERY,
+        ]
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        # Second turn_on before any notification arrives is a no-op (does not toggle back off).
+        await coordinator.controller.lights_on()
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
+
+        # Following turn_off before any notification arrives sends the off toggle.
+        await coordinator.controller.lights_off()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            _new_okin_frame(MaloufCommands.LIGHT_SWITCH),
+            malouf_codec.STATUS_QUERY,
+        ]
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        # A failed toggle write before reaching the bed leaves cached state unchanged.
+        mock_bleak_client.write_gatt_char.side_effect = BleakError("Write failed")
+        with pytest.raises(BleakError):
+            await coordinator.controller.lights_on()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+        # Authoritative bed notification overrides cached state if hardware differs.
+        coordinator.controller._notification_handler(
+            sender, bytearray.fromhex("000b0000000000000001")
+        )
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+
+    async def test_unchanged_inflight_status_report_preserves_delivered_toggle_state(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_new_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """An unchanged status report during a toggle write must not suppress Delivery.SENT."""
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_new_config_entry)
+        await coordinator.async_connect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+
+        sender = MagicMock(uuid=malouf_codec.TRANSPORTS["okin_new"].notify_characteristic)
+        off_frame = bytearray.fromhex("000b0000000000000000")
+        coordinator.controller._notification_handler(sender, off_frame)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+        async def write_with_stale_report(
+            _uuid: str, data: bytes, *, response: bool = True
+        ) -> None:
+            if data == _new_okin_frame(MaloufCommands.LIGHT_SWITCH):
+                coordinator.controller._notification_handler(sender, off_frame)
+
+        mock_bleak_client.write_gatt_char.side_effect = write_with_stale_report
+
+        await coordinator.controller.lights_on()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        mock_bleak_client.write_gatt_char.reset_mock()
+        mock_bleak_client.write_gatt_char.side_effect = None
+
+        # Second turn_on before the post-toggle response arrives must be a no-op.
+        await coordinator.controller.lights_on()
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
+
+    async def test_legacy_okin_reassembles_split_f4_frames_and_resets_on_disconnect(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """MTU-23 split 19+4 F4 FE 16 frames and full 23-byte frames decode cleanly."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        sender = MagicMock(uuid=ffe4_char.uuid)
+
+        # 19 + 4 split (OKIN-BLE GCBT40-1S under BlueZ MTU=23): light ON (0x40), timer 20m (0x02)
+        prefix_on = bytearray.fromhex("f4fe1600000000000000001000000000000040")
+        tail_20m = bytearray.fromhex("020001a4")
+        coordinator.controller._notification_handler(sender, prefix_on)
+        assert UNDER_BED_LIGHTS_ON not in coordinator.controller_state
+        coordinator.controller._notification_handler(sender, tail_20m)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 20
+
+        # 20 + 3 split parses immediately on the 20-byte chunk; trailing 3 bytes are ignored
+        chunk_20_off = bytearray.fromhex("f4fe1600000000000000001000000000000020ff")
+        coordinator.controller._notification_handler(sender, chunk_20_off)
+        coordinator.controller._notification_handler(sender, bytearray.fromhex("0001c7"))
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 0
+
+        # Complete 23-byte high-MTU notification decodes directly
+        full_23_on = bytearray.fromhex("f4fe1600000000000000001000000000000040030001a3")
+        coordinator.controller._notification_handler(sender, full_23_on)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 30
+
+        # Disconnect mid-fragment clears the buffered prefix so a later tail cannot combine
+        coordinator.controller._notification_handler(sender, prefix_on)
+        coordinator.controller.on_disconnect()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is None
+        coordinator.controller._notification_handler(sender, tail_20m)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is None
+
+    async def test_legacy_okin_await_report_uses_passive_wait_and_aborts_on_disconnect(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Legacy OKIN waits for a delayed split F4 frame and aborts immediately on disconnect."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        sender = MagicMock(uuid=ffe4_char.uuid)
+
+        # Even if LIGHT_REPORT_WAIT_SECONDS is 0, passive legacy OKIN uses LEGACY_LIGHT_REPORT_WAIT_SECONDS.
+        async def deliver_split_report() -> None:
+            await asyncio.sleep(0.02)
+            coordinator.controller._notification_handler(
+                sender, bytearray.fromhex("f4fe1600000000000000001000000000000040")
+            )
+            coordinator.controller._notification_handler(sender, bytearray.fromhex("ff0001a7"))
+
+        with patch("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0):
+            hass.loop.call_soon(lambda: hass.async_create_task(deliver_split_report()))
+            await coordinator.controller.lights_off()
+
+        assert [call.args[1] for call in mock_bleak_client.write_gatt_char.call_args_list] == [
+            coordinator.controller._build_command(MaloufCommands.LIGHT_SWITCH)
+        ]
+
+        # If the BLE link drops mid-wait, await_report returns immediately instead of waiting 6s.
+        coordinator.controller.on_disconnect()
+        mock_bleak_client.is_connected = False
+        async with asyncio.timeout(0.5):
+            with pytest.raises(ValueError, match="Light state is unknown"):
+                await coordinator.controller.lights_on()
+
+    async def test_legacy_okin_poll_capabilities_and_stale_toggle_bounce_suppression(
+        self,
+        hass: HomeAssistant,
+        mock_malouf_legacy_config_entry,
+        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
+    ):
+        """Legacy OKIN exposes poll/retention TTLs and ignores brief in-flight stale frames."""
+        ffe0_service = MagicMock(uuid="0000ffe0-0000-1000-8000-00805f9b34fb")
+        ffe4_char = MagicMock(
+            uuid="0000ffe4-0000-1000-8000-00805f9b34fb", properties=["notify"]
+        )
+        ffe0_service.get_characteristic.side_effect = (
+            lambda u: ffe4_char if u == ffe4_char.uuid else None
+        )
+        mock_bleak_client.services = [ffe0_service]
+
+        coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
+        assert await coordinator.async_connect() is True
+        ctrl = coordinator.controller
+        assert ctrl.light_state_poll_interval == 45.0
+        assert ctrl.light_state_retention_seconds == 180.0
+        assert ctrl.light_state_uses_retained_fast_toggle is True
+
+        sender = MagicMock(uuid=ffe4_char.uuid)
+        off_chunk = bytearray.fromhex("f4fe1600000000000000001000000000000000ff")
+        on_chunk = bytearray.fromhex("f4fe1600000000000000001000000000000040ff")
+        ctrl._notification_handler(sender, off_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+        # Deliver light toggle -> state becomes True, settle window suppresses immediate stale OFF.
+        await ctrl.lights_on()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        ctrl._notification_handler(sender, off_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+
+        # Matching ON report clears settle window; subsequent OFF report is accepted immediately.
+        ctrl._notification_handler(sender, on_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        ctrl._notification_handler(sender, off_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is False
+
+        # Stateless lights_toggle after disconnect publishes monotonic toggle sequence.
+        from custom_components.adjustable_bed.state_keys import UNDER_BED_LIGHTS_TOGGLED
+
+        ctrl.on_disconnect()
+        await ctrl.lights_toggle()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_TOGGLED] == 1
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is None
+        await ctrl.lights_toggle()
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_TOGGLED] == 2
+
+        # Massage actions trigger debounced refresh; massage_off immediately publishes 0
+        # and suppresses a brief in-flight nonzero frame during its settle window.
+        from custom_components.adjustable_bed.beds.malouf.state import (
+            MASSAGE_ACTION_SEQUENCE,
+            MASSAGE_REMAINING_MINUTES,
+        )
+
+        await ctrl.massage_head_up()
+        assert coordinator.controller_state[MASSAGE_ACTION_SEQUENCE] == 1
+        await ctrl.massage_toggle()
+        assert coordinator.controller_state[MASSAGE_ACTION_SEQUENCE] == 2
+
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe160000000000000000100000000000000002")
+        )
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 20
+
+        await ctrl.massage_off()
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 0
+        # Brief stale 20-min frame during settle window is ignored.
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe160000000000000000100000000000000002")
+        )
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 0
+        # Confirming 0 clears settle window; subsequent 10-min report is accepted.
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe160000000000000000100000000000000000")
+        )
+        ctrl._notification_handler(
+            sender, bytearray.fromhex("f4fe160000000000000000100000000000000001")
+        )
+        assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 10
 
