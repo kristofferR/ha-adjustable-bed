@@ -73,12 +73,15 @@ def test_wire_routes_transport_and_lease_endings(instant: int) -> None:
         probe = scenario["commands"]["lights_toggle"]
         if name == "easy_rest":
             assert not probe.get("intended")
-            assert [op.payload.hex() for op in writes["lights_toggle"]] == [
-                "05020002000000", "00b0", "05020000000000",
-            ]
-            assert [value for _, _, _, field, value in stream.published if field == "under_bed_lights_on"][:4] == [
-                None, True, None, False,
-            ]
+            # The first on request follows a confirmed toggle to on.
+            assert not writes["lights_on"]
+            for action in ("lights_toggle", "lights_off", "light:on_after_off"):
+                assert [op.payload.hex() for op in writes[action]] == [
+                    "05020002000000", "00b0", "05020000000000",
+                ]
+            power = [value for _, _, _, field, value in stream.published if field == "under_bed_lights_on"]
+            assert power[:4] == [None, True, None, False]
+            assert power[-1] is True
         else:
             assert probe["status"] == "error" and probe.get("intended") and not writes["lights_toggle"]
         if name.startswith(("easy_rest:cb25", "easy_rest:f23", "easy_rest:j47", "easy_rest:kneading")):

@@ -334,6 +334,8 @@ def build(route: Route) -> Recipe | None:
     if receiver.cb25 and _SOFTWARE not in services.get(_INFO, ()):
         return None
     extra = {"release:before_tick": stop(method("hold_control", "head_up", 5000), True, 0.050)}
+    if product == "dot":
+        extra["light:on_after_off"] = method("lights_on")
     for enabled in (True, False) if receiver.alarm_supported else ():
         extra[f"alarm:{'enable' if enabled else 'disable'}"] = method("configure_alarm", {"alarm": {
             "enabled": enabled, "hour": 6, "minute": 35, "weekdays": [],

@@ -4,7 +4,7 @@
 "chars": {"00002a28": "00002a28-0000-1000-8000-00805f9b34fb", "00002a29": "00002a29-0000-1000-8000-00805f9b34fb", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "easy_rest": {
-"info": {"bed_type":"easy_rest","controller":"EasyRestController","module":"easy_rest","pulse":[2,100],"receiver":"model","second":{"commands":{"alarm:enable":{"at_ms":56107,"call":{"args":[{"alarm":{"enabled":true,"hour":6,"minute":35,"record_identity":null,"reference_time":"local_start","wake_action":"memory_1","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":69,"writes":[[93,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"07041a071004021434",1,0],[193,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"0705ff050623000100",1,0],[293,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"00c0",1,0]]},"sync_clock":{"at_ms":15107,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":43,"writes":[[93,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"07041a07100402140b",1,0]]}},"instant":1},"setup":{"advertisement_hex":"0a09534d41525442454430","cache_feedback":true,"entry_data":{"ble_device_name":"SMARTBED0"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ultramatic_smart_bed","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["clock","alarm"],
+"info": {"bed_type":"easy_rest","controller":"EasyRestController","module":"easy_rest","pulse":[2,100],"receiver":"model","second":{"commands":{"alarm:enable":{"at_ms":56407,"call":{"args":[{"alarm":{"enabled":true,"hour":6,"minute":35,"record_identity":null,"reference_time":"local_start","wake_action":"memory_1","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":70,"writes":[[93,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"07041a071004021434",1,0],[193,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"0705ff050623000100",1,0],[293,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"00c0",1,0]]},"sync_clock":{"at_ms":15107,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":43,"writes":[[93,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"07041a07100402140b",1,0]]}},"instant":1},"setup":{"advertisement_hex":"0a09534d41525442454430","cache_feedback":true,"entry_data":{"ble_device_name":"SMARTBED0"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ultramatic_smart_bed","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["clock","alarm"],
 "device": [
 [10807,108,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b000003840102040000000001000000000000",0],
 [11107,111,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b000003840102040000000000000000000000",0],
@@ -16,8 +16,9 @@
 [25707,257,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b000003840204060000000000000000000000",0],
 [25807,258,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c000000000000000000000000000000",0],
 [26007,260,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b000004b00204060000000000000000000000",0],
-[56407,524,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000ff050623000100000000000000",0],
-[56607,526,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000ff050623000000000000000000",0]
+[56307,523,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50b000004b00204060000000001000000000000",0],
+[56707,527,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000ff050623000100000000000000",0],
+[56907,529,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000ff050623000000000000000000",0]
 ],
 "published": [
 [10700,0,"state","under_bed_lights_on",null],
@@ -74,10 +75,17 @@
 [26007,10,"state","massage_pattern",2],
 [26007,10,"state","massage_head_intensity",2],
 [26007,10,"state","massage_foot_intensity",3],
-[56407,11,"state","easy_rest_alarm_time","06:35"],
-[56407,11,"state","easy_rest_alarm_enabled",true],
-[56607,12,"state","easy_rest_alarm_time","06:35"],
-[56607,12,"state","easy_rest_alarm_enabled",false]
+[56200,10,"state","under_bed_lights_on",null],
+[56307,11,"state","under_bed_lights_on",true],
+[56307,11,"state","massage_active",true],
+[56307,11,"state","massage_timer",20],
+[56307,11,"state","massage_pattern",2],
+[56307,11,"state","massage_head_intensity",2],
+[56307,11,"state","massage_foot_intensity",3],
+[56707,12,"state","easy_rest_alarm_time","06:35"],
+[56707,12,"state","easy_rest_alarm_enabled",true],
+[56907,13,"state","easy_rest_alarm_time","06:35"],
+[56907,13,"state","easy_rest_alarm_enabled",false]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"scanner":{"backend":"service_info","connectable":true,"rssi":-60,"source":"wire-snapshot"},"start":["async_discover_capabilities","next_generation","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0]]},
@@ -149,8 +157,9 @@
 "lease:expire": {"at_ms":48407,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1250,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":750,"resource":"motion"},"ended_ms":2000,"status":"ok","step":66,"writes":[[93,"6e400002",false,"05020000000100",20,100],[2093,"6e400002",false,"05020000000000",1,0]]},
 "lease:stop": {"at_ms":52507,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1250,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":750,"resource":"motion"},"ended_ms":1375,"status":"ok","step":67,"writes":[[93,"6e400002",false,"05020000000100",13,100],[1393,"6e400002",false,"05020000000000",2,100]]},
 "release:before_tick": {"at_ms":56007,"call":{"expect":"supported","move":{"args":["head_up",5000],"kwargs":{},"method":"hold_control"},"scheduled":true,"stop_after_ms":50},"status":"ok","step":68,"writes":[[93,"6e400002",false,"05020000000000",1,0]]},
-"alarm:enable": {"at_ms":56107,"call":{"args":[{"alarm":{"enabled":true,"hour":6,"minute":35,"record_identity":null,"reference_time":"local_start","wake_action":"memory_1","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":69,"writes":[[93,"6e400002",false,"07041a010205030501",1,0],[193,"6e400002",false,"0705ff050623000100",1,0],[293,"6e400002",false,"00c0",1,0]]},
-"alarm:disable": {"at_ms":56407,"call":{"args":[{"alarm":{"enabled":false,"hour":6,"minute":35,"record_identity":null,"reference_time":"local_start","wake_action":"none","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":70,"writes":[[93,"6e400002",false,"0705ff050623000000",1,0],[193,"6e400002",false,"00c0",1,0]]}
+"light:on_after_off": {"at_ms":56107,"call":{"args":[],"expect":"supported","kwargs":{},"method":"lights_on"},"status":"ok","step":69,"writes":[[93,"6e400002",false,"05020002000000",1,0],[193,"6e400002",false,"00b0",1,0],[293,"6e400002",false,"05020000000000",1,0]]},
+"alarm:enable": {"at_ms":56407,"call":{"args":[{"alarm":{"enabled":true,"hour":6,"minute":35,"record_identity":null,"reference_time":"local_start","wake_action":"memory_1","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":70,"writes":[[93,"6e400002",false,"07041a010205030501",1,0],[193,"6e400002",false,"0705ff050623000100",1,0],[293,"6e400002",false,"00c0",1,0]]},
+"alarm:disable": {"at_ms":56707,"call":{"args":[{"alarm":{"enabled":false,"hour":6,"minute":35,"record_identity":null,"reference_time":"local_start","wake_action":"none","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":71,"writes":[[93,"6e400002",false,"0705ff050623000000",1,0],[193,"6e400002",false,"00c0",1,0]]}
 }},
 "easy_rest:cb254202:default": {
 "info": {"bed_type":"easy_rest","controller":"EasyRestController","module":"easy_rest","pulse":[2,100],"receiver":"model","second":{"commands":{"alarm:enable":{"at_ms":26707,"call":{"args":[{"alarm":{"enabled":true,"hour":6,"minute":35,"record_identity":null,"reference_time":"local_start","wake_action":"memory_1","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":63,"writes":[[93,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"5a14074a071004021416a5",1,0],[193,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"0705ff0506230001a5",1,0],[293,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"00c0",3,100]]},"connect":{"at_ms":0,"call":{"scanner":{"backend":"service_info","connectable":true,"rssi":-60,"source":"wire-snapshot"},"start":["async_discover_capabilities","next_generation","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dcca9e","notify","",1,0],[0,"00002a29-0000-1000-8000-00805f9b34fb","read","",1,0],[0,"00002a28-0000-1000-8000-00805f9b34fb","read","",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"5a14074a071004021338a5",1,0]]},"sync_clock":{"at_ms":8007,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":41,"writes":[[93,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"5a14074a071004021404a5",1,0]]}},"instant":1},"setup":{"advertisement_hex":"0b0953544152323534323031","cache_feedback":true,"entry_data":{"ble_device_name":"STAR254201"},"factory_kwargs":{},"gatt":{"properties":{"00002a28-0000-1000-8000-00805f9b34fb":["read"],"00002a29-0000-1000-8000-00805f9b34fb":["read"],"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"beyond_sleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["clock","alarm"],
