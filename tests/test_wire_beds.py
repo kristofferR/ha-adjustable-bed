@@ -99,3 +99,36 @@ def test_octo_requires_ordered_discovery_and_pin_on_each_connection() -> None:
         assert bed.motion == bytes.fromhex(motion)
         send("40027300000b40")
         assert bed.motion is None
+
+
+def test_sleeptracker_does_not_accept_authentication_from_a_previous_link() -> None:
+    from scripts.wire_beds.sleeptracker import CONFIG, CONTROL, HELLO, Sleeptracker
+
+    bed = Sleeptracker()
+    replies: list[bytes] = []
+
+    def notify(uuid: str, data: bytes) -> None:
+        assert uuid == CONFIG
+        replies.append(data)
+
+    def connect() -> bytes:
+        for channel in (HELLO, CONFIG, CONTROL):
+            bed.respond("subscribe", channel, b"", 0, notify)
+        return bed.respond("read", HELLO, b"", 0, notify)
+
+    # Reuse the integration's wire output, so a fixed success response would
+    # fail this test even with a well-formed login and the same processor MAC.
+    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    session = snapshot["scenarios"]["sleeptracker"]["commands"]["connect"]
+    login = next(bytes.fromhex(data) for _, char, _, data, *_ in session["writes"]
+                 if snapshot["chars"][char] == CONFIG and data)
+    with pytest.raises(ValueError, match="before hello"):
+        bed.respond("write", CONFIG, login, 0, notify)
+    first = connect()
+    bed.respond("write", CONFIG, login, 7, notify)
+    assert json.loads(replies[0][2:])["details"]["token"]
+    bed.respond("disconnect", "-", b"", 8, notify)
+    assert connect() != first
+    with pytest.raises(ValueError, match="unexpected processor authentication"):
+        bed.respond("write", CONFIG, login, 15, notify)
+    assert len(replies) == 1

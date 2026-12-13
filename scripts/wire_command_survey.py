@@ -5,7 +5,7 @@ method means the plan itself supplies a method and arguments through _method.
 Do not try to reverse engineer an entity callback, even if its current body is
 a one-line delegation. Reconnect each controller because its specs can change
 after startup. Skip schema 4's newly visible unsupported input boundaries and
-the pilot's new lease rows. No need to execute the commands themselves.
+the pilot's new lease and reconnect rows. No need to execute the commands themselves.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ async def plan(
     recorder.advertisement_hex = scenario.advertisement_hex
     baseline = asyncio.all_tasks()
     try:
-        with wire.deterministic_process_state(), wire.virtual_time(clock):
+        with wire.deterministic_process_state(scenario.bcrypt_salt), wire.virtual_time(clock):
             client = wire.ReplayClient(recorder, layout, info["device"])
             controller = await wire._build(replace(scenario, entry_defaults=defaults), client)
             await wire._connect(controller, recorder, clock)
@@ -84,7 +84,7 @@ async def survey(snapshot: dict[str, Any]) -> None:
             commands = await plan(sid, entry["info"], snapshot["capture"]["entry_defaults"], frozen)
             stored = {
                 name for name, row in entry["commands"].items()
-                if not row.get("inputs") and not name.startswith("lease:")
+                if not row.get("inputs") and not name.startswith(("lease:", "reconnect:"))
             }
             seen: dict[str, str] = {}
             for command in commands:

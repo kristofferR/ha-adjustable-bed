@@ -287,3 +287,113 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   Code and tests +32/-1. No new integration failures or fake-bed code.
 - 05:38:23 focused validation passed, 28 tests in 317.730 s wall. The
   validation overlapped Sleeptracker research and scratch model drafting.
+
+## Sleeptracker
+
+- 05:33:21 started reading the two scoped Horizon 3.6.2 addenda while the
+  shared ordering checkpoint ran. Before, 33,189,532 bytes. The original
+  generic scenario had 46 rows, 29 explicit errors plus four alias errors,
+  23 gaps and no successful command.
+- 05:33:31 verified both REPORT.SHA256 manifests. The 2026-10-17 addendum
+  covers hello, CONFIG, authentication and object nesting. The 2026-10-18
+  addendum covers GATT, framing, token-bearing status/command transactions,
+  continuation reads, product gates, state, fan and massage semantics with an
+  ActiveBreeze large example. They are scoped addenda, without a full firmware
+  trace. The bed guide supplies bcrypt settings, movement and presets, and
+  bare identification lights. No real credentials, identifiers or bed data.
+- 05:34:17 the baseline service layout puts the service UUID itself in place
+  of the three characteristics. The initial failure precedes the handshake.
+  Interrupted transactions deliberately close the link. A capture must
+  re-authenticate to run independent commands after each such interruption.
+- 05:35:46 using the documented ActiveBreeze large product ID 20 and example
+  status to expose lumbar and premium controls. Will compare the generic route
+  separately. Use synthetic timing and keep any movement probe within the
+  one-second finite pulse budget, as the controller has no renewable hold.
+- 05:38:30 shared checkpoint committed (+97/-50, 285.431 s). First
+  Sleeptracker replay at 05:38:38 passed in 7.502 s with 103 stored calls,
+  57 new. Eight fresh challenge/response pairs, eight tokens, eight link
+  closures, seven reconnects. The last STOP closes the final session. A
+  synthetic 100 ms movement reply delay puts an exchange in flight at
+  725 ms expiry and 435 ms STOP, using the real HoldLease context. These
+  are both finite probes. 160-byte inbound payloads force continuation reads.
+- 05:38:49 ran a separate control with the original generic layout. All
+  27 ConnectionErrors cleared and only two intended lumbar ValueErrors
+  remained. The four failed aliases used to refer to failed movements.
+  On ActiveBreeze all 46 original rows now write, including all alias rows.
+  Seven new no-write calls update the wave parameters locally. No new
+  integration defect. No commands changed at the second instant.
+- 05:39:25 both frozen reproducers passed (48 parser cases and 59 control
+  vectors). Reassembled actual control envelopes against the latter after
+  substituting only the token placeholder. 47 requests matched 20 distinct
+  vectors, including the status, massage and climate requests. The initial
+  reply exactly matches the example status. Six heat level 1 requests fall
+  outside the stock UI's 0/3 examples but match the app builder and the
+  integration's documented 0–3 choices. The scoped vectors do not cover
+  movement, presets, identification or the full local animation. 05:40:08
+  verified frozen and regenerated requests, UI values and status agree.
+- 05:41:26 second capture and replay passed in 6.990 s with byte-identical
+  results after checking request shapes and climate timers. Model 200 lines.
+  269 notifications, 152 reads and eight disconnects. 5,562 of 5,683 state
+  publications repeat the prior value for their key. The synthetic bcrypt
+  salt is stored per scenario. The controller still calculates the hash.
+- 05:41:40 ran the tracker locally, 3 Full families / 15 scenarios.
+  33,811,775 bytes, 2,325,388 gzipped (+622,243 bytes uncompressed).
+  697,183 expanded operations, 3,321 read results. Started full check.
+- 05:42:11 448 tests passed across model, lease and Sleeptracker suites.
+  05:42:34 all 15 replayed independently with sorted JSON, no scenario
+  builder, plan, capture client, model, setup defaults or GATT file. The
+  other 2,457 still need plan conversion. Final --list 1.998 s, 2,472 lines.
+- 05:42:50 Git packs at level 6 measured 737,952 bytes for schema 3 alone,
+  2,339,711 for the pilot alone and 2,844,527 for all seven distinct blobs.
+  Shards of minified scenario groups (excluding shared fields) use 2,320,468
+  bytes vs 2,292,384 in a single stream, +1.23%. The 1,228 non-lease calls
+  used 95,163 bytes for call/step metadata, about 10.9 MB if the same mean
+  holds across the foundation. This excludes new traffic and lease rows.
+- 05:43:33 rechecked the survey against the foundation, same 7,787 names and
+  140,089 rows. The changed product/capability coverage adds 47 entity names.
+  Code and tests in the Sleeptracker checkpoint +314/-21.
+- 05:45:02 confirmed original scenario order unchanged. No integration file
+  changed. 05:46:28 final check passed 2,472/2,472 in 288.447 s wall and
+  846.111 CPU s. The 4.796 s wall decrease is within shared-host noise.
+  CPU rose 56.1% from the two-process baseline. At 05:46:31 the separate
+  pytest shell had terminated with SIGTERM after six completed test cases
+  in the snapshot run, no assertion output. Verified the processes were
+  gone. 05:46:43 started full branch coverage and 05:46:46 restarted pytest.
+- 05:47:53 estimated full rollout using agent time. Shared work 6–12 h,
+  nominal 8 h includes schema, command and startup data, collision repair,
+  packaging, CI, reusable fault and replay machinery. With focused validation
+  per unit and complete validation per batch, allow 12–30 min per One-way,
+  30–90 per Partial and 1–3 h per Missing. At 20 min / 60 min / 2 h plus
+  8 h shared that is 114 h. Bounds 63.6–171 h. One sample per class, no new
+  reverse-engineering campaigns, production defect repair or review queue
+  delays assumed. Report availability and sharing across layouts dominate.
+- 05:49:55 second pytest shell exited on SIGTERM after four cases. No
+  assertion failures. 05:50:18 the cgroup showed zero OOM events or kills.
+  The signal's source is unknown. Retrying in smaller invocations with the
+  original partition and seed parameters, two concurrent processes at most.
+  05:50:40 all 20 non-partition tests passed. Started the first four
+  partitions at 05:50:44 and 05:51:54.
+- 05:52:04 branch coverage under the seed-zero capture in --check finished.
+  The same 56,206 integration branches went from 21,974 to 22,277 covered
+  (39.10% to 39.63%). 348 newly covered and 45 lost for a net gain of 303.
+  Covered lines grew by 706. Linak grew from 384 to 442 of 932, Octo from
+  213 to 290 of 670 and Sleeptracker from 65 to 230 of 386. Of the 45 lost
+  branches, 42 are in these families. Keep meaningful rejection and fallback
+  scenarios alongside successful sessions in a production rollout.
+- 05:53:13 seed 0 parts 0 and 1 passed. 05:54:17 started its parts 2 and 3.
+  05:54:19 seed 1 parts 0 and 1 passed. 05:54:23 started its parts 2 and 3.
+- 05:54:42 verified the three model modules total 487 lines. The last
+  family overlaps shared validation by 5 min 9 s (05:33:21–05:38:30).
+  This is elapsed time on one agent. Individual checkpoint times include
+  validation and the interrupted runs.
+- 05:55:20 checked the final file and tracker again. 141,034 command rows,
+  1,576 gaps. Full / One-way / Partial / Missing families are 3 / 137 / 55 / 1.
+  Of 15 Full scenarios, 13 support streaming and two support finite moves
+  only. Both endings ran through the same lease helper in all 15. Only
+  three Linak command rows change on the second clock. Full here means
+  recorded behavior, including the observed stale-PIN write. It does not
+  certify firmware behavior or cover all fault cases proposed in the issue.
+  No deployment, GitHub write, production code change or large-family phase.
+- 05:56:35 seed 0 parts 2 and 3 passed. 05:56:42 seed 1 parts 2 and 3
+  passed. All 28 focused checks passed across the split runs.
+- 05:56:49 end of phase 4. Stopping the timed pilot here per budget.

@@ -112,16 +112,18 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
     return lambda ctrl: fn(ctrl, call["value"])
 
 
-def leases(controller: Any) -> dict[str, Description]:
-    """Exercise one real renewable control, past a tap and between refreshes."""
+def leases(controller: Any, bed_type: str) -> dict[str, Description]:
+    """Prefer renewable motion. Distinguish finite cancellation probes explicitly."""
     execution = controller.execution
     if execution.hold is None:
+        # Interrupt a finite tap while a request is still in flight.
+        expiry, stop = (725, 435) if bed_type == "sleeptracker" else (90, 40)
         return {
             f"lease:{end}": {
-                "lease": end, "action": "up", "duration_ms": 90, "end_after_ms": ms,
+                "lease": end, "action": "up", "duration_ms": expiry, "end_after_ms": ms,
                 "move": _cover("back_open"), "mode": "finite_probe", "ceiling_ms": None,
             }
-            for end, ms in (("expire", 90), ("stop", 40))
+            for end, ms in (("expire", expiry), ("stop", stop))
         }
     options = controller.held_control_options
     extra = {}

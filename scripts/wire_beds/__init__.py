@@ -28,4 +28,8 @@ def create(bed_type: str, variant: str | None, sid: str) -> Bed | None:
         from .octo import Octo
 
         return Octo(sid)
+    if bed_type == "sleeptracker":
+        from .sleeptracker import Sleeptracker
+
+        return Sleeptracker()
     return None

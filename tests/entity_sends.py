@@ -379,7 +379,7 @@ async def _drive(
     recorder = ws.Recorder(clock)
     sends: list[Send] = []
     failures: list[str] = []
-    with ws.deterministic_process_state(), ws.virtual_time(clock), _offline_registries():
+    with ws.deterministic_process_state(scenario.bcrypt_salt), ws.virtual_time(clock), _offline_registries():
         controller = await ws._build(scenario, ws.capture_client(scenario, recorder, layout))
         await ws._connect(controller, recorder, clock)
         sends += _frames(recorder, "connect")

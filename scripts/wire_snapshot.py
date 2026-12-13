@@ -33,7 +33,10 @@ Schema 4 adds these replay inputs and outputs:
   and subscriptions), or "before:<command>". Subscription indices start at 0.
   Read values include empty reads. Subscription and read notifications use
   call_soon, write replies arrive on completion, boundary inputs arrive inline.
-  A disconnect ends the link. Replay checks the time and order of every delivery.
+  A disconnect ends the link. A reconnect row records the preceding command
+  and the startup hooks for a fresh controller on the same GATT layout.
+  Operation and subscription ordinals continue across links. Synthetic bcrypt
+  sessions use the salt in setup. Replay checks delivery times and order.
 - ``info.published`` lists [absolute_ms, device_events_so_far, position|state,
   key, value]. Publications include commanded state as well as parsed reports.
   A value can be null. Binary and date-like values use hex and iso objects.
@@ -43,7 +46,8 @@ Schema 4 adds these replay inputs and outputs:
   Alarm reference ``local_start`` is the frozen UTC instant converted to the
   indicated Home Assistant zone. A STOP wraps a move with a delay and scheduler
   flag. A lease wraps a move with its mode, ceiling, duration and end offset.
-  Expiry signals cancellation. STOP also cancels the task and calls stop_all.
+  Its resource defaults to motor:back. Expiry signals cancellation. STOP also
+  cancels the task and calls stop_all.
   ``ended_ms`` is the observed offset, ``before_release`` the number of expanded
   operations preceding cancellation. ``no_lease`` identifies a finite-only route.
   Its ``finite_probe`` exercises the lease cancellation paths during a short
@@ -1756,6 +1760,7 @@ class ModelClient(WireClient):
         if action == "subscribe":
             self.active[uuid] = len(self._subscribers) - 1
         if action == "disconnect":
+            self.active.clear()
             self.drop(trigger)
 
         def notify(target: str, frame: bytes) -> None:
@@ -2129,6 +2134,7 @@ class Scenario:
     advertisement_hex: str | None = None
     restored_state: dict[str, Any] | None = None
     cache_updates: bool | None = None
+    bcrypt_salt: str | None = None
 
 
 def capture_settings() -> dict[str, Any]:
@@ -2196,6 +2202,7 @@ def _setup(scenario: Scenario, layout: dict[str, Any]) -> dict[str, Any]:
         "pair_primary": scenario.pair_primary,
         "stop_during_timed_move": scenario.stop_during_timed_move,
         "cache_updates": _cache_updates(scenario),
+        **({"bcrypt_salt": scenario.bcrypt_salt} if scenario.bcrypt_salt else {}),
     }
 
 
@@ -3215,7 +3222,10 @@ def default_scenario(bed_type: str) -> Scenario:
             "write:03fffffffffe": KAIDI_PING_REPLY,
         }
     if bed_type == const.BED_TYPE_SLEEPTRACKER:
-        data[const.CONF_PRODUCT_TYPE] = "unknown"
+        return Scenario(
+            id=bed_type, bed_type=bed_type, entry_data={const.CONF_PRODUCT_TYPE: "activebreeze_large"},
+            bcrypt_salt="$2a$10$......................",
+        )
     if bed_type == const.BED_TYPE_GALAXY:
         replies = GALAXY_REPLIES
     if bed_type == const.BED_TYPE_OKIMIKI:
@@ -5403,7 +5413,7 @@ def build_scenarios() -> list[Scenario]:
 
 
 @contextlib.contextmanager
-def deterministic_process_state() -> Generator[None]:
+def deterministic_process_state(bcrypt_salt: str | None = None) -> Generator[None]:
     """Seed randomness, reset app-global counters and empty HA's Bluetooth history.
 
     Nonces, session ids and process-wide sequence numbers then repeat, whatever
@@ -5420,6 +5430,15 @@ def deterministic_process_state() -> Generator[None]:
     rng = random.Random(RANDOM_SEED)
     random.seed(RANDOM_SEED)
     with contextlib.ExitStack() as stack:
+        if bcrypt_salt:
+            import bcrypt
+
+            def salt(rounds: int = 12, prefix: bytes = b"2b") -> bytes:
+                if not bcrypt_salt.startswith(f"${prefix.decode()}${rounds:02}$"):
+                    raise ValueError("unexpected bcrypt settings for snapshot")
+                return bcrypt_salt.encode()
+
+            stack.enter_context(patch.object(bcrypt, "gensalt", salt))
         stack.enter_context(patch.object(secrets, "randbits", rng.getrandbits))
         stack.enter_context(patch.object(secrets, "token_bytes", lambda n=32: rng.randbytes(n)))
         stack.enter_context(patch.object(secrets, "token_hex", lambda n=32: rng.randbytes(n).hex()))
@@ -6405,7 +6424,7 @@ async def _capture(
     recorded = None
     if saved is not None and "call" in saved["commands"].get("connect", {}):
         recorded = dict(sorted(saved["commands"].items(), key=lambda item: item[1]["step"]))
-    with deterministic_process_state(), virtual_time(clock):
+    with deterministic_process_state(scenario.bcrypt_salt), virtual_time(clock):
         client = (ReplayClient(recorder, layout, saved["info"]["device"]) if saved is not None
                   else capture_client(scenario, recorder, layout))
         model = client.bed if isinstance(client, ModelClient) else None
@@ -6466,14 +6485,15 @@ async def _capture(
                 calls = {c.name: wire_calls.describe(c.name, c.call, clock.local_start) for c in plan}
                 if len(calls) != len(plan):
                     raise ValueError("duplicate command IDs in stored plan")
-                for name, call in wire_calls.leases(controller).items():
+                for name, call in wire_calls.leases(controller, scenario.bed_type).items():
                     calls[name] = call
                     plan.append(Command(name, _operation(controller, recorder, clock, call), True, True))
         else:
             calls = {name: row["call"] for name, row in recorded.items()
                      if name not in {"connect", "background"}}
             plan = [Command(name, _operation(controller, recorder, clock, call))
-                    for name, call in calls.items()]
+                    for name, call in calls.items() if "reconnect" not in call]
+        reconnects = {call["after"]: name for name, call in calls.items() if "reconnect" in call}
         shus_feedback = None
         if saved is None and scenario.bed_type == "shus":
             shus_feedback = ShusFeedback()
@@ -6523,6 +6543,21 @@ async def _capture(
                 else:
                     result = {"status": "same", "as": twin, "ok": result["status"]}
             commands[command.name] = result
+            # A cancelled, uncorrelated request may require the controller to
+            # close its link. Keep the next command independent and observable.
+            if model is not None and not client.is_connected and command is not plan[-1]:
+                key = f"reconnect:{command.name}"
+                calls[key] = {"reconnect": hooks, "after": command.name}
+                reconnects[command.name] = key
+            if command.name in reconnects:
+                key = reconnects[command.name]
+                if client.is_connected:
+                    raise ValueError(f"{key} requires a disconnected client")
+                controller.on_disconnect()
+                client.is_connected = True
+                starts[key] = recorder.now_ms
+                controller = await _build(scenario, client, zone=clock.zone)
+                commands[key] = await _connect(controller, recorder, clock, calls[key]["reconnect"])
         # Let delayed work from the final command run before cleanup cancels it.
         clock.begin_phase()
         await asyncio.sleep(DRAIN_WINDOW_S)
