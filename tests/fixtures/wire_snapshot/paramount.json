@@ -96,19 +96,19 @@
 "memory_recall_1": {"at_ms":35,"call":{"args":[1],"kwargs":{},"method":"preset_memory"},"detail":"Choose a control this bed offers and a duration longer than zero","error":"ValueError","status":"error","step":14,"writes":[]},
 "memory_program_1": {"at_ms":35,"call":{"args":[1],"kwargs":{},"method":"program_memory"},"detail":"This memory slot is unavailable","error":"ValueError","status":"error","step":15,"writes":[]},
 "recall_memory_1": {"at_ms":35,"call":{"args":[1],"expect":"supported","kwargs":{"hold_ms":1000},"method":"recall_memory"},"detail":"Choose a control this bed offers and a duration longer than zero","error":"ValueError","status":"error","step":16,"writes":[]},
-"async_refresh_diagnostics": {"at_ms":35,"call":{"args":[],"kwargs":{},"method":"async_refresh_diagnostics"},"status":"timeout","step":17,"writes":[]},
-"read_positions": {"at_ms":535,"call":{"args":[],"kwargs":{},"method":"read_positions"},"status":"timeout","step":18,"writes":[]},
+"async_refresh_diagnostics": {"at_ms":35,"call":{"args":[],"kwargs":{},"method":"async_refresh_diagnostics"},"detail":"Paramount did not reply; command was not replayed","elapsed_ms":500,"status":"timeout","step":17,"writes":[]},
+"read_positions": {"at_ms":535,"call":{"args":[],"kwargs":{},"method":"read_positions"},"detail":"Paramount did not reply; command was not replayed","elapsed_ms":500,"status":"timeout","step":18,"writes":[]},
 "button:paramount_registration": {"at_ms":1035,"call":{"action":"press","entity":"button","expect":"supported","key":"paramount_registration"},"status":"ok","step":19,"writes":[[0,"34670381-0ca7-47bc-abe3-e1e0dbf25240",true,"408608415554485f524551df",1,0]]},
-"select:paramount_speed=slow": {"at_ms":1042,"call":{"entity":"select","expect":"supported","key":"paramount_speed","value":"slow"},"status":"timeout","step":20,"writes":[]},
-"select:paramount_speed=fast": {"at_ms":1542,"call":{"entity":"select","expect":"supported","key":"paramount_speed","value":"fast"},"status":"timeout","step":21,"writes":[]},
+"select:paramount_speed=slow": {"at_ms":1042,"call":{"entity":"select","expect":"supported","key":"paramount_speed","value":"slow"},"detail":"Paramount did not reply; command was not replayed","elapsed_ms":500,"status":"timeout","step":20,"writes":[]},
+"select:paramount_speed=fast": {"at_ms":1542,"call":{"entity":"select","expect":"supported","key":"paramount_speed","value":"fast"},"detail":"Paramount did not reply; command was not replayed","elapsed_ms":500,"status":"timeout","step":21,"writes":[]},
 "select:paramount_duration=hold": {"at_ms":2042,"call":{"entity":"select","expect":"supported","key":"paramount_duration","value":"hold"},"status":"no_writes","step":22},
 "select:paramount_duration=1": {"at_ms":2042,"call":{"entity":"select","expect":"supported","key":"paramount_duration","value":"1"},"status":"no_writes","step":23},
 "select:paramount_duration=2": {"at_ms":2042,"call":{"entity":"select","expect":"supported","key":"paramount_duration","value":"2"},"status":"no_writes","step":24},
 "select:paramount_duration=3": {"at_ms":2042,"call":{"entity":"select","expect":"supported","key":"paramount_duration","value":"3"},"status":"no_writes","step":25},
 "select:paramount_duration=4": {"at_ms":2042,"call":{"entity":"select","expect":"supported","key":"paramount_duration","value":"4"},"status":"no_writes","step":26},
-"switch:paramount_call_prohibition=on": {"at_ms":2042,"call":{"entity":"switch","expect":"supported","key":"paramount_call_prohibition","value":true},"status":"timeout","step":27,"writes":[]},
-"switch:paramount_call_prohibition=off": {"at_ms":2542,"call":{"entity":"switch","expect":"supported","key":"paramount_call_prohibition","value":false},"status":"timeout","step":28,"writes":[]},
-"switch:paramount_switch_prohibition=on": {"at_ms":3042,"call":{"entity":"switch","expect":"supported","key":"paramount_switch_prohibition","value":true},"status":"timeout","step":29,"writes":[]},
-"switch:paramount_switch_prohibition=off": {"at_ms":3542,"call":{"entity":"switch","expect":"supported","key":"paramount_switch_prohibition","value":false},"status":"timeout","step":30,"writes":[]}
+"switch:paramount_call_prohibition=on": {"at_ms":2042,"call":{"entity":"switch","expect":"supported","key":"paramount_call_prohibition","value":true},"detail":"Paramount did not reply; command was not replayed","elapsed_ms":500,"status":"timeout","step":27,"writes":[]},
+"switch:paramount_call_prohibition=off": {"at_ms":2542,"call":{"entity":"switch","expect":"supported","key":"paramount_call_prohibition","value":false},"detail":"Paramount did not reply; command was not replayed","elapsed_ms":500,"status":"timeout","step":28,"writes":[]},
+"switch:paramount_switch_prohibition=on": {"at_ms":3042,"call":{"entity":"switch","expect":"supported","key":"paramount_switch_prohibition","value":true},"detail":"Paramount did not reply; command was not replayed","elapsed_ms":500,"status":"timeout","step":29,"writes":[]},
+"switch:paramount_switch_prohibition=off": {"at_ms":3542,"call":{"entity":"switch","expect":"supported","key":"paramount_switch_prohibition","value":false},"detail":"Paramount did not reply; command was not replayed","elapsed_ms":500,"status":"timeout","step":30,"writes":[]}
 }}
 }}

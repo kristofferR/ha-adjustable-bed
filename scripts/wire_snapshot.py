@@ -58,6 +58,10 @@ Schema 4 adds these replay inputs and outputs:
   one-based operation number of each repeated characteristic UUID to its service.
   A second.gatt_services map replaces it completely for that instant. A notification
   inherits the service from the subscription identified by its zero-based index.
+  Writes are recorded on submission. An optional info.interrupted_writes lists
+  [one-based operation number, absolute cancellation ms] for submissions cancelled
+  before the simulated receiver saw them. These have no receiver effect. A second
+  list replaces the first if present. This says nothing about actual ATT delivery.
   A read_error has an empty value and the BleakError detail as a final field.
   first_handle changes the base for the new link. entry_u64 overlays persisted
   config values as unsigned hex integers.
@@ -1714,6 +1718,7 @@ class Recorder:
         self.published: list[list[Any]] = []
         self.operations = 0
         self.gatt_services: dict[str, str] = {}
+        self.interrupted_writes: list[list[int]] = []
         self.lease_end: tuple[int, int] | None = None
         self.advertisement_hex: str | None = None
 
@@ -1883,7 +1888,11 @@ class WireClient:
     async def write_gatt_char(self, char: Any, data: Any, response: bool | None = None) -> None:
         char = self._live(char)
         trigger = self._recorder.add(char, response, data)
-        await asyncio.sleep(WRITE_DURATION_S)
+        try:
+            await asyncio.sleep(WRITE_DURATION_S)
+        except asyncio.CancelledError:
+            self._recorder.interrupted_writes.append([trigger, self._recorder.now_ms])
+            raise
         self.respond(trigger, "write", _uuid(char), bytes(data))
 
     async def start_notify(self, char: Any, callback: Callable[..., Any], **_: Any) -> None:
@@ -2585,8 +2594,11 @@ async def _timed(
         if recorder.events:
             return {"status": "not_implemented", "writes": _collapse(recorder.events)}
         return {"status": "unsupported"}
-    except TimeoutError:
-        return {"status": "timeout", "writes": _collapse(recorder.events)}
+    except TimeoutError as err:
+        timeout = {"status": "timeout", "writes": _collapse(recorder.events)}
+        if str(err):
+            timeout.update(detail=str(err), elapsed_ms=round(clock.elapsed * 1000))
+        return timeout
     except Exception as err:  # noqa: BLE001 - recorded, not hidden
         if os.environ.get("WIRE_SNAPSHOT_VERBOSE"):
             print(f"  {type(err).__name__}: {str(err)[:200]}", file=sys.stderr)
@@ -2892,6 +2904,8 @@ async def capture_scenario(
         delta["entropy"] = later.get("entropy", [])
     if first.get("gatt_services", {}) != later.get("gatt_services", {}):
         delta["gatt_services"] = later.get("gatt_services", {})
+    if first.get("interrupted_writes", []) != later.get("interrupted_writes", []):
+        delta["interrupted_writes"] = later.get("interrupted_writes", [])
     first["second"] = delta
     return first
 
@@ -3030,6 +3044,8 @@ async def _capture(
                     duration, renewal = recipe.renew
                     for call in leases.values():
                         call.update(duration_ms=duration, renew_after_ms=renewal)
+                if recipe.stop_ms is not None:
+                    leases["lease:stop"]["end_after_ms"] = recipe.stop_ms
                 for name, call in [*leases.items(), *recipe.extra.items()]:
                     if name in indexed:
                         raise ValueError(f"duplicate recipe call {name}")
@@ -3169,6 +3185,7 @@ async def _capture(
         "device": recorder.device,
         "published": recorder.published,
         **({"gatt_services": recorder.gatt_services} if recorder.gatt_services else {}),
+        **({"interrupted_writes": recorder.interrupted_writes} if recorder.interrupted_writes else {}),
         **({"entropy": draws} if draws else {}),
         "receiver": "model" if model else "fixed",
         "time_controls": time_controls,
@@ -3299,7 +3316,7 @@ def _compare_replay(
         return f"build: {actual.get('build_error')}"
     for attribute in (
         "controller", "module", "pulse", "gaps", "startup_state", "connect_error",
-        "no_lease", "entropy", "position_pairs", "time_controls", "gatt_services",
+        "no_lease", "entropy", "position_pairs", "time_controls", "gatt_services", "interrupted_writes",
     ):
         if not same_json(actual.get(attribute), expected["info"].get(attribute)):
             return f"{attribute}: {actual.get(attribute)!r} != {expected['info'].get(attribute)!r}"

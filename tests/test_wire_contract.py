@@ -78,6 +78,10 @@ def test_expand_ties_aliases_and_overlays_without_mutating_base(case) -> None:
     (("info", "device", 1, 0), 24, "input before trigger"),
     (("info", "published", 0, 0), 29, "published before input"),
     (("info", "second", "device_changes", 0, 0), 2, "device patch"),
+    (("info", "interrupted_writes"), [[3, 0]], "invalid interrupted write"),
+    (("info", "interrupted_writes"), [[5, 14]], "invalid interrupted write"),
+    (("info", "interrupted_writes"), [[5, 15], [5, 15]], "repeated interruption"),
+    (("info", "second", "interrupted_writes"), [[7, 26]], "reply to an interrupted write"),
 ])
 def test_reject_ambiguous_or_impossible_timelines(case, path, value, error) -> None:
     obj = case

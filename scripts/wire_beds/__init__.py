@@ -62,6 +62,7 @@ class Recipe:
     timed_lease: bool = False  # A cover tap is finite, but its native timed move can be leased.
     lease_control: str | None = None  # A named renewable action when the cover only taps.
     renew: tuple[int, int] | None = None  # duration and renewal offset, ms
+    stop_ms: int | None = None  # Pick a STOP between refreshes for the normal lease.
     loss_after_ms: int | None = None
 
 

@@ -292,6 +292,12 @@ def timeline(case: dict, chars: dict, instant: int) -> Timeline:
         _require(isinstance(targets, dict) and targets.keys() == required.keys(), "missing or extra GATT scope")
         for key, service in targets.items():
             _require(service in required[key], "wrong GATT service")
+    interrupted: set[int] = set()
+    for i, at_ms in overlay.get("interrupted_writes", info.get("interrupted_writes", [])):
+        _require(1 <= _ms(i) <= len(operations) and i not in interrupted, "unknown or repeated interruption")
+        op = operations[i - 1]
+        _require(not isinstance(op.kind, str) and op.at_ms <= _ms(at_ms), "invalid interrupted write")
+        interrupted.add(i)
     reads = {i for i, op in enumerate(operations, 1) if op.kind == "read"}
     closes = {i for i, op in enumerate(operations, 1) if op.kind == "disconnect"}
     subscriptions = [op for op in operations if op.kind == "notify"]
@@ -306,6 +312,7 @@ def timeline(case: dict, chars: dict, instant: int) -> Timeline:
             _require(t >= delta.get(name, commands[name])["at_ms"], "input before command boundary")
         else:
             _require(1 <= _ms(trigger) <= len(operations), "unknown trigger")
+            _require(trigger not in interrupted, "reply to an interrupted write")
             _require(operations[trigger - 1].at_ms <= t, "input before trigger")
         if kind in {"value", "read_error"}:
             _require(trigger in reads, "duplicate or unsolicited read response")
