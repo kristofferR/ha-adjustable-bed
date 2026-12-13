@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -222,6 +223,25 @@ async def test_recorded_link_drop_and_read_value() -> None:
         await asyncio.sleep(0.1)
         assert not client.is_connected
         assert recorder.device == events
+
+
+@pytest.mark.parametrize("second", [False, True])
+async def test_loop_and_controller_deadlines_use_distinct_clock_origins(second: bool) -> None:
+    """The loop keeps sub-microsecond precision while the controller sees Unix time."""
+    from freezegun import freeze_time
+
+    tool = _load_tool()
+    instant = tool.capture_settings()["instants"][int(second)]
+    with freeze_time(instant["utc"], real_asyncio=True) as frozen:
+        clock = tool.FakeClock(frozen, second=second)
+        with tool.virtual_time(clock):
+            loop = asyncio.get_running_loop()
+            epoch = int(clock.local_start.timestamp())
+            assert (loop.time(), time.monotonic()) == (0.0, epoch)
+            await asyncio.sleep(1.0000007)
+            assert loop.time() == 1.0000007
+            assert time.monotonic() == epoch + 1 + 1e-6
+            assert time.monotonic_ns() == (epoch + 1) * 1_000_000_000 + 1000
 
 
 async def test_virtual_clock_orders_sleeps_and_timeouts() -> None:

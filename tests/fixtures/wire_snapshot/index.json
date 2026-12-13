@@ -2,6 +2,13 @@
   "capture": {
     "address": "AA:BB:CC:DD:EE:FF",
     "budget_ms": 60000,
+    "clock": {
+      "loop": "elapsed_seconds",
+      "monotonic": "unix_seconds",
+      "precision": "binary64",
+      "rounding": "half_even",
+      "wall_resolution_us": 1
+    },
     "default_properties": [
       "read",
       "write",
@@ -2265,6 +2272,9 @@
     "qplus_app": [
       "qplus_app",
       "qplus_app:H",
+      "qplus_app:M1",
+      "qplus_app:M3",
+      "qplus_app:MX",
       "qplus_app:both",
       "qplus_app:side_a",
       "qplus_app:side_b"
@@ -2659,7 +2669,8 @@
     ],
     "secret_motionbed": [
       "secret_motionbed",
-      "secret_motionbed:retry"
+      "secret_motionbed:retry",
+      "secret_motionbed:secondary"
     ],
     "serenity": [
       "customatic_zseries",
@@ -2694,6 +2705,8 @@
     ],
     "simmons": [
       "simmons",
+      "simmons:ffe",
+      "simmons:mixed",
       "simmons:simmons_inclined",
       "simmons:simmons_inclined_okin",
       "simmons:simmons_inclined_smartbed",

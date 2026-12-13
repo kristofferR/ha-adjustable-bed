@@ -17,7 +17,14 @@ Schema 4 adds these replay inputs and outputs:
 
 - ``capture`` holds frozen UTC instants and IANA zones, the random seed, transport
   defaults, write latency, drain, hold and command limits (ms) and clock settling
-  counts. Reject incompatible harness settings. Overlay each ``info.setup.entry_data``
+  counts. Reject incompatible harness settings. The ``clock`` field specifies
+  binary64 seconds. Loop time starts at zero. Wall time is the UTC instant
+  plus elapsed time rounded to the nearest microsecond. Monotonic time adds
+  that wall time's fractional second to its whole Unix seconds. Round event
+  times to integer milliseconds, breaking ties to even. Keep the full loop
+  time between events. Even sub-microsecond differences can affect whether
+  a controller refreshes a held command at its deadline.
+  Overlay each ``info.setup.entry_data``
   on ``capture.entry_defaults``. Manufacturer data maps decimal IDs to hex payloads.
   GATT service pairs retain handle order. A pool expands to one service per UUID,
   each with the whole pool as characteristics. Properties use the UUID override,
@@ -1410,9 +1417,8 @@ def _argument_commands(controller: Any, wall: datetime.datetime) -> list[Command
 class FakeClock:
     """Virtual time, advanced only to the earliest pending sleep deadline.
 
-    Wall-clock time (``datetime``, ``time.monotonic``) is frozen by freezegun and
-    moved to ``base + now`` whenever the virtual clock advances, so
-    controllers that compute deadlines from either clock see the same elapsed time.
+    Freezegun moves wall and monotonic time to ``base + now`` at microsecond
+    resolution. The event loop retains the unrounded elapsed seconds.
     """
 
     def __init__(self, frozen: Any = None, *, second: bool = False) -> None:
@@ -2353,6 +2359,13 @@ def capture_settings() -> dict[str, Any]:
             name: {"hold_cap_ms": None if cap is None else round(cap * 1000),
                    "budget_ms": round(budget * 1000)}
             for name, (cap, budget) in COMMAND_LIMITS.items()
+        },
+        "clock": {
+            "loop": "elapsed_seconds",
+            "monotonic": "unix_seconds",
+            "precision": "binary64",
+            "wall_resolution_us": 1,
+            "rounding": "half_even",
         },
         "settle_yields": [SETTLE_YIELDS, TIMEOUT_SETTLE_YIELDS, MAX_SETTLE_YIELDS],
         "instants": [
