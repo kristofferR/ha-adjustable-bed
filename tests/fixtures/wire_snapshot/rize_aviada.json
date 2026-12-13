@@ -4,8 +4,10 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "rize_aviada": {
-"info": {"bed_type":"rize_aviada","controller":"RizeAviadaController","module":"rize_aviada","pulse":[1,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"11079ecadc240ee5a9e093f3a3b50100406e","cache_updates":false,"entry_data":{"rize_aviada_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
-"device": [],
+"info": {"bed_type":"rize_aviada","controller":"RizeAviadaController","module":"rize_aviada","pulse":[1,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"11079ecadc240ee5a9e093f3a3b50100406e","cache_feedback":true,"entry_data":{"rize_aviada_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"device": [
+[31097,"before:fault:link_loss","disconnect","-","","link_loss"]
+],
 "published": []},
 "commands": {
 "connect": {"at_ms":0,"call":{"scanner":{"backend":"esphome","connectable":true,"rssi":-53,"source":"wire-snapshot"},"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"6e400002",true,"5a0b00a5",1,0]]},
@@ -21,8 +23,8 @@
 "feet_up": {"at_ms":1270,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"status":"ok","step":10,"writes":[[0,"6e400002",true,"5a0103104002a5",1,0],[200,"6e400002",true,"5a010310300fa5",1,0]]},
 "feet_down": {"at_ms":1477,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"status":"ok","step":11,"writes":[[0,"6e400002",true,"5a0103104003a5",1,0],[200,"6e400002",true,"5a010310300fa5",1,0]]},
 "feet_stop": {"at_ms":1684,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"ok","step":12,"writes":[[0,"6e400002",true,"5a010310300fa5",1,0]]},
-"lumbar_up": {"at_ms":1691,"call":{"args":[],"kwargs":{},"method":"move_lumbar_up"},"detail":"Choose a head, foot or massage intensity hold.","error":"ServiceValidationError","status":"error","step":13,"writes":[]},
-"lumbar_down": {"at_ms":1691,"call":{"args":[],"kwargs":{},"method":"move_lumbar_down"},"detail":"Choose a head, foot or massage intensity hold.","error":"ServiceValidationError","status":"error","step":14,"writes":[]},
+"lumbar_up": {"at_ms":1691,"call":{"args":[],"kwargs":{},"method":"move_lumbar_up"},"detail":"Choose a head, foot or massage intensity hold.","error":"ServiceValidationError","intended":"RIZE_LEG has three lift axes. The separate 40 06/07 lumbar commands have no live app caller.","status":"error","step":13,"writes":[]},
+"lumbar_down": {"at_ms":1691,"call":{"args":[],"kwargs":{},"method":"move_lumbar_down"},"detail":"Choose a head, foot or massage intensity hold.","error":"ServiceValidationError","intended":"RIZE_LEG has three lift axes. The separate 40 06/07 lumbar commands have no live app caller.","status":"error","step":14,"writes":[]},
 "lumbar_stop": {"at_ms":1691,"call":{"args":[],"kwargs":{},"method":"move_lumbar_stop"},"status":"ok","step":15,"writes":[[0,"6e400002",true,"5a010310300fa5",1,0]]},
 "stop_all": {"at_ms":1698,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"ok","step":16,"writes":[[0,"6e400002",true,"5a010310300fa5",1,0]]},
 "preset_flat": {"at_ms":1705,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":17,"writes":[[0,"6e400002",true,"5a0103103010a5",1,0]]},
@@ -70,6 +72,14 @@
 "button:rize_aviada_massage_down_held": {"at_ms":13027,"call":{"action":"press","entity":"button","expect":"supported","key":"rize_aviada_massage_down_held"},"status":"ok","step":59,"writes":[[0,"6e400002",true,"5a010310306ca5",1,0],[7,"6e400002",true,"5a0103104061a5",1,0]]},
 "preset_incline": {"at_ms":13041,"call":{"args":[],"kwargs":{},"method":"preset_incline"},"status":"ok","step":60,"writes":[[0,"6e400002",true,"5a0103103018a5",1,0]]},
 "preset_lounge": {"at_ms":13048,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":61,"writes":[[0,"6e400002",true,"5a0103103017a5",1,0]]},
-"disconnect": {"at_ms":15055,"call":{"prepare_disconnect":true},"status":"ok","step":62,"writes":[[0,"6e400002",true,"5a0d00a5",1,0]]}
+"lease:expire": {"at_ms":13055,"before_release":1,"call":{"action":"head_down","ceiling_ms":10000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"latched","move":{"args":["head_down",10000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":62,"writes":[[0,"6e400002",true,"5a0103104001a5",1,0],[2000,"6e400002",true,"5a010310300fa5",1,0]]},
+"lease:stop": {"at_ms":17062,"before_release":1,"call":{"action":"head_down","ceiling_ms":10000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"latched","move":{"args":["head_down",10000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":63,"writes":[[0,"6e400002",true,"5a0103104001a5",1,0],[1375,"6e400002",true,"5a010310300fa5",2,7]]},
+"timed:leg_ceiling": {"at_ms":20451,"call":{"action":"timed_move","duration_ms":10000,"entity":"cover","expect":"supported","key":"legs","up":true},"status":"ok","step":64,"writes":[[0,"6e400002",true,"5a0103104004a5",1,0],[10000,"6e400002",true,"5a010310300fa5",1,0]]},
+"refuse:hold_past_ceiling": {"at_ms":30458,"call":{"args":["legs_up",10001],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"Choose a hold duration from 1 to 10000 milliseconds.","error":"ServiceValidationError","intended":"Home Assistant caps a single latched hold at 10 seconds.","status":"error","step":65,"writes":[]},
+"stop:massage_hold": {"at_ms":30458,"call":{"expect":"supported","move":{"args":["massage_up_held",1000],"kwargs":{},"method":"hold_control"},"scheduled":true,"stop_after_ms":450},"status":"ok","step":66,"writes":[[0,"6e400002",true,"5a0103104060a5",3,200],[450,"6e400002",true,"5a010310306ca5",1,0],[457,"6e400002",true,"5a010310300fa5",1,0]]},
+"fault:link_loss": {"at_ms":30922,"call":{"args":["legs_down",175],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"The bed is not connected. Check that it is powered on and in range, then try again.","elapsed_ms":175,"error":"BedNotConnectedError","intended":"The receiver disconnected before the release. LiftRelease requires the original live session.","status":"error","step":67,"writes":[[0,"6e400002",true,"5a0103104005a5",1,0]]},
+"reconnect:fault:link_loss": {"at_ms":31097,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","async_on_connect"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":68,"writes":[[0,"6e400002",true,"5a0b00a5",1,0]]},
+"after_reconnect:stop": {"at_ms":31104,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"ok","step":69,"writes":[[0,"6e400002",true,"5a010310300fa5",1,0]]},
+"disconnect": {"at_ms":33111,"call":{"prepare_disconnect":true},"status":"ok","step":70,"writes":[[0,"6e400002",true,"5a0d00a5",1,0]]}
 }}
 }}
