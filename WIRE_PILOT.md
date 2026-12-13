@@ -271,3 +271,19 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 05:31:30 focused checks passed, 27 tests in 359.802 s wall.
 - 05:32:44 complete Octo check passed 2,472/2,472 in 313.015 s (869.544 CPU s).
   Fixture 33,188,388 bytes (2,291,417 gzipped), +159,552 bytes.
+
+## Shared background ordering
+
+- 05:32:49 started after Octo (+3,220/-1,330). The experiment above ran
+  during Octo validation. Applying it to the whole file and adding an
+  independent reconstruction check for all reads mixed with background work.
+  Before, 33,188,388 bytes and 313.015 s. No model or integration changes.
+- 05:33:00 applied the 49 captures. 33,189,532 bytes (+1,144 or 464 gzipped).
+  The independent merge now accounts for 696,459 operations and 3,169 actual
+  read results. Checks of ordinals, read targets and publication timing passed.
+  05:33:05 lint and type checks passed. Starting Sleeptracker report reading
+  while this checkpoint validates, without counting the overlap twice.
+- 05:37:45 complete check passed, 2,472/2,472 in 285.431 s (844.933 CPU s).
+  Code and tests +32/-1. No new integration failures or fake-bed code.
+- 05:38:23 focused validation passed, 28 tests in 317.730 s wall. The
+  validation overlapped Sleeptracker research and scratch model drafting.

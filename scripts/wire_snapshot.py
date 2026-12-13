@@ -24,7 +24,9 @@ Schema 4 adds these replay inputs and outputs:
   then "*", then the capture default. ``pulse`` is [count, delay_ms].
 - ``commands`` retain execution order. Offsets are relative to the command's
   ``at_ms``, except background writes, which use scenario time. Expand ``same``
-  from the named command at the new start time. Omit unsupported probes with
+  from the named command at the new start time. Interleave background writes
+  at their 1-based ``operation_ids`` in the expanded sequence. A timestamp
+  alone cannot order simultaneous operations. Omit unsupported probes with
   no wire effects unless they were previously represented by an alias.
 - ``info.device`` lists [absolute_ms, trigger, kind, UUID, hex, subscription?].
   Trigger is the 1-based operation in the expanded GATT stream (including reads
@@ -1564,6 +1566,7 @@ class Recorder:
         self._clock = clock
         self.events: list[Event] = []
         self.background: list[Event] = []
+        self.background_ids: list[int] = []
         self.device: list[list[Any]] = []
         self.published: list[list[Any]] = []
         self.operations = 0
@@ -1584,6 +1587,7 @@ class Recorder:
         self.operations += 1
         self._clock.activity += 1
         if PHASE.get() != self._clock.phase:
+            self.background_ids.append(self.operations)
             self.background.append((self._clock.now, _uuid(char), kind, bytes(data)))
         else:
             self.events.append((self._clock.elapsed, _uuid(char), kind, bytes(data)))
@@ -6526,6 +6530,7 @@ async def _capture(
             # Events from tasks of an earlier phase, at absolute virtual time.
             commands["background"] = {
                 "status": "background",
+                "operation_ids": recorder.background_ids,
                 "writes": _collapse(recorder.background),
             }
 

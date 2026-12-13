@@ -11335,7 +11335,7 @@
 "number:ai_bed_waist_right=5": {"at_ms":18588,"status":"ok","writes":[[0,"0000ffe1",false,"aa06100005b9",1,0]]},
 "number:ai_bed_waist_right=100": {"at_ms":18595,"status":"ok","writes":[[0,"0000ffe1",false,"aa06100064d8",1,0]]},
 "sleep_aid:save": {"at_ms":18602,"status":"ok","writes":[[0,"0000ffe1",false,"aa09610200000001c1",1,0],[5007,"0000ffe1",false,"aa0a390f010102030f98",1,0]]},
-"background": {"status":"background","writes":[[0,"0000ffe1",true,"aa0741020407ed",1,0],[1000,"0000ffe1",false,"aa04228c",1,0],[1507,"0000ffe1",false,"aa1104051a0102030406f1044f701aa0d2",1,0],[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
+"background": {"operation_ids":[2,10,12,95],"status":"background","writes":[[0,"0000ffe1",true,"aa0741020407ed",1,0],[1000,"0000ffe1",false,"aa04228c",1,0],[1507,"0000ffe1",false,"aa1104051a0102030406f1044f701aa0d2",1,0],[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
 }},
 "ai_bed:201": {
 "info": {"bed_type":"ai_bed","controller":"MpeV2Controller","module":"ai_bed.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"MpeV2B-3","has_light":false,"has_massage":false},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"mpe_v2","pair_primary":null,"properties":null,"protocol_variant":"201","stop_during_timed_move":false},
@@ -11389,7 +11389,7 @@
 "button:ai_bed_sleep_aid_program": {"at_ms":13252,"status":"ok","writes":[[0,"0000ffe1",false,"aa06140e00b6",1,0]]},
 "button:ai_bed_decomp_recall": {"at_ms":13259,"status":"ok","writes":[[0,"0000ffe1",false,"aa06141100a9",1,0]]},
 "button:ai_bed_decomp_program": {"at_ms":13266,"status":"ok","writes":[[0,"0000ffe1",false,"aa06141000a8",1,0]]},
-"background": {"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
+"background": {"operation_ids":[77],"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
 }},
 "ai_bed:209": {
 "info": {"bed_type":"ai_bed","controller":"MpeV2Controller","gaps":["number:ai_bed_voice_volume=1","number:ai_bed_voice_volume=10"],"module":"ai_bed.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"MpeV2B-9-M1","has_light":true,"has_massage":true},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"mpe_v2","pair_primary":null,"properties":null,"protocol_variant":"209","stop_during_timed_move":false},
@@ -11501,7 +11501,7 @@
 "number:ai_bed_voice_volume=10": {"at_ms":16124,"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",false,"aa0741020407ed",1,0],[47,"0000ffe1",false,"aa04228c",1,0]]},
 "sleep_aid:save": {"at_ms":18218,"status":"ok","writes":[[0,"0000ffe1",false,"aa09610200000001c1",1,0],[5007,"0000ffe1",false,"aa0a390f010102030f98",1,0]]},
 "settings_query": {"at_ms":23232,"status":"ok","writes":[[0,"0000ffe1",false,"aa0741020407ed",1,0],[47,"0000ffe1",false,"aa04228c",1,0]]},
-"background": {"status":"background","writes":[[0,"0000ffe1",false,"aa0741020407ed",1,0],[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
+"background": {"operation_ids":[2,86],"status":"background","writes":[[0,"0000ffe1",false,"aa0741020407ed",1,0],[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
 }},
 "ai_bed:h122": {
 "info": {"bed_type":"ai_bed","controller":"MpeAdaptiveController","module":"ai_bed.adaptive","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"H122"},"factory_kwargs":{},"gatt":{"properties":{"8653000b-43e6-47b7-9cb0-5fc21d4ae340":["notify"],"8653000c-43e6-47b7-9cb0-5fc21d4ae340":["write-without-response"]},"services":[["8653000a-43e6-47b7-9cb0-5fc21d4ae340",["8653000c-43e6-47b7-9cb0-5fc21d4ae340","8653000b-43e6-47b7-9cb0-5fc21d4ae340"]]]},"layout_id":"mpe_v2:adaptive","pair_primary":null,"properties":null,"protocol_variant":"h122","stop_during_timed_move":false},
@@ -11639,7 +11639,7 @@
 "number:mpe_right_hip_firmness=100": {"at_ms":24336,"status":"ok","writes":[[0,"8653000c",false,"aa1025133dfeb91d983556f9056a9fc0c649639093be0a52d2b0c99e0243f65bcb22816ac7",1,0]]},
 "number:mpe_right_leg_firmness=15": {"at_ms":24343,"status":"ok","writes":[[0,"8653000c",false,"aa1025133dfeb91d983556f9056a9fc0c6496304150e6f41bc29c5476c10277f307f2203f6",1,0]]},
 "number:mpe_right_leg_firmness=100": {"at_ms":24350,"status":"ok","writes":[[0,"8653000c",false,"aa1025133dfeb91d983556f9056a9fc0c649637d3eaf59dce2192c0c9135c8d9b2fd6a8244",1,0]]},
-"background": {"status":"background","writes":[[15000,"8653000c",false,"aa1015d3e3e3194c0a0e31b57244aafb875ce987eb",1,0]]}
+"background": {"operation_ids":[20],"status":"background","writes":[[15000,"8653000c",false,"aa1015d3e3e3194c0a0e31b57244aafb875ce987eb",1,0]]}
 }},
 "ai_bed:hj001": {
 "info": {"bed_type":"ai_bed","controller":"AiBedController","module":"ai_bed.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"ai_bed:hj001","pair_primary":null,"properties":null,"protocol_variant":"hj001","stop_during_timed_move":false},
@@ -18223,7 +18223,7 @@
 "button:save": {"at_ms":15260,"status":"ok","writes":[[0,"6e400002",true,"b0051000c0000489",10,90]]},
 "button:initial": {"at_ms":16160,"status":"ok","writes":[[0,"6e400002",true,"b0051000c000088d",112,90]]},
 "button:avek_release": {"at_ms":26160,"status":"no_writes"},
-"background": {"status":"background","writes":[[0,"6e400002",true,"b10700001122334455b7",1,0]]}
+"background": {"operation_ids":[2],"status":"background","writes":[[0,"6e400002",true,"b10700001122334455b7",1,0]]}
 }},
 "awmotion": {
 "info": {"bed_type":"awmotion","controller":"AwMotionController","module":"dreamsense.awmotion","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"bed_type":"awmotion","protocol_variant":"SN300"},"factory_kwargs":{},"gatt":{"properties":{"d44bc439-abfd-45a2-b575-925416129600":["write","write-without-response"],"d44bc439-abfd-45a2-b575-925416129601":["notify"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"dreamsense:gatt:1","pair_primary":null,"properties":null,"protocol_variant":"SN300","stop_during_timed_move":false},
@@ -35244,7 +35244,7 @@
 "switch:ruf_richmat_sleep_left_intervention=off": {"at_ms":1021,"error":"ValueError","status":"error","writes":[]},
 "switch:ruf_richmat_sleep_right_intervention=on": {"at_ms":1021,"error":"ValueError","status":"error","writes":[]},
 "switch:ruf_richmat_sleep_right_intervention=off": {"at_ms":1021,"error":"ValueError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[1000,"26f66991",true,"fa0330a512",1,0],[1007,"26f66991",true,"fa025e01",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[1000,"26f66991",true,"fa0330a512",1,0],[1007,"26f66991",true,"fa025e01",1,0]]}
 }},
 "berun": {
 "info": {"bed_type":"berun","controller":"BerunController","module":"berun.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"0000ffe4-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe9-0000-1000-8000-00805f9b34fb":["write","write-without-response"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"berun:v6","pair_primary":null,"properties":null,"protocol_variant":"v6","stop_during_timed_move":false},
@@ -68285,7 +68285,7 @@
 "stop:motor_1_close": {"at_ms":9107,"status":"ok","writes":[[93,"6e400002",false,"aa000001010402000000",1,0],[393,"6e400002",false,"aa0000010200",1,0]]},
 "stop:motor_2_open": {"at_ms":9507,"status":"ok","writes":[[93,"6e400002",false,"aa000001010404000000",1,0],[393,"6e400002",false,"aa0000010200",1,0]]},
 "stop:motor_2_close": {"at_ms":9907,"status":"ok","writes":[[93,"6e400002",false,"aa000001010408000000",1,0],[393,"6e400002",false,"aa0000010200",1,0]]},
-"background": {"status":"background","writes":[[12100,"6e400002",false,"2a000005810901ffff00002225124b",1,0]]}
+"background": {"operation_ids":[41],"status":"background","writes":[[12100,"6e400002",false,"2a000005810901ffff00002225124b",1,0]]}
 }},
 "calma:elevate": {
 "info": {"bed_type":"calma","controller":"CalmaAlternateController","module":"calma_alternate","pulse":[4,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"advertisement_local_name":"ELEVATE","device_name":"Saved Calma bed"},"gatt":{"properties":{"00002a28-0000-1000-8000-00805f9b34fb":["read"],"00002a29-0000-1000-8000-00805f9b34fb":["read"],"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"calma:device-info","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
@@ -84774,7 +84774,7 @@
 "stop:chair_close": {"at_ms":54858,"status":"ok","writes":[[0,"62741525",true,"040200000080",2,7],[97,"62741525",true,"040200000080",2,90],[270,"62741525",true,"040200000000",11,90],[1177,"62741525",true,"040200000000",1,0]]},
 "button:toggle_lamp": {"at_ms":56042,"status":"ok","writes":[[0,"62741525",true,"04020000000c",2,7],[97,"62741525",true,"04020000000c",2,90],[270,"62741525",true,"040200000000",11,90]]},
 "button:toggle_under_bed_light": {"at_ms":57219,"status":"ok","writes":[[0,"62741525",true,"040200000003",2,7],[97,"62741525",true,"040200000003",2,90],[270,"62741525",true,"040200000000",11,90]]},
-"background": {"status":"background","writes":[[60014,"62741525",true,"0004",1,0]]}
+"background": {"operation_ids":[763],"status":"background","writes":[[60014,"62741525",true,"0004",1,0]]}
 }},
 "dorsal": {
 "info": {"bed_type":"dorsal","controller":"DorsalController","module":"dorsal.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"d44bc439-abfd-45a2-b575-925416129600":["write"],"d44bc439-abfd-45a2-b575-925416129601":["notify"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cprn","stop_during_timed_move":false},
@@ -90491,7 +90491,7 @@
 "switch:doublesleep_privacy=off": {"at_ms":90401,"status":"ok","writes":[[0,"6e400002",false,"01b200",1,0]]},
 "preset_lounge": {"at_ms":90408,"status":"ok","writes":[[0,"6e400002",false,"05020000200000",10,307],[2770,"6e400002",false,"05020000000000",1,0]]},
 "sync_clock": {"at_ms":93185,"status":"ok","writes":[[0,"6e400002",false,"07047e000204030526",1,0]]},
-"background": {"status":"background","writes":[[90466,"6e400002",false,"01b301",1,0]]}
+"background": {"operation_ids":[426],"status":"background","writes":[[90466,"6e400002",false,"01b301",1,0]]}
 }},
 "doublesleep:p1": {
 "info": {"bed_type":"doublesleep","controller":"DoubleSleepController","module":"doublesleep.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"3"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00002a28-0000-1000-8000-00805f9b34fb"]],["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"p1","stop_during_timed_move":false},
@@ -95880,7 +95880,7 @@
 "switch:doublesleep_privacy=off": {"at_ms":90401,"status":"ok","writes":[[0,"6e400002",false,"01b200",1,0]]},
 "preset_lounge": {"at_ms":90408,"status":"ok","writes":[[0,"6e400002",false,"05020000200000",10,307],[2770,"6e400002",false,"05020000000000",1,0]]},
 "sync_clock": {"at_ms":93185,"status":"ok","writes":[[0,"6e400002",false,"07047e000204030526",1,0]]},
-"background": {"status":"background","writes":[[90466,"6e400002",false,"01b301",1,0]]}
+"background": {"operation_ids":[426],"status":"background","writes":[[90466,"6e400002",false,"01b301",1,0]]}
 }},
 "doublesleep:p2": {
 "info": {"bed_type":"doublesleep","controller":"DoubleSleepController","module":"doublesleep.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"3"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00002a28-0000-1000-8000-00805f9b34fb"]],["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"p2","stop_during_timed_move":false},
@@ -100477,7 +100477,7 @@
 "switch:doublesleep_privacy=off": {"at_ms":68991,"status":"ok","writes":[[0,"6e400002",false,"aa000007020100",1,0]]},
 "preset_lounge": {"at_ms":68998,"status":"ok","writes":[[0,"6e400002",false,"aa000001030102",1,0],[7,"6e400002",false,"aa000001010400000000",1,0]]},
 "sync_clock": {"at_ms":69012,"status":"ok","writes":[[0,"6e400002",false,"aa00000301081a01020503050e00",1,0]]},
-"background": {"status":"background","writes":[[66881,"6e400002",false,"01b301",1,0]]}
+"background": {"operation_ids":[344],"status":"background","writes":[[66881,"6e400002",false,"01b301",1,0]]}
 }},
 "doublesleep:p3": {
 "info": {"bed_type":"doublesleep","controller":"DoubleSleepController","module":"doublesleep.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"3"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e","00002a28-0000-1000-8000-00805f9b34fb"]],["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"p3","stop_during_timed_move":false},
@@ -271417,7 +271417,7 @@
 "number:ai_bed_music_volume=31": {"at_ms":20629,"status":"ok","writes":[[0,"0000ffe1",false,"aa05601fd0",1,0]]},
 "number:ai_bed_voice_volume=1": {"at_ms":20636,"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
 "number:ai_bed_voice_volume=10": {"at_ms":22683,"error":"HomeAssistantError","status":"error","writes":[[0,"0000ffe1",false,"aa04228c",1,0]]},
-"background": {"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
+"background": {"operation_ids":[78],"status":"background","writes":[[15000,"0000ffe1",false,"aa07c900000064",1,0]]}
 }},
 "mpe_v2:h122": {
 "info": {"bed_type":"mpe_v2","controller":"MpeAdaptiveController","module":"ai_bed.adaptive","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"H122"},"factory_kwargs":{},"gatt":{"properties":{"8653000b-43e6-47b7-9cb0-5fc21d4ae340":["notify"],"8653000c-43e6-47b7-9cb0-5fc21d4ae340":["write-without-response"]},"services":[["8653000a-43e6-47b7-9cb0-5fc21d4ae340",["8653000c-43e6-47b7-9cb0-5fc21d4ae340","8653000b-43e6-47b7-9cb0-5fc21d4ae340"]]]},"layout_id":"mpe_v2:adaptive","pair_primary":null,"properties":null,"protocol_variant":"h122","stop_during_timed_move":false},
@@ -271555,7 +271555,7 @@
 "number:mpe_right_hip_firmness=100": {"at_ms":24336,"status":"ok","writes":[[0,"8653000c",false,"aa1025133dfeb91d983556f9056a9fc0c649639093be0a52d2b0c99e0243f65bcb22816ac7",1,0]]},
 "number:mpe_right_leg_firmness=15": {"at_ms":24343,"status":"ok","writes":[[0,"8653000c",false,"aa1025133dfeb91d983556f9056a9fc0c6496304150e6f41bc29c5476c10277f307f2203f6",1,0]]},
 "number:mpe_right_leg_firmness=100": {"at_ms":24350,"status":"ok","writes":[[0,"8653000c",false,"aa1025133dfeb91d983556f9056a9fc0c649637d3eaf59dce2192c0c9135c8d9b2fd6a8244",1,0]]},
-"background": {"status":"background","writes":[[15000,"8653000c",false,"aa1015d3e3e3194c0a0e31b57244aafb875ce987eb",1,0]]}
+"background": {"operation_ids":[20],"status":"background","writes":[[15000,"8653000c",false,"aa1015d3e3e3194c0a0e31b57244aafb875ce987eb",1,0]]}
 }},
 "mpe_v2:hj001": {
 "info": {"bed_type":"mpe_v2","controller":"MpeV2Controller","module":"ai_bed.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"MPE_HJ001"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"ai_bed:hj001","pair_primary":null,"properties":null,"protocol_variant":"hj001","stop_during_timed_move":false},
@@ -271794,7 +271794,7 @@
 "number:mpe_right_hip_firmness=100": {"at_ms":24329,"status":"ok","writes":[[0,"8653000c",false,"aa102510f75e6e5636a07b618f2f7065b43e079093be0a52d2b0c99e0243f65bcb2281c19c",1,0]]},
 "number:mpe_right_leg_firmness=15": {"at_ms":24336,"status":"ok","writes":[[0,"8653000c",false,"aa102510f75e6e5636a07b618f2f7065b43e0704150e6f41bc29c5476c10277f307f22ffb8",1,0]]},
 "number:mpe_right_leg_firmness=100": {"at_ms":24343,"status":"ok","writes":[[0,"8653000c",false,"aa102510f75e6e5636a07b618f2f7065b43e077d3eaf59dce2192c0c9135c8d9b2fd6a7e0a",1,0]]},
-"background": {"status":"background","writes":[[15000,"8653000c",false,"aa1015d3e3e3194c0a0e31b57244aafb875ce987eb",1,0]]}
+"background": {"operation_ids":[20],"status":"background","writes":[[15000,"8653000c",false,"aa1015d3e3e3194c0a0e31b57244aafb875ce987eb",1,0]]}
 }},
 "mpe_v2:qrrm": {
 "info": {"bed_type":"mpe_v2","controller":"MpeV2Controller","module":"ai_bed.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"QRRM"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"ai_bed:qrrm","pair_primary":null,"properties":null,"protocol_variant":"qrrm","stop_during_timed_move":false},
@@ -276964,7 +276964,7 @@
 "number:octo_light_duration=60": {"at_ms":205903,"call":{"entity":"number","key":"octo_light_duration","value":60},"status":"ok","step":72,"writes":[[0,"0000ffe1",false,"4020720008a3000103000101013c0240",1,0]]},
 "lease:expire": {"at_ms":205910,"before_release":6,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":2000,"lease":"expire","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"}},"ended_ms":2000,"status":"ok","step":73,"writes":[[0,"0000ffe1",false,"40027000010b0240",6,350],[2000,"0000ffe1",false,"40027300000b40",1,0]]},
 "lease:stop": {"at_ms":209917,"before_release":4,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"lease":"stop","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"}},"ended_ms":1375,"status":"ok","step":74,"writes":[[0,"0000ffe1",false,"40027000010b0240",4,350],[1375,"0000ffe1",false,"40027300000b40",2,7]]},
-"background": {"call":{"background":true},"status":"background","step":75,"writes":[[25028,"0000ffe1",false,"40204300040f0102030440",8,25007]]}
+"background": {"call":{"background":true},"operation_ids":[101,181,255,333,456,532,605,681],"status":"background","step":75,"writes":[[25028,"0000ffe1",false,"40204300040f0102030440",8,25007]]}
 }},
 "octo:standard": {
 "info": {"bed_type":"octo","controller":"OctoController","module":"octo.controller","pulse":[3,350],"second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"standard","stop_during_timed_move":false},
@@ -281175,7 +281175,7 @@
 "number:personal_comfort_left_firmness=50": {"at_ms":5007,"status":"ok","writes":[[0,"95ae8e50",true,"640f0f",1,0],[5007,"a3cded49","read","",1,0]]},
 "number:personal_comfort_right_firmness=5": {"at_ms":10014,"status":"ok","writes":[[0,"ace41e3d",true,"0a0f0f",1,0],[5007,"0638f1b8","read","",1,0]]},
 "number:personal_comfort_right_firmness=50": {"at_ms":15021,"status":"ok","writes":[[0,"ace41e3d",true,"640f0f",1,0],[5007,"0638f1b8","read","",1,0]]},
-"background": {"status":"background","writes":[[0,"00002a26","read","",1,0],[0,"a3cded49","read","",1,0],[0,"0638f1b8","read","",1,0]]}
+"background": {"operation_ids":[2,3,4],"status":"background","writes":[[0,"00002a26","read","",1,0],[0,"a3cded49","read","",1,0],[0,"0638f1b8","read","",1,0]]}
 }},
 "personal_comfort:reverie_v1": {
 "info": {"bed_type":"personal_comfort","controller":"PersonalComfortBase","module":"personal_comfort.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"pf4"},"factory_kwargs":{},"gatt":{"properties":{"*":["write"]},"services":[["1b1d9641-b942-4da8-89cc-98e6a58fbd93",["6af87926-dc79-412e-a3e0-5f85c2d55de2"]]]},"layout_id":"personal_comfort:reverie_v1","pair_primary":null,"properties":null,"protocol_variant":"reverie_v1","stop_during_timed_move":false},
@@ -317987,7 +317987,7 @@
 "switch:ruf_richmat_sleep_left_intervention=off": {"at_ms":1000,"error":"ValueError","status":"error","writes":[]},
 "switch:ruf_richmat_sleep_right_intervention=on": {"at_ms":1000,"error":"ValueError","status":"error","writes":[]},
 "switch:ruf_richmat_sleep_right_intervention=off": {"at_ms":1000,"error":"ValueError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[1000,"26f66991",true,"fa0330a512",1,0],[1007,"26f66991",true,"fa025e01",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[1000,"26f66991",true,"fa0330a512",1,0],[1007,"26f66991",true,"fa025e01",1,0]]}
 }},
 "richmat_mlily_supreme:waist": {
 "info": {"bed_type":"richmat_mlily_supreme","controller":"RichmatMHAppController","module":"richmat_mh.app_controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]],["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622","d44bc439-abfd-45a2-b575-925416129611"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe2-0000-1000-8000-00805f9b34fb","0000ffe1-0000-1000-8000-00805f9b34fb"]],["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_mlily_supreme","pair_primary":null,"properties":null,"protocol_variant":"model_garm","stop_during_timed_move":false},
@@ -318721,7 +318721,7 @@
 "switch:ruf_richmat_sleep_left_intervention=off": {"at_ms":1000,"error":"ValueError","status":"error","writes":[]},
 "switch:ruf_richmat_sleep_right_intervention=on": {"at_ms":1000,"error":"ValueError","status":"error","writes":[]},
 "switch:ruf_richmat_sleep_right_intervention=off": {"at_ms":1000,"error":"ValueError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[1000,"26f66991",true,"fa0330a512",1,0],[1007,"26f66991",true,"fa025e01",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[1000,"26f66991",true,"fa0330a512",1,0],[1007,"26f66991",true,"fa025e01",1,0]]}
 }},
 "richmat_revive": {
 "info": {"bed_type":"richmat_revive","connect_error":"ValueError","controller":"RichmatMhController","module":"richmat_mh.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]],["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622","d44bc439-abfd-45a2-b575-925416129611"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe2-0000-1000-8000-00805f9b34fb","0000ffe1-0000-1000-8000-00805f9b34fb"]],["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
@@ -327800,7 +327800,7 @@
 "set_alarm:False": {"at_ms":1070,"status":"ok","writes":[[0,"00003001",false,"aa08d1061e0000c1",1,0]]},
 "inflation:on": {"at_ms":1077,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0100c6",1,0]]},
 "inflation:off": {"at_ms":1084,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0000c7",1,0]]},
-"background": {"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
 }},
 "shus:lift-split": {
 "info": {"bed_type":"shus","controller":"ShusController","module":"shus.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"shus_one","shus_lift_layout":"split"},"factory_kwargs":{},"gatt":{"properties":{"00003001-0606-0505-0404-030302020101":["write","write-without-response"],"00003002-0606-0505-0404-030302020101":["notify"]},"services":[["00000000-0000-0000-0000-000000000001",["00003001-0606-0505-0404-030302020101"]],["00000000-0000-0000-0000-000000000002",["00003002-0606-0505-0404-030302020101"]]]},"layout_id":"shus","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
@@ -328886,7 +328886,7 @@
 "set_alarm:False": {"at_ms":21241,"status":"ok","writes":[[0,"00003001",false,"aa08d1061e0000c1",1,0]]},
 "inflation:on": {"at_ms":21248,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0100c6",1,0]]},
 "inflation:off": {"at_ms":21255,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0000c7",1,0]]},
-"background": {"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
 }},
 "shus:lift-whole": {
 "info": {"bed_type":"shus","controller":"ShusController","module":"shus.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"shus_one","shus_lift_layout":"whole"},"factory_kwargs":{},"gatt":{"properties":{"00003001-0606-0505-0404-030302020101":["write","write-without-response"],"00003002-0606-0505-0404-030302020101":["notify"]},"services":[["00000000-0000-0000-0000-000000000001",["00003001-0606-0505-0404-030302020101"]],["00000000-0000-0000-0000-000000000002",["00003002-0606-0505-0404-030302020101"]]]},"layout_id":"shus","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
@@ -329758,7 +329758,7 @@
 "set_alarm:False": {"at_ms":18157,"status":"ok","writes":[[0,"00003001",false,"aa08d1061e0000c1",1,0]]},
 "inflation:on": {"at_ms":18164,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0100c6",1,0]]},
 "inflation:off": {"at_ms":18171,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0000c7",1,0]]},
-"background": {"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
 }},
 "shus:one": {
 "info": {"bed_type":"shus","controller":"ShusController","module":"shus.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"shus_one"},"factory_kwargs":{},"gatt":{"properties":{"00003001-0606-0505-0404-030302020101":["write","write-without-response"],"00003002-0606-0505-0404-030302020101":["notify"]},"services":[["00000000-0000-0000-0000-000000000001",["00003001-0606-0505-0404-030302020101"]],["00000000-0000-0000-0000-000000000002",["00003002-0606-0505-0404-030302020101"]]]},"layout_id":"shus","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
@@ -330358,7 +330358,7 @@
 "set_alarm:False": {"at_ms":1098,"status":"ok","writes":[[0,"00003001",false,"aa08d1061e0000c1",1,0]]},
 "inflation:on": {"at_ms":1105,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0100c6",1,0]]},
 "inflation:off": {"at_ms":1112,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0000c7",1,0]]},
-"background": {"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
 }},
 "shus:three": {
 "info": {"bed_type":"shus","controller":"ShusController","module":"shus.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"shus_three"},"factory_kwargs":{},"gatt":{"properties":{"00003001-0606-0505-0404-030302020101":["write","write-without-response"],"00003002-0606-0505-0404-030302020101":["notify"]},"services":[["00000000-0000-0000-0000-000000000001",["00003001-0606-0505-0404-030302020101"]],["00000000-0000-0000-0000-000000000002",["00003002-0606-0505-0404-030302020101"]]]},"layout_id":"shus","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
@@ -330998,7 +330998,7 @@
 "set_alarm:False": {"at_ms":1126,"status":"ok","writes":[[0,"00003001",false,"aa08d1061e0000c1",1,0]]},
 "inflation:on": {"at_ms":1133,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0100c6",1,0]]},
 "inflation:off": {"at_ms":1140,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0000c7",1,0]]},
-"background": {"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
 }},
 "shus:two": {
 "info": {"bed_type":"shus","controller":"ShusController","module":"shus.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"product_type":"shus_two"},"factory_kwargs":{},"gatt":{"properties":{"00003001-0606-0505-0404-030302020101":["write","write-without-response"],"00003002-0606-0505-0404-030302020101":["notify"]},"services":[["00000000-0000-0000-0000-000000000001",["00003001-0606-0505-0404-030302020101"]],["00000000-0000-0000-0000-000000000002",["00003002-0606-0505-0404-030302020101"]]]},"layout_id":"shus","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
@@ -331890,7 +331890,7 @@
 "set_alarm:False": {"at_ms":1126,"status":"ok","writes":[[0,"00003001",false,"aa08d1061e0000c1",1,0]]},
 "inflation:on": {"at_ms":1133,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0100c6",1,0]]},
 "inflation:off": {"at_ms":1140,"status":"ok","writes":[[0,"00003001",false,"aa08c8080f0000c7",1,0]]},
-"background": {"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
+"background": {"operation_ids":[2,3],"status":"background","writes":[[10,"00003001",false,"aa07c9000000ce",1,0],[1000,"00003001",false,"aa10c31a0102030406f101000000013a",1,0]]}
 }},
 "silksnow": {
 "info": {"bed_type":"silksnow","controller":"SilkSnowController","module":"casper_base.silksnow","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"d44bc439-abfd-45a2-b575-925416129600":["write"],"d44bc439-abfd-45a2-b575-925416129601":["notify"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"slikpremier","stop_during_timed_move":false},
@@ -334258,7 +334258,7 @@
 "number:sleepstar_noise_volume=1": {"at_ms":78223,"status":"ok","writes":[[0,"6e400002",false,"aa00000902085ae0040a010000a5",2,107],[214,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
 "number:sleepstar_noise_volume=5": {"at_ms":78444,"status":"ok","writes":[[0,"6e400002",false,"aa00000902085ae0040a050000a5",2,107],[214,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
 "preset_lounge": {"at_ms":78665,"status":"ok","writes":[[0,"6e400002",false,"aa00000902075a0103103017a5",3,107],[321,"6e400002",false,"aa00000902075a010310300fa5",1,0]]},
-"background": {"status":"background","writes":[[12722,"6e400002",false,"2a000005810901ffff00002225124b",1,0]]}
+"background": {"operation_ids":[148],"status":"background","writes":[[12722,"6e400002",false,"2a000005810901ffff00002225124b",1,0]]}
 }},
 "sleeptime": {
 "info": {"bed_type":"sleeptime","controller":"SleeptimeController","module":"sleeptime.controller","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ultramatic_smart_bed","pair_primary":null,"properties":null,"protocol_variant":"205","stop_during_timed_move":false},
@@ -346891,7 +346891,7 @@
 "select:solace_music_track=4": {"at_ms":100686,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0100130b041f04",1,0]]},
 "select:solace_music_track=5": {"at_ms":100693,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0100130b052004",1,0]]},
 "massage_circulation_lumbar": {"at_ms":100700,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000500e6468b",1,0]]},
-"background": {"status":"background","writes":[[4800,"0000ffe1",true,"ffffffff0100150b001d04",1,0]]}
+"background": {"operation_ids":[10],"status":"background","writes":[[4800,"0000ffe1",true,"ffffffff0100150b001d04",1,0]]}
 }},
 "solace:flexirest:standard": {
 "info": {"bed_type":"solace","controller":"FlexirestController","module":"solace.flexirest","pulse":[10,100],"setup":{"cache_updates":true,"entry_data":{"bed_type":"solace","ble_device_name":"Sealy-K1","protocol_variant":"flexirest"},"factory_kwargs":{},"gatt":{"services":[["12340000-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"sophie","pair_primary":null,"properties":null,"protocol_variant":"flexirest","stop_during_timed_move":false},
@@ -347100,7 +347100,7 @@
 "stop:legs_open": {"at_ms":91195,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000000065702",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "stop:legs_close": {"at_ms":91509,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000000796c2",1,0],[300,"0000ffe1",true,"ffffffff0500000000d700",2,7]]},
 "massage_circulation_lumbar": {"at_ms":91823,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000500e6468b",1,0]]},
-"background": {"status":"background","writes":[[300,"0000ffe1",true,"ffffffff03002800039f09",1,0],[807,"0000ffe1",true,"ffffffff03003000031f0e",1,0],[1314,"0000ffe1",true,"ffffffff03001800039f06",1,0],[1821,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[2328,"0000ffe1",true,"ffffffff03003800039ecc",1,0]]}
+"background": {"operation_ids":[3,4,5,6,7],"status":"background","writes":[[300,"0000ffe1",true,"ffffffff03002800039f09",1,0],[807,"0000ffe1",true,"ffffffff03003000031f0e",1,0],[1314,"0000ffe1",true,"ffffffff03001800039f06",1,0],[1821,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[2328,"0000ffe1",true,"ffffffff03003800039ecc",1,0]]}
 }},
 "solace:sleep_sophie:A": {
 "info": {"bed_type":"solace","controller":"SleepSophieController","module":"solace.sleep_sophie","pulse":[10,100],"setup":{"cache_updates":true,"entry_data":{"ble_device_name":"1520"},"factory_kwargs":{},"gatt":{"services":[["12340000-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"sophie","pair_primary":null,"properties":null,"protocol_variant":"sleep_sophie","stop_during_timed_move":false},
@@ -348579,7 +348579,7 @@
 "button:woosa_massage_mode_3": {"at_ms":99573,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff0500000059173a",1,0]]},
 "button:woosa_massage_mode_4": {"at_ms":99580,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff050000005a573b",1,0]]},
 "massage_circulation_lumbar": {"at_ms":99587,"status":"ok","writes":[[0,"0000ffe1",true,"ffffffff05000500e6468b",1,0]]},
-"background": {"status":"background","writes":[[500,"0000ffe1",true,"ffffffff02000e0b001704",1,0],[607,"0000ffe1",true,"ffffffff03002800039f09",1,0],[914,"0000ffe1",true,"ffffffff03001800039f06",1,0],[1021,"0000ffe1",true,"ffffffff01000111030406052601024a04",1,0],[1228,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[1535,"0000ffe1",true,"ffffffff01000a0b0f2104",1,0],[1542,"0000ffe1",true,"ffffffff03003800039ecc",1,0],[1549,"0000ffe1",true,"ffffffff050005ff23c728",1,0]]}
+"background": {"operation_ids":[3,4,5,6,7,8,9,10],"status":"background","writes":[[500,"0000ffe1",true,"ffffffff02000e0b001704",1,0],[607,"0000ffe1",true,"ffffffff03002800039f09",1,0],[914,"0000ffe1",true,"ffffffff03001800039f06",1,0],[1021,"0000ffe1",true,"ffffffff01000111030406052601024a04",1,0],[1228,"0000ffe1",true,"ffffffff03002000031ecb",1,0],[1535,"0000ffe1",true,"ffffffff01000a0b0f2104",1,0],[1542,"0000ffe1",true,"ffffffff03003800039ecc",1,0],[1549,"0000ffe1",true,"ffffffff050005ff23c728",1,0]]}
 }},
 "somos": {
 "info": {"bed_type":"somos","controller":"SomosController","module":"keeson.somos","pulse":[10,300],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"a","stop_during_timed_move":false},
@@ -349532,7 +349532,7 @@
 "button:starcode_abm5_4_save_zero_g": {"at_ms":77585,"status":"ok","writes":[[0,"62741525",true,"05028000100000",61,100]]},
 "button:starcode_abm5_4_reset": {"at_ms":83592,"status":"ok","writes":[[0,"62741525",true,"05028800000000",61,100]]},
 "preset_lounge": {"at_ms":89599,"status":"ok","writes":[[0,"62741525",true,"05020000200000",11,100]]},
-"background": {"status":"background","writes":[[500,"62741525",true,"00b0",1,0]]}
+"background": {"operation_ids":[6],"status":"background","writes":[[500,"62741525",true,"00b0",1,0]]}
 }},
 "starcode_m1x12": {
 "info": {"bed_type":"starcode_m1x12","controller":"StarcodeM1X12Controller","module":"starcode.m1x12","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
@@ -358652,7 +358652,7 @@
 "stop:legs_close": {"at_ms":23287,"status":"ok","writes":[[100,"0000bae9",false,"0100",1,0],[300,"0000bae9",false,"0000",1,0]]},
 "button:svane_light_toggle": {"at_ms":23594,"status":"ok","writes":[[0,"0000a8e0",false,"130200000000",1,0]]},
 "button:svane_refresh": {"at_ms":23601,"status":"ok","writes":[[0,"00002a26","read","",1,0],[1000,"00002a27","read","",1,0],[2000,"00002a29","read","",1,0],[3000,"0000143d","read","",1,0],[3000,"00001111","read","",1,0],[3000,"0000143d","read","",1,0],[3000,"00001111","read","",1,0]]},
-"background": {"status":"background","writes":[[107,"00002a26","read","",1,0],[1107,"00002a27","read","",1,0],[2107,"00002a29","read","",1,0]]}
+"background": {"operation_ids":[6,17,29],"status":"background","writes":[[107,"00002a26","read","",1,0],[1107,"00002a27","read","",1,0],[2107,"00002a29","read","",1,0]]}
 }},
 "svane:jensen_linon": {
 "info": {"bed_type":"svane","controller":"JensenLinonController","module":"jensen.linon","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000abcb-0000-1000-8000-00805f9b34fb",["000001ac-0000-1000-8000-00805f9b34fb","0000bae9-0000-1000-8000-00805f9b34fb","0000143d-0000-1000-8000-00805f9b34fb","0000fb6e-0000-1000-8000-00805f9b34fb","0000a8e0-0000-1000-8000-00805f9b34fb"]],["0000c258-0000-1000-8000-00805f9b34fb",["000001ac-0000-1000-8000-00805f9b34fb","0000bae9-0000-1000-8000-00805f9b34fb","0000143d-0000-1000-8000-00805f9b34fb","0000fb6e-0000-1000-8000-00805f9b34fb","0000a8e0-0000-1000-8000-00805f9b34fb"]],["0000d07b-0000-1000-8000-00805f9b34fb",["000001ac-0000-1000-8000-00805f9b34fb","0000bae9-0000-1000-8000-00805f9b34fb","0000143d-0000-1000-8000-00805f9b34fb","0000fb6e-0000-1000-8000-00805f9b34fb","0000a8e0-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"jensen_linon","stop_during_timed_move":false},
@@ -358959,7 +358959,7 @@
 "stop:legs_close": {"at_ms":23287,"status":"ok","writes":[[100,"0000bae9",true,"0100",1,0],[300,"0000bae9",true,"0000",1,0]]},
 "button:svane_light_toggle": {"at_ms":23594,"status":"ok","writes":[[0,"0000a8e0",true,"130200000000",1,0]]},
 "button:svane_refresh": {"at_ms":23601,"status":"ok","writes":[[0,"00002a26","read","",1,0],[1000,"00002a27","read","",1,0],[2000,"00002a29","read","",1,0],[3000,"0000143d","read","",1,0],[3000,"00001111","read","",1,0],[3000,"0000143d","read","",1,0],[3000,"00001111","read","",1,0]]},
-"background": {"status":"background","writes":[[107,"00002a26","read","",1,0],[1107,"00002a27","read","",1,0],[2107,"00002a29","read","",1,0]]}
+"background": {"operation_ids":[6,17,29],"status":"background","writes":[[107,"00002a26","read","",1,0],[1107,"00002a27","read","",1,0],[2107,"00002a29","read","",1,0]]}
 }},
 "svane:props_wwr": {
 "info": {"bed_type":"svane","controller":"SvaneController","gaps":["memory_recall_1"],"module":"svane.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["00001234-0000-1000-8000-00805f9b34fb",["00001111-0000-1000-8000-00805f9b34fb"]],["0000180a-0000-1000-8000-00805f9b34fb",["00002a26-0000-1000-8000-00805f9b34fb","00002a27-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["0000abcb-0000-1000-8000-00805f9b34fb",["0000143d-0000-1000-8000-00805f9b34fb","000001ac-0000-1000-8000-00805f9b34fb","0000bae9-0000-1000-8000-00805f9b34fb","0000fb6e-0000-1000-8000-00805f9b34fb"]],["0000c258-0000-1000-8000-00805f9b34fb",["0000143d-0000-1000-8000-00805f9b34fb","000001ac-0000-1000-8000-00805f9b34fb","0000bae9-0000-1000-8000-00805f9b34fb"]],["0000d07b-0000-1000-8000-00805f9b34fb",["0000a8e0-0000-1000-8000-00805f9b34fb","0000b5e9-0000-1000-8000-00805f9b34fb","00003fb2-0000-1000-8000-00805f9b34fb"]],["0000f92a-0000-1000-8000-00805f9b34fb",["0000a592-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"svane","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
@@ -359226,7 +359226,7 @@
 "stop:legs_close": {"at_ms":23287,"status":"ok","writes":[[100,"0000bae9",false,"0100",1,0],[300,"0000bae9",false,"0000",1,0]]},
 "button:svane_light_toggle": {"at_ms":23594,"status":"ok","writes":[[0,"0000a8e0",false,"130200000000",1,0]]},
 "button:svane_refresh": {"at_ms":23601,"status":"ok","writes":[[0,"00002a26","read","",1,0],[1000,"00002a27","read","",1,0],[2000,"00002a29","read","",1,0],[3000,"0000143d","read","",1,0],[3000,"00001111","read","",1,0],[3000,"0000143d","read","",1,0],[3000,"00001111","read","",1,0]]},
-"background": {"status":"background","writes":[[107,"00002a26","read","",1,0],[1107,"00002a27","read","",1,0],[2107,"00002a29","read","",1,0]]}
+"background": {"operation_ids":[6,17,29],"status":"background","writes":[[107,"00002a26","read","",1,0],[1107,"00002a27","read","",1,0],[2107,"00002a29","read","",1,0]]}
 }},
 "svane:svane_remote_jmc": {
 "info": {"bed_type":"svane","controller":"SvaneController","gaps":["memory_program_1","memory_program_2"],"module":"svane.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["00001234-0000-1000-8000-00805f9b34fb",["00001111-0000-1000-8000-00805f9b34fb"]],["0000180a-0000-1000-8000-00805f9b34fb",["00002a26-0000-1000-8000-00805f9b34fb","00002a27-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["0000abcb-0000-1000-8000-00805f9b34fb",["0000143d-0000-1000-8000-00805f9b34fb","000001ac-0000-1000-8000-00805f9b34fb","0000bae9-0000-1000-8000-00805f9b34fb","0000fb6e-0000-1000-8000-00805f9b34fb"]],["0000c258-0000-1000-8000-00805f9b34fb",["0000143d-0000-1000-8000-00805f9b34fb","000001ac-0000-1000-8000-00805f9b34fb","0000bae9-0000-1000-8000-00805f9b34fb"]],["0000d07b-0000-1000-8000-00805f9b34fb",["0000a8e0-0000-1000-8000-00805f9b34fb","0000b5e9-0000-1000-8000-00805f9b34fb","00003fb2-0000-1000-8000-00805f9b34fb"]],["0000f92a-0000-1000-8000-00805f9b34fb",["0000a592-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"svane_remote_jmc","stop_during_timed_move":false},
@@ -359485,7 +359485,7 @@
 "stop:legs_close": {"at_ms":24329,"status":"ok","writes":[[100,"00001111",false,"102000000000",1,0],[300,"00001111",false,"100000000000",2,7]]},
 "button:svane_light_toggle": {"at_ms":24643,"status":"ok","writes":[[0,"00001111",false,"130200000000",1,0]]},
 "button:svane_refresh": {"at_ms":24650,"status":"ok","writes":[[0,"00002a26","read","",1,0],[1000,"00002a27","read","",1,0],[2000,"00002a29","read","",1,0],[3000,"0000143d","read","",1,0],[3000,"00001111","read","",1,0],[3000,"0000143d","read","",1,0],[3000,"00001111","read","",1,0]]},
-"background": {"status":"background","writes":[[107,"00002a26","read","",1,0],[1107,"00002a27","read","",1,0],[2107,"00002a29","read","",1,0]]}
+"background": {"operation_ids":[6,17,29],"status":"background","writes":[[107,"00002a26","read","",1,0],[1107,"00002a27","read","",1,0],[2107,"00002a29","read","",1,0]]}
 }},
 "sven": {
 "info": {"bed_type":"sven","controller":"SvenController","module":"richmat.sven","pulse":[1,50],"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"protocol_variant":"classic"},"factory_kwargs":{},"gatt":{"properties":{"0000fff1-0000-1000-8000-00805f9b34fb":["notify"],"d44bc439-abfd-45a2-b575-925416129600":["write","write-without-response"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"classic","stop_during_timed_move":false},
@@ -364342,7 +364342,7 @@
 "stop:bed_height_close": {"at_ms":85118,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":86632,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":86639,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[86832,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[376],"status":"background","writes":[[86832,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:400E:box2": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"400E","protocol_variant":"box2"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"symphony_sleep:box2","pair_primary":null,"properties":null,"protocol_variant":"box2","stop_during_timed_move":false},
@@ -364426,7 +364426,7 @@
 "stop:bed_height_close": {"at_ms":85118,"status":"ok","writes":[[0,"6e400002",true,"05020000008000",1,0],[300,"6e400002",true,"05020000000000",3,300],[907,"6e400002",true,"05020000000000",3,300]]},
 "button:symphony_query_alarm": {"at_ms":86632,"status":"ok","writes":[[0,"6e400002",true,"00c0",1,0]]},
 "preset_lounge": {"at_ms":86639,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[86832,"6e400002",true,"00c0",1,0]]}
+"background": {"operation_ids":[376],"status":"background","writes":[[86832,"6e400002",true,"00c0",1,0]]}
 }},
 "symphony_sleep:400E:fallback": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"400E","protocol_variant":"fallback"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"fallback","stop_during_timed_move":false},
@@ -364510,7 +364510,7 @@
 "stop:bed_height_close": {"at_ms":85118,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":86632,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":86639,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[86832,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[376],"status":"background","writes":[[86832,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:500E:box1": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"500E","protocol_variant":"box1"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"box1","stop_during_timed_move":false},
@@ -364608,7 +364608,7 @@
 "stop:bed_height_close": {"at_ms":112286,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":113800,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":113807,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[114000,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[496],"status":"background","writes":[[114000,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:500E:box2": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"500E","protocol_variant":"box2"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"symphony_sleep:box2","pair_primary":null,"properties":null,"protocol_variant":"box2","stop_during_timed_move":false},
@@ -364706,7 +364706,7 @@
 "stop:bed_height_close": {"at_ms":112286,"status":"ok","writes":[[0,"6e400002",true,"05020000008000",1,0],[300,"6e400002",true,"05020000000000",3,300],[907,"6e400002",true,"05020000000000",3,300]]},
 "button:symphony_query_alarm": {"at_ms":113800,"status":"ok","writes":[[0,"6e400002",true,"00c0",1,0]]},
 "preset_lounge": {"at_ms":113807,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[114000,"6e400002",true,"00c0",1,0]]}
+"background": {"operation_ids":[520],"status":"background","writes":[[114000,"6e400002",true,"00c0",1,0]]}
 }},
 "symphony_sleep:500E:fallback": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"500E","protocol_variant":"fallback"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"fallback","stop_during_timed_move":false},
@@ -364804,7 +364804,7 @@
 "stop:bed_height_close": {"at_ms":112286,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":113800,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":113807,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[114000,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[496],"status":"background","writes":[[114000,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:600E:box1": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"600E","protocol_variant":"box1"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"box1","stop_during_timed_move":false},
@@ -364902,7 +364902,7 @@
 "stop:bed_height_close": {"at_ms":115900,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":117414,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":117421,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[117614,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[510],"status":"background","writes":[[117614,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:600E:box2": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"600E","protocol_variant":"box2"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"symphony_sleep:box2","pair_primary":null,"properties":null,"protocol_variant":"box2","stop_during_timed_move":false},
@@ -365000,7 +365000,7 @@
 "stop:bed_height_close": {"at_ms":115900,"status":"ok","writes":[[0,"6e400002",true,"05020000008000",1,0],[300,"6e400002",true,"05020000000000",3,300],[907,"6e400002",true,"05020000000000",3,300]]},
 "button:symphony_query_alarm": {"at_ms":117414,"status":"ok","writes":[[0,"6e400002",true,"00c0",1,0]]},
 "preset_lounge": {"at_ms":117421,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[117614,"6e400002",true,"00c0",1,0]]}
+"background": {"operation_ids":[534],"status":"background","writes":[[117614,"6e400002",true,"00c0",1,0]]}
 }},
 "symphony_sleep:600E:fallback": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"600E","protocol_variant":"fallback"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"fallback","stop_during_timed_move":false},
@@ -365098,7 +365098,7 @@
 "stop:bed_height_close": {"at_ms":115900,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":117414,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":117421,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[117614,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[510],"status":"background","writes":[[117614,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:SS300:box1": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"SS300","protocol_variant":"box1"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"box1","stop_during_timed_move":false},
@@ -365196,7 +365196,7 @@
 "stop:bed_height_close": {"at_ms":112286,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":113800,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":113807,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[114000,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[496],"status":"background","writes":[[114000,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:SS300:box2": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"SS300","protocol_variant":"box2"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"symphony_sleep:box2","pair_primary":null,"properties":null,"protocol_variant":"box2","stop_during_timed_move":false},
@@ -365294,7 +365294,7 @@
 "stop:bed_height_close": {"at_ms":112286,"status":"ok","writes":[[0,"6e400002",true,"05020000008000",1,0],[300,"6e400002",true,"05020000000000",3,300],[907,"6e400002",true,"05020000000000",3,300]]},
 "button:symphony_query_alarm": {"at_ms":113800,"status":"ok","writes":[[0,"6e400002",true,"00c0",1,0]]},
 "preset_lounge": {"at_ms":113807,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[114000,"6e400002",true,"00c0",1,0]]}
+"background": {"operation_ids":[520],"status":"background","writes":[[114000,"6e400002",true,"00c0",1,0]]}
 }},
 "symphony_sleep:SS300:fallback": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"SS300","protocol_variant":"fallback"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"fallback","stop_during_timed_move":false},
@@ -365392,7 +365392,7 @@
 "stop:bed_height_close": {"at_ms":112286,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":113800,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":113807,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[114000,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[496],"status":"background","writes":[[114000,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:SS600:box1": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"SS600","protocol_variant":"box1"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"box1","stop_during_timed_move":false},
@@ -365490,7 +365490,7 @@
 "stop:bed_height_close": {"at_ms":115900,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":117414,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":117421,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[117614,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[510],"status":"background","writes":[[117614,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "symphony_sleep:SS600:box2": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"SS600","protocol_variant":"box2"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"symphony_sleep:box2","pair_primary":null,"properties":null,"protocol_variant":"box2","stop_during_timed_move":false},
@@ -365588,7 +365588,7 @@
 "stop:bed_height_close": {"at_ms":115900,"status":"ok","writes":[[0,"6e400002",true,"05020000008000",1,0],[300,"6e400002",true,"05020000000000",3,300],[907,"6e400002",true,"05020000000000",3,300]]},
 "button:symphony_query_alarm": {"at_ms":117414,"status":"ok","writes":[[0,"6e400002",true,"00c0",1,0]]},
 "preset_lounge": {"at_ms":117421,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[117614,"6e400002",true,"00c0",1,0]]}
+"background": {"operation_ids":[534],"status":"background","writes":[[117614,"6e400002",true,"00c0",1,0]]}
 }},
 "symphony_sleep:SS600:fallback": {
 "info": {"bed_type":"symphony_sleep","controller":"SymphonySleepController","module":"keeson.symphony_sleep","pulse":[4,300],"setup":{"cache_updates":false,"entry_data":{"product_type":"SS600","protocol_variant":"fallback"},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"symphony_sleep","pair_primary":null,"properties":null,"protocol_variant":"fallback","stop_during_timed_move":false},
@@ -365686,7 +365686,7 @@
 "stop:bed_height_close": {"at_ms":115900,"status":"ok","writes":[[0,"0000ffe9",true,"e6fe16800000000085",1,0],[300,"0000ffe9",true,"e6fe16000000000005",3,300],[907,"0000ffe9",true,"e6fe16000000000005",3,300]]},
 "button:symphony_query_alarm": {"at_ms":117414,"status":"ok","writes":[[0,"0000ffe9",true,"e28003009a",1,0]]},
 "preset_lounge": {"at_ms":117421,"error":"ServiceValidationError","status":"error","writes":[]},
-"background": {"status":"background","writes":[[117614,"0000ffe9",true,"e28003009a",1,0]]}
+"background": {"operation_ids":[510],"status":"background","writes":[[117614,"0000ffe9",true,"e28003009a",1,0]]}
 }},
 "taly": {
 "info": {"bed_type":"taly","controller":"TalyController","module":"taly.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"TL-B-A1234567"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe3-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe3-0000-1000-8000-00805f9b34fb","0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"taly","pair_primary":null,"properties":null,"protocol_variant":"bedstead","stop_during_timed_move":false},
@@ -366249,7 +366249,7 @@
 "button:deflate_chamber_11": {"at_ms":35337,"status":"ok","writes":[[0,"0000ffe3",false,"a0123456ff0d0101000401b640",1,0],[404,"0000ffe3",false,"a0123456ff0d01010004007780",1,0]]},
 "button:inflate_chamber_12": {"at_ms":35748,"status":"ok","writes":[[0,"0000ffe3",false,"a0123456ff0d0101000810734c",1,0],[404,"0000ffe3",false,"a0123456ff0d01010008007280",1,0]]},
 "button:deflate_chamber_12": {"at_ms":36159,"status":"ok","writes":[[0,"0000ffe3",false,"a0123456ff0d0101000801b340",1,0],[404,"0000ffe3",false,"a0123456ff0d01010008007280",1,0]]},
-"background": {"status":"background","writes":[[37421,"0000ffe3",false,"a0123456ff0d020000ff0f3148",2,1018]]}
+"background": {"operation_ids":[104,105],"status":"background","writes":[[37421,"0000ffe3",false,"a0123456ff0d020000ff0f3148",2,1018]]}
 }},
 "taly:stereo-v2": {
 "info": {"bed_type":"taly","controller":"TalyController","module":"taly.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"C1-2-B0212345"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["notify"],"0000ffe3-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe3-0000-1000-8000-00805f9b34fb","0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"taly","pair_primary":null,"properties":null,"protocol_variant":"stereo-v2","stop_during_timed_move":false},

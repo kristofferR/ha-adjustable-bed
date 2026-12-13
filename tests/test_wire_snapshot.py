@@ -258,3 +258,29 @@ async def test_virtual_clock_orders_sleeps_and_timeouts() -> None:
         background.cancel()
 
     assert asyncio.timeout_at is real_timeout_at
+
+
+def test_background_reads_map_to_the_right_operation_at_equal_times() -> None:
+    """Reconstruct operation order using the fixture alone, including simultaneous reads."""
+    tool = _load_tool()
+    snapshot = json.loads(tool.SNAPSHOT_PATH.read_text())
+
+    def expand(row):
+        for _, uuid, kind, _, count, _ in row.get("writes", []):
+            for _ in range(count):
+                yield kind, snapshot["chars"][uuid]
+
+    for sid, scenario in snapshot["scenarios"].items():
+        commands = scenario["commands"]
+        if "background" not in commands:
+            continue
+        operations = []
+        for name, row in commands.items():
+            if name != "background":
+                operations.extend(expand(commands[row["as"]] if row["status"] == "same" else row))
+        background = commands["background"]
+        for index, operation in zip(background["operation_ids"], expand(background), strict=True):
+            operations.insert(index - 1, operation)
+        for _, index, kind, uuid, *_ in scenario["info"]["device"]:
+            if kind == "value":
+                assert operations[index - 1] == ("read", uuid), sid
