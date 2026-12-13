@@ -413,7 +413,7 @@ async def _drive(
                 report()
 
                 result = await ws._run_command(
-                    controller, recorder, clock, ws.Command(prefix + name, scoped)
+                    controller, recorder, clock, prefix + name, scoped
                 )
                 if result["status"] in ("error", "timeout", "unsupported"):
                     failures.append(f"{prefix}{name}: {result.get('error', result['status'])}")

@@ -1341,3 +1341,23 @@ only touches the test harness, test data, local tracker generator and its reader
 - 13:15:31 snapshot, input, reader, route, hold and profile checks passed
   (2,215 tests with two workers). No change to simulated devices, errors
   or production behavior.
+
+### Explicit command construction
+
+- 13:00:02 began replacing callable introspection in a scratch copy.
+  Both capture and replay now execute the method, typed argument, spec,
+  timed action, overlap or service supplied in a command. Entity labels
+  are display data. Alarm validation can supply a live record identity.
+- 13:17:26 targeted tests passed, including nested tuple round trips,
+  the two kinds of local time and the live alarm binding. At 13:19:34
+  compared all 2,473 scenarios to the last pilot export. Exactly 18
+  commands in ten scenarios gained multi-action boundaries. No other
+  values changed. The 538 extra bytes bring the export to 38,397,205
+  and all committed files to 38,789,608 bytes.
+- 13:26:14 the revised survey took 14.742 s. Its post-pilot sample of
+  140,421 stored rows has 7,903 names. Two alarm labels have mixed shapes
+  and 12 plain labels have multiple signatures. Every plan entry now has
+  explicit data. Persisting these for the remaining families is next.
+- 13:26:27 both seeds and 2,473 replays passed in 314.601 s. At 13:26:52
+  77 snapshot and related checks passed with two workers. No fake device
+  changes, failures reclassified or production bugs found.

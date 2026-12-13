@@ -1,4 +1,4 @@
-"""Count wire command shapes at the pilot foundation, before converting any family.
+"""Count command shapes in the current capture plan.
 
 Run with ``uv run --no-sync python -m scripts.wire_command_survey``. A direct
 method means the plan itself supplies a method and arguments through _method.
@@ -12,12 +12,10 @@ in a recipe separately. No need to execute the commands themselves.
 from __future__ import annotations
 
 import asyncio
-import inspect
 import json
 import logging
 from collections import Counter, defaultdict
 from dataclasses import replace
-from types import FunctionType
 from typing import Any
 
 from freezegun import freeze_time
@@ -25,34 +23,31 @@ from freezegun import freeze_time
 from scripts import wire_snapshot as wire
 
 _PHASES = {"connect", "disconnect", "background"}
-_ENTITIES = ("button:", "cover:", "select:", "number:", "switch:", "climate:")
 
 
 def shape(command: wire.Command, signatures: dict[str, set[str]]) -> str:
-    """Classify the actual callable, with the plan's explicit exceptions for entity IDs."""
-    fn = command.call
-    if isinstance(fn, FunctionType) and fn.__qualname__.startswith("_method.<locals>."):
-        inputs = inspect.getclosurevars(fn).nonlocals
-        try:
-            signature = json.dumps(inputs, sort_keys=True, allow_nan=False)
-        except (TypeError, ValueError):
+    """The operation is explicit even when two labels share a historical name."""
+    action = command.call
+    if "method" in action:
+        if any(
+            isinstance(arg, dict) and arg.keys() & {"alarm", "routine", "time"}
+            for arg in [*action["args"], *action["kwargs"].values()]
+        ):
             return "typed method"
-        signatures[command.name].add(signature)
+        signatures[command.name].add(json.dumps(action, sort_keys=True, allow_nan=False))
         return "plain method"
-    if command.name.startswith(("stop:", "timed:")):
+    if "stop_after_ms" in action or action.get("action") == "timed_move":
         return "STOP or timed"
-    if command.name.startswith(_ENTITIES):
-        # Retired BetterLiving2 controls and SUTA's enable-then-select sequence
-        # reuse ordinary entity names but need special plan operations.
-        if getattr(fn, "__qualname__", "").startswith("_betterliving2_historical_actions."):
-            return "custom"
-        if not command.name.startswith("select:suta_king_koil_massage_mode="):
-            return "entity"
+    if "entity" in action:
+        return "entity"
     return "custom"
 
 
 async def plan(
-    sid: str, entry: dict[str, Any], defaults: dict[str, Any], frozen: Any,
+    sid: str,
+    entry: dict[str, Any],
+    defaults: dict[str, Any],
+    frozen: Any,
 ) -> list[wire.Command]:
     info = entry["info"]
     start = entry["commands"].get("connect", {}).get("call", {})
@@ -67,7 +62,9 @@ async def plan(
         with wire.deterministic_process_state(scenario.bcrypt_salt), wire.virtual_time(clock):
             client = wire.ReplayClient(recorder, layout, info["device"])
             controller = await wire._build(replace(scenario, entry_defaults=defaults), client)
-            await wire._connect(controller, recorder, clock, start.get("start"), start.get("scanner"))
+            await wire._connect(
+                controller, recorder, clock, start.get("start"), start.get("scanner")
+            )
             return wire.plan_commands(
                 controller, stop_during_timed_move=scenario.stop_during_timed_move
             )
@@ -88,8 +85,10 @@ async def survey(snapshot: dict[str, Any]) -> None:
                 continue
             commands = await plan(sid, entry, snapshot["capture"]["entry_defaults"], frozen)
             stored = {
-                row.get("name", name) for name, row in entry["commands"].items()
-                if not row.get("inputs") and not name.startswith(("lease:", "reconnect:", "fault:", "after_reconnect:"))
+                row.get("name", name)
+                for name, row in entry["commands"].items()
+                if not row.get("inputs")
+                and not name.startswith(("lease:", "reconnect:", "fault:", "after_reconnect:"))
             }
             seen: dict[str, str] = {}
             for command in commands:
@@ -102,7 +101,8 @@ async def survey(snapshot: dict[str, Any]) -> None:
                 kinds[name].add(kind)
                 seen[name] = kind
             occurrences.update(
-                seen[row.get("name", key)] for key, row in entry["commands"].items()
+                seen[row.get("name", key)]
+                for key, row in entry["commands"].items()
                 if row.get("name", key) in seen and not row.get("inputs")
             )
             for name in stored - seen.keys():

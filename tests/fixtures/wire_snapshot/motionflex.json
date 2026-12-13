@@ -1755,8 +1755,8 @@
 "button:motionflex_music_pause_play": {"at_ms":42296,"status":"ok","writes":[[93,"6e400002",false,"d7",1,0]]},
 "button:motionflex_music_shake_mode": {"at_ms":42396,"status":"ok","writes":[[93,"6e400002",false,"d6",1,0]]},
 "button:motionflex_refresh_alarms": {"at_ms":42496,"status":"ok","writes":[[93,"6e400002",false,"6e200501000094",1,0]]},
-"repeat_alarm:add": {"at_ms":42596,"status":"ok","writes":[[93,"6e400002",false,"6e200501000094",1,0],[5100,"6e400002",false,"dc200d0501010100061e45f973",1,0],[5307,"6e400002",false,"6e200501000094",1,0]]},
-"repeat_alarm:edit": {"at_ms":47910,"status":"ok","writes":[[93,"6e400002",false,"6e200501000094",1,0],[193,"6e400002",false,"dc200d0501010300072d46018e",1,0],[400,"6e400002",false,"6e200501000094",1,0]]},
+"repeat_alarm:add": {"at_ms":42596,"status":"ok","step_starts":[[0,0],[5100,1]],"writes":[[93,"6e400002",false,"6e200501000094",1,0],[5100,"6e400002",false,"dc200d0501010100061e45f973",1,0],[5307,"6e400002",false,"6e200501000094",1,0]]},
+"repeat_alarm:edit": {"at_ms":47910,"status":"ok","step_starts":[[0,0],[100,1]],"writes":[[93,"6e400002",false,"6e200501000094",1,0],[193,"6e400002",false,"dc200d0501010300072d46018e",1,0],[400,"6e400002",false,"6e200501000094",1,0]]},
 "repeat_alarm:delete": {"at_ms":48317,"status":"ok","writes":[[93,"6e400002",false,"6e200501000094",1,0],[193,"6e400002",false,"dc2008050201030f",1,0],[400,"6e400002",false,"6e200501000094",1,0]]}
 }},
 "motionflex:series_3:w1": {
@@ -1895,8 +1895,8 @@
 "button:motionflex_music_pause_play": {"at_ms":42296,"status":"ok","writes":[[93,"d44bc439",false,"6e0100d746",1,0]]},
 "button:motionflex_music_shake_mode": {"at_ms":42396,"status":"ok","writes":[[93,"d44bc439",false,"6e0100d645",1,0]]},
 "button:motionflex_refresh_alarms": {"at_ms":42496,"status":"ok","writes":[[93,"d44bc439",false,"6e200501000094",1,0]]},
-"repeat_alarm:add": {"at_ms":42596,"status":"ok","writes":[[93,"d44bc439",false,"6e200501000094",1,0],[5100,"d44bc439",false,"dc200d0501010100061e45f973",1,0],[5307,"d44bc439",false,"6e200501000094",1,0]]},
-"repeat_alarm:edit": {"at_ms":47910,"status":"ok","writes":[[93,"d44bc439",false,"6e200501000094",1,0],[193,"d44bc439",false,"dc200d0501010300072d46018e",1,0],[400,"d44bc439",false,"6e200501000094",1,0]]},
+"repeat_alarm:add": {"at_ms":42596,"status":"ok","step_starts":[[0,0],[5100,1]],"writes":[[93,"d44bc439",false,"6e200501000094",1,0],[5100,"d44bc439",false,"dc200d0501010100061e45f973",1,0],[5307,"d44bc439",false,"6e200501000094",1,0]]},
+"repeat_alarm:edit": {"at_ms":47910,"status":"ok","step_starts":[[0,0],[100,1]],"writes":[[93,"d44bc439",false,"6e200501000094",1,0],[193,"d44bc439",false,"dc200d0501010300072d46018e",1,0],[400,"d44bc439",false,"6e200501000094",1,0]]},
 "repeat_alarm:delete": {"at_ms":48317,"status":"ok","writes":[[93,"d44bc439",false,"6e200501000094",1,0],[193,"d44bc439",false,"dc2008050201030f",1,0],[400,"d44bc439",false,"6e200501000094",1,0]]}
 }},
 "motionflex:series_3:w2": {
@@ -2035,8 +2035,8 @@
 "button:motionflex_music_pause_play": {"at_ms":42296,"status":"ok","writes":[[93,"d44bc439-abfd-45a2-b575-925416129622",false,"6e0100d746",1,0]]},
 "button:motionflex_music_shake_mode": {"at_ms":42396,"status":"ok","writes":[[93,"d44bc439-abfd-45a2-b575-925416129622",false,"6e0100d645",1,0]]},
 "button:motionflex_refresh_alarms": {"at_ms":42496,"status":"ok","writes":[[93,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0]]},
-"repeat_alarm:add": {"at_ms":42596,"status":"ok","writes":[[93,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0],[5100,"d44bc439-abfd-45a2-b575-925416129622",false,"dc200d0501010100061e45f973",1,0],[5307,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0]]},
-"repeat_alarm:edit": {"at_ms":47910,"status":"ok","writes":[[93,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0],[193,"d44bc439-abfd-45a2-b575-925416129622",false,"dc200d0501010300072d46018e",1,0],[400,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0]]},
+"repeat_alarm:add": {"at_ms":42596,"status":"ok","step_starts":[[0,0],[5100,1]],"writes":[[93,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0],[5100,"d44bc439-abfd-45a2-b575-925416129622",false,"dc200d0501010100061e45f973",1,0],[5307,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0]]},
+"repeat_alarm:edit": {"at_ms":47910,"status":"ok","step_starts":[[0,0],[100,1]],"writes":[[93,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0],[193,"d44bc439-abfd-45a2-b575-925416129622",false,"dc200d0501010300072d46018e",1,0],[400,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0]]},
 "repeat_alarm:delete": {"at_ms":48317,"status":"ok","writes":[[93,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0],[193,"d44bc439-abfd-45a2-b575-925416129622",false,"dc2008050201030f",1,0],[400,"d44bc439-abfd-45a2-b575-925416129622",false,"6e200501000094",1,0]]}
 }},
 "motionflex:series_3:w3": {
@@ -2175,8 +2175,8 @@
 "button:motionflex_music_pause_play": {"at_ms":42296,"status":"ok","writes":[[93,"0000ffe2",false,"6e0100d746",1,0]]},
 "button:motionflex_music_shake_mode": {"at_ms":42396,"status":"ok","writes":[[93,"0000ffe2",false,"6e0100d645",1,0]]},
 "button:motionflex_refresh_alarms": {"at_ms":42496,"status":"ok","writes":[[93,"0000ffe2",false,"6e200501000094",1,0]]},
-"repeat_alarm:add": {"at_ms":42596,"status":"ok","writes":[[93,"0000ffe2",false,"6e200501000094",1,0],[5100,"0000ffe2",false,"dc200d0501010100061e45f973",1,0],[5307,"0000ffe2",false,"6e200501000094",1,0]]},
-"repeat_alarm:edit": {"at_ms":47910,"status":"ok","writes":[[93,"0000ffe2",false,"6e200501000094",1,0],[193,"0000ffe2",false,"dc200d0501010300072d46018e",1,0],[400,"0000ffe2",false,"6e200501000094",1,0]]},
+"repeat_alarm:add": {"at_ms":42596,"status":"ok","step_starts":[[0,0],[5100,1]],"writes":[[93,"0000ffe2",false,"6e200501000094",1,0],[5100,"0000ffe2",false,"dc200d0501010100061e45f973",1,0],[5307,"0000ffe2",false,"6e200501000094",1,0]]},
+"repeat_alarm:edit": {"at_ms":47910,"status":"ok","step_starts":[[0,0],[100,1]],"writes":[[93,"0000ffe2",false,"6e200501000094",1,0],[193,"0000ffe2",false,"dc200d0501010300072d46018e",1,0],[400,"0000ffe2",false,"6e200501000094",1,0]]},
 "repeat_alarm:delete": {"at_ms":48317,"status":"ok","writes":[[93,"0000ffe2",false,"6e200501000094",1,0],[193,"0000ffe2",false,"dc2008050201030f",1,0],[400,"0000ffe2",false,"6e200501000094",1,0]]}
 }},
 "motionflex:series_3:w4": {
@@ -2315,8 +2315,8 @@
 "button:motionflex_music_pause_play": {"at_ms":42296,"status":"ok","writes":[[93,"0000fff2",false,"6e0100d746",1,0]]},
 "button:motionflex_music_shake_mode": {"at_ms":42396,"status":"ok","writes":[[93,"0000fff2",false,"6e0100d645",1,0]]},
 "button:motionflex_refresh_alarms": {"at_ms":42496,"status":"ok","writes":[[93,"0000fff2",false,"6e200501000094",1,0]]},
-"repeat_alarm:add": {"at_ms":42596,"status":"ok","writes":[[93,"0000fff2",false,"6e200501000094",1,0],[5100,"0000fff2",false,"dc200d0501010100061e45f973",1,0],[5307,"0000fff2",false,"6e200501000094",1,0]]},
-"repeat_alarm:edit": {"at_ms":47910,"status":"ok","writes":[[93,"0000fff2",false,"6e200501000094",1,0],[193,"0000fff2",false,"dc200d0501010300072d46018e",1,0],[400,"0000fff2",false,"6e200501000094",1,0]]},
+"repeat_alarm:add": {"at_ms":42596,"status":"ok","step_starts":[[0,0],[5100,1]],"writes":[[93,"0000fff2",false,"6e200501000094",1,0],[5100,"0000fff2",false,"dc200d0501010100061e45f973",1,0],[5307,"0000fff2",false,"6e200501000094",1,0]]},
+"repeat_alarm:edit": {"at_ms":47910,"status":"ok","step_starts":[[0,0],[100,1]],"writes":[[93,"0000fff2",false,"6e200501000094",1,0],[193,"0000fff2",false,"dc200d0501010300072d46018e",1,0],[400,"0000fff2",false,"6e200501000094",1,0]]},
 "repeat_alarm:delete": {"at_ms":48317,"status":"ok","writes":[[93,"0000fff2",false,"6e200501000094",1,0],[193,"0000fff2",false,"dc2008050201030f",1,0],[400,"0000fff2",false,"6e200501000094",1,0]]}
 }},
 "motionflex:series_3:w5": {
@@ -2455,8 +2455,8 @@
 "button:motionflex_music_pause_play": {"at_ms":42296,"status":"ok","writes":[[93,"00000002",false,"6e0100d746",1,0]]},
 "button:motionflex_music_shake_mode": {"at_ms":42396,"status":"ok","writes":[[93,"00000002",false,"6e0100d645",1,0]]},
 "button:motionflex_refresh_alarms": {"at_ms":42496,"status":"ok","writes":[[93,"00000002",false,"6e200501000094",1,0]]},
-"repeat_alarm:add": {"at_ms":42596,"status":"ok","writes":[[93,"00000002",false,"6e200501000094",1,0],[5100,"00000002",false,"dc200d0501010100061e45f973",1,0],[5307,"00000002",false,"6e200501000094",1,0]]},
-"repeat_alarm:edit": {"at_ms":47910,"status":"ok","writes":[[93,"00000002",false,"6e200501000094",1,0],[193,"00000002",false,"dc200d0501010300072d46018e",1,0],[400,"00000002",false,"6e200501000094",1,0]]},
+"repeat_alarm:add": {"at_ms":42596,"status":"ok","step_starts":[[0,0],[5100,1]],"writes":[[93,"00000002",false,"6e200501000094",1,0],[5100,"00000002",false,"dc200d0501010100061e45f973",1,0],[5307,"00000002",false,"6e200501000094",1,0]]},
+"repeat_alarm:edit": {"at_ms":47910,"status":"ok","step_starts":[[0,0],[100,1]],"writes":[[93,"00000002",false,"6e200501000094",1,0],[193,"00000002",false,"dc200d0501010300072d46018e",1,0],[400,"00000002",false,"6e200501000094",1,0]]},
 "repeat_alarm:delete": {"at_ms":48317,"status":"ok","writes":[[93,"00000002",false,"6e200501000094",1,0],[193,"00000002",false,"dc2008050201030f",1,0],[400,"00000002",false,"6e200501000094",1,0]]}
 }},
 "motionflex:sn300:n1": {

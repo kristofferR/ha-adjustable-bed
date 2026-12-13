@@ -93,14 +93,15 @@ def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
 async def test_app_wire_plan_records_unequal_combined_disable_as_safe_no_writes(
     runtime,  # noqa: F811 - pytest fixture
 ):
-    from scripts.wire_snapshot import plan_commands
+    from scripts.wire_calls import resolve
+    from scripts.wire_snapshot import FakeClock, plan_commands
 
     _, coordinator, client = runtime
     client.start_notify.await_args.args[1](None, bytearray(ALARM_REPORT))
     command = next(
         c for c in plan_commands(coordinator.controller) if c.name == "ultramatic_alarm_disable"
     )
-    await command.call(coordinator.controller)
+    await resolve(coordinator.controller, command.call, FakeClock().local_start)(coordinator.controller)
     assert command.declared and not command.is_gap("no_writes")
     assert writes(client) == []
 
@@ -108,7 +109,8 @@ async def test_app_wire_plan_records_unequal_combined_disable_as_safe_no_writes(
 async def test_app_wire_plan_does_not_mask_an_unsafe_combined_disable_regression(
     runtime,  # noqa: F811 - pytest fixture
 ):
-    from scripts.wire_snapshot import plan_commands
+    from scripts.wire_calls import resolve
+    from scripts.wire_snapshot import FakeClock, plan_commands
 
     _, coordinator, client = runtime
     command = next(
@@ -118,7 +120,7 @@ async def test_app_wire_plan_does_not_mask_an_unsafe_combined_disable_regression
         patch.object(coordinator.controller, "prepare_alarm", return_value=object()),
         pytest.raises(AssertionError, match="Unequal Ultramatic records"),
     ):
-        await command.call(coordinator.controller)
+        await resolve(coordinator.controller, command.call, FakeClock().local_start)(coordinator.controller)
     assert writes(client) == []
 
 

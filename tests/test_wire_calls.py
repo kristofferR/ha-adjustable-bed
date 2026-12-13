@@ -1,0 +1,63 @@
+"""The call is the plan, including typed arguments and stateful prerequisites."""
+
+from __future__ import annotations
+
+import datetime
+import json
+from dataclasses import replace
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+
+from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.codec.ar_connect import Routine
+from scripts import wire_calls as calls
+from scripts.wire_snapshot import FakeClock
+
+
+async def test_typed_arguments_survive_json_and_follow_the_selected_local_clock() -> None:
+    utc = FakeClock().local_start
+    second = FakeClock(second=True).local_start
+    steps = ((255, 0, 0, 0), (0, 255, 0, 0))
+    routine = Routine(True, "sleep", 22, 45, 5, weekdays=("Mon", "Thu"))
+    request = AlarmRequest(enabled=True, weekdays=(1, 5), reference_time=utc)
+    raw = calls.method("apply", steps, routine, request, when=utc.replace(tzinfo=None))
+    data = json.loads(json.dumps(calls.encode(raw, utc)))
+    controller = SimpleNamespace(apply=AsyncMock())
+    await calls.resolve(controller, data, second)(controller)
+    controller.apply.assert_awaited_once_with(
+        steps, routine, replace(request, reference_time=second), when=second.replace(tzinfo=None)
+    )
+    assert second.date() != second.astimezone(datetime.UTC).date()
+    with pytest.raises(ValueError, match="start of this capture"):
+        calls.encode(raw, second)
+
+
+async def test_alarm_identity_is_read_after_validation_not_when_binding_the_plan() -> None:
+    start = FakeClock().local_start
+    request = AlarmRequest(enabled=True, reference_time=start)
+    data = json.loads(json.dumps(calls.encode(calls.live_alarm(request), start)))
+    identity = None
+
+    async def check(arg):
+        nonlocal identity
+        assert arg == request
+        identity = (1, 7)
+
+    controller = SimpleNamespace(
+        check_alarm=check, alarm_record_identity=lambda _: identity, configure_alarm=AsyncMock(),
+    )
+    execute = calls.resolve(controller, data, start)
+    assert identity is None
+    await execute(controller)
+    controller.configure_alarm.assert_awaited_once_with(replace(request, record_identity=(1, 7)))
+
+
+async def test_timed_stop_keeps_the_spec_key_direction_and_duration() -> None:
+    move = AsyncMock()
+    controller = SimpleNamespace(motor_control_specs=[SimpleNamespace(key="lift", timed_move_fn=move)])
+    stop = calls.stop(calls.timed_move("lift", False, 770), scheduled=True, after_s=0.125)
+    assert stop["stop_after_ms"] == 125 and stop["scheduled"]
+    await calls.resolve(controller, stop["move"], FakeClock().local_start)(controller)
+    move.assert_awaited_once_with(controller, False, 770)

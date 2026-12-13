@@ -81,8 +81,14 @@ Schema 4 adds these replay inputs and outputs:
   the budget, cancellation signal and start time. Stop at the first error.
   Each attempted step appends [offset_ms, foreground_operations_so_far]
   to ``step_starts`` in the result. Both counts are relative to this command.
-  Alarm reference ``local_start`` is the frozen UTC instant converted to the
-  indicated Home Assistant zone. A STOP wraps a move with a delay and scheduler
+  Time arguments use ``time`` and alarm arguments use ``alarm.reference_time``.
+  Both use ``local_start`` for the frozen UTC instant converted to the indicated
+  Home Assistant zone, or ``local_wall`` for the same reading without a zone.
+  A routine carries its fields under ``routine``. A live alarm binds the record
+  identity from the controller after the previous check. A service names the
+  action with all its typed fields in ``data``. An overlap lists two motions
+  (motor, action, offset and duration in milliseconds). A cover timed_move has
+  an up flag and a duration in ms. A STOP wraps a move with a delay and scheduler
   flag. A lease wraps a move with its mode, ceiling, duration and end offset.
   Its resource defaults to motor:back. An optional ``renew_after_ms`` resets
   the live deadline to this offset plus duration. Expiry signals cancellation. STOP also
@@ -183,7 +189,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Awaitable, Callable, Generator, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace, coroutine
 from typing import Any, cast
@@ -196,6 +202,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import wire_beds, wire_calls, wire_contract, wire_store  # noqa: E402
+from scripts.wire_calls import method as _method  # noqa: E402
 from scripts.wire_contract import same_json  # noqa: E402
 from scripts.wire_inputs import Scenario, build_scenarios, decode_factory, load_inputs  # noqa: E402
 from scripts.wire_store import SNAPSHOT_DIR, render, visible  # noqa: E402
@@ -375,7 +382,7 @@ Call = Callable[[Any], Awaitable[Any]]
 @dataclass(frozen=True)
 class Command:
     name: str
-    call: Call
+    call: wire_calls.Description
     # Whether the controller declares the command (a capability property or a
     # motor spec says the integration exposes it). A declared command that fails,
     # or a declared movement that writes nothing, is a coverage gap.
@@ -423,10 +430,6 @@ def _value(controller: Any, name: str, default: Any) -> Any:
         return getattr(controller, name)
     except Exception:  # noqa: BLE001
         return default
-
-
-def _method(name: str, *args: Any, **kwargs: Any) -> Call:
-    return lambda ctrl: getattr(ctrl, name)(*args, **kwargs)
 
 
 # Virtual time into a movement at which the user presses STOP.
@@ -479,7 +482,7 @@ def _stopped(call: Call, *, scheduled: bool = False, after_s: float = STOP_AFTER
     return run_scheduled if scheduled else run
 
 
-async def _flex_overlapping_motors(controller: Any) -> None:
+async def _overlap(controller: Any, moves: list[dict[str, Any]]) -> None:
     """Record Flex Remote's back + legs stream and its partial release."""
     from custom_components.adjustable_bed.command_scheduler import (
         DeviceCommandScheduler,
@@ -501,19 +504,23 @@ async def _flex_overlapping_motors(controller: Any) -> None:
         finally:
             coordinator.cancel_command = original_cancel
 
-    async def press(motor: str, duration: float) -> None:
+    async def press(move: dict[str, Any]) -> None:
+        motor = move["motor"]
         await scheduler.execute_stream_member(
             StreamMember(
-                motor=motor, resource=f"motor:{motor}", action="up",
-                deadline=math.inf, duration_s=duration,
+                motor=motor, resource=f"motor:{motor}", action=move["action"],
+                deadline=math.inf, duration_s=move["duration_ms"] / 1000,
             ),
             resources,
             run,
         )
 
-    back = asyncio.create_task(press("back", 0.3))
-    await asyncio.sleep(0.12)
-    await asyncio.gather(back, press("legs", 0.4))
+    first, second = moves
+    if first["at_ms"] != 0:
+        raise ValueError("first overlapping movement must start immediately")
+    running = asyncio.create_task(press(first))
+    await asyncio.sleep(second["at_ms"] / 1000)
+    await asyncio.gather(running, press(second))
 
 
 def _base_actions() -> list[str]:
@@ -541,6 +548,8 @@ def plan_commands(
     """
     from custom_components.adjustable_bed.beds.casper_base.controller import CasperBaseController
 
+    start = local_time or FROZEN_BASE.replace(tzinfo=datetime.UTC)
+    wall = start.replace(tzinfo=None)
     slots = max(int(_value(controller, "memory_slot_count", 0) or 0), 1)
     mlily_classic = controller._coordinator.bed_type == "mlily_classic"
     svenson = type(controller).__name__ == "SvenSonController"
@@ -563,7 +572,10 @@ def plan_commands(
             for action in ("up", "down", "stop"):
                 plan.append(Command(f"{motor}_{action}", _method(f"move_{motor}_{action}")))
     if controller._coordinator.bed_type in {"flex_remote", "aireloom_remote"}:
-        plan.append(Command("overlap:back_and_legs", _flex_overlapping_motors, True, movement=True))
+        plan.append(Command("overlap:back_and_legs", {"overlap": [
+            {"motor": "back", "action": "up", "at_ms": 0, "duration_ms": 300},
+            {"motor": "legs", "action": "up", "at_ms": 120, "duration_ms": 400},
+        ]}, True, movement=True))
     for name in ("stop_all", "preset_flat", "preset_zero_g", "preset_anti_snore", "preset_tv"):
         if mattress1st_without_release and name in {"stop_all", "preset_zero_g"}:
             continue
@@ -599,19 +611,30 @@ def plan_commands(
 
         variant = controller.profile.key
         if variant == "sealy-trial":
-            plan.append(Command("taly:target_pressure", AirbagAction(
-                "target_pressure", chamber=11, pressure=50,
-            ).execute, True))
+            plan.append(Command("taly:target_pressure", {
+                "service": "taly.airbag",
+                "data": asdict(AirbagAction("target_pressure", chamber=11, pressure=50)),
+            }, True))
         if variant in ("mono-v2", "stereo-v2"):
-            plan.append(Command("taly:save_schedule", TemperatureAction(
-                "save_schedule", hour=21, minute=45,
-            ).execute, True))
-            plan.append(Command("taly:super_cool", TemperatureAction("super_cool").execute, True))
+            plan.append(Command("taly:save_schedule", {
+                "service": "taly.temperature",
+                "data": asdict(TemperatureAction("save_schedule", hour=21, minute=45)),
+            }, True))
+            plan.append(Command("taly:super_cool", {
+                "service": "taly.temperature",
+                "data": asdict(TemperatureAction("super_cool")),
+            }, True))
         if variant == "mono-v1":
-            plan.append(Command("taly:cool", TemperatureAction("run", gear=10).execute, True))
+            plan.append(Command("taly:cool", {
+                "service": "taly.temperature",
+                "data": asdict(TemperatureAction("run", gear=10)),
+            }, True))
         if variant in ("mono-v1", "mono-v2", "stereo-v2", "hub-a3"):
             side = "right" if variant == "hub-a3" else ""
-            plan.append(Command("taly:refresh", TemperatureAction("refresh", side=side).execute, True))
+            plan.append(Command("taly:refresh", {
+                "service": "taly.temperature",
+                "data": asdict(TemperatureAction("refresh", side=side)),
+            }, True))
 
     if controller._coordinator.bed_type == "ergosportive":
         from custom_components.adjustable_bed.alarm import AlarmRequest
@@ -621,14 +644,12 @@ def plan_commands(
             wake_action="none" if controller.profile.secondary_release else "zero_g",
             light_effect="fade_on" if controller.profile.secondary_release else None,
             light_duration=20 if controller.profile.secondary_release else None,
-            reference_time=FROZEN_BASE,
+            reference_time=wall,
         )
 
-        async def set_ergosportive_alarm(ctrl: Any) -> None:
-            await ctrl.async_prepare_alarm_capability()
-            await ctrl.configure_alarm(alarm)
-
-        plan.append(Command("ergosportive:alarm", set_ergosportive_alarm, True))
+        plan.append(Command("ergosportive:alarm", wire_calls.steps(
+            _method("async_prepare_alarm_capability"), _method("configure_alarm", alarm),
+        ), True))
         plan.append(Command("ergosportive:timed_flat", _method("set_timed_flat", 20), True))
 
     # Added coverage: further memory slots, other actions and controller specs.
@@ -662,18 +683,16 @@ def plan_commands(
         specs = ()
     # The cover entities the integration creates, through their own callables.
     for spec in specs:
-        plan.append(Command(f"cover:{spec.key}_open", spec.open_fn, True, movement=True))
-        plan.append(Command(f"cover:{spec.key}_close", spec.close_fn, True, movement=True))
-        plan.append(Command(f"cover:{spec.key}_stop", spec.stop_fn, True))
+        plan.append(Command(f"cover:{spec.key}_open", wire_calls.cover(spec.key, "open"), True, movement=True))
+        plan.append(Command(f"cover:{spec.key}_close", wire_calls.cover(spec.key, "close"), True, movement=True))
+        plan.append(Command(f"cover:{spec.key}_stop", wire_calls.cover(spec.key, "stop"), True))
         if controller._coordinator.bed_type == "aeroflex" and spec.timed_move_fn is not None:
             for up in (True, False):
-                timed_move = spec.timed_move_fn
-
-                async def timed(ctrl, move=timed_move, direction=up):
-                    await move(ctrl, direction, 220)
-
                 direction = "up" if up else "down"
-                plan.append(Command(f"timed:{spec.key}_{direction}", timed, True, movement=True))
+                plan.append(Command(
+                    f"timed:{spec.key}_{direction}", wire_calls.timed_move(spec.key, up, 220),
+                    True, movement=True,
+                ))
     done = {c.name for c in plan} | {
         f"move_{m}_{a}" for m in MOTORS for a in ("up", "down", "stop")
     }
@@ -692,7 +711,7 @@ def plan_commands(
     for name in _base_actions():
         if name not in done and _overrides(controller, name):
             plan.append(Command(name, _method(name), _flag(controller, ACTION_FLAGS.get(name))))
-    plan.extend(_argument_commands(controller))
+    plan.extend(_argument_commands(controller, wall))
     if controller._coordinator.bed_type == "linx":
         from custom_components.adjustable_bed.profiles.linx import ALARM_POSITIONS
 
@@ -722,17 +741,17 @@ def plan_commands(
             scheduled, after_s = True, controller.profile.queue_ms / 1000 + 0.05
         if stop_during_timed_move and spec.timed_move_fn is not None:
             for direction, up in (("open", True), ("close", False)):
-                call = functools.partial(spec.timed_move_fn, up=up, duration_ms=1000)
+                call = {**wire_calls.timed_move(spec.key, up, 1000), "keywords": True}
                 plan.append(Command(
-                    f"stop:{spec.key}_{direction}", _stopped(call, scheduled=True, after_s=0.125),
+                    f"stop:{spec.key}_{direction}", wire_calls.stop(call, scheduled=True, after_s=0.125),
                     True, movement=True,
                 ))
             continue
         plan.append(Command(
-            f"stop:{spec.key}_open", _stopped(spec.open_fn, scheduled=scheduled, after_s=after_s), True, movement=True
+            f"stop:{spec.key}_open", wire_calls.stop(wire_calls.cover(spec.key, "open"), scheduled, after_s), True, movement=True
         ))
         plan.append(Command(
-            f"stop:{spec.key}_close", _stopped(spec.close_fn, scheduled=scheduled, after_s=after_s), True, movement=True
+            f"stop:{spec.key}_close", wire_calls.stop(wire_calls.cover(spec.key, "close"), scheduled, after_s), True, movement=True
         ))
     for spec in _value(controller, "controller_button_specs", ()):
         # These gesture buttons only cancel a hold. The movement and
@@ -742,25 +761,22 @@ def plan_commands(
         if getattr(controller, "app", None) == "tss_remote" and not controller.controller_button_available(spec.key):
             # Dedicated saves are real entities gated by the app's Hold mode.
             # Reach them through that selector, without inventing startup state.
-            async def hold_mode_save(ctrl: Any, button=spec) -> None:
-                selector = next(s for s in ctrl.controller_select_specs if s.key == "dreamlab_press_mode")
-                await selector.select_fn(ctrl, "hold")
-                await button.press_fn(ctrl)
-
-            plan.append(Command(f"hold_mode:button:{spec.key}", hold_mode_save, True))
+            plan.append(Command(f"hold_mode:button:{spec.key}", wire_calls.steps(
+                wire_calls.set_value("select", "dreamlab_press_mode", "hold"),
+                wire_calls.press(spec.key),
+            ), True))
             continue
         if (
             spec.requires_live_connection or spec.key == "mlily0_reapply_alarm"
         ) and not controller.controller_button_available(spec.key):
             continue
-        press = spec.confirmed_press_fn if spec.enforce_confirmation else None
-        plan.append(Command(f"button:{spec.key}", press or spec.press_fn, True))
+        plan.append(Command(f"button:{spec.key}", wire_calls.press(spec.key), True))
     for spec in _value(controller, "controller_select_specs", ()):
         for option in spec.options:
             plan.append(
                 Command(
                     f"select:{spec.key}={option}",
-                    lambda ctrl, fn=spec.select_fn, o=option: fn(ctrl, o),
+                    wire_calls.set_value("select", spec.key, option),
                     True,
                 )
             )
@@ -769,7 +785,7 @@ def plan_commands(
             plan.append(
                 Command(
                     f"switch:{spec.key}={'on' if on else 'off'}",
-                    lambda ctrl, fn=spec.set_fn, v=on: fn(ctrl, v),
+                    wire_calls.set_value("switch", spec.key, on),
                     True,
                 )
             )
@@ -778,13 +794,13 @@ def plan_commands(
             # The connect reply contains a 25% minimum. Use it before any
             # settings write replaces the cached values.
             plan.insert(0, Command(
-                f"number:{spec.key}=80", lambda ctrl, fn=spec.set_fn, v=80: fn(ctrl, v), True,
+                f"number:{spec.key}=80", wire_calls.set_value("number", spec.key, 80), True,
             ))
         for bound in dict.fromkeys((spec.native_min_value, spec.native_max_value)):
             plan.append(
                 Command(
                     f"number:{spec.key}={bound:g}",
-                    lambda ctrl, fn=spec.set_fn, v=bound: fn(ctrl, v),
+                    wire_calls.set_value("number", spec.key, bound),
                     True,
                 )
             )
@@ -793,7 +809,7 @@ def plan_commands(
             plan.append(
                 Command(
                     f"climate:{spec.key}={'on' if value else 'off'}",
-                    lambda ctrl, fn=spec.set_fn, power=value: fn(ctrl, power, None),
+                    wire_calls.climate(spec.key, power=value),
                     True,
                 )
             )
@@ -801,7 +817,7 @@ def plan_commands(
             plan.append(
                 Command(
                     f"climate:{spec.key}={target:g}",
-                    lambda ctrl, fn=spec.set_fn, temp=target: fn(ctrl, None, temp),
+                    wire_calls.climate(spec.key, temperature=target),
                     True,
                 )
             )
@@ -810,32 +826,28 @@ def plan_commands(
     if controller._coordinator.bed_type == "ai_bed":
         from custom_components.adjustable_bed.beds.ai_bed.requests import Request
 
-        async def ai_bed_request(ctrl, request):
-            await ctrl.execute_request(request, await ctrl.prepare_request(request))
-
         if controller.profile.key in ("305", "209"):
-            plan.append(Command(
-                "sleep_aid:save", lambda ctrl: ai_bed_request(
-                    ctrl, Request("sleep_aid", head=2, foot=3, duration=15),
-                ), True,
-            ))
+            plan.append(Command("sleep_aid:save", {
+                "service": "ai_bed.request",
+                "data": asdict(Request("sleep_aid", head=2, foot=3, duration=15)),
+            }, True))
         if controller.profile.key == "209":
-            plan.append(Command(
-                "settings_query", lambda ctrl: ai_bed_request(ctrl, Request("settings_query")), True,
-            ))
+            plan.append(Command("settings_query", {
+                "service": "ai_bed.request", "data": asdict(Request("settings_query")),
+            }, True))
     if controller._coordinator.bed_type == "nordic_ergo" and controller.alarm_capability:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
         for enabled, wake in ((True, "memory_1"), (False, "none")):
             alarm = AlarmRequest(enabled=enabled, hour=8, minute=4, wake_action=wake,
-                                 reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+                                 reference_time=wall)
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "stareep" and controller.alarm_capability:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
         for enabled, sound in ((True, "alarm"), (True, "none"), (False, "alarm")):
             request = AlarmRequest(
-                enabled=enabled, hour=7, minute=30, sound=sound, reference_time=local_time or FROZEN_BASE,
+                enabled=enabled, hour=7, minute=30, sound=sound, reference_time=start,
             )
             plan.append(Command(f"set_alarm:{enabled}:{sound}", _method("configure_alarm", request), True))
     if controller._coordinator.bed_type == "konfurt":
@@ -843,7 +855,7 @@ def plan_commands(
 
         for enabled, wake in ((False, "none"), (True, "none"), (True, "massage"), (True, "memory_1")):
             alarm = AlarmRequest(enabled=enabled, hour=7, minute=30, wake_action=wake,
-                                 reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+                                 reference_time=wall)
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "shus":
         from custom_components.adjustable_bed.alarm import AlarmRequest
@@ -851,7 +863,7 @@ def plan_commands(
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, hour=6, minute=30, weekdays=(0, 1, 2, 3, 4) if enabled else (),
-                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
         plan.extend((
@@ -870,7 +882,7 @@ def plan_commands(
                 enabled=enabled, hour=7, minute=30, wake_action=wake,
                 massage=enabled and wake == "none",
                 massage_zone=capability.massage_zones[0] if enabled and wake == "none" else None,
-                reference_time=local_time or FROZEN_BASE,
+                reference_time=start,
             )
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", request), True))
     if mlily_classic and controller.faceplate == "Y6RM":
@@ -885,24 +897,23 @@ def plan_commands(
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, wake_action=wake, time_provided=False,
-                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "suta_king_koil":
         # A mode requires an active zone. Keep both writes in this one command.
         for index, command in enumerate(plan):
-            if command.name.startswith("select:suta_king_koil_massage_mode="):
-                mode = command.name.split("=", 1)[1]
-                plan[index] = replace(command, call=wire_calls.Steps((
-                    _method("set_step", "HEAD", 1), _method("set_mode", mode),
-                )))
+            if command.call.get("key") == "suta_king_koil_massage_mode":
+                plan[index] = replace(command, call=wire_calls.steps(
+                    _method("set_step", "HEAD", 1), _method("set_mode", command.call["value"]),
+                ))
         for operation in ("SA", "CA", "DA"):
             plan.append(Command(f"alarm:{operation}", _method("alarm_operation", operation, [0, 6], 7, 30), True))
     if controller._coordinator.bed_type == "powersbedding":
         from custom_components.adjustable_bed.alarm import AlarmRequest
         for enabled, wake in ((True, "memory_1"), (True, "massage"), (False, "none")):
             alarm = AlarmRequest(enabled=enabled, hour=7, minute=30, weekdays=(0, 1, 2, 3, 4),
-                                 wake_action=wake, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+                                 wake_action=wake, reference_time=wall)
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "mattresspoint":
         from custom_components.adjustable_bed.alarm import AlarmRequest
@@ -910,19 +921,19 @@ def plan_commands(
         for action, weekdays in (("memory_1", ()), ("massage", (0, 3))):
             alarm = AlarmRequest(
                 enabled=True, hour=6, minute=45, wake_action=action, weekdays=weekdays,
-                confirm_custom_position=True, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                confirm_custom_position=True, reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{action}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "movita":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
         alarm = AlarmRequest(enabled=True, hour=6, minute=30, weekdays=(0, 1, 2, 3, 4),
-                             wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+                             wake_action="zero_g", reference_time=wall)
         plan.append(Command("set_alarm:weekdays", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "ronco_motion":
         from custom_components.adjustable_bed.alarm import AlarmRequest
         for enabled, wake_action in ((True, "zero_g"), (True, "anti_snore"), (True, "memory_1"), (False, "none")):
-            alarm = AlarmRequest(enabled=enabled, hour=7, minute=15, wake_action=wake_action, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+            alarm = AlarmRequest(enabled=enabled, hour=7, minute=15, wake_action=wake_action, reference_time=wall)
             plan.append(Command(f"set_alarm:{enabled}:{wake_action}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "okimattmotion":
         from custom_components.adjustable_bed.alarm import AlarmRequest
@@ -930,7 +941,7 @@ def plan_commands(
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, hour=7, minute=45, wake_action="wake_mode_1",
-                sleep_timer=20, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                sleep_timer=20, reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type in {"adjustable_lift_bed", "ergobed", "moodbase", "vivasleep"} and controller.alarm_capability:
@@ -939,7 +950,7 @@ def plan_commands(
         for intensity in (0, 1, 2):
             alarm = AlarmRequest(
                 enabled=bool(intensity), hour=6, minute=45, massage_intensity=intensity or 1,
-                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{intensity}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "progressive_sleep" and controller.alarm_capability:
@@ -949,7 +960,7 @@ def plan_commands(
             alarm = AlarmRequest(
                 enabled=enabled, slot=1, hour=7, minute=30, weekdays=(0, 2, 6),
                 wake_action="zero_g", head_massage_level=3, foot_massage_level=2, light=True,
-                time_provided=enabled, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                time_provided=enabled, reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     from custom_components.adjustable_bed.beds.richmat_app.garvee import GarveeController
@@ -960,7 +971,7 @@ def plan_commands(
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, slot=2, hour=7, minute=45, weekdays=(0, 6),
-                wake_action="anti_snore", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                wake_action="anti_snore", reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if (
@@ -973,22 +984,18 @@ def plan_commands(
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, hour=6, minute=30, wake_action="memory_1", massage=True,
-                weekdays=tuple(range(7)), reference_time=local_time or FROZEN_BASE.replace(tzinfo=datetime.UTC),
+                weekdays=tuple(range(7)), reference_time=start,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "morpheus":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
-        async def set_morpheus_alarm(ctrl: Any, request: AlarmRequest) -> None:
-            await ctrl.check_alarm(request)
-            await ctrl.configure_alarm(replace(request, record_identity=ctrl.alarm_record_identity(request)))
-
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, hour=7, minute=30, weekdays=(0, 1, 2, 3, 4),
-                wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                wake_action="zero_g", reference_time=wall,
             )
-            plan.append(Command(f"set_alarm:{enabled}", lambda c, r=alarm: set_morpheus_alarm(c, r), True))
+            plan.append(Command(f"set_alarm:{enabled}", wire_calls.live_alarm(alarm), True))
     if (
         controller._coordinator.bed_type == "harlequin"
         and controller.profile.split_sleep
@@ -998,23 +1005,19 @@ def plan_commands(
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, hour=7, minute=30, weekdays=tuple(range(7)),
-                wake_action="zero_g", reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                wake_action="zero_g", reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "motionflex" and controller.alarm_capability and controller.alarm_capability.live_slots:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
-        async def save_motionflex_alarm(ctrl: Any, request: AlarmRequest) -> None:
-            await ctrl.check_alarm(request)
-            await ctrl.configure_alarm(replace(request, record_identity=ctrl.alarm_record_identity(request)))
-
         add = AlarmRequest(
             enabled=True, hour=6, minute=30, weekdays=(0, 1, 2, 3, 4), wake_action="zero_g",
-            slot_provided=False, reference_time=FROZEN_BASE.replace(tzinfo=datetime.UTC),
+            slot_provided=False, reference_time=start,
         )
         edit = replace(add, slot_provided=True, slot=3, hour=7, minute=45, weekdays=(), wake_action="anti_snore")
         for name, request in (("repeat_alarm:add", add), ("repeat_alarm:edit", edit)):
-            plan.append(Command(name, lambda c, r=request: save_motionflex_alarm(c, r), True))
+            plan.append(Command(name, wire_calls.live_alarm(request), True))
         plan.append(Command("repeat_alarm:delete", _method("delete_repeat_alarm", 3), True))
     if controller._coordinator.bed_type == "flexx_link" and controller.alarm_capability:
         from custom_components.adjustable_bed.alarm import AlarmRequest
@@ -1022,7 +1025,7 @@ def plan_commands(
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, hour=7, minute=30, wake_action="zero_g",
-                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                reference_time=wall,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     for name in sorted(LATE_ACTIONS):
@@ -1032,44 +1035,23 @@ def plan_commands(
         from custom_components.adjustable_bed.beds.ultramatic.state import AlarmSettings
 
         for wake_type in (1, 2, 3):
-
-            async def set_ultramatic_alarm(ctrl: Any, wake_type: int = wake_type) -> None:
-                await ctrl.set_alarm(ctrl.prepare_alarm(AlarmSettings(6, 30, 127, wake_type, True)))
-
-            plan.append(Command(f"ultramatic_alarm_type_{wake_type}", set_ultramatic_alarm, True))
-
-        async def disable_ultramatic_alarm(ctrl: Any) -> None:
-            from custom_components.adjustable_bed.alarm import AlarmError
-
-            if ctrl._side() == "AB":
-                # These frozen replies contain unequal A/B alarm records.
-                # A display fallback must never authorize a combined overwrite.
-                try:
-                    ctrl.prepare_alarm(None, disable=True)
-                except AlarmError as error:
-                    if error.translation_key == "alarm_refresh_needed":
-                        return
-                    raise
-                raise AssertionError("Unequal Ultramatic records authorized a combined disable")
-            try:
-                plan = ctrl.prepare_alarm(None, disable=True)
-            except AlarmError as error:
-                if error.translation_key == "alarm_already_off":
-                    return  # Nothing is sent for an alarm that is already off.
-                raise
-            await ctrl.set_alarm(plan)
-
-        plan.append(Command("ultramatic_alarm_disable", disable_ultramatic_alarm, True))
+            plan.append(Command(f"ultramatic_alarm_type_{wake_type}", {
+                "service": "ultramatic.set_alarm",
+                "data": asdict(AlarmSettings(6, 30, 127, wake_type, True)),
+            }, True))
+        plan.append(Command("ultramatic_alarm_disable", {
+            "service": "ultramatic.disable_alarm", "data": {},
+        }, True))
     if controller._coordinator.bed_type == "shuda":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
         plan.extend((
             Command("shuda_alarm_weekdays", _method("configure_alarm", AlarmRequest(
                 enabled=True, slot=1, hour=7, minute=30, weekdays=(0, 1, 2, 3, 4),
-                wake_action="memory_1", confirm_custom_position=True, reference_time=FROZEN_BASE,
+                wake_action="memory_1", confirm_custom_position=True, reference_time=wall,
             )), True),
             Command("shuda_alarm_disable", _method("configure_alarm", AlarmRequest(
-                enabled=False, slot=2, reference_time=FROZEN_BASE,
+                enabled=False, slot=2, reference_time=wall,
             )), True),
         ))
     if controller._coordinator.bed_type == "sleeptime":
@@ -1078,10 +1060,10 @@ def plan_commands(
         plan.extend((
             Command("sleeptime_alarm_weekdays", _method("configure_alarm", AlarmRequest(
                 enabled=True, hour=7, minute=30, weekdays=(0, 1, 2, 3, 4),
-                wake_action="memory_1", reference_time=FROZEN_BASE,
+                wake_action="memory_1", reference_time=wall,
             )), True),
             Command("sleeptime_alarm_disable", _method("configure_alarm", AlarmRequest(
-                enabled=False, reference_time=FROZEN_BASE,
+                enabled=False, reference_time=wall,
             )), True),
         ))
     if late_clock and _overrides(controller, "sync_clock"):
@@ -1100,7 +1082,7 @@ def plan_commands(
             request = AlarmRequest(
                 enabled=enabled, hour=7, minute=30,
                 weekdays=(0,) if enabled and capability is not None and capability.weekdays else (),
-                reference_time=FROZEN_BASE.replace(tzinfo=datetime.UTC),
+                reference_time=start,
                 wake_action=wake_action if enabled and wake_action is not None else "none",
             )
             plan.append(Command(
@@ -1110,7 +1092,7 @@ def plan_commands(
     if controller._coordinator.bed_type == "thrivesleep":
         from custom_components.adjustable_bed.alarm import AlarmRequest
         alarm = AlarmRequest(enabled=True, hour=7, minute=30, slot=1, wake_action="zero_g",
-            weekdays=(0, 1, 2, 3, 4), reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))
+            weekdays=(0, 1, 2, 3, 4), reference_time=wall)
         plan.extend((Command("light_rgb", _method("light_rgb", (1, 2, 3)), True),
                      Command("repeat_alarm", _method("configure_alarm", alarm), True),
                      Command("delete_alarm", _method("delete_alarm", 1), True)))
@@ -1121,11 +1103,11 @@ def plan_commands(
         for label, request in (
             ("tempur_alarm_daily", AlarmRequest(
                 enabled=True, weekdays=tuple(range(7)), hour=7, minute=30, wake_action="memory_4", massage=True,
-                confirm_custom_position=True, reference_time=local_time or FROZEN_BASE,
+                confirm_custom_position=True, reference_time=start,
             )),
-            ("tempur_alarm_clear", AlarmRequest(enabled=False, reference_time=local_time or FROZEN_BASE)),
+            ("tempur_alarm_clear", AlarmRequest(enabled=False, reference_time=start)),
             ("tempur_alarm_signed_today", AlarmRequest(
-                enabled=True, weekdays=tuple(range(7)), hour=0, minute=0, massage=True, reference_time=local_time or FROZEN_BASE,
+                enabled=True, weekdays=tuple(range(7)), hour=0, minute=0, massage=True, reference_time=start,
             )),
         ):
             plan.append(Command(label, _method("configure_alarm", request), True))
@@ -1135,7 +1117,7 @@ def plan_commands(
             from custom_components.adjustable_bed.alarm import AlarmRequest
             from custom_components.adjustable_bed.codec.ar_connect import Routine
             plan.extend([
-                Command("routine:create_wake", _method("configure_alarm", AlarmRequest(enabled=True, hour=7, minute=30, duration=10, reference_time=datetime.datetime.fromisoformat(FROZEN_NOW))), True),
+                Command("routine:create_wake", _method("configure_alarm", AlarmRequest(enabled=True, hour=7, minute=30, duration=10, reference_time=wall)), True),
                 Command("routine:create_sleep", _method("put_routine", Routine(True, "sleep", 22, 45, 5)), True),
                 Command("routine:update_12", _method("put_routine", Routine(False, "wake", 8, 0, 20), "12"), True),
                 Command("routine:delete_12", _method("delete_routine", "12"), True),
@@ -1159,10 +1141,10 @@ def plan_commands(
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, hour=6, minute=45, weekdays=(0, 3, 6) if enabled else (),
-                wake_action=wake if enabled else "none", reference_time=local_time or FROZEN_BASE,
+                wake_action=wake if enabled else "none", reference_time=start,
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
-    return plan
+    return [replace(c, call=wire_calls.encode(c.call, start)) for c in plan]
 
 
 def _betterliving2_historical_actions(plan: list[Command], protocol: str) -> list[Command]:
@@ -1173,12 +1155,6 @@ def _betterliving2_historical_actions(plan: list[Command], protocol: str) -> lis
     exercise their frozen encodings, with no duration or effect claimed. Do not
     reconstruct removed entities or actions to satisfy the snapshot.
     """
-    from custom_components.adjustable_bed.beds.keeson.betterliving2 import require
-    from custom_components.adjustable_bed.beds.keeson.betterliving2_services import (
-        DiagnosticAction,
-        execute_diagnostic_action,
-    )
-
     if protocol not in {"P1", "P2", "P3"}:
         raise ValueError("Unknown BetterLiving2 snapshot route")
     historical = {
@@ -1200,10 +1176,10 @@ def _betterliving2_historical_actions(plan: list[Command], protocol: str) -> lis
     query_and_clock = [
         Command(
             "button:betterliving2_refresh_alarm",
-            lambda ctrl: execute_diagnostic_action(require(ctrl), DiagnosticAction.REFRESH_ALARM),
+            {"service": "betterliving2.diagnostic", "data": {"action": "refresh_alarm"}},
             True,
         ),
-        Command("button:betterliving2_sync_clock", lambda ctrl: require(ctrl).sync_clock(), True),
+        Command("button:betterliving2_sync_clock", _method("sync_clock"), True),
     ]
     result = list(plan)
     result[anchors[0] + 1 : anchors[0] + 1] = query_and_clock
@@ -1211,7 +1187,7 @@ def _betterliving2_historical_actions(plan: list[Command], protocol: str) -> lis
         result.extend(
             Command(
                 f"number:betterliving2_massage_timer={value}",
-                lambda ctrl, value=value: require(ctrl).set_level("timer", value),
+                _method("set_level", "timer", value),
                 True,
             )
             for value in (-1, 2)
@@ -1220,16 +1196,14 @@ def _betterliving2_historical_actions(plan: list[Command], protocol: str) -> lis
         result.append(
             Command(
                 "button:betterliving2_refresh_massage",
-                lambda ctrl: execute_diagnostic_action(
-                    require(ctrl), DiagnosticAction.REFRESH_MASSAGE
-                ),
+                {"service": "betterliving2.diagnostic", "data": {"action": "refresh_massage"}},
                 True,
             )
         )
     return result
 
 
-def _argument_commands(controller: Any) -> list[Command]:
+def _argument_commands(controller: Any, wall: datetime.datetime) -> list[Command]:
     """One representative call of each implemented action that takes arguments."""
     c = controller
     out: list[Command] = []
@@ -1376,7 +1350,7 @@ def _argument_commands(controller: Any) -> list[Command]:
         "supports_rmcontrol_alarm_time_sync",
         "rmcontrol_sync_alarm_time",
         "rmcontrol_sync_alarm_time",
-        FROZEN_BASE,
+        wall,
     )
     add("supports_solace_audio", "solace_select_music", "solace_music_1", 1)
     add("supports_solace_audio", "solace_set_audio_volume", "solace_volume_5", 5)
@@ -3197,6 +3171,8 @@ STARTUP_HOOKS: dict[str, tuple[str, ...]] = {
 def _operation(
     controller: Any, recorder: Recorder, clock: FakeClock, call: wire_calls.Description,
 ) -> Call:
+    if "overlap" in call:
+        return lambda ctrl: _overlap(ctrl, call["overlap"])
     if "move" not in call:
         return wire_calls.resolve(controller, call, clock.local_start)
     move = wire_calls.resolve(controller, call["move"], clock.local_start)
@@ -3219,13 +3195,13 @@ def _operation(
 
 
 async def _run_command(
-    controller: Any, recorder: Recorder, clock: FakeClock, command: Command
+    controller: Any, recorder: Recorder, clock: FakeClock, name: str, call: Call,
 ) -> dict[str, Any]:
     recorder.events.clear()
     cancel = controller._coordinator.cancel_command  # noqa: SLF001
     cancel.clear()
     clock.begin_phase()
-    cap, budget = COMMAND_LIMITS.get(command.name, (HOLD_CAP_S, COMMAND_BUDGET_S))
+    cap, budget = COMMAND_LIMITS.get(name, (HOLD_CAP_S, COMMAND_BUDGET_S))
 
     async def release(delay: float) -> None:
         await asyncio.sleep(delay)
@@ -3235,7 +3211,6 @@ async def _run_command(
     try:
         try:
             step_starts: list[list[int]] = []
-            call = command.call
             if isinstance(call, wire_calls.Steps):
                 def mark() -> None:
                     step_starts.append([round(clock.elapsed * 1000), len(recorder.events)])
@@ -3509,10 +3484,8 @@ async def _capture(
                 local_time=clock.local_start if model is not None else None,
             )
             indexed = _index_plan(plan)
+            calls = {key: c.call for key, c in indexed.items()}
             if recipe is not None:
-                calls = {
-                    key: wire_calls.describe(c.name, c.call, clock.local_start) for key, c in indexed.items()
-                }
                 if recipe.blocked_hold and (
                     controller.execution.hold is not None or controller.held_control_options
                     or controller.supports_held_control
@@ -3527,17 +3500,19 @@ async def _capture(
                     if name in indexed:
                         raise ValueError(f"duplicate recipe call {name}")
                     calls[name] = call
-                    operation = _operation(controller, recorder, clock, call)
-                    indexed[name] = Command(name, operation, True, name in leases)
+                    indexed[name] = Command(name, call, True, name in leases)
                 for name, diagnostics in recipe.observe_after.items():
                     calls[name] = {**calls[name], "observe_after": list(diagnostics)}
         else:
             calls = {name: row["call"] for name, row in recorded.items()
                      if name not in {"connect", "background"}}
             indexed = {
-                key: Command(recorded[key].get("name", key), _operation(controller, recorder, clock, call))
+                key: Command(recorded[key].get("name", key), call)
                 for key, call in calls.items() if "reconnect" not in call
             }
+        operations = {
+            key: _operation(controller, recorder, clock, command.call) for key, command in indexed.items()
+        }
         reconnects = {call["after"]: name for name, call in calls.items() if "reconnect" in call}
         shus_feedback = None
         if saved is None and scenario.bed_type == "shus":
@@ -3575,7 +3550,7 @@ async def _capture(
                     recipe.loss_after_ms / 1000, client.lose_link, trigger,
                 )
             starts[row_id] = recorder.now_ms
-            result = await _run_command(controller, recorder, clock, command)
+            result = await _run_command(controller, recorder, clock, command.name, operations[row_id])
             if fields := calls.get(row_id, {}).get("observe_after"):
                 sample(fields)
             if client.lost:

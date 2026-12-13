@@ -1,19 +1,20 @@
-"""Data form of the pilot's controller calls and entity operations.
+"""Construct command data explicitly and bind it on a connected controller.
 
-Capture describes the existing callables. Replay resolves only these descriptions
-on the connected controller. Never infer a method or its arguments from a row ID.
+Only the capture plan chooses a method, entity, service or gesture. Its ID is
+for review. The same resolver executes the data during capture and replay.
 """
 
 from __future__ import annotations
 
 import datetime
-import inspect
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict, dataclass
-from types import FunctionType
-from typing import Any
+from dataclasses import asdict, dataclass, replace
+from typing import TYPE_CHECKING, Any, Literal
 
 from scripts.wire_beds import FiniteProbe
+
+if TYPE_CHECKING:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
 
 type Description = dict[str, Any]
 type Operation = Callable[[Any], Awaitable[Any]]
@@ -35,80 +36,195 @@ class Steps:
             await action(controller)
 
 
-def _encode(value: Any, start: datetime.datetime) -> Any:
-    from custom_components.adjustable_bed.alarm import AlarmRequest
+def method(name: str, *args: Any, **kwargs: Any) -> Description:
+    """Keep typed arguments until the capture instant is known."""
+    return {"method": name, "args": list(args), "kwargs": kwargs}
 
+
+def cover(key: str, action: Literal["open", "close", "stop"]) -> Description:
+    return {"entity": "cover", "key": key, "action": action}
+
+
+def timed_move(key: str, up: bool, duration_ms: int) -> Description:
+    return {
+        "entity": "cover",
+        "key": key,
+        "action": "timed_move",
+        "up": up,
+        "duration_ms": duration_ms,
+    }
+
+
+def stop(move: Description, scheduled: bool, after_s: float) -> Description:
+    return {"stop_after_ms": round(after_s * 1000), "scheduled": scheduled, "move": move}
+
+
+def press(key: str) -> Description:
+    return {"entity": "button", "key": key, "action": "press"}
+
+
+def set_value(
+    kind: Literal["select", "switch", "number"], key: str, value: str | bool | float
+) -> Description:
+    return {"entity": kind, "key": key, "value": value}
+
+
+def climate(
+    key: str, *, power: bool | None = None, temperature: float | None = None
+) -> Description:
+    if (power is None) == (temperature is None):
+        raise ValueError("choose exactly one of power or temperature")
+    option = {"power": power} if power is not None else {"temperature": temperature}
+    return {"entity": "climate", "key": key, **option}
+
+
+def steps(*actions: Description) -> Description:
+    return {"steps": list(actions)}
+
+
+def live_alarm(request: AlarmRequest) -> Description:
+    return steps(
+        method("check_alarm", request),
+        {**method("configure_alarm", request), "bind": "alarm_record_identity"},
+    )
+
+
+def _reference(value: datetime.datetime, start: datetime.datetime) -> str:
+    if value.tzinfo is None and value == start.replace(tzinfo=None):
+        return "local_wall"
+    if value == start:
+        return "local_start"
+    raise ValueError("time argument must refer to the start of this capture")
+
+
+def _time(reference: str, start: datetime.datetime) -> datetime.datetime:
+    if reference == "local_wall":
+        return start.replace(tzinfo=None)
+    if reference == "local_start":
+        return start
+    raise ValueError(f"unknown time source {reference!r}")
+
+
+def encode(value: Any, start: datetime.datetime) -> Any:
+    """Encode a plan, including nested typed values, without inspecting a callable."""
+    if value is None or isinstance(value, (int, str, float)):
+        return value
+    if isinstance(value, dict):
+        return {k: encode(v, start) for k, v in value.items()}
+    if isinstance(value, list):
+        return [encode(v, start) for v in value]
     if isinstance(value, tuple):
-        return {"tuple": list(value)}
+        return {"tuple": [encode(v, start) for v in value]}
+    if isinstance(value, datetime.datetime):
+        return {"time": _reference(value, start)}
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+    from custom_components.adjustable_bed.codec.ar_connect import Routine
+
     if isinstance(value, AlarmRequest):
-        if value.reference_time != start:
-            raise ValueError("alarm needs an explicit reference time")
-        return {"alarm": {
-            **asdict(value), "weekdays": list(value.weekdays),
-            "reference_time": "local_start",
-        }}
-    return value
+        fields = asdict(value)
+        fields["reference_time"] = _reference(value.reference_time, start)
+        fields["weekdays"] = list(value.weekdays)
+        if value.record_identity is not None:
+            fields["record_identity"] = list(value.record_identity)
+        return {"alarm": fields}
+    if isinstance(value, Routine):
+        return {"routine": {**asdict(value), "weekdays": list(value.weekdays)}}
+    raise TypeError(f"unrepresented call argument {type(value).__name__}")
 
 
 def _decode(value: Any, start: datetime.datetime) -> Any:
-    if isinstance(value, dict) and "tuple" in value:
-        return tuple(value["tuple"])
-    if isinstance(value, dict) and "alarm" in value:
+    if isinstance(value, list):
+        return [_decode(v, start) for v in value]
+    if not isinstance(value, dict):
+        return value
+    if value.keys() == {"tuple"}:
+        return tuple(_decode(v, start) for v in value["tuple"])
+    if value.keys() == {"time"}:
+        return _time(value["time"], start)
+    if value.keys() == {"alarm"}:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
         fields = dict(value["alarm"])
-        if fields["reference_time"] != "local_start":
-            raise ValueError("unknown alarm time source")
-        fields["reference_time"] = start
+        fields["reference_time"] = _time(fields["reference_time"], start)
         fields["weekdays"] = tuple(fields["weekdays"])
         if fields["record_identity"] is not None:
             fields["record_identity"] = tuple(fields["record_identity"])
         return AlarmRequest(**fields)
-    return value
+    if value.keys() == {"routine"}:
+        from custom_components.adjustable_bed.codec.ar_connect import Routine
+
+        fields = dict(value["routine"])
+        fields["weekdays"] = tuple(fields["weekdays"])
+        return Routine(**fields)
+    return {k: _decode(v, start) for k, v in value.items()}
 
 
-def _cover(name: str) -> Description:
-    key, action = name.rsplit("_", 1)
-    return {"entity": "cover", "key": key, "action": action}
+def _service(call: Description, start: datetime.datetime) -> Operation:
+    """Explicit service cases that prepare typed inputs or validate an action."""
+    name = call["service"]
+    data = _decode(call["data"], start)
+    if name == "taly.airbag":
+        from custom_components.adjustable_bed.beds.taly.airbag import AirbagAction
+
+        return AirbagAction(**data).execute
+    if name == "taly.temperature":
+        from custom_components.adjustable_bed.beds.taly.temperature import TemperatureAction
+
+        return TemperatureAction(**data).execute
+    if name == "ai_bed.request":
+        from custom_components.adjustable_bed.beds.ai_bed.requests import Request
+
+        request = Request(**data)
+
+        async def send(ctrl: Any) -> None:
+            await ctrl.execute_request(request, await ctrl.prepare_request(request))
+
+        return send
+    if name == "betterliving2.diagnostic":
+        from custom_components.adjustable_bed.beds.keeson.betterliving2 import require
+        from custom_components.adjustable_bed.beds.keeson.betterliving2_services import (
+            DiagnosticAction,
+            execute_diagnostic_action,
+        )
+
+        action = DiagnosticAction(data["action"])
+        return lambda ctrl: execute_diagnostic_action(require(ctrl), action)
+    if name == "ultramatic.set_alarm":
+        from custom_components.adjustable_bed.beds.ultramatic.state import AlarmSettings
+
+        settings = AlarmSettings(**data)
+        return lambda ctrl: ctrl.set_alarm(ctrl.prepare_alarm(settings))
+    if name == "ultramatic.disable_alarm":
+        return _disable_ultramatic_alarm
+    raise ValueError(f"unknown service operation {name!r}")
 
 
-def describe(name: str, fn: Operation, start: datetime.datetime) -> Description:
-    """Translate only the plan shapes proven by the pilot families."""
-    if isinstance(fn, Steps):
-        return {"steps": [describe("", action, start) for action in fn.actions]}
-    if getattr(fn, "__qualname__", "").startswith("_method.<locals>."):
-        bound = inspect.getclosurevars(fn).nonlocals
-        return {
-            "method": bound["name"],
-            "args": [_encode(a, start) for a in bound["args"]],
-            "kwargs": {k: _encode(v, start) for k, v in bound["kwargs"].items()},
-        }
-    platform, _, key = name.partition(":")
-    if platform == "cover":
-        return _cover(key)
-    if platform == "stop":
-        args = inspect.getclosurevars(fn).nonlocals
-        return {
-            "stop_after_ms": round(args["after_s"] * 1000),
-            "scheduled": getattr(fn, "__name__", "") == "run_scheduled",
-            "move": _cover(key),
-        }
-    if platform == "button":
-        return {"entity": platform, "key": key, "action": "press"}
-    if platform in {"select", "switch", "number", "climate"}:
-        key, _, _ = key.partition("=")
-        if not isinstance(fn, FunctionType) or not fn.__defaults__:
-            raise ValueError(f"missing {platform} argument for {name}")
-        value = fn.__defaults__[-1]
-        if platform == "climate":
-            field = "power" if isinstance(value, bool) else "temperature"
-            return {"entity": platform, "key": key, field: value}
-        return {"entity": platform, "key": key, "value": value}
-    raise ValueError(f"command needs an explicit representation: {name}")
+async def _disable_ultramatic_alarm(ctrl: Any) -> None:
+    from custom_components.adjustable_bed.alarm import AlarmError
+
+    if ctrl._side() == "AB":
+        # The selected AB fixture has unequal records. A display fallback must
+        # never authorize a combined overwrite.
+        try:
+            ctrl.prepare_alarm(None, disable=True)
+        except AlarmError as error:
+            if error.translation_key == "alarm_refresh_needed":
+                return
+            raise
+        raise AssertionError("Unequal Ultramatic records authorized a combined disable")
+    try:
+        plan = ctrl.prepare_alarm(None, disable=True)
+    except AlarmError as error:
+        if error.translation_key == "alarm_already_off":
+            return
+        raise
+    await ctrl.set_alarm(plan)
 
 
 def resolve(controller: Any, call: Description, start: datetime.datetime) -> Operation:
     """Resolve spec callbacks at plan creation, before any commands run."""
+    if "service" in call:
+        return _service(call, start)
     if "steps" in call:
         if not call["steps"]:
             raise ValueError("empty command sequence")
@@ -119,6 +235,22 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
             raise ValueError(f"invalid controller method {name!r}")
         args = [_decode(value, start) for value in call["args"]]
         kwargs = {key: _decode(value, start) for key, value in call["kwargs"].items()}
+        if "bind" in call:
+            if (
+                call["bind"] != "alarm_record_identity"
+                or name != "configure_alarm"
+                or len(args) != 1
+                or kwargs
+            ):
+                raise ValueError("invalid live alarm binding")
+
+            async def save(ctrl: Any) -> None:
+                request = args[0]
+                await ctrl.configure_alarm(
+                    replace(request, record_identity=ctrl.alarm_record_identity(request))
+                )
+
+            return save
         return lambda ctrl: getattr(ctrl, name)(*args, **kwargs)
     platform = call["entity"]
     collection = {
@@ -133,8 +265,17 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
     if spec is None:
         raise ValueError(f"no {platform} spec with key {call['key']!r}")
     if platform == "cover":
+        if call["action"] == "timed_move":
+            move = spec.timed_move_fn
+            if move is None:
+                raise ValueError("no timed movement")
+            if call.get("keywords"):
+                return lambda ctrl: move(ctrl, up=call["up"], duration_ms=call["duration_ms"])
+            return lambda ctrl: move(ctrl, call["up"], call["duration_ms"])
         return {"open": spec.open_fn, "close": spec.close_fn, "stop": spec.stop_fn}[call["action"]]
     if platform == "button":
+        if call["action"] != "press":
+            raise ValueError("unknown button action")
         confirmed = spec.confirmed_press_fn if spec.enforce_confirmation else None
         return confirmed or spec.press_fn
     if platform == "climate":
@@ -153,12 +294,17 @@ def leases(controller: Any, finite: FiniteProbe | None) -> dict[str, Description
     """Prefer renewable motion. Distinguish finite cancellation probes explicitly."""
     execution = controller.execution
     if execution.hold is None or finite is not None:
-        probe = finite or FiniteProbe(_cover("back_open"), 90, 40)
+        probe = finite or FiniteProbe(cover("back", "open"), 90, 40)
         tap, expiry, stop = probe.move, probe.expire_ms, probe.stop_ms
         return {
             f"lease:{end}": {
-                "lease": end, "action": "up", "duration_ms": expiry, "end_after_ms": ms,
-                "move": tap, "mode": probe.mode, "ceiling_ms": None,
+                "lease": end,
+                "action": "up",
+                "duration_ms": expiry,
+                "end_after_ms": ms,
+                "move": tap,
+                "mode": probe.mode,
+                "ceiling_ms": None,
             }
             for end, ms in (("expire", expiry), ("stop", stop))
         }
@@ -168,12 +314,19 @@ def leases(controller: Any, finite: FiniteProbe | None) -> dict[str, Description
     back = next((s for s in motors if s.key == "back"), None)
     # Prefer a named hold over a cover that may offer finite pulses only.
     if "back_up" in options or execution.hold_controls is not None or (back is None and options):
-        control = ("back_up" if "back_up" in options and execution.hold_for("back_up")
-                   else next(key for key in options if execution.hold_for(key)))
+        control = (
+            "back_up"
+            if "back_up" in options and execution.hold_for("back_up")
+            else next(key for key in options if execution.hold_for(key))
+        )
         action = "up" if control.endswith("_up") else control
         if control != "back_up":
             extra["resource"] = "motor:tv_lift" if control == "tv_lift_up" else "motion"
-        move = {"method": "hold_control", "args": [control, execution.hold_ceiling_ms], "kwargs": {}}
+        move = {
+            "method": "hold_control",
+            "args": [control, execution.hold_ceiling_ms],
+            "kwargs": {},
+        }
     else:
         # The motor plan often finishes near the upper limit. Leave travel
         # for both sampled leases on a position-reporting receiver.
@@ -181,13 +334,19 @@ def leases(controller: Any, finite: FiniteProbe | None) -> dict[str, Description
         if not motors:
             raise ValueError("no renewable control or motor on this layout")
         motor = back or motors[0]
-        move = _cover(f"{motor.key}_close")
+        move = cover(motor.key, "close")
         if motor.key != "back":
             extra["resource"] = motor.scheduler_resource or f"motor:{motor.key}"
     return {
         f"lease:{end}": {
-            "lease": end, "action": action, "duration_ms": 2000, "end_after_ms": ms, "move": move,
-            "mode": execution.hold, "ceiling_ms": execution.hold_ceiling_ms, **extra,
+            "lease": end,
+            "action": action,
+            "duration_ms": 2000,
+            "end_after_ms": ms,
+            "move": move,
+            "mode": execution.hold,
+            "ceiling_ms": execution.hold_ceiling_ms,
+            **extra,
         }
         for end, ms in (("expire", 2000), ("stop", 1375))
     }
