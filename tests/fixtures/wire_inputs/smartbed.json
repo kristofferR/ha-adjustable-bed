@@ -16,7 +16,7 @@
     "smartbed:five_motors": {"bed_type": "smartbed", "protocol_variant": "cb24", "entry_data": {"motor_count": 5}, "layout_id": "smartbed"},
     "smartbed:headboard126": {"bed_type": "smartbed", "protocol_variant": "headboard126", "layout_id": "smartbed"},
     "smartbed:headboard265": {"bed_type": "smartbed", "protocol_variant": "headboard265", "layout_id": "smartbed"},
-    "smartbed:sonic": {"bed_type": "smartbed", "protocol_variant": "cb27new", "layout_id": "smartbed", "receiver_options": {"motors": 5, "rgb": true, "sonic": true}},
+    "smartbed:sonic": {"bed_type": "smartbed", "protocol_variant": "cb27new", "layout_id": "smartbed", "receiver_options": {"motors": 5, "rgb": true, "sonic": true}, "entry_data": {"capabilities": {"smartbed": {"profile": "cb27new", "motors": 5, "massage_count": 2, "massage": true, "light": true, "rgb": true, "sonic": true}}}},
     "smartbed:standard": {"bed_type": "smartbed", "protocol_variant": "standard"}
   }
 }

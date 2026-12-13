@@ -119,6 +119,12 @@ def test_weekday_alarm_bytes_and_readback_at_both_instants(
 def test_p5_reads_capabilities_light_and_corrected_massage_arrows(route: str) -> None:
     fixture = wire_store.load(family="smartbed")
     case = fixture["scenarios"][f"smartbed:{route}"]
+    # Both a cold start and a restored controller must request current capabilities.
+    cached = case["info"]["setup"]["entry_data"].get("capabilities", {}).get("smartbed")
+    if route == "sonic":
+        assert cached["profile"] == "cb27new" and cached["sonic"] is True
+    else:
+        assert cached is None
     timeline = wire_contract.timeline(case, fixture["chars"], 0)
 
     def writes(name: str) -> list[wire_contract.Operation]:
