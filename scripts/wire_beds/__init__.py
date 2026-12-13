@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from functools import cache
 from importlib import import_module
@@ -32,6 +32,7 @@ class Route:
     variant: str | None
     sid: str
     layout: dict[str, Any]
+    entry_data: Mapping[str, Any]
 
 
 @dataclass(frozen=True)
@@ -78,9 +79,11 @@ def _factories() -> dict[str, list[Factory]]:
     return factories
 
 
-def create(bed_type: str, variant: str | None, sid: str, layout: dict[str, Any]) -> Recipe | None:
+def create(
+    bed_type: str, variant: str | None, sid: str, layout: dict[str, Any], entry_data: Mapping[str, Any],
+) -> Recipe | None:
     """Reject ambiguous ownership even if two modules support the same bed type."""
-    route = Route(bed_type, variant, sid, layout)
+    route = Route(bed_type, variant, sid, layout, entry_data)
     matches = [recipe for build in _factories().get(bed_type, ()) if (recipe := build(route))]
     if len(matches) > 1:
         raise ValueError(f"multiple wire models for {sid}")

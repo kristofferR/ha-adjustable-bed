@@ -25,7 +25,9 @@ harness. Never patch the production controller to get a passing capture.
 2. Define `build(route: Route) -> Recipe | None`. A public module registers
    its filename by default. Use `BED_TYPES` for a family with several bed
    types. Return `None` on unowned routes. Private helpers start with an
-   underscore. Each invocation must start with a fresh receiver.
+   underscore. Each invocation must start with a fresh receiver. Select
+   products by `route.variant`, `route.entry_data` (including defaults)
+   and `route.layout`. Keep scenario IDs as labels.
 3. Implement `respond(action, uuid, data, now_ms, notify)`. Return bytes for
    reads and `b""` for other operations. Use the documented characteristic
    for notifications. Model state transitions, authentication sequence,

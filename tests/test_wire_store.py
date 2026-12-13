@@ -86,10 +86,10 @@ def test_receiver_registration_rejects_ambiguous_routes(monkeypatch) -> None:
     from scripts import wire_beds
 
     registry = wire_beds._factories()
-    assert wire_beds.create("keeson", "unrelated", "unrelated", {}) is None
+    assert wire_beds.create("keeson", "unrelated", "unrelated", {}, {}) is None
     monkeypatch.setitem(registry, "linak", registry["linak"] * 2)
     with pytest.raises(ValueError, match="multiple wire models"):
-        wire_beds.create("linak", None, "linak", {})
+        wire_beds.create("linak", None, "linak", {}, {})
 
 
 def test_full_evidence_needs_the_same_ordered_plan_at_each_instant() -> None:

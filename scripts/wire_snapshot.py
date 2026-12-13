@@ -2031,12 +2031,17 @@ class FakeClient(WireClient):
         return b""
 
 
+def _entry_data(scenario: Scenario) -> dict[str, Any]:
+    defaults = _base_entry_data() if scenario.entry_defaults is None else scenario.entry_defaults
+    return {**defaults, **scenario.entry_data}
+
+
 def capture_client(
     scenario: Scenario, recorder: Recorder, layout: dict[str, Any],
 ) -> tuple[Scenario, ModelClient | FakeClient]:
     """Resolve identical inputs for snapshot, lease, clock and entity tests."""
     recipe = wire_beds.create(
-        scenario.bed_type, scenario.protocol_variant, scenario.id, layout,
+        scenario.bed_type, scenario.protocol_variant, scenario.id, layout, _entry_data(scenario),
     )
     recorder.advertisement_hex = scenario.advertisement_hex
     if recipe is None:
@@ -2464,8 +2469,7 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     coordinator = Coordinator(
         scenario.bed_type,
         scenario.protocol_variant,
-        {**(_base_entry_data() if scenario.entry_defaults is None else scenario.entry_defaults),
-         **scenario.entry_data},
+        _entry_data(scenario),
         scenario.pulse,
     )
     coordinator.hass.config.time_zone = zone

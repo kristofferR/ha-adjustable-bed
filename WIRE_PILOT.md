@@ -1573,3 +1573,48 @@ only touches the test harness, test data, local tracker generator and its reader
   the global guard matched 2,473/2,473 in 179.734 s (previous 175.232 s).
   Stored snapshot 51,326,861 bytes. At 14:21:31 all 151 snapshot and
   eShine tests passed in 217.312 s elapsed with three workers.
+
+### Isolated receiver trials and product selection
+
+All times UTC on 2026-12-13. Both worktrees started at the same shared
+checkpoint. File counts exclude these notes. Input and snapshot figures are
+bytes. Timings are wall seconds and include interpreter startup.
+
+| Family | Start–end | Files | +/− | Model lines | Inputs | Snapshot | Check, update, strict |
+| --- | --- | ---: | ---: | ---: | --- | --- | --- |
+| iFit | 14:07:27–14:09:50 | 4 | +195/−17 | 54 | 122 to 427 | 25,203 to 27,690 | 5.167, 2.968, 3.122 |
+| Morpheus | 14:09:55–14:14:07 | 4 | +409/−83 | 135 | 342 to 646 | 27,833 to 29,958 | 4.241, 2.764, 2.720 |
+| OKIN Motion Bed | 14:07:46–14:09:51 | 3 | +192/−2 | 84 | unchanged | 11,824 to 12,658 | 2.693, 2.712, 2.889 |
+| Dauphin trial | 14:09:54–14:16:30 | 4 | +739/−151 | 293 | 584 to 467 | 40,926 to 47,002 | 3.090, 2.813, 2.960 |
+
+- 14:15:09–14:16:04 checked the first pair. Both have zero failures.
+  com.okin.ifit-1.1-2026-11-27-queueA25-inputs01 supplies the GATT modes,
+  36 frames, 220 ms cadence, silent expiry and voice STOP. No incoming
+  bytes invented. 86 to 91 commands. Rejected all 477 other opcodes in
+  the two control groups. com.okin.morpheus-1.0.0-2026-12-01 supplies
+  command and reply layouts and timing. Simulated one receiver, stepped
+  levels, alarm persistence and countdown. Accepted 25 source writes.
+  61 to 65 commands. One existing write changed when disabling the alarm
+  preserved its earlier settings. Raw vector 3e versus scheduled be
+  remains a hardware question about the repeat flag.
+- 14:17:27–14:21:09 checked the second pair. The Motion Bed
+  com.okin.motionbed-1.0-2026-11-12-queue001 tables and E03–E10 supply
+  all 16 controls, complement, GATT roles, 200 ms cadence and release.
+  No interpretable response, all running state synthetic. Zero failures.
+  43 to 45 commands. Explicit STOP releases the gesture before global
+  manual and preset stops. Accepted all 16 vectors and rejected all
+  65,520 other group and value pairs with a correct checksum.
+- 14:22:21–14:23:02 applied three family commits without conflicts.
+  No old cases or calls lost. Strict checks 2.774, 2.163 and 2.145 s,
+  respectively. 169 and 74 tests passed. The independent reader found
+  1,202, 662 and 374 operations, 0, 66 and 0 incoming events and
+  82, 264 and 0 publications across the two instants.
+- 14:23:03–14:24:26 identified a missing receiver input. The original
+  Dauphin trial inferred the selected product from two scenario names.
+  Added effective config-entry data to Route using the controller's
+  defaults and overrides. Four files +18/−9 before notes. No receiver
+  code changed. 14:24:40 the 29 focused tests passed and all 2,473
+  helper setups matched their file equivalents.
+- 14:27:19 the combined check matched all 2,473 cases in 158.992 s
+  (previous 179.734 s). The three new family snapshots brought stored
+  size to 51,332,307 bytes. Product selection added no bytes.
