@@ -4,7 +4,7 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "rize_home": {
-"info": {"bed_type":"rize_home","controller":"RizeHomeController","module":"rize_home.controller","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"rize_home","controller":"RizeHomeController","module":"rize_home.controller","plan_end_ms":194460,"pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","rize_home_source","button"],
@@ -224,7 +224,7 @@
 "preset_lounge": {"at_ms":193646,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":146,"writes":[[0,"6e400002",false,"050200004000",3,200],[407,"6e400002",false,"05020000000300",3,200]]}
 }},
 "rize_home:contempo_iv": {
-"info": {"bed_type":"rize_home","controller":"RizeHomeController","module":"rize_home.controller","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"rize_home","pair_primary":null,"properties":null,"protocol_variant":"contempo_iv","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"rize_home","controller":"RizeHomeController","module":"rize_home.controller","plan_end_ms":190130,"pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"rize_home","pair_primary":null,"properties":null,"protocol_variant":"contempo_iv","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","rize_home_source","button"],
@@ -450,7 +450,7 @@
 "preset_lounge": {"at_ms":189316,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":152,"writes":[[0,"6e400002",false,"050200004000",3,200],[407,"6e400002",false,"05020000000300",3,200]]}
 }},
 "rize_home:remedy_iii": {
-"info": {"bed_type":"rize_home","controller":"RizeHomeController","module":"rize_home.controller","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"rize_home","pair_primary":null,"properties":null,"protocol_variant":"remedy_iii","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"rize_home","controller":"RizeHomeController","module":"rize_home.controller","plan_end_ms":194460,"pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"rize_home","pair_primary":null,"properties":null,"protocol_variant":"remedy_iii","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","rize_home_source","button"],

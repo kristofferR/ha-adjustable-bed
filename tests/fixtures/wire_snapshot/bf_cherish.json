@@ -4,7 +4,7 @@
 "chars": {"0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "bf": {
-"info": {"bed_type":"bf","controller":"BfCherishController","module":"bf_cherish.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{"button:bf_query_alarm":{"at_ms":24406,"call":{"action":"press","entity":"button","expect":"supported","key":"bf_query_alarm"},"status":"ok","step":36,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"e2fe1614140204db",1,0]]}},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"bf","controller":"BfCherishController","module":"bf_cherish.controller","plan_end_ms":24413,"pulse":[10,100],"receiver":"fixed","second":{"commands":{"button:bf_query_alarm":{"at_ms":24406,"call":{"action":"press","entity":"button","expect":"supported","key":"bf_query_alarm"},"status":"ok","step":36,"writes":[[0,"0000ffe9-0000-1000-8000-00805f9b34fb",true,"e2fe1614140204db",1,0]]}},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","massage_timer",null],
@@ -57,7 +57,7 @@
 "button:bf_query_alarm": {"at_ms":24406,"call":{"action":"press","entity":"button","expect":"supported","key":"bf_query_alarm"},"status":"ok","step":36,"writes":[[0,"0000ffe9",true,"e2fe161d040305e0",1,0]]}
 }},
 "cherish": {
-"info": {"bed_type":"cherish","controller":"BfCherishController","gaps":["massage_intensity_up","massage_wave_next","number:bf_cherish_intensity=1","number:bf_cherish_intensity=3","number:bf_cherish_wave=1","number:bf_cherish_wave=3"],"module":"bf_cherish.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
+"info": {"bed_type":"cherish","controller":"BfCherishController","gaps":["massage_intensity_up","massage_wave_next","number:bf_cherish_intensity=1","number:bf_cherish_intensity=3","number:bf_cherish_wave=1","number:bf_cherish_wave=3"],"module":"bf_cherish.controller","plan_end_ms":20406,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","massage_timer",null],

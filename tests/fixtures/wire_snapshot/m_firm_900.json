@@ -4,7 +4,7 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "m_firm_900": {
-"info": {"bed_type":"m_firm_900","controller":"MFirm900Controller","module":"m_firm_900","pulse":[3,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_feedback":true,"entry_data":{"m_firm_900_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"m_firm_900","controller":"MFirm900Controller","module":"m_firm_900","plan_end_ms":27476,"pulse":[3,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_feedback":true,"entry_data":{"m_firm_900_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

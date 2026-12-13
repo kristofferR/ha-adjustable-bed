@@ -4,7 +4,7 @@
 "chars": {"9e5d1e47-5c13-43a0-8635-82adffc1386f": "9e5d1e47-5c13-43a0-8635-82adffc1386f", "9e5d1e47-5c13-43a0-8635-82adffc2386f": "9e5d1e47-5c13-43a0-8635-82adffc2386f"},
 "scenarios": {
 "comfyds": {
-"info": {"bed_type":"comfyds","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"comfyds","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":130},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"comfyds","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","plan_end_ms":24089,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"comfyds","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":130},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a44332211",0],
@@ -308,7 +308,7 @@
 "switch:comfy_timer=off": {"at_ms":24032,"call":{"entity":"switch","expect":"supported","key":"comfy_timer","value":false},"status":"ok","step":60,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"03040302012044332211015f0000",1,0]]}
 }},
 "comfyds:type129": {
-"info": {"bed_type":"comfyds","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"comfyds","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":129},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"comfyds","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","plan_end_ms":24089,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"comfyds","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":129},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a44332211",0],
@@ -612,7 +612,7 @@
 "switch:comfy_timer=off": {"at_ms":24032,"call":{"entity":"switch","expect":"supported","key":"comfy_timer","value":false},"status":"ok","step":60,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"03040302012044332211015f0000",1,0]]}
 }},
 "comfyds:type130": {
-"info": {"bed_type":"comfyds","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"comfyds","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":130},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"comfyds","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","plan_end_ms":24089,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"comfyds","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":130},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a44332211",0],
@@ -916,7 +916,7 @@
 "switch:comfy_timer=off": {"at_ms":24032,"call":{"entity":"switch","expect":"supported","key":"comfy_timer","value":false},"status":"ok","step":60,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"03040302012044332211015f0000",1,0]]}
 }},
 "comfyds:type131": {
-"info": {"bed_type":"comfyds","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"comfyds","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":131},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"comfyds","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","plan_end_ms":24089,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"comfyds","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":131},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a44332211",0],
@@ -1220,7 +1220,7 @@
 "switch:comfy_timer=off": {"at_ms":24032,"call":{"entity":"switch","expect":"supported","key":"comfy_timer","value":false},"status":"ok","step":60,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"03040302012044332211015f0000",1,0]]}
 }},
 "kaidi": {
-"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","plan_end_ms":14274,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0]
 ],
@@ -1280,7 +1280,7 @@
 "preset_lounge": {"at_ms":14267,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":45,"writes":[[0,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"030403020120ffffffff01a10000",1,0]]}
 }},
 "kaidi:floyd": {
-"info": {"bed_type":"kaidi","controller":"FloydController","module":"kaidi.floyd","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa00008b0100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"floyd","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"kaidi","controller":"FloydController","module":"kaidi.floyd","no_lease":"Controller declares no renewable hold","plan_end_ms":21698,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa00008b0100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"floyd","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [64,3,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","0300000000ffffeeddccbbaa04030201",0]
@@ -1333,7 +1333,7 @@
 "stop:legs_close": {"at_ms":21334,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":41,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"0304030201200000000001050000",1,0],[300,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"0304030201200000000001060000",1,0],[357,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"0304030201200000000001090000",1,0]]}
 }},
 "kaidi:props_write": {
-"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","plan_end_ms":14274,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0]
 ],
@@ -1393,7 +1393,7 @@
 "preset_lounge": {"at_ms":14267,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":45,"writes":[[0,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"030403020120ffffffff01a10000",1,0]]}
 }},
 "kaidi:props_wwr": {
-"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","plan_end_ms":14274,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0]
 ],
@@ -1453,7 +1453,7 @@
 "preset_lounge": {"at_ms":14267,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":45,"writes":[[0,"9e5d1e47-5c13-43a0-8635-82adffc1386f",false,"030403020120ffffffff01a10000",1,0]]}
 }},
 "kaidi:seat_1": {
-"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"seat_1","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","plan_end_ms":14274,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"seat_1","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0]
 ],
@@ -1513,7 +1513,7 @@
 "preset_lounge": {"at_ms":14267,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":45,"writes":[[0,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"030403020120ffffffff01a10000",1,0]]}
 }},
 "kaidi:seat_1_2": {
-"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"seat_1_2","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","no_lease":"Controller declares no renewable hold","plan_end_ms":26257,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"seat_1_2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0]
 ],
@@ -1573,7 +1573,7 @@
 "preset_lounge": {"at_ms":26243,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":45,"writes":[[0,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"030403020120ffffffff01a10000",1,0],[7,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"030403020120ffffffff01a20000",1,0]]}
 }},
 "kaidi:seat_2": {
-"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"seat_2","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","plan_end_ms":14274,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"seat_2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0]
 ],
@@ -1633,7 +1633,7 @@
 "preset_lounge": {"at_ms":14267,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":45,"writes":[[0,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"030403020120ffffffff01a20000",1,0]]}
 }},
 "kaidi:seat_3": {
-"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"seat_3","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"kaidi","controller":"KaidiController","module":"kaidi.controller","plan_end_ms":18894,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{"manufacturer_data":{"65535":"c0ff0278563412ffeeddccbbaa0000810100a004030201"}},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"seat_3","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0]
 ],
@@ -1687,7 +1687,7 @@
 "preset_lounge": {"at_ms":18887,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":43,"writes":[[0,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"030403020120ffffffff01a30000",1,0]]}
 }},
 "komfyd": {
-"info": {"bed_type":"komfyd","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"komfyd","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":130},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"komfyd","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","plan_end_ms":24089,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"komfyd","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":130},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a44332211",0],
@@ -1991,7 +1991,7 @@
 "switch:comfy_timer=off": {"at_ms":24032,"call":{"entity":"switch","expect":"supported","key":"comfy_timer","value":false},"status":"ok","step":60,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"03040302012044332211015f0000",1,0]]}
 }},
 "komfyd:type129": {
-"info": {"bed_type":"komfyd","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"komfyd","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":129},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"komfyd","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","plan_end_ms":24089,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"komfyd","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":129},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a44332211",0],
@@ -2295,7 +2295,7 @@
 "switch:comfy_timer=off": {"at_ms":24032,"call":{"entity":"switch","expect":"supported","key":"comfy_timer","value":false},"status":"ok","step":60,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"03040302012044332211015f0000",1,0]]}
 }},
 "komfyd:type130": {
-"info": {"bed_type":"komfyd","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"komfyd","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":130},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"komfyd","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","plan_end_ms":24089,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"komfyd","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":130},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a44332211",0],
@@ -2599,7 +2599,7 @@
 "switch:comfy_timer=off": {"at_ms":24032,"call":{"entity":"switch","expect":"supported","key":"comfy_timer","value":false},"status":"ok","step":60,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"03040302012044332211015f0000",1,0]]}
 }},
 "komfyd:type131": {
-"info": {"bed_type":"komfyd","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"komfyd","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":131},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"komfyd","controller":"ComfyController","gaps":["massage_toggle","massage_off","massage_mode_step"],"module":"kaidi.comfy","plan_end_ms":24089,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"bed_type":"komfyd","kaidi_room_id":305419896,"kaidi_sofa_acu_no":62242,"product_type":131},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":"kaidi","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [17,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a44332211",0],
@@ -2903,7 +2903,7 @@
 "switch:comfy_timer=off": {"at_ms":24032,"call":{"entity":"switch","expect":"supported","key":"comfy_timer","value":false},"status":"ok","step":60,"writes":[[50,"9e5d1e47-5c13-43a0-8635-82adffc1386f",true,"03040302012044332211015f0000",1,0]]}
 }},
 "rize": {
-"info": {"bed_type":"rize","controller":"RizeController","gaps":["button:rize_enroll"],"module":"kaidi.rize","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"kaidi_room_id":10000,"product_type":129},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"rize","controller":"RizeController","gaps":["button:rize_enroll"],"module":"kaidi.rize","plan_end_ms":22154,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"kaidi_room_id":10000,"product_type":129},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a01000000",0],

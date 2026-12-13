@@ -273,6 +273,25 @@ def test_clock_and_sino_alarms_at_both_instants(snapshot: wire_store.Snapshot) -
         assert _writes(meimeng, "alarm:weekly", _MEIMENG_TX) == []
 
 
+async def test_stale_ack_on_last_target_exposes_the_silent_wait(snapshot: wire_store.Snapshot) -> None:
+    """A wrong target leaves the same writes and publications but adds a 15 s wait."""
+    from scripts import wire_snapshot
+
+    sid = "yuanfang_luna:sino_frame"
+    info = snapshot["scenarios"][sid]["info"]
+    assert await wire_snapshot.replay(snapshot, [sid]) == {}
+    last = info["device"][-1]
+    reply = json.loads(bytes.fromhex(last[4]))
+    target = reply["params"][0]
+    assert (target["siid"], target["piid"], target["value"]) == (10, 1, 42)
+    target["value"] = 34
+    last[4] = (json.dumps(reply, separators=(",", ":")) + "\r\n").encode().hex()
+    end = info["plan_end_ms"]
+    assert await wire_snapshot.replay(snapshot, [sid]) == {
+        sid: f"plan_end_ms: {end + 15000} != {end}"
+    }
+
+
 def test_receiver_rejects_changed_writes_and_cross_product_transport() -> None:
     notify = Mock()
     jinyatu = Luna("jinyatu")

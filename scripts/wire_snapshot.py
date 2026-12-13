@@ -44,6 +44,11 @@ Schema 4 adds these replay inputs and outputs:
   bytes and hex carry a byte count and exact hex bytes. fraction gives a
   hex floating point value with 53 bits of precision. Restart at each instant.
   Values are synthetic. Replay needs no matching pseudo-random generator.
+- ``info.plan_end_ms`` records when the last foreground command returned,
+  before draining delayed work and any disconnect hook. A reply can release
+  a wait without changing traffic or published state. Record this boundary
+  even when there is no next command to expose the delay. The second instant
+  overrides it only if it differs. A failed build never starts the plan.
 - ``commands`` retain execution order. Offsets are relative to the command's
   ``at_ms``, except background writes, which use scenario time. Expand ``same``
   from an earlier command named in ``as`` at the new start time. Always run
@@ -2846,6 +2851,8 @@ async def capture_scenario(
         "instant": 1,
         "commands": {k: v for k, v in later_rows.items() if not same_json(v, earlier[k])},
     }
+    if first.get("plan_end_ms") != later.get("plan_end_ms"):
+        delta["plan_end_ms"] = later["plan_end_ms"]
     if first.get("gaps", []) != later.get("gaps", []):
         delta["gaps"] = later.get("gaps", [])
     for key in ("device", "published"):
@@ -3104,6 +3111,7 @@ async def _capture(
                 if "first_handle" in reconnect:
                     commands[key]["handles"] = [[k, c.uuid] for k, c in client.services.characteristics.items()]
         # Let delayed work from the final command run before cleanup cancels it.
+        plan_end_ms = recorder.now_ms
         clock.begin_phase()
         await asyncio.sleep(DRAIN_WINDOW_S)
         if recorder.background:
@@ -3134,6 +3142,7 @@ async def _capture(
         "setup": setup,
         "device": recorder.device,
         "published": recorder.published,
+        "plan_end_ms": plan_end_ms,
         **({"gatt_services": recorder.gatt_services} if recorder.gatt_services else {}),
         **({"interrupted_writes": recorder.interrupted_writes} if recorder.interrupted_writes else {}),
         **({"entropy": draws} if draws else {}),
@@ -3267,6 +3276,7 @@ def _compare_replay(
     for attribute in (
         "controller", "module", "pulse", "gaps", "startup_state", "connect_error",
         "no_lease", "entropy", "position_pairs", "time_controls", "gatt_services", "interrupted_writes",
+        "plan_end_ms",
     ):
         if not same_json(actual.get(attribute), expected["info"].get(attribute)):
             return f"{attribute}: {actual.get(attribute)!r} != {expected['info'].get(attribute)!r}"

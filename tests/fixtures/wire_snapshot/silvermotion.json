@@ -4,7 +4,7 @@
 "chars": {"b9934c44": "b9934c44-5c91-462b-80a1-30fccc29d758"},
 "scenarios": {
 "silvermotion": {
-"info": {"bed_type":"silvermotion","controller":"SilvermotionController","module":"silvermotion.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"has_massage":true,"product_type":"queen"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["b9934c43-5c91-462b-80a1-30fccc29d758",["b9934c44-5c91-462b-80a1-30fccc29d758"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"silvermotion","controller":"SilvermotionController","module":"silvermotion.controller","plan_end_ms":74764,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"has_massage":true,"product_type":"queen"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["b9934c43-5c91-462b-80a1-30fccc29d758",["b9934c44-5c91-462b-80a1-30fccc29d758"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","massage_timer",10],

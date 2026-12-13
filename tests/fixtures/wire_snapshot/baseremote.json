@@ -4,7 +4,7 @@
 "chars": {"0000fff1": "0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2": "0000fff2-0000-1000-8000-00805f9b34fb", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "richmat_classic_apps:baseremote:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"BaseRemoteController","module":"baseremote.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"baseremote","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"richmat_classic_apps","controller":"BaseRemoteController","module":"baseremote.controller","plan_end_ms":17357,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"baseremote","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","baseremote_lamp_timeout",null],
@@ -39,7 +39,7 @@
 "button:baseremote_release": {"at_ms":17300,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_release"},"status":"ok","step":20,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:baseremote:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"BaseRemoteController","module":"baseremote.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"baseremote","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"richmat_classic_apps","controller":"BaseRemoteController","module":"baseremote.controller","plan_end_ms":18249,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"baseremote","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","baseremote_lamp_timeout",null],

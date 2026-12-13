@@ -4,7 +4,7 @@
 "chars": {"d44bc439": "d44bc439-abfd-45a2-b575-925416129600"},
 "scenarios": {
 "saatva": {
-"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[164,14161]],"module":"saatva","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"standard","protocol_variant":"bt2000_standard"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt2000_standard","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[164,14161]],"module":"saatva","plan_end_ms":14161,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"standard","protocol_variant":"bt2000_standard"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt2000_standard","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -42,7 +42,7 @@
 "button:test_head": {"at_ms":12161,"call":{"action":"press","entity":"button","expect":"supported","key":"test_head"},"status":"ok","step":31,"writes":[[0,"d44bc439",false,"6e01002493",21,100]]}
 }},
 "saatva:bt2000_split": {
-"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[164,14161]],"module":"saatva","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"split","protocol_variant":"bt2000_split"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt2000_split","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[164,14161]],"module":"saatva","plan_end_ms":14161,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"split","protocol_variant":"bt2000_split"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt2000_split","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -80,7 +80,7 @@
 "button:test_head": {"at_ms":12161,"call":{"action":"press","entity":"button","expect":"supported","key":"test_head"},"status":"ok","step":31,"writes":[[0,"d44bc439",false,"6e01002493",21,100]]}
 }},
 "saatva:bt3000_split": {
-"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[174,14231]],"module":"saatva","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"split","protocol_variant":"bt3000_split"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt3000_split","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[174,14231]],"module":"saatva","plan_end_ms":14231,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"split","protocol_variant":"bt3000_split"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt3000_split","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [10996,0,"state","massage_timer",10],
@@ -131,7 +131,7 @@
 "button:test_head": {"at_ms":12231,"call":{"action":"press","entity":"button","expect":"supported","key":"test_head"},"status":"ok","step":41,"writes":[[0,"d44bc439",false,"6e01002493",21,100]]}
 }},
 "saatva:bt3000_standard": {
-"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[174,14231]],"module":"saatva","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"standard","protocol_variant":"bt3000_standard"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt3000_standard","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[174,14231]],"module":"saatva","plan_end_ms":14231,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"standard","protocol_variant":"bt3000_standard"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt3000_standard","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [10996,0,"state","massage_timer",10],
@@ -182,7 +182,7 @@
 "button:test_head": {"at_ms":12231,"call":{"action":"press","entity":"button","expect":"supported","key":"test_head"},"status":"ok","step":41,"writes":[[0,"d44bc439",false,"6e01002493",21,100]]}
 }},
 "saatva:bt3000fh_split_top": {
-"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[242,14287]],"module":"saatva","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"splitTop","protocol_variant":"bt3000fh_split_top"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt3000fh_split_top","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"saatva","controller":"SaatvaController","interrupted_writes":[[242,14287]],"module":"saatva","plan_end_ms":14287,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"splitTop","protocol_variant":"bt3000fh_split_top"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"bedtech","pair_primary":null,"properties":null,"protocol_variant":"bt3000fh_split_top","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [11052,0,"state","massage_timer",10],

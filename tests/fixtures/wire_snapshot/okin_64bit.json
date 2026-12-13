@@ -4,7 +4,7 @@
 "chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625": "62741625-52f9-8864-b1ab-3b3a8d65950b", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "okin_64bit": {
-"info": {"bed_type":"okin_64bit","controller":"Okin64BitController","module":"okin_64bit","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"okin_64bit","controller":"Okin64BitController","module":"okin_64bit","no_lease":"Controller declares no renewable hold","plan_end_ms":17803,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -58,7 +58,7 @@
 "preset_lounge": {"at_ms":17796,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":47,"writes":[[0,"6e400002",false,"08020000200000000000",1,0]]}
 }},
 "okin_64bit:custom": {
-"info": {"bed_type":"okin_64bit","controller":"Okin64BitController","module":"okin_64bit","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"62741625-52f9-8864-b1ab-3b3a8d65950b","notify","",1,0],[0,"62741525-52f9-8864-b1ab-3b3a8d65950b",true,"e780017e060f142238",2,127],[254,"62741525-52f9-8864-b1ab-3b3a8d65950b",true,"0802e18001",2,127]]}},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"custom","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"okin_64bit","controller":"Okin64BitController","module":"okin_64bit","no_lease":"Controller declares no renewable hold","plan_end_ms":18311,"pulse":[10,100],"receiver":"fixed","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"62741625-52f9-8864-b1ab-3b3a8d65950b","notify","",1,0],[0,"62741525-52f9-8864-b1ab-3b3a8d65950b",true,"e780017e060f142238",2,127],[254,"62741525-52f9-8864-b1ab-3b3a8d65950b",true,"0802e18001",2,127]]}},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"custom","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -112,7 +112,7 @@
 "preset_lounge": {"at_ms":18304,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":47,"writes":[[0,"62741525",true,"08020000200000000000",1,0]]}
 }},
 "okin_64bit:nordic": {
-"info": {"bed_type":"okin_64bit","controller":"Okin64BitController","module":"okin_64bit","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"nordic","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"okin_64bit","controller":"Okin64BitController","module":"okin_64bit","no_lease":"Controller declares no renewable hold","plan_end_ms":17803,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"nordic","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

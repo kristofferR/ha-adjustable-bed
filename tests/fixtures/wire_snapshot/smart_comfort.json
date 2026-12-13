@@ -4,7 +4,7 @@
 "chars": {"0000ff91": "0000ff91-0000-1000-8000-00805f9b34fb", "0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "smart_comfort_synargy": {
-"info": {"bed_type":"smart_comfort_synargy","controller":"SmartComfortController","module":"smart_comfort.controller","pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]],["0000ff90-0000-1000-8000-00805f9b34fb",["0000ff91-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"smart_comfort_synargy","controller":"SmartComfortController","module":"smart_comfort.controller","plan_end_ms":34192,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]],["0000ff90-0000-1000-8000-00805f9b34fb",["0000ff91-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [507,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b15689070707ba",0],
 [514,3,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b15500640000001234561e003b",0],
@@ -449,7 +449,7 @@
 "probe:seat_2_head": {"at_ms":33650,"call":{"args":["head_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":66,"writes":[[0,"0000ffe9",true,"e5fe160100040100",5,107],[535,"0000ffe9",true,"e5fe160000040101",1,0]]}
 }},
 "smart_comfort_synergy": {
-"info": {"bed_type":"smart_comfort_synergy","controller":"SmartComfortController","module":"smart_comfort.controller","pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]],["0000ff90-0000-1000-8000-00805f9b34fb",["0000ff91-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"smart_comfort_synergy","controller":"SmartComfortController","module":"smart_comfort.controller","plan_end_ms":33692,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]],["0000ff90-0000-1000-8000-00805f9b34fb",["0000ff91-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b15689070707ba",0],
 [14,3,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a0b15500640000001234561e003b",0],

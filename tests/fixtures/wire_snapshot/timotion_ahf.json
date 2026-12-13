@@ -4,7 +4,7 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "timotion_ahf": {
-"info": {"bed_type":"timotion_ahf","controller":"TiMOTIONAhfController","module":"timotion_ahf","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"timotion_ahf","controller":"TiMOTIONAhfController","module":"timotion_ahf","plan_end_ms":54041,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","9d0000000000000000000000000000",0],
 [0,2,"value","6e400003-b5a3-f393-e0a9-e50e24dcca9e",""]
@@ -76,7 +76,7 @@
 "button:timotion_ahf_chair": {"at_ms":52850,"call":{"action":"press","entity":"button","expect":"supported","key":"timotion_ahf_chair"},"status":"ok","step":53,"writes":[[0,"6e400002",true,"ddddff0000404000000000",10,107],[970,"6e400002",true,"ddddff0000000000000000",3,107]]}
 }},
 "timotion_ahf:props_write": {
-"info": {"bed_type":"timotion_ahf","controller":"TiMOTIONAhfController","module":"timotion_ahf","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"timotion_ahf","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"timotion_ahf","controller":"TiMOTIONAhfController","module":"timotion_ahf","plan_end_ms":54041,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"timotion_ahf","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","9d0000000000000000000000000000",0],
 [0,2,"value","6e400003-b5a3-f393-e0a9-e50e24dcca9e",""]
@@ -148,7 +148,7 @@
 "button:timotion_ahf_chair": {"at_ms":52850,"call":{"action":"press","entity":"button","expect":"supported","key":"timotion_ahf_chair"},"status":"ok","step":53,"writes":[[0,"6e400002",true,"ddddff0000404000000000",10,107],[970,"6e400002",true,"ddddff0000000000000000",3,107]]}
 }},
 "timotion_ahf:props_wwr": {
-"info": {"bed_type":"timotion_ahf","controller":"TiMOTIONAhfController","module":"timotion_ahf","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"timotion_ahf","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"timotion_ahf","controller":"TiMOTIONAhfController","module":"timotion_ahf","plan_end_ms":54041,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"timotion_ahf","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","9d0000000000000000000000000000",0],
 [0,2,"value","6e400003-b5a3-f393-e0a9-e50e24dcca9e",""]

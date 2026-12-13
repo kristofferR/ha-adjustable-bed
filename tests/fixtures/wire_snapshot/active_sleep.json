@@ -4,7 +4,7 @@
 "chars": {"06d1e5e7": "06d1e5e7-79ad-4a71-8faa-373789f7d93c"},
 "scenarios": {
 "active_sleep": {
-"info": {"bed_type":"active_sleep","controller":"ActiveSleepController","module":"active_sleep.controller","pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"active_sleep_auth_id":"0123456789ABCDEF"},"factory_kwargs":{},"gatt":{"properties":{"06d1e5e7-79ad-4a71-8faa-373789f7d93c":["write","notify"]},"services":[["bc2f4cc6-aaef-4351-9034-d66268e328f0",["06d1e5e7-79ad-4a71-8faa-373789f7d93c"]]]},"layout_id":"active_sleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"active_sleep","controller":"ActiveSleepController","module":"active_sleep.controller","plan_end_ms":90029,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"active_sleep_auth_id":"0123456789ABCDEF"},"factory_kwargs":{},"gatt":{"properties":{"06d1e5e7-79ad-4a71-8faa-373789f7d93c":["write","notify"]},"services":[["bc2f4cc6-aaef-4351-9034-d66268e328f0",["06d1e5e7-79ad-4a71-8faa-373789f7d93c"]]]},"layout_id":"active_sleep","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","06d1e5e7-79ad-4a71-8faa-373789f7d93c","01085445535430303031",0],
 [14,3,"notify","06d1e5e7-79ad-4a71-8faa-373789f7d93c","0209310000130000210000",0],

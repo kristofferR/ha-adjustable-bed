@@ -4,7 +4,7 @@
 "chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b"},
 "scenarios": {
 "okin_handle": {
-"info": {"bed_type":"okin_handle","controller":"OkinHandleController","module":"okin_handle","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"okin_handle","controller":"OkinHandleController","module":"okin_handle","no_lease":"Controller declares no renewable hold","plan_end_ms":195604,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

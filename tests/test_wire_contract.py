@@ -43,6 +43,7 @@ def case() -> dict:
             "move": movement,
         },
         "info": {
+            "plan_end_ms": 25,  # The notification at 30 arrives during the drain window.
             "device": [[0, 3, "value", UUID, ""], [30, 7, "notify", UUID, "ff", 0]],
             "published": [[30, 2, "state", "running", True]],
             "second": {
@@ -74,6 +75,8 @@ def test_expand_ties_aliases_and_overlays_without_mutating_base(case) -> None:
     (("commands", "background", "call"), {"method": "poll"}, "background marker"),
     (("info", "second", "commands", "move", "call"), {"method": "other"}, "changed plan"),
     (("commands", "move", "writes", 0, 2), 0, "GATT kind"),
+    (("info", "plan_end_ms"), 19, "command after plan end"),
+    (("info", "second", "plan_end_ms"), 24, "operation after plan end"),
     (("info", "device", 1, 5), 1, "subscription"),
     (("info", "device", 1, 0), 24, "input before trigger"),
     (("info", "published", 0, 0), 29, "published before input"),

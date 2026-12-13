@@ -4,7 +4,7 @@
 "chars": {"00005a55": "00005a55-0000-1000-8000-00805f9b34fb", "0000ffe1": "0000ffe1-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "cosyworld": {
-"info": {"bed_type":"cosyworld","controller":"CosyworldController","module":"octo.cosyworld","pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cosyworld","pair_primary":null,"properties":["write-without-response","notify"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cosyworld","controller":"CosyworldController","module":"octo.cosyworld","plan_end_ms":213725,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cosyworld","pair_primary":null,"properties":["write-without-response","notify"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,4,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217f0000e040",1],
 [14,5,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402170000a2d0000000054329876012340",1],
@@ -586,7 +586,7 @@
 "lease:stop": {"at_ms":210336,"before_release":4,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"}},"ended_ms":1375,"status":"ok","step":130,"writes":[[0,"0000ffe1",false,"40027000010b0240",4,350],[1375,"0000ffe1",false,"40027300000b40",2,7]]}
 }},
 "cosyworld:1:notify": {
-"info": {"bed_type":"cosyworld","controller":"CosyworldController","module":"octo.cosyworld","pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cosyworld","pair_primary":null,"properties":["write-without-response","notify"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cosyworld","controller":"CosyworldController","module":"octo.cosyworld","plan_end_ms":205371,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cosyworld","pair_primary":null,"properties":["write-without-response","notify"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,4,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217f0000e040",1],
 [14,5,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402170000a2d0000000054329876012340",1],
@@ -1154,7 +1154,7 @@
 "lease:stop": {"at_ms":201982,"before_release":4,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["tv_lift_up",30000],"kwargs":{},"method":"hold_control"},"resource":"motor:tv_lift"},"ended_ms":1375,"status":"ok","step":116,"writes":[[0,"0000ffe1",false,"40027000010b0240",4,350],[1375,"0000ffe1",false,"40027300000b40",2,7]]}
 }},
 "cosyworld:3:notify": {
-"info": {"bed_type":"cosyworld","controller":"CosyworldController","module":"octo.cosyworld","pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cosyworld","pair_primary":null,"properties":["write-without-response","notify"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cosyworld","controller":"CosyworldController","module":"octo.cosyworld","plan_end_ms":200480,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cosyworld","pair_primary":null,"properties":["write-without-response","notify"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,4,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217f0000e040",1],
 [14,5,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402170000a2d0000000054329876012340",1],
@@ -1715,7 +1715,7 @@
 "lease:stop": {"at_ms":197091,"before_release":4,"call":{"action":"memory_1","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["memory_1",30000],"kwargs":{},"method":"hold_control"},"resource":"motion"},"ended_ms":1375,"status":"ok","step":109,"writes":[[0,"0000ffe1",false,"40027200010b0040",4,350],[1375,"0000ffe1",false,"40027300000b40",2,7]]}
 }},
 "cosyworld:4:indicate": {
-"info": {"bed_type":"cosyworld","controller":"CosyworldController","module":"octo.cosyworld","pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","indicate"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cosyworld","pair_primary":null,"properties":["write-without-response","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cosyworld","controller":"CosyworldController","module":"octo.cosyworld","plan_end_ms":227984,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","indicate"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cosyworld","pair_primary":null,"properties":["write-without-response","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,4,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217f0000e040",1],
 [14,5,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402170000a2d0000000054329876012340",1],
@@ -2324,7 +2324,7 @@
 "lease:stop": {"at_ms":224595,"before_release":4,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"}},"ended_ms":1375,"status":"ok","step":153,"writes":[[0,"0000ffe1",false,"4002700001090440",4,350],[1375,"0000ffe1",false,"40027300000b40",2,7]]}
 }},
 "octo": {
-"info": {"bed_type":"octo","controller":"OctoController","module":"octo.controller","pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"standard","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"octo","controller":"OctoController","module":"octo.controller","plan_end_ms":213306,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"standard","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217f0000e040",0],
 [14,3,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402170000a2d0000000054329876012340",0],
@@ -2676,7 +2676,7 @@
 "background": {"call":{"background":true},"operation_ids":[101,181,255,333,456,532,605,681],"status":"background","step":75,"writes":[[25028,"0000ffe1",false,"40204300040f0102030440",8,25007]]}
 }},
 "octo:standard": {
-"info": {"bed_type":"octo","controller":"OctoController","module":"octo.controller","pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"standard","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"octo","controller":"OctoController","module":"octo.controller","plan_end_ms":213292,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"standard","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217f0000e040",0],
 [14,3,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402170000a2d0000000054329876012340",0],
@@ -2959,7 +2959,7 @@
 "lease:stop": {"at_ms":209903,"before_release":4,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"}},"ended_ms":1375,"status":"ok","step":74,"writes":[[0,"0000ffe1",false,"40027000010b0240",4,350],[1375,"0000ffe1",false,"40027300000b40",2,7]]}
 }},
 "octo:star2": {
-"info": {"bed_type":"octo","controller":"OctoStar2Controller","module":"octo.controller","no_lease":"Controller declares no renewable hold","pulse":[3,50],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write"]},"services":[["0000aa5c-0000-1000-8000-00805f9b34fb",["00005a55-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"star2","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"octo","controller":"OctoStar2Controller","module":"octo.controller","no_lease":"Controller declares no renewable hold","plan_end_ms":7890,"pulse":[3,50],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write"]},"services":[["0000aa5c-0000-1000-8000-00805f9b34fb",["00005a55-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"star2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

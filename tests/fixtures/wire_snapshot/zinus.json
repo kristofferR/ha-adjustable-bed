@@ -4,7 +4,7 @@
 "chars": {"68880010": "68880010-04bd-4e92-b291-ace42cae55fd", "68880011": "68880011-04bd-4e92-b291-ace42cae55fd", "68880020": "68880020-04bd-4e92-b291-ace42cae55fd", "68880021": "68880021-04bd-4e92-b291-ace42cae55fd"},
 "scenarios": {
 "zinus": {
-"info": {"bed_type":"zinus","controller":"ZinusController","module":"zinus","pulse":[1,150],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"zinus_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"68880010-04bd-4e92-b291-ace42cae55fd":["notify"],"68880011-04bd-4e92-b291-ace42cae55fd":["write-without-response"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["68880010-04bd-4e92-b291-ace42cae55fd","68880011-04bd-4e92-b291-ace42cae55fd"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"m666","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"zinus","controller":"ZinusController","module":"zinus","plan_end_ms":22570,"pulse":[1,150],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"zinus_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"68880010-04bd-4e92-b291-ace42cae55fd":["notify"],"68880011-04bd-4e92-b291-ace42cae55fd":["write-without-response"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["68880010-04bd-4e92-b291-ace42cae55fd","68880011-04bd-4e92-b291-ace42cae55fd"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"m666","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [1000,1,"notify","68880010-04bd-4e92-b291-ace42cae55fd","4f4b0d0a",0]
 ],
@@ -66,7 +66,7 @@
 "button:zinus_massage_levels": {"at_ms":22406,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_massage_levels"},"status":"ok","step":50,"writes":[[0,"68880011",false,"41542b4d4153533d424f54482048454144204c5631300d0a",1,0],[157,"68880011",false,"41542b4d4153533d424f544820464f4f54204c5631300d0a",1,0]]}
 }},
 "zinus:b800_b900": {
-"info": {"bed_type":"zinus","controller":"ZinusController","module":"zinus","pulse":[1,150],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":4,"zinus_receiver":"AA:BB:CC:DD:EE:FF"},"environment":{"motor_count":4},"factory_kwargs":{},"gatt":{"properties":{"68880020-04bd-4e92-b291-ace42cae55fd":["write"],"68880021-04bd-4e92-b291-ace42cae55fd":["indicate"]},"services":[["0000ff00-0000-1000-8000-00805f9b34fb",["68880020-04bd-4e92-b291-ace42cae55fd","68880021-04bd-4e92-b291-ace42cae55fd"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"b800_b900","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"zinus","controller":"ZinusController","module":"zinus","plan_end_ms":11717,"pulse":[1,150],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":4,"zinus_receiver":"AA:BB:CC:DD:EE:FF"},"environment":{"motor_count":4},"factory_kwargs":{},"gatt":{"properties":{"68880020-04bd-4e92-b291-ace42cae55fd":["write"],"68880021-04bd-4e92-b291-ace42cae55fd":["indicate"]},"services":[["0000ff00-0000-1000-8000-00805f9b34fb",["68880020-04bd-4e92-b291-ace42cae55fd","68880021-04bd-4e92-b291-ace42cae55fd"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"b800_b900","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [11689,136,"notify","68880021-04bd-4e92-b291-ace42cae55fd","0501",0]
 ],

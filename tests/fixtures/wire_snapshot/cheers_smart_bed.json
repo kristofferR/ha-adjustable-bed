@@ -4,7 +4,7 @@
 "chars": {"0000fff3": "0000fff3-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "cheers_smart_bed": {
-"info": {"bed_type":"cheers_smart_bed","controller":"CheersSmartBedController","module":"cheers_smart_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"storage_platform"},"factory_kwargs":{},"gatt":{"properties":{"0000fff3-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff3-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cheers_smart_bed","controller":"CheersSmartBedController","module":"cheers_smart_bed","plan_end_ms":3927,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"storage_platform"},"factory_kwargs":{},"gatt":{"properties":{"0000fff3-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff3-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -34,7 +34,7 @@
 "stop:lift_close": {"at_ms":3563,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"lift"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":23,"writes":[[0,"0000fff3",false,"41542b494f333d30",1,0],[357,"0000fff3",false,"41542b494f333d31",1,0]]}
 }},
 "cheers_smart_bed:storage_101": {
-"info": {"bed_type":"cheers_smart_bed","controller":"CheersSmartBedController","module":"cheers_smart_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"storage_platform"},"factory_kwargs":{},"gatt":{"properties":{"0000fff3-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff3-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cheers_smart_bed","pair_primary":null,"properties":null,"protocol_variant":"storage_101","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"cheers_smart_bed","controller":"CheersSmartBedController","module":"cheers_smart_bed","plan_end_ms":4691,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"storage_platform"},"factory_kwargs":{},"gatt":{"properties":{"0000fff3-0000-1000-8000-00805f9b34fb":["write-without-response"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff3-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"cheers_smart_bed","pair_primary":null,"properties":null,"protocol_variant":"storage_101","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

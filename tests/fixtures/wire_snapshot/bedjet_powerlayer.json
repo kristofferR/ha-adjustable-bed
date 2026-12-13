@@ -4,7 +4,7 @@
 "chars": {"00002001": "00002001-bed0-0080-aa55-4265644a6574", "00002006": "00002006-bed0-0080-aa55-4265644a6574", "00002007": "00002007-bed0-0080-aa55-4265644a6574"},
 "scenarios": {
 "bedjet_powerlayer": {
-"info": {"bed_type":"bedjet_powerlayer","controller":"BedJetPowerLayerController","module":"bedjet_powerlayer","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["00001001-bed0-0080-aa55-4265644a6574",["00002001-bed0-0080-aa55-4265644a6574","00002006-bed0-0080-aa55-4265644a6574","00002007-bed0-0080-aa55-4265644a6574"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"bedjet_powerlayer","controller":"BedJetPowerLayerController","module":"bedjet_powerlayer","no_lease":"Controller declares no renewable hold","plan_end_ms":12973,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["00001001-bed0-0080-aa55-4265644a6574",["00002001-bed0-0080-aa55-4265644a6574","00002006-bed0-0080-aa55-4265644a6574","00002007-bed0-0080-aa55-4265644a6574"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"value","00002001-bed0-0080-aa55-4265644a6574",""],
 [11689,130,"value","00002006-bed0-0080-aa55-4265644a6574",""]

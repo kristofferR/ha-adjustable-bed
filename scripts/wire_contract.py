@@ -106,7 +106,9 @@ def ordered(commands: dict, delta: dict) -> list[tuple[str, dict]]:
     return rows
 
 
-def _operations(commands: dict, delta: dict, chars: dict) -> list[Operation]:
+def _operations(
+    commands: dict, delta: dict, chars: dict, plan_end: int | None,
+) -> list[Operation]:
     foreground: list[Operation] = []
     background: list[Operation] = []
     ids: list[int] = []
@@ -137,6 +139,13 @@ def _operations(commands: dict, delta: dict, chars: dict) -> list[Operation]:
             for repeat in range(count):
                 time = origin + repeat * spacing
                 target.append(Operation(time, name, uuid, kind, data))
+        if plan_end is not None and name != "background":
+            if name == "disconnect":
+                _require(start >= plan_end, "disconnect before plan end")
+            else:
+                _require(start <= plan_end, f"command after plan end: {name}")
+                if len(target) > offset:
+                    _require(target[-1].at_ms <= plan_end, f"operation after plan end: {name}")
         if "steps" in call:
             boundaries = row["step_starts"]
             _require(bool(boundaries) and boundaries[0] == [0, 0], f"missing first action in {name}")
@@ -276,7 +285,12 @@ def timeline(case: dict, chars: dict, instant: int, *, write_ms: int | None = No
     if "time_controls" in info:
         _require(info["time_controls"] in ([], ["clock"], ["alarm"], ["clock", "alarm"]),
                  "invalid time controls")
-    operations = _operations(commands, delta, chars)
+    plan_end = None
+    if "plan_end_ms" in info or "plan_end_ms" in overlay:
+        plan_end = _ms(info.get("plan_end_ms"))
+        if "plan_end_ms" in overlay:
+            plan_end = _ms(overlay["plan_end_ms"])
+    operations = _operations(commands, delta, chars, plan_end)
     gatt = info.get("setup", {}).get("gatt", {})
     targets = overlay.get("gatt_services", info.get("gatt_services", {}))
     if gatt.get("service_scoped") or targets:

@@ -4,7 +4,7 @@
 "chars": {"0000ffe1": "0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2": "0000ffe2-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "smart_zone_bed": {
-"info": {"bed_type":"smart_zone_bed","controller":"SmartZoneBedController","module":"smart_zone_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"2ZONE"},"factory_kwargs":{"device_name":"2ZONE-123"},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","write-without-response","notify"],"0000ffe2-0000-1000-8000-00805f9b34fb":["notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"smart_zone_bed","controller":"SmartZoneBedController","module":"smart_zone_bed","plan_end_ms":5705,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"2ZONE"},"factory_kwargs":{"device_name":"2ZONE-123"},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","write-without-response","notify"],"0000ffe2-0000-1000-8000-00805f9b34fb":["notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -43,7 +43,7 @@
 "button:release_held_control": {"at_ms":5705,"call":{"action":"press","entity":"button","expect":"supported","key":"release_held_control"},"status":"no_writes","step":32}
 }},
 "smart_zone_bed:6ZONE": {
-"info": {"bed_type":"smart_zone_bed","controller":"SmartZoneBedController","module":"smart_zone_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6ZONE"},"factory_kwargs":{"device_name":"6ZONE-123"},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","write-without-response","notify"],"0000ffe2-0000-1000-8000-00805f9b34fb":["notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"smart_zone_bed","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"smart_zone_bed","controller":"SmartZoneBedController","module":"smart_zone_bed","plan_end_ms":11361,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6ZONE"},"factory_kwargs":{"device_name":"6ZONE-123"},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","write-without-response","notify"],"0000ffe2-0000-1000-8000-00805f9b34fb":["notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"smart_zone_bed","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -90,7 +90,7 @@
 "button:release_held_control": {"at_ms":11361,"call":{"action":"press","entity":"button","expect":"supported","key":"release_held_control"},"status":"no_writes","step":40}
 }},
 "smart_zone_bed:iZONE": {
-"info": {"bed_type":"smart_zone_bed","controller":"SmartZoneBedController","module":"smart_zone_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"iZONE"},"factory_kwargs":{"device_name":"iZONE-123"},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","write-without-response","notify"],"0000ffe2-0000-1000-8000-00805f9b34fb":["notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"smart_zone_bed","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"smart_zone_bed","controller":"SmartZoneBedController","module":"smart_zone_bed","plan_end_ms":5705,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"iZONE"},"factory_kwargs":{"device_name":"iZONE-123"},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["write","write-without-response","notify"],"0000ffe2-0000-1000-8000-00805f9b34fb":["notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"smart_zone_bed","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
