@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import subprocess
 import sys
@@ -101,3 +102,19 @@ def test_boolean_publication_cannot_be_replaced_by_number() -> None:
     expected = {"info": {"published": [[10, 0, "state", "lights", False]], "device": []}, "commands": {}}
     actual = {"commands": {}, "published": [[10, 0, "state", "lights", 0]], "device": []}
     assert "published at 0" in (wire._compare_replay(expected, actual, {}) or "")
+
+
+def test_opaque_command_ids_preserve_aliases_but_never_skip_the_call() -> None:
+    data = json.loads(wire.SNAPSHOT_PATH.read_text())
+    case = data["scenarios"]["linak"]
+    data["scenarios"] = {"scenario-1": case}
+    commands = case["commands"]
+    commands["action-5"] = commands.pop("back_up")
+    alias = commands["action-25"] = commands.pop("cover:back_open")
+    assert alias["as"] == "back_up"
+    alias["as"] = "action-5"
+    with asyncio.Runner(debug=False) as runner:
+        assert runner.run(wire.replay(data, require_full=True)) == {}
+        # Changing only the aliased call must still change its observed writes.
+        alias["call"]["action"] = "close"
+        assert "command action-25" in runner.run(wire.replay(data, require_full=True))["scenario-1"]

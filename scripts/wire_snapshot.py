@@ -34,8 +34,9 @@ Schema 4 adds these replay inputs and outputs:
   Values are synthetic. Replay needs no matching pseudo-random generator.
 - ``commands`` retain execution order. Offsets are relative to the command's
   ``at_ms``, except background writes, which use scenario time. Expand ``same``
-  from the named command at the new start time. Interleave background writes
-  at their 1-based ``operation_ids`` in the expanded sequence. A timestamp
+  from an earlier command named in ``as`` at the new start time. Always run
+  the alias's own call, comparing its outcome to the referenced run.
+  Interleave background writes at their 1-based ``operation_ids`` in the expanded sequence. A timestamp
   alone cannot order simultaneous operations. Omit unsupported probes with
   no wire effects unless they were previously represented by an alias.
 - ``info.device`` lists [absolute_ms, trigger, kind, UUID, hex, subscription?].
@@ -68,6 +69,10 @@ Schema 4 adds these replay inputs and outputs:
 - A pilot row's zero-based ``step`` preserves order even in unordered JSON maps.
   Repeated labels use distinct row IDs (the second occurrence gets #2,
   then #3 and so on). A suffixed row records its original label in ``name``.
+  Reserve ``connect``, ``background``, ``lease:expire`` and ``lease:stop``.
+  The label (``name`` if present, otherwise the row ID) selects overrides
+  from ``capture.exceptions``. A null hold cap disables automatic release.
+  All other operations come from the call, including each reconnect.
   Its ``call`` describes a method with args and kwargs, an entity
   with a key and action/value, ordered startup hooks, or background traffic.
   A climate entity supplies one of power (boolean) or temperature (degrees
@@ -6749,13 +6754,15 @@ async def _capture(
                 result["inputs"] = True
             if shus_feedback is not None:
                 shus_feedback.accept(recorder.events)
-            # A cover that emits exactly what the matching move call did points to it.
-            twin = (
-                command.name.removeprefix("cover:")
-                .replace("_open", "_up")
-                .replace("_close", "_down")
-            )
-            if command.name.startswith("cover:") and commands.get(twin) == result:
+            # Capture compresses matching cover and move output. On replay the
+            # file supplies the reference. Execute both actions independently.
+            twin = None
+            if recorded is not None:
+                if recorded[row_id]["status"] == "same":
+                    twin = recorded[row_id]["as"]
+            elif command.name.startswith("cover:"):
+                twin = command.name.removeprefix("cover:").replace("_open", "_up").replace("_close", "_down")
+            if twin is not None and same_json(commands.get(twin), result):
                 if result["status"] == "unsupported":
                     result["declared"] = command.declared
                 else:

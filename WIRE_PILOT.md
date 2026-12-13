@@ -1080,3 +1080,69 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   38,396,667 bytes. No change to any simulated device or outcome. The
   eight type-confusion cases were comparison defects in the harness.
 - 08:23:20 all 33 snapshot, tracker and related tests passed on the reader.
+
+### Aliases and closing measurements
+
+- 08:23:25 reader committed (+401/−27). Applied the separate alias change
+  (+34/−10 source/tests). A real call must still agree with its earlier
+  target's result. No new model lines, product defects, outcome or fixture
+  changes. Launched the coverage run on the revised script with the same
+  configuration as the two previous runs. 08:23:31 Ruff and the whole
+  project type check passed. 08:23:49 41 additional tests passed.
+- 08:24:45 counted the whole primary clock, 21,912 device inputs and 239,375
+  publications. UTC Friday 2026-01-02 03:04:05 becomes a separate run at
+  UTC Wednesday 2026-07-15 20:34:56, which is Thursday at 02:19:56 in
+  Asia/Kathmandu (UTC+05:45). Local midnight rollover is intentional.
+- 08:25:18 audited the 11 family commits apart from their shared follow-ups.
+  All changed the main fixture, nine touched the central script, seven
+  edited the call encoder, five needed shared GATT layouts and seven edited
+  the combined model-test file. After adding the module and family file
+  split, Alya and Reverie changed only their own model and tests apart
+  from the export and notes. King Koil and Stareep needed new call shapes.
+  Give a single owner the script, encoder and new shared capabilities.
+  Split scenario creation and GATT inputs too. The optional shard commands
+  here already isolate existing routes, but the canonical export and the
+  original roster are still shared in this prototype.
+- 08:25:46 started the opaque-ID test on the integrated copy with hash
+  seed 19, which previously exposed MCR side ordering. 08:27:29–08:27:33
+  checked both decoder modes with no site packages. All 386 planned cases
+  decoded in 0.782 s. A mixed export failed by default as required. The
+  three Sleep Number cases decoded alone in 0.050 s. The final family
+  export reassembled byte for byte, tracker 11 Full / 134 One-way /
+  51 Partial / 0 Missing. 08:27:35 all 386 opaque cases also passed
+  controller replay under seed 19 in 109.275 s.
+- 08:30:15 instrumented --check passed both seeds and 2,473/2,473 replay
+  in 409.518 s wall / 1,061.531 s CPU. Prior uninstrumented check 345.808 s.
+  08:30:17 33 snapshot, tracker, capability and contract tests passed.
+  08:30:28 coverage export complete. 08:30:32 started a separate normal
+  --check with no other test or coverage process of this pilot running.
+- 08:30:37 measured 23,123 of 56,206 branches (41.14%) under the same
+  seed-zero coverage collection on beds, codec and profiles, up from
+  21,974 (39.10%) on schema 3 and 22,277 (39.63%) at the first checkpoint.
+  126,007 covered lines versus 123,465 at baseline. Net +1,149 branches,
+  with 1,233 gained and 84 lost. This extension alone gained 885, lost
+  39, net +846. Counts on modules with the family name only follow.
+  Shared codecs outside that name count toward the global totals.
+
+| Family | Before | After | Available | Newly hit | Lost |
+|---|---:|---:|---:|---:|---:|
+| alya | 111 | 177 | 242 | 67 | 1 |
+| hjbed | 108 | 151 | 428 | 44 | 1 |
+| linak | 384 | 442 | 932 | 61 | 3 |
+| mlily_classic | 137 | 142 | 204 | 5 | 0 |
+| octo | 213 | 290 | 670 | 103 | 26 |
+| ore_ultramatic | 53 | 68 | 102 | 15 | 0 |
+| reverie | 289 | 597 | 3286 | 333 | 25 |
+| sleep_number | 130 | 470 | 1030 | 351 | 11 |
+| sleeptracker | 65 | 230 | 386 | 178 | 13 |
+| stareep | 294 | 306 | 458 | 13 | 1 |
+| suta_king_koil | 17 | 27 | 60 | 10 | 0 |
+
+- 08:30:46 reviewed the 84 lost branches. Examples include Octo's
+  capability fallbacks and PIN-free routes, Reverie Pairlink's unsupported
+  model checks, missing configuration or uninitialized sessions in Sleep
+  Number, Sleeptracker's missing characteristics and generic product gates.
+  Preserve meaningful negative selections alongside the improved sessions.
+  A net increase alone would miss those cases. MLILY added only five
+  directly named branches despite its 322 scenarios. Sleep Number and
+  Reverie accounted for 684 of the extension's 885 new branches.

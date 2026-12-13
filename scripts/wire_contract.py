@@ -73,7 +73,7 @@ def ordered(commands: dict, delta: dict) -> list[tuple[str, dict]]:
             _require(call["after"] == previous, "reconnect out of order")
         if row["status"] == "same":
             source = run.get(row["as"])
-            if not source or source["status"] == "same":
+            if not source or source["status"] == "same" or source["step"] >= step:
                 raise ValueError(f"invalid alias: {name}")
             _require(row["ok"] == source["status"] and "writes" not in row, f"ambiguous alias {name}")
         previous = name
