@@ -812,3 +812,28 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   hold API. 07:29:46 --check 2,473/2,473 in 324.422 s wall / 951.485 s CPU.
   07:30:26 33 focused checks passed. Ruff and ty green. +106/−13, no
   additional model lines, no changes in fixture or failure counts.
+
+### Alya checkpoint
+
+- 07:30:45 committed the replay gate (+130/−13 total). Began the isolated
+  Alya shard update, 12.165 s, assembly 1.365 s. Only Alya changed.
+  07:30:59 tracker 8 Full families / 370 scenarios, 1,020 gaps, 141,877
+  commands, 38,027,454 bytes (2,543,257 gzip). Prior 37,751,103 bytes /
+  324.422 s. 07:31:58 426 tests passed, strict family check 14.416 s,
+  replay without the plan or fake bed 13/13. Ruff and ty passed.
+- Alya had 530 errors. 432 fixed by simulating the reply path. 98 intended
+  (39 unavailable on the selected route, 18 recall-only memory saves,
+  18 intensity zero with a minimum of one, five unavailable clocks, 18
+  absolute on/off requests without light state). Of 442 prior gaps, 424
+  fixed and 18 explained. No integration defect proved. Frozen builder
+  and receive tables supply the commands and fields. Travel, press state
+  and initial levels are simulated. 242 model lines, 73 test lines.
+- 07:32:52 Reverie scratch run replayed five routes with the true session
+  hook and scanner data. A response-only Mattress1st route permits presets
+  but declines direct movement. 07:33:41 Pairlink answered the frozen
+  challenge but needs central add success as a separate event.
+- 07:36:59 full --check 2,473/2,473 in 359.934 s wall / 1,007.819 s CPU.
+  07:37:29 received the add event and answered time queries in a scratch
+  run. The 7 ms write delay lets the plan issue 75 operations before join.
+  One zero-delay event-loop yield does not wait out that exchange.
+  07:37:42 all 33 focused tests passed including both hash seeds.
