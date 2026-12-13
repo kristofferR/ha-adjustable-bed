@@ -2968,10 +2968,17 @@ async def _capture(
         }
         time_controls = []
         if commands["connect"]["status"] not in {"error", "timeout"}:
+            from custom_components.adjustable_bed.beds.goodvibe.controller import GoodVibeController
+
             if controller.supports_clock_sync:
                 time_controls.append("clock")
-            # SonicSleep exposes its own alarm action outside the generic capability.
-            if controller.alarm_capability or scenario.bed_type == "sonicsleep":
+            # Both families offer alarm actions outside the generic capability.
+            # GoodVibe products can require a menu-enabling reply during startup.
+            # Its Okimiki subclass has a separate alarm service and request type.
+            if (
+                controller.alarm_capability or scenario.bed_type == "sonicsleep"
+                or (type(controller) is GoodVibeController and controller.menu_available("alarm"))
+            ):
                 time_controls.append("alarm")
         refusal = (recorded["connect"]["call"].get("refusal") if recorded is not None
                    else getattr(model, "refusal", None))
