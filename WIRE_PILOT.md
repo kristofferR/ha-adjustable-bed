@@ -1,6 +1,6 @@
 # Wire snapshot pilot
 
-[Remaining estimate](#acceptance-and-scheduling) · [Original estimate](#sizing-for-a-production-rollout) · [Pilot measurements](#pilot-measurements-by-checkpoint) · [Continuation measurements](#continuation-measurements-by-checkpoint) · [Evidence](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Validation](#closing-validation-and-storage)
+[Remaining estimate](#two-hour-receiver-run-2026-12-13-utc) · [Original estimate](#sizing-for-a-production-rollout) · [Pilot measurements](#pilot-measurements-by-checkpoint) · [Continuation measurements](#continuation-measurements-by-checkpoint) · [Evidence](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Validation](#closing-validation-and-storage)
 
 This is a chronological log. Early limitations and timings describe the
 checkpoint under test. The continuation moves all calls into the reference,
@@ -2150,3 +2150,445 @@ sixfold reduction in calendar time. Start with four assignments per
 reviewer, up to six when most have simple command tables. Keep shared
 edits and combined checks with the reviewer. Split large assignments by
 independent protocol route, with a single writer for each family file.
+
+## Two-hour receiver run, 2026-12-13 UTC
+
+**Budget about 64 hours of remaining effort, with a 36–113 hour range.**
+That includes implementation, review and assembly. It excludes production
+repairs, device trials and new reverse engineering where evidence is absent.
+
+| Remaining work | Units | Minutes per unit | Central hours | Range in hours |
+|---|---:|---:|---:|---:|
+| One-way | 103 | 20 (12–35) | 34.3 | 20.6–60.1 |
+| Partial | 31 | 50 (25–90) | 25.8 | 12.9–46.5 |
+| Missing | 0 | 90 (45–180) | 0 | 0 |
+| Combined review, export, checks | 1 | 240 (120–360) | 4 | 2–6 |
+| **Total** | | | **64.2** | **35.5–112.6** |
+
+The 19 previously Partial families in this sample had 98 scenarios.
+The remaining 31 have 1,066. Eleven with 28 or more scenarios account for 889 scenarios,
+439 gaps and 265 outstanding alarm cases. The biggest cost uncertainty
+is the number of independently evidenced dialects behind a family name.
+The 103 remaining One-way families have 578 cases. Of those families,
+33 need alarm examples. Of the other 70, 58 have reads or subscriptions
+and 12 have neither. The two new Partial families need decisions on
+integration behavior before full acceptance.
+
+| Coverage | 16:25:02 at `cba1d3923` | Assembled | Change |
+|---|---:|---:|---:|
+| Full families | 22 | 62 | +40 |
+| One-way families | 126 | 103 | −23 |
+| Partial families | 48 | 31 | −17 |
+| Missing families | 0 | 0 | 0 |
+| Full scenarios | 410 | 846 | +436 |
+| Scenarios | 2,473 | 2,479 | +6 |
+| Command rows | 142,618 | 145,173 | +2,555 |
+| Open gaps across both instants | 1,004 | 755 | −249 |
+| Lease pairs | 405 | 835 | +430 |
+| Alarm-capable cases with enabled examples at both instants | 248/879 | 482/890 | +234 |
+
+Started at 16:25:02. From 16:26:17 to 17:52:01 up to four concurrent slots processed
+42 assignments. Acceptance of the last family ended at 17:53:20.
+Assembly checks and challenges continued through the end of the run.
+All 19 Partial families and 21 of 23 One-way families reached Full.
+The other two moved to Partial when extra probes exposed seven gaps.
+Of the original 256 gaps in the 42 families, 117 now reach success with
+the modeled device and 139 have specific rejection expectations.
+All 25,023 original rows were retained. Six routes and additional probes
+brought this set to 440 scenarios and 27,578 commands after review.
+
+Full measures snapshot coverage. A reproducible discrepancy can still have
+a complete trace. For example, QMS Trimix meets the tracker criteria but
+its zone mapping needs correction or contrary evidence. At scenario level
+23 cases in eight mixed families still have no successful command.
+There are 751 open gaps at the first instant and another four unique to
+the second. Of 835 lease pairs, 832 pass both endings. Both instants
+cover all 813 advertised clock actions. 408 alarm-capable cases still
+lack a qualifying example.
+
+### Work allocation and review
+
+| Starting class | Assignments | Cumulative work | Mean | Median | Range |
+|---|---:|---:|---:|---:|---:|
+| One-way | 23 | 2 h 55 m 33 s | 7:38 | 7:09 | 4:25–13:15 |
+| Partial | 19 | 2 h 22 m 39 s | 7:30 | 6:55 | 4:39–12:12 |
+| Both | 42 | 5 h 18 m 12 s | 7:35 | 7:02 | 4:25–13:15 |
+
+All four slots were active for 67 minutes, 78% of the dispatch window.
+The median delay between handoff and acceptance was 2 m 15 s, the longest
+12 m 15 s. Up to seven assignments were waiting for review. Sixteen
+needed changes to executable material, including follow-ups and stronger
+checks. Ten changed the model and fourteen changed tests, with overlap.
+This comparison ignores formatting, comments and docstrings. Such changes
+include additional coverage and do not all represent erroneous submissions.
+
+Use four independent families per reviewer. Keep one writer per family's
+model, inputs, output and focused tests. Centralize the shared clock,
+call resolution, contract, index and final regeneration. Pause dispatch
+when the review queue grows. One MLILY 0 receiver covered 164 cases in
+13 m 15 s, including 27 variants and six GATT layouts. All 8,845 original
+rows survived. The same approach handled EasyCtrl (38), CheersSleep (37)
+and M Line (18). A cross-app family such as Keeson (32 bed types across
+140 cases) should first be divided by app and proven protocol, with one
+owner combining each family. Do not allocate one worker per layout.
+
+Start the next pass with Bedgear (148 gaps), Goodvibe (104), Solace (75)
+and Furnimove (52). These account for 379 of the 755 gaps. Check Bedgear's
+sync availability by layout, Goodvibe's light settings and session gates,
+Solace's saved positions and light state, and Furnimove's handset selection.
+These are starting points for investigation. The error counts alone cannot
+establish intent. Resolve the two new Partial families separately. Keep
+documented write-only families available while shared changes are pending.
+
+### Assignment measurements
+
+UTC start and end measure dispatch through handoff, including setup.
+Work is minutes and seconds. Acceptance is the local family commit.
+Line counts use the reviewed model and the four-file commit's shortstat.
+The later positive light probes, SmartBed setup and shared changes are listed
+separately below.
+
+| Family | Start–finish | Work | Accepted | Cases | Commands | Receiver lines | +/− | Commit |
+|---|---|---:|---|---:|---:|---:|---:|---|
+| `comfort_bed` | 16:26:17–16:30:42 | 4:25 | 16:35:05 | 2 | 124 → 138 | 122 | +297/−22 | `fc236a65f` |
+| `luniosmart` | 16:26:24–16:32:08 | 5:44 | 16:38:30 | 6 | 198 → 210 | 143 | +879/−56 | `dd6478135` |
+| `banville` | 16:26:32–16:32:45 | 6:13 | 16:38:53 | 6 | 365 → 393 | 232 | +829/−282 | `a1f630454` |
+| `woosa` | 16:26:39–16:32:44 | 6:05 | 16:40:28 | 1 | 97 → 102 | 252 | +733/−180 | `4d4b5d55a` |
+| `softide_eebb` | 16:30:56–16:36:56 | 6:00 | 16:41:14 | 7 | 498 → 512 | 118 | +553/−183 | `157cc2b8e` |
+| `sonicsleep` | 16:32:22–16:41:49 | 9:27 | 16:45:10 | 6 | 294 → 366 | 238 | +4,210/−253 | `1ea71691d` |
+| `vindo` | 16:33:30–16:40:08 | 6:38 | 16:41:35 | 1 | 63 → 67 | 168 | +2,010/−52 | `bc80b6000` |
+| `minamoto` | 16:33:39–16:42:09 | 8:31 | 16:46:09 | 2 | 92 → 110 | 164 | +484/−14 | `206db4c59` |
+| `eshine` | 16:37:29–16:42:08 | 4:39 | 16:46:32 | 3 | 183 → 187 | 138 | +359/−72 | `ac20cc8e5` |
+| `active_sleep` | 16:40:34–16:47:53 | 7:19 | 16:48:35 | 1 | 134 → 140 | 229 | +5,237/−7,654 | `eb58fe293` |
+| `rize_contempo_iii` | 16:41:58–16:48:05 | 6:08 | 16:49:58 | 4 | 256 → 264 | 136 | +294/−12 | `166f29a97` |
+| `mattresspoint` | 16:42:22–16:48:35 | 6:13 | 16:50:22 | 3 | 227 → 242 | 190 | +916/−402 | `856820302` |
+| `comfort_enhancements` | 16:42:31–16:49:25 | 6:55 | 16:51:48 | 7 | 376 → 410 | 245 | +575/−107 | `b490361ad` |
+| `ambient` | 16:48:05–16:54:40 | 6:35 | 16:55:18 | 2 | 87 → 93 | 198 | +1,673/−1,045 | `3010c84db` |
+| `emons` | 16:48:18–16:53:52 | 5:34 | 16:54:26 | 3 | 178 → 191 | 177 | +355/−18 | `10b4f3c42` |
+| `relax_motion` | 16:48:48–16:55:58 | 7:10 | 17:05:05 | 8 | 430 → 446 | 273 | +733/−222 | `e9357cc48` |
+| `symphony` | 16:49:39–17:01:51 | 12:12 | 17:05:29 | 7 | 604 → 661 | 434 | +2,451/−206 | `0f033243c` |
+| `intellibed` | 16:54:02–17:00:54 | 6:52 | 17:05:14 | 2 | 84 → 96 | 241 | +535/−22 | `1f7ae149d` |
+| `paramount` | 16:54:54–17:02:38 | 7:44 | 17:14:53 | 1 | 31 → 96 | 204 | +4,010/−105 | `ce72c4884` |
+| `svane` | 16:56:19–17:06:13 | 9:54 | 17:15:12 | 4 | 212 → 244 | 189 | +1,065/−332 | `25ed7ea27` |
+| `meisemobell` | 17:01:04–17:07:09 | 6:04 | 17:15:17 | 2 | 98 → 112 | 169 | +495/−47 | `52f18ffa3` |
+| `meise_motion` | 17:02:00–17:10:16 | 8:16 | 17:15:23 | 2 | 144 → 156 | 291 | +658/−22 | `588520d64` |
+| `ergomotion4` | 17:02:49–17:11:06 | 8:17 | 17:15:31 | 8 | 351 → 404 | 378 | +1,141/−216 | `0eed0535a` |
+| `sinca_comfort` | 17:06:24–17:14:12 | 7:48 | 17:15:36 | 5 | 302 → 332 | 284 | +1,495/−46 | `14217501e` |
+| `secret_motionbed` | 17:07:19–17:12:42 | 5:23 | 17:17:47 | 3 | 68 → 111 | 131 | +398/−30 | `7c8d8ab61` |
+| `n32_motion_bed` | 17:10:26–17:16:07 | 5:40 | 17:17:52 | 1 | 66 → 75 | 149 | +457/−18 | `882ded43e` |
+| `rize_aviada` | 17:11:23–17:18:31 | 7:09 | 17:19:11 | 1 | 63 → 71 | 171 | +381/−6 | `19b8476a6` |
+| `simmons` | 17:12:54–17:21:27 | 8:34 | 17:22:46 | 8 | 267 → 428 | 254 | +3,160/−48 | `5bee3c6d9` |
+| `m_firm_900` | 17:14:33–17:19:39 | 5:07 | 17:20:18 | 1 | 69 → 71 | 110 | +260/−3 | `d132e66b9` |
+| `shus` | 17:16:19–17:23:46 | 7:27 | 17:24:20 | 6 | 401 → 417 | 201 | +2,746/−3,965 | `fe60e9cab` |
+| `smartbed` | 17:18:46–17:30:53 | 12:07 | 17:33:02 | 13 | 1,129 → 1,182 | 540 | +4,804/−1,203 | `819042519` |
+| `bedsense` | 17:19:52–17:26:13 | 6:21 | 17:26:54 | 12 | 783 → 855 | 218 | +2,062/−107 | `81627e4b2` |
+| `easy_rest` | 17:22:27–17:29:58 | 7:31 | 17:30:51 | 9 | 531 → 568 | 347 | +1,707/−162 | `0fb4868bb` |
+| `fsm_relax` | 17:23:57–17:30:29 | 6:32 | 17:31:14 | 5 | 119 → 189 | 180 | +599/−76 | `6340ae277` |
+| `restonic` | 17:26:29–17:32:13 | 5:43 | 17:33:13 | 9 | 768 → 786 | 217 | +632/−164 | `998463f34` |
+| `mlily0` | 17:30:13–17:43:28 | 13:15 | 17:46:52 | 164 | 8,845 → 9,491 | 372 | +3,185/−853 | `0aed526de` |
+| `easyctrl` | 17:30:44–17:42:06 | 11:21 | 17:46:04 | 38 | 2,502 → 2,907 | 451 | +1,761/−391 | `28cec9b39` |
+| `cheerssleep` | 17:31:05–17:42:28 | 11:23 | 17:46:11 | 37 | 1,853 → 1,954 | 410 | +2,895/−1,017 | `cf08b994c` |
+| `mline` | 17:32:25–17:39:01 | 6:36 | 17:39:37 | 18 | 1,073 → 1,193 | 310 | +1,466/−131 | `cc6e1b351` |
+| `qplus_app` | 17:39:13–17:48:27 | 9:14 | 17:49:16 | 8 | 255 → 446 | 265 | +3,000/−29 | `273b0610c` |
+| `luna` | 17:42:18–17:52:01 | 9:43 | 17:53:20 | 7 | 363 → 385 | 613 | +1,264/−242 | `771794801` |
+| `qms_trimix` | 17:42:38–17:51:03 | 8:24 | 17:51:44 | 7 | 440 → 475 | 253 | +8,376/−5,729 | `c408ea6de` |
+
+### Family checks and failure classification
+
+The reviewer compared the starting fixture and the accepted family
+commit with the family-scoped check. Median wall time was 2.472 s before
+and 2.715 s after. The latter uses `--require-full` except for Luna
+and Q-Plus. Their ordinary checks passed, and strict checks took 2.417 s
+and 2.626 s and flagged exactly the known routes. Times overlap other
+work on the shared machine. Sizes exclude later assembly changes.
+
+A success replaces a former declared failure after modeling device
+behavior or selecting the supported route. A refusal explains a former
+gap with a targeted negative test. The final column counts all intended
+negative probes, including those outside the declared controls. Open
+rows have no such exemption. Counts use command IDs, not two copies of
+the same failure for two clock instants.
+
+| Family | Snapshot bytes | Input bytes | Check before / after (s) | Gaps to success | Gaps to refusal | Open | All intended |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `comfort_bed` | 27,896 → 32,368 | 988 → 1,060 | 3.113 / 2.306 | 0 | 0 | 0 | 0 |
+| `luniosmart` | 50,922 → 111,962 | 2,305 → 2,279 | 2.584 / 2.741 | 0 | 0 | 0 | 0 |
+| `banville` | 106,276 → 127,731 | 2,806 → 1,516 | 2.557 / 2.969 | 0 | 0 | 0 | 0 |
+| `woosa` | 29,952 → 39,281 | 234 → 301 | 2.297 / 2.823 | 0 | 1 | 0 | 1 |
+| `softide_eebb` | 249,600 → 271,024 | 1,581 → 1,625 | 2.408 / 2.543 | 0 | 0 | 0 | 0 |
+| `sonicsleep` | 70,220 → 381,892 | 1,518 → 2,815 | 2.911 / 2.823 | 0 | 0 | 0 | 6 |
+| `vindo` | 17,306 → 109,210 | 483 → 529 | 2.665 / 3.237 | 16 | 1 | 0 | 1 |
+| `minamoto` | 24,498 → 47,282 | 234 → 624 | 2.227 / 3.285 | 0 | 4 | 0 | 4 |
+| `eshine` | 42,841 → 48,503 | 504 → 765 | 2.51 / 2.645 | 0 | 42 | 0 | 61 |
+| `active_sleep` | 499,410 → 351,192 | 1,378 → 489 | 2.743 / 2.986 | 25 | 1 | 0 | 2 |
+| `rize_contempo_iii` | 55,650 → 59,014 | 1,503 → 1,768 | 2.621 / 2.664 | 0 | 0 | 0 | 0 |
+| `mattresspoint` | 81,864 → 108,710 | 1,182 → 885 | 2.35 / 2.509 | 0 | 0 | 0 | 33 |
+| `comfort_enhancements` | 93,621 → 120,447 | 1,779 → 1,528 | 2.291 / 2.497 | 0 | 40 | 0 | 83 |
+| `ambient` | 82,399 → 103,522 | 986 → 685 | 2.302 / 3.354 | 12 | 0 | 0 | 3 |
+| `emons` | 51,010 → 58,269 | 1,384 → 1,468 | 2.202 / 2.25 | 0 | 1 | 0 | 9 |
+| `relax_motion` | 124,985 → 136,322 | 2,534 → 3,559 | 2.44 / 2.562 | 24 | 0 | 0 | 39 |
+| `symphony` | 154,721 → 271,647 | 1,959 → 2,966 | 2.645 / 2.689 | 23 | 0 | 0 | 49 |
+| `intellibed` | 22,421 → 29,948 | 595 → 823 | 2.379 / 2.218 | 0 | 8 | 0 | 12 |
+| `paramount` | 11,717 → 194,649 | 324 → 569 | 2.227 / 3.18 | 7 | 0 | 0 | 9 |
+| `svane` | 106,284 → 181,679 | 2,724 → 1,738 | 2.26 / 3.582 | 2 | 3 | 0 | 3 |
+| `meisemobell` | 31,776 → 46,218 | 1,122 → 1,063 | 2.33 / 2.765 | 0 | 0 | 0 | 4 |
+| `meise_motion` | 39,816 → 54,420 | 561 → 616 | 2.286 / 2.838 | 0 | 0 | 0 | 5 |
+| `ergomotion4` | 87,517 → 130,123 | 1,662 → 1,472 | 2.591 / 2.793 | 2 | 0 | 0 | 98 |
+| `sinca_comfort` | 78,297 → 138,137 | 1,253 → 818 | 2.228 / 2.665 | 0 | 0 | 0 | 19 |
+| `secret_motionbed` | 20,431 → 38,930 | 901 → 965 | 2.323 / 2.602 | 0 | 0 | 0 | 7 |
+| `n32_motion_bed` | 16,991 → 27,219 | 169 → 245 | 2.148 / 2.145 | 0 | 0 | 0 | 13 |
+| `rize_aviada` | 15,484 → 18,530 | 403 → 703 | 2.437 / 2.42 | 0 | 0 | 0 | 4 |
+| `simmons` | 73,310 → 361,766 | 4,025 → 2,684 | 2.346 / 2.591 | 0 | 0 | 0 | 28 |
+| `m_firm_900` | 15,741 → 16,557 | 378 → 677 | 2.53 / 2.293 | 0 | 0 | 0 | 0 |
+| `shus` | 319,678 → 260,152 | 1,752 → 1,278 | 2.354 / 2.375 | 0 | 0 | 0 | 222 |
+| `smartbed` | 278,765 → 458,486 | 3,312 → 1,917 | 2.852 / 3.164 | 2 | 15 | 0 | 84 |
+| `bedsense` | 642,383 → 738,940 | 2,390 → 1,490 | 2.516 / 2.795 | 0 | 12 | 0 | 64 |
+| `easy_rest` | 134,776 → 229,817 | 4,393 → 3,691 | 2.504 / 2.639 | 0 | 8 | 0 | 68 |
+| `fsm_relax` | 93,598 → 175,593 | 1,507 → 1,765 | 2.614 / 2.687 | 4 | 0 | 0 | 2 |
+| `restonic` | 187,774 → 206,443 | 2,317 → 2,477 | 2.701 / 3.262 | 0 | 3 | 0 | 129 |
+| `mlily0` | 2,087,748 → 2,578,863 | 18,298 → 18,356 | 16.364 / 17.377 | 0 | 0 | 0 | 304 |
+| `easyctrl` | 800,266 → 1,107,087 | 7,118 → 7,181 | 4.104 / 4.497 | 0 | 0 | 0 | 282 |
+| `cheerssleep` | 493,395 → 591,240 | 7,214 → 7,280 | 3.683 / 4.096 | 0 | 0 | 0 | 1 |
+| `mline` | 286,704 → 381,051 | 4,591 → 4,682 | 2.981 / 3.586 | 0 | 0 | 0 | 42 |
+| `qplus_app` | 59,818 → 232,861 | 1,546 → 2,245 | 2.29 / 2.761 | 0 | 0 | 1 | 24 |
+| `luna` | 137,501 → 162,305 | 3,325 → 3,128 | 2.674 / 2.374 | 0 | 0 | 6 | 39 |
+| `qms_trimix` | 367,969 → 477,796 | 2,428 → 2,764 | 2.393 / 2.572 | 0 | 0 | 0 | 42 |
+
+### Shared changes and follow-ups
+
+UTC commit times overlap the assignment windows. Each entry uses its
+parent as the shortstat baseline. The timing and completion entries
+include regeneration of the affected files.
+
+| UTC | Change | Files | +/− | Commit |
+|---|---|---:|---:|---|
+| 16:33:18 | Bind the initial hold deadline before the first movement | 4 | +51/−22 | `21b951e83` |
+| 16:34:50 | Resolve SonicSleep alarm requests from recorded arguments | 2 | +21/−0 | `ab41e9207` |
+| 16:40:59 | Retain distinct cover errors for receiver classification | 1 | +5/−1 | `eb8cba1b6` |
+| 16:45:03 | Freeze wall time for standalone scenario captures | 2 | +11/−3 | `90224a81c` |
+| 16:52:43 | Check typed SonicSleep and Symphony schedules for alarm coverage | 4 | +25/−7 | `7827fe05f` |
+| 17:00:20 | Record cover STOP for motors without a global stop | 5 | +61/−5 | `57d1bb853` |
+| 17:03:59 | Distinguish repeated characteristics by service in capture and replay | 5 | +103/−4 | `b802e6e1b` |
+| 17:04:46 | Select a named renewable control when a cover only taps | 4 | +20/−8 | `4d671edad` |
+| 17:14:23 | Distinguish interrupted submissions and identify response timeouts | 13 | +97/−68 | `be749f7fc` |
+| 17:17:31 | Select receiver conditions independently of scenario labels | 11 | +48/−17 | `8ad2285f1` |
+| 17:24:46 | Retire the superseded SHUS reply injector | 1 | +2/−42 | `a09454670` |
+| 17:29:05 | Reject cancellations after the simulated write latency | 3 | +17/−4 | `4c15a63d6` |
+| 17:31:34 | Drop the Caresse response hook from the legacy fake | 1 | +0/−24 | `ae69cc91c` |
+| 17:40:13 | Exercise Easy Rest light-on in both reported power states | 3 | +29/−15 | `b52dcacea` |
+| 17:40:52 | Exercise custom Ergomotion light-on after a confirmed power-off | 3 | +23/−3 | `33f87e4dd` |
+| 17:56:29 | Describe clock precision and protect six new scenario IDs | 200 | +257/−202 | `36f2d950d` |
+| 18:13:44 | Detect silent waits after the last command | 200 | +2,524/−2,478 | `141fe47ab` |
+| 18:19:31 | Retain SmartBed capability restore alongside live discovery | 3 | +8/−2 | `46b0bda6d` |
+
+### Independent evidence and limits
+
+Checked 82 manifests covering 1,584 entries in 59 frozen report
+directories. The model docstrings identify the sources and corrections.
+The following table separates what the app establishes from choices made
+to exercise the integration. Even an exact command match establishes no
+physical result. Synthetic travel, timing and initial state are test inputs.
+
+| Family | Frozen app and usable evidence | Limits or decision |
+|---|---|---|
+| comfort_bed | Comfort Bed 1.0.2, enum86 TX and capability RX | Held motion and capability delivery simulated |
+| luniosmart | Lunio Smart+ 1.0.4, GATT roles, fragmentation, clocks | Modeled delivery of parser examples |
+| banville | Banville Smart Control 0.0.1 and corrected P2 alarm vectors | No position report or physical interpretation of ambiguous massage codes |
+| woosa | Woosa Sleep 1.1.9, fixed writes, slot and alarm reports | 23 inherited writes beyond this app's evidence have no simulated effect |
+| softide_eebb | Corrected Luxury 2.0 Remote 1.0 and Softide BLE H 1.4 and M 1.3 | Timer samples and silent watchdog simulated |
+| vindo | Vindö 1.0.18, suggested presets and measured-position parser | Travel, sample interval and watchdog simulated |
+| sonicsleep | SonicSleep 1.0.4 and R179-A001, RX selection, alarms and raw angles | Simulated storage, motion and report cadence |
+| minamoto | Minamoto Bed 1.1.4 and alarm follow-up, P1 checksums and P2 slot marker | Slot retention and replies simulated |
+| eshine | Eshine E6000 1.0.1, T0 and required WRITE property | Reject WWR-only selection, no synthetic replies |
+| active_sleep | Paramount Active Sleep 1.3.5, auth, settings, firmness and button echo | App suppresses the terminate callback. Hardware echo unverified |
+| rize_contempo_iii | Contempo III, Jerome C3, Power Bob Ultra and Clarity II, 129 iFlex literals | No replies, runtime ATT mode unverified |
+| mattresspoint | MattressPoint 1.0.3, two box routes and local alarm layout | Massage countdown simulated, integration serializes writes |
+| comfort_enhancements | Comfort Enhancements 1.0.3, GATT refusal, alarm and clock writes | No usable alarm readback. Release timing differs |
+| emons | Emons 1.0.4, 90 vectors, M0–M2 controls | App writes clock and alarm at discovery. Integration connects silently and limits alarm programming to M0 |
+| ambient | Revised Ambient 1.1.11, confirmed heat and one-shot motion | No renewable hold or STOP. Split coupling unverified |
+| relax_motion | Relax Motion 1.5.0, P1 status and P2 release | Legacy model 500 manually selected. No angle parser |
+| intellibed | Sleep Genius 2.1.67 and Identify follow-up, silent motor STOP | Diagnostic replies simulated. Two anti-snore candidates unresolved |
+| symphony | Symphony Sleep Sense 2.8.0 and repairs, split settings, alarms and SoundWave | Synthetic HILO GATT. Inherited compatibility calls have no inferred effects |
+| paramount | Bed Operation 3.0.4, session, neutral, settings and position replies | No registration reply inferred on an existing link. Explicit interruption tested |
+| svane | Svane Remote 1.8 rev 003 and audits, repeated UUIDs, masks and memory | Exact services matter. Physical movement and ATT mode unverified |
+| meisemobell | MeiseMobell 1.2.8 and addendum, two clock and alarm layouts | Initial slots and ignored reply bytes simulated |
+| meise_motion | meise.motion 1.0.3 and corrections, checked and raw frames | Sources disagree on the save flag offset. No verified save effect |
+| ergomotion4 | Ergomotion 4.0, HUMP 3.7 rev 006, RGB, reconnect and C378–381 | Dismissal repeat discrepancy remains |
+| sinca_comfort | The Comfort Bed App 1.0.2, alarm read and disable | App alarm setup fails before sending. Anti-snore refresh follows completion |
+| secret_motionbed | Secret Motion Bed 1.0.2, INIT retry and link routing | Synthetic link loss. M1 and scheduling live on phone |
+| n32_motion_bed | N32 Motion Bed 1.1.14 and corrections, slot, delete and preset hold | Storage and reply times simulated |
+| rize_aviada | Rize Aviada 2.5 RIZE_LEG, 31 Nordic UART vectors | Different protocol from Aviada - O. Short-tap behavior differs |
+| m_firm_900 | M-Firm 900 2.2, iFLEX frames and cadence | No status or clock. Synthetic GATT properties |
+| simmons | SIMMONS 1.12.9 rev 004, independent TX/RX choice and two alarm slots | Startup queries serialized in the integration |
+| shus | SHUS 1.0.1, split lifts, pressure controls, clock and alarms | Travel, pressure settling and heartbeat cadence simulated |
+| bedsense | BedSense 1.8 round 002, memory probes and write echo | No complete hardware reply. Empty read simulated |
+| easy_rest | Easy Rest 1.1.1, recheck and addendum, clock, light and alarm | Ordinary slot simulated. CB24 startup and CB254202 long-report differences remain |
+| fsm_relax | FSM Relax 1.9 and Caresse 1.3, capability discovery and calibration | Caresse callback simulated. App and integration clear guards differently |
+| smartbed | SmartBed 2.4.2, P1–P5 gates and alarm layouts | Audit recheck pending. Possible five-motor preset mismatch |
+| restonic | Restonic 1.0.1, arm64 literals and memory availability | Parser inputs simulated |
+| mline | M Line 1.2.2 and Audit001, five selectors, A5 alarms, truncated notification | Okin ED readback unconfirmed |
+| easyctrl | EasyCtrl 1.3 and A95-F1, model/opcode matrix and incremental STOP | Model 324 LED state simulated. Timing boundaries retained |
+| cheerssleep | CheersSleep 2.7.0, 23 literals and B0/D0 parser | No position or clock codec. Synthetic status samples |
+| mlily0 | MLILY 0 3.1.1 and Dec 5 addendum, restored vs new alarms | Modeled travel and ACK delivery. Countdown rounding differs |
+| qplus_app | Q-Plus 1.8 and MX repair 002, E10, V06, V11 and V17 | No alarm readback or inferred Memory 1 effect. MX control missing |
+| qms_trimix | Adjustable bed 8.0 A136, 64 of 65 signed TX literals and seven callbacks | Callbacks injected. Android-only D8 14 unresolved, zone mismatch retained |
+| luna | Luna 1.0.12 and A133 audits, seven transports, clock, alarms and matching ACKs | Xiaomeng MAC query silent. Meimeng unread-bank refusal retained |
+
+### What review found
+
+* **Luna** has three routes whose service advertises a 30,000 ms stream
+  ceiling but whose validator permits at most 10,000 ms. All three
+  preflights fail before the first write. The six canonical expiry and
+  STOP rows stay open. Separate 10,000 ms motor calls under a renewable
+  lease reach both endings. Meimeng deliberately refuses to overwrite an
+  unread three-slot alarm bank.
+* **Q-Plus** MX lacks the Zero Gravity control proven by E10
+  (`040200001000`). This is the seventh new gap. The P1 adapter also
+  accepts some positions outside the app's length, side and suppression
+  gates. Check these independently of the MX control.
+* **QMS Trimix** publishes `02 21` to the head bar. A136 maps it to the
+  foot bar at 20%. The discrepancy is pinned, despite a green coverage
+  result. A semantic mismatch cannot be expressed by counting failed calls.
+* **Paramount** accepts STOP but can refuse a subsequent poll if a refresh
+  is interrupted in flight. With no matching indication the integration
+  deliberately blocks new requests until disconnect. Tests distinguish
+  this guard from a lost device reply and from STOP between writes.
+* **Ergomotion 4** sends one alarm dismissal where C381 shows four
+  spaced 200 ms apart. **MLILY 0** computes one more minute than the
+  app at both instants. With a synthetic **SmartBed** five-motor alarm
+  echo, Zero Gravity decodes as Lounge. Verify the latter against actual
+  receiver behavior before treating it as a defect.
+* **EasyCtrl** has 14 extra presses at 1,000 ms and two Flat presses at
+  100 ms in the virtual capture. Sixteen streams submit at 2,000 ms
+  before the first STOP at 2,007 ms. Changing the monotonic clock to
+  loop-relative time altered 5,820 command/instant comparisons in 367
+  cases across 16 families, losing ten Suta controls. The file describes
+  the actual binary64 clocks and rounding. These are timing sensitivities,
+  not evidence of hardware behavior.
+
+No production code was changed. Device requests can be diagnosed from the
+file, but reproducing a reported value cannot prove that it is correct.
+Keep the source assertions beside the models. In particular, a direct
+STOP following gesture cleanup can duplicate frames the production scheduler
+would suppress using preemption context.
+
+### Combined validation and storage
+
+| UTC | Measurement | Result |
+|---|---|---|
+| 16:26:47–16:29:33 | Baseline list and check | 0.202 s, 166.254 s. 2,473 cases |
+| 17:53:31–17:56:16 | First assembly check | 165.037 s. 2,479 cases |
+| 17:56:29–18:09:53 | Full project suite, four workers, before adding the finish timestamp | 107,625 passed, one skipped, 44 warnings, 804.502 s wall |
+| 17:57:03–17:59:31 | Replay of controls and altered recordings | Two misses from the same stale ACK |
+| 18:01:49–18:04:41 | Independent capture and field-level comparison | Only 2,476 plan finish times and two second-instant overrides added |
+| 18:05:36–18:08:05 | Repeat the same perturbations | 440 controls pass and all 1,695 damaged examples detected |
+| 18:08:05–18:10:43 | Opaque labels, sorted keys, separate host zone, access to capture inputs and models blocked | 2,479 scenarios and 140,961 renamed command IDs, no replay differences |
+| 18:10:07–18:10:19 | Whole-project type check and targeted contract, Luna and replay tests | Passed, 58 tests. Lint passed |
+| 18:10:23–18:13:16 | Regeneration under two hash seeds plus replay | 2,479/2,479 in 172.755 s, 495.234 s CPU. List at 18:10:48 took 0.174 s |
+| 18:10:27–18:10:48 | Split/join, tracker, command survey and independent expansion | Same file bytes, tracker values and expanded digest |
+| 18:11:15–18:11:19 | Compare all old command rows with final assembly | All 142,618 present. Identical change list before and after the new field |
+| 18:11:53–18:11:58 | Drop or alter first and second finish times | Both Nordic Ergo cases reject both mutations |
+| 18:13:36–18:13:38 | Reconstruct setup in two runtimes | Matching handles, properties, descriptors, config overlay, pulse values and manufacturer data |
+| 18:13:44–18:13:50 | Pack all 59 implementation commits against the starting revision | 617,290 additional bytes for inputs and fixtures |
+| 18:13:16–18:16:24 | Instrumented capture and replay | 24,582 branches. Investigated the 42 lost branches |
+| 18:16:24–18:19:10 | All wire tests with four workers | 591 passed, 25 warnings, 165.974 s wall |
+| 18:17:41–18:17:44 | Restore SmartBed P5 capabilities in isolation | Only saved entry data changed, all 13 routes replayed |
+| 18:19:16–18:19:26 | Restore the prior SmartBed sonic setup alongside a cold P5 route | Update 2.419 s, strict 2.843 s, ten tests, independent contract, lint and type check passed |
+| 18:19:38–18:20:11 | Export, independent readers, tracker, pack and traffic comparison after restore | Both digests agree across runtimes. Unchanged traffic delta. Final list 0.182 s |
+
+The original schema 3 check took 293.243 s for 2,472 scenarios. Work
+overlapped in both the original and later measurements, so small timing
+differences are inconclusive. The uninstrumented two-seed check was 6.501 s (3.9%)
+above this run's starting point. The worktree diff through `46b0bda6d`
+covers 342 files, +73,915/−28,122 including snapshots. The 42 new
+receiver modules together contain 10,409 lines after follow-ups.
+
+**Terminal wait.** In Luna's last Sino frame action, replacing the
+acknowledgment of 42 with the previous value 34 left all writes and
+publications unchanged. The controller waited another 15 seconds. Two
+independent perturbation selectors picked that exchange. Recording
+`info.plan_end_ms` before drain and disconnect detected 56,125 ms
+instead of 41,125 ms. In 3,152 of 4,952 built sessions, the last command
+returned after the last observable activity. Three expected construction refusals
+never run a plan. Only the two Nordic Ergo AFEG200 Dreamsense cases
+need a second-instant override, from 22,947 to 25,747 ms.
+
+The repeat challenge rejected 430 damaged lease endings, 383 altered
+publications, 265 swapped replies, 253 changed report fields, 324 stale
+clock payloads, two altered refusal reasons, eight other writes, 20
+removed interruptions and ten changed service targets. These challenges
+overlap by scenario. A successful response to an injected callback
+establishes how the controller handled it. A physical bed may produce
+different feedback.
+
+**Traffic review.** Of 285,236 original command/instant comparisons,
+5,942 changed in at least one reviewed field, including explanations.
+In 932 the traffic itself changed while remaining nonempty. Another
+192 reached the wire and 72 became silent. All 72 have matching
+invocations and payloads elsewhere in the same scenario. These were 48
+inactive massage operations, 16 RGB operations with power off, four
+minimum-level decrements and four idempotent light requests. Added
+positive on-after-off probes for Easy Rest and Ergomotion 4.
+
+**Portability.** The joined export contains 8,159 distinct names,
+including 2,467 plain method names, 5,285 entity names and ten with
+mixed call shapes. Twenty-four repeated names within scenarios make
+name-only dispatch ambiguous. Execute the ordered calls from the file.
+Across 4,958 sessions the independent Python and JavaScript readers
+agreed on 290,346 rows, 1,459,848 expanded operations, 55,881 device
+events and 522,189 publications. Those include 5,046 service-qualified
+operations and 628 interrupted submissions. The two readers agreed on
+the completion-aware digest. A separate setup reconstruction matched
+3,812 services, 10,133 characteristics, 23 descriptors and 35 cases
+with manufacturer data. Those readers test the format. Only the real
+controller replay exercises integration logic.
+
+**Storage.** The split snapshots grew from 51,615,012 to 54,741,495
+bytes. Inputs shrank from 791,991 to 790,175. One joined file grew
+from 51,222,557 to 54,320,342 bytes, or 3,351,024 to 3,717,317 with
+gzip level 6. The final export SHA-256 is
+`057345d42310a4d6eefd7d8ea1b2d77aa24bd6520bec11a55a0842bd5bee936c`.
+The 394 input and snapshot blobs packed from scratch with one thread
+and no object or delta reuse occupied 3,584,375 bytes before and
+3,968,930 after. Packing both endpoints used 4,169,144 and including
+intermediate revisions used 4,201,666. These are controlled pack sizes,
+not a prediction of transfer cost. Keep the split files in Git and
+produce the joined export on demand. The main review cost is reading
+fixture diffs. Use a per-command comparison and reserve changes touching
+all family files for shared schema work.
+
+### Coverage after restoring saved capabilities
+
+The first instrumented pass found that SmartBed's live discovery had
+displaced its saved startup state. Restoring that entry preserved the
+cold-start case and recovered seven branches with no changes in writes,
+times or publications. The counts below include that correction. They
+measure only `beds`, `codec` and `profiles` under `--check`.
+
+| Revision | Branches out of 56,206 | Percent | Executed lines |
+|---|---:|---:|---:|
+| Original schema 3 | 21,974 | 39.10% | 123,465 |
+| Start of this run | 23,431 | 41.69% | 126,831 |
+| Final assembly | 24,589 | 43.75% | 129,215 |
+
+Against the start of this run the check gained 1,193 branches and lost
+35, a net gain of 1,158. Against schema 3 the net gain is 2,615 branches.
+From 18:19:32–18:21:30, 8,272 focused tests for the affected families
+passed and separately exercised 24 of the 35 losses. These tests do
+not contribute to the snapshot coverage figures.
+
+Eleven formerly observed branches were absent in both measurements.
+They include Active Sleep settings failing confirmation, CheersSleep
+running out of MAC queries, FSM Relax missing capabilities or retrying,
+Paramount seeing no supported axes, Symphony losing its current sound
+state and Vindö lacking a fresh position. Keep these as candidates for
+explicit fault cases alongside the successful sessions. No claim is
+made about coverage from tests outside the measured set.
+
+The final instrumented pass from 18:19:24 to 18:22:40 took 196.509 s
+and replayed all 2,479 cases. After the SmartBed change, replay with
+renamed IDs passed again from 18:19:50 to 18:22:34. The challenge from
+18:20:10 to 18:22:42 reproduced all 440 controls and 1,695 expected
+mismatches.
+The full repository suite ran before the completion timestamp and
+SmartBed follow-ups. The later checks targeted the affected behavior.

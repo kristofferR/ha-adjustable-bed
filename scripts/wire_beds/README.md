@@ -78,7 +78,11 @@ harness. Never patch the production controller to get a passing capture.
 6. Test a valid exchange and an altered input. Check independent bytes,
    response mode, characteristic, time, decoded publications and cleanup
    as applicable. If a write-only protocol has no receive parser, change a
-   command or a release. A replay match alone cannot verify the device model.
+   command or a release. For an acknowledgment, substitute an earlier valid
+   reply for a different target. A stale reply can add a silent timeout
+   even when all bytes sent and all state updates match. Replay compares
+   `info.plan_end_ms` before the final drain to catch this on the last call.
+   A replay match alone cannot verify the device model.
 
 ## Check and regenerate
 
@@ -94,8 +98,11 @@ uv run --no-sync python -I -S scripts/wire_contract.py "tests/fixtures/wire_snap
 uv run --no-sync pytest -n 0 -q "tests/test_wire_$family.py"
 ```
 
-The update rejects lost commands or cases. Inspect the diff and investigate
-changes to existing traffic. For a partial implementation omit
+The update rejects lost commands or cases. Compare existing traffic at both
+instants using offsets from each command's start. If new device feedback
+makes a previously active command silent, keep a positive example in a
+state where the action should still write. For example, turn a light off
+before checking an idempotent light-on action. For a partial implementation omit
 `--require-full` to diagnose replay, then run it again for acceptance.
 A passing check covers both clock instants, two hash seeds, the committed
 bytes and replay from the saved inputs. Keep failure reasons visible.
