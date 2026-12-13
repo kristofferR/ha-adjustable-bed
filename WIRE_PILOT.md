@@ -1,6 +1,11 @@
 # Wire snapshot pilot
 
-[Rollout estimate](#sizing-for-a-production-rollout) · [Time, diffs, and validation](#pilot-measurements-by-checkpoint) · [Evidence and exceptions](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Extension](#second-window)
+[Remaining estimate](#acceptance-and-scheduling) · [Original estimate](#sizing-for-a-production-rollout) · [Pilot measurements](#pilot-measurements-by-checkpoint) · [Continuation measurements](#continuation-measurements-by-checkpoint) · [Evidence](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Validation](#closing-validation-and-storage)
+
+This is a chronological log. Early limitations and timings describe the
+checkpoint under test. The continuation moves all calls into the reference,
+splits the inputs and outputs by family, and tests two concurrent assignments.
+The current workflow is in [the receiver guide](scripts/wire_beds/README.md).
 
 Local measurements on 2026-12-13, UTC. Time includes reading, implementation, waiting
 for validation and recording the results. Each check uses both hash seeds on the shared
@@ -1285,7 +1290,7 @@ scenarios belonged to the two Missing families. Prioritize remaining no-success
 routes and high-gap families independently of tracker class. Goodvibe and
 Bedgear combine many gaps with many routes. Model selection should be based
 on accepted families per unit cost after review, preserving all previous
-commands and catching changed inputs. Only one agent ran this experiment.
+commands and catching changed inputs. One agent ran the first two windows.
 
 ## Shared foundation after the pilot
 
@@ -1762,3 +1767,198 @@ bytes. Timings are wall seconds and include interpreter startup.
 - 14:53:12–14:55:56 a separate replay of the single exported file with
   capture-time setup, plans, model creation and file access to receiver,
   input and snapshot directories denied passed 2,473/2,473 in 163.557 s.
+
+### Acceptance and scheduling
+
+- 14:44:07 UTC the first project run had three failures at 37 percent.
+  Held the final assessment pending the names, traces and reproduction.
+- 14:45:12 estimated 89 agent-hours remaining if the work here is reused.
+  The 16 Full families were eight One-way, six Partial and both Missing
+  families at baseline. There are 24,235 rows in the Full families and
+  118,327 elsewhere. No new unsupported control or error is excused by
+  a successful replay.
+- 14:48:37 verified 190/190 and 6/6 files for two possible assignments,
+  com.ore.okincomfortbed 1.1.6 (2026-11-10) and com.okin.jalon.okimatandroid
+  1.1.1 (2026-11-26). Both reports are complete. The two families have
+  eight and two scenarios, no read or subscription and no failed probes.
+  This was a source check only. Neither receiver has been implemented here.
+- 14:50:17 grouped each family once, with no-success cases first, followed
+  by declared gaps, missing time examples, reads and subscriptions. Totals
+  use the family status, so a Partial family includes its successful routes.
+
+| Work remaining | Families | Scenarios | Rows | Declared gaps | Missing alarm examples |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| At least one route without success | 10 | 221 | 10,904 | 264 | 71 |
+| Other Partial families | 40 | 930 | 54,451 | 743 | 249 |
+| One-way with incomplete time examples | 43 | 475 | 27,844 | 0 | 313 |
+| Other One-way with reads or subscriptions | 70 | 401 | 22,781 | 0 | 0 |
+| Other One-way without reads or subscriptions | 17 | 51 | 2,347 | 0 | 0 |
+| Total | 180 | 2,078 | 118,327 | 1,007 | 633 |
+
+Even the last group has 48 failed probes awaiting classification. The
+One-way label describes the absence of declared gaps. There can still
+be undeclared failures, and fixed scripts can return data in both
+directions. Gaps and alarm counts overlap. The single missing clock
+sync is in the second row.
+
+Keep the original per-family allowances for planning. Both trial pairs
+came from small One-way families with accessible evidence. The time to implement
+a simple receiver is a poor predictor for a missing session. The main variables
+are the number of independent transports, the evidence for replies, the
+number of distinct gates behind the errors and the cost of resolving
+contradictions. MLILY needed one receiver across 322 layouts. A much
+smaller family needed a second reading of the app traces.
+
+| Reuse the pilot branch | Units | Central | Planning interval |
+| --- | ---: | ---: | ---: |
+| Review shared changes, CI and final assembly | 1 | 4 h | 2–6 h |
+| One-way at 20 min, range 12–35 | 130 | 43.3 h | 26–75.8 h |
+| Partial at 50 min, range 25–90 | 50 | 41.7 h | 20.8–75 h |
+| Missing at 90 min, range 45–180 | 0 | 0 h | 0 h |
+| Total | | 89 h | 48.8–156.8 h |
+
+Give each worker the four files listed in the [receiver guide](scripts/wire_beds/README.md). Start
+with two workers and an acceptance owner. Validate each assignment
+against source bytes and a changed input. Review the 25 unsuccessful
+routes in parallel with simple conversions, starting with the property
+probes and the ten Richmat routes. Keep the largest clusters of
+declared failures under one owner per related transport. Bedgear,
+Goodvibe and Solace account for 327 gaps. Coordinate shared changes
+centrally and run both hash seeds and replay after each combined batch.
+Scale to three or four workers only after repeatable acceptance without
+dropped controls or weakened checks.
+
+### Continuation measurements by checkpoint
+
+In commit order. These spans overlap while other checks run. Family
+assignments use the original authoring spans and the final accepted diffs.
+Dauphin also had a separate 6:36 trial before acceptance. Counts include
+notes and fixtures. Python figures exclude both. Bytes are the sum of
+the 196 snapshots and index on the combined branch after each commit.
+Checks marked * are focused on one family. The catalog-wide check before
+the split took 316.942 seconds for 38,396,667 bytes. The per-family
+measurements above give the smaller file sizes and before/after checks.
+
+| Checkpoint | UTC | Span | All | Python | Receiver lines changed | Stored bytes | Check (s) | Local commit |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| Split references and join | 12:50:50–13:07:06 | 16:16 | +425,762/−421,413 | +249/−198 | 0 | 38,789,070 | 419.475 | `781cf4116` |
+| Family inputs and GATT | 12:57:23–13:15:31 | 18:08 | +4,657/−12,286 | +459/−3,246 | 0 | 38,789,070 | 321.308 | `cc84f624e` |
+| Explicit command construction | 13:00:02–13:26:52 | 26:50 | +504/−285 | +466/−267 | 0 | 38,789,608 | 314.601 | `8e302909f` |
+| Pairlink probes | 13:40:12–13:46:14 | 6:02 | +35/−0 | +16/−0 | +7/−0 | 38,789,608 | 4.069&#42; | `d0e905af3` |
+| All plans at both instants | 13:21:26–13:50:38 | 29:12 | +134,995/−134,739 | +636/−960 | 0 | 51,290,184 | 593.374 | `a871dc236` |
+| Virtual timer performance | 13:42:51–14:01:17 | 18:26 | +91/−1 | +57/−1 | 0 | 51,290,184 | 162.839 | `467c441e2` |
+| Shared setup and zones | 13:57:00–14:06:43 | 9:43 | +281/−92 | +127/−64 | 0 | 51,290,184 | 176.653 | `732ce61ad` |
+| Factory rejection | 14:09:24–14:16:43 | 7:19 | +125/−1 | +86/−1 | 0 | 51,290,184 | 175.232 | `a0aa59e3a` |
+| eShine OKIN | 14:08:34–14:21:51 | 13:17 | +573/−97 | +231/−0 | +141/−0 | 51,326,861 | 179.734 | `364fb15dc` |
+| iFit | 14:07:27–14:09:50 | 2:23 | +195/−17 | +143/−0 | +54/−0 | 51,329,348 | 3.122&#42; | `ab2446127` |
+| Morpheus | 14:09:55–14:14:07 | 4:12 | +409/−83 | +283/−0 | +135/−0 | 51,331,473 | 2.720&#42; | `13d567055` |
+| OKIN Motion Bed | 14:07:46–14:09:51 | 2:05 | +192/−2 | +188/−0 | +84/−0 | 51,332,307 | 2.889&#42; | `273b624d3` |
+| Product selection | 14:23:03–14:27:19 | 4:16 | +63/−9 | +15/−8 | +6/−3 | 51,332,307 | 158.992 | `dbac39569` |
+| Dauphin acceptance | 14:17:27–14:28:32 | 11:05 | +852/−151 | +557/−0 | +313/−0 | 51,343,583 | 2.433&#42; | `2b35caaeb` |
+| Linak alarm follow-up | 14:28:49–14:31:22 | 2:33 | +131/−12 | +77/−8 | +43/−7 | 51,346,508 | 5.728&#42; | `27c96f5a2` |
+| Clock and alarm evidence | 14:31:39–14:38:32 | 6:53 | +2,661/−2,475 | +125/−5 | 0 | 51,405,853 | 164.525 | `2594a1dfd` |
+| Nested virtual clocks | 14:51:55–14:55:56 | 4:01 | +35/−1 | +9/−1 | 0 | 51,405,853 | 177.951 | `bb36eb11d` |
+
+### Closing validation and storage
+
+- 14:54:35–14:54:48 UTC packed the distinct fixture and input blobs from
+  this branch's local history, with the same settings as at 14:40. These
+  figures describe Git's ability to compress the test data. They exclude
+  source, commits, trees, index and unrelated files. Sizes will vary by
+  revision order and Git settings.
+
+| Versions included | Unique blobs | Raw bytes | Packed bytes |
+| --- | ---: | ---: | ---: |
+| Current snapshots and inputs | 394 | 52,197,613 | 3,562,073 |
+| Starting with the split | 891 | 148,376,184 | 4,366,068 |
+| Entire pilot including prototype rewrites | 909 | 777,068,482 | 7,649,648 |
+
+The raw file is about three times the size of schema 3. The packed
+size and typical per-family changes are modest enough to keep in Git.
+Commit one canonical representation. Generate the single-file export
+on demand. The index and repeated headers add 392,403 bytes. Reporting
+many changing positions or retained diagnostics can be expensive. For
+example, Linak has seven cases in 993,110 bytes and MLILY Classic has
+322 in 4,843,303 bytes. Watch family size as feedback is added.
+
+- 14:56:10 compared the 2,473 resolved capture configurations with the
+  file, including scanner, advertising and startup. Zero mismatches in
+  3.013 s. Listing the 2,473 scenario IDs took 0.176 s.
+- 14:56:41 reassembled and byte-compared the export after the clock
+  correction. The tracker generated identical Markdown from the directory
+  and the single file with no site packages, preserving every family
+  note. No remote change. The standalone reader verified both timelines
+  for all 2,473 cases with zero omitted plans.
+- 14:55:55–14:59:25 measured branch coverage under the complete check
+  in 210.044 s, using the original coverage configuration for beds,
+  codec and profiles. All 2,473 replays matched. 23,271 of 56,206
+  branches (41.40%) and 126,475 executable lines are covered, versus
+  21,974 (39.10%) and 123,465 originally. Of 1,384 new and 87 lost
+  branches the net gain is 1,297. Compared with the end of the second
+  window there are 151 new, three lost, net 148. All three lost paths
+  handle absent eShine OKIN reports for the light and massage controls.
+  Keep missing-reply tests alongside successful session examples.
+
+| Directly named modules | Before assignments | Final | Total branches |
+| --- | ---: | ---: | ---: |
+| iFit | 55 | 56 | 88 |
+| Morpheus | 44 | 45 | 74 |
+| Motion Bed | 23 | 23 | 38 |
+| Dauphin | 70 | 92 | 140 |
+| eShine OKIN | 59 | 75 | 112 |
+| Linak | 442 | 451 | 932 |
+
+A new negative test or a receiver rejecting malformed frames can add
+value even when the controller followed exactly the same branches.
+The global measurement also includes shared modules and discovery of
+alarm capability on all connected controllers.
+
+- 14:57:28–15:00:28 renamed all 2,473 cases and 139,250 command IDs in
+  a copy, rewrote references and sorted every JSON object. Kept reserved
+  lifecycle keys, the two lease names and the two named timing exceptions.
+  Replay with capture dependencies blocked took 179.452 seconds and had
+  zero mismatches. The copied IDs were deliberately out of execution order.
+- 14:59:16–15:00:17 ran each of the 16 completed families through
+  `--family` with `--check --require-full` and the standalone reader.
+  All 395 cases passed with both instants and hash seeds in 60.752 s
+  total. Individual checks ranged from 2.165 s for one Motion Bed to
+  15.864 s for all 322 MLILY Classic cases.
+- 15:00:31–15:03:44 started another project run after the nested-clock
+  fix. The shell received SIGTERM at 22 percent. No test failure, cause
+  of termination or completed result was reported. Checked for surviving
+  workers before restarting at 15:04:06 with four workers under heavy.
+- 15:03:34–15:04:40 reviewed the remaining failure distribution. Of 25
+  scenarios without success, two reject construction, 21 fail to connect
+  and two remote selections have no successful operation. In addition,
+  seven succeed only on connect and five report success after a failed
+  connect. The latter include Limoss and FSM startup timeouts and a
+  Casper Base service selection error. These are distinct test inputs
+  to investigate. Do not classify them as hardware or controller defects
+  from the old fixture alone.
+- Of 8,824 distinct unmarked failed command rows across both instants,
+  only 1,007 are declared gaps. A repeated reason need not be a separate
+  task for each row. Three write-property probes account for 116 gaps
+  in eShine, Hush Base and Comfort Enhancements. Keeson has 32 bed
+  types, 60 variant values including default, and 25 distinct saved
+  GATT definitions. Count protocol routes as well as scenarios when
+  estimating work for a large family.
+- 15:18:29 the four-worker project run passed. 107,198 passed, one
+  skipped and 44 warnings, 853.27 seconds in pytest and 862.605 s
+  including startup and shutdown. All capture and replay partitions
+  passed. The slowest snapshot partition took 31.07 seconds.
+- 15:18:32–15:18:40 tested one changed observation in a scratch copy for
+  every Full family, keeping the reference data unchanged. Replaced a
+  device reply or capability in 14 families and substituted motion for
+  an expected STOP in the two write-only families. All 16 changed replay
+  results. The first divergence was a publication in 11, a write in three,
+  and a changed set of failed controls in two. All passed structural
+  validation before replay. As a control, substituting an alarm-enable
+  acknowledgement for the cancel acknowledgement in MLILY Classic
+  produced identical writes and publications. The current plan does not
+  observe the stored acknowledgement. Replay checks the visible effects
+  of an input. It cannot establish whether firmware would have sent it.
+- 15:18:49 confirmed fixture and input sizes, the 196-family worklist and
+  mutation counts. The harness is now 3,452 lines. Receiver implementations
+  including the shared Pairlink logic total 3,024 lines plus 90 for the
+  interface and registry. No production file has changed. All changes
+  remain local. The final log update is documentation only.
