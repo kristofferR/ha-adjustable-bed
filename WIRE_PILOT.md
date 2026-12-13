@@ -1648,3 +1648,31 @@ bytes. Timings are wall seconds and include interpreter startup.
   52,202 bytes. Final four family files +822/−151 including 313 model
   lines. 14:28:18 passed 184 focused tests with no expected failures.
   14:28:24 whole-project type analysis passed.
+
+### Linak Bed Control timer follow-up, 14:28:49–14:31:22 UTC
+
+- 14:23:37–14:23:45 built each of 2,473 controllers and sampled capabilities
+  after connecting. Of 879 connected cases with an alarm, 622 had no
+  alarm-setting method in their stored plan at first inspection. At
+  14:25:28–14:26:17 found nine Linx routes only recall a position and
+  one Leggett route sets a constant minute timer. That makes 632 cases
+  without a scheduled-time example, including the two Dauphin routes
+  and the already modeled Linak Bed Control. All 811 clock-capable cases
+  included sync_clock. One of the fixed cases failed both times.
+- 14:29:04 verified all nine com.linak.linakbed.ble.memory 6.0.9 report
+  hashes. C14–16, P03–04 and the 3,600/70,000 second vectors establish
+  the event, recurrence, commit, bit 16 and first reported action.
+  Stage a change until commit and publish a synthetic immediate timer
+  report. The three-action example uses the integration's one-shot
+  recurrence. The report's UI example instead chooses 31 daily repeats.
+  The past-time behavior of the app itself is also uncertain. No
+  new production issue proved. The integration retains a first action
+  on a disabled record with trailing action data. The app parser
+  ignores that field. Hardware behavior is unknown.
+- 14:29:38 added one enabled and one disabled alarm, 03:00 local time.
+  Event at 211,918 ms leaves 85,943 s in January or 2,192 in July.
+  Both values and the zero after disabling reached the published state.
+  No existing failures changed. Strict check 5.310 s before, update
+  3.347 s, strict 5.728 s after. Seven of seven matched at 14:30:54.
+  14:31:04 all 169 focused cases passed. Three files +103/−12, model
+  +43/−7, 186 total. Snapshot 990,031 to 992,956 bytes.

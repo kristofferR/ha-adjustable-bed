@@ -2729,7 +2729,7 @@
 "lease:stop": {"at_ms":200643,"before_release":13,"call":{"action":"down","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"}},"ended_ms":1375,"status":"ok","step":61,"writes":[[0,"99fa0002",true,"0a00",13,107],[1375,"99fa0002",true,"ff00",2,7]]}
 }},
 "linak:bed_control": {
-"info": {"bed_type":"linak","controller":"LinakController","module":"linak.controller","pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["99fa0001-338a-1024-8a49-009c0215f78a",["99fa0002-338a-1024-8a49-009c0215f78a","99fa0003-338a-1024-8a49-009c0215f78a"]],["99fa0010-338a-1024-8a49-009c0215f78a",["99fa0011-338a-1024-8a49-009c0215f78a"]],["99fa0020-338a-1024-8a49-009c0215f78a",["99fa0024-338a-1024-8a49-009c0215f78a","99fa0025-338a-1024-8a49-009c0215f78a","99fa0026-338a-1024-8a49-009c0215f78a","99fa0027-338a-1024-8a49-009c0215f78a","99fa0028-338a-1024-8a49-009c0215f78a","99fa0029-338a-1024-8a49-009c0215f78a"]],["99fa0050-338a-1024-8a49-009c0215f78a",["99fa0051-338a-1024-8a49-009c0215f78a"]],["00001800-0000-1000-8000-00805f9b34fb",["00002a00-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bed_control","stop_during_timed_move":false},
+"info": {"bed_type":"linak","controller":"LinakController","module":"linak.controller","pulse":[10,100],"receiver":"model","second":{"commands":{"probe:alarm_once":{"at_ms":211911,"call":{"args":[{"alarm":{"confirm_custom_position":true,"enabled":true,"hour":3,"light":true,"massage":true,"minute":0,"record_identity":null,"reference_time":"local_start","wake_action":"memory_1","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":79,"writes":[[0,"99fa0011-338a-1024-8a49-009c0215f78a",true,"893b800001",1,0],[7,"99fa0051-338a-1024-8a49-009c0215f78a",true,"009008010e0001009100010094000100",1,0],[14,"99fa0051-338a-1024-8a49-009c0215f78a",true,"100000",1,0],[21,"99fa0051-338a-1024-8a49-009c0215f78a",true,"20",1,0]]}},"device_changes":[[458,[211939,2068,"notify","99fa0051-338a-1024-8a49-009c0215f78a","209008010e0001009100010094000100",2]]],"instant":1,"published_changes":[[5492,[211939,459,"state","linak_alarm_seconds",2192]]]},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["99fa0001-338a-1024-8a49-009c0215f78a",["99fa0002-338a-1024-8a49-009c0215f78a","99fa0003-338a-1024-8a49-009c0215f78a"]],["99fa0010-338a-1024-8a49-009c0215f78a",["99fa0011-338a-1024-8a49-009c0215f78a"]],["99fa0020-338a-1024-8a49-009c0215f78a",["99fa0024-338a-1024-8a49-009c0215f78a","99fa0025-338a-1024-8a49-009c0215f78a","99fa0026-338a-1024-8a49-009c0215f78a","99fa0027-338a-1024-8a49-009c0215f78a","99fa0028-338a-1024-8a49-009c0215f78a","99fa0029-338a-1024-8a49-009c0215f78a"]],["99fa0050-338a-1024-8a49-009c0215f78a",["99fa0051-338a-1024-8a49-009c0215f78a"]],["00001800-0000-1000-8000-00805f9b34fb",["00002a00-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bed_control","stop_during_timed_move":false},
 "device": [
 [0,1,"value","99fa0029-338a-1024-8a49-009c0215f78a","f8"],
 [0,3,"value","99fa0003-338a-1024-8a49-009c0215f78a","010000"],
@@ -3188,7 +3188,9 @@
 [209279,2050,"notify","99fa0028-338a-1024-8a49-009c0215f78a","5c01b0ff",3],
 [209529,2050,"notify","99fa0028-338a-1024-8a49-009c0215f78a","5001b0ff",3],
 [209779,2050,"notify","99fa0028-338a-1024-8a49-009c0215f78a","4401b0ff",3],
-[209904,2063,"notify","99fa0028-338a-1024-8a49-009c0215f78a","3e010000",3]
+[209904,2063,"notify","99fa0028-338a-1024-8a49-009c0215f78a","3e010000",3],
+[211939,2068,"notify","99fa0051-338a-1024-8a49-009c0215f78a","21b74f010e0001009100010094000100",2],
+[211967,2072,"notify","99fa0051-338a-1024-8a49-009c0215f78a","200000010e000100",2]
 ],
 "published": [
 [0,0,"state","linak_profile","bed_control"],
@@ -8678,7 +8680,25 @@
 [209904,458,"state","linak_back_position_lost",false],
 [209904,458,"state","linak_position_feedback_fault",false],
 [209904,458,"state","linak_fault_axes",[]],
-[209904,458,"position","back",26.4]
+[209904,458,"position","back",26.4],
+[211918,458,"state","linak_automatic_drive",true],
+[211939,459,"state","linak_alarm_status","scheduled"],
+[211939,459,"state","linak_alarm_timer_index",null],
+[211939,459,"state","linak_alarm_enabled",true],
+[211939,459,"state","linak_alarm_seconds",85943],
+[211939,459,"state","linak_alarm_first_action","memory_1"],
+[211939,459,"state","linak_alarm_lifetime",1],
+[211939,459,"state","linak_alarm_pause",0],
+[211939,459,"state","linak_alarm_error_code",null],
+[211946,459,"state","linak_automatic_drive",true],
+[211967,460,"state","linak_alarm_status","disabled"],
+[211967,460,"state","linak_alarm_timer_index",null],
+[211967,460,"state","linak_alarm_enabled",false],
+[211967,460,"state","linak_alarm_seconds",0],
+[211967,460,"state","linak_alarm_first_action","memory_1"],
+[211967,460,"state","linak_alarm_lifetime",1],
+[211967,460,"state","linak_alarm_pause",0],
+[211967,460,"state","linak_alarm_error_code",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"99fa0029","read","",1,0],[0,"99fa0003","notify","",1,0],[0,"99fa0003","read","",1,0],[0,"99fa0011","notify","",1,0],[0,"99fa0051","notify","",1,0],[0,"99fa0051","read","",1,0],[0,"99fa0028","notify","",1,0],[0,"99fa0027","notify","",1,0],[0,"99fa0026","notify","",1,0],[0,"99fa0025","notify","",1,0],[0,"99fa0024","notify","",1,0]]},
@@ -8759,7 +8779,9 @@
 "stop:bed_height_open": {"at_ms":203812,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"bed_height"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":75,"writes":[[0,"99fa0002",true,"0700",3,107],[321,"99fa0002",true,"ff00",2,7]]},
 "stop:bed_height_close": {"at_ms":204147,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"bed_height"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":76,"writes":[[0,"99fa0002",true,"0600",3,107],[321,"99fa0002",true,"ff00",2,7]]},
 "lease:expire": {"at_ms":204482,"before_release":19,"call":{"action":"down","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"action":"close","entity":"cover","key":"back"}},"ended_ms":2000,"status":"ok","step":77,"writes":[[0,"99fa0002",true,"0a00",19,107],[2033,"99fa0002",true,"ff00",1,0]]},
-"lease:stop": {"at_ms":208522,"before_release":13,"call":{"action":"down","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"}},"ended_ms":1375,"status":"ok","step":78,"writes":[[0,"99fa0002",true,"0a00",13,107],[1375,"99fa0002",true,"ff00",2,7]]}
+"lease:stop": {"at_ms":208522,"before_release":13,"call":{"action":"down","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"action":"close","entity":"cover","key":"back"}},"ended_ms":1375,"status":"ok","step":78,"writes":[[0,"99fa0002",true,"0a00",13,107],[1375,"99fa0002",true,"ff00",2,7]]},
+"probe:alarm_once": {"at_ms":211911,"call":{"args":[{"alarm":{"confirm_custom_position":true,"enabled":true,"hour":3,"light":true,"massage":true,"minute":0,"record_identity":null,"reference_time":"local_start","wake_action":"memory_1","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":79,"writes":[[0,"99fa0011",true,"893b800001",1,0],[7,"99fa0051",true,"01b74f010e0001009100010094000100",1,0],[14,"99fa0051",true,"100000",1,0],[21,"99fa0051",true,"20",1,0]]},
+"probe:alarm_off": {"at_ms":211939,"call":{"args":[{"alarm":{"confirm_custom_position":false,"enabled":false,"hour":3,"light":false,"massage":false,"minute":0,"record_identity":null,"reference_time":"local_start","wake_action":"none","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":80,"writes":[[0,"99fa0011",true,"893b800001",1,0],[7,"99fa0051",true,"000000010e000100",1,0],[14,"99fa0051",true,"100000",1,0],[21,"99fa0051",true,"20",1,0]]}
 }},
 "linak:carpe_diem": {
 "info": {"bed_type":"linak","controller":"LinakController","module":"linak.controller","pulse":[4,300],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["99fa0001-338a-1024-8a49-009c0215f78a",["99fa0002-338a-1024-8a49-009c0215f78a","99fa0003-338a-1024-8a49-009c0215f78a"]],["99fa0010-338a-1024-8a49-009c0215f78a",["99fa0011-338a-1024-8a49-009c0215f78a"]],["99fa0020-338a-1024-8a49-009c0215f78a",["99fa0024-338a-1024-8a49-009c0215f78a","99fa0025-338a-1024-8a49-009c0215f78a","99fa0026-338a-1024-8a49-009c0215f78a","99fa0027-338a-1024-8a49-009c0215f78a","99fa0028-338a-1024-8a49-009c0215f78a","99fa0029-338a-1024-8a49-009c0215f78a"]],["99fa0050-338a-1024-8a49-009c0215f78a",["99fa0051-338a-1024-8a49-009c0215f78a"]],["00001800-0000-1000-8000-00805f9b34fb",["00002a00-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"carpe_diem","stop_during_timed_move":false},

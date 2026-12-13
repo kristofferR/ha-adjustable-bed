@@ -8,8 +8,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from scripts import wire_contract, wire_store
 from scripts import wire_snapshot as wire
-from scripts import wire_store
 from scripts.wire_beds.linak import Linak
 
 
@@ -39,6 +39,39 @@ async def test_linak_moves_between_writes_then_stops() -> None:
         await asyncio.sleep(0.8)
         assert len(reports) == count
         assert bed.respond("read", back, b"", 1400, notify) == reports[-1]
+
+
+def test_linak_timer_requires_the_recurrence_and_commit() -> None:
+    # Bed Control 6.0.9, 3,600-second event and 31 daily recurrences.
+    timer = "99fa0051-338a-1024-8a49-009c0215f78a"
+    bed = Linak("bed_control")
+    notify = Mock()
+    bed.respond("write", timer, bytes.fromhex("00100e010e000100"), 0, notify)
+    with pytest.raises(ValueError, match="recurrence"):
+        bed.respond("write", timer, b"\x20", 7, notify)
+    bed.respond("write", timer, bytes.fromhex("10a0fd"), 14, notify)
+    notify.assert_not_called()
+    assert bed.respond("read", timer, b"", 21, notify) == bytes.fromhex("20000000")
+    bed.respond("write", timer, b"\x20", 28, notify)
+    notify.assert_called_once_with(timer, bytes.fromhex("20100e010e000100"))
+
+
+def test_linak_bed_control_alarm_switches_the_high_seconds_bit() -> None:
+    data = wire_store.load(family="linak")
+    case = data["scenarios"]["linak:bed_control"]
+    # Time to 03:00 from Friday 03:04:05 and Thursday 02:19:56, respectively.
+    for instant, until in enumerate((86_155, 2_404)):
+        trace = wire_contract.timeline(case, data["chars"], instant)
+        enable, event, repeat, commit = [op for op in trace.operations if op.command == "probe:alarm_once"]
+        seconds = (until * 1000 - event.at_ms) // 1000
+        assert enable.payload == bytes.fromhex("893b800001")
+        assert event.payload == (
+            bytes([1 - instant]) + (seconds & 0xFFFF).to_bytes(2, "little")
+            + bytes.fromhex("010e0001009100010094000100")
+        )
+        assert (repeat.payload, commit.payload) == (bytes.fromhex("100000"), b"\x20")
+        updates = [value for _, _, _, key, value in trace.published if key == "linak_alarm_seconds"]
+        assert updates[-2:] == [seconds, 0]
 
 
 def test_pilot_replay_needs_neither_the_plan_nor_the_model(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import asyncio
 
+from scripts.wire_calls import method
+
 from . import Notify, Recipe, Route
 
 _SUFFIX = "-338a-1024-8a49-009c0215f78a"
@@ -41,6 +43,8 @@ class Linak:
         self.opcode: int | None = None
         self.tick: asyncio.TimerHandle | None = None
         self.timer = bytes.fromhex("20000000")
+        self.pending_timer: bytes | None = None
+        self.recurrence: int | None = None
         self.name = b"Pilot"
 
     def _reference(self, axis: int, now: int) -> bytes:
@@ -92,6 +96,30 @@ class Linak:
                     self.targets[axis] = _TOP if opcode & bit else 0
         self._sample(now, notify)
 
+    def _program_timer(self, data: bytes, notify: Notify) -> None:
+        """Stage the event until the app sends recurrence and commit (C14–C16)."""
+        if data == b"\x40" and self.variant in {"aa_control_my_bed", "tempur_relax"}:
+            self.timer = bytes.fromhex("20000000")
+        elif self.pending_timer is None:
+            if (len(data) not in (8, 12, 16, 20) or data[0] > 1 or data[3] != 1
+                    or any(data[5::4])):
+                raise ValueError("invalid LINAK timer event")
+            self.pending_timer = data
+            return
+        elif self.recurrence is None:
+            packed = int.from_bytes(data[1:], "little")
+            if len(data) != 3 or data[0] != 0x10 or (packed & 0x7FF) > 1440:
+                raise ValueError("expected LINAK timer recurrence")
+            self.recurrence = packed
+            return
+        elif data == b"\x20":
+            event = self.pending_timer
+            self.timer = bytes([0x20 | event[0]]) + event[1:]
+            notify(_TIMER, self.timer)
+        else:
+            raise ValueError("expected LINAK timer commit")
+        self.pending_timer = self.recurrence = None
+
     def respond(
         self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify,
     ) -> bytes:
@@ -112,12 +140,7 @@ class Linak:
         if uuid == _NAME:
             self.name = data
         elif uuid == _TIMER:
-            if data[:1] in (b"\x00", b"\x01"):
-                self.timer = bytes([0x20 | data[0]]) + data[1:]
-            elif data == b"\x40":
-                self.timer = bytes.fromhex("20000000")
-            elif data == b"\x20":
-                notify(uuid, self.timer)
+            self._program_timer(data, notify)
         elif uuid == _CONTROL and data:
             opcode = data[0]
             if opcode in _STORE:
@@ -147,4 +170,17 @@ class Linak:
 
 
 def build(route: Route) -> Recipe:
-    return Recipe(Linak(route.variant))
+    bed = Linak(route.variant)
+    if route.variant != "bed_control":
+        return Recipe(bed)
+    # One-shot at 03:00 exercises both values of bit 16 on the two clocks.
+    extra = {}
+    for enabled in (True, False):
+        alarm = {
+            "enabled": enabled, "hour": 3, "minute": 0, "weekdays": [],
+            "wake_action": "memory_1" if enabled else "none", "massage": enabled,
+            "light": enabled, "confirm_custom_position": enabled,
+            "reference_time": "local_start", "record_identity": None,
+        }
+        extra[f"probe:alarm_{'once' if enabled else 'off'}"] = method("configure_alarm", {"alarm": alarm})
+    return Recipe(bed, extra=extra)
