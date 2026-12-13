@@ -3,7 +3,7 @@
     "ambient": {"services": {"6e40fffe-b5a3-f393-e0a9-e50e24dcca9e": ["6e40aa02-b5a3-f393-e0a9-e50e24dcca9e", "6e40aa03-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e40aa02-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e40aa03-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
   },
   "scenarios": {
-    "ambient": {"bed_type": "ambient", "protocol_variant": "one_piece", "replies": {"write:24239c420000de410d": "24239f7929100709151700536a0000410a", "write:519f030103f7": "519f0208030600000000000003"}, "layout_id": "ambient", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
-    "ambient:split": {"bed_type": "ambient", "protocol_variant": "split", "replies": {"write:24239c420000de410d": "26259f79aa29100709151700536a0000410a,26259f79bb1718000000000000000000410a", "write:519f030103f7": "519f0208030600000000000003"}, "layout_id": "ambient", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
+    "ambient": {"bed_type": "ambient", "protocol_variant": "one_piece", "layout_id": "ambient", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ambient:split": {"bed_type": "ambient", "protocol_variant": "split", "layout_id": "ambient", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
   }
 }
