@@ -146,7 +146,10 @@ Schema 4 adds these replay inputs and outputs:
   An adapter or proxy sighting remains queryable by address after startup.
   scanner.name is its optional BLE name, setup.advertisement_hex the raw packet.
   setup.environment can override device and coordinator names, motor count,
-  entry state and queue occupancy. bluez_writers maps writer UUIDs to required
+  entry state and queue occupancy. ``disable_angle_sensing`` defaults to true.
+  With ``memory_store: true``, app memory starts empty at each instant. Saves
+  replace a JSON value by storage key, surviving reconnects within that run.
+  bluez_writers maps writer UUIDs to required
   response flags (null allows either). A prepare_disconnect call runs the
   controller's pre-disconnect hook after the drain window.
   The hold_probe mode runs an explicit timed method under a
@@ -2463,7 +2466,7 @@ def _base_entry_data() -> dict[str, Any]:
 @contextlib.contextmanager
 def deterministic_process_state(
     bcrypt_salt: str | None = None, *, saved: list[list[Any]] | None = None,
-    recorded: list[list[Any]] | None = None,
+    recorded: list[list[Any]] | None = None, memory_store: bool = False,
 ) -> Generator[None]:
     """Seed randomness, reset app-global counters and empty HA's Bluetooth history.
 
@@ -2478,6 +2481,20 @@ def deterministic_process_state(
     from scripts.wire_entropy import draw_inputs
 
     with contextlib.ExitStack() as stack:
+        if memory_store:
+            from homeassistant.helpers.storage import Store
+
+            # Controllers can open a fresh Store for each app-local preset.
+            values: dict[str, str] = {}
+
+            async def load(store: Store) -> Any:
+                return json.loads(values[store.key]) if store.key in values else None
+
+            async def save(store: Store, data: Any) -> None:
+                values[store.key] = json.dumps(data, allow_nan=False)
+
+            stack.enter_context(patch.object(Store, "async_load", load))
+            stack.enter_context(patch.object(Store, "async_save", save))
         if bcrypt_salt:
             import bcrypt
 
@@ -2526,6 +2543,7 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     coordinator.wire_startup = list(scenario.startup if scenario.startup is not None else wire_startup.DEFAULT_START)
     coordinator.wire_scanner = scenario.scanner
     env = scenario.environment
+    coordinator.disable_angle_sensing = env.get("disable_angle_sensing", True)
     if "entry_state" in env:
         coordinator.entry.state = env["entry_state"]
     if "device_name" in env:
@@ -2907,6 +2925,7 @@ async def _capture(
     with deterministic_process_state(
         scenario.bcrypt_salt, recorded=draws,
         saved=saved["info"].get("entropy", []) if saved is not None else None,
+        memory_store=scenario.environment.get("memory_store", False),
     ), virtual_time(clock):
         if saved is None:
             scenario, client = capture_client(scenario, recorder, layout)

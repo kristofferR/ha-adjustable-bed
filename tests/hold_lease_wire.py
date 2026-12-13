@@ -208,7 +208,9 @@ async def leased_hold(
         with freeze_time(tool.FROZEN_NOW, real_asyncio=True) as frozen:
             clock = tool.FakeClock(frozen)
             recorder = tool.Recorder(clock)
-            with tool.deterministic_process_state(scenario.bcrypt_salt), tool.virtual_time(clock):
+            with tool.deterministic_process_state(
+                scenario.bcrypt_salt, memory_store=scenario.environment.get("memory_store", False)
+            ), tool.virtual_time(clock):
                 scenario, client = tool.capture_client(scenario, recorder, layout)
                 controller = await tool._build(scenario, client)
                 await tool._connect(controller, recorder, clock)

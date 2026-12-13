@@ -209,6 +209,23 @@ async def test_both_instants_ignore_and_restore_the_callers_time_zone() -> None:
         dt_util.set_default_time_zone(previous)
 
 
+async def test_app_memory_survives_reopening_but_starts_empty_at_each_instant() -> None:
+    from homeassistant.helpers.storage import Store
+
+    tool = _load_tool()
+    hass = tool.Coordinator("jensen", None, {}).hass
+    for _ in range(2):
+        with tool.deterministic_process_state(memory_store=True):
+            store = Store(hass, 1, "positions")
+            assert await store.async_load() is None
+            positions = {"1": [123, 45]}
+            await store.async_save(positions)
+            positions["1"][0] = 0
+            reopened = Store(hass, 1, "positions")
+            assert await reopened.async_load() == {"1": [123, 45]}
+            assert await Store(hass, 1, "other").async_load() is None
+
+
 async def test_recorded_link_drop_and_read_value() -> None:
     tool = _load_tool()
     clock = tool.FakeClock()
