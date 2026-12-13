@@ -202,6 +202,38 @@ def test_jmc_session_seek_memory_and_leases(
 
 
 @pytest.mark.parametrize("instant", [0, 1])
+def test_first_slider_reads_the_other_axis_after_missed_startup_reports(instant: int) -> None:
+    snapshot = wire_store.load(family="jensen")
+    case = snapshot["scenarios"]["jensen:config_timeout"]
+    stream = wire_contract.timeline(case, snapshot["chars"], instant)
+    assert case["info"]["setup"]["environment"]["disable_angle_sensing"]
+    assert not case["info"].get("gaps")
+    # Two five-second timeouts. Without a cached pose the slider must read
+    # both axes, then include the newly reported foot value unchanged.
+    assert [(op.at_ms, op.command, op.payload.hex()) for op in stream.operations[1:6]] == [
+        (0, "connect", "1e03000600"),
+        (7, "connect", _QUERY),
+        (5014, "connect", "0a00000000"),
+        (10021, "position_back_50", _QUERY),
+        (10028, "position_back_50", "1004c2766874"),
+    ]
+    assert [(e[0], e[4]) for e in stream.device[:2]] == [
+        (7, "1e01"),
+        (10028, "10ff5c766874"),
+    ]
+    assert [op.payload.hex() for op in stream.operations if op.command == "preset_flat"] == [
+        "108100000000"
+    ] * 4
+    for name, release in (("lease:expire", [2149]), ("lease:stop", [1375, 1382])):
+        start = case["commands"][name]["at_ms"]
+        assert [
+            op.at_ms - start
+            for op in stream.operations
+            if op.command == name and op.payload.hex() == _STOP
+        ] == release
+
+
+@pytest.mark.parametrize("instant", [0, 1])
 def test_box_four_overwrites_the_single_bed_slot_and_recalls_the_new_target(instant: int) -> None:
     snapshot = wire_store.load(family="jensen")
     scenario = snapshot["scenarios"]["jensen:hardware_memory"]

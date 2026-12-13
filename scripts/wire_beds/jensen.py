@@ -60,9 +60,18 @@ class _JmcBed:
     # One 7 ms write and a 300 ms refresh wait precede the next delivery check.
     loss_deadline_ms = 307
 
-    def __init__(self, pin: str, push_reports: bool, *, device_memory: bool = False) -> None:
+    def __init__(
+        self,
+        pin: str,
+        push_reports: bool,
+        *,
+        device_memory: bool = False,
+        drop_startup_reports: bool = False,
+    ) -> None:
         self.pin = bytes(int(digit) for digit in pin)
         self.push_reports = push_reports
+        # Synthetic loss of just the warm-up and config responses on first connect.
+        self.dropped = {_QUERY, bytes.fromhex("0a00000000")} if drop_startup_reports else set()
         self.authenticated = False
         self.subscribed = False
         self.head = _Motor(30300, 30000, 30804, 30300)
@@ -133,6 +142,8 @@ class _JmcBed:
             # The rejection report is documented. Silence for later locked writes
             # is the receiver's synthetic policy.
             return b""
+        elif data in self.dropped:
+            self.dropped.remove(data)
         elif data == bytes.fromhex("0a00000000"):
             notify(_CONTROL, _SLOT_CONFIG if self.slot is not None else _CONFIG)
         elif len(data) == 6 and data[0] == 0x10:
@@ -270,6 +281,7 @@ def build(route: Route) -> Recipe | None:
     if route.bed_type != "jensen" or _CONTROL not in services.get(_JMC, ()):
         return None
     loss = route.receiver_options.get("drop_during_motion")
+    drop_startup = route.receiver_options.get("drop_startup_reports", False)
     device_memory = route.receiver_options.get("device_memory", False)
     extra = {
         "motion:read_after_leases": method("read_positions"),
@@ -293,8 +305,10 @@ def build(route: Route) -> Recipe | None:
             route.receiver_options.get("pin", "3060"),
             route.receiver_options.get("push_reports", True),
             device_memory=device_memory,
+            drop_startup_reports=drop_startup,
         ),
         connect=("async_discover_capabilities", "start_notify", "async_after_connect"),
+        first_command="position_back_50" if drop_startup else None,
         renew=(1200, 800),
         stop_ms=1375,
         loss_after_ms=175 if loss else None,

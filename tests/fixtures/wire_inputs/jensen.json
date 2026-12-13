@@ -30,6 +30,12 @@
       "receiver_options": {"drop_during_motion": true},
       "environment": {"disable_angle_sensing": false, "memory_store": true}
     },
+    "jensen:config_timeout": {
+      "bed_type": "jensen",
+      "layout_id": "jensen",
+      "receiver_options": {"drop_startup_reports": true, "push_reports": false},
+      "environment": {"disable_angle_sensing": true, "memory_store": true}
+    },
     "jensen:hardware_memory": {
       "bed_type": "jensen",
       "layout_id": "jensen",
