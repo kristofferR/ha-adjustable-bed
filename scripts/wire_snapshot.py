@@ -666,7 +666,11 @@ def plan_commands(
             and controller._coordinator.bed_type in {"beyosa", "duroflex_wave"}
             and controller.supports_light_state_feedback
         )
-        plan.append(Command(name, _method(name), feedback_power or _flag(controller, ACTION_FLAGS.get(name))))
+        flag = ACTION_FLAGS.get(name)
+        if name == "lights_on" and controller._coordinator.bed_type == "motionflex":
+            # MotionFlex declares discrete control for RGB close, with no power-on verb.
+            flag = "supports_explicit_light_on_control"
+        plan.append(Command(name, _method(name), feedback_power or _flag(controller, flag)))
 
     if controller._coordinator.bed_type == "taly":
         from custom_components.adjustable_bed.beds.taly.airbag import AirbagAction
