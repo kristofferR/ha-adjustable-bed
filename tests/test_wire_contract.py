@@ -92,9 +92,19 @@ def test_reject_ambiguous_or_impossible_timelines(case, path, value, error) -> N
         contract.timeline(case, {"12345678": UUID}, int("second" in path))
 
 
+def test_interruption_must_fall_within_the_recorded_write_latency(case) -> None:
+    # The second write in the compressed burst starts at 15 ms.
+    chars = {"12345678": UUID}
+    case["info"]["interrupted_writes"] = [[5, 22]]
+    contract.timeline(case, chars, 0, write_ms=7)
+    case["info"]["second"]["interrupted_writes"] = [[5, 23]]
+    with pytest.raises(ValueError, match="interruption after write completion"):
+        contract.timeline(case, chars, 1, write_ms=7)
+
+
 def test_unplanned_export_is_not_silently_accepted(tmp_path, case) -> None:
     bundle = {
-        "schema": 4, "chars": {"12345678": UUID}, "capture": {"instants": [{}, {}]},
+        "schema": 4, "chars": {"12345678": UUID}, "capture": {"instants": [{}, {}], "write_ms": 7},
         "scenarios": {"complete": case, "unplanned": {"info": {}, "commands": {}}},
     }
     file = tmp_path / "example.json"

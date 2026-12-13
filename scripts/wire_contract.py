@@ -256,7 +256,7 @@ def verified_selection_refusal(case: dict) -> bool:
     )
 
 
-def timeline(case: dict, chars: dict, instant: int) -> Timeline:
+def timeline(case: dict, chars: dict, instant: int, *, write_ms: int | None = None) -> Timeline:
     """Materialize absolute operations in trigger order, then validate both event streams."""
     info, commands = case["info"], case["commands"]
     _require(_ms(instant) in (0, 1) and _ms(info["second"]["instant"]) == 1, "unknown instant")
@@ -297,6 +297,9 @@ def timeline(case: dict, chars: dict, instant: int) -> Timeline:
         _require(1 <= _ms(i) <= len(operations) and i not in interrupted, "unknown or repeated interruption")
         op = operations[i - 1]
         _require(not isinstance(op.kind, str) and op.at_ms <= _ms(at_ms), "invalid interrupted write")
+        if write_ms is not None:
+            # Cancellation and completion can round to the same millisecond.
+            _require(at_ms - op.at_ms <= _ms(write_ms), "interruption after write completion")
         interrupted.add(i)
     reads = {i for i, op in enumerate(operations, 1) if op.kind == "read"}
     closes = {i for i, op in enumerate(operations, 1) if op.kind == "disconnect"}
@@ -357,7 +360,7 @@ def main() -> int:
             continue
         try:
             for clock in (0, 1):
-                stream = timeline(case, data["chars"], clock)
+                stream = timeline(case, data["chars"], clock, write_ms=_ms(data["capture"]["write_ms"]))
                 operations += len(stream.operations)
                 inputs += len(stream.device)
                 outputs += len(stream.published)

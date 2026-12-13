@@ -3335,7 +3335,7 @@ async def replay(
                 if require_full:
                     wire_store.require_full(entry)
                 for instant in (0, 1):
-                    wire_contract.timeline(entry, snapshot["chars"], instant)
+                    wire_contract.timeline(entry, snapshot["chars"], instant, write_ms=settings["write_ms"])
                 scenario, layout = _restore(sid, info)
                 actual = await capture_scenario(
                     replace(scenario, entry_defaults=defaults), layout, frozen, saved=entry
