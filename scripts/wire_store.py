@@ -61,6 +61,8 @@ def families(snapshot: dict) -> dict[str, dict[str, dict]]:
 def require_full(entry: Snapshot) -> None:
     """Reject incomplete receiver coverage, including a changed second plan."""
     commands = entry["commands"]
+    if wire_contract.verified_selection_refusal(entry):
+        return
     if "call" not in commands.get("connect", {}):
         raise ValueError("no recorded plan")
     level = _tracker().level(entry)

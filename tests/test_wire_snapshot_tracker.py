@@ -109,6 +109,27 @@ def test_full_needs_both_lease_endings_and_no_unexplained_errors_at_either_time(
     assert tracker.level(scenario) != "FULL"
 
 
+def test_rejected_product_requires_an_exact_reason_and_two_silent_runs() -> None:
+    info = {
+        "setup": {}, "build_error": "ValueError: choose a product",
+        "device": [], "published": [], "second": {"instant": 1, "commands": {}},
+    }
+    case = {"info": info, "commands": {}}
+    assert tracker.level(case) == "MISSING"
+    refusal = {"detail": "choose a product", "reason": "No default in the app"}
+    info["setup"]["rejected_selection"] = refusal
+    assert tracker.level(case) == "FULL"
+    for key in ("detail", "reason"):
+        saved, refusal[key] = refusal[key], ""
+        assert tracker.level(case) == "MISSING"
+        refusal[key] = saved
+    info["second"]["published"] = [[0, 0, "state", "light", False]]
+    assert tracker.level(case) == "MISSING"
+    del info["second"]["published"]
+    info["build_error"] = "ValueError: missing characteristic"
+    assert tracker.level(case) == "MISSING"
+
+
 def test_refused_link_requires_the_expected_error_and_no_writes_in_either_run() -> None:
     snapshot = wire_store.load(family="hjbed")
     case = snapshot["scenarios"]["hjbed:props_wwr"]

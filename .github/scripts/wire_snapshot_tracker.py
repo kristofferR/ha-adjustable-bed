@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apk_queue_view import LIVE_STATUS as APK_STATUS  # noqa: E402
 from apk_queue_view import QUEUE_ISSUE, REPO, STYLE, inline  # noqa: E402
 
+from scripts.wire_contract import verified_selection_refusal  # noqa: E402
 from scripts.wire_store import families, load  # noqa: E402
 
 ISSUE = 936
@@ -44,7 +45,7 @@ LEVELS: dict[str, str] = {
     "MISSING": "Missing",
 }
 LEGEND = """\
-- **Full**: a receiver model drives capture. Both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present.
+- **Full**: a receiver model drives capture. Both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present. A deliberately invalid product selection must fail exactly as expected without traffic at both instants.
 - **One-way**: no declared gaps remain, but the scenario still lacks part of the Full contract.
 - **Partial**: some declared commands fail. Open counts distinct gaps across both clocks.
 - **Missing**: no command succeeds and the setup is not a verified refusal.
@@ -114,6 +115,8 @@ def level(scenario: dict) -> str:
     """Require evidence in both passes. Old snapshots retain their previous levels."""
     info, commands = scenario["info"], scenario["commands"]
     second = info.get("second", {})
+    if "build_error" in info or "rejected_selection" in info.get("setup", {}):
+        return "FULL" if verified_selection_refusal(scenario) else "MISSING"
     refusal = commands.get("connect", {}).get("call", {}).get("refusal")
     if refusal:
         if (

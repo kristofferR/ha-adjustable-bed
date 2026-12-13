@@ -156,6 +156,21 @@ def _operations(commands: dict, delta: dict, chars: dict) -> list[Operation]:
     return operations
 
 
+def verified_selection_refusal(case: dict) -> bool:
+    """A negative factory probe must name its reason and remain completely silent."""
+    info = case["info"]
+    expected = info.get("setup", {}).get("rejected_selection")
+    return (
+        isinstance(expected, dict)
+        and set(expected) == {"detail", "reason"}
+        and all(isinstance(s, str) and s.strip() for s in expected.values())
+        and info.get("build_error") == f"ValueError: {expected['detail']}"
+        and case["commands"] == {} and info.get("device") == [] and info.get("published") == []
+        and not info.get("gaps") and not info.get("connect_error")
+        and same_json(info.get("second"), {"instant": 1, "commands": {}})
+    )
+
+
 def timeline(case: dict, chars: dict, instant: int) -> Timeline:
     """Materialize absolute operations in trigger order, then validate both event streams."""
     info, commands = case["info"], case["commands"]
@@ -165,6 +180,8 @@ def timeline(case: dict, chars: dict, instant: int) -> Timeline:
     delta = overlay.get("commands", {})
     device = _stream(info, overlay, "device")
     published = _stream(info, overlay, "published")
+    if "rejected_selection" in info.get("setup", {}):
+        _require(verified_selection_refusal(case), "invalid rejected selection")
     if "build_error" in info:
         _require(
             bool(info["build_error"]) and "setup" in info and not (commands or delta or device or published),

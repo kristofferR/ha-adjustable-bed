@@ -135,6 +135,33 @@ def test_invalid_selection_must_be_silent_and_rejected_at_both_instants() -> Non
         contract.timeline(case, data["chars"], 1)
 
 
+async def test_declared_factory_refusal_must_match_the_actual_error(monkeypatch) -> None:
+    data = wire_store.load(family="goodvibe")
+    case = data["scenarios"]["goodvibe"]
+    data["scenarios"] = {"rejected": case}
+    info = case["info"]
+    info["setup"]["rejected_selection"] = {
+        "detail": info["build_error"].removeprefix("ValueError: "),
+        "reason": "Synthetic negative probe",
+    }
+    assert await wire.replay(data, require_full=True) == {}
+
+    async def unexpected_success(*args, **kwargs):
+        return object()
+
+    monkeypatch.setattr(wire, "_build", unexpected_success)
+    failure = await wire.replay(data, require_full=True)
+    assert "controller was created" in failure["rejected"]
+
+    async def noisy_refusal(scenario, client, **kwargs):
+        await client.write_gatt_char(UUID, b"test")
+        raise ValueError(scenario.rejected_selection["detail"])
+
+    monkeypatch.setattr(wire, "_build", noisy_refusal)
+    failure = await wire.replay(data, require_full=True)
+    assert "construction failed after activity" in failure["rejected"]
+
+
 def test_rejected_control_with_a_timed_boundary_cannot_be_dropped() -> None:
     data = wire_store.load(family="langjue")
     sid = "langjue:rest_assist"

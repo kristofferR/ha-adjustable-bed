@@ -32,6 +32,8 @@ class Scenario:
     entry_data: dict[str, Any] = field(default_factory=dict)
     # Extra keyword arguments for ``create_controller``.
     factory_kwargs: dict[str, Any] = field(default_factory=dict)
+    # Exact ValueError detail and evidence for a deliberate invalid selection.
+    rejected_selection: dict[str, str] | None = None
     # Scripted notifications, see ``FakeClient``.
     # ``before:<action>`` delivers a fresh report for an independent action.
     replies: dict[str, str] = field(default_factory=dict)

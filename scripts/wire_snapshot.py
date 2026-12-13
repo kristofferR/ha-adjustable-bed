@@ -131,6 +131,8 @@ Schema 4 adds these replay inputs and outputs:
   "model" or "fixed" for coverage tracking. The replay client reads neither
   the input catalog nor any capture model. A rejected factory selection has
   ``build_error``, no commands or traffic, and the same error at both instants.
+  Only an explicit ``setup.rejected_selection`` with the exact ValueError
+  ``detail`` and a nonempty ``reason`` qualifies as an intended failure.
 
 Usage::
 
@@ -2350,6 +2352,8 @@ def _setup(scenario: Scenario, layout: dict[str, Any]) -> dict[str, Any]:
         "protocol_variant": scenario.protocol_variant,
         "entry_data": copy.deepcopy(scenario.entry_data),
         "factory_kwargs": kwargs,
+        **({"rejected_selection": scenario.rejected_selection}
+           if scenario.rejected_selection is not None else {}),
         "gatt": gatt,
         **({"environment": scenario.environment} if scenario.environment else {}),
         "layout_id": scenario.layout_id,
@@ -2872,6 +2876,13 @@ async def _capture(
         except Exception as err:  # noqa: BLE001 - three deliberately incomplete selections
             if isinstance(client, ModelClient):
                 client.check_model()
+            if recorder.operations or recorder.device or recorder.published:
+                raise ValueError("controller construction failed after activity") from err
+            if scenario.rejected_selection is not None and (
+                type(err) is not ValueError or str(err) != scenario.rejected_selection["detail"]
+                or not scenario.rejected_selection["reason"].strip()
+            ):
+                raise ValueError(f"unexpected selection failure: {err}") from err
             from custom_components.adjustable_bed.const import (
                 VARIANT_AUTO,
                 get_motor_pulse_defaults,
@@ -2886,6 +2897,8 @@ async def _capture(
                 "build_error": f"{type(err).__name__}: {err}",
                 "device": recorder.device, "published": recorder.published, "commands": {},
             }
+        if scenario.rejected_selection is not None:
+            raise ValueError("expected selection failure but controller was created")
         starts = {"connect": recorder.now_ms}
         hooks: list[StartupStep]
         if recorded is not None:

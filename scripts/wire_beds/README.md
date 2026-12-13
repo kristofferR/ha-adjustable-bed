@@ -42,6 +42,10 @@ harness. Never patch the production controller to get a passing capture.
    and relevant detail. An unexpected failure returns `None`. Confirm a
    previously explained failure cannot hide a changed outcome. Keep missing
    evidence, unsupported simulations and possible integration defects open.
+   A deliberately incomplete factory selection can declare
+   `rejected_selection` in its scenario input with the exact ValueError
+   `detail` and a `reason` supported by the app. Both attempts must fail
+   before any activity. Preserve positive scenarios for selectable products.
 6. Test a valid exchange and an altered input. Check independent bytes,
    response mode, characteristic, time, decoded publications and cleanup
    as applicable. If a write-only protocol has no receive parser, change a

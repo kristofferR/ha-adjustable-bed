@@ -1506,3 +1506,38 @@ only touches the test harness, test data, local tracker generator and its reader
   The new zone regression was also checked separately. Whole-project
   type analysis, Ruff and whitespace checks passed. This is the common
   checkpoint for the two isolated family assignments.
+
+### Trial checkpoint and outstanding selections
+
+- 14:07:12 and 14:07:30 began two isolated assignments from the same
+  common commit. Each owns a write-only family and a stateful family.
+  Concurrent timings are wall times and include test execution. The two
+  pairs are different workloads. No inference about universal throughput
+  or comparative provider pricing follows from these four examples.
+- 14:07:43 to 14:10:58 the common checkpoint passed the coverage run in
+  195.127 s. Same version and scope as before, 23,146 of 56,206 branches
+  (41.18%) and 126,127 statements, up 23 branches and 120 lines since
+  the last pilot. All 2,473 replayed identically.
+- 14:08:13 classified 26 no-success scenarios in 11 mixed families.
+  Three fail to construct. Nine Richmat app defaults lack a model match.
+  Three SUTA probes use a short or drawer name. Two remotes have no bed
+  controls. Six sleep layouts fail service selection and three write
+  property probes account for 116 of the 120 gaps on the 26 routes.
+  These are observations, not declarations that the refusals are correct.
+
+### Factory refusal contract
+
+- 14:09:24 found proof of a deliberately unselected eShine product.
+  Connection refusal requires an existing controller. Construction is
+  earlier and needs its own recorded expectation.
+- 14:10:35 added an optional exact ValueError detail and reason to the
+  setup. Require empty command, input and publication streams and no
+  second-instant deltas. Also fail on an unexpected successful build
+  or any GATT operation before a construction error. An unexplained
+  build failure remains Missing. No model or integration changes.
+- 14:11:36 five focused failure and mutation checks passed. 14:14:42
+  both fresh seeds and replay passed in 175.232 s, compared with
+  176.653 s. Stored size remained 51,290,184 bytes.
+- 14:16:43 all 85 snapshot, reader, tracker, inputs and storage tests
+  passed with two workers in 295.672 s. The longest case took under 26 s.
+  Whole-project type analysis, Ruff and whitespace checks passed.
