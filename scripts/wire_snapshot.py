@@ -3042,7 +3042,11 @@ async def _capture(
             if recorded is not None:
                 if recorded[row_id]["status"] == "same":
                     twin = recorded[row_id]["as"]
-            elif command.name.startswith("cover:"):
+            # Aliasing a failed probe would discard the exception before
+            # the receiver can distinguish an intended rejection from a gap.
+            elif command.name.startswith("cover:") and not (
+                model is not None and result["status"] in {"error", "timeout", "not_implemented"}
+            ):
                 twin = command.name.removeprefix("cover:").replace("_open", "_up").replace("_close", "_down")
             if result["status"] == "unsupported" and command.declared:
                 result["declared"] = True
