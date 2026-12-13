@@ -65,6 +65,7 @@ class Recipe:
     renew: tuple[int, int] | None = None  # duration and renewal offset, ms
     stop_ms: int | None = None  # Pick a STOP between refreshes for the normal lease.
     loss_after_ms: int | None = None
+    lease_setup: dict[str, Any] | None = None  # Restore a selectable route before both holds.
 
 
 type Factory = Callable[[Route], Recipe | None]

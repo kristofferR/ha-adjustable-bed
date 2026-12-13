@@ -3011,7 +3011,12 @@ async def _capture(
                         call.update(duration_ms=duration, renew_after_ms=renewal)
                 if recipe.stop_ms is not None:
                     leases["lease:stop"]["end_after_ms"] = recipe.stop_ms
-                for name, call in [*leases.items(), *recipe.extra.items()]:
+                setup_calls = {}
+                if recipe.lease_setup is not None:
+                    if not leases:
+                        raise ValueError("lease setup requires a hold")
+                    setup_calls["lease:setup"] = recipe.lease_setup
+                for name, call in [*setup_calls.items(), *leases.items(), *recipe.extra.items()]:
                     if name in indexed:
                         raise ValueError(f"duplicate recipe call {name}")
                     calls[name] = call

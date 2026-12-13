@@ -53,6 +53,9 @@ harness. Never patch the production controller to get a passing capture.
    move, use `timed_lease=True` to hold it up to the controller's ceiling.
    If the renewable control has a name, use `lease_control="head_up"`
    with the exact action the controller offers. Pick one of these paths.
+   If the previous commands left a selector on a route that cannot hold,
+   use `lease_setup` for one public action to restore it. The file records
+   that action as a separate command before the two holds.
    Use `renew=(1200, 800)` for a 1,200 ms lease renewed after 800 ms,
    expiring at 2,000 ms. Reserve `FiniteProbe` for controls without a
    renewable hold. A STOP during a write can cancel it before delivery.
