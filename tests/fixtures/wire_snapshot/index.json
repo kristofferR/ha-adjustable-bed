@@ -1086,7 +1086,8 @@
     "hush_base": [
       "hush_base",
       "hush_base:props_write",
-      "hush_base:props_wwr"
+      "hush_base:props_wwr",
+      "hush_base:restored_nxz200"
     ],
     "hush_sleep": [
       "hush_remote",
@@ -1121,6 +1122,7 @@
     ],
     "jensen": [
       "jensen",
+      "jensen:hardware_memory",
       "jensen:props_write",
       "jensen:props_wwr",
       "svane:jensen_linon"
@@ -1159,6 +1161,7 @@
       "comfyds",
       "comfyds:type129",
       "comfyds:type130",
+      "comfyds:type130_right",
       "comfyds:type131",
       "kaidi",
       "kaidi:floyd",
@@ -1171,8 +1174,11 @@
       "komfyd",
       "komfyd:type129",
       "komfyd:type130",
+      "komfyd:type130_both",
       "komfyd:type131",
-      "rize"
+      "rize",
+      "rize:enrollment",
+      "rize:remedy_pro"
     ],
     "keeson": [
       "agingplace",
@@ -2057,11 +2063,14 @@
       "motionflex:series_1:w4",
       "motionflex:series_1:w5",
       "motionflex:series_2:n1",
+      "motionflex:series_2:n1-w4",
       "motionflex:series_2:w1",
       "motionflex:series_2:w2",
       "motionflex:series_2:w3",
       "motionflex:series_2:w4",
+      "motionflex:series_2:w4-n1",
       "motionflex:series_2:w5",
+      "motionflex:series_3:malformed",
       "motionflex:series_3:n1",
       "motionflex:series_3:w1",
       "motionflex:series_3:w2",
