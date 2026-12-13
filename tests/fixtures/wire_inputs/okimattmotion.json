@@ -3,7 +3,7 @@
     "okimattmotion": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}}
   },
   "scenarios": {
-    "okimattmotion": {"bed_type": "okimattmotion"},
+    "okimattmotion": {"bed_type": "okimattmotion", "entry_data": {"product_type": "30"}, "layout_id": "okimattmotion"},
     "okimattmotion:20": {"bed_type": "okimattmotion", "entry_data": {"product_type": "20"}, "layout_id": "okimattmotion"}
   }
 }
