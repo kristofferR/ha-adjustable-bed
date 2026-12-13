@@ -1,0 +1,181 @@
+"""Comfort Enhancements 1.0.3 P1 literals and capture behavior."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pytest
+
+from scripts import wire_contract, wire_store
+from scripts.wire_beds import Route
+from scripts.wire_beds.comfort_enhancements import ComfortEnhancements, build
+
+_FFE9 = "0000ffe9-0000-1000-8000-00805f9b34fb"
+_FFE4 = "0000ffe4-0000-1000-8000-00805f9b34fb"
+_MOVE_DOWN = bytes.fromhex("e5fe160000000204")  # cmd_head_off
+_RELEASE = bytes.fromhex("e5fe160000000006")  # cmd_stop
+_PRESET_STOP = bytes.fromhex("e5fe160100000005")  # cmd_position_STOP
+
+
+def test_receiver_applies_artifact_vectors_and_rejects_altered_fields() -> None:
+    recipe = build(Route("comfort_enhancements", "mc2", "arbitrary-label", {}, {}))
+    assert recipe and isinstance(recipe.bed, ComfortEnhancements)
+    bed = recipe.bed
+    notifications = []
+
+    def write(frame: str | bytes, at_ms: int = 0) -> None:
+        payload = bytes.fromhex(frame) if isinstance(frame, str) else frame
+        bed.respond("write", _FFE9, payload, at_ms, lambda *args: notifications.append(args))
+
+    write(_MOVE_DOWN)
+    write(_MOVE_DOWN, 200)
+    write(_PRESET_STOP, 250)
+    assert bed.motion == (2, 0)  # Preset STOP does not end manual movement.
+    write(_RELEASE, 300)
+    assert bed.motion is None and bed.last_stroke == (2, 300)
+    write("e5fe1620000008de", 307)  # cmd_MemoryA_save
+    write("e5fe1601000008fd", 314)  # cmd_MemoryA_call
+    assert bed.memories == {8: {2: 300}} and bed.preset == 8
+    write(_PRESET_STOP, 321)
+    assert bed.preset is None
+
+    write("e5fe1631000001d4", 328)  # led_on
+    write("e5fe1610000030c6", 335)  # timer1
+    write("e5fe1610000013e3", 542)  # cmd_head_intense3
+    assert bed.light and bed.timer_minutes == 10 and bed.massage["head"] == 3
+    write("e2fe163b3a170677")  # clock_saturday
+    assert bed.clock == (23, 58, 59, 6)
+    write("ebfe161e0f142d0602041133f84a")  # alarm_A
+    assert bed.alarm == (6, 45, 4, True, 0xF8)
+    with pytest.raises(ValueError, match="invalid Comfort Enhancements alarm fields"):
+        write("ebfe161e0f142d0602081133f846")  # Different day mask, valid checksum.
+    assert bed.alarm == (6, 45, 4, True, 0xF8)
+    write("ebfe161e0f14ffff02ffffffffc3")  # alarm_disable
+    assert bed.alarm is None and notifications == []
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_clock_alarm_and_renewed_motion_on_each_usable_layout(instant: int) -> None:
+    snapshot = wire_store.load(family="comfort_enhancements")
+    clock = snapshot["capture"]["instants"][instant]
+    utc = datetime.fromisoformat(clock["utc"]).replace(tzinfo=UTC)
+    zone = ZoneInfo(clock["zone"])
+    usable = 0
+    for case in snapshot["scenarios"].values():
+        if case["info"].get("connect_error"):
+            continue
+        usable += 1
+        variant = case["info"]["setup"]["protocol_variant"]
+        two_slots = variant in ("mc2", "mc3")
+        operations, device, published = wire_contract.timeline(case, snapshot["chars"], instant)
+        assert device == [] and all(kind != "position" for _, _, kind, _, _ in published)
+        writes = [op for op in operations if op.command != "connect"]
+        assert [(op.characteristic, op.kind) for op in operations if op.command == "connect"] == [
+            (_FFE4, "notify"),
+        ]
+        writer = case["info"]["setup"]["gatt"]["properties"][_FFE9]
+        assert all(op.characteristic == _FFE9 and op.kind is (writer == ["write"]) for op in writes)
+
+        timed = [
+            op for op in writes if op.command == "sync_clock" or op.command.startswith("alarm:")
+        ]
+        expected = {
+            "sync_clock": None,
+            "alarm:enabled_0645": (45, 6, 0x11, 0x33, 0xF8 if two_slots else 0xF3),
+        }
+        if two_slots:
+            expected["alarm:memory_b"] = (0, 0, 0, 0, 0xF9)
+        expected["alarm:disable"] = (0xFF,) * 5
+        assert [op.command for op in timed] == list(expected)
+        for op in timed:
+            now = (utc + timedelta(milliseconds=op.at_ms)).astimezone(zone)
+            day = now.isoweekday() % 7
+            assert sum(op.payload) % 256 == 255
+            if (alarm := expected[op.command]) is None:
+                assert op.payload[:-1] == bytes(
+                    (0xE2, 0xFE, 0x16, now.second, now.minute, now.hour, day)
+                )
+            else:
+                minute, hour, massage_a, massage_b, memory = alarm
+                mask = 0xFF if op.command == "alarm:disable" else 2**day
+                assert op.payload[:-1] == bytes(
+                    (
+                        0xEB,
+                        0xFE,
+                        0x16,
+                        now.second,
+                        now.minute,
+                        now.hour,
+                        minute,
+                        hour,
+                        day,
+                        mask,
+                        massage_a,
+                        massage_b,
+                        memory,
+                    )
+                )
+
+        for ending, deadline, cleanup in (
+            ("expire", 2000, [_RELEASE]),
+            ("stop", 1375, [_RELEASE, _RELEASE, _PRESET_STOP]),
+        ):
+            name = f"lease:{ending}"
+            row = case["commands"][name]
+            assert row["call"]["renew_after_ms"] == 700
+            assert row["ended_ms"] == deadline > row["call"]["duration_ms"]
+            active = [op for op in operations if op.command == name]
+            held, released = active[: row["before_release"]], active[row["before_release"] :]
+            assert [op.payload for op in held] == [_MOVE_DOWN] * len(range(0, deadline + 1, 200))
+            assert [op.at_ms - held[0].at_ms for op in held] == list(range(0, deadline + 1, 200))
+            assert [op.payload for op in released] == cleanup
+            assert [op.at_ms - held[0].at_ms for op in released] == (
+                [2200] if ending == "expire" else [1375, 1382, 1389]
+            )
+        assert [op.payload for op in operations if op.command == "preset:repeat_flat"] == [
+            bytes.fromhex("e5fe160100000203"),
+            _PRESET_STOP,  # cmd_FLAT_call
+        ]
+    assert usable == 6
+
+
+def test_wwr_probe_keeps_each_original_refusal_at_both_instants() -> None:
+    snapshot = wire_store.load(family="comfort_enhancements")
+    case = snapshot["scenarios"]["comfort_enhancements:props_wwr"]
+    refusal = case["commands"]["connect"]["call"]["refusal"]
+    assert refusal == {
+        "error": "ConnectionError",
+        "detail": "Comfort Enhancements requires an FFE9 characteristic with write support",
+    }
+    for instant in (0, 1):
+        run = wire_contract.timeline(case, snapshot["chars"], instant)
+        assert run.operations == run.device == []
+        delta = case["info"]["second"]["commands"] if instant else {}
+        rows = {**case["commands"], **delta}
+        assert len(rows) == 55
+        for name, row in rows.items():
+            assert row["status"] == "error" and row["intended"]
+            if name in {"lumbar_up", "lumbar_down", "bed_height_up", "bed_height_down"}:
+                assert row["error"] == "ValueError"
+                assert row["detail"] == f"This bed model has no {name.rsplit('_', 1)[0]} control"
+            else:
+                assert (row["error"], row["detail"]) == (refusal["error"], refusal["detail"])
+
+    recipe = build(
+        Route(
+            "comfort_enhancements",
+            "mc2",
+            "anything",
+            {
+                "properties": {_FFE9: ["write-without-response"]},
+            },
+            {},
+        )
+    )
+    assert recipe and recipe.bed.intended("cover:both_open", **refusal, declared=True)
+    assert recipe.bed.intended("cover:invented_open", **refusal, declared=True) is None
+    assert (
+        recipe.bed.intended("cover:both_open", "ConnectionError", "unrelated", declared=True)
+        is None
+    )
