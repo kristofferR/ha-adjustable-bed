@@ -18,7 +18,7 @@ class Bed(Protocol):
         """Explain a known rejected probe. Leave new errors visible."""
 
 
-def create(bed_type: str, variant: str | None, sid: str) -> Bed | None:
+def create(bed_type: str, variant: str | None, sid: str, services: list[str]) -> Bed | None:
     """A new receiver per connection, including the second clock run."""
     if bed_type == "linak":
         from .linak import Linak
@@ -28,6 +28,10 @@ def create(bed_type: str, variant: str | None, sid: str) -> Bed | None:
         from .octo import Octo
 
         return Octo(sid)
+    if bed_type == "keeson" and variant in {"ore_ultramatic", "leva_sleep"}:
+        from .ore_ultramatic import OreUltramatic
+
+        return OreUltramatic(variant, services)
     if bed_type == "mlily_classic" and variant:
         from .mlily_classic import MlilyClassic
 

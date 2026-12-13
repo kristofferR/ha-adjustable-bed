@@ -83,7 +83,7 @@ async def survey(snapshot: dict[str, Any]) -> None:
                 continue
             commands = await plan(sid, entry["info"], snapshot["capture"]["entry_defaults"], frozen)
             stored = {
-                name for name, row in entry["commands"].items()
+                row.get("name", name) for name, row in entry["commands"].items()
                 if not row.get("inputs") and not name.startswith(("lease:", "reconnect:"))
             }
             seen: dict[str, str] = {}
@@ -96,7 +96,10 @@ async def survey(snapshot: dict[str, Any]) -> None:
                 kind = shape(command, signatures)
                 kinds[name].add(kind)
                 seen[name] = kind
-            occurrences.update(seen.values())
+            occurrences.update(
+                seen[row.get("name", key)] for key, row in entry["commands"].items()
+                if row.get("name", key) in seen and not row.get("inputs")
+            )
             for name in stored - seen.keys():
                 if name not in _PHASES:
                     raise ValueError(f"no matching plan command for {sid}/{name}")

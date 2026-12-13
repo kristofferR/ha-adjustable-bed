@@ -33,7 +33,8 @@ Schema 4 adds these replay inputs and outputs:
   and subscriptions), or "before:<command>". Subscription indices start at 0.
   Read values include empty reads. Subscription and read notifications use
   call_soon, write replies arrive on completion, boundary inputs arrive inline.
-  A disconnect ends the link. A reconnect row records the preceding command
+  The settle_notifications startup step drains subscription callbacks
+  before the first command. A disconnect ends the link. A reconnect row records the preceding command
   and the startup hooks for a fresh controller on the same GATT layout.
   Operation and subscription ordinals continue across links. Synthetic bcrypt
   sessions use the salt in setup. Replay checks delivery times and order.
@@ -41,12 +42,15 @@ Schema 4 adds these replay inputs and outputs:
   key, value]. Publications include commanded state as well as parsed reports.
   A value can be null. Binary and date-like values use hex and iso objects.
 - A pilot row's zero-based ``step`` preserves order even in unordered JSON maps.
+  Repeated labels use distinct row IDs (the second occurrence gets #2,
+  then #3 and so on). A suffixed row records its original label in ``name``.
   Its ``call`` describes a method with args and kwargs, an entity
   with a key and action/value, ordered startup hooks, or background traffic.
   Alarm reference ``local_start`` is the frozen UTC instant converted to the
   indicated Home Assistant zone. A STOP wraps a move with a delay and scheduler
   flag. A lease wraps a move with its mode, ceiling, duration and end offset.
-  Its resource defaults to motor:back. Expiry signals cancellation. STOP also
+  Its resource defaults to motor:back. An optional ``renew_after_ms`` resets
+  the live deadline to this offset plus duration. Expiry signals cancellation. STOP also
   cancels the task and calls stop_all.
   ``ended_ms`` is the observed offset, ``before_release`` the number of expanded
   operations preceding cancellation. ``no_lease`` identifies a finite-only route.
@@ -323,6 +327,20 @@ class Command:
         if not self.declared:
             return False
         return status != "ok" if self.movement else status not in {"ok", "no_writes"}
+
+
+def _index_plan(plan: list[Command]) -> dict[str, Command]:
+    """Keep every occurrence. Names can describe more than one actual command."""
+    seen: dict[str, int] = {}
+    indexed = {}
+    for command in plan:
+        label = command.name
+        seen[label] = number = seen.get(label, 0) + 1
+        key = label if number == 1 else f"{label}#{number}"
+        if key in indexed or key in {"connect", "disconnect", "background"} or key.startswith(("lease:", "reconnect:")):
+            raise ValueError(f"wire row ID collision: {key}")
+        indexed[key] = command
+    return indexed
 
 
 def _overrides(controller: Any, method: str) -> bool:
@@ -1076,6 +1094,16 @@ def plan_commands(
         plan = [command for command in plan if command not in duration_controls]
         first_preset = next(i for i, command in enumerate(plan) if command.name.startswith("preset_"))
         plan[first_preset:first_preset] = duration_controls
+    if type(controller).__module__.endswith(".ore_ultramatic.controller"):
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        wake = "memory_1" if "memory_1" in controller.alarm_capability.wake_actions else "tv"
+        for enabled in (True, False):
+            alarm = AlarmRequest(
+                enabled=enabled, hour=6, minute=45, weekdays=(0, 3, 6) if enabled else (),
+                wake_action=wake if enabled else "none", reference_time=local_time or FROZEN_BASE,
+            )
+            plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     return plan
 
 
@@ -1859,7 +1887,10 @@ def capture_client(
     scenario: Scenario, recorder: Recorder, layout: dict[str, Any],
 ) -> ModelClient | FakeClient:
     """Use the same receiver for snapshot, lease and entity test sessions."""
-    bed = wire_beds.create(scenario.bed_type, scenario.protocol_variant, scenario.id)
+    bed = wire_beds.create(
+        scenario.bed_type, scenario.protocol_variant, scenario.id,
+        list(layout.get("services") or layout.get("pool", ())),
+    )
     if bed is not None:
         return ModelClient(recorder, layout, bed)
     return FakeClient(recorder, layout, scenario.replies)
@@ -5715,6 +5746,10 @@ async def _connect(
             for step in steps:
                 if step == "start_notify":
                     await start_notify()
+                elif step == "settle_notifications":
+                    # Allow reports queued by start_notify to reach the parser
+                    # before the first unrelated control is attempted.
+                    await asyncio.sleep(0)
                 elif step in {"async_discover_capabilities", "discover_features", "send_pin", "start_keepalive"}:
                     result = getattr(controller, step)()
                     if inspect.isawaitable(result):
@@ -6242,6 +6277,7 @@ def _operation(
             end=call["lease"], lease_s=call["duration_ms"] / 1000, action=call["action"],
             end_after_s=call["end_after_ms"] / 1000, drain_s=DRAIN_WINDOW_S,
             resource=call.get("resource", "motor:back"),
+            renew_after_s=call.get("renew_after_ms", 0) / 1000,
         )
         recorder.lease_end = round(ended * 1000), split
 
@@ -6460,6 +6496,7 @@ async def _capture(
                 "build_error": f"{type(err).__name__}: {err}",
                 "device": recorder.device, "published": recorder.published, "commands": {},
             }
+        ore = scenario.bed_type == "keeson" and scenario.protocol_variant in {"ore_ultramatic", "leva_sleep"}
         starts = {"connect": recorder.now_ms}
         hooks = None
         if recorded is not None:
@@ -6468,6 +6505,8 @@ async def _capture(
             hooks = ["async_discover_capabilities", "start_notify"] + [
                 name for name in STARTUP_HOOKS.get(scenario.bed_type, ()) if hasattr(controller, name)
             ]
+            if ore:
+                hooks.append("settle_notifications")
         commands: dict[str, dict[str, Any]] = {
             "connect": await _connect(controller, recorder, clock, hooks)
         }
@@ -6485,18 +6524,23 @@ async def _capture(
                 controller, stop_during_timed_move=scenario.stop_during_timed_move,
                 local_time=clock.local_start if model is not None else None,
             )
+            indexed = _index_plan(plan)
             if model is not None:
-                calls = {c.name: wire_calls.describe(c.name, c.call, clock.local_start) for c in plan}
-                if len(calls) != len(plan):
-                    raise ValueError("duplicate command IDs in stored plan")
+                calls = {
+                    key: wire_calls.describe(c.name, c.call, clock.local_start) for key, c in indexed.items()
+                }
                 for name, call in wire_calls.leases(controller, scenario.bed_type).items():
+                    if ore:
+                        call.update(duration_ms=1250, renew_after_ms=750)
                     calls[name] = call
-                    plan.append(Command(name, _operation(controller, recorder, clock, call), True, True))
+                    indexed[name] = Command(name, _operation(controller, recorder, clock, call), True, True)
         else:
             calls = {name: row["call"] for name, row in recorded.items()
                      if name not in {"connect", "background"}}
-            plan = [Command(name, _operation(controller, recorder, clock, call))
-                    for name, call in calls.items() if "reconnect" not in call]
+            indexed = {
+                key: Command(recorded[key].get("name", key), _operation(controller, recorder, clock, call))
+                for key, call in calls.items() if "reconnect" not in call
+            }
         reconnects = {call["after"]: name for name, call in calls.items() if "reconnect" in call}
         shus_feedback = None
         if saved is None and scenario.bed_type == "shus":
@@ -6504,9 +6548,9 @@ async def _capture(
         if scenario.bed_type == "suta" and controller.light_state_is_assumed:
             # Capture the new light bursts after the existing commands so the
             # virtual clock reaches their movement deadlines at the same times.
-            plan.sort(key=lambda command: command.name in {"lights_on", "lights_off"})
+            indexed = dict(sorted(indexed.items(), key=lambda item: item[0] in {"lights_on", "lights_off"}))
         press_mode = getattr(getattr(controller, "_selection", None), "hold", None)
-        for command in plan:
+        for row_id, command in indexed.items():
             if scenario.bed_type == "langjue" and scenario.protocol_variant == REST_ASSIST_VARIANT:
                 # These are independent actions, separated by the quick-control cooldown.
                 await asyncio.sleep(QUICK_TAP_COOLDOWN_MS / 1000)
@@ -6524,12 +6568,12 @@ async def _capture(
                 if command.name in {"massage_off", "massage_mode_step"} or command.name.startswith("massage_timer_"):
                     controller._levels = [1, 1]
             previous_inputs = len(recorder.device)
-            trigger = f"before:{command.name}"
+            trigger = f"before:{row_id}"
             if isinstance(client, FakeClient):
                 _before(client, scenario, command, trigger, shus_feedback)
             else:
                 client.respond(trigger, "before", "-")
-            starts[command.name] = recorder.now_ms
+            starts[row_id] = recorder.now_ms
             result = await _run_command(controller, recorder, clock, command)
             if result["status"] == "unsupported" and len(recorder.device) != previous_inputs:
                 result["inputs"] = True
@@ -6546,15 +6590,17 @@ async def _capture(
                     result["declared"] = command.declared
                 else:
                     result = {"status": "same", "as": twin, "ok": result["status"]}
-            commands[command.name] = result
+            if row_id != command.name:
+                result["name"] = command.name
+            commands[row_id] = result
             # A cancelled, uncorrelated request may require the controller to
             # close its link. Keep the next command independent and observable.
-            if model is not None and not client.is_connected and command is not plan[-1]:
-                key = f"reconnect:{command.name}"
-                calls[key] = {"reconnect": hooks, "after": command.name}
-                reconnects[command.name] = key
-            if command.name in reconnects:
-                key = reconnects[command.name]
+            if model is not None and not client.is_connected and row_id != next(reversed(indexed)):
+                key = f"reconnect:{row_id}"
+                calls[key] = {"reconnect": hooks, "after": row_id}
+                reconnects[row_id] = key
+            if row_id in reconnects:
+                key = reconnects[row_id]
                 if client.is_connected:
                     raise ValueError(f"{key} requires a disconnected client")
                 controller.on_disconnect()
@@ -6584,7 +6630,7 @@ async def _capture(
     for name, at in starts.items():
         commands[name]["at_ms"] = at
     gaps = [
-        c.name for c in plan if c.is_gap(commands[c.name].get("ok", commands[c.name]["status"]))
+        key for key, c in indexed.items() if c.is_gap(commands[key].get("ok", commands[key]["status"]))
     ]
     info: dict[str, Any] = {
         "bed_type": scenario.bed_type,
@@ -6605,7 +6651,7 @@ async def _capture(
             info["no_lease"] = "This layout only has one-shot buttons"
         elif controller.execution.hold is None:
             info["no_lease"] = "Controller declares no renewable hold"
-        declared = {c.name for c in plan if c.declared}
+        declared = {key for key, c in indexed.items() if c.declared}
         visible = ((name, result) for name, result in commands.items() if _visible(result))
         for step, (name, result) in enumerate(visible):
             result["step"] = step
@@ -6634,6 +6680,8 @@ async def capture_all(only: list[str] | None = None) -> dict[str, Any]:
 
     layouts = json.loads(LAYOUTS_PATH.read_text())
     scenarios = [s for s in build_scenarios() if not only or s.id in only]
+    if unknown := set(only or ()) - {s.id for s in scenarios}:
+        raise SystemExit(f"unknown wire scenario(s): {sorted(unknown)}")
     if missing := [s.id for s in scenarios if (s.layout_id or s.id) not in layouts]:
         raise SystemExit(f"add a GATT layout for {missing} to {LAYOUTS_PATH.name}")
     result: dict[str, Any] = {}

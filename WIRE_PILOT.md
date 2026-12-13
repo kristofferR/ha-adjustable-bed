@@ -509,3 +509,64 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   Both hash seeds, original fixture checks and both affected partitions now
   pass. MLILY research started 06:09:24 and overlapped ORE starting 06:16:28.
   Source and tests +212/-13. 06:29:05 local checkpoint. No production change.
+
+### ORE validation
+
+- 06:29:07 applied the isolated ORE experiment. 06:29:12–19 captured
+  (4.126 s) and replayed (2.811 s), byte-identical to the scratch trial.
+  Repeated the independent check. 06:29:37 lint passed and 06:29:43 whole
+  project type check passed. 06:29:40 began --check. Tracker reports
+  5 Full, 136 One-way, 54 Partial, 1 Missing. 36,340,158 bytes, 141,762 rows.
+- 06:30:08 428 ORE, Leva, model and hold tests passed. Updated the survey
+  for suffixed rows. 06:30:02 current catalog counted 7,836 labels,
+  140,261 visible non-lease, non-reconnect, non-input rows. It still
+  identifies all 24 duplicate names. 06:31:25 sorted-key file-only replay
+  passed all 336 MLILY and ORE sessions in 65.884 s with plan, scenarios,
+  GATT file, startup defaults and fake device constructors disabled.
+- 06:32:34 the two-worker snapshot test launch had received SIGTERM with
+  no assertion. Restarted in isolated partitions at 06:32:50.
+  06:33:01 the other 20 checks passed.
+
+### HJBed research during ORE validation
+
+- 06:29:51 opened com.richmat.hjbed 2.1.2 (21200). Its original PARTIAL
+  report has no final protocol rows. 06:30:38 followed that same package's
+  independent acceptance audit sol-round003 to work/report-repair-sol-002.
+  Verified the audit's exact REPORT.SHA256 digest (88ce24ae…d3f0) and all
+  601 frozen files at 06:30:50. No APK or decompiler work. SleepIQ 5.4.11
+  is available too, with a COMPLETE static report.
+- 06:30:55 HJBed discovery requires properties.write before it may choose a
+  matching write characteristic. A second bit chooses response mode.
+  The WWR-only scenario does advertise notify, but no eligible writer.
+  Its refusal is justified. The report supplies W1/GATT selection, frames,
+  ExitLimit, the two clock writes, all three menu probes and literal
+  replies, light and motor parser formats. Motion rate and initial angles
+  are simulated. No assumption of actual BJRN sensor hardware.
+- 06:32:50–58 3/3 replayed in scratch. Two positive sessions now Full.
+  The negative had exactly one ValueError at connect and 73 subsequent
+  ConnectionErrors, plus two inappropriate lease attempts. Preserve all 77
+  existing calls and check the exact refusal with zero traffic. A rejected
+  link has no eligible control to lease. Do not count arbitrary exceptions.
+
+### ORE checkpoint and overlapping work
+
+- 06:34:25 HJBed preserved every prior outcome on both clocks, no
+  unexplained errors. 06:35:35 ORE global check passed 2,472/2,472,
+  355.451 s wall and 965.655 s CPU, gzip 2,429,131 bytes. All 14 Full.
+- 06:35:39 began Sleep Number evidence review. One family, two sessions
+  with independent formats, Auth UUID plus BamKey blobs vs bound MCR UART.
+- 06:36:23 HJBed now uses W1 and its actual notification characteristic
+  instead of 0000ffff (the first element in a pool with every property).
+  Only two subscriptions changed among 231 existing rows. Trial tracker
+  3 Full. The report reproducer agrees on all 1,536 incoming notifications,
+  16 clock frames and encoding of 2,052 ordinary keys over both instants.
+  Only the emulation determines the chosen starting state and cadence.
+- 06:38:38 first Fuzion trial in scratch. Real session began but an
+  unmodelled optional config request was swallowed, preventing replay.
+  06:39:16 with complete replies replay succeeded. Need to address two
+  capability probes and lease expiry/STOP for a finite-only controller.
+- 06:39:14 both seeds and all eight pytest capture partitions passed.
+  06:39:20 ORE checkpoint, source/tests +226/-26 including 110 model lines.
+  All 768 previous calls retained, 54 intended rejections. No confirmed
+  integration bug. The harness dropped repeated labels, queued menu state
+  during a later unrelated probe and failed to renew the live lease.

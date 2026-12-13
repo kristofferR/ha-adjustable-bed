@@ -94,6 +94,7 @@ async def run_lease(
     leased: bool = True,
     timed_move: bool = False,
     lease_s: float = 1,
+    renew_after_s: float = 0,
     require_active: bool = False,
     action: str = "up",
     resource: str = "motor:back",
@@ -114,6 +115,12 @@ async def run_lease(
         if leased
         else None,
     )
+    if renew_after_s:
+        if not leased or not 0 < renew_after_s < min(lease_s, end_after_s):
+            raise ValueError("lease must still be active when renewed")
+        if end == "expire" and abs(lease_s + renew_after_s - end_after_s) > 1e-6:
+            raise ValueError("expiry must follow the renewed deadline")
+        context.hold_deadline = asyncio.get_running_loop().time() + lease_s
     if timed_move:
         _count, delay_ms = controller.motor_pulse_settings()
         context.pulse_delay_ms = delay_ms
@@ -128,7 +135,11 @@ async def run_lease(
         task = asyncio.ensure_future(move(controller))
     finally:
         _CURRENT_COMMAND_CONTEXT.reset(token)
-    done, _ = await asyncio.wait({task}, timeout=end_after_s)
+    if renew_after_s:
+        # The scheduler updates the same live command context on renewal.
+        await asyncio.sleep(renew_after_s)
+        context.hold_deadline = asyncio.get_running_loop().time() + lease_s
+    done, _ = await asyncio.wait({task}, timeout=end_after_s - renew_after_s)
     if require_active and done:
         await task
         raise RuntimeError("held operation finished before the lease ended")

@@ -172,3 +172,27 @@ def test_mlily_alarm_uses_both_writes_on_each_transport(write, reply, initialize
     assert reports[-1] == "6e07010278"
     with pytest.raises(ValueError, match="invalid"):
         send("6e08010179")
+
+
+def test_ore_keeps_both_preset_calls_and_the_renewed_lease(monkeypatch):
+    sid = "ore_ultramatic:P2:3"
+    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    case = snapshot["scenarios"][sid]
+    snapshot["scenarios"] = {sid: case}
+    commands = case["commands"]
+    control, preset = commands["hold_preset_tv"], commands["hold_preset_tv#2"]
+    assert control["call"]["method"] == "hold_control"
+    assert preset["call"]["method"] == "hold_preset"
+    assert control["step"] < preset["step"]
+    assert control["writes"] == preset["writes"]
+    assert case["info"]["published"][:2] == [
+        [0, 2, "state", "ore_ultramatic_massage_timer", 2],
+        [0, 2, "state", "ore_ultramatic_massage_intensity", 2],
+    ]
+    monkeypatch.setattr(wire, "plan_commands", Mock(side_effect=AssertionError("used capture plan")))
+    case["commands"] = dict(sorted(commands.items()))
+    with asyncio.Runner(debug=False) as runner:
+        assert runner.run(wire.replay(snapshot)) == {}
+        # Without renewal the pulse train ends before the recorded expiry.
+        del commands["lease:expire"]["call"]["renew_after_ms"]
+        assert "lease:expire" in runner.run(wire.replay(snapshot))[sid]
