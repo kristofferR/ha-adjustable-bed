@@ -95,11 +95,15 @@ def describe(name: str, fn: Operation, start: datetime.datetime) -> Description:
         }
     if platform == "button":
         return {"entity": platform, "key": key, "action": "press"}
-    if platform in {"select", "switch", "number"}:
+    if platform in {"select", "switch", "number", "climate"}:
         key, _, _ = key.partition("=")
         if not isinstance(fn, FunctionType) or not fn.__defaults__:
             raise ValueError(f"missing {platform} argument for {name}")
-        return {"entity": platform, "key": key, "value": fn.__defaults__[-1]}
+        value = fn.__defaults__[-1]
+        if platform == "climate":
+            field = "power" if isinstance(value, bool) else "temperature"
+            return {"entity": platform, "key": key, field: value}
+        return {"entity": platform, "key": key, "value": value}
     raise ValueError(f"command needs an explicit representation: {name}")
 
 
@@ -123,6 +127,7 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
         "select": "controller_select_specs",
         "switch": "controller_switch_specs",
         "number": "controller_number_specs",
+        "climate": "controller_temperature_specs",
     }[platform]
     spec = next((s for s in getattr(controller, collection) if s.key == call["key"]), None)
     if spec is None:
@@ -132,6 +137,10 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
     if platform == "button":
         confirmed = spec.confirmed_press_fn if spec.enforce_confirmation else None
         return confirmed or spec.press_fn
+    if platform == "climate":
+        if ("power" in call) == ("temperature" in call):
+            raise ValueError("choose exactly one of power or temperature")
+        return lambda ctrl: spec.set_fn(ctrl, call.get("power"), call.get("temperature"))
     fn = spec.select_fn if platform == "select" else spec.set_fn
     return lambda ctrl: fn(ctrl, call["value"])
 

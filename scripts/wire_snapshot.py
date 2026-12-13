@@ -66,6 +66,8 @@ Schema 4 adds these replay inputs and outputs:
   then #3 and so on). A suffixed row records its original label in ``name``.
   Its ``call`` describes a method with args and kwargs, an entity
   with a key and action/value, ordered startup hooks, or background traffic.
+  A climate entity supplies one of power (boolean) or temperature (degrees
+  Celsius). Pass null for the unselected argument.
   A ``steps`` list executes in order within that same command, sharing
   the budget, cancellation signal and start time. Stop at the first error.
   Each attempted step appends [offset_ms, foreground_operations_so_far]
@@ -762,7 +764,7 @@ def plan_commands(
             # The connect reply contains a 25% minimum. Use it before any
             # settings write replaces the cached values.
             plan.insert(0, Command(
-                f"number:{spec.key}=80", lambda ctrl, fn=spec.set_fn: fn(ctrl, 80), True,
+                f"number:{spec.key}=80", lambda ctrl, fn=spec.set_fn, v=80: fn(ctrl, v), True,
             ))
         for bound in dict.fromkeys((spec.native_min_value, spec.native_max_value)):
             plan.append(
@@ -819,7 +821,7 @@ def plan_commands(
 
         for enabled, sound in ((True, "alarm"), (True, "none"), (False, "alarm")):
             request = AlarmRequest(
-                enabled=enabled, hour=7, minute=30, sound=sound, reference_time=FROZEN_BASE,
+                enabled=enabled, hour=7, minute=30, sound=sound, reference_time=local_time or FROZEN_BASE,
             )
             plan.append(Command(f"set_alarm:{enabled}:{sound}", _method("configure_alarm", request), True))
     if controller._coordinator.bed_type == "konfurt":
@@ -2307,8 +2309,6 @@ def _cache_updates(scenario: Scenario) -> bool:
     """Preserve schema 3's read-back gates independently of recording every publication."""
     if scenario.cache_updates is not None:
         return scenario.cache_updates
-    from custom_components.adjustable_bed.const import CONF_STAREEP_APP_PROFILE
-
     bed, variant = scenario.bed_type, scenario.protocol_variant
     return (
         bed in {
@@ -2317,7 +2317,7 @@ def _cache_updates(scenario: Scenario) -> bool:
             "electrobed", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
         }
         or (bed == "solace" and variant in ("flexirest", "sleep_sophie"))
-        or (bed == "stareep" and CONF_STAREEP_APP_PROFILE in scenario.entry_data)
+        or bed == "stareep"
         or (bed, variant) in {
             ("richmat_classic_apps", "svenson"), ("richmat_sleep_receiver", "thomas"),
             ("keeson", "purple"),
@@ -2656,12 +2656,9 @@ def default_scenario(bed_type: str) -> Scenario:
             factory_kwargs={"device_name": "2ZONE-123"},
         )
     if bed_type == const.BED_TYPE_STAREEP:
-        from tests.stareep_vectors import MI_BASE_PRESENT, MI_QUERY
-
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="mi20",
             entry_data={const.CONF_STAREEP_RECEIVER: FakeClient.address, const.CONF_MOTOR_PULSE_COUNT: 1},
-            replies={f"write:{MI_QUERY}": MI_BASE_PRESENT},
         )
     if bed_type == const.BED_TYPE_TALY:
         return taly_scenarios()[0]
@@ -4815,67 +4812,22 @@ def build_scenarios() -> list[Scenario]:
         luna_scenario(f"{const.BED_TYPE_LUNA}:{route.value}", route.value)
         for route in LunaRoute if route != LunaRoute.OKIN
     )
-    from custom_components.adjustable_bed.codec import ff_frame as stareep_fi
-    from custom_components.adjustable_bed.codec import stareep_mi as stareep_mi
     from custom_components.adjustable_bed.profiles.stareep_106 import VERSION_106
-    from tests import stareep_vectors as stareep
 
-    # Synthetic active-zone reports built from the app's published FI fields.
-    def active_massage(back: int, legs: int) -> dict[str, str]:
-        reply = stareep_fi.summed(1, 0x1C, bytes((4, back, legs, 0, 0)) + bytes(5))
-        return {f"write:{stareep.FI_MASSAGE_QUERY}": reply.hex()}
-
-    # 1.0.6 ships the 1.1.0 FI module: the same firmware, rate and snore replies.
-    def fi_settings(firmware: str, *, snore: bool = False) -> dict[str, str]:
-        replies = {
-            f"write:{stareep.FI_FIRMWARE_QUERY}": f"ffffffff0101000000000000000{firmware}",
-            f"write:{stareep.FI_RATE_QUERY}": "ffffffff01001d140a0001000000000000003904",
-        }
-        if snore:
-            replies[f"write:{stareep.FI_OTHER['FI_SNORE_QUERY']}"] = "ffffffff01002c11ff0200110000004c05"
-        return replies
-
-    scenarios.extend(
-        Scenario(
-            id=f"stareep:v106:{variant}", bed_type="stareep", protocol_variant=variant,
-            layout_id="stareep",
-            entry_data={
-                const.CONF_STAREEP_RECEIVER: FakeClient.address,
-                const.CONF_STAREEP_APP_PROFILE: VERSION_106,
-                const.CONF_MOTOR_PULSE_COUNT: 1,
-            },
-            replies=replies,
-        )
-        for variant, replies in (
-            ("fi10", fi_settings("4000c")),
-            ("fi12", {**active_massage(0, 1), **fi_settings("4000c", snore=True)}),
-            ("fi21", {**active_massage(1, 1), **fi_settings("1060e", snore=True)}),
-            ("mi30", {f"write:{stareep.MI_QUERY}": stareep.MI_BASE_PRESENT}),
-        )
-    )
-
-    scenarios.extend(
-        Scenario(
-            id=f"stareep:{variant}", bed_type="stareep", protocol_variant=variant, layout_id="stareep",
-            entry_data={"stareep_receiver": FakeClient.address, "motor_pulse_count": 1},
-            replies=replies,
-        )
-        for variant, replies in (
-            ("fi10", {
-                f"write:{stareep.FI_FIRMWARE_QUERY}": "ffffffff01010000000000000004000c",
-                f"write:{stareep.FI_RATE_QUERY}": "ffffffff01001d140a0001000000000000003904",
-            }),
-            ("fi21", {
-                f"write:{stareep.FI_OTHER['FI_SNORE_QUERY']}": "ffffffff01002c11ff0200110000004c05",
-                f"write:{stareep.FI_FIRMWARE_QUERY}": "ffffffff01010000000000000001060e",
-                f"write:{stareep.FI_RATE_QUERY}": "ffffffff01001d140a0001000000000000003904",
-            }),
-            ("mi30", {f"write:{stareep.MI_QUERY}": ",".join((
-                stareep.MI_BASE_PRESENT, stareep_mi._frame(bytes.fromhex("a9010c0a6419010c04")).hex(),
-            ))}),
-            ("mi70", {f"write:{stareep.MI70_QUERY}": stareep.MI70_REPORT}),
-        )
-    )
+    for version, variants in (
+        (VERSION_106, ("fi10", "fi12", "fi21", "mi30")),
+        (None, ("fi10", "fi21", "mi30", "mi70")),
+    ):
+        for variant in variants:
+            prefix = f"{version}:" if version else ""
+            scenarios.append(Scenario(
+                id=f"stareep:{prefix}{variant}", bed_type="stareep", protocol_variant=variant,
+                layout_id="stareep",
+                entry_data={
+                    const.CONF_STAREEP_RECEIVER: FakeClient.address, const.CONF_MOTOR_PULSE_COUNT: 1,
+                    **({const.CONF_STAREEP_APP_PROFILE: version} if version else {}),
+                },
+            ))
     scenarios.append(Scenario(
         id=f"{const.BED_TYPE_ZINUS}:{B800}",
         bed_type=const.BED_TYPE_ZINUS,

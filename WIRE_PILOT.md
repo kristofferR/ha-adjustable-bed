@@ -955,3 +955,23 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 07:58:56 full --check 2,473/2,473 in 326.451 s wall / 959.470 s CPU.
   Code and tests +266/−16 with the reusable ordered-call support.
 - 07:59:28 33 snapshot, tracker and capability tests passed.
+- 08:00:20 Stareep FI and MI frozen literals, corruption, release and
+  feedback tests passed. 08:00:34 refreshed the family independently and
+  joined it, identical to the trial. 38,396,658 bytes (2,592,470 gzip),
+  141,990 rows, 11 Full families, 386 Full scenarios, 1,010 gaps.
+  Prior 38,254,690 / 326.451 s. 08:01:01 165 focused tests. 08:01:48
+  Ruff, ty and 9/9 strict family checks passed (4.763 s). 233 model lines.
+  All 60 pre-existing rejected commands are intended capability boundaries.
+  No new product bug. Eight routes exercise expiry and STOP. MI70 only
+  controls temperature, so no motor lease. The app evidence supplies framing,
+  examples, release rules, timing and parts of the status layouts. Firmware
+  initial state, echo policy and fragment boundaries are test choices.
+- 08:01:08 the initial broad cache trial found no further output changes
+  on 386 scenarios. 08:03:04–08:04:55 ran a second capture with the cache
+  policy in setup, no output differences after expanding UUID aliases.
+  08:04:01 a first standalone standard-library reader decoded both instants
+  of all 386 planned cases in 1.161 s, 202,444 operations, 15,353 device
+  events and 88,739 publications. It reported 2,087 unplanned cases.
+- 08:07:26 Stareep full --check 2,473/2,473 in 406.047 s wall / 1,128.251 s
+  CPU. Code and tests +330/−69. 08:07:47 33 snapshot and related tests
+  passed. The host was under load. The final timings include a separate run.
