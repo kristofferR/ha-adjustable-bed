@@ -54,6 +54,10 @@ Schema 4 adds these replay inputs and outputs:
   means an unsolicited drop, which also invalidates the controller immediately.
   Reconnect records the preceding command and the fresh controller's startup
   hooks. Handles start at 1 and advance for each service then its characteristics.
+  When setup.gatt.service_scoped is true, info.gatt_services maps the decimal
+  one-based operation number of each repeated characteristic UUID to its service.
+  A second.gatt_services map replaces it completely for that instant. A notification
+  inherits the service from the subscription identified by its zero-based index.
   A read_error has an empty value and the BleakError detail as a final field.
   first_handle changes the base for the new link. entry_u64 overlays persisted
   config values as unsigned hex integers.
@@ -1709,6 +1713,7 @@ class Recorder:
         self.device: list[list[Any]] = []
         self.published: list[list[Any]] = []
         self.operations = 0
+        self.gatt_services: dict[str, str] = {}
         self.lease_end: tuple[int, int] | None = None
         self.advertisement_hex: str | None = None
 
@@ -1718,6 +1723,8 @@ class Recorder:
 
     def add(self, char: Any, kind: Any, data: Any = b"") -> int:
         self.operations += 1
+        if isinstance(char, FakeChar) and char.scoped:
+            self.gatt_services[str(self.operations)] = char.service_uuid
         self._clock.activity += 1
         if PHASE.get() != self._clock.phase:
             self.background_ids.append(self.operations)
@@ -1748,6 +1755,7 @@ class FakeChar:
         self.descriptors: list[Any] = []
         self.description = ""
         self.service_uuid = service.uuid
+        self.scoped = False
         self.service_handle = service.handle
         self.max_write_without_response_size = 180
 
@@ -1794,6 +1802,18 @@ class FakeServices:
                 self.characteristics[char.handle] = char
             self._services.append(service)
         self.services = {s.handle: s for s in self._services}
+        self.scoped: set[str] = set()
+        if layout.get("service_scoped"):
+            if not layout.get("services"):
+                raise ValueError("service-scoped GATT needs explicit services")
+            seen: set[str] = set()
+            for service in self._services:
+                for char in service.characteristics:
+                    if char.uuid in seen:
+                        self.scoped.add(char.uuid)
+                    seen.add(char.uuid)
+            for char in self.characteristics.values():
+                char.scoped = char.uuid in self.scoped
 
     def __iter__(self) -> Any:
         return iter(self._services)
@@ -1837,6 +1857,11 @@ class WireClient:
     def _live(self, char: Any) -> Any:
         if self.lost:
             raise ConnectionError("GATT link lost")
+        if self.services.scoped:
+            if isinstance(char, str) and char.lower() in self.services.scoped:
+                raise ValueError(f"ambiguous GATT characteristic {char}")
+            if isinstance(char, int):
+                return self.services.characteristics[char]
         if not self.rebound:
             return char
         if isinstance(char, FakeChar) and self.services.characteristics.get(char.handle) is not char:
@@ -1865,7 +1890,7 @@ class WireClient:
         char = self._live(char)
         trigger = self._recorder.add(char, "notify")
         uuid = _uuid(char)
-        target = self.services.get_characteristic(uuid) or char
+        target = char if isinstance(char, FakeChar) else self.services.get_characteristic(uuid) or char
         self._subscribers.append((target, callback))
         self.respond(trigger, "subscribe", uuid)
 
@@ -1928,17 +1953,26 @@ class ModelClient(WireClient):
             raise ValueError(f"invalid device exchange: {self.model_error}") from self.model_error
 
     async def stop_notify(self, char: Any) -> None:
-        self.active.pop(_uuid(char), None)
+        char = self._live(char)
+        key = f"{char.service_uuid}/{char.uuid}" if isinstance(char, FakeChar) and char.scoped else _uuid(char)
+        self.active.pop(key, None)
         await super().stop_notify(char)
 
     def respond(self, trigger: int | str, action: str, uuid: str, data: bytes = b"") -> bytes:
+        service = self._recorder.gatt_services.get(str(trigger))
+        hook = getattr(self.bed, "respond_gatt", None)
+        if hook and not service and (char := self.services.get_characteristic(uuid)):
+            service = char.service_uuid
         if action == "subscribe":
-            self.active[uuid] = len(self._subscribers) - 1
+            key = f"{service}/{uuid}" if uuid in self.services.scoped else uuid
+            self.active[key] = len(self._subscribers) - 1
         if action == "disconnect":
             self.active.clear()
             self.drop(trigger)
 
         def notify(target: str, frame: bytes) -> None:
+            if target in self.services.scoped:
+                target = f"{service}/{target}"
             if (index := self.active.get(target)) is None:
                 return
             if action in {"subscribe", "read"}:
@@ -1947,6 +1981,8 @@ class ModelClient(WireClient):
                 self.deliver(trigger, index, frame)
 
         try:
+            if hook and service:
+                return hook(action, service, uuid, data, self._recorder.now_ms, notify)
             return self.bed.respond(action, uuid, data, self._recorder.now_ms, notify)
         except wire_beds.ReadDenied:
             raise
@@ -2854,6 +2890,8 @@ async def capture_scenario(
             ]
     if not same_json(first.get("entropy", []), later.get("entropy", [])):
         delta["entropy"] = later.get("entropy", [])
+    if first.get("gatt_services", {}) != later.get("gatt_services", {}):
+        delta["gatt_services"] = later.get("gatt_services", {})
     first["second"] = delta
     return first
 
@@ -3130,6 +3168,7 @@ async def _capture(
         "setup": setup,
         "device": recorder.device,
         "published": recorder.published,
+        **({"gatt_services": recorder.gatt_services} if recorder.gatt_services else {}),
         **({"entropy": draws} if draws else {}),
         "receiver": "model" if model else "fixed",
         "time_controls": time_controls,
@@ -3260,7 +3299,7 @@ def _compare_replay(
         return f"build: {actual.get('build_error')}"
     for attribute in (
         "controller", "module", "pulse", "gaps", "startup_state", "connect_error",
-        "no_lease", "entropy", "position_pairs", "time_controls",
+        "no_lease", "entropy", "position_pairs", "time_controls", "gatt_services",
     ):
         if not same_json(actual.get(attribute), expected["info"].get(attribute)):
             return f"{attribute}: {actual.get(attribute)!r} != {expected['info'].get(attribute)!r}"

@@ -35,6 +35,12 @@ harness. Never patch the production controller to get a passing capture.
    check command bytes and release order. Do not invent an incoming frame.
    An exception from the receiver invalidates the capture even if a
    controller catches it.
+   If two services reuse a characteristic UUID, set `service_scoped` to
+   true in the explicit GATT layout. Implement an additional
+   `respond_gatt(action, service_uuid, uuid, data, now_ms, notify)` to receive
+   the selected service. Notifications on repeated UUIDs use that service
+   unless the model specifies `service_uuid/uuid`. The file records the
+   service for each ambiguous operation, including subscriptions.
 4. Keep the old scenario and command IDs. Remove superseded fixed replies.
    Use `Recipe.connect` to replace startup, `startup` to append hooks,
    `extra` to add calls and `observe_after_notify` or `observe_after` to

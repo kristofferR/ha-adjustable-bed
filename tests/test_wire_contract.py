@@ -176,3 +176,18 @@ def test_rejected_control_with_a_timed_boundary_cannot_be_dropped() -> None:
         assert runner.run(wire.replay(data)) == {}
         probe["call"]["before"]["wait_ms"] += 1
         assert sid in runner.run(wire.replay(data))
+
+
+def test_scoped_characteristics_need_a_service_for_every_expanded_operation(case) -> None:
+    chars = {"12345678": UUID}
+    info = case["info"]
+    info["setup"] = {"gatt": {"service_scoped": True, "services": [["one", [UUID]], ["two", [UUID]]]}}
+    info["gatt_services"] = {str(i): "one" for i in range(1, 8)}
+    info["second"]["gatt_services"] = {**info["gatt_services"], "4": "two"}
+    contract.timeline(case, chars, 1)
+    del info["gatt_services"]["2"]
+    with pytest.raises(ValueError, match="missing or extra GATT scope"):
+        contract.timeline(case, chars, 0)
+    info["second"]["gatt_services"]["4"] = "three"
+    with pytest.raises(ValueError, match="wrong GATT service"):
+        contract.timeline(case, chars, 1)

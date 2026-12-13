@@ -375,3 +375,27 @@ async def test_readback_is_explicit_and_independent_of_capture() -> None:
         coordinator.controller_state.clear()
     assert len(recorder.published) == 6
     assert recorder.published[:3] == recorder.published[3:]
+
+
+async def test_duplicate_characteristics_keep_service_and_subscription() -> None:
+    layout = {"service_scoped": True, "services": {"head": ["rx", "tx"], "feet": ["rx", "tx"]}}
+    bed = Mock()
+    bed.respond_gatt.side_effect = (
+        lambda action, service, uuid, data, now, notify: notify("rx", data) if action == "write" else b""
+    )
+    recorder = wire.Recorder(wire.FakeClock())
+    client = wire.ModelClient(recorder, layout, wire.wire_beds.Recipe(bed))
+    head, feet = client.services
+    reports = []
+    for service in (head, feet):
+        await client.start_notify(service.get_characteristic("rx"), lambda char, frame: reports.append(
+            (char.service_uuid, bytes(frame))
+        ))
+    with pytest.raises(ValueError, match="ambiguous"):
+        await client.write_gatt_char("tx", b"?")
+    await client.write_gatt_char(feet.get_characteristic("tx"), b"1")
+    await client.stop_notify(feet.get_characteristic("rx"))
+    await client.write_gatt_char(head.get_characteristic("tx").handle, b"2")
+    assert reports == [("feet", b"1"), ("head", b"2")]
+    assert [event[-1] for event in recorder.device] == [1, 0]
+    assert recorder.gatt_services == {"1": "head", "2": "feet", "3": "feet", "4": "feet", "5": "head"}

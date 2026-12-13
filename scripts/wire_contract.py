@@ -277,6 +277,21 @@ def timeline(case: dict, chars: dict, instant: int) -> Timeline:
         _require(info["time_controls"] in ([], ["clock"], ["alarm"], ["clock", "alarm"]),
                  "invalid time controls")
     operations = _operations(commands, delta, chars)
+    gatt = info.get("setup", {}).get("gatt", {})
+    targets = overlay.get("gatt_services", info.get("gatt_services", {}))
+    if gatt.get("service_scoped") or targets:
+        _require(gatt.get("service_scoped") is True and bool(gatt.get("services")), "unknown GATT scope")
+        services: dict[str, set[str]] = {}
+        for service, uuids in gatt["services"]:
+            for uuid in uuids:
+                services.setdefault(uuid, set()).add(service)
+        required = {
+            str(i): services[op.characteristic] for i, op in enumerate(operations, 1)
+            if len(services.get(op.characteristic, ())) > 1
+        }
+        _require(isinstance(targets, dict) and targets.keys() == required.keys(), "missing or extra GATT scope")
+        for key, service in targets.items():
+            _require(service in required[key], "wrong GATT service")
     reads = {i for i, op in enumerate(operations, 1) if op.kind == "read"}
     closes = {i for i, op in enumerate(operations, 1) if op.kind == "disconnect"}
     subscriptions = [op for op in operations if op.kind == "notify"]
