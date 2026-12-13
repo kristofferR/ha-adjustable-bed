@@ -11,7 +11,6 @@ from ...command_scheduler import (
     note_frame_skipped,
 )
 from ...errors import invalid
-from ...execution import LATCHED_HOLD_CEILING_MS
 from ..base import require_controller
 from ..catalog_buttons import Kind, catalog_button
 from ..entity_specs import ControllerButtonSpec, ControllerMotorHoldSpec, MotorControlSpec
@@ -44,10 +43,11 @@ class LunaFrameController(LunaController):
         return tuple(f"{axis}_{action}" for axis in self.profile.axes for action in ("up", "down"))
 
     def validate_hold_control(self, control: str, duration_ms: int) -> None:
-        if control not in self.held_control_options:
+        limit = self.execution.hold_ceiling_ms
+        if limit is None or control not in self.held_control_options:
             raise self.not_supported("Motor movement")
-        if type(duration_ms) is not int or not 1 <= duration_ms <= LATCHED_HOLD_CEILING_MS:
-            raise invalid("luna_hold_duration", limit=LATCHED_HOLD_CEILING_MS)
+        if type(duration_ms) is not int or not 1 <= duration_ms <= limit:
+            raise invalid("luna_hold_duration", limit=limit)
 
     def validate_timed_movement(self, motor: str, direction: str, duration_ms: int) -> None:
         self.validate_hold_control(f"{motor}_{direction}", duration_ms)

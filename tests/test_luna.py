@@ -8,7 +8,9 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from homeassistant.exceptions import ServiceValidationError
 
+from custom_components.adjustable_bed import services
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.luna.aidi import LunaAidiController
 from custom_components.adjustable_bed.beds.luna.frames import LunaFrameController
@@ -29,6 +31,7 @@ from custom_components.adjustable_bed.const import (
     CONF_BED_TYPE,
     CONF_DISABLE_ANGLE_SENSING,
     CONF_PROTOCOL_VARIANT,
+    DOMAIN,
     LINAK_CONTROL_SERVICE_UUID,
 )
 from custom_components.adjustable_bed.controller_factory import create_controller
@@ -226,6 +229,60 @@ async def test_refresh_only_and_edge_release_are_distinct(hass, route, expected)
         with virtual_clock():
             await controller.hold_control("back_up", 600)
         assert [frame.hex() for frame in _writes(client)] == expected
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize(("route", "press", "release", "pulses"), [
+    (app.Route.OKIN, bytes.fromhex("55ed00000103026883"), bytes.fromhex("550800000103028383"), 4),
+    (app.Route.JINYATU, bytes.fromhex("eebffa000a000002b10d0a"), None, 5),
+    (app.Route.XIAOMENG, b"setkey=4000,01\r\n", b"setkey=4000,00\r\n", 5),
+])
+@pytest.mark.parametrize("service", ["timed_move", "hold_control"])
+async def test_luna_stream_lease_reaches_the_receiver(
+    hass, monkeypatch, route, press, release, pulses, service,
+):
+    await services.async_register_services(hass)
+    coordinator, _, client, _, _ = await _attach(hass, route)
+    coordinator._link_ready = True
+    monkeypatch.setattr(
+        services, "_resolve_sided_targets", lambda *a, **kw: ([(coordinator, "both")], []),
+    )
+    target = {"device_id": ["bed"], "hold_owner": "card", "hold_generation": 1}
+    action = (
+        {"motor": "back", "direction": "down", "duration_ms": 1250}
+        if service == "timed_move" else {"control": "back_down", "duration": 1.25}
+    )
+    try:
+        client.write_gatt_char.reset_mock()
+        with virtual_clock() as clock:
+            started = clock.time()
+            async with asyncio.TaskGroup() as group:
+                group.create_task(
+                    hass.services.async_call(DOMAIN, service, target | action, blocking=True)
+                )
+                await asyncio.sleep(0.75)
+                await hass.services.async_call(DOMAIN, service, target | action, blocking=True)
+                if service == "hold_control":
+                    await asyncio.sleep(0.625)
+                    await hass.services.async_call(DOMAIN, "stop_all", target, blocking=True)
+            elapsed = round((clock.time() - started) * 1000)
+        end = 1375 if service == "hold_control" else 2000
+        assert end <= elapsed <= end + app.PROFILES[route].queue_ms
+        count = pulses - 1 if service == "hold_control" else pulses
+        assert _writes(client) == [press] * count + ([release] if release else [])
+    finally:
+        await coordinator.async_shutdown()
+
+
+@pytest.mark.parametrize("route", [route for route, p in app.PROFILES.items() if p.axes])
+async def test_luna_frame_hold_limit_matches_the_execution_mode(hass, route):
+    coordinator, controller, *_ = await _attach(hass, route)
+    try:
+        limit = 10_000 if route in (app.Route.AIDI, app.Route.SINO_FRAME) else 30_000
+        controller.validate_hold_control("back_up", limit)
+        with pytest.raises(ServiceValidationError, match=str(limit)):
+            controller.validate_timed_movement("back", "up", limit + 1)
     finally:
         await coordinator.async_shutdown()
 

@@ -209,6 +209,10 @@ refreshes until the hold ends and has a separate stop-and-lower action. Okin
 refreshes while held and sends neutral after a long hold. Xiaomeng refreshes
 at its own interval and releases the specific active key.
 
+Home Assistant limits a continuous hold to 10 seconds on AiDi and Sino
+frames and 30 seconds on Jinyatu, Okin and Xiaomeng. Releasing the control
+or letting its lease expire ends movement sooner.
+
 AiDi memory sends a neutral preamble before the slot record. Okin and Sino
 memory send a single slot record. Memory saves use a confirmation button.
 
