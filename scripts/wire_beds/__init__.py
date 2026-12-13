@@ -1,0 +1,23 @@
+"""Capture-side models. Replay only consumes the resulting GATT event stream."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Protocol
+
+Notify = Callable[[str, bytes], None]
+
+
+class Bed(Protocol):
+    def respond(
+        self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify,
+    ) -> bytes:
+        """Handle a GATT operation, returning the value for reads."""
+
+    def intended(self, name: str, error: str, detail: str) -> str | None:
+        """Explain a known rejected probe. Leave new errors visible."""
+
+
+def create(bed_type: str, variant: str | None, sid: str) -> Bed | None:
+    """A new receiver per connection, including the second clock run."""
+    return None

@@ -1,0 +1,128 @@
+"""Data form of the pilot's controller calls and entity operations.
+
+Capture describes the existing callables. Replay resolves only these descriptions
+on the connected controller. Never infer a method or its arguments from a row ID.
+"""
+
+from __future__ import annotations
+
+import datetime
+import inspect
+from collections.abc import Awaitable, Callable
+from dataclasses import asdict
+from types import FunctionType
+from typing import Any
+
+type Description = dict[str, Any]
+type Operation = Callable[[Any], Awaitable[Any]]
+
+
+def _encode(value: Any, start: datetime.datetime) -> Any:
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+
+    if isinstance(value, AlarmRequest):
+        if value.reference_time != start:
+            raise ValueError("alarm needs an explicit reference time")
+        return {"alarm": {
+            **asdict(value), "weekdays": list(value.weekdays),
+            "reference_time": "local_start",
+        }}
+    return value
+
+
+def _decode(value: Any, start: datetime.datetime) -> Any:
+    if isinstance(value, dict) and "alarm" in value:
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        fields = dict(value["alarm"])
+        if fields["reference_time"] != "local_start":
+            raise ValueError("unknown alarm time source")
+        fields["reference_time"] = start
+        fields["weekdays"] = tuple(fields["weekdays"])
+        if fields["record_identity"] is not None:
+            fields["record_identity"] = tuple(fields["record_identity"])
+        return AlarmRequest(**fields)
+    return value
+
+
+def _cover(name: str) -> Description:
+    key, action = name.rsplit("_", 1)
+    return {"entity": "cover", "key": key, "action": action}
+
+
+def describe(name: str, fn: Operation, start: datetime.datetime) -> Description:
+    """Translate only the plan shapes proven by the pilot families."""
+    if getattr(fn, "__qualname__", "").startswith("_method.<locals>."):
+        bound = inspect.getclosurevars(fn).nonlocals
+        return {
+            "method": bound["name"],
+            "args": [_encode(a, start) for a in bound["args"]],
+            "kwargs": {k: _encode(v, start) for k, v in bound["kwargs"].items()},
+        }
+    platform, _, key = name.partition(":")
+    if platform == "cover":
+        return _cover(key)
+    if platform == "stop":
+        args = inspect.getclosurevars(fn).nonlocals
+        return {
+            "stop_after_ms": round(args["after_s"] * 1000),
+            "scheduled": getattr(fn, "__name__", "") == "run_scheduled",
+            "move": _cover(key),
+        }
+    if platform == "button":
+        return {"entity": platform, "key": key, "action": "press"}
+    if platform in {"select", "switch", "number"}:
+        key, _, _ = key.partition("=")
+        if not isinstance(fn, FunctionType) or not fn.__defaults__:
+            raise ValueError(f"missing {platform} argument for {name}")
+        return {"entity": platform, "key": key, "value": fn.__defaults__[-1]}
+    raise ValueError(f"command needs an explicit representation: {name}")
+
+
+def resolve(controller: Any, call: Description, start: datetime.datetime) -> Operation:
+    """Resolve spec callbacks at plan creation, before any commands run."""
+    if "method" in call:
+        name = call["method"]
+        if not name.isidentifier() or name.startswith("_"):
+            raise ValueError(f"invalid controller method {name!r}")
+        args = [_decode(value, start) for value in call["args"]]
+        kwargs = {key: _decode(value, start) for key, value in call["kwargs"].items()}
+        return lambda ctrl: getattr(ctrl, name)(*args, **kwargs)
+    platform = call["entity"]
+    collection = {
+        "cover": "motor_control_specs",
+        "button": "controller_button_specs",
+        "select": "controller_select_specs",
+        "switch": "controller_switch_specs",
+        "number": "controller_number_specs",
+    }[platform]
+    spec = next((s for s in getattr(controller, collection) if s.key == call["key"]), None)
+    if spec is None:
+        raise ValueError(f"no {platform} spec with key {call['key']!r}")
+    if platform == "cover":
+        return {"open": spec.open_fn, "close": spec.close_fn, "stop": spec.stop_fn}[call["action"]]
+    if platform == "button":
+        confirmed = spec.confirmed_press_fn if spec.enforce_confirmation else None
+        return confirmed or spec.press_fn
+    fn = spec.select_fn if platform == "select" else spec.set_fn
+    return lambda ctrl: fn(ctrl, call["value"])
+
+
+def leases(controller: Any) -> dict[str, Description]:
+    """Exercise one real renewable control, past a tap and between refreshes."""
+    execution = controller.execution
+    if execution.hold is None:
+        return {}
+    options = controller.held_control_options
+    if "back_up" in options or execution.hold_controls is not None:
+        control = next(key for key in options if execution.hold_for(key))
+        move = {"method": "hold_control", "args": [control, execution.hold_ceiling_ms], "kwargs": {}}
+    else:
+        move = _cover("back_open")
+    return {
+        f"lease:{end}": {
+            "lease": end, "duration_ms": 2000, "end_after_ms": ms, "move": move,
+            "mode": execution.hold, "ceiling_ms": execution.hold_ceiling_ms,
+        }
+        for end, ms in (("expire", 2000), ("stop", 1375))
+    }

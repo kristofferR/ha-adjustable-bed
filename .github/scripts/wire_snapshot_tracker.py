@@ -42,22 +42,53 @@ LEVELS: dict[str, str] = {
     "MISSING": "Missing",
 }
 LEGEND = """\
-- **Full**: the bed's side is recorded, no command fails unmarked, and the scenario has its leased hold and its second clock instant.
-- **One-way**: every declared command succeeds, but only the integration's writes are recorded.
+- **Full**: both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present.
+- **One-way**: no declared gaps remain, but the scenario still lacks part of the Full contract.
 - **Partial**: some declared commands fail. Open counts them, as the snapshot's `gaps` do.
 - **Missing**: no command succeeds, so the session never gets going.
 
 A family is the package or module under `beds/` that builds the scenario's controller. It takes the status all its scenarios share, and is Partial otherwise."""
 
 
-def level(scenario: dict) -> str:
-    """One scenario's status. Schema 3 holds the integration's writes only, so none is Full yet.
+def _complete(commands: dict, no_lease: bool) -> bool:
+    for row in commands.values():
+        if not row.get("call"):
+            return False
+        status = row.get("ok", row["status"])
+        if status not in {"ok", "no_writes", "background"} and not row.get("intended"):
+            return False
+    if no_lease:
+        return True
+    for end in ("expire", "stop"):
+        row = commands.get(f"lease:{end}", {})
+        call = row.get("call", {})
+        if (
+            row.get("status") != "ok" or not row.get("writes")
+            or not row.get("before_release") or call.get("lease") != end
+            or not row.get("ended_ms") or row["ended_ms"] != call.get("end_after_ms")
+        ):
+            return False
+    return True
 
-    The schema that records the bed's side (#936) extends this with its hold and clock captures.
-    """
-    if not any(command.get("status") == "ok" for command in scenario["commands"].values()):
+
+def level(scenario: dict) -> str:
+    """Require evidence in both passes. Old snapshots retain their previous levels."""
+    info, commands = scenario["info"], scenario["commands"]
+    if not any(command.get("status") == "ok" for command in commands.values()):
         return "MISSING"
-    return "PARTIAL" if scenario["info"].get("gaps") else "ONE-WAY"
+    if info.get("gaps"):
+        return "PARTIAL"
+    second = info.get("second", {})
+    exempt = bool(info.get("no_lease"))
+    if (
+        {"setup", "device", "published"} <= info.keys()
+        and "connect" in commands and not info.get("connect_error")
+        and second.get("instant") == 1 and isinstance(second.get("commands"), dict)
+        and _complete(commands, exempt)
+        and _complete({**commands, **second["commands"]}, exempt)
+    ):
+        return "FULL"
+    return "ONE-WAY"
 
 
 def _family(module: str | None) -> str | None:

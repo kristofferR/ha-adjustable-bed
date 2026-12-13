@@ -114,3 +114,46 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 04:53:37 unchanged fixture passed all 2,472 again in 254.634 s (753.487 CPU s),
   down from 285.856 s with the same code. No concurrent snapshot pytest this time.
   The other 12 snapshot tests passed separately.
+
+## Shared family harness
+
+- 04:53:42 phase 4 began. Split the reusable machinery into its own checkpoint so
+  the cost is paid once. The first minutes here include locating the reports and
+  identifying Linak's different motion paths. The baseline, foundation and
+  survey diffs were +29/-0, +365,467/-142,813 and +149/-0 respectively.
+- 04:56:17 verified Bed Control's frozen report checksum and read its reference
+  decoder and command table. At 04:56:53 verified the other five app reports.
+  iloom and Performance have no position decoder. The two Bed Control layouts
+  put every characteristic under the timer service. The integration cannot see
+  a position service there, even if the device answers reads.
+- 04:58:29 extracted run_lease from the existing helper. The same test path can
+  now run mid-session. 38 standalone lease tests passed. Use a two-second lease,
+  expiry at 2,000 ms and STOP at 1,375 ms. Fail if the task has already returned.
+  Run a second fresh connection with Home Assistant local time Thursday
+  2026-07-16 02:19:56 Asia/Kathmandu (+05:45), UTC Wednesday 20:34:56.
+- 05:01:19 a trial Tempur setup exposed a missing discover-capabilities step.
+  Recording startup in order fixed the harness. All seven trial routes reproduced
+  the calls with the plan builder and bed factory disabled at 05:01:41.
+- 05:02:28 made the alarm time source explicit. Only three alarm writes change
+  at instant 1. Neither disabled-alarm command changed.
+  05:02:31 started the whole check and 05:02:45 the focused suite. The only
+  committed fixture change here is the shared clock header (+58 bytes).
+- 05:04:06 replay caught intentional mutations to a second-instant write, a
+  controller method, the STOP offset and the selected controller variant. At
+  05:04:40 added explicit ordinal steps for readers with unordered JSON maps.
+  No new integration bug or family-specific device code in this checkpoint.
+- 05:05:11 all seven trial replays also matched after sorting every JSON object
+  alphabetically. The tracker still reports 0 Full on the committed foundation.
+- 05:05:37 separate zlib level-6 compression of the 196 minified scenario groups
+  totals 2,186,338 bytes vs 2,156,356 together, about 1.4% overhead. The largest
+  group is 2.49 MB uncompressed, excluding the shared header and UUID map.
+- 05:06:01 queried execution after startup for 2,469 controllers. 2,175 stream,
+  150 latch and 144 are finite only, including 13 that still list finite
+  held-control actions. 464 restrict renewable holds to named controls. The
+  Octo Star2 and Sleeptracker scenarios declare no renewable motion in the
+  baseline. Record this separately from testing interruption of a finite move.
+- 05:07:07 shared check passed, 2,472/2,472, 275.529 s wall, 795.925 CPU s,
+  32,108,516 bytes (2,187,297 gzipped). No changed command outcomes. The
+  tracker and quick snapshot suite passed, 17 tests. Type and lint checks
+  passed. Source and tests +514/-90, including 23 lines of model interface.
+- 05:07:49 all 27 focused tests passed, including the eight full capture partitions.

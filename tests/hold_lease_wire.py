@@ -82,6 +82,78 @@ class HeldWire:
     """The entry's configured pulse count, which a finite move would send."""
 
 
+async def run_lease(
+    controller: Any,
+    recorder: Any,
+    clock: Any,
+    move: Callable[[Any], Awaitable[None]],
+    *,
+    end_after_s: float,
+    end: End,
+    drain_s: float,
+    leased: bool = True,
+    timed_move: bool = False,
+    lease_s: float = 1,
+    require_active: bool = False,
+) -> tuple[float, int]:
+    """Drive a lease on an open session. Return end time and the release boundary."""
+    coordinator = controller._coordinator
+    cancel = coordinator.cancel_command
+    cancel.clear()
+    context = CommandContext(
+        scheduler_token=coordinator.command_scheduler.token,
+        cancel_event=cancel,
+        admitted_stop_epoch=0,
+        intent_id="lease",
+        kind=CommandKind.HOLD if leased else CommandKind.COMMAND,
+        group_id=None,
+        resources=frozenset({"motor:back"}),
+        lease=HoldLease(owner="card", generation=1, action="up", duration_s=lease_s)
+        if leased
+        else None,
+    )
+    if timed_move:
+        _count, delay_ms = controller.motor_pulse_settings()
+        context.pulse_delay_ms = delay_ms
+        context.pulse_count = controller.timed_move_repeat_count(
+            HOLD_CEILING_MS, delay_ms
+        )
+        # The real coordinator reads these from the command context.
+        coordinator.motor_pulse_count = context.pulse_count
+        coordinator.motor_pulse_delay_ms = delay_ms
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        task = asyncio.ensure_future(move(controller))
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    done, _ = await asyncio.wait({task}, timeout=end_after_s)
+    if require_active and done:
+        await task
+        raise RuntimeError("held operation finished before the lease ended")
+    ended = clock.elapsed
+    split = len(recorder.events)
+    if end == "expire":
+        # The scheduler's expiry: the cancel event alone.
+        context.cancel_reason = CommandOutcome.EXPIRED
+        cancel.set()
+        try:
+            await asyncio.wait_for(task, 10)
+        except asyncio.CancelledError:
+            # A controller may raise on its cancel event, as the
+            # scheduler accepts; only a real cancellation propagates.
+            if not task.cancelled():
+                raise
+    else:
+        context.cancel_reason = CommandOutcome.STOPPED
+        cancel.set()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        await controller.stop_all()
+    # Let delayed release frames go out.
+    await asyncio.sleep(drain_s)
+    return ended, split
+
+
 async def leased_hold(
     scenario_id: str,
     move: Callable[[Any], Awaitable[None]],
@@ -126,59 +198,13 @@ async def leased_hold(
                     scenario, tool.FakeClient(recorder, layout, scenario.replies)
                 )
                 await tool._connect(controller, recorder, clock)
-                coordinator = controller._coordinator
-                cancel = coordinator.cancel_command
-                cancel.clear()
-                context = CommandContext(
-                    scheduler_token=coordinator.command_scheduler.token,
-                    cancel_event=cancel,
-                    admitted_stop_epoch=0,
-                    intent_id="lease",
-                    kind=CommandKind.HOLD if leased else CommandKind.COMMAND,
-                    group_id=None,
-                    resources=frozenset({"motor:back"}),
-                    lease=HoldLease(owner="card", generation=1, action="up", duration_s=1)
-                    if leased
-                    else None,
-                )
-                if timed_move:
-                    _count, delay_ms = controller.motor_pulse_settings()
-                    context.pulse_delay_ms = delay_ms
-                    context.pulse_count = controller.timed_move_repeat_count(
-                        HOLD_CEILING_MS, delay_ms
-                    )
-                    # The real coordinator reads these from the command context.
-                    coordinator.motor_pulse_count = context.pulse_count
-                    coordinator.motor_pulse_delay_ms = delay_ms
                 recorder.events.clear()
                 clock.begin_phase()
-                token = _CURRENT_COMMAND_CONTEXT.set(context)
-                try:
-                    task = asyncio.ensure_future(move(controller))
-                finally:
-                    _CURRENT_COMMAND_CONTEXT.reset(token)
-                await asyncio.wait({task}, timeout=end_after_s)
-                ended = clock.elapsed
-                split = len(recorder.events)
-                if end == "expire":
-                    # The scheduler's expiry: the cancel event alone.
-                    context.cancel_reason = CommandOutcome.EXPIRED
-                    cancel.set()
-                    try:
-                        await asyncio.wait_for(task, 10)
-                    except asyncio.CancelledError:
-                        # A controller may raise on its cancel event, as the
-                        # scheduler accepts; only a real cancellation propagates.
-                        if not task.cancelled():
-                            raise
-                else:
-                    context.cancel_reason = CommandOutcome.STOPPED
-                    cancel.set()
-                    task.cancel()
-                    await asyncio.gather(task, return_exceptions=True)
-                    await controller.stop_all()
-                # Let delayed release frames go out.
-                await asyncio.sleep(tool.DRAIN_WINDOW_S)
+                ended, split = await run_lease(
+                    controller, recorder, clock, move, end_after_s=end_after_s,
+                    end=end, leased=leased, timed_move=timed_move, drain_s=tool.DRAIN_WINDOW_S,
+                )
+                coordinator = controller._coordinator
                 pulse_count = coordinator.motor_pulse_count
                 profile_key = getattr(getattr(controller, "profile", None), "key", "")
                 events = [

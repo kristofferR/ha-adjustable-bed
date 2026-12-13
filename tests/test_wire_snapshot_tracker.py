@@ -78,3 +78,28 @@ def test_the_shipped_snapshot_places_every_scenario_in_one_family() -> None:
     rows = tracker.tracker_rows(tracker.rewrite("", snapshot))
     assert sum(int(cells[2]) for cells in rows) == len(snapshot["scenarios"])
     assert {cells[1] for cells in rows} <= set(tracker.LEVELS)
+
+
+def test_full_needs_both_lease_endings_and_no_unexplained_errors_at_either_time() -> None:
+    commands = {
+        "connect": {"call": {"start": ["start_notify"]}, "status": "no_writes"},
+        "probe": {"call": {"method": "move_head_up"}, "status": "error", "intended": "No head motor"},
+    }
+    for end in ("stop", "expire"):
+        commands[f"lease:{end}"] = {
+            "call": {"lease": end, "end_after_ms": 900}, "status": "ok", "before_release": 1,
+            "ended_ms": 900, "writes": [[0, "abc", True, "01", 1, 0]],
+        }
+    info = {"device": [], "published": [], "setup": {}}
+    scenario = {"info": info, "commands": commands}
+    assert tracker.level(scenario) == "ONE-WAY"
+    info["second"] = {"instant": 1, "commands": {}}
+    assert tracker.level(scenario) == "FULL"
+    info["second"]["commands"]["probe"] = {"call": commands["probe"]["call"], "status": "timeout"}
+    assert tracker.level(scenario) != "FULL"
+    info["second"]["commands"].clear()
+    commands["lease:stop"]["ended_ms"] = 300
+    assert tracker.level(scenario) != "FULL"
+    commands["lease:stop"]["ended_ms"] = 900
+    del commands["probe"]["intended"]
+    assert tracker.level(scenario) != "FULL"

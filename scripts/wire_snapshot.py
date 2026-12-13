@@ -35,6 +35,20 @@ Schema 4 adds these replay inputs and outputs:
 - ``info.published`` lists [absolute_ms, device_events_so_far, position|state,
   key, value]. Publications include commanded state as well as parsed reports.
   A value can be null. Binary and date-like values use hex and iso objects.
+- A pilot row's zero-based ``step`` preserves order even in unordered JSON maps.
+  Its ``call`` describes a method with args and kwargs, an entity
+  with a key and action/value, ordered startup hooks, or background traffic.
+  Alarm reference ``local_start`` is the frozen UTC instant converted to the
+  indicated Home Assistant zone. A STOP wraps a move with a delay and scheduler
+  flag. A lease wraps a move with its mode, ceiling, duration and end offset.
+  Expiry signals cancellation. STOP also cancels the task and calls stop_all.
+  ``ended_ms`` is the observed offset, ``before_release`` the number of expanded
+  operations preceding cancellation. ``no_lease`` identifies a finite-only route.
+  ``intended`` explains a specific rejected probe. Its outcome still has to match.
+- ``info.second`` overlays instant 1 on the first capture. Run the same ordered
+  plan on a fresh connection. Replace only the listed commands (full UUIDs)
+  and any changed device or publication stream. An empty delta records a
+  completed second run with the same events.
 - The replay client never reads the scenario catalog, layouts or fake replies.
   This pilot still uses the Python plan for scenarios without stored calls.
 
@@ -54,7 +68,8 @@ How it works, and where it stops:
   ``get_motor_pulse_defaults(bed_type, variant)``, as the real coordinator does.
   Controllers are driven directly, so cover-level hold loops are not exercised.
   Every command ends by itself within ``HOLD_CAP_S`` of virtual time or is
-  released then, like a STOP request.
+  released then, like a STOP request. Leased commands share the expiry and STOP
+  paths of ``tests/hold_lease_wire.py`` instead.
 - Time is virtual: ``asyncio.sleep``/``wait``/``wait_for``/``timeout``/
   ``timeout_at``, the loop clock and ``call_later`` run on a fake clock that only
   advances once runnable work has gone quiet. Wall-clock time is frozen to follow
@@ -70,7 +85,8 @@ How it works, and where it stops:
   new scenario needs a layout there (another scenario's through ``layout_id``).
 - A command the controller declares (through its capability properties, motor
   specs or entity specs) that does not succeed is listed in the scenario's
-  ``gaps``. Every event it did record stays in the snapshot, whatever its status.
+  ``gaps`` unless the rejection is intended. Every event it did record stays in
+  the snapshot, whatever its status.
 - ``--check`` runs capture under two hash seeds and replays the committed file
   in a separate process. Hash differences outside ``SEED_DEPENDENT`` fail.
 """
@@ -100,6 +116,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import SimpleNamespace, coroutine
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT_PATH = REPO_ROOT / "tests" / "fixtures" / "wire_snapshot.json"
@@ -108,6 +125,8 @@ SCHEMA_VERSION = 4
 
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+
+from scripts import wire_beds, wire_calls  # noqa: E402
 
 # Held in a tuple so freezegun, which patches module attributes, leaves it real.
 _REAL_CLOCK = (time.perf_counter,)
@@ -141,6 +160,8 @@ PHASE: contextvars.ContextVar[int] = contextvars.ContextVar("wire_snapshot_phase
 
 FROZEN_NOW = "2026-01-02 03:04:05"
 FROZEN_BASE = datetime.datetime.fromisoformat(FROZEN_NOW)
+SECOND_UTC = "2026-07-15 20:34:56"
+SECOND_ZONE = "Asia/Kathmandu"
 
 MOTORS: tuple[str, ...] = (
     "head",
@@ -423,7 +444,10 @@ def _base_actions() -> list[str]:
     return sorted({*names, *FAMILY_ACTIONS})
 
 
-def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> list[Command]:
+def plan_commands(
+    controller: Any, *, stop_during_timed_move: bool = False,
+    local_time: datetime.datetime | None = None,
+) -> list[Command]:
     """The command plan for one controller.
 
     The first block keeps the order of the original plan so earlier captures stay
@@ -859,7 +883,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         for enabled in (True, False):
             alarm = AlarmRequest(
                 enabled=enabled, hour=6, minute=30, wake_action="memory_1", massage=True,
-                weekdays=tuple(range(7)), reference_time=FROZEN_BASE.replace(tzinfo=datetime.UTC),
+                weekdays=tuple(range(7)), reference_time=local_time or FROZEN_BASE.replace(tzinfo=datetime.UTC),
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "morpheus":
@@ -1007,11 +1031,11 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         for label, request in (
             ("tempur_alarm_daily", AlarmRequest(
                 enabled=True, weekdays=tuple(range(7)), hour=7, minute=30, wake_action="memory_4", massage=True,
-                confirm_custom_position=True, reference_time=FROZEN_BASE,
+                confirm_custom_position=True, reference_time=local_time or FROZEN_BASE,
             )),
-            ("tempur_alarm_clear", AlarmRequest(enabled=False, reference_time=FROZEN_BASE)),
+            ("tempur_alarm_clear", AlarmRequest(enabled=False, reference_time=local_time or FROZEN_BASE)),
             ("tempur_alarm_signed_today", AlarmRequest(
-                enabled=True, weekdays=tuple(range(7)), hour=0, minute=0, massage=True, reference_time=FROZEN_BASE,
+                enabled=True, weekdays=tuple(range(7)), hour=0, minute=0, massage=True, reference_time=local_time or FROZEN_BASE,
             )),
         ):
             plan.append(Command(label, _method("configure_alarm", request), True))
@@ -1274,11 +1298,14 @@ class FakeClock:
     """Virtual time, advanced only to the earliest pending sleep deadline.
 
     Wall-clock time (``datetime``, ``time.monotonic``) is frozen by freezegun and
-    moved to ``FROZEN_BASE + now`` whenever the virtual clock advances, so
+    moved to ``base + now`` whenever the virtual clock advances, so
     controllers that compute deadlines from either clock see the same elapsed time.
     """
 
-    def __init__(self, frozen: Any = None) -> None:
+    def __init__(self, frozen: Any = None, *, second: bool = False) -> None:
+        self.zone = SECOND_ZONE if second else "UTC"
+        self.base = datetime.datetime.fromisoformat(SECOND_UTC if second else FROZEN_NOW)
+        self.local_start = self.base.replace(tzinfo=datetime.UTC).astimezone(ZoneInfo(self.zone))
         self.now = 0.0
         self.origin = 0.0
         self.sleepers: list[float] = []
@@ -1287,7 +1314,7 @@ class FakeClock:
         self.activity = 0
         self._frozen = frozen
         if frozen is not None:
-            frozen.move_to(FROZEN_BASE)
+            frozen.move_to(self.base)
 
     def begin_phase(self) -> None:
         """Start a capture phase: event offsets count from here."""
@@ -1304,7 +1331,7 @@ class FakeClock:
         self.activity += 1
         self.now = max(self.now, deadline)
         if self._frozen is not None:
-            self._frozen.move_to(FROZEN_BASE + datetime.timedelta(seconds=self.now))
+            self._frozen.move_to(self.base + datetime.timedelta(seconds=self.now))
 
     def time(self) -> float:
         return self.now
@@ -1537,6 +1564,8 @@ class Recorder:
         self.device: list[list[Any]] = []
         self.published: list[list[Any]] = []
         self.operations = 0
+        self.lease_end: tuple[int, int] | None = None
+        self.save_errors = False
         self.advertisement_hex: str | None = None
 
     def advertised(self, raw: bytes) -> bytes:
@@ -1702,6 +1731,35 @@ class WireClient:
         trigger = self._recorder.add("-", "disconnect")
         self.respond(trigger, "disconnect", "-")
         return True
+
+
+class ModelClient(WireClient):
+    """Route model reports to the current subscription, including resubscriptions."""
+
+    def __init__(self, recorder: Recorder, layout: dict[str, Any], bed: wire_beds.Bed) -> None:
+        super().__init__(recorder, layout)
+        self.bed = bed
+        self.active: dict[str, int] = {}
+
+    async def stop_notify(self, char: Any) -> None:
+        self.active.pop(_uuid(char), None)
+        await super().stop_notify(char)
+
+    def respond(self, trigger: int | str, action: str, uuid: str, data: bytes = b"") -> bytes:
+        if action == "subscribe":
+            self.active[uuid] = len(self._subscribers) - 1
+        if action == "disconnect":
+            self.drop(trigger)
+
+        def notify(target: str, frame: bytes) -> None:
+            if (index := self.active.get(target)) is None:
+                return
+            if action in {"subscribe", "read"}:
+                asyncio.get_running_loop().call_soon(self.deliver, trigger, index, frame)
+            else:
+                self.deliver(trigger, index, frame)
+
+        return self.bed.respond(action, uuid, data, self._recorder.now_ms, notify)
 
 
 class ReplayClient(WireClient):
@@ -2070,7 +2128,10 @@ def capture_settings() -> dict[str, Any]:
             for name, (cap, budget) in COMMAND_LIMITS.items()
         },
         "settle_yields": [SETTLE_YIELDS, TIMEOUT_SETTLE_YIELDS, MAX_SETTLE_YIELDS],
-        "instants": [{"utc": FROZEN_NOW, "zone": "UTC"}],
+        "instants": [
+            {"utc": FROZEN_NOW, "zone": "UTC"},
+            {"utc": SECOND_UTC, "zone": SECOND_ZONE},
+        ],
         "seed": RANDOM_SEED,
         "address": WireClient.address,
         "mtu": WireClient.mtu_size,
@@ -5413,7 +5474,7 @@ def _attach_legacy_remote_bluez(client: Any) -> None:
     client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=call))
 
 
-async def _build(scenario: Scenario, client: Any) -> Any:
+async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     from custom_components.adjustable_bed.controller_factory import create_controller
 
     coordinator = Coordinator(
@@ -5423,6 +5484,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
          **scenario.entry_data},
         scenario.pulse,
     )
+    coordinator.hass.config.time_zone = zone
     coordinator.client = client
     coordinator.cache_updates = _cache_updates(scenario)
     if scenario.bed_type == "axis":
@@ -5543,6 +5605,7 @@ async def _timed(
         return {
             "status": "error",
             "error": type(err).__name__,
+            **({"detail": str(err)} if recorder.save_errors else {}),
             "writes": _collapse(recorder.events),
         }
     if not recorder.events:
@@ -5617,7 +5680,9 @@ async def _connect_caresse_limoss(controller: Any) -> None:
         await controller._optional_task
 
 
-async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dict[str, Any]:
+async def _connect(
+    controller: Any, recorder: Recorder, clock: FakeClock, steps: list[str] | None = None,
+) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
     from custom_components.adjustable_bed.const import (
         BED_TYPE_M_FIRM_900,
@@ -5632,6 +5697,17 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         await controller.start_notify(controller._coordinator.position)
 
     async def hooks() -> None:
+        if steps is not None:
+            for step in steps:
+                if step == "start_notify":
+                    await start_notify()
+                elif step in {"async_discover_capabilities", "discover_features", "send_pin", "start_keepalive"}:
+                    result = getattr(controller, step)()
+                    if inspect.isawaitable(result):
+                        await result
+                else:
+                    raise ValueError(f"unknown startup hook {step!r}")
+            return
         # The coordinator's startup order, with notifications always started.
         if controller._coordinator.bed_type == "aeroflex_bed":
             from unittest.mock import patch
@@ -6133,6 +6209,28 @@ STARTUP_HOOKS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _operation(
+    controller: Any, recorder: Recorder, clock: FakeClock, call: wire_calls.Description,
+) -> Call:
+    if "move" not in call:
+        return wire_calls.resolve(controller, call, clock.local_start)
+    move = wire_calls.resolve(controller, call["move"], clock.local_start)
+    if "stop_after_ms" in call:
+        return _stopped(move, scheduled=call["scheduled"], after_s=call["stop_after_ms"] / 1000)
+
+    async def leased(ctrl: Any) -> None:
+        from tests.hold_lease_wire import run_lease
+
+        ended, split = await run_lease(
+            ctrl, recorder, clock, move, require_active=True,
+            end=call["lease"], lease_s=call["duration_ms"] / 1000,
+            end_after_s=call["end_after_ms"] / 1000, drain_s=DRAIN_WINDOW_S,
+        )
+        recorder.lease_end = round(ended * 1000), split
+
+    return leased
+
+
 async def _run_command(
     controller: Any, recorder: Recorder, clock: FakeClock, command: Command
 ) -> dict[str, Any]:
@@ -6154,7 +6252,11 @@ async def _run_command(
             return {"status": "unsupported"}
         except Exception as err:  # noqa: BLE001
             return {"status": "error", "error": type(err).__name__}
-        return await _timed(awaitable, recorder, clock, budget=budget)
+        result = await _timed(awaitable, recorder, clock, budget=budget)
+        if recorder.lease_end is not None:
+            result["ended_ms"], result["before_release"] = recorder.lease_end
+            recorder.lease_end = None
+        return result
     finally:
         if hold_cap is not None:
             hold_cap.cancel()
@@ -6244,18 +6346,49 @@ def _before(
 
 async def capture_scenario(
     scenario: Scenario, layout: dict[str, Any], frozen: Any = None,
-    *, device: list[list[Any]] | None = None,
+    *, saved: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Capture one scenario on its stored GATT ``layout``."""
-    baseline = asyncio.all_tasks()
+    """Use a fresh connection for each instant. Store only the second pass's deltas."""
+    from homeassistant.util import dt as dt_util
+
+    async def session(second: bool, entry: dict[str, Any] | None) -> dict[str, Any]:
+        baseline = asyncio.all_tasks()
+        try:
+            return await _capture(scenario, layout, frozen, entry, second)
+        finally:
+            await _cancel_strays(baseline)
+
+    first = await session(False, saved)
+    if "call" not in first["commands"].get("connect", {}):
+        return first
+    other = None
+    if saved is not None:
+        delta = saved["info"]["second"]
+        if delta["instant"] != 1:
+            raise ValueError("expected a second capture at instant 1")
+        other = {
+            "info": {**saved["info"], **delta},
+            "commands": {**saved["commands"], **delta["commands"]},
+        }
+    previous = dt_util.get_default_time_zone()
+    dt_util.set_default_time_zone(ZoneInfo(SECOND_ZONE))
     try:
-        return await _capture(scenario, layout, frozen, device)
+        later = await session(True, other)
     finally:
-        await _cancel_strays(baseline)
+        dt_util.set_default_time_zone(previous)
+    if list(first["commands"]) != list(later["commands"]):
+        raise ValueError("clock changed command selection")
+    first["second"] = {
+        "instant": 1,
+        "commands": {k: v for k, v in later["commands"].items() if v != first["commands"][k]},
+        **{k: later[k] for k in ("device", "published") if later[k] != first[k]},
+    }
+    return first
 
 
 async def _capture(
-    scenario: Scenario, layout: dict[str, Any], frozen: Any, device: list[list[Any]] | None,
+    scenario: Scenario, layout: dict[str, Any], frozen: Any,
+    saved: dict[str, Any] | None, second: bool,
 ) -> dict[str, Any]:
     from custom_components.adjustable_bed.const import IFLEX_RECEIVER_KEYS
     from custom_components.adjustable_bed.profiles.langjue import (
@@ -6263,12 +6396,23 @@ async def _capture(
         REST_ASSIST_VARIANT,
     )
 
-    clock = FakeClock(frozen)
+    clock = FakeClock(frozen, second=second)
     recorder = Recorder(clock)
+    model = (wire_beds.create(scenario.bed_type, scenario.protocol_variant, scenario.id)
+             if saved is None else None)
+    recorded = None
+    if saved is not None and "call" in saved["commands"].get("connect", {}):
+        recorded = dict(sorted(saved["commands"].items(), key=lambda item: item[1]["step"]))
+    recorder.save_errors = model is not None or recorded is not None
     with deterministic_process_state(), virtual_time(clock):
-        client = (FakeClient(recorder, layout, scenario.replies) if device is None
-                  else ReplayClient(recorder, layout, device))
-        if device is None:
+        client: WireClient
+        if saved is not None:
+            client = ReplayClient(recorder, layout, saved["info"]["device"])
+        elif model is not None:
+            client = ModelClient(recorder, layout, model)
+        else:
+            client = FakeClient(recorder, layout, scenario.replies)
+        if saved is None:
             if scenario.id == "mlily0:restored-alarm":
                 scenario = replace(scenario, restored_state={
                     "hour": 8, "minute": 4, "wake_action": "memory_2", "daily": True,
@@ -6280,7 +6424,7 @@ async def _capture(
             setup["restored_state"] = scenario.restored_state
         recorder.advertisement_hex = scenario.advertisement_hex
         try:
-            controller = await _build(scenario, client)
+            controller = await _build(scenario, client, zone=clock.zone)
         except Exception as err:  # noqa: BLE001 - three deliberately incomplete selections
             from custom_components.adjustable_bed.const import (
                 VARIANT_AUTO,
@@ -6296,7 +6440,16 @@ async def _capture(
                 "device": recorder.device, "published": recorder.published, "commands": {},
             }
         starts = {"connect": recorder.now_ms}
-        commands: dict[str, dict[str, Any]] = {"connect": await _connect(controller, recorder, clock)}
+        hooks = None
+        if recorded is not None:
+            hooks = recorded["connect"]["call"]["start"]
+        elif model is not None:
+            hooks = ["async_discover_capabilities", "start_notify"] + [
+                name for name in STARTUP_HOOKS.get(scenario.bed_type, ()) if hasattr(controller, name)
+            ]
+        commands: dict[str, dict[str, Any]] = {
+            "connect": await _connect(controller, recorder, clock, hooks)
+        }
         if recorder.advertisement_hex is not None:
             setup["advertisement_hex"] = recorder.advertisement_hex
         startup_state = None
@@ -6305,9 +6458,26 @@ async def _capture(
 
             state = controller._coordinator.controller_state
             startup_state = {"light_level": state.get(LIGHT_LEVEL), "synchro_mode": state.get(SYNCHRO_MODE)}
-        plan = plan_commands(controller, stop_during_timed_move=scenario.stop_during_timed_move)
+        calls: dict[str, wire_calls.Description] = {}
+        if recorded is None:
+            plan = plan_commands(
+                controller, stop_during_timed_move=scenario.stop_during_timed_move,
+                local_time=clock.local_start if model is not None else None,
+            )
+            if model is not None:
+                calls = {c.name: wire_calls.describe(c.name, c.call, clock.local_start) for c in plan}
+                if len(calls) != len(plan):
+                    raise ValueError("duplicate command IDs in stored plan")
+                for name, call in wire_calls.leases(controller).items():
+                    calls[name] = call
+                    plan.append(Command(name, _operation(controller, recorder, clock, call), True, True))
+        else:
+            calls = {name: row["call"] for name, row in recorded.items()
+                     if name not in {"connect", "background"}}
+            plan = [Command(name, _operation(controller, recorder, clock, call))
+                    for name, call in calls.items()]
         shus_feedback = None
-        if device is None and scenario.bed_type == "shus":
+        if saved is None and scenario.bed_type == "shus":
             shus_feedback = ShusFeedback()
         if scenario.bed_type == "suta" and controller.light_state_is_assumed:
             # Capture the new light bursts after the existing commands so the
@@ -6390,6 +6560,22 @@ async def _capture(
             controller._coordinator.motor_pulse_delay_ms,
         ],  # noqa: SLF001
     }
+    if hooks is not None:
+        calls["connect"] = {"start": hooks}
+        calls["background"] = {"background": True}
+        if controller.execution.hold is None:
+            info["no_lease"] = "Controller declares no renewable hold"
+        visible = ((name, result) for name, result in commands.items() if _visible(result))
+        for step, (name, result) in enumerate(visible):
+            result["step"] = step
+            result["call"] = calls[name]
+            if model is not None and "error" in result:
+                reason = model.intended(name, result["error"], result.get("detail", ""))
+                if reason:
+                    result["intended"] = reason
+            if recorded is not None and name in recorded and "intended" in recorded[name]:
+                result["intended"] = recorded[name]["intended"]
+        gaps = [name for name in gaps if not commands[name].get("intended")]
     if commands["connect"]["status"] in {"error", "timeout"}:
         info["connect_error"] = commands["connect"].get("error", "timeout")
     if startup_state is not None:
@@ -6540,7 +6726,10 @@ def _compare_replay(
         return f"build: {actual.get('build_error')}"
     if actual["pulse"] != expected["info"]["pulse"]:
         return "pulse settings"
-    if list(expected["commands"]) != list(commands):
+    order = list(expected["commands"])
+    if "call" in expected["commands"].get("connect", {}):
+        order.sort(key=lambda key: expected["commands"][key]["step"])
+    if order != list(commands):
         diff = set(expected["commands"]) ^ set(commands)
         return f"command order or selection: {sorted(diff)[:3]}"
     for name, stored in expected["commands"].items():
@@ -6549,6 +6738,8 @@ def _compare_replay(
             stored = {**stored, "writes": [[w[0], chars[w[1]], *w[2:]] for w in stored["writes"]]}
         if result != stored:
             return f"command {name}: {str(result)[:160]} != {str(stored)[:160]}"
+    if actual.get("second") != expected["info"].get("second"):
+        return "second clock capture differs"
     for stream in ("device", "published"):
         rows, wanted = actual[stream], expected["info"][stream]
         for index, (got, want) in enumerate(zip(rows, wanted, strict=False)):
@@ -6579,7 +6770,7 @@ async def replay(snapshot: dict[str, Any], only: list[str] | None = None) -> dic
             try:
                 scenario, layout = _restore(sid, info)
                 actual = await capture_scenario(
-                    replace(scenario, entry_defaults=defaults), layout, frozen, device=info["device"]
+                    replace(scenario, entry_defaults=defaults), layout, frozen, saved=entry
                 )
                 if reason := _compare_replay(entry, actual, snapshot["chars"]):
                     failures[sid] = reason
