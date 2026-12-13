@@ -180,6 +180,14 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
             await ctrl.execute_request(request, await ctrl.prepare_request(request))
 
         return send
+    if name == "sonicsleep.request":
+        from custom_components.adjustable_bed.beds.sonicsleep.controller import (
+            Request as SonicSleepRequest,
+        )
+
+        data["days"] = tuple(data.get("days", ()))
+        alarm_request = SonicSleepRequest(**data)
+        return lambda ctrl: ctrl.execute_request(alarm_request)
     if name == "betterliving2.diagnostic":
         from custom_components.adjustable_bed.beds.keeson.betterliving2 import require
         from custom_components.adjustable_bed.beds.keeson.betterliving2_services import (

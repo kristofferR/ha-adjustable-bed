@@ -56,6 +56,19 @@ async def test_alarm_identity_is_read_after_validation_not_when_binding_the_plan
     controller.configure_alarm.assert_awaited_once_with(replace(request, record_identity=(1, 7)))
 
 
+async def test_sonicsleep_alarm_retains_days_without_mutating_the_recorded_call() -> None:
+    from custom_components.adjustable_bed.beds.sonicsleep.controller import Request
+
+    controller = SimpleNamespace(execute_request=AsyncMock())
+    data = {"operation": "new", "hour": 7, "minute": 15, "days": [1, 3, 5]}
+    call = {"service": "sonicsleep.request", "data": data}
+    await calls.resolve(controller, call, FakeClock().local_start)(controller)
+    controller.execute_request.assert_awaited_once_with(
+        Request("new", hour=7, minute=15, days=(1, 3, 5)),
+    )
+    assert data["days"] == [1, 3, 5]
+
+
 async def test_timed_stop_keeps_the_spec_key_direction_and_duration() -> None:
     move = AsyncMock()
     controller = SimpleNamespace(motor_control_specs=[SimpleNamespace(key="lift", timed_move_fn=move)])
