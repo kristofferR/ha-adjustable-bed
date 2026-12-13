@@ -67,7 +67,7 @@ def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
         for notify in ("notify", "indicate")
         for header in ("ed", "a5")
     }
-    assert data["schema"] == 3
+    assert data["schema"] == 4
     assert data["chars"]["6e400002"] == app.WRITE_UUID
     assert data["chars"]["6e400003"] == app.NOTIFY_UUID
     for key in app_scenarios:
@@ -78,7 +78,7 @@ def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
         # The frozen replies hold unequal records (no AB permission) and an off B alarm,
         # so only A has an alarm to turn off.
         if key == BED or key.startswith((BED + ":AB:", BED + ":B:")):
-            assert disable == {"status": "no_writes"}
+            assert disable["status"] == "no_writes" and "writes" not in disable
         else:
             assert disable["status"] == "ok"
     layouts = json.loads((ROOT / "tests/fixtures/wire_snapshot_layouts.json").read_text())

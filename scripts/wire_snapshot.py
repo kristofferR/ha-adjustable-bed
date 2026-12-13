@@ -13,10 +13,36 @@ write, or ``notify``, ``unnotify``, ``read`` or ``pair``. Consecutive identical
 events with a constant spacing collapse into one run:
 ``[t_ms, char, kind, hex, count, interval_ms]``.
 
+Schema 4 adds these replay inputs and outputs:
+
+- ``capture`` holds frozen UTC instants and IANA zones, the random seed, transport
+  defaults, write latency, drain, hold and command limits (ms) and clock settling
+  counts. Reject incompatible harness settings. Overlay each ``info.setup.entry_data``
+  on ``capture.entry_defaults``. Manufacturer data maps decimal IDs to hex payloads.
+  GATT service pairs retain handle order. A pool expands to one service per UUID,
+  each with the whole pool as characteristics. Properties use the UUID override,
+  then "*", then the capture default. ``pulse`` is [count, delay_ms].
+- ``commands`` retain execution order. Offsets are relative to the command's
+  ``at_ms``, except background writes, which use scenario time. Expand ``same``
+  from the named command at the new start time. Omit unsupported probes with
+  no wire effects unless they were previously represented by an alias.
+- ``info.device`` lists [absolute_ms, trigger, kind, UUID, hex, subscription?].
+  Trigger is the 1-based operation in the expanded GATT stream (including reads
+  and subscriptions), or "before:<command>". Subscription indices start at 0.
+  Read values include empty reads. Subscription and read notifications use
+  call_soon, write replies arrive on completion, boundary inputs arrive inline.
+  A disconnect ends the link. Replay checks the time and order of every delivery.
+- ``info.published`` lists [absolute_ms, device_events_so_far, position|state,
+  key, value]. Publications include commanded state as well as parsed reports.
+  A value can be null. Binary and date-like values use hex and iso objects.
+- The replay client never reads the scenario catalog, layouts or fake replies.
+  This pilot still uses the Python plan for scenarios without stored calls.
+
 Usage::
 
     uv run --no-sync python scripts/wire_snapshot.py             # rewrite snapshot
     uv run --no-sync python scripts/wire_snapshot.py --check     # diff against it
+    uv run --no-sync python scripts/wire_snapshot.py --replay   # replay only
     uv run --no-sync python scripts/wire_snapshot.py --list      # list scenarios
 
 A deliberate wire change (a bug fix) regenerates the snapshot in the same PR so
@@ -45,8 +71,8 @@ How it works, and where it stops:
 - A command the controller declares (through its capability properties, motor
   specs or entity specs) that does not succeed is listed in the scenario's
   ``gaps``. Every event it did record stays in the snapshot, whatever its status.
-- ``--check`` also captures with a second hash seed and fails on any difference
-  outside ``SEED_DEPENDENT``.
+- ``--check`` runs capture under two hash seeds and replays the committed file
+  in a separate process. Hash differences outside ``SEED_DEPENDENT`` fail.
 """
 
 from __future__ import annotations
@@ -55,6 +81,7 @@ import argparse
 import asyncio
 import contextlib
 import contextvars
+import copy
 import dataclasses
 import datetime
 import difflib
@@ -77,7 +104,7 @@ from typing import Any, cast
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SNAPSHOT_PATH = REPO_ROOT / "tests" / "fixtures" / "wire_snapshot.json"
 LAYOUTS_PATH = REPO_ROOT / "tests" / "fixtures" / "wire_snapshot_layouts.json"
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
@@ -90,6 +117,12 @@ _REAL_CLOCK = (time.perf_counter,)
 HOLD_CAP_S = 50.0
 # Virtual time a command or the connect hooks may take before counting as stuck.
 COMMAND_BUDGET_S = 60.0
+# Finite scenes with their own waits: (release time or no cap, completion limit).
+COMMAND_LIMITS: dict[str, tuple[float | None, float]] = {
+    "button:stareep_fi_flexible_help_stand": (190.0, 195.0),
+    "button:softide_335_start_waist_care": (None, 910.0),
+}
+RANDOM_SEED = 0
 # Consecutive yields without activity (a task created, an event recorded, a sleeper
 # registered) before a sleeper may advance virtual time, and the same for a timeout.
 SETTLE_YIELDS = 20
@@ -617,9 +650,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             plan.append(
                 Command(
                     f"select:{spec.key}={option}",
-                    lambda ctrl, fn=spec.select_fn, o=option, key=spec.key: (
-                        _moodbase_mode(ctrl, o) if key == "moodbase_sync_mode" else fn(ctrl, o)
-                    ),
+                    lambda ctrl, fn=spec.select_fn, o=option: fn(ctrl, o),
                     True,
                 )
             )
@@ -628,9 +659,7 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
             plan.append(
                 Command(
                     f"switch:{spec.key}={'on' if on else 'off'}",
-                    lambda ctrl, fn=spec.set_fn, v=on, spec_key=spec.key: (
-                        _moodbase_sync(ctrl, v) if spec_key in {"moodbase_sync_enabled", "vivasleep_sync_enabled"} else fn(ctrl, v)
-                    ),
+                    lambda ctrl, fn=spec.set_fn, v=on: fn(ctrl, v),
                     True,
                 )
             )
@@ -725,8 +754,8 @@ def plan_commands(controller: Any, *, stop_during_timed_move: bool = False) -> l
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
         capability = controller.alarm_capability
-        wake = "memory_1" if "memory_1" in capability.wake_actions else capability.wake_actions[0]
-        for enabled, wake in ((False, "none"), (True, wake)):
+        preferred = "memory_1" if "memory_1" in capability.wake_actions else capability.wake_actions[0]
+        for enabled, wake in ((False, "none"), (True, preferred)):
             request = AlarmRequest(
                 enabled=enabled, hour=7, minute=30, wake_action=wake,
                 massage=enabled and wake == "none",
@@ -1074,25 +1103,6 @@ def _betterliving2_historical_actions(plan: list[Command], protocol: str) -> lis
             )
         )
     return result
-
-
-def _moodbase_report_binding(controller: Any, binding: str) -> None:
-    link = controller._current()
-    fields = ["0"] * 39
-    fields[27] = binding
-    controller._notification(link, link.write, bytearray(b"$" + " ".join(fields).encode()))
-    controller._notification(link, link.write, bytearray(b"R\r"))
-
-
-async def _moodbase_sync(controller: Any, enabled: bool) -> None:
-    # Exercise each switch direction from the opposite receiver state.
-    _moodbase_report_binding(controller, "00066" if enabled else "00065")
-    await controller.set_sync(enabled)
-
-
-async def _moodbase_mode(controller: Any, mode: str) -> None:
-    _moodbase_report_binding(controller, "00000")
-    await controller.set_sync_mode(mode)
 
 
 def _argument_commands(controller: Any) -> list[Command]:
@@ -1504,21 +1514,54 @@ def virtual_time(clock: FakeClock) -> Generator[None]:
 Event = tuple[float, str, Any, bytes]
 
 
+def _state_value(value: Any) -> Any:
+    """Freeze mutable values at publication, without stringifying unknown objects."""
+    if isinstance(value, (bytes, bytearray)):
+        return {"hex": value.hex()}
+    if isinstance(value, (datetime.date, datetime.time)):
+        return {"iso": value.isoformat()}
+    if isinstance(value, Mapping):
+        return {str(k): _state_value(v) for k, v in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_state_value(item) for item in value]
+    return value
+
+
 class Recorder:
-    """Collects GATT events with virtual timestamps."""
+    """Keep absolute device and publication clocks alongside per-command write runs."""
 
     def __init__(self, clock: FakeClock) -> None:
         self._clock = clock
         self.events: list[Event] = []
         self.background: list[Event] = []
+        self.device: list[list[Any]] = []
+        self.published: list[list[Any]] = []
+        self.operations = 0
+        self.advertisement_hex: str | None = None
 
-    def add(self, char: Any, kind: Any, data: Any = b"") -> None:
-        uuid = str(getattr(char, "uuid", char)).lower()
+    def advertised(self, raw: bytes) -> bytes:
+        if self.advertisement_hex is None:
+            self.advertisement_hex = raw.hex()
+        return bytes.fromhex(self.advertisement_hex)
+
+    @property
+    def now_ms(self) -> int:
+        return round(self._clock.now * 1000)
+
+    def add(self, char: Any, kind: Any, data: Any = b"") -> int:
+        self.operations += 1
         self._clock.activity += 1
         if PHASE.get() != self._clock.phase:
-            self.background.append((self._clock.now, uuid, kind, bytes(data)))
-            return
-        self.events.append((self._clock.elapsed, uuid, kind, bytes(data)))
+            self.background.append((self._clock.now, _uuid(char), kind, bytes(data)))
+        else:
+            self.events.append((self._clock.elapsed, _uuid(char), kind, bytes(data)))
+        return self.operations
+
+    def input(self, trigger: int | str, kind: str, uuid: str, data: bytes, *args: int) -> None:
+        self.device.append([self.now_ms, trigger, kind, uuid, data.hex(), *args])
+
+    def publish(self, kind: str, key: str, value: object) -> None:
+        self.published.append([self.now_ms, len(self.device), kind, str(key), _state_value(value)])
 
 
 ALL_PROPERTIES = ["read", "write", "write-without-response", "notify", "indicate"]
@@ -1601,65 +1644,140 @@ class FakeServices:
         return None
 
 
-class FakeClient:
-    """A connected client whose GATT operations are recorded as wire events.
+def _uuid(char: Any) -> str:
+    return str(getattr(char, "uuid", char)).lower()
 
-    ``replies`` maps a characteristic (or ``*``) to a notification delivered right
-    after a subscription to it, such as a status frame a session waits for, and
-    ``write:<hex prefix>`` to notifications (comma separated) answering a matching
-    write, and
-    ``read:<characteristic>`` to the value a read returns (empty otherwise).
-    Attributes it lacks raise ``AttributeError`` like a real client.
-    """
+
+class WireClient:
+    """Bleak surface shared by capture and replay. Only the source of inputs differs."""
 
     is_connected = True
     address = "AA:BB:CC:DD:EE:FF"
     mtu_size = 185
 
-    def __init__(self, recorder: Recorder, layout: dict[str, Any], replies: dict[str, str]) -> None:
+    def __init__(self, recorder: Recorder, layout: dict[str, Any]) -> None:
         self._recorder = recorder
-        self._replies = replies
         self._subscribers: list[tuple[Any, Callable[..., Any]]] = []
         self.services = FakeServices(layout)
 
+    def deliver(self, trigger: int | str, index: int, data: bytes) -> None:
+        target, callback = self._subscribers[index]
+        self._recorder.input(trigger, "notify", _uuid(target), data, index)
+        callback(target, bytearray(data))
+
+    def respond(self, trigger: int | str, action: str, uuid: str, data: bytes = b"") -> bytes:
+        raise NotImplementedError
+
     async def write_gatt_char(self, char: Any, data: Any, response: bool | None = None) -> None:
-        self._recorder.add(char, response, data)
+        trigger = self._recorder.add(char, response, data)
         await asyncio.sleep(WRITE_DURATION_S)
-        for key, reply in self._replies.items():
-            if key.startswith("write:") and bytes(data).hex().startswith(key[6:]):
-                for frame in reply.split(","):
-                    for target, callback in self._subscribers:
-                        callback(target, bytearray.fromhex(frame))
+        self.respond(trigger, "write", _uuid(char), bytes(data))
 
     async def start_notify(self, char: Any, callback: Callable[..., Any], **_: Any) -> None:
-        self._recorder.add(char, "notify")
-        uuid = str(getattr(char, "uuid", char)).lower()
+        trigger = self._recorder.add(char, "notify")
+        uuid = _uuid(char)
         target = self.services.get_characteristic(uuid) or char
         self._subscribers.append((target, callback))
-        if (reply := self._replies.get(uuid, self._replies.get("*"))) is not None:
-            asyncio.get_running_loop().call_soon(callback, target, bytearray.fromhex(reply))
+        self.respond(trigger, "subscribe", uuid)
 
     async def stop_notify(self, char: Any) -> None:
         self._recorder.add(char, "unnotify")
 
     async def read_gatt_char(self, char: Any, **_: Any) -> bytearray:
-        self._recorder.add(char, "read")
-        uuid = str(getattr(char, "uuid", char)).lower()
-        if reply := self._replies.get(f"read-notify:{uuid}"):
-            def deliver() -> None:
-                for frame in reply.split(","):
-                    for target, callback in self._subscribers:
-                        if target.uuid == uuid:
-                            callback(target, bytearray.fromhex(frame))
-            asyncio.get_running_loop().call_soon(deliver)
-        return bytearray.fromhex(self._replies.get(f"read:{uuid}", ""))
+        trigger = self._recorder.add(char, "read")
+        uuid = _uuid(char)
+        value = self.respond(trigger, "read", uuid)
+        self._recorder.input(trigger, "value", uuid, value)
+        return bytearray(value)
 
     async def pair(self, *_: Any, **__: Any) -> bool:
         self._recorder.add("-", "pair")
         return True
 
+    def drop(self, trigger: int | str) -> None:
+        self._recorder.input(trigger, "disconnect", "-", b"")
+        self.is_connected = False
+
     async def disconnect(self) -> bool:
+        trigger = self._recorder.add("-", "disconnect")
+        self.respond(trigger, "disconnect", "-")
         return True
+
+
+class ReplayClient(WireClient):
+    """Consume the input stream only. Never use expected writes or state to drive the bed."""
+
+    def __init__(self, recorder: Recorder, layout: dict[str, Any], events: list[list[Any]]) -> None:
+        super().__init__(recorder, layout)
+        self._events: dict[int | str, list[list[Any]]] = {}
+        for event in events:
+            self._events.setdefault(event[1], []).append(event)
+
+    def respond(self, trigger: int | str, action: str, uuid: str, data: bytes = b"") -> bytes:
+        value = b""
+        for at, _, kind, target, payload, *args in self._events.pop(trigger, ()):
+            frame = bytes.fromhex(payload)
+            delay_ms = at - self._recorder.now_ms
+            if kind == "value":
+                if action != "read" or target != uuid:
+                    raise ValueError(f"unexpected read response for {target}")
+                value = frame
+            elif kind == "disconnect":
+                if delay_ms > 0:
+                    asyncio.get_running_loop().call_later(delay_ms / 1000, self.drop, trigger)
+                else:
+                    self.drop(trigger)
+            elif kind == "notify":
+                (index,) = args
+                if delay_ms > 0:
+                    asyncio.get_running_loop().call_later(
+                        delay_ms / 1000, self.deliver, trigger, index, frame
+                    )
+                elif action in {"subscribe", "read"}:
+                    asyncio.get_running_loop().call_soon(self.deliver, trigger, index, frame)
+                else:
+                    self.deliver(trigger, index, frame)
+            else:
+                raise ValueError(f"unknown device event {kind} at {at} ms")
+        return value
+
+
+class FakeClient(WireClient):
+    """Legacy replies by subscription, write prefix, read UUID or command boundary."""
+
+    def __init__(self, recorder: Recorder, layout: dict[str, Any], replies: dict[str, str]) -> None:
+        super().__init__(recorder, layout)
+        self._replies = replies
+        self.answer: Callable[[bytes], bytes | None] | None = None
+
+    def publish(self, trigger: int | str, frame: bytes, uuid: str | None = None) -> None:
+        for index, (target, _) in enumerate(self._subscribers):
+            if uuid is None or _uuid(target) == uuid:
+                self.deliver(trigger, index, frame)
+
+    def respond(self, trigger: int | str, action: str, uuid: str, data: bytes = b"") -> bytes:
+        if action == "write":
+            for key, reply in self._replies.items():
+                if key.startswith("write:") and data.hex().startswith(key[6:]):
+                    for frame in reply.split(","):
+                        self.publish(trigger, bytes.fromhex(frame))
+            if self.answer is not None and (answer := self.answer(data)) is not None:
+                self.publish(trigger, answer)
+        elif action == "subscribe":
+            if (reply := self._replies.get(uuid, self._replies.get("*"))) is not None:
+                asyncio.get_running_loop().call_soon(
+                    self.deliver, trigger, len(self._subscribers) - 1, bytes.fromhex(reply)
+                )
+        elif action == "read":
+            if reply := self._replies.get(f"read-notify:{uuid}"):
+                for frame in reply.split(","):
+                    asyncio.get_running_loop().call_soon(
+                        self.publish, trigger, bytes.fromhex(frame), uuid
+                    )
+            return bytes.fromhex(self._replies.get(f"read:{uuid}", ""))
+        elif action == "disconnect":
+            self.drop(trigger)
+        return b""
 
 
 class ShusFeedback:
@@ -1671,12 +1789,11 @@ class ShusFeedback:
         self.mode = 1
         self.inflation = b"\x08\x0f\x01"
 
-    def publish(self, client: FakeClient) -> None:
+    def publish(self, client: FakeClient, trigger: str) -> None:
         body = b"\xbb\x12\x31\x01\x03" + self.points[:2] + bytes.fromhex("19 23 13 1d 00 00 00 00 00 00 ff")
         waist = b"\xbb\x0b\x31\x06" + self.points[2:] + bytes.fromhex("14 19 15 16 7e")
         settings = bytes.fromhex("bb 12 31 05") + self.positions + bytes((self.mode,)) + self.inflation + bytes.fromhex("00 77 06 1e 1f aa")
-        for target, callback in client._subscribers:
-            callback(target, bytearray(body + waist + settings))
+        client.publish(trigger, body + waist + settings)
 
     def accept(self, events: list[Event]) -> None:
         for _, _, kind, frame in events:
@@ -1732,7 +1849,10 @@ class Coordinator:
     which the capture records, rather than returning a silent mock.
     """
 
-    def __init__(self, bed_type: str, variant: str | None, data: dict[str, Any]) -> None:
+    def __init__(
+        self, bed_type: str, variant: str | None, data: dict[str, Any],
+        pulse: tuple[int, int] | None = None,
+    ) -> None:
         from custom_components.adjustable_bed.const import (
             MALOUF_LAYOUT_AUTO,
             MALOUF_MEMORY_SLOTS_AUTO,
@@ -1772,7 +1892,7 @@ class Coordinator:
                 async_update_entry=self._update_entry,
             ),
         )
-        self.motor_pulse_count, self.motor_pulse_delay_ms = get_motor_pulse_defaults(
+        self.motor_pulse_count, self.motor_pulse_delay_ms = pulse or get_motor_pulse_defaults(
             bed_type, variant or VARIANT_AUTO
         )
         self.cancel_command = asyncio.Event()
@@ -1800,6 +1920,7 @@ class Coordinator:
         self.legs_max_angle = self.feet_max_angle = 45.0
         self.position_data: dict[str, float] = {}
         self.controller_state: dict[str, Any] = {}
+        self.cache_updates = False
         self.capability_controller = None
         self.starcode_app_retained_state = None
         self.furnimove_widget_state = (False, None, None)
@@ -1874,9 +1995,19 @@ class Coordinator:
     def _ignore(self, *_: Any, **__: Any) -> None:
         return None
 
-    record_command_trace = handle_controller_state_update = handle_controller_state_updates = (
-        _ignore
-    )
+    def position(self, key: str, angle: float) -> None:
+        self.client._recorder.publish("position", key, angle)
+
+    def handle_controller_state_update(self, key: str, value: object) -> None:
+        self.client._recorder.publish("state", key, value)
+
+    def handle_controller_state_updates(self, *updates: Any) -> None:
+        for update in updates:
+            self.handle_controller_state_update(update.key, update.value)
+            if self.cache_updates:
+                self.controller_state[update.key] = update.value
+
+    record_command_trace = _ignore
     save_app_state = clear_position_feedback = resume_disconnect_timer = _ignore
     remember_limoss_remote_capabilities = remember_limoss_remote_features = _ignore
     remember_fsm_relax_capabilities = remember_limoss_keyboard_capabilities = _ignore
@@ -1918,6 +2049,92 @@ class Scenario:
     pair_primary: str | None = None
     # Pulse count and delay an entry saved, in place of the route's defaults.
     pulse: tuple[int, int] | None = None
+    # During replay the file supplies the defaults as well as the scenario overrides.
+    entry_defaults: dict[str, Any] | None = None
+    advertisement_hex: str | None = None
+    restored_state: dict[str, Any] | None = None
+    cache_updates: bool | None = None
+
+
+def capture_settings() -> dict[str, Any]:
+    """Inputs shared across all scenarios. Time intervals are milliseconds."""
+    return {
+        "write_ms": round(WRITE_DURATION_S * 1000),
+        "hold_cap_ms": round(HOLD_CAP_S * 1000),
+        "stop_after_ms": round(STOP_AFTER_S * 1000),
+        "budget_ms": round(COMMAND_BUDGET_S * 1000),
+        "drain_ms": round(DRAIN_WINDOW_S * 1000),
+        "exceptions": {
+            name: {"hold_cap_ms": None if cap is None else round(cap * 1000),
+                   "budget_ms": round(budget * 1000)}
+            for name, (cap, budget) in COMMAND_LIMITS.items()
+        },
+        "settle_yields": [SETTLE_YIELDS, TIMEOUT_SETTLE_YIELDS, MAX_SETTLE_YIELDS],
+        "instants": [{"utc": FROZEN_NOW, "zone": "UTC"}],
+        "seed": RANDOM_SEED,
+        "address": WireClient.address,
+        "mtu": WireClient.mtu_size,
+        "default_properties": ALL_PROPERTIES,
+    }
+
+
+def _cache_updates(scenario: Scenario) -> bool:
+    """Preserve schema 3's read-back gates independently of recording every publication."""
+    if scenario.cache_updates is not None:
+        return scenario.cache_updates
+    from custom_components.adjustable_bed.const import CONF_STAREEP_APP_PROFILE
+
+    bed, variant = scenario.bed_type, scenario.protocol_variant
+    return (
+        bed in {
+            "bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita",
+            "roewa", "mattresspoint", "aireloom_remote", "askona", "ar_connect", "axis",
+            "electrobed", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
+        }
+        or (bed == "solace" and variant in ("flexirest", "sleep_sophie"))
+        or (bed == "stareep" and CONF_STAREEP_APP_PROFILE in scenario.entry_data)
+        or (bed, variant) in {
+            ("richmat_classic_apps", "svenson"), ("richmat_sleep_receiver", "thomas"),
+            ("keeson", "purple"),
+        }
+    )
+
+
+def _setup(scenario: Scenario, layout: dict[str, Any]) -> dict[str, Any]:
+    """Capture inputs before a controller can mutate them. Service order defines handles."""
+    kwargs = dict(scenario.factory_kwargs)
+    if "manufacturer_data" in kwargs:
+        kwargs["manufacturer_data"] = {str(k): v.hex() for k, v in kwargs["manufacturer_data"].items()}
+    gatt = dict(layout)
+    if "services" in gatt:
+        gatt["services"] = list(gatt["services"].items())
+    return {
+        "protocol_variant": scenario.protocol_variant,
+        "entry_data": copy.deepcopy(scenario.entry_data),
+        "factory_kwargs": kwargs,
+        "gatt": gatt,
+        "layout_id": scenario.layout_id,
+        "properties": scenario.properties,
+        "pair_primary": scenario.pair_primary,
+        "stop_during_timed_move": scenario.stop_during_timed_move,
+        "cache_updates": _cache_updates(scenario),
+    }
+
+
+def _restore(sid: str, info: dict[str, Any]) -> tuple[Scenario, dict[str, Any]]:
+    setup = dict(info["setup"])
+    gatt = dict(setup.pop("gatt"))
+    if "services" in gatt:
+        gatt["services"] = dict(gatt["services"])
+    kwargs = dict(setup.pop("factory_kwargs"))
+    if "manufacturer_data" in kwargs:
+        kwargs["manufacturer_data"] = {
+            int(k): bytes.fromhex(v) for k, v in kwargs["manufacturer_data"].items()
+        }
+    return Scenario(
+        sid, info["bed_type"], **setup, factory_kwargs=kwargs, pulse=tuple(info["pulse"])
+    ), gatt
+
 
 
 def _base_entry_data() -> dict[str, Any]:
@@ -5148,8 +5365,8 @@ def deterministic_process_state() -> Generator[None]:
     from custom_components.adjustable_bed.beds.fsm_relax import caresse
     from custom_components.adjustable_bed.beds.limoss.remote_protocol import APP_SEQUENCE
 
-    rng = random.Random(0)
-    random.seed(0)
+    rng = random.Random(RANDOM_SEED)
+    random.seed(RANDOM_SEED)
     with contextlib.ExitStack() as stack:
         stack.enter_context(patch.object(secrets, "randbits", rng.getrandbits))
         stack.enter_context(patch.object(secrets, "token_bytes", lambda n=32: rng.randbytes(n)))
@@ -5202,11 +5419,12 @@ async def _build(scenario: Scenario, client: Any) -> Any:
     coordinator = Coordinator(
         scenario.bed_type,
         scenario.protocol_variant,
-        {**_base_entry_data(), **scenario.entry_data},
+        {**(_base_entry_data() if scenario.entry_defaults is None else scenario.entry_defaults),
+         **scenario.entry_data},
+        scenario.pulse,
     )
     coordinator.client = client
-    if scenario.pulse is not None:
-        coordinator.motor_pulse_count, coordinator.motor_pulse_delay_ms = scenario.pulse
+    coordinator.cache_updates = _cache_updates(scenario)
     if scenario.bed_type == "axis":
         from bleak.backends.device import BLEDevice
 
@@ -5242,10 +5460,7 @@ async def _build(scenario: Scenario, client: Any) -> Any:
             return SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
 
         client._backend = Mock(spec=BleakClientBlueZDBus, _bus=SimpleNamespace(call=call))
-    from custom_components.adjustable_bed.const import (
-        CONF_STAREEP_APP_PROFILE,
-        OKIN_LEGACY_REMOTE_BED_TYPES,
-    )
+    from custom_components.adjustable_bed.const import OKIN_LEGACY_REMOTE_BED_TYPES
 
     if scenario.bed_type in OKIN_LEGACY_REMOTE_BED_TYPES:
         _attach_legacy_remote_bluez(client)
@@ -5276,36 +5491,6 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         from bleak.backends.device import BLEDevice
 
         client._connected_device = BLEDevice(client.address, "KSSLBED00DEMO", {})
-    if scenario.bed_type in {"bedtech_bed_control", "richmat_easy_rest", "ergoguest", "konfurt", "movita", "roewa", "mattresspoint"} or (
-        scenario.bed_type == "solace" and scenario.protocol_variant in ("flexirest", "sleep_sophie")
-    ) or (
-        scenario.bed_type == "stareep" and CONF_STAREEP_APP_PROFILE in scenario.entry_data
-    ) or (
-        scenario.bed_type == "richmat_classic_apps" and scenario.protocol_variant == "svenson"
-    ):
-        # New profile gates are driven by its scripted notifications, not by
-        # invented initial state. Keep all pre-existing scenarios unchanged.
-        from custom_components.adjustable_bed.controller_state import StateUpdate
-
-        def receive(*updates: StateUpdate) -> None:
-            coordinator.controller_state.update((update.key, update.value) for update in updates)
-
-        coordinator.handle_controller_state_updates = receive
-    if scenario.bed_type in {
-        "aireloom_remote", "askona", "ar_connect", "axis", "electrobed", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
-    } or (
-        scenario.bed_type == "richmat_sleep_receiver" and scenario.protocol_variant == "thomas"
-    ) or (
-        scenario.bed_type == "keeson" and scenario.protocol_variant == "purple"
-    ):
-        # These commands require the state published by their notification handlers.
-        from custom_components.adjustable_bed.controller_state import ControllerState
-
-        state = ControllerState()
-        coordinator.controller_state = state
-        coordinator.handle_controller_state_updates = lambda *updates: state.update(
-            (update.key, update.value) for update in updates
-        )
     if scenario.pair_primary is not None:
         from custom_components.adjustable_bed.const import CONF_BED_TYPE, CONF_BLE_DEVICE_NAME
         from custom_components.adjustable_bed.coordinator import ChildEntryView
@@ -5332,7 +5517,9 @@ async def _build(scenario: Scenario, client: Any) -> Any:
         **scenario.factory_kwargs,
     )
     coordinator.controller = controller
-    if scenario.bed_type == "avek":
+    if scenario.restored_state is not None:
+        controller.restore_persisted_app_state(copy.deepcopy(scenario.restored_state))
+    elif scenario.bed_type == "avek" and scenario.entry_defaults is None:
         controller.restore_persisted_app_state({"app_id": "001122334455"})
     return controller
 
@@ -5402,28 +5589,27 @@ async def _connect_moteck_adapter(controller: Any) -> None:
     )
     coordinator.connection_generation += 1
     with patch.object(bluetooth_bond, "_async_managed_objects", AsyncMock(return_value=objects)):
-        await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
+        await controller.async_on_connect(SimpleNamespace(async_start_notify=functools.partial(controller.start_notify, controller._coordinator.position)))
 
 
 async def _connect_caresse_limoss(controller: Any) -> None:
     from custom_components.adjustable_bed.codec import limoss
 
     client = controller.client
-    original_write = client.write_gatt_char
-    answers = {
-        0x02: bytes.fromhex("02 08 01 00 02"), 0x00: bytes.fromhex("00 01 02 03 04"),
-        0x01: bytes.fromhex("01 02 03 04 05"), 0x05: limoss.body(0x05),
-        **{op: limoss.body(op, (op * 3).to_bytes(4, "big")) for op in limoss.POSITION_OPCODES},
-    }
+    if isinstance(client, FakeClient):
+        answers = {
+            0x02: bytes.fromhex("02 08 01 00 02"), 0x00: bytes.fromhex("00 01 02 03 04"),
+            0x01: bytes.fromhex("01 02 03 04 05"), 0x05: limoss.body(0x05),
+            **{op: limoss.body(op, (op * 3).to_bytes(4, "big")) for op in limoss.POSITION_OPCODES},
+        }
 
-    async def reply(char: Any, frame: bytes, *, response: bool) -> None:
-        await original_write(char, frame, response=response)
-        body = limoss.decode(frame)
-        if body is not None and (answer := answers.get(body[0])) is not None:
-            for target, callback in client._subscribers:
-                callback(target, bytearray(limoss.frame(answer, 0)))
+        def answer(frame: bytes) -> bytes | None:
+            body = limoss.decode(frame)
+            if body is not None and (payload := answers.get(body[0])) is not None:
+                return limoss.frame(payload, 0)
+            return None
 
-    client.write_gatt_char = reply
+        client.answer = answer
     controller._coordinator.entry.state = None
     controller.restore_persisted_app_state({"slots": {"1": {"0": 48, "1": 96, "2": 144, "3": 192}}})
     await controller.async_discover_capabilities()
@@ -5442,15 +5628,18 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
     )
     from custom_components.adjustable_bed.profiles.smart_base import VERIFIED_APPS
 
+    async def start_notify() -> None:
+        await controller.start_notify(controller._coordinator.position)
+
     async def hooks() -> None:
         # The coordinator's startup order, with notifications always started.
         if controller._coordinator.bed_type == "aeroflex_bed":
             from unittest.mock import patch
 
             name = controller._coordinator.entry.data["product_type"].encode()
-            advertising = SimpleNamespace(raw=bytes((len(name) + 1, 0x09)) + name)
+            advertising = SimpleNamespace(raw=recorder.advertised(bytes((len(name) + 1, 0x09)) + name))
             with patch("homeassistant.components.bluetooth.async_last_service_info", return_value=advertising):
-                await controller.start_notify()
+                await start_notify()
             return
         if getattr(getattr(controller, "profile", None), "key", None) == KEESON_VARIANT_SIALIY:
             coordinator = controller._coordinator
@@ -5480,14 +5669,14 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     discovered_device_advertisement_datas={
                         address: (SimpleNamespace(address=address), SimpleNamespace(rssi=-60)),
                     },
-                    discovered_device_raw={address: bytes((len(name) + 1, 9)) + name},
+                    discovered_device_raw={address: recorder.advertised(bytes((len(name) + 1, 9)) + name)},
                     discovered_device_timestamps={address: advertisement_time_marker()},
                 ),
             )
             client._connected_scanner = scanner
             session = SimpleNamespace(
                 hass=controller._coordinator.hass, is_current=lambda: client.is_connected,
-                async_start_notify=controller.start_notify,
+                async_start_notify=start_notify,
             )
             session.hass.bluetooth_scanners[scanner.source] = scanner
             await controller.async_on_connect(session)
@@ -5510,7 +5699,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type == "taly":
             await controller.async_discover_capabilities()
             await controller.async_on_connect(SimpleNamespace(
-                hass=controller._coordinator.hass, async_start_notify=controller.start_notify,
+                hass=controller._coordinator.hass, async_start_notify=start_notify,
             ))
             return
         if controller._coordinator.bed_type == "emons":
@@ -5525,7 +5714,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             address = coordinator.address
             advertisement = SimpleNamespace(
                 address=address, device=SimpleNamespace(address=address),
-                raw=bytes.fromhex("11 07 e8 e5 a7 f8 ad 00 14 02 10 97 41 7e e5 ff 8e 51"),
+                raw=recorder.advertised(bytes.fromhex("11 07 e8 e5 a7 f8 ad 00 14 02 10 97 41 7e e5 ff 8e 51")),
                 rssi=-60, time=advertisement_time_marker(),
             )
             coordinator.connection_generation += 1
@@ -5557,7 +5746,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                     address: (SimpleNamespace(address=address), SimpleNamespace(rssi=-50)),
                 },
                 discovered_device_timestamps={address: advertisement_time_marker()},
-                discovered_device_raw={address: raw},
+                discovered_device_raw={address: recorder.advertised(raw)},
             )
             scanner = SimpleNamespace(
                 source=source, connectable=True, serialize_discovered_devices=lambda: snapshot,
@@ -5565,7 +5754,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             with patch.object(bluetooth, "async_scanner_by_source", return_value=scanner):
                 await controller.async_discover_capabilities()
             coordinator.connection_generation += 1
-            await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
+            await controller.async_on_connect(SimpleNamespace(async_start_notify=start_notify))
             return
         if controller._coordinator.bed_type == "easy_rest":
             from unittest.mock import patch
@@ -5581,7 +5770,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             advertisement = SimpleNamespace(
                 address=address,
                 device=SimpleNamespace(address=address),
-                raw=bytes((len(name) + 1, 9)) + name,
+                raw=recorder.advertised(bytes((len(name) + 1, 9)) + name),
                 manufacturer_data={},
                 rssi=-60,
                 time=advertisement_time_marker(),
@@ -5589,7 +5778,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             with patch.object(bluetooth, "async_last_service_info", return_value=advertisement):
                 await controller.async_discover_capabilities()
             controller._coordinator.connection_generation += 1
-            await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
+            await controller.async_on_connect(SimpleNamespace(async_start_notify=start_notify))
             return
         discovery = controller.async_discover_capabilities()
         if inspect.isawaitable(discovery):
@@ -5605,7 +5794,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type == "ar_connect":
             await controller.async_on_connect(SimpleNamespace(
                 async_require_native_bond=controller.client.pair,
-                async_start_notify=controller.start_notify,
+                async_start_notify=start_notify,
                 persist_capability_snapshot=lambda: None,
             ))
             return
@@ -5623,14 +5812,14 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 serialize_discovered_devices=lambda: SimpleNamespace(
                     discovered_device_advertisement_datas={address: (client, SimpleNamespace(rssi=-53))},
                     discovered_device_timestamps={address: advertisement_time_marker()},
-                    discovered_device_raw={address: bytes((len(name) + 1, 0x09)) + name},
+                    discovered_device_raw={address: recorder.advertised(bytes((len(name) + 1, 0x09)) + name)},
                 ),
             )
             client._connected_scanner = scanner
             coordinator.hass.bluetooth_scanners[scanner.source] = scanner
             session = SimpleNamespace(
                 hass=coordinator.hass, client=client, address=address, is_current=lambda: True,
-                async_start_notify=controller.start_notify,
+                async_start_notify=start_notify,
             )
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
@@ -5644,18 +5833,18 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             controller._coordinator.connection_generation += 1
             session = SimpleNamespace(client=controller.client, is_current=lambda: True,
                                       address=controller._coordinator.address,
-                                      async_start_notify=controller.start_notify)
+                                      async_start_notify=start_notify)
             await controller.async_on_connect(session)
             return
         if controller._coordinator.bed_type in {"powersbedding", "active_sleep"}:
             await controller.async_on_connect(SimpleNamespace(
-                async_start_notify=controller.start_notify,
+                async_start_notify=start_notify,
                 persist_capability_snapshot=lambda: None,
             ))
             return
         if controller._coordinator.bed_type == "sealy_posturematic":
             controller._coordinator.connection_generation += 1
-            session = SimpleNamespace(async_start_notify=controller.start_notify)
+            session = SimpleNamespace(async_start_notify=start_notify)
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
@@ -5672,7 +5861,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if controller._coordinator.bed_type == "yuanfang_luna":
             session = SimpleNamespace(
                 is_current=lambda: True, client=controller.client,
-                address=controller._coordinator.address, async_start_notify=controller.start_notify,
+                address=controller._coordinator.address, async_start_notify=start_notify,
             )
             await controller.async_on_connect(session)
             return
@@ -5682,7 +5871,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             *OKIN_GATEWAY_APP_TYPES, *OKIN_LEGACY_REMOTE_BED_TYPES,
         }:
             session = SimpleNamespace(
-                async_start_notify=controller.start_notify, store_device_info=lambda *_, **__: None,
+                async_start_notify=start_notify, store_device_info=lambda *_, **__: None,
                 is_current=lambda: True, client=controller.client,
                 address=controller._coordinator.address,
             )
@@ -5692,15 +5881,15 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 await controller.async_after_connect(session)
             return
         if controller._coordinator.bed_type == "neomotion":
-            session = SimpleNamespace(async_start_notify=controller.start_notify)
+            session = SimpleNamespace(async_start_notify=start_notify)
             await controller.async_on_connect(session)
             await controller.async_after_connect(session)
             return
         if controller._coordinator.bed_type in {"banville", "beyosa", "dauphin", "duroflex_wave", "jd_jingzao", "calma", "harlequin", "shuda", "sleeptime", "mattresspoint", "morpheus", "dreamotion_smart", "progressive_sleep"}:
-            await controller.async_on_connect(SimpleNamespace(async_start_notify=controller.start_notify))
+            await controller.async_on_connect(SimpleNamespace(async_start_notify=start_notify))
             return
         if controller._coordinator.bed_type in {"amada", "meisemobell", "rize_home", "superior_sleep", "okin_64bit", "betterliving2", "ultramatic_smart_bed", "smart_comfort_synargy", "smart_comfort_synergy", "simmons_blue", "ifit", "beyond_sleep", "vibra_sonic"}:
-            session = SimpleNamespace(async_start_notify=controller.start_notify, is_current=lambda: True)
+            session = SimpleNamespace(async_start_notify=start_notify, is_current=lambda: True)
             if controller._coordinator.bed_type == "betterliving2":
                 session.store_device_info = lambda *_: None
             await controller.async_on_connect(session)
@@ -5719,13 +5908,13 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if bed_type in {"luxury_20_remote", "softide_ble_h", "softide_ble_m"}:
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, is_current=lambda: controller.client.is_connected,
-                async_start_notify=controller.start_notify,
+                async_start_notify=start_notify,
             ))
             return
         if bed_type == "qms_trimix":
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
-                async_start_notify=controller.start_notify,
+                async_start_notify=start_notify,
                 address=controller._coordinator.address,
             ))
             return
@@ -5754,7 +5943,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                         session.address: (client, SimpleNamespace(rssi=-53)),
                     },
                     discovered_device_timestamps={session.address: advertisement_time_marker()},
-                    discovered_device_raw={session.address: b"\x08\x09Reverie"},
+                    discovered_device_raw={session.address: recorder.advertised(b"\x08\x09Reverie")},
                 ),
             )
             with patch("homeassistant.components.bluetooth.async_scanner_by_source", return_value=scanner):
@@ -5763,7 +5952,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         if bed_type == "reverie_remote":
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, is_current=lambda: controller.client.is_connected,
-                async_start_notify=controller.start_notify,
+                async_start_notify=start_notify,
             ))
             return
         if bed_type == "titan_enso":
@@ -5798,7 +5987,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             with (
                 patch(
                     "custom_components.adjustable_bed.beds.rize_aviada.fresh_raw_advertisement_from_source",
-                    return_value=raw,
+                    return_value=recorder.advertised(raw),
                 ),
                 patch("custom_components.adjustable_bed.beds.rize_aviada.client_uses_esphome_proxy", return_value=True),
             ):
@@ -5819,13 +6008,13 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 name = (app.receiver_name if product == app.product else str(product)).encode()
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
-                async_start_notify=controller.start_notify,
+                async_start_notify=start_notify,
                 address=coordinator.address, hass=coordinator.hass,
             )
             info = SimpleNamespace(
                 address=session.address, source="wire-snapshot", rssi=-53,
                 time=advertisement_time_marker(),
-                raw=bytes((len(name) + 1, 9)) + name,
+                raw=recorder.advertised(bytes((len(name) + 1, 9)) + name),
             )
             with contextlib.ExitStack() as stack:
                 if bed_type in (BED_TYPE_M_FIRM_900, BED_TYPE_POWER_BOB_ULTRA):
@@ -5847,13 +6036,13 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
                 await controller.async_on_connect(session)
             return
         if controller._coordinator.bed_type == "axis":
-            await controller.start_notify()
+            await start_notify()
             await controller.async_refresh_diagnostics()
             return
         if controller._coordinator.entry.data.get("protocol_variant") == "svenson":
             await controller.async_on_connect(SimpleNamespace(
                 client=controller.client, address=controller._coordinator.address,
-                is_current=lambda: True, async_start_notify=controller.start_notify,
+                is_current=lambda: True, async_start_notify=start_notify,
             ))
             return
         if controller._coordinator.bed_type in {
@@ -5865,7 +6054,7 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
         }:
             session = SimpleNamespace(
                 client=controller.client, is_current=lambda: True,
-                async_start_notify=lambda: controller.start_notify(lambda *_: None),
+                async_start_notify=start_notify,
                 persist_capability_snapshot=lambda: None,
             )
             await controller.async_on_connect(session)
@@ -5880,23 +6069,16 @@ async def _connect(controller: Any, recorder: Recorder, clock: FakeClock) -> dic
             # which offers the motion light, and each status query with the
             # motion light on for 2.5 minutes.
             client = controller.client
-            original_write = client.write_gatt_char
-            replies = {
-                b"\x01\xc0\x00": "a50c" + "00" * 9 + "79",
-                b"\x00\xb0": "a50b" + "00" * 12 + "0105",
-            }
-
-            async def reply(char: Any, frame: bytes, *args: Any, **kwargs: Any) -> None:
-                await original_write(char, frame, *args, **kwargs)
-                if (answer := replies.get(bytes(frame))) is not None:
-                    controller._on_notification(None, bytearray.fromhex(answer))
-
-            client.write_gatt_char = reply
+            if isinstance(client, FakeClient):
+                client.answer = {
+                    b"\x01\xc0\x00": bytes.fromhex("a50c" + "00" * 9 + "79"),
+                    b"\x00\xb0": bytes.fromhex("a50b" + "00" * 12 + "0105"),
+                }.get
             await controller.async_on_connect(SimpleNamespace(
-                async_start_notify=lambda: controller.start_notify(lambda *_: None),
+                async_start_notify=start_notify,
             ))
             return
-        await controller.start_notify(lambda *_: None)
+        await start_notify()
         if bed_type == "richmat_sleep_receiver" and controller.app == "thomas":
             # Allow the first heartbeat, split attributes reply and its ACK to
             # finish before capturing controls that require receiver attributes.
@@ -5958,21 +6140,13 @@ async def _run_command(
     cancel = controller._coordinator.cancel_command  # noqa: SLF001
     cancel.clear()
     clock.begin_phase()
-    # This finite scene has three one-minute waits, including its final settle.
-    long_scene = command.name == "button:stareep_fi_flexible_help_stand"
+    cap, budget = COMMAND_LIMITS.get(command.name, (HOLD_CAP_S, COMMAND_BUDGET_S))
 
-    async def release() -> None:
-        # The user lets go of a held command after HOLD_CAP_S, like a STOP request.
-        await asyncio.sleep(190 if long_scene else HOLD_CAP_S)
+    async def release(delay: float) -> None:
+        await asyncio.sleep(delay)
         cancel.set()
 
-    waist_care = command.name == "button:softide_335_start_waist_care"
-    hold_cap = None if waist_care else asyncio.ensure_future(release())
-    budget = COMMAND_BUDGET_S
-    if waist_care:
-        budget = 910.0
-    elif long_scene:
-        budget = 195.0
+    hold_cap = None if cap is None else asyncio.ensure_future(release(cap))
     try:
         try:
             awaitable = command.call(controller)
@@ -5996,19 +6170,92 @@ async def _cancel_strays(baseline: set[asyncio.Task[Any]]) -> None:
     await asyncio.gather(*strays, return_exceptions=True)
 
 
+def _before(
+    client: FakeClient, scenario: Scenario, command: Command, trigger: str,
+    shus_feedback: ShusFeedback | None,
+) -> None:
+    """Unsolicited inputs for legacy scenarios, always delivered via subscriptions."""
+    if command.name.startswith((
+        "select:moodbase_sync_mode=", "switch:moodbase_sync_enabled=", "switch:vivasleep_sync_enabled=",
+    )):
+        fields = ["0"] * 39
+        fields[27] = ("00000" if command.name.startswith("select:") else
+                      "00066" if command.name.endswith("=on") else "00065")
+        client.publish(trigger, b"$" + " ".join(fields).encode())
+        client.publish(trigger, b"R\r")
+    if replies := scenario.replies.get(f"before:{command.name}"):
+        for frame in replies.split(","):
+            client.publish(trigger, bytes.fromhex(frame))
+    if shus_feedback is not None:
+        shus_feedback.publish(client, trigger)
+    if scenario.bed_type == "lp_comfort":
+        # Replay a fresh .103 report for each independent action. Wave
+        # speed changes start in Wave with an active head and foot.
+        from custom_components.adjustable_bed.profiles.lp_comfort import CATALOG, STATE
+
+        mode = "22"
+        if command.name.startswith("select:massage_wave_speed="):
+            catalog = CATALOG[scenario.entry_data.get("product_type", 10000)]
+            mode = "00" if "wave" in catalog.modes else "10"
+        client.publish(trigger, bytes.fromhex(f"{mode}0080820000a411223340000000"), STATE)
+        if command.name.startswith("switch:control_lock="):
+            locked = "80" if command.name.endswith("=on") else "00"
+            client._replies = {
+                **scenario.replies,
+                "write:474554205354415445": f"220080820000a41122334000{locked}00",
+            }
+    if scenario.bed_type == "ar_connect" and scenario.protocol_variant == "headboard":
+        # Replay the frozen source-derived FD01 chunk literals through
+        # the actual notification callback before independent actions.
+        from custom_components.adjustable_bed.profiles.ar_headboard import TRANSPORTS
+        rows = json.loads((REPO_ROOT / "tests/fixtures/ar_connect/parser-vectors.json").read_text())
+        for row in rows:
+            if row["id"] in {"FD01.length", "FD01.first_chunk", "FD01.completed_chunks"}:
+                client.publish(trigger, bytes.fromhex(row["input_hex"]), TRANSPORTS["routine"][1])
+    if scenario.bed_type == "axis" and command.name in {"lights_on", "lights_off"}:
+        packet = bytes(12) + bytes((int(command.name == "lights_off"),))
+        client.publish(trigger, packet)
+    if scenario.bed_type == "konfurt":
+        # Source-derived status16 admits the app's report-backed toggles.
+        # A new report is supplied for each independent action.
+        status = ("edfe0000000000000000000000000000" if command.name.endswith("=on")
+                  or command.name == "lights_on" else "edfe0000000000050400000000023200")
+        client.publish(trigger, bytes.fromhex(status))
+    if scenario.bed_type == "ergoguest" and command.name in {"lights_on", "lights_off"}:
+        # Each action starts with the opposite state from a frozen DD report.
+        status = (
+            "dd0000000000000000000000000000c0ff0000000000"
+            if command.name == "lights_on"
+            else "dd000000000000000000000000004002000000"
+        )
+        client.publish(trigger, bytes.fromhex(status))
+    if scenario.bed_type == "flexispot":
+        # An unsolicited, source-derived complete settings report before
+        # each action admits read/modify/write without guessing state.
+        client.publish(trigger, bytes.fromhex("9b002701651e02061eff01072d8002239500009d"))
+    if scenario.bed_type == "ghostbed":
+        from custom_components.adjustable_bed.codec import flexispot as ghost_codec
+        # Two banked unsolicited records admit exact read/modify/write.
+        # Empty alarms avoid imposing a schedule on every captured action.
+        for bank in (0, 0x80):
+            status = ghost_codec.frame(0x27, bank | 1, {4: 0x65, 5: 30, 6: 2, 15: 3, 16: 0x95})
+            client.publish(trigger, bytes(status))
+
+
 async def capture_scenario(
-    scenario: Scenario, layout: dict[str, Any], frozen: Any = None
+    scenario: Scenario, layout: dict[str, Any], frozen: Any = None,
+    *, device: list[list[Any]] | None = None,
 ) -> dict[str, Any]:
     """Capture one scenario on its stored GATT ``layout``."""
     baseline = asyncio.all_tasks()
     try:
-        return await _capture(scenario, layout, frozen, baseline)
+        return await _capture(scenario, layout, frozen, device)
     finally:
         await _cancel_strays(baseline)
 
 
 async def _capture(
-    scenario: Scenario, layout: dict[str, Any], frozen: Any, baseline: set[asyncio.Task[Any]]
+    scenario: Scenario, layout: dict[str, Any], frozen: Any, device: list[list[Any]] | None,
 ) -> dict[str, Any]:
     from custom_components.adjustable_bed.const import IFLEX_RECEIVER_KEYS
     from custom_components.adjustable_bed.profiles.langjue import (
@@ -6019,12 +6266,39 @@ async def _capture(
     clock = FakeClock(frozen)
     recorder = Recorder(clock)
     with deterministic_process_state(), virtual_time(clock):
-        controller = await _build(scenario, FakeClient(recorder, layout, scenario.replies))
-        if scenario.id == "mlily0:restored-alarm":
-            controller.restore_persisted_app_state({
-                "hour": 8, "minute": 4, "wake_action": "memory_2", "daily": True,
-            })
-        commands = {"connect": await _connect(controller, recorder, clock)}
+        client = (FakeClient(recorder, layout, scenario.replies) if device is None
+                  else ReplayClient(recorder, layout, device))
+        if device is None:
+            if scenario.id == "mlily0:restored-alarm":
+                scenario = replace(scenario, restored_state={
+                    "hour": 8, "minute": 4, "wake_action": "memory_2", "daily": True,
+                })
+            elif scenario.bed_type == "avek":
+                scenario = replace(scenario, restored_state={"app_id": "001122334455"})
+        setup = _setup(scenario, layout)
+        if scenario.restored_state is not None:
+            setup["restored_state"] = scenario.restored_state
+        recorder.advertisement_hex = scenario.advertisement_hex
+        try:
+            controller = await _build(scenario, client)
+        except Exception as err:  # noqa: BLE001 - three deliberately incomplete selections
+            from custom_components.adjustable_bed.const import (
+                VARIANT_AUTO,
+                get_motor_pulse_defaults,
+            )
+
+            return {
+                "bed_type": scenario.bed_type, "setup": setup,
+                "pulse": list(scenario.pulse or get_motor_pulse_defaults(
+                    scenario.bed_type, scenario.protocol_variant or VARIANT_AUTO
+                )),
+                "build_error": f"{type(err).__name__}: {err}",
+                "device": recorder.device, "published": recorder.published, "commands": {},
+            }
+        starts = {"connect": recorder.now_ms}
+        commands: dict[str, dict[str, Any]] = {"connect": await _connect(controller, recorder, clock)}
+        if recorder.advertisement_hex is not None:
+            setup["advertisement_hex"] = recorder.advertisement_hex
         startup_state = None
         if scenario.bed_type == "electrobed":
             from custom_components.adjustable_bed.state_keys import LIGHT_LEVEL, SYNCHRO_MODE
@@ -6033,7 +6307,7 @@ async def _capture(
             startup_state = {"light_level": state.get(LIGHT_LEVEL), "synchro_mode": state.get(SYNCHRO_MODE)}
         plan = plan_commands(controller, stop_during_timed_move=scenario.stop_during_timed_move)
         shus_feedback = None
-        if scenario.bed_type == "shus":
+        if device is None and scenario.bed_type == "shus":
             shus_feedback = ShusFeedback()
         if scenario.bed_type == "suta" and controller.light_state_is_assumed:
             # Capture the new light bursts after the existing commands so the
@@ -6051,80 +6325,22 @@ async def _capture(
                 # Innova's Release and Hold buttons also switch the press mode.
                 # Every action below starts from the connection's press mode.
                 controller._selection = replace(controller._selection, hold=press_mode)
-            if replies := scenario.replies.get(f"before:{command.name}"):
-                for frame in replies.split(","):
-                    for target, callback in controller.client._subscribers:
-                        callback(target, bytearray.fromhex(frame))
-            if shus_feedback is not None:
-                shus_feedback.publish(controller.client)
-            if scenario.bed_type == "lp_comfort":
-                # Replay a fresh .103 report for each independent action. Wave
-                # speed changes start in Wave with an active head and foot.
-                from custom_components.adjustable_bed.profiles.lp_comfort import CATALOG, STATE
-
-                mode = "22"
-                if command.name.startswith("select:massage_wave_speed="):
-                    catalog = CATALOG[scenario.entry_data.get("product_type", 10000)]
-                    mode = "00" if "wave" in catalog.modes else "10"
-                for target, callback in controller.client._subscribers:
-                    if target.uuid == STATE:
-                        callback(target, bytearray.fromhex(f"{mode}0080820000a411223340000000"))
-                if command.name.startswith("switch:control_lock="):
-                    locked = "80" if command.name.endswith("=on") else "00"
-                    controller.client._replies = {
-                        **scenario.replies,
-                        "write:474554205354415445": f"220080820000a41122334000{locked}00",
-                    }
             if scenario.bed_type == "sven":
                 # Independent cases start after an explicit user reconciliation.
                 # Off/pattern cases represent prior locally commanded active zones.
                 controller.confirm_massage_off(True)
                 if command.name in {"massage_off", "massage_mode_step"} or command.name.startswith("massage_timer_"):
                     controller._levels = [1, 1]
-            if scenario.bed_type == "ar_connect" and scenario.protocol_variant == "headboard":
-                # Replay the frozen source-derived FD01 chunk literals through
-                # the actual notification callback before independent actions.
-                from custom_components.adjustable_bed.profiles.ar_headboard import TRANSPORTS
-                rows = json.loads((REPO_ROOT / "tests/fixtures/ar_connect/parser-vectors.json").read_text())
-                for row in rows:
-                    if row["id"] in {"FD01.length", "FD01.first_chunk", "FD01.completed_chunks"}:
-                        for target, callback in controller.client._subscribers:
-                            if target.uuid == TRANSPORTS["routine"][1]:
-                                callback(target, bytearray.fromhex(row["input_hex"]))
-            if scenario.bed_type == "axis" and command.name in {"lights_on", "lights_off"}:
-                packet = bytes(12) + bytes((int(command.name == "lights_off"),))
-                for target, callback in controller.client._subscribers:
-                    callback(target, bytearray(packet))
-            if scenario.bed_type == "konfurt":
-                # Source-derived status16 admits the app's report-backed toggles.
-                # A new report is supplied for each independent action.
-                status = ("edfe0000000000000000000000000000" if command.name.endswith("=on")
-                          or command.name == "lights_on" else "edfe0000000000050400000000023200")
-                for target, callback in controller.client._subscribers:
-                    callback(target, bytearray.fromhex(status))
-            if scenario.bed_type == "ergoguest" and command.name in {"lights_on", "lights_off"}:
-                # Each action starts with the opposite state from a frozen DD report.
-                status = (
-                    "dd0000000000000000000000000000c0ff0000000000"
-                    if command.name == "lights_on"
-                    else "dd000000000000000000000000004002000000"
-                )
-                for target, callback in controller.client._subscribers:
-                    callback(target, bytearray.fromhex(status))
-            if scenario.bed_type == "flexispot":
-                # An unsolicited, source-derived complete settings report before
-                # each action admits read/modify/write without guessing state.
-                for target, callback in controller.client._subscribers:
-                    callback(target, bytearray.fromhex("9b002701651e02061eff01072d8002239500009d"))
-            if scenario.bed_type == "ghostbed":
-                from custom_components.adjustable_bed.codec import flexispot as ghost_codec
-                # Two banked unsolicited records admit exact read/modify/write.
-                # Empty alarms avoid imposing a schedule on every captured action.
-                for bank in (0, 0x80):
-                    status = ghost_codec.frame(0x27, bank | 1, {4: 0x65, 5: 30, 6: 2, 15: 3, 16: 0x95})
-                    for target, callback in controller.client._subscribers:
-                        callback(target, bytearray(status))
+            previous_inputs = len(recorder.device)
+            trigger = f"before:{command.name}"
+            if isinstance(client, FakeClient):
+                _before(client, scenario, command, trigger, shus_feedback)
+            else:
+                client.respond(trigger, "before", "-")
+            starts[command.name] = recorder.now_ms
             result = await _run_command(controller, recorder, clock, command)
+            if result["status"] == "unsupported" and len(recorder.device) != previous_inputs:
+                result["inputs"] = True
             if shus_feedback is not None:
                 shus_feedback.accept(recorder.events)
             # A cover that emits exactly what the matching move call did points to it.
@@ -6134,7 +6350,10 @@ async def _capture(
                 .replace("_close", "_down")
             )
             if command.name.startswith("cover:") and commands.get(twin) == result:
-                result = {"status": "same", "as": twin, "ok": result["status"]}
+                if result["status"] == "unsupported":
+                    result["declared"] = command.declared
+                else:
+                    result = {"status": "same", "as": twin, "ok": result["status"]}
             commands[command.name] = result
         # Let delayed work from the final command run before cleanup cancels it.
         clock.begin_phase()
@@ -6149,15 +6368,21 @@ async def _capture(
         if scenario.bed_type == "rize_aviada" or scenario.bed_type in IFLEX_RECEIVER_KEYS:
             clock.begin_phase()
             recorder.events.clear()
+            starts["disconnect"] = recorder.now_ms
             commands["disconnect"] = await _timed(
                 controller.async_prepare_disconnect(controller.client), recorder, clock
             )
 
+    for name, at in starts.items():
+        commands[name]["at_ms"] = at
     gaps = [
         c.name for c in plan if c.is_gap(commands[c.name].get("ok", commands[c.name]["status"]))
     ]
     info: dict[str, Any] = {
         "bed_type": scenario.bed_type,
+        "setup": setup,
+        "device": recorder.device,
+        "published": recorder.published,
         "controller": type(controller).__name__,
         "module": type(controller).__module__.removeprefix("custom_components.adjustable_bed.beds."),
         "pulse": [
@@ -6209,26 +6434,30 @@ async def capture_all(only: list[str] | None = None) -> dict[str, Any]:
                         properties = {**layout.get("properties", {}), "*": list(scenario.properties)}
                     layout = {**layout, "properties": properties}
                 result[scenario.id] = await capture_scenario(scenario, layout, frozen)
-            except Exception as err:  # noqa: BLE001 - a scenario that cannot build is data too
-                result[scenario.id] = {
-                    "bed_type": scenario.bed_type,
-                    "build_error": f"{type(err).__name__}: {err}",
-                }
+            except Exception as err:
+                raise RuntimeError(f"capture failed for {scenario.id}") from err
             if os.environ.get("WIRE_SNAPSHOT_VERBOSE"):
                 elapsed = _REAL_CLOCK[0]() - started
                 print(
                     f"seed={os.environ.get('PYTHONHASHSEED', 'unset')} {scenario.id} {elapsed:.1f}s",
                     file=sys.stderr, flush=True,
                 )
-    return {"schema": SCHEMA_VERSION, "scenarios": result}
+    return {
+        "schema": SCHEMA_VERSION,
+        "capture": {**capture_settings(), "entry_defaults": _base_entry_data()},
+        "scenarios": result,
+    }
+
+
+def _visible(result: dict[str, Any]) -> bool:
+    return result["status"] != "unsupported" or bool(result.get("declared") or result.get("inputs"))
 
 
 def render(snapshot: dict[str, Any]) -> str:
     """Stable text form: one line per command so diffs stay reviewable.
 
     Characteristic UUIDs are replaced by their first eight hex digits (the full
-    UUID where two share them) and listed once under ``chars``. Commands a
-    controller does not support are omitted.
+    UUID where two share them) and listed once under ``chars``.
     """
     uuids = sorted(
         {
@@ -6245,15 +6474,27 @@ def render(snapshot: dict[str, Any]) -> str:
     aliases = {uuid: name for name, uuid in previous.items()}
     short = {u: aliases.get(u, u[:8] if prefixes.count(u[:8]) == 1 else u) for u in uuids}
     lines = ["{", f'"schema": {snapshot["schema"]},']
+    lines.append('"capture": ' + json.dumps(snapshot["capture"], sort_keys=True) + ",")
     lines.append('"chars": ' + json.dumps({short[u]: u for u in uuids}, sort_keys=True) + ",")
     lines.append('"scenarios": {')
     blocks: list[str] = []
     for sid, entry in sorted(snapshot["scenarios"].items()):
         head = {k: v for k, v in entry.items() if k != "commands"}
-        block = [f"{json.dumps(sid)}: {{", f'"info": {json.dumps(head, sort_keys=True)},']
+        device = head.pop("device")
+        published = head.pop("published")
+        meta = json.dumps(head, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        block = [f"{json.dumps(sid)}: {{", f'"info": {meta[:-1]},']
+        for key, stream in (("device", device), ("published", published)):
+            records = ",\n".join(
+                json.dumps(row, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                for row in stream
+            )
+            block.append(f'"{key}": [' + ("\n" + records + "\n" if records else "") + "]")
+            block[-1] += "," if key == "device" else "},"
+
         rows = []
         for name, cmd in entry.get("commands", {}).items():
-            if cmd["status"] == "unsupported":
+            if not _visible(cmd):
                 continue
             if "writes" in cmd:
                 cmd = {**cmd, "writes": [[w[0], short[w[1]], *w[2:]] for w in cmd["writes"]]}
@@ -6288,9 +6529,83 @@ def seed_differences(first: str, second: str) -> list[str]:
     ] + [f"{sid}/info" for sid in a if a[sid].get("info") != b.get(sid, {}).get("info")]
 
 
+def _compare_replay(
+    expected: dict[str, Any], actual: dict[str, Any], chars: dict[str, str],
+) -> str | None:
+    """Compare exact input consumption, outputs and outcome. Return the first divergence."""
+    commands = {
+        k: v for k, v in actual["commands"].items() if _visible(v)
+    }
+    if actual.get("build_error") != expected["info"].get("build_error"):
+        return f"build: {actual.get('build_error')}"
+    if actual["pulse"] != expected["info"]["pulse"]:
+        return "pulse settings"
+    if list(expected["commands"]) != list(commands):
+        diff = set(expected["commands"]) ^ set(commands)
+        return f"command order or selection: {sorted(diff)[:3]}"
+    for name, stored in expected["commands"].items():
+        result = commands[name]
+        if "writes" in stored:
+            stored = {**stored, "writes": [[w[0], chars[w[1]], *w[2:]] for w in stored["writes"]]}
+        if result != stored:
+            return f"command {name}: {str(result)[:160]} != {str(stored)[:160]}"
+    for stream in ("device", "published"):
+        rows, wanted = actual[stream], expected["info"][stream]
+        for index, (got, want) in enumerate(zip(rows, wanted, strict=False)):
+            if got != want:
+                return f"{stream} at {index}: {str(got)[:160]} != {str(want)[:160]}"
+        if len(rows) != len(wanted):
+            return f"{stream} length: {len(rows)} != {len(wanted)}"
+    return None
+
+
+async def replay(snapshot: dict[str, Any], only: list[str] | None = None) -> dict[str, str]:
+    """Rebuild solely from saved setup. No scenario catalog, GATT file or simulated bed."""
+    from freezegun import freeze_time
+
+    # HA compiles datetime decoders on import. Do that before freezegun replaces datetime.
+    import custom_components.adjustable_bed.controller_factory  # noqa: F401
+
+    settings = dict(snapshot["capture"])
+    defaults = settings.pop("entry_defaults")
+    if snapshot["schema"] != SCHEMA_VERSION or settings != capture_settings():
+        raise ValueError("unsupported snapshot schema or capture constants")
+    failures: dict[str, str] = {}
+    selected = only or list(snapshot["scenarios"])
+    with freeze_time(settings["instants"][0]["utc"], real_asyncio=True) as frozen:
+        for sid in selected:
+            entry = snapshot["scenarios"][sid]
+            info = entry["info"]
+            try:
+                scenario, layout = _restore(sid, info)
+                actual = await capture_scenario(
+                    replace(scenario, entry_defaults=defaults), layout, frozen, device=info["device"]
+                )
+                if reason := _compare_replay(entry, actual, snapshot["chars"]):
+                    failures[sid] = reason
+            except Exception as err:  # noqa: BLE001 - report all failures, including bad inputs
+                failures[sid] = f"{type(err).__name__}: {err}"
+            if os.environ.get("WIRE_SNAPSHOT_VERBOSE"):
+                print(f"replay {sid}: {failures.get(sid, 'ok')}", file=sys.stderr, flush=True)
+    return failures
+
+
+def _replay_file(path: Path, only: list[str] | None) -> int:
+    snapshot = json.loads(path.read_text())
+    failures = asyncio.run(replay(snapshot, only))
+    total = len(only or snapshot["scenarios"])
+    print(f"Replayed {total - len(failures)}/{total} scenarios identically")
+    for sid, reason in failures.items():
+        print(f"  {sid}: {reason}")
+    return int(bool(failures))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--check", action="store_true", help="fail if the snapshot is stale")
+    parser.add_argument(
+        "--replay", type=Path, nargs="?", const=SNAPSHOT_PATH, help="replay a recorded file alone"
+    )
     parser.add_argument("--list", action="store_true", help="list scenario ids")
     parser.add_argument("--only", nargs="*", help="limit to these scenario ids (no write)")
     parser.add_argument("--probe", action="store_true", help=argparse.SUPPRESS)
@@ -6303,6 +6618,8 @@ def main() -> int:
         )
     logging.disable(logging.CRITICAL)
 
+    if args.replay:
+        return _replay_file(args.replay, args.only)
     if args.list:
         for scenario in build_scenarios():
             print(scenario.id)
@@ -6312,8 +6629,9 @@ def main() -> int:
     if verbose:
         faulthandler.dump_traceback_later(120, repeat=True)
     try:
-        probe = None
-        if args.check:
+        probe = playback = None
+        if args.check and not args.only:
+            playback = subprocess.Popen([sys.executable, __file__, "--replay"])
             # A second hash seed, captured in parallel: new set-order dependence fails.
             probe = subprocess.Popen(
                 [sys.executable, __file__, "--probe"],
@@ -6326,8 +6644,9 @@ def main() -> int:
             print(text, end="")
             return 0
         if args.check:
-            assert probe is not None
+            assert probe is not None and playback is not None
             probed, _ = probe.communicate()
+            playback.wait()
             committed = SNAPSHOT_PATH.read_text()
             if committed != text:
                 diff = difflib.unified_diff(
@@ -6339,15 +6658,19 @@ def main() -> int:
             if probe.returncode:
                 print("the second-seed capture failed")
                 return 1
-            if differing := seed_differences(text, probed):
+            if text != probed and (differing := seed_differences(text, probed)):
                 print("output depends on the hash seed (set iteration order):")
                 print("\n".join(differing[:20]))
                 return 1
-            return 0
+            return int(bool(playback.returncode))
         SNAPSHOT_PATH.write_text(text)
         print(f"wrote {SNAPSHOT_PATH.relative_to(REPO_ROOT)}")
         return 0
     finally:
+        for process in (probe, playback):
+            if process is not None and process.poll() is None:
+                process.terminate()
+                process.wait()
         if verbose:
             faulthandler.cancel_dump_traceback_later()
 

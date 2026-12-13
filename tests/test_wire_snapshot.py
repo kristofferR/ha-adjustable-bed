@@ -85,22 +85,25 @@ def test_wire_bytes_match_committed_snapshot(wire_catalog, part: int) -> None:
         for command in scenario["commands"].values()
         for write in command.get("writes", [])
     }
-    expected = {
-        "schema": committed["schema"],
-        "chars": {key: value for key, value in committed["chars"].items() if key in used_chars},
-        "scenarios": scenarios,
-    }
-    expected_text = json.dumps(expected, sort_keys=True, indent=2)
-    fresh_text = json.dumps(json.loads(result.stdout), sort_keys=True, indent=2)
-    diff = difflib.unified_diff(
-        expected_text.splitlines(), fresh_text.splitlines(),
-        "committed", "fresh", n=0, lineterm="",
-    )
-    assert fresh_text == expected_text, (
-        "Bytes on the wire changed. Review the diff, and if the change is deliberate "
-        "regenerate with `uv run --no-sync python scripts/wire_snapshot.py`:\n"
-        + "\n".join(line[:240] for _, line in zip(range(20), diff, strict=False))
-    )
+    fresh = json.loads(result.stdout)
+    assert fresh["schema"] == committed["schema"]
+    assert fresh["capture"] == committed["capture"]
+    assert fresh["chars"] == {k: v for k, v in committed["chars"].items() if k in used_chars}
+    assert fresh["scenarios"].keys() == scenarios.keys()
+    # Limit diagnostic output and diff work to the first failing scenario.
+    for sid, expected in scenarios.items():
+        actual = fresh["scenarios"][sid]
+        if json.dumps(actual) == json.dumps(expected):
+            continue
+        diff = difflib.unified_diff(
+            json.dumps(expected, indent=2).splitlines(), json.dumps(actual, indent=2).splitlines(),
+            "committed", "fresh", n=0, lineterm="",
+        )
+        pytest.fail(
+            f"Wire snapshot changed for {sid}. Review the diff before regenerating with "
+            "`uv run --no-sync python scripts/wire_snapshot.py`:\n"
+            + "\n".join(line[:240] for _, line in zip(range(20), diff, strict=False))
+        )
 
 
 @pytest.mark.parametrize("hash_seed", ("0", "1"))
@@ -112,7 +115,7 @@ def test_wire_subprocess_diagnostic_routing(monkeypatch, verbose, returncode, ha
     else:
         monkeypatch.delenv("WIRE_SNAPSHOT_VERBOSE", raising=False)
     stderr = None if verbose else "snapshot stderr"
-    committed = {"schema": 3, "chars": {}, "scenarios": {"one": {"commands": {}}}}
+    committed = {"schema": 4, "capture": {}, "chars": {}, "scenarios": {"one": {"commands": {}}}}
     stdout = "snapshot stdout" if returncode else json.dumps(committed)
     run = Mock(return_value=subprocess.CompletedProcess([], returncode, stdout, stderr))
     monkeypatch.setattr(subprocess, "run", run)
@@ -150,7 +153,39 @@ def test_existing_snapshot_has_canonical_rendering_without_capture() -> None:
                 if "writes" in command else command
             )
         scenarios[sid] = {**entry["info"], "commands": commands}
-    assert tool.render({"schema": stored["schema"], "scenarios": scenarios}) == text
+    assert tool.render({**stored, "scenarios": scenarios}) == text
+
+
+async def test_replay_uses_saved_inputs_and_detects_changed_publications(monkeypatch) -> None:
+    tool = _load_tool()
+    snapshot = json.loads(tool.SNAPSHOT_PATH.read_text())
+    sid = "caresse_limoss"
+    snapshot["scenarios"] = {sid: snapshot["scenarios"][sid]}
+    forbidden = Mock(side_effect=AssertionError("replay accessed capture inputs"))
+    monkeypatch.setattr(tool, "build_scenarios", forbidden)
+    monkeypatch.setattr(tool, "_base_entry_data", forbidden)
+    monkeypatch.setattr(tool.FakeClient, "__init__", forbidden)
+    monkeypatch.setattr(tool, "LAYOUTS_PATH", None)
+    assert await tool.replay(snapshot) == {}
+    snapshot["scenarios"][sid]["info"]["published"][0][-1] = "incorrect publication"
+    assert "published" in (await tool.replay(snapshot))[sid]
+    forbidden.assert_not_called()
+
+
+async def test_recorded_link_drop_and_read_value() -> None:
+    tool = _load_tool()
+    clock = tool.FakeClock()
+    recorder = tool.Recorder(clock)
+    events = [[0, 1, "value", "status", "01"], [80, 2, "disconnect", "-", ""]]
+    client = tool.ReplayClient(recorder, {"pool": ["status"]}, events)
+    with tool.virtual_time(clock):
+        clock.begin_phase()
+        assert await client.read_gatt_char("status") == b"\x01"
+        await client.write_gatt_char("status", b"\x02")
+        assert client.is_connected
+        await asyncio.sleep(0.1)
+        assert not client.is_connected
+        assert recorder.device == events
 
 
 async def test_virtual_clock_orders_sleeps_and_timeouts() -> None:
