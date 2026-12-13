@@ -5,7 +5,7 @@
   "scenarios": {
     "cheerssleep": {"bed_type": "cheerssleep", "entry_data": {"product_type": "45"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "cheerssleep:134": {"bed_type": "cheerssleep", "entry_data": {"product_type": "134"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
-    "cheerssleep:135": {"bed_type": "cheerssleep", "entry_data": {"product_type": "135"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "cheerssleep:135": {"bed_type": "cheerssleep", "entry_data": {"product_type": "135"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"], "receiver_options": {"drop_first_query_after_resubscribe": true}},
     "cheerssleep:136": {"bed_type": "cheerssleep", "entry_data": {"product_type": "136"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "cheerssleep:137": {"bed_type": "cheerssleep", "entry_data": {"product_type": "137"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "cheerssleep:138": {"bed_type": "cheerssleep", "entry_data": {"product_type": "138"}, "layout_id": "cheerssleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
