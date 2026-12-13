@@ -1962,3 +1962,191 @@ alarm capability on all connected controllers.
   including the shared Pairlink logic total 3,024 lines plus 90 for the
   interface and registry. No production file has changed. All changes
   remain local. The final log update is documentation only.
+
+## Six parallel assignments, 2026-12-13 UTC
+
+Started at 15:32:43 from `4039c26a7`. Each assignment owned its receiver,
+input, generated snapshot and test. The integration owner handled shared
+code, review, validation and publication to the pilot branch. There were
+no file conflicts. The previous checkpoint was pushed at 15:36:08, the
+shared changes and first three receivers at 15:46:01, and all six at
+15:56:14. No production change, tracker edit or update to main.
+
+### Elapsed time and size
+
+Times run from dispatch to delivery, including setup. The acceptance
+column is the time of the separate commit on the pilot branch. Review,
+implementation and test runs overlap. Waiting for acceptance includes
+queue time and work on other families.
+
+| Family | Work window | Elapsed | Accepted | Cases | Command rows | Receiver lines | Accepted diff | Commit |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| ORE Comfort Bed | 15:34:47–15:40:25 | 5:39 | 15:45:44 | 8 | 400 → 424 | 119 | +368/−37 | `6ebcad74d` |
+| OkimattMotion | 15:34:53–15:39:00 | 4:07 | 15:45:39 | 2 | 94 → 98 | 107 | +244/−5 | `8971e97c9` |
+| Smart Comfort | 15:34:59–15:42:08 | 7:09 | 15:47:21 | 2 | 124 → 134 | 174 | +1,093/−14 | `dbcca724d` |
+| Shuda | 15:35:08–15:38:49 | 3:41 | 15:45:34 | 1 | 46 → 48 | 90 | +218/−13 | `9335075c1` |
+| Dandy Home | 15:35:15–15:43:14 | 7:59 | 15:53:02 | 1 | 43 → 49 | 122 | +343/−49 | `3881241d6` |
+| Motion Bed FF | 15:35:22–15:41:27 | 6:06 | 15:51:57 | 1 | 77 → 87 | 187 | +3,205/−363 | `f289aab1b` |
+
+The six assignments took 34:41 in aggregate, 8:28 elapsed and 5:52
+median. The last acceptance came 18:15 after first dispatch, 9:47 after
+the last delivery. The shared work from 15:38:32 to 15:42:49 added 87
+lines and removed six in seven files (`c1886a042`). Each family changed
+four files. Together they changed 31 files +5,558/−487 before this log,
+including 18 Python files +1,726/−6 and 799 receiver lines.
+
+| Family | Snapshot bytes | Input bytes | Family check before / submitted / accepted (s) | Protocol branches before → after / total |
+| --- | ---: | ---: | ---: | ---: |
+| ORE Comfort Bed | 93,418 → 108,376 | 1,954 → 1,760 | 5.160 / 2.380 / 2.336 | 19 → 19 / 30 |
+| OkimattMotion | 31,330 → 32,983 | 419 → 487 | 5.100 / 2.510 / 2.375 | 26 → 27 / 48 |
+| Smart Comfort | 29,929 → 72,696 | 987 → 889 | 5.785 / 2.297 / 2.190 | 46 → 58 / 88 |
+| Shuda | 15,372 → 16,196 | 549 → 460 | 4.865 / 2.435 / 4.918 | 54 → 55 / 110 |
+| Dandy Home | 13,287 → 22,258 | 427 → 876 | 4.821 / 2.162 / 2.233 | 41 → 100 / 198 |
+| Motion Bed FF | 48,217 → 188,203 | 250 → 345 | 4.570 / 2.480 / 2.241 | 172 → 259 / 720 |
+
+Before means ordinary check in the assignment checkout. Submitted means
+strict check except for Motion Bed, which failed strict and passed ordinary.
+Accepted means a fresh strict check in the combined tree at that commit.
+Setup, file caches and different machine load confound timing comparisons.
+Branch counts group directly named modules under beds, codec and profiles.
+
+### Evidence and acceptance decisions
+
+Verified 339 entries in 12 frozen report manifests and 23 in the Dandy
+Home candidate and follow-ups. Five submissions reached Full, covering
+14 of 15 scenarios. Three went in unchanged. All 784 prior commands
+kept their IDs. The 56 additional rows include 15 pairs of expiry and
+explicit STOP. Fourteen use renewable streams. Motion Bed uses a finite
+press interrupted at 325 ms or released at 650 ms. Its app sends one
+movement frame. A second STOP after cleanup in this direct call path
+does not establish what a scheduler or the physical bed will do.
+
+- ORE Comfort Bed, OkimattMotion and Shuda had no unexplained or intended
+  failures. The ORE P1 tables for OKIN Comfort Bed 1.1.6, AMERICANSTAR
+  1.0, Avanti Bases 1.0.5, Bedsense Bases 1.1, Dynasty Bases 1.0.2 and
+  MaxCoil Una 1.1.0 agree on all 34 literals. The eight cases emit 30.
+  OkimattMotion 1.1.1 covers products 20 and 30, including the combined
+  movement gate, alarm time and cancel. Both protocols are write-only.
+  State tracks commands, with synthetic ATT properties. Shuda 1.0.6
+  supplies ISO weekday and slot layouts. A numbered query reads back
+  07:30 enabled in slot 1 and 22:05 retained after disabling slot 2.
+  Reply latency and retention of opaque fields are synthetic. Slot 3
+  has no hardware confirmation.
+- Smart Comfort passed strict replay before review. At 15:46:19 a new
+  test showed that changing one seat's light changed another seat's
+  readback. SYNARGY 1.1.0 and Synergy 2.2.0 both address accessories and
+  queries by seat. Separated the state, checked RGB addressing and
+  captured an untouched second seat on each app. Travel, starting state
+  and notification timing are synthetic. No failed command or identified
+  controller defect. Submission was +1,056/−14 with 162 receiver lines.
+- DANDY HOME 1.0.50 supplied the OK6 VERSION_6 frames. Its corrected
+  schedule vectors and recheck establish Sunday bit zero. At the two
+  instants the one-shot masks are 20 and 10 hex, with AA for the repeat.
+  Initial empty slot and readback time are synthetic. One clock failure
+  came from a movement-only simulated link. Recorded the scanner sighting
+  for later address lookup, RX and dual TX properties. Startup and sync
+  now exchange status and clock frames. The other 25 changed commands
+  only acknowledge the last STOP of each release burst on native BlueZ.
+  The original write-without-response layout remains a focused test.
+  It advertises both time controls at the controller level but cannot
+  write either. Adding it as a second case would leave genuine missing
+  time coverage. Kept the strict rule. Three unsupported separate Feet
+  probes have precise expected errors. The 300 ms cover tap had ended
+  too soon. An opt-in timed move uses the real 30 s motor ceiling.
+  Submission was +320/−49. Added the movement-only test in review.
+- Motion Bed FF, com.sn.blackdianqi 1.24, QMS-IQ K1/W1. Kept the two
+  pre-status OFF rejections and matched the exact actions and error.
+  With an unknown toggle state, an OFF request could send ON. Verified
+  successful OFF writes for both switches after status and read back
+  their effect. Replaced a constant sample with raw position updates on
+  the virtual clock. Initial silence, one count per 250 ms and initial
+  values are simulated. Physical units are unknown. Submission was
+  +3,150/−361 with 169 receiver lines.
+- Two possible integration problems remain in Motion Bed sleep adjustment.
+  Checked the report's semantics table and its linked activity and layout.
+  The Head actions in `beds/motion_bed/actions.py` select Back (03/04,
+  field C) and Back selects Head (01/02, field A). Ordinary W1 moves
+  are separate. The app also hides Head and Lumbar for the QMS-IQ sleep
+  adjustment page while the integration exposes all four. These calls
+  succeed on the wire. Full describes replay coverage and cannot prove
+  the label or product gate is correct. No production fixes here.
+
+### Combined checks and remaining effort
+
+- 15:40:00–15:42:39 the complete guard passed in 159.302 s with the
+  scanner change and the previous family files. The preceding checkpoint
+  took 177.951 s. At 15:42:35 the shared tests passed (38), followed by
+  a project type check. Each family commit passed its scoped strict
+  check, standard-library reader, Ruff and focused tests. The combined
+  project suite ran once after integration.
+- 15:53:02–15:55:57 the project type check passed, listing 2,473 IDs
+  took 0.228 s and the combined guard replayed 2,473/2,473 in 173.224 s.
+  The 13.922 s difference from the earlier run is within the spread
+  across recent checks on this shared machine. The schema 3 baseline was
+  293.243 s. The tracker moved from 16 to 22 Full families (395 to 410
+  scenarios). All 140,089 original scenario and command pairs remain. The
+  schema 4 total is 142,618. Declared gaps fell from 1,007 to 1,004.
+  Five new explanations bring the intended count to 5,974. One clock
+  failure now succeeds. No open gaps remain in these six families.
+- 15:53:35–15:53:42 replayed all 15 cases under two hash seeds with
+  capture factories, plans, models and data files blocked. At 15:54:00
+  tested 21 structurally valid changes. All produced a divergence.
+  These included motion instead of STOP, incorrect clock and weekday,
+  stale seat and alarm status, wrong counters and a different receiver
+  advertisement. The last one surfaced as a missing required diagnostic
+  key. At 15:55:13 replay also passed after renaming all 15 cases and
+  795 non-reserved command IDs and sorting the JSON keys.
+- 15:56:03–15:59:04 repeated the complete guard with branch coverage.
+  It gained 163 branches and lost three, from 23,271 to 23,431 of 56,206
+  (41.40% to 41.69%) and 126,475 to 126,831 lines. All three losses
+  were the movement-only Dandy Home paths in the snapshot. The separate
+  test exercises them. At 16:00:13 also replayed the old file alone.
+- 16:00:13 enumerated 65,536 group/value pairs with valid checksums per
+  layout. ORE motor counts 2, 3 and 4 admitted 32, 32 and 34 frames.
+  OkimattMotion products 20 and 30 admitted 29 and 31. Every accepted
+  frame occurs in the corresponding frozen table. All 10,112 single-bit
+  changes to those frames were rejected.
+- 16:01:35–16:01:40 independent JavaScript and Python readers produced
+  the same digest for the ordered calls, operations, device events and
+  publications over 4,946 runs. Both expanded 1,424,532 operations,
+  44,395 device events and 485,383 publications. At 16:04:03 compared
+  the joined files. Only the 15 assigned cases changed. The other 2,458
+  and all shared fields remained identical.
+- 16:04:25 measured the 197 snapshot files at 51,405,853 → 51,615,012
+  bytes and 197 input files at 791,760 → 791,991 bytes. Motion Bed
+  accounted for 139,986 of 209,159 new snapshot bytes. Its 42 events
+  produce 5,906 publications across both instants. The joined export
+  is 51,222,557 bytes, 3,351,024 with gzip. Packing inputs and snapshots
+  together with one thread and no object or delta reuse took 3,562,073
+  bytes before and 3,584,384 after. Both revisions together took
+  3,585,158 bytes, an increment of 23,085 over the earlier one alone.
+- 16:05:48–16:05:52 exported just these six families (433,514 bytes).
+  The reader expanded 7,672 operations, 420 device events and 7,444
+  publications. All 15 cases replayed in isolation with Full required.
+  The complete joined file and directory generated identical tracker
+  reports. At 16:07:03–16:07:09 recaptured the 15 cases with a third
+  hash seed and process zones Pacific/Kiritimati and America/St_Johns.
+  Both outputs matched the smaller export byte for byte.
+- 15:59:04–16:12:49 ran the full suite under `heavy` with four workers.
+  107,241 passed, one skipped and 44 warnings. Pytest took 816.85 s,
+  824.876 s including startup and shutdown. All snapshot capture and
+  replay partitions passed. The slowest took 25.78 s. The interval
+  from first dispatch through the combined checks was 38:03.
+
+The remaining 174 families contain 2,063 scenarios. Forty-seven families
+have more than eight cases each and account for 1,633 of the remaining
+scenarios and 664 declared gaps. Ten families still contain 25 scenarios
+with no successful command. All 811 clock controls have examples, while
+631 of 879 alarm-capable cases still need enabled time examples. There
+are 8,818 unmarked failed rows across the two instants, including probes
+outside advertised controls. Many share a cause.
+
+Keep the previous per-family planning ranges. With the current branch,
+126 One-way families at 20 minutes take 42 hours, 48 Partial at 50
+minutes take 40 hours and final integration takes about four hours.
+That is 86 hours of effort, roughly 47–152 hours at the earlier bounds.
+The sample covers small, well-documented routes. It cannot establish a
+sixfold reduction in calendar time. Start with four assignments per
+reviewer, up to six when most have simple command tables. Keep shared
+edits and combined checks with the reviewer. Split large assignments by
+independent protocol route, with a single writer for each family file.
