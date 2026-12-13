@@ -10,7 +10,7 @@ import pytest
 from bleak import BleakClient
 
 from custom_components.adjustable_bed.beds.motionflex.controller import select_link
-from scripts import wire_contract, wire_inputs, wire_store
+from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.motionflex import build
 from scripts.wire_snapshot import FakeServices
@@ -61,7 +61,7 @@ def test_source_vectors_and_virtual_travel() -> None:
     write(300, "6e08010178")
     write(600, "6e0a000179")
     write(900, "6e15010185")
-    assert replies == ["6e09010078", "6e0e00037f", "6e16010186"]
+    assert replies == ["6e09010078", "6e0e00037f", "6e16010186", "6e90b000ae"]
 
     write(1000, "6e01002493")
     # Both the checksum and side matter. Wrong-role TX must fail before decoding.
@@ -78,7 +78,7 @@ def test_source_vectors_and_virtual_travel() -> None:
     assert replies[-1] == "6e200e01020200012c023700646b"
     receiver.respond("before", "-", b"", 2400, notify)
     write(2500, "6e01006edd")
-    assert len(replies) == 4
+    assert len(replies) == 5
 
     write(2600, "6e200501000094")
     assert replies[-1] == "6e200d0501020300071e81014d"  # Dec 5 Q2 list sample.
@@ -100,6 +100,15 @@ def test_wwr_only_is_not_a_writer() -> None:
         select_link(client, 1)
     with pytest.raises(ValueError, match="unexpected MotionFlex GATT"):
         recipe.bed.respond("subscribe", _W1_RX, b"", 0, lambda *_: None)
+
+
+async def test_series_two_replay_detects_repeated_alarm_reply_in_place_of_light() -> None:
+    sid = "motionflex:series_2:w1"
+    data = _snapshot()
+    replies = data["scenarios"][sid]["info"]["device"]
+    replies[1][4] = replies[0][4]
+    # Neither menu controls this product, so the old writes still match.
+    assert "published" in (await wire_snapshot.replay(data, [sid]))[sid]
 
 
 def _simple(opcode: int, nordic: bool) -> str:
@@ -204,6 +213,10 @@ def test_captured_routes(instant: int) -> None:
         else:
             cap_clock, cap_light = [event[4] for event in wire.device[:2]]
             assert (cap_clock, cap_light) == ("6e09010078", "6e0e00037f")
+            assert [row[4] for row in wire.published if row[3] == "observed"][:2] == [
+                {"alarm_capability": True},
+                {"alarm_capability": True, "light_capability": True},
+            ]
             if rgb:
                 assert rows["lights_on"]["status"] == "unsupported" and not writes["lights_on"]
                 assert rows["lights_on"]["intended"] and "expect" not in rows["lights_on"]["call"]
@@ -282,6 +295,15 @@ def test_captured_routes(instant: int) -> None:
             # The cancel notification publishes the previous alarm until both writes complete.
             assert alarms == [enabled, enabled, disabled]
         elif rgb and not malformed:
+            assert [evt[4] for evt in wire.device[2:4]] == ["6e16010186", "6e90b000ae"]
+            assert [
+                row[3:]
+                for row in wire.published
+                if row[1] == 4 and row[3].startswith("motionflex_music_")
+            ] == [
+                ["motionflex_music_bluetooth", False],
+                ["motionflex_music_source", "Bluetooth"],
+            ]
             query = "6e200501000094"
             assert writes["repeat_alarm:add"] == [query, "dc200d0501010100061e45f973", query]
             assert writes["repeat_alarm:edit"] == [query, "dc200d0501010300072d46018e", query]
@@ -304,7 +326,7 @@ def test_captured_routes(instant: int) -> None:
                 edit[0]["preset_code"],
             ) == (3, 45, [], 0x46)
             assert delete == [add[1]]
-            if "observe_after_notify" in rows["connect"]["call"]:
+            if reconnect in rows:
                 angles = [
                     event[4][20:22]
                     for event in wire.device
@@ -331,10 +353,11 @@ def test_captured_routes(instant: int) -> None:
                     writes[reconnect][1:3],
                     frozen + timedelta(milliseconds=rows[reconnect]["at_ms"]),
                 )
-                assert [event[4] for event in wire.device[-3:]] == [
+                assert [event[4] for event in wire.device[-4:]] == [
                     "6e09010078",
                     "6e0e00037f",
                     "6e16010186",
+                    "6e90b000ae",
                 ]
                 assert writes["after_reconnect:lights_off"] == [_simple(0x75, nordic)]
     assert set(selectors) == _LEGACY | {"series_1", "series_2", "series_3"}

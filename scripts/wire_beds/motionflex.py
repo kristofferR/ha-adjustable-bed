@@ -33,6 +33,7 @@ _ROLES: Final = {
 _BOOT: Final = ("6e02010071", "6e08010178", "6e0a000179", "6e15010185")
 _CLOCK_CAP = bytes.fromhex("6e09010078")
 _LIGHT_CAP = bytes.fromhex("6e0e00037f")
+_MUSIC_CAP = bytes.fromhex("6e16010186")
 _ALARMS = bytes.fromhex("6e200501000094")
 _STOP = 0x6E
 _MASSAGE = {0x48, 0x4C, 0x4E, 0x5E, 0x5F, 0x61, 0x63}
@@ -139,6 +140,10 @@ class _Bed:
         elif action == "write" and uuid == self.tx and self.subscribed and self.rx is not None:
             if reply := self._write(data):
                 notify(self.rx, reply)
+                if reply == _MUSIC_CAP:
+                    # Dec 5 common status, H=b. Retain the original synthetic
+                    # idle sample separately from discovery of the music page.
+                    notify(self.rx, bytes.fromhex("6e90b000ae"))
         else:
             raise ValueError(f"unexpected MotionFlex GATT {action} on {uuid}")
         return b""
@@ -195,7 +200,7 @@ class _Bed:
             return _LIGHT_CAP if self.light_reported else _LIGHT_CAP + b"\0"
         if step == 3 and self.model == "series_3" and not self.malformed:
             # Keep the two original speaker probes reachable via the source capability literal.
-            return bytes.fromhex("6e16010186")
+            return _MUSIC_CAP
         return b""
 
     def _clock(self, data: bytes) -> None:
@@ -442,6 +447,7 @@ def build(route: Route) -> Recipe | None:
         stop_ms=1375,
         extra=extra,
         observe_after=after,
-        observe_after_notify=("observed",) if (bed.report_motion or bed.malformed) else (),
+        # Series 1/2 parse these menu replies even without an alarm or RGB entity.
+        observe_after_notify=("observed",),
         loss_after_ms=150 if bed.report_motion else None,
     )
