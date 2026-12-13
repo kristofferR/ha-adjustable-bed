@@ -397,3 +397,115 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 05:56:35 seed 0 parts 2 and 3 passed. 05:56:42 seed 1 parts 2 and 3
   passed. All 28 focused checks passed across the split runs.
 - 05:56:49 end of phase 4. Stopping the timed pilot here per budget.
+
+## Second window
+
+- 06:09:08 resumed the same local branch and environment for another 150 min
+  solo. Budget ends at 08:39:08 UTC. Starting from the validated 33,811,775
+  byte fixture, 288.447 s for --check and 1.998 s for --list. No new setup.
+- 06:09:24 began the large-family test with MLILY 1.0.3. Its 322 scenarios
+  represent 161 selectable faceplates on two different BLE transports.
+- 06:09:50 verified com.richmat.mily 1.0.3 (4), 2026-12-01, and the Dec 5
+  addendum by SHA-256. The 2026-10-13 directory had a search log only. The
+  December audit is PARTIAL with ordinary P1/P2 accepted. At 06:10:00 the
+  reproducer passed 507 vectors and 19,162 layout-to-command references.
+  The reports cover two ordinary encodings, dynamic gesture overrides, the
+  settings exchange, release timing, timers, mode, alarm ACKs and gates.
+  Physical accessories and reply latency are synthetic. There is no motor
+  readback in these routes. No app artifacts were opened.
+- 06:10:28–06:10:56 replayed 322 cases to classify the original 5,623 errors.
+  5,491 ServiceValidationErrors and 132 missing save slots. Existing
+  aliases all succeed. The 14 declared gaps are nine P2-only controls on
+  GVRM W1 and five P1-only selectors on BTRM and FNRM N1. Another GVRM
+  control, preset_lounge, is also P2-only. All are intended rejections.
+- 06:11:25 checked individual gesture bindings. D6RM has only Motor 3.
+  DYRM has two status-2 (one-shot) opposed buttons and no held control.
+  Use its first button in two interrupted finite probes. It must not be
+  classified as renewable based on a family execution flag.
+- 06:12:08 independently checked ordinary opcodes by faceplate and route.
+  32,624 expanded non-release writes match frozen widget bindings and 20
+  direct timers match the documented helper. Two P2 memory saves on A3RM
+  diverge. The XML has old-long 43/45, but the report explicitly says that
+  field is never loaded. Its executable binding vectors P2-layout-042/050
+  use 2b/2c. The integration and its tests use 43/45. Count as one app
+  parity defect affecting two commands. Preserve the observed bytes. The
+  actual hardware response to either sequence has not been established.
+- 06:14:12 shared lease selection handles a numbered cover. The same model
+  handles both transports, including alarm pairing and accessory state.
+  Added LED RGB and aroma writes on the two Y6RM routes. At 06:14:26
+  nine trial cases replayed (8.412 s). One extra, nonexistent ID was
+  silently ignored by --only. A filtered check must reject unknown IDs.
+  06:14:38 started both-clock capture of the entire family.
+- 06:15:30 964 tests passed covering the model and MLILY Classic. Type and
+  lint clean (the CI pin is uvx ruff@0.15.16). Family capture 64.378 s.
+  06:15:43 322/322 Full. One 134-line model. No layout-specific reply map.
+  776 -> 1,552 notifications, 761 state publications, 640 stream and four
+  finite lease endings. 66 alarms differ at instant 1. All original 17,792
+  commands preserve their statuses and writes, including 5,623 explicit
+  rejections (4,490 missing buttons, 986 missing recalls, 132 missing saves,
+  10 P2-only controls on P1 and five P1 selectors on P2).
+- 06:15:59 full check started, 36,190,373 bytes (2,419,694 gzip). 06:16:09
+  the new traffic also fits the frozen binding inventory, with the same
+  two exceptions. 40,337 matched ordinary non-release writes. Started
+  snapshot tests at 06:16:13. 06:16:44 standalone CLI replay passed all
+  322 in 61.338 s. Model, harness changes and tests +208/-13.
+
+### Next family research during MLILY validation
+
+- 06:16:28 began ORE Ultramatic, because the family includes both Leva Sleep
+  and Ultramatic. All 24 collisions in the catalog belong to its six P2
+  scenarios. The separately named leva module is a different family.
+  06:16:38 verified com.ore.LevaSleep 1.0.2 (3) 2026-11-26 and
+  com.ore.ultramatic 1.0.5 (9) 2026-11-17 SHA-256 manifests.
+- 06:16:52 both frozen reproducers passed, 89 and 91 vectors. The two reports
+  supply the wire layouts, gestures, alarm builders, parsed fields, signed
+  bytes, notification fragments and timer differences. The Ultramatic
+  parser repair notes a pending recheck. Actual peripheral reply timing,
+  initial state and whether a specific receiver sends these examples remain
+  unverified. There are no app position reports or authentication exchanges.
+- 06:18:54 classified 54 explicit ORE rejections. P1 has on/off, a clock
+  tied to its alarm and no TV or anti-snore. P2 has toggle-only lighting,
+  no discrete massage off and no save. Only the Leva P2 route recalls
+  memories 1 and 2. The unsupported P1 preset methods raise KeyError when
+  called directly. They are absent from that route's advertised controls.
+- 06:19:13 the original test helper releases both ORE layouts at 1,107 ms
+  when asked for a 2,000 ms lease. The scheduler normally sets a live
+  hold_deadline that the helper leaves empty. Use these routes for renewal.
+
+### MLILY validation
+
+- 06:19:26 a snapshot partition failed. At 06:20:01 recapturing all 15 prior
+  pilot cases isolated cosyworld:1:notify. An unqualified cover fallback
+  chose a finite TV-lift tap, which ended at 707 ms, over its named hold.
+  06:20:17 fixed the shared selector to prefer a named hold before falling
+  back to a non-back cover. The canonical fixture remains unchanged.
+- 06:20:32 all 15 earlier cases plus the four special MLILY routes match
+  byte for byte. First check replayed 2,472/2,472 with only the expected
+  stale TV-lift capture from before the selector change. Restarted the
+  full check at 06:21:11. The other 25 snapshot/ tracker checks passed.
+  06:22:16 two related contract tests passed. Reran both seed partitions
+  with the affected route, both passed at 06:24:44.
+
+### ORE experiments in scratch while validation ran
+
+- 06:23:48 first ORE experiment recovered the 24 overwritten command calls.
+  Its 14 scenarios replayed, but all stayed One-way. A 20+3 byte notification
+  queued at subscribe ran during a later unsupported head_up, giving the
+  snapshot an extra failed probe. Store a settle_notifications step after
+  subscription. Expire and STOP after a renewal, live deadline 1,250 ms,
+  renew at +750 ms, new deadline 2,000 ms. STOP still interrupts at 1,375 ms.
+- 06:24:50 second prototype captured all 14 as Full, 4.671 s capture,
+  3.937 s replay. Alarm enable and disable added for each, plus 24 distinct
+  occurrences and 28 lease endings. 54 intended rejections, zero gaps.
+  06:25:28 independently compared frame construction across both clocks
+  and parser output against both frozen reproducers. All 7,912 expanded
+  control frames, 84 queries, 56 alarm writes, 36 clock writes and 216
+  parsed state fields matched. Frame comparison checks encoding for the
+  observed key, not an exhaustive test of action-to-key assignment.
+
+### MLILY checkpoint
+
+- 06:26:54 full check passed 2,472/2,472, 342.844 s wall, 970.427 s CPU.
+  Both hash seeds, original fixture checks and both affected partitions now
+  pass. MLILY research started 06:09:24 and overlapped ORE starting 06:16:28.
+  Source and tests +212/-13. 06:29:05 local checkpoint. No production change.

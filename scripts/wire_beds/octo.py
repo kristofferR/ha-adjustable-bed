@@ -126,7 +126,7 @@ class Octo:
             raise ValueError("unknown P1 command")
         return b""
 
-    def intended(self, name: str, error: str, detail: str) -> str | None:
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         if self.cosy and error == "ValueError":
             if (name, detail) in {
                 ("light_color", "OCTO RGB color control is not active"),

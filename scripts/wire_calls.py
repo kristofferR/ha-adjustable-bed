@@ -115,20 +115,27 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
 def leases(controller: Any, bed_type: str) -> dict[str, Description]:
     """Prefer renewable motion. Distinguish finite cancellation probes explicitly."""
     execution = controller.execution
-    if execution.hold is None:
+    # DYRM has only the two one-shot opposed arrows, despite the family
+    # supporting stream holds. Interrupt an actual press during its release.
+    opposed = bed_type == "mlily_classic" and controller.faceplate == "DYRM"
+    if execution.hold is None or opposed:
         # Interrupt a finite tap while a request is still in flight.
         expiry, stop = (725, 435) if bed_type == "sleeptracker" else (90, 40)
+        tap = ({"entity": "button", "key": "mlily_classic_head_up_legs_down", "action": "press"}
+               if opposed else _cover("back_open"))
         return {
             f"lease:{end}": {
                 "lease": end, "action": "up", "duration_ms": expiry, "end_after_ms": ms,
-                "move": _cover("back_open"), "mode": "finite_probe", "ceiling_ms": None,
+                "move": tap, "mode": "finite_probe", "ceiling_ms": None,
             }
             for end, ms in (("expire", expiry), ("stop", stop))
         }
     options = controller.held_control_options
     extra = {}
-    if ("back_up" in options or execution.hold_controls is not None
-            or not any(s.key == "back" for s in controller.motor_control_specs)):
+    motors = controller.motor_control_specs
+    back = next((s for s in motors if s.key == "back"), None)
+    # Prefer a named hold over a cover that may offer finite pulses only.
+    if "back_up" in options or execution.hold_controls is not None or (back is None and options):
         control = ("back_up" if "back_up" in options and execution.hold_for("back_up")
                    else next(key for key in options if execution.hold_for(key)))
         action = "up" if control.endswith("_up") else control
@@ -139,7 +146,12 @@ def leases(controller: Any, bed_type: str) -> dict[str, Description]:
         # The motor plan often finishes near the upper limit. Leave travel
         # for both sampled leases on a position-reporting receiver.
         action = "down"
-        move = _cover("back_close")
+        if not motors:
+            raise ValueError("no renewable control or motor on this layout")
+        motor = back or motors[0]
+        move = _cover(f"{motor.key}_close")
+        if motor.key != "back":
+            extra["resource"] = motor.scheduler_resource or f"motor:{motor.key}"
     return {
         f"lease:{end}": {
             "lease": end, "action": action, "duration_ms": 2000, "end_after_ms": ms, "move": move,

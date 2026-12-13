@@ -196,5 +196,5 @@ class Sleeptracker:
         elif not request.keys() & {"preset", "savePreset", "statement"}:
             raise ValueError("unknown Horizon request")
 
-    def intended(self, name: str, error: str, detail: str) -> str | None:
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         return None

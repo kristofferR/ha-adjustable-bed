@@ -14,7 +14,7 @@ class Bed(Protocol):
     ) -> bytes:
         """Handle a GATT operation, returning the value for reads."""
 
-    def intended(self, name: str, error: str, detail: str) -> str | None:
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         """Explain a known rejected probe. Leave new errors visible."""
 
 
@@ -28,6 +28,10 @@ def create(bed_type: str, variant: str | None, sid: str) -> Bed | None:
         from .octo import Octo
 
         return Octo(sid)
+    if bed_type == "mlily_classic" and variant:
+        from .mlily_classic import MlilyClassic
+
+        return MlilyClassic(variant)
     if bed_type == "sleeptracker":
         from .sleeptracker import Sleeptracker
 

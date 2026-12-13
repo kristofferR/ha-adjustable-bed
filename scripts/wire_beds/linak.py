@@ -133,7 +133,7 @@ class Linak:
                     self._drive(opcode, now_ms, notify)
         return b""
 
-    def intended(self, name: str, error: str, detail: str) -> str | None:
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         if (self.variant is None and name in {"memory_recall_1", "memory_program_1"}
                 and error == "ValueError" and detail == "Linak memory 1 is not available"):
             return "Standard receiver has no memory slots"

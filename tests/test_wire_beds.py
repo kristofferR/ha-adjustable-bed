@@ -132,3 +132,43 @@ def test_sleeptracker_does_not_accept_authentication_from_a_previous_link() -> N
     with pytest.raises(ValueError, match="unexpected processor authentication"):
         bed.respond("write", CONFIG, login, 15, notify)
     assert len(replies) == 1
+
+
+@pytest.mark.parametrize(("write", "reply", "initialize"), [
+    ("d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601", True),
+    ("6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", False),
+])
+def test_mlily_alarm_uses_both_writes_on_each_transport(write, reply, initialize):
+    from scripts.wire_beds.mlily_classic import MlilyClassic
+
+    bed = MlilyClassic("Y6RM")
+    reports = []
+
+    def notify(target: str, data: bytes) -> None:
+        assert target == reply
+        reports.append(data.hex())
+
+    def send(frame: str) -> None:
+        bed.respond("write", write, bytes.fromhex(frame), 300, notify)
+
+    bed.respond("subscribe", reply, b"", 0, notify)
+    if initialize:
+        with pytest.raises(ValueError, match="initialization"):
+            send("6e08010178")
+        send("6e02010071")
+    send("6e08010178")
+    assert reports == ["6e09010078"]
+    with pytest.raises(ValueError, match="out-of-order"):
+        send("6e06002ea2")
+    send("6e055a00cd")
+    assert bed.alarm is None
+    assert reports == ["6e09010078"]
+    send("6e06002ea2")
+    assert bed.alarm == (90, 0x2E)
+    assert reports[-1] == "6e07010177"
+    send("6e05000073")
+    send("6e06000074")
+    assert bed.alarm is None
+    assert reports[-1] == "6e07010278"
+    with pytest.raises(ValueError, match="invalid"):
+        send("6e08010179")

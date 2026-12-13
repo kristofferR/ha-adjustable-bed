@@ -793,9 +793,14 @@ def plan_commands(
                 enabled=enabled, hour=7, minute=30, wake_action=wake,
                 massage=enabled and wake == "none",
                 massage_zone=capability.massage_zones[0] if enabled and wake == "none" else None,
-                reference_time=datetime.datetime.fromisoformat(FROZEN_NOW),
+                reference_time=local_time or FROZEN_BASE,
             )
             plan.append(Command(f"set_alarm:{enabled}:{wake}", _method("configure_alarm", request), True))
+    if mlily_classic and controller.faceplate == "Y6RM":
+        plan.extend((
+            Command("led_color", _method("set_led_color", (1, 221, 255)), True),
+            Command("aroma_timers", _method("set_aroma_timers", (60, 60, 60)), True),
+        ))
     if controller._coordinator.bed_type == "richmat_easy_rest" and controller.alarm_capability:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -3182,7 +3187,6 @@ def default_scenario(bed_type: str) -> Scenario:
         return Scenario(
             id=bed_type, bed_type=bed_type, protocol_variant="Y6RM",
             layout_id="mlily_remote:w1", factory_kwargs={"device_name": "Y6RM001"},
-            replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f"},
         )
     if bed_type == const.BED_TYPE_MLILY0:
         return Scenario(id=bed_type, bed_type=bed_type, protocol_variant="bedc", layout_id="mlily_remote:w1")
@@ -6597,14 +6601,19 @@ async def _capture(
     if hooks is not None:
         calls["connect"] = {"start": hooks}
         calls["background"] = {"background": True}
-        if controller.execution.hold is None:
+        if calls.get("lease:expire", {}).get("mode") == "finite_probe" and controller.execution.hold:
+            info["no_lease"] = "This layout only has one-shot buttons"
+        elif controller.execution.hold is None:
             info["no_lease"] = "Controller declares no renewable hold"
+        declared = {c.name for c in plan if c.declared}
         visible = ((name, result) for name, result in commands.items() if _visible(result))
         for step, (name, result) in enumerate(visible):
             result["step"] = step
             result["call"] = calls[name]
             if model is not None and "error" in result:
-                reason = model.intended(name, result["error"], result.get("detail", ""))
+                reason = model.intended(
+                    name, result["error"], result.get("detail", ""), declared=name in declared
+                )
                 if reason:
                     result["intended"] = reason
             if recorded is not None and name in recorded and "intended" in recorded[name]:
