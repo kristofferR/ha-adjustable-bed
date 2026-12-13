@@ -1,6 +1,6 @@
 {
   "layouts": {
-    "bedgear": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}}
+    "bedgear": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["notify", "write-without-response"]}}
   },
   "scenarios": {
     "adjustable_lift_bed": {"bed_type": "adjustable_lift_bed", "entry_data": {"adjustable_lift_bed_receiver": "AA:BB:CC:DD:EE:FF", "ble_device_name": "HHC0000095BM0X"}, "layout_id": "bedgear", "properties": ["notify", "write-without-response"], "scanner": {"backend": "adapter", "source": "mock-adapter", "rssi": -60, "connectable": true}, "startup": ["async_on_connect", "async_after_connect", "await_startup"], "advertisement_hex": "0f0948484330303030303935424d3058"},
@@ -46,6 +46,7 @@
     "ergobed": {"bed_type": "ergobed", "entry_data": {"ble_device_name": "HHC0000097DE0X"}, "layout_id": "bedgear", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect", "await_startup"]},
     "ergobed:night_light": {"bed_type": "ergobed", "entry_data": {"ble_device_name": "HHC0000001B00X"}, "layout_id": "bedgear", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect", "await_startup"]},
     "l2motion": {"bed_type": "l2motion", "entry_data": {"ble_device_name": "HHC0000001D00X"}, "layout_id": "bedgear"},
+    "l2motion:sync_unavailable": {"bed_type": "l2motion", "entry_data": {"ble_device_name": "HHC0000001D00X"}, "layout_id": "bedgear", "receiver_options": {"no_coupling": true}},
     "l2motion:13": {"bed_type": "l2motion", "entry_data": {"ble_device_name": "HHC0000013D00X"}, "layout_id": "bedgear"},
     "l2motion:15": {"bed_type": "l2motion", "entry_data": {"ble_device_name": "HHC0000015D00X"}, "layout_id": "bedgear"},
     "l2motion:23": {"bed_type": "l2motion", "entry_data": {"ble_device_name": "HHC0000023D00X"}, "layout_id": "bedgear"},
@@ -64,7 +65,7 @@
     "l2motion:flags:CD0": {"bed_type": "l2motion", "entry_data": {"ble_device_name": "HHC0000015CD00"}, "layout_id": "bedgear"},
     "l2motion:flags:DE0": {"bed_type": "l2motion", "entry_data": {"ble_device_name": "HHC0000015DE00"}, "layout_id": "bedgear"},
     "l2motion:flags:DMH": {"bed_type": "l2motion", "entry_data": {"ble_device_name": "HHC0000015DM0H"}, "layout_id": "bedgear"},
-    "moodbase": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000001D00X"}, "layout_id": "bedgear"},
+    "moodbase": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000001D00X"}, "layout_id": "bedgear", "receiver_options": {"pair_handset_after_wired": true}},
     "moodbase:11": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000011D000"}, "layout_id": "bedgear"},
     "moodbase:12": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000012D000"}, "layout_id": "bedgear"},
     "moodbase:13": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000013D000"}, "layout_id": "bedgear"},
@@ -101,8 +102,9 @@
     "moodbase:E1": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC00000E1D000"}, "layout_id": "bedgear"},
     "moodbase:Z4": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC00000Z4D000"}, "layout_id": "bedgear"},
     "moodbase:alarm": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC00000E1DE00"}, "layout_id": "bedgear"},
+    "moodbase:alarm:no_initial_settings": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC00000E1DE00"}, "layout_id": "bedgear", "receiver_options": {"wait_for_alarm_write": true}},
     "moodbase:extra_lowercase": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000035D00H"}, "layout_id": "bedgear"},
-    "moodbase:rgb": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000015DM0X"}, "layout_id": "bedgear"},
+    "moodbase:rgb": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000015DM0X"}, "layout_id": "bedgear", "receiver_options": {"pair_handset_after_wired": true}},
     "moodbase:timer": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000015CM00"}, "layout_id": "bedgear"},
     "moodbase:vibration": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000001B000"}, "layout_id": "bedgear"},
     "moodbase:wrapped_vibration": {"bed_type": "moodbase", "entry_data": {"ble_device_name": "HHC0000001BM00"}, "layout_id": "bedgear"},
