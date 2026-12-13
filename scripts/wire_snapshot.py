@@ -3532,6 +3532,8 @@ def route_scenarios() -> list[Scenario]:
     # The Q-Plus layout with every key the sbi route sent; schema 5.9 moves those beds to it.
     scenarios.append(Scenario(id="qplus_app:H", bed_type="qplus_app", layout_id="qplus_app",
         entry_data={const.CONF_PRODUCT_TYPE: "H"}))
+    scenarios.append(Scenario(id="qplus_app:MX", bed_type="qplus_app", layout_id="qplus_app",
+        entry_data={const.CONF_PRODUCT_TYPE: "MX"}))
     from custom_components.adjustable_bed.profiles.cheers_smart_bed import STORAGE_101
 
     scenarios.append(dataclasses.replace(

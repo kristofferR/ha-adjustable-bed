@@ -1213,6 +1213,7 @@ _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
         AppAction("tilt_down", "Tilt Down", 0x20, "held"),
         AppAction("anti_snore", "Anti-snore", 0x8000, "held"),
         AppAction("mx_memory1", "MX Memory 1", 0x10000, "held"),
+        AppAction("zero_g", "Zero_G", 0x1000, "single"),
         AppAction("flat", "Flat", 0x8000000, "single"),
         AppAction("light", "Light", 0x4000, "single"),
         AppAction("massage_head", "Massage head", 0x800, "pulse"),
@@ -1246,9 +1247,11 @@ _ACTIONS: Final[dict[tuple[str, str], tuple[AppAction, ...]]] = {
 _MX_KEYS: Final = frozenset(
     {
         *(1 << bit for bit in range(6)),
+        0x100,
         0x200,
         0x400,
         0x800,
+        0x1000,
         0x2000,
         0x4000,
         0x8000,

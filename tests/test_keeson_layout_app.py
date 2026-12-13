@@ -152,6 +152,7 @@ def test_qplus_one_address_pair_side_picks_the_selector(bound, expected):
 @pytest.mark.parametrize(
     "mask,expected",
     [
+        (0x100, "040200000100"),
         (0x8000, "040200008000"),
         (0x10000, "040200010000"),
         (0x8000000, "040208000000"),
@@ -548,6 +549,16 @@ async def test_cancelled_hold_has_fresh_release_and_no_late_control_packets(app)
     await ctrl.hold_control("head_up", 60000)
     assert packets(coord)[0] == ctrl._frame(1)
     assert packets(coord)[1:] == ([b"\0\xb0"] * 3 if app == "qplus_app" else [codec.frame(0)])
+
+
+async def test_mx_zero_g_is_a_single_preset_followed_by_status_queries():
+    ctrl, coord = await ready("qplus_app", "MX")
+    preset = next(s for s in ctrl.controller_button_specs if s.key == "zero_g")
+    assert preset.translation_key == "preset_zero_g"
+    assert preset.hold is None
+    await preset.press_fn(ctrl)
+    assert packets(coord) == [bytes.fromhex("040200001000"), b"\0\xb0", b"\0\xb0"]
+    assert [wait.args[0] for wait in ctrl._wait.await_args_list] == [500, 300]
 
 
 async def test_mx_memory1_is_opaque_held_action_and_release_has_no_zero():

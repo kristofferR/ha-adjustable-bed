@@ -2189,9 +2189,9 @@ each one moves. Every other button is on each side only.
 | Side B (`side_b`) | `E6 FE 16 01 00 00 00 02 02` | `E6 FE 16 00 00 00 00 02 03` |
 
 MX keys the sparse builder accepts (any other key is sent as zero): `0x1`, `0x2`,
-`0x4`, `0x8`, `0x10`, `0x20`, `0x200`, `0x400`, `0x800`, `0x2000`, `0x4000`,
-`0x8000`, `0x10000`, `0x20000`, `0x800000`, `0x1000000`, `0x2000000`, `0x4000000`,
-`0x8000000`, `0x40000000`.
+`0x4`, `0x8`, `0x10`, `0x20`, `0x100`, `0x200`, `0x400`, `0x800`, `0x1000`,
+`0x2000`, `0x4000`, `0x8000`, `0x10000`, `0x20000`, `0x800000`, `0x1000000`,
+`0x2000000`, `0x4000000`, `0x8000000`, `0x40000000`.
 <!-- /generated -->
 
 The bed needs both its write and its notify characteristic; its Timing section
@@ -2238,6 +2238,7 @@ pick it in **Configure**.
 | Tilt Down | `tilt_down` | `0x20` | `04 02 00 00 00 20` | `held` | MX |
 | Anti-snore | `anti_snore` | `0x8000` | `04 02 00 00 80 00` | `held` | MX |
 | MX Memory 1 | `mx_memory1` | `0x10000` | `04 02 00 01 00 00` | `held` | MX |
+| Zero_G | `zero_g` | `0x1000` | `04 02 00 00 10 00` | `single` | MX |
 | Flat | `flat` | `0x8000000` | `04 02 08 00 00 00` | `single` | MX |
 | Light | `light` | `0x4000` | `04 02 00 00 40 00` | `single` | MX |
 | Massage head | `massage_head` | `0x800` | `04 02 00 00 08 00` | `pulse` | MX |
