@@ -74,3 +74,36 @@ def test_receiver_registration_rejects_ambiguous_routes(monkeypatch) -> None:
     monkeypatch.setitem(registry, "linak", registry["linak"] * 2)
     with pytest.raises(ValueError, match="multiple wire models"):
         wire_beds.create("linak", None, "linak", {})
+
+
+def test_full_evidence_needs_the_same_ordered_plan_at_each_instant() -> None:
+    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    case = snapshot["scenarios"]["sleep_number"]
+    store.require_full(case)
+    first = case["commands"]["lease:stop"]
+    second = case["info"]["second"]["commands"]
+    second["lease:stop"] = {**first, "step": 0}
+    with pytest.raises(ValueError, match="command step"):
+        store.require_full(case)
+    second["lease:stop"] = {**first, "call": {**first["call"], "duration_ms": 800}}
+    with pytest.raises(ValueError, match="changed plan"):
+        store.require_full(case)
+    del second["lease:stop"]
+    del case["commands"]["connect"]["call"]
+    with pytest.raises(ValueError, match="no recorded plan"):
+        store.require_full(case)
+
+
+async def test_strict_replay_cannot_invoke_an_unconverted_plan(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    case = snapshot["scenarios"]["linak:aa_control_my_bed"]
+    del case["commands"]["connect"]["call"]
+    forbidden = Mock(side_effect=AssertionError("called a Python plan"))
+    monkeypatch.setattr(wire, "plan_commands", forbidden)
+    snapshot["scenarios"] = {"incomplete": case}
+    assert await wire.replay(snapshot, require_full=True) == {
+        "incomplete": "ValueError: no recorded plan"
+    }
+    forbidden.assert_not_called()

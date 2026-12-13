@@ -17,21 +17,49 @@ import argparse
 import importlib
 import json
 import sys
+from functools import cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from types import ModuleType
 from typing import Any
 
 type Snapshot = dict[str, Any]
 
 
+@cache
+def _tracker() -> ModuleType:
+    paths = sys.path.copy()
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github/scripts"))
+        return importlib.import_module("wire_snapshot_tracker")
+    finally:
+        sys.path[:] = paths
+
+
 def families(snapshot: Snapshot) -> dict[str, dict[str, dict]]:
     """The issue tracker owns grouping, including the fallback for build errors."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / ".github/scripts"))
-    try:
-        group = importlib.import_module("wire_snapshot_tracker").families
-    finally:
-        sys.path.pop(0)
-    return group(snapshot)
+    return _tracker().families(snapshot)
+
+
+def require_full(entry: Snapshot) -> None:
+    """Fail before replay could fall back to a Python plan or lose an action."""
+    commands = entry["commands"]
+    if "call" not in commands.get("connect", {}):
+        raise ValueError("no recorded plan")
+    level = _tracker().level(entry)
+    if level != "FULL":
+        raise ValueError(f"tracker level {level}")
+    later = entry["info"]["second"]["commands"]
+    if later.keys() - commands.keys():
+        raise ValueError("second instant adds commands")
+    for run in (commands, {**commands, **later}):
+        if run["connect"].get("step") != 0 or sorted(row.get("step", -1) for row in run.values()) != list(range(len(run))):
+            raise ValueError("missing or duplicate command step")
+        for name, row in run.items():
+            if row["step"] != commands[name]["step"] or row["call"] != commands[name]["call"]:
+                raise ValueError(f"changed plan at second instant: {name}")
+            if row["status"] == "same" and (row.get("as") not in run or run[row["as"]]["status"] == "same"):
+                raise ValueError(f"invalid alias: {name}")
 
 
 def expand(stored: Snapshot, ids: list[str] | None = None) -> Snapshot:

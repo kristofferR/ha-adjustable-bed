@@ -49,6 +49,7 @@ class Recipe:
 
     bed: Bed
     startup: tuple[str, ...] = ()
+    observe_after_notify: tuple[str, ...] = ()
     extra: dict[str, dict[str, Any]] = field(default_factory=dict)
     finite: FiniteProbe | None = None
     renew: tuple[int, int] | None = None  # duration and renewal offset, ms

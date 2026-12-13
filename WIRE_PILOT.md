@@ -788,3 +788,27 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 07:23:12 33 focused checks passed including the full capture under both
   seeds. +417/−94 source/tests. Factory and recipe declarations moved to
   their family modules, no new receiver behavior.
+
+### Replay acceptance and diagnostic fields
+
+- 07:23:18 module and shard checkpoint +455/−94 total. 07:23:26 began
+  support for selected fields from public protocol_diagnostics right after
+  the notify callback. Diagnostic samples have their own tag in the output
+  stream, explicit names in connect, and exactly the same time/input ordinals
+  as callbacks. No private fields or blanket state dumps. Added --require-full
+  to reject an incomplete plan before invoking any legacy callable.
+- 07:24:14 357 existing Full cases met the stronger requirements on both
+  plans. 07:24:45 17 strict replay, registry, shard and device tests passed.
+  07:25:01 the same changed P4 alarm now fails at diagnostic sample 54.
+  664 observations in 13 Alya cases. Pinned all clocks and alarm bytes
+  again. 07:25:59 refactored the model and compared identical samples.
+  07:26:55 three focused Alya tests passed after restoring the project
+  pytest config and tracker import path in the scratch copy.
+- 07:26:13 started Reverie modeling. 07:29:42 replayed five prototype routes.
+  The two Mattress1st cases and Reverie Remote need the real startup hook
+  to establish a link. Nightstand position, massage and RGB/LED replies
+  eliminated all seven gaps but the plain movement method returned before
+  either lease deadline. The advertised capability alone misses an explicit
+  hold API. 07:29:46 --check 2,473/2,473 in 324.422 s wall / 951.485 s CPU.
+  07:30:26 33 focused checks passed. Ruff and ty green. +106/−13, no
+  additional model lines, no changes in fixture or failure counts.

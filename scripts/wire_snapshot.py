@@ -52,6 +52,10 @@ Schema 4 adds these replay inputs and outputs:
 - ``info.published`` lists [absolute_ms, device_events_so_far, position|state,
   key, value]. Publications include commanded state as well as parsed reports.
   A value can be null. Binary and date-like values use hex and iso objects.
+  A third kind, diagnostic, samples the public protocol_diagnostics fields
+  named by the connect call's observe_after_notify list, in order, immediately
+  after each notification callback. These snapshots are distinct from state
+  callbacks and may include an unchanged or partially assembled record.
   If ``position_pairs`` is present, two consecutive axis pairs from the same
   instant and input may arrive in either side order. Store them in the listed
   order. Preserve each pair's internal order and every other publication.
@@ -69,8 +73,9 @@ Schema 4 adds these replay inputs and outputs:
   ``ended_ms`` is the observed offset, ``before_release`` the number of expanded
   operations preceding cancellation. ``no_lease`` identifies finite-only
   routes or an explicitly refused connection. A ``refusal`` on the connect
-  call pins the expected exception type and message. Such a scenario keeps
-  downstream probes, with no successful writes or incoming traffic.
+  call pins the expected exception type and message. A refused selection
+  may retain downstream probes without traffic. A connect_only refusal
+  records exactly the stated number of rejected reads at the given UUID.
   Its ``finite_probe`` exercises the lease cancellation paths during a short
   tap without claiming renewable movement. A tuple argument uses {"tuple": [...]}.
   ``intended`` explains a specific rejected probe. Its outcome still has to match.
@@ -117,6 +122,9 @@ How it works, and where it stops:
   specs or entity specs) that does not succeed is listed in the scenario's
   ``gaps`` unless the rejection is intended. Every event it did record stays in
   the snapshot, whatever its status.
+- Pass ``--require-full`` with --check or --replay to reject incomplete
+  scenarios before replay can fall back to the original plan. It checks the
+  tracker level, steps, aliases and command selection at both instants.
 - Use ``--only ID ... --check`` or ``--family NAME --check`` for a focused
   check with the same replay and seed requirements. For independent work,
   ``python -m scripts.wire_store --help`` describes splitting, updating one
@@ -1753,6 +1761,7 @@ class WireClient:
     def __init__(self, recorder: Recorder, layout: dict[str, Any]) -> None:
         self._recorder = recorder
         self._subscribers: list[tuple[Any, Callable[..., Any]]] = []
+        self.after_notify: Callable[[], None] | None = None
         self.services = FakeServices(layout)
         self.lost = False
         self.rebound = False
@@ -1774,6 +1783,8 @@ class WireClient:
         target, callback = self._subscribers[index]
         self._recorder.input(trigger, "notify", _uuid(target), data, index)
         callback(target, bytearray(data))
+        if self.after_notify is not None:
+            self.after_notify()
 
     def respond(self, trigger: int | str, action: str, uuid: str, data: bytes = b"") -> bytes:
         raise NotImplementedError
@@ -6616,6 +6627,15 @@ async def _capture(
                 name for name in STARTUP_HOOKS.get(scenario.bed_type, ()) if hasattr(controller, name)
             ]
             hooks.extend(recipe.startup)
+        observed = (recorded["connect"]["call"].get("observe_after_notify", []) if recorded is not None
+                    else list(recipe.observe_after_notify) if recipe else [])
+        if observed:
+            def sample() -> None:
+                diagnostics = controller.protocol_diagnostics
+                for key in observed:
+                    recorder.publish("diagnostic", key, diagnostics[key])
+
+            client.after_notify = sample
         commands: dict[str, dict[str, Any]] = {
             "connect": await _connect(controller, recorder, clock, hooks)
         }
@@ -6791,6 +6811,8 @@ async def _capture(
         _order_position_pairs(recorder.published, info["position_pairs"])
     if hooks is not None:
         calls["connect"] = {"start": hooks}
+        if observed:
+            calls["connect"]["observe_after_notify"] = observed
         calls["background"] = {"background": True}
         if refusal:
             calls["connect"]["refusal"] = refusal
@@ -7009,7 +7031,9 @@ def _compare_replay(
     return None
 
 
-async def replay(snapshot: dict[str, Any], only: list[str] | None = None) -> dict[str, str]:
+async def replay(
+    snapshot: dict[str, Any], only: list[str] | None = None, *, require_full: bool = False,
+) -> dict[str, str]:
     """Rebuild solely from saved setup. No scenario catalog, GATT file or simulated bed."""
     from freezegun import freeze_time
 
@@ -7027,6 +7051,8 @@ async def replay(snapshot: dict[str, Any], only: list[str] | None = None) -> dic
             entry = snapshot["scenarios"][sid]
             info = entry["info"]
             try:
+                if require_full:
+                    wire_store.require_full(entry)
                 scenario, layout = _restore(sid, info)
                 actual = await capture_scenario(
                     replace(scenario, entry_defaults=defaults), layout, frozen, saved=entry
@@ -7040,9 +7066,9 @@ async def replay(snapshot: dict[str, Any], only: list[str] | None = None) -> dic
     return failures
 
 
-def _replay_file(path: Path, only: list[str] | None) -> int:
+def _replay_file(path: Path, only: list[str] | None, *, require_full: bool) -> int:
     snapshot = json.loads(path.read_text())
-    failures = asyncio.run(replay(snapshot, only))
+    failures = asyncio.run(replay(snapshot, only, require_full=require_full))
     total = len(only or snapshot["scenarios"])
     print(f"Replayed {total - len(failures)}/{total} scenarios identically")
     for sid, reason in failures.items():
@@ -7056,6 +7082,7 @@ def main() -> int:
     parser.add_argument(
         "--replay", type=Path, nargs="?", const=SNAPSHOT_PATH, help="replay a recorded file alone"
     )
+    parser.add_argument("--require-full", action="store_true", help="require file-only replay and Full evidence")
     parser.add_argument("--list", action="store_true", help="list scenario ids")
     selected = parser.add_mutually_exclusive_group()
     selected.add_argument("--only", nargs="+", help="limit to these scenario ids (no write)")
@@ -7064,6 +7091,8 @@ def main() -> int:
     parser.add_argument("--update-family", action="store_true", help="replace only this family's file")
     parser.add_argument("--probe", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.require_full and not (args.check or args.replay):
+        parser.error("--require-full requires --check or --replay")
     if args.shards and not args.family:
         parser.error("--shards requires --family")
     if args.update_family and not args.shards:
@@ -7082,7 +7111,7 @@ def main() -> int:
     logging.disable(logging.CRITICAL)
 
     if args.replay:
-        return _replay_file(args.replay, args.only)
+        return _replay_file(args.replay, args.only, require_full=args.require_full)
     path = SNAPSHOT_PATH
     previous = catalog = None
     selection = ["--only", *args.only] if args.only else []
@@ -7112,7 +7141,9 @@ def main() -> int:
         probe = playback = None
         if args.check:
             playback = subprocess.Popen([
-                sys.executable, __file__, "--replay", str(path), *(["--only", *subset] if subset else []),
+                sys.executable, __file__, "--replay", str(path),
+                *(["--require-full"] if args.require_full else []),
+                *(["--only", *subset] if subset else []),
             ])
             # A second hash seed, captured in parallel: new set-order dependence fails.
             probe = subprocess.Popen(
