@@ -649,3 +649,54 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   recorded 64-bit ID failed replay at connect write 1. Deletion failed
   the build on the missing random value. 06:53:59 29 snapshot, tracker and
   contract tests passed. Local Sleep Number checkpoint.
+
+### Portable randomness and ordering
+
+- 06:54:09 UTC local Sleep Number commit, +7,088/−96 including the log
+  and snapshot, +471/−5 source/tests. 06:54:26 started the full entropy
+  check. 06:54:31 pinned Ruff and whole-project ty passed. Seven info rows
+  now carry exact random draws (MCR 64-bit value, six PairLink fractions
+  and the draw indices in five Stareep cases). Hex preserves all bits.
+  Capture also surfaces simulation errors swallowed by optional probes.
+- 06:54:59 began fault design on an isolated copy while the validation ran.
+  06:56:37 both forced-drop prototypes replayed. A two-worker pytest process
+  exited with SIGTERM, so 06:56:42 restarted in bounded individual partitions.
+  07:00:28 entropy --check 2,472/2,472 in 362.611 s, 1,017.408 s CPU.
+- 07:00:54 the new in-process mutation test caught a difference absent
+  from both standard seeds. 07:01:40 seeds 2, 3 and 19 reproduced it.
+  MCR._publish iterates a set. 125 batches (500 rows) could arrive left
+  first instead of right first. The values, time, input ordinal, axis order
+  and remaining output were identical. This is a portability finding, no
+  hardware defect established. 07:02:20 added position_pairs to the MCR
+  case only, fixing side order for complete simultaneous pairs and retaining
+  all four callbacks. No change to production. 07:03:27 all eight original
+  partitions passed. 07:03:31 24 fast tests passed, Ruff and ty clean.
+  07:03:55 repeated both partitions containing MCR after the order change,
+  plus a full replay under hash seed 2.
+
+### Link faults
+
+- 07:03:47 first three-case round trip succeeded in isolation. A synthetic
+  loss 50 ms into a real read interrupts each protocol after one write.
+  Fuzion reaches its 7,135 ms deadline. MCR rejects the ended session after
+  907 ms. Both rebuild with handles starting at 257, repeat authentication,
+  then read positions successfully. The Fuzion session changes. MCR keeps
+  its previously stored synthetic 64-bit client identity on the next link.
+  07:03:56 added an unbonded negative case on the positive Fuzion layout.
+  Exactly three immediate read errors, no control writes. The frozen SleepIQ
+  report supports the Auth requirement and protocol session semantics.
+  Loss timing, handle base and Bleak error text are synthetic test inputs.
+  This exercises the controller boundary, with no OS bonding or reconnect
+  scheduler simulation. Count those three fault outcomes as intended.
+
+### Random input checkpoint
+
+- 07:05:22 retested the affected partition under both seeds. 07:05:50
+  all 24 fast checks passed in 9.14 s after using the same asyncio runner
+  as capture for the MCR test. Ruff and ty passed. 07:05:52 independently
+  verified the new reconnect tests fail on stale handles or a removed read.
+  07:06:34 began a separate scratch split/join tool. 07:07:32 all 196
+  families group the same way even when read in isolation.
+- 07:07:42 --check 2,472/2,472 in 317.075 s wall, 923.667 s CPU.
+  37,726,780 bytes (gzip 2,504,273), +517 raw. 32 focused tests passed.
+  No new model lines, failure reclassifications or production changes.

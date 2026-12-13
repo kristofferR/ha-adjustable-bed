@@ -22,6 +22,12 @@ Schema 4 adds these replay inputs and outputs:
   GATT service pairs retain handle order. A pool expands to one service per UUID,
   each with the whole pool as characteristics. Properties use the UUID override,
   then "*", then the capture default. ``pulse`` is [count, delay_ms].
+- ``info.entropy`` (when used) records [operation, size, value] in draw order.
+  bits, below and index give unsigned hex integers with the bit count
+  or exclusive limit. index selects an element of an ordered collection.
+  bytes and hex carry a byte count and exact hex bytes. fraction gives a
+  hex floating point value with 53 bits of precision. Restart at each instant.
+  Values are synthetic. Replay needs no matching pseudo-random generator.
 - ``commands`` retain execution order. Offsets are relative to the command's
   ``at_ms``, except background writes, which use scenario time. Expand ``same``
   from the named command at the new start time. Interleave background writes
@@ -41,6 +47,9 @@ Schema 4 adds these replay inputs and outputs:
 - ``info.published`` lists [absolute_ms, device_events_so_far, position|state,
   key, value]. Publications include commanded state as well as parsed reports.
   A value can be null. Binary and date-like values use hex and iso objects.
+  If ``position_pairs`` is present, two consecutive axis pairs from the same
+  instant and input may arrive in either side order. Store them in the listed
+  order. Preserve each pair's internal order and every other publication.
 - A pilot row's zero-based ``step`` preserves order even in unordered JSON maps.
   Repeated labels use distinct row IDs (the second occurrence gets #2,
   then #3 and so on). A suffixed row records its original label in ``name``.
@@ -1787,6 +1796,11 @@ class ModelClient(WireClient):
         super().__init__(recorder, layout)
         self.bed = bed
         self.active: dict[str, int] = {}
+        self.model_error: Exception | None = None
+
+    def check_model(self) -> None:
+        if self.model_error is not None:
+            raise ValueError(f"invalid device exchange: {self.model_error}") from self.model_error
 
     async def stop_notify(self, char: Any) -> None:
         self.active.pop(_uuid(char), None)
@@ -1807,7 +1821,13 @@ class ModelClient(WireClient):
             else:
                 self.deliver(trigger, index, frame)
 
-        return self.bed.respond(action, uuid, data, self._recorder.now_ms, notify)
+        try:
+            return self.bed.respond(action, uuid, data, self._recorder.now_ms, notify)
+        except Exception as err:
+            # A controller may suppress failures of optional probes. Never
+            # accept a broken simulation as a successful capture.
+            self.model_error = self.model_error or err
+            raise
 
 
 class ReplayClient(WireClient):
@@ -5450,22 +5470,22 @@ def build_scenarios() -> list[Scenario]:
 
 
 @contextlib.contextmanager
-def deterministic_process_state(bcrypt_salt: str | None = None) -> Generator[None]:
+def deterministic_process_state(
+    bcrypt_salt: str | None = None, *, saved: list[list[Any]] | None = None,
+    recorded: list[list[Any]] | None = None,
+) -> Generator[None]:
     """Seed randomness, reset app-global counters and empty HA's Bluetooth history.
 
     Nonces, session ids and process-wide sequence numbers then repeat, whatever
     ran earlier in the process.
     """
-    import random
-    import secrets
     from itertools import count
     from unittest.mock import patch
 
     from custom_components.adjustable_bed.beds.fsm_relax import caresse
     from custom_components.adjustable_bed.beds.limoss.remote_protocol import APP_SEQUENCE
+    from scripts.wire_entropy import draw_inputs
 
-    rng = random.Random(RANDOM_SEED)
-    random.seed(RANDOM_SEED)
     with contextlib.ExitStack() as stack:
         if bcrypt_salt:
             import bcrypt
@@ -5476,9 +5496,9 @@ def deterministic_process_state(bcrypt_salt: str | None = None) -> Generator[Non
                 return bcrypt_salt.encode()
 
             stack.enter_context(patch.object(bcrypt, "gensalt", salt))
-        stack.enter_context(patch.object(secrets, "randbits", rng.getrandbits))
-        stack.enter_context(patch.object(secrets, "token_bytes", lambda n=32: rng.randbytes(n)))
-        stack.enter_context(patch.object(secrets, "token_hex", lambda n=32: rng.randbytes(n).hex()))
+        stack.enter_context(draw_inputs(
+            RANDOM_SEED, saved=saved, recorded=recorded if recorded is not None else [],
+        ))
         stack.enter_context(patch.object(APP_SEQUENCE, "value", 0))
         stack.enter_context(patch.object(caresse, "_COUNTER", count()))
         # Start with an empty Bluetooth view. Scenarios can register their
@@ -6425,7 +6445,7 @@ async def capture_scenario(
         for index, event in delta.get("device_changes", []):
             events[index] = event
         other = {
-            "info": {"device": events},
+            "info": {"device": events, "entropy": delta.get("entropy", saved["info"].get("entropy", []))},
             "commands": {**saved["commands"], **delta["commands"]},
         }
     previous = dt_util.get_default_time_zone()
@@ -6447,8 +6467,27 @@ async def capture_scenario(
             delta[key + "_changes"] = [
                 [index, row] for index, row in enumerate(later[key]) if row != first[key][index]
             ]
+    if first.get("entropy", []) != later.get("entropy", []):
+        delta["entropy"] = later.get("entropy", [])
     first["second"] = delta
     return first
+
+
+def _order_position_pairs(rows: list[list[Any]], pairs: list[list[str]]) -> None:
+    """MCR emits simultaneous left/right pairs via a set. Only those commute."""
+    reverse = pairs[1] + pairs[0]
+    index = 0
+    while index + 4 <= len(rows):
+        if rows[index][2] == "position":
+            batch = rows[index:index + 4]
+            if all(row[:3] == batch[0][:3] for row in batch):
+                keys = [row[3] for row in batch]
+                if keys == reverse:
+                    rows[index:index + 4] = batch[2:] + batch[:2]
+                if keys == reverse or keys == pairs[0] + pairs[1]:
+                    index += 4
+                    continue
+        index += 1
 
 
 async def _capture(
@@ -6466,7 +6505,11 @@ async def _capture(
     recorded = None
     if saved is not None and "call" in saved["commands"].get("connect", {}):
         recorded = dict(sorted(saved["commands"].items(), key=lambda item: item[1]["step"]))
-    with deterministic_process_state(scenario.bcrypt_salt), virtual_time(clock):
+    draws: list[list[Any]] = []
+    with deterministic_process_state(
+        scenario.bcrypt_salt, recorded=draws,
+        saved=saved["info"].get("entropy", []) if saved is not None else None,
+    ), virtual_time(clock):
         client = (ReplayClient(recorder, layout, saved["info"]["device"]) if saved is not None
                   else capture_client(scenario, recorder, layout))
         model = client.bed if isinstance(client, ModelClient) else None
@@ -6485,6 +6528,8 @@ async def _capture(
         try:
             controller = await _build(scenario, client, zone=clock.zone)
         except Exception as err:  # noqa: BLE001 - three deliberately incomplete selections
+            if isinstance(client, ModelClient):
+                client.check_model()
             from custom_components.adjustable_bed.const import (
                 VARIANT_AUTO,
                 get_motor_pulse_defaults,
@@ -6492,6 +6537,7 @@ async def _capture(
 
             return {
                 "bed_type": scenario.bed_type, "setup": setup,
+                **({"entropy": draws} if draws else {}),
                 "pulse": list(scenario.pulse or get_motor_pulse_defaults(
                     scenario.bed_type, scenario.protocol_variant or VARIANT_AUTO
                 )),
@@ -6632,6 +6678,8 @@ async def _capture(
                 controller.async_prepare_disconnect(controller.client), recorder, clock
             )
 
+    if isinstance(client, ModelClient):
+        client.check_model()
     for name, at in starts.items():
         commands[name]["at_ms"] = at
     gaps = [
@@ -6642,6 +6690,7 @@ async def _capture(
         "setup": setup,
         "device": recorder.device,
         "published": recorder.published,
+        **({"entropy": draws} if draws else {}),
         "controller": type(controller).__name__,
         "module": type(controller).__module__.removeprefix("custom_components.adjustable_bed.beds."),
         "pulse": [
@@ -6649,6 +6698,9 @@ async def _capture(
             controller._coordinator.motor_pulse_delay_ms,
         ],  # noqa: SLF001
     }
+    if scenario.bed_type == "sleep_number_mcr":
+        info["position_pairs"] = [["right_back", "right_legs"], ["left_back", "left_legs"]]
+        _order_position_pairs(recorder.published, info["position_pairs"])
     if hooks is not None:
         calls["connect"] = {"start": hooks}
         calls["background"] = {"background": True}
@@ -6823,8 +6875,9 @@ def _compare_replay(
     }
     if actual.get("build_error") != expected["info"].get("build_error"):
         return f"build: {actual.get('build_error')}"
-    if actual["pulse"] != expected["info"]["pulse"]:
-        return "pulse settings"
+    for attribute in ("controller", "module", "pulse", "startup_state", "connect_error", "no_lease", "entropy", "position_pairs"):
+        if actual.get(attribute) != expected["info"].get(attribute):
+            return f"{attribute}: {actual.get(attribute)!r} != {expected['info'].get(attribute)!r}"
     order = list(expected["commands"])
     if "call" in expected["commands"].get("connect", {}):
         order.sort(key=lambda key: expected["commands"][key]["step"])
@@ -6836,7 +6889,16 @@ def _compare_replay(
         if "writes" in stored:
             stored = {**stored, "writes": [[w[0], chars[w[1]], *w[2:]] for w in stored["writes"]]}
         if result != stored:
-            return f"command {name}: {str(result)[:160]} != {str(stored)[:160]}"
+            for attribute in sorted(result.keys() | stored.keys()):
+                if result.get(attribute) != stored.get(attribute):
+                    got, want = result.get(attribute), stored.get(attribute)
+                    if attribute == "writes" and got and want:
+                        for index, (write, before) in enumerate(zip(got, want, strict=False)):
+                            if write != before:
+                                return f"command {name} write {index}: {str(write)[:180]} != {str(before)[:180]}"
+                        return f"command {name} write count: {len(got)} != {len(want)}"
+                    return f"command {name} {attribute}: {str(got)[:160]} != {str(want)[:160]}"
+            return f"command {name}: fields differ"
     if actual.get("second") != expected["info"].get("second"):
         return "second clock capture differs"
     for stream in ("device", "published"):

@@ -284,3 +284,50 @@ def test_background_reads_map_to_the_right_operation_at_equal_times() -> None:
         for _, index, kind, uuid, *_ in scenario["info"]["device"]:
             if kind == "value":
                 assert operations[index - 1] == ("read", uuid), sid
+
+
+def test_stored_random_values_do_not_depend_on_a_python_seed() -> None:
+    import random
+    import secrets
+
+    from scripts.wire_entropy import draw_inputs
+
+    draws = []
+    with draw_inputs(0, saved=None, recorded=draws):
+        values = (secrets.randbits(64), random.random(), random.choice((5, 8, 13)))
+    assert draws[0] == ["bits", 64, "629f6fbed82c07cd"]
+    with draw_inputs(123, saved=draws, recorded=[]):
+        assert (secrets.randbits(64), random.random(), random.choice((5, 8, 13))) == values
+    with pytest.raises(ValueError, match="random input"), draw_inputs(0, saved=draws, recorded=[]):
+        secrets.randbits(32)
+    with pytest.raises(ValueError, match="consumed"), draw_inputs(0, saved=draws, recorded=[]):
+        secrets.randbits(64)
+
+
+def test_mcr_bind_replay_depends_on_recorded_input() -> None:
+    tool = _load_tool()
+    snapshot = json.loads(tool.SNAPSHOT_PATH.read_text())
+    sid = "sleep_number_mcr"
+    case = snapshot["scenarios"][sid]
+    snapshot["scenarios"] = {sid: case}
+    with asyncio.Runner(debug=False) as runner:
+        assert runner.run(tool.replay(snapshot)) == {}
+        case["info"]["entropy"][0][2] = "0102030405060708"
+        assert "connect write 1" in runner.run(tool.replay(snapshot))[sid]
+        del case["info"]["entropy"]
+        assert sid in runner.run(tool.replay(snapshot))
+
+
+def test_only_complete_simultaneous_sided_position_pairs_commute() -> None:
+    tool = _load_tool()
+    pairs = [["right_back", "right_legs"], ["left_back", "left_legs"]]
+    ordered = [[1, 2, "position", key, n] for n, key in enumerate(pairs[0] + pairs[1])]
+    swapped = ordered[2:] + ordered[:2]
+    actual = ordered + swapped + ordered
+    tool._order_position_pairs(actual, pairs)
+    assert actual == ordered * 3
+    for start in ([2, 2, "position"], [1, 3, "position"], [1, 2, "state"]):
+        rows = [[*start, *swapped[0][3:]], *swapped[1:]]
+        before = rows.copy()
+        tool._order_position_pairs(rows, pairs)
+        assert rows == before
