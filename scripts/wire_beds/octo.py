@@ -7,7 +7,9 @@ receiver, documented by the field command table in docs/beds/octo.md.
 
 from __future__ import annotations
 
-from . import Notify
+from . import Notify, Recipe, Route
+
+BED_TYPES = ("octo", "cosyworld")
 
 _P1 = "0000ffe1-0000-1000-8000-00805f9b34fb"
 _STAR = "00005a55-0000-1000-8000-00805f9b34fb"
@@ -139,3 +141,7 @@ class Octo:
                     and detail == "OCTO motor count is invalid; select an explicit layout to move"):
                 return "Cosyworld has no three-motor layout for Flat"
         return None
+
+
+def build(route: Route) -> Recipe:
+    return Recipe(Octo(route.sid))

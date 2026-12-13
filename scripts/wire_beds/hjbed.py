@@ -7,7 +7,7 @@ shape. Receiver timing, rate of travel and initial values are synthetic.
 
 from __future__ import annotations
 
-from . import Notify
+from . import Notify, Recipe, Route
 
 _TX = "d44bc439-abfd-45a2-b575-925416129600"
 _MENU = {
@@ -93,3 +93,9 @@ class HJBed:
             if error == "ConnectionError" and detail == "The HJBed BLE session changed":
                 return "No active session after the rejected setup"
         return None
+
+
+def build(route: Route) -> Recipe | None:
+    if route.variant != "hj_bedbjrn":
+        return None
+    return Recipe(HJBed(route.layout.get("properties", {}).get("*", [])))

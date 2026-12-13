@@ -143,17 +143,7 @@ def test_existing_snapshot_has_canonical_rendering_without_capture() -> None:
     tool = _load_tool()
     text = tool.SNAPSHOT_PATH.read_text()
     stored = json.loads(text)
-    scenarios = {}
-    for sid, entry in stored["scenarios"].items():
-        commands = {}
-        for name, command in entry["commands"].items():
-            commands[name] = (
-                {**command, "writes": [[w[0], stored["chars"][w[1]], *w[2:]]
-                                       for w in command["writes"]]}
-                if "writes" in command else command
-            )
-        scenarios[sid] = {**entry["info"], "commands": commands}
-    assert tool.render({**stored, "scenarios": scenarios}) == text
+    assert tool.render(tool.wire_store.expand(stored), previous=stored["chars"]) == text
 
 
 async def test_replay_uses_saved_inputs_and_detects_changed_publications(monkeypatch) -> None:

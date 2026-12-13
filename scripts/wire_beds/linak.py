@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import asyncio
 
-from . import Notify
+from . import Notify, Recipe, Route
 
 _SUFFIX = "-338a-1024-8a49-009c0215f78a"
 _CONTROL = "99fa0002" + _SUFFIX
@@ -144,3 +144,7 @@ class Linak:
             if name == "preset_flat":
                 return "iloom exposes all-down as a held gesture, with no flat preset"
         return None
+
+
+def build(route: Route) -> Recipe:
+    return Recipe(Linak(route.variant))

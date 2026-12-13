@@ -7,7 +7,7 @@ Neither transport in this app reports motor positions or the saved alarm time.
 
 from __future__ import annotations
 
-from . import Notify
+from . import FiniteProbe, Notify, Recipe, Route
 
 _P1 = "d44bc439-abfd-45a2-b575-92541612960"
 _P2 = "6e40000{}-b5a3-f393-e0a9-e50e24dcca9e"
@@ -132,3 +132,14 @@ class MlilyClassic:
             if detail.endswith(f"does not support {key}."):
                 return "No recall key for this preset on the selected remote"
         return None
+
+
+def build(route: Route) -> Recipe | None:
+    if not route.variant:
+        return None
+    finite = None
+    if route.variant == "DYRM":
+        # This faceplate has only two one-shot opposed arrows.
+        move = {"entity": "button", "key": "mlily_classic_head_up_legs_down", "action": "press"}
+        finite = FiniteProbe(move, 90, 40)
+    return Recipe(MlilyClassic(route.variant), finite=finite)

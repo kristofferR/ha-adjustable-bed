@@ -13,7 +13,7 @@ from typing import Any
 
 import bcrypt
 
-from . import Notify
+from . import FiniteProbe, Notify, Recipe, Route
 
 HELLO = "4bc4783d-64a3-45b0-9a4a-06cb7713e32b"
 CONFIG = "a5a25fb5-500f-436b-8d36-447bc5f30a29"
@@ -198,3 +198,8 @@ class Sleeptracker:
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
         return None
+
+
+def build(route: Route) -> Recipe:
+    move = {"entity": "cover", "key": "back", "action": "open"}
+    return Recipe(Sleeptracker(), finite=FiniteProbe(move, 725, 435))

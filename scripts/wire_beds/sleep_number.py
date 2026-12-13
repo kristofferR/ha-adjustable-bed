@@ -10,7 +10,9 @@ import asyncio
 import json
 import zlib
 
-from . import Notify, ReadDenied
+from . import FiniteProbe, Notify, ReadDenied, Recipe, Route
+
+BED_TYPES = ("sleep_number", "sleep_number_mcr")
 
 _AUTH = "8d4675a5-b5fa-42b2-b587-0ee71c46b709"
 _BAM = "421e00f3-ae76-4c49-ab6e-39e4df4a5333"
@@ -385,3 +387,15 @@ class MCR:
         ):
             return "MCR refuses to continue a query on an ended session"
         return None
+
+
+def build(route: Route) -> Recipe:
+    if route.sid == "sleep_number:unbonded":
+        return Recipe(Fuzion(bonded=False))
+    read = {"method": "read_positions", "args": [], "kwargs": {}}
+    extra = {"fault:link_loss": read, "after_reconnect:read_positions": read}
+    if route.bed_type == "sleep_number_mcr":
+        # Let status and pinch preflight complete before interrupting the motor.
+        move = {"entity": "cover", "key": "back_right", "action": "open"}
+        return Recipe(MCR(), finite=FiniteProbe(move, 625, 475), extra=extra, loss_after_ms=50)
+    return Recipe(Fuzion(), extra=extra, loss_after_ms=50)

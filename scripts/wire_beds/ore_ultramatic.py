@@ -7,7 +7,9 @@ app has a position report, handshake or inbound checksum requirement.
 
 from __future__ import annotations
 
-from . import Notify
+from . import Notify, Recipe, Route
+
+BED_TYPES = ("keeson",)
 
 _SUFFIX = "-0000-1000-8000-00805f9b34fb"
 _P1 = "0000fff0" + _SUFFIX
@@ -108,3 +110,10 @@ class OreUltramatic:
             if not self.leva and name == "memory_recall_1" and detail == "This memory slot is unavailable":
                 return "Ultramatic P2 offers TV and anti-snore instead of memory slots"
         return None
+
+
+def build(route: Route) -> Recipe | None:
+    if route.variant not in {"ore_ultramatic", "leva_sleep"}:
+        return None
+    services = list(route.layout.get("services") or route.layout.get("pool", ()))
+    return Recipe(OreUltramatic(route.variant, services), startup=("settle_notifications",), renew=(1250, 750))

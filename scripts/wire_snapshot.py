@@ -117,6 +117,11 @@ How it works, and where it stops:
   specs or entity specs) that does not succeed is listed in the scenario's
   ``gaps`` unless the rejection is intended. Every event it did record stays in
   the snapshot, whatever its status.
+- Use ``--only ID ... --check`` or ``--family NAME --check`` for a focused
+  check with the same replay and seed requirements. For independent work,
+  ``python -m scripts.wire_store --help`` describes splitting, updating one
+  standalone file with ``--shards DIR --family NAME --update-family``, and
+  reassembling a single canonical snapshot.
 - ``--check`` runs capture under two hash seeds and replays the committed file
   in a separate process. Hash differences outside ``SEED_DEPENDENT`` fail.
 """
@@ -156,7 +161,7 @@ SCHEMA_VERSION = 4
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts import wire_beds, wire_calls  # noqa: E402
+from scripts import wire_beds, wire_calls, wire_store  # noqa: E402
 
 # Held in a tuple so freezegun, which patches module attributes, leaves it real.
 _REAL_CLOCK = (time.perf_counter,)
@@ -1829,9 +1834,10 @@ class WireClient:
 class ModelClient(WireClient):
     """Route model reports to the current subscription, including resubscriptions."""
 
-    def __init__(self, recorder: Recorder, layout: dict[str, Any], bed: wire_beds.Bed) -> None:
+    def __init__(self, recorder: Recorder, layout: dict[str, Any], recipe: wire_beds.Recipe) -> None:
         super().__init__(recorder, layout)
-        self.bed = bed
+        self.recipe = recipe
+        self.bed = recipe.bed
         self.active: dict[str, int] = {}
         self.model_error: Exception | None = None
 
@@ -1960,11 +1966,11 @@ def capture_client(
     scenario: Scenario, recorder: Recorder, layout: dict[str, Any],
 ) -> ModelClient | FakeClient:
     """Use the same receiver for snapshot, lease and entity test sessions."""
-    bed = wire_beds.create(
+    recipe = wire_beds.create(
         scenario.bed_type, scenario.protocol_variant, scenario.id, layout,
     )
-    if bed is not None:
-        return ModelClient(recorder, layout, bed)
+    if recipe is not None:
+        return ModelClient(recorder, layout, recipe)
     return FakeClient(recorder, layout, scenario.replies)
 
 
@@ -6568,7 +6574,8 @@ async def _capture(
     ), virtual_time(clock):
         client = (ReplayClient(recorder, layout, saved["info"]["device"]) if saved is not None
                   else capture_client(scenario, recorder, layout))
-        model = client.bed if isinstance(client, ModelClient) else None
+        recipe = client.recipe if isinstance(client, ModelClient) else None
+        model = recipe.bed if recipe else None
         recorder.save_errors = model is not None or recorded is not None
         if saved is None:
             if scenario.id == "mlily0:restored-alarm":
@@ -6600,17 +6607,15 @@ async def _capture(
                 "build_error": f"{type(err).__name__}: {err}",
                 "device": recorder.device, "published": recorder.published, "commands": {},
             }
-        ore = scenario.bed_type == "keeson" and scenario.protocol_variant in {"ore_ultramatic", "leva_sleep"}
         starts = {"connect": recorder.now_ms}
         hooks = None
         if recorded is not None:
             hooks = recorded["connect"]["call"]["start"]
-        elif model is not None:
+        elif recipe is not None:
             hooks = ["async_discover_capabilities", "start_notify"] + [
                 name for name in STARTUP_HOOKS.get(scenario.bed_type, ()) if hasattr(controller, name)
             ]
-            if ore:
-                hooks.append("settle_notifications")
+            hooks.extend(recipe.startup)
         commands: dict[str, dict[str, Any]] = {
             "connect": await _connect(controller, recorder, clock, hooks)
         }
@@ -6631,21 +6636,21 @@ async def _capture(
                 local_time=clock.local_start if model is not None else None,
             )
             indexed = _index_plan(plan)
-            if model is not None:
+            if recipe is not None:
                 calls = {
                     key: wire_calls.describe(c.name, c.call, clock.local_start) for key, c in indexed.items()
                 }
-                leases = {} if refusal else wire_calls.leases(controller, scenario.bed_type)
-                for name, call in leases.items():
-                    if ore:
-                        call.update(duration_ms=1250, renew_after_ms=750)
+                leases = {} if refusal else wire_calls.leases(controller, recipe.finite)
+                if recipe.renew:
+                    duration, renewal = recipe.renew
+                    for call in leases.values():
+                        call.update(duration_ms=duration, renew_after_ms=renewal)
+                for name, call in [*leases.items(), *recipe.extra.items()]:
+                    if name in indexed:
+                        raise ValueError(f"duplicate recipe call {name}")
                     calls[name] = call
-                    indexed[name] = Command(name, _operation(controller, recorder, clock, call), True, True)
-                if not refusal and scenario.bed_type in {"sleep_number", "sleep_number_mcr"}:
-                    for name in ("fault:link_loss", "after_reconnect:read_positions"):
-                        call = {"method": "read_positions", "args": [], "kwargs": {}}
-                        calls[name] = call
-                        indexed[name] = Command(name, _operation(controller, recorder, clock, call), True)
+                    operation = _operation(controller, recorder, clock, call)
+                    indexed[name] = Command(name, operation, True, name in leases)
         else:
             calls = {name: row["call"] for name, row in recorded.items()
                      if name not in {"connect", "background"}}
@@ -6685,8 +6690,10 @@ async def _capture(
                 _before(client, scenario, command, trigger, shus_feedback)
             else:
                 client.respond(trigger, "before", "-")
-            if row_id == "fault:link_loss" and isinstance(client, ModelClient):
-                asyncio.get_running_loop().call_later(0.050, client.lose_link, trigger)
+            if row_id == "fault:link_loss" and recipe and recipe.loss_after_ms:
+                asyncio.get_running_loop().call_later(
+                    recipe.loss_after_ms / 1000, client.lose_link, trigger,
+                )
             starts[row_id] = recorder.now_ms
             result = await _run_command(controller, recorder, clock, command)
             if client.lost:
@@ -6875,7 +6882,9 @@ def _visible(result: dict[str, Any]) -> bool:
     return result["status"] != "unsupported" or bool(result.get("declared") or result.get("inputs"))
 
 
-def render(snapshot: dict[str, Any]) -> str:
+def render(
+    snapshot: dict[str, Any], *, previous: dict[str, str] | None = None, isolated: bool = False,
+) -> str:
     """Stable text form: one line per command so diffs stay reviewable.
 
     Characteristic UUIDs are replaced by their first eight hex digits (the full
@@ -6892,9 +6901,13 @@ def render(snapshot: dict[str, Any]) -> str:
     prefixes = [u[:8] for u in uuids]
     # Appending another UUID with a shared prefix must not rename the existing
     # scenarios' characteristic references. New collisions use their full UUID.
-    previous = json.loads(SNAPSHOT_PATH.read_text())["chars"] if SNAPSHOT_PATH.exists() else {}
+    if previous is None:
+        previous = json.loads(SNAPSHOT_PATH.read_text())["chars"] if SNAPSHOT_PATH.exists() else {}
     aliases = {uuid: name for name, uuid in previous.items()}
-    short = {u: aliases.get(u, u[:8] if prefixes.count(u[:8]) == 1 else u) for u in uuids}
+    short = {
+        u: aliases.get(u, u if isolated or u[:8] in previous or prefixes.count(u[:8]) > 1 else u[:8])
+        for u in uuids
+    }
     lines = ["{", f'"schema": {snapshot["schema"]},']
     lines.append('"capture": ' + json.dumps(snapshot["capture"], sort_keys=True) + ",")
     lines.append('"chars": ' + json.dumps({short[u]: u for u in uuids}, sort_keys=True) + ",")
@@ -7044,9 +7057,22 @@ def main() -> int:
         "--replay", type=Path, nargs="?", const=SNAPSHOT_PATH, help="replay a recorded file alone"
     )
     parser.add_argument("--list", action="store_true", help="list scenario ids")
-    parser.add_argument("--only", nargs="*", help="limit to these scenario ids (no write)")
+    selected = parser.add_mutually_exclusive_group()
+    selected.add_argument("--only", nargs="+", help="limit to these scenario ids (no write)")
+    selected.add_argument("--family", help="limit to a tracker family (no write by default)")
+    parser.add_argument("--shards", type=Path, help="read the family from this split snapshot")
+    parser.add_argument("--update-family", action="store_true", help="replace only this family's file")
     parser.add_argument("--probe", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.shards and not args.family:
+        parser.error("--shards requires --family")
+    if args.update_family and not args.shards:
+        parser.error("--update-family requires --shards")
+    if (sum(map(bool, (args.check, args.replay, args.list, args.update_family))) > 1
+            or args.probe and (args.check or args.update_family)):
+        parser.error("choose one of --check, --replay, --list or --update-family")
+    if args.replay and args.family:
+        parser.error("replay an individual shard directly with --replay PATH")
     # The snapshot is taken with set iteration order fixed (see SEED_DEPENDENT), in a
     # fresh process, so it is also free of whatever state a test session left behind.
     if not args.probe and os.environ.get("PYTHONHASHSEED") != "0":
@@ -7057,9 +7083,26 @@ def main() -> int:
 
     if args.replay:
         return _replay_file(args.replay, args.only)
+    path = SNAPSHOT_PATH
+    previous = catalog = None
+    selection = ["--only", *args.only] if args.only else []
+    subset = args.only
+    if args.family:
+        if args.shards:
+            catalog = json.loads((args.shards / "index.json").read_text())
+            path = wire_store.family_path(args.shards, args.family)
+            selection = ["--shards", str(args.shards), "--family", args.family]
+        else:
+            catalog = wire_store.index(json.loads(path.read_text()))
+            selection = ["--family", args.family]
+        subset = catalog["families"].get(args.family)
+        if not subset:
+            parser.error(f"unknown or empty family: {args.family}")
+        previous = catalog["chars"]
     if args.list:
         for scenario in build_scenarios():
-            print(scenario.id)
+            if not subset or scenario.id in subset:
+                print(scenario.id)
         return 0
 
     verbose = bool(os.environ.get("WIRE_SNAPSHOT_VERBOSE"))
@@ -7067,29 +7110,42 @@ def main() -> int:
         faulthandler.dump_traceback_later(120, repeat=True)
     try:
         probe = playback = None
-        if args.check and not args.only:
-            playback = subprocess.Popen([sys.executable, __file__, "--replay"])
+        if args.check:
+            playback = subprocess.Popen([
+                sys.executable, __file__, "--replay", str(path), *(["--only", *subset] if subset else []),
+            ])
             # A second hash seed, captured in parallel: new set-order dependence fails.
             probe = subprocess.Popen(
-                [sys.executable, __file__, "--probe"],
+                [sys.executable, __file__, "--probe", *selection],
                 env={**os.environ, "PYTHONHASHSEED": "1"},
                 stdout=subprocess.PIPE,
                 text=True,
             )
-        text = render(asyncio.run(capture_all(args.only)))
-        if args.only or args.probe:
+        text = render(
+            asyncio.run(capture_all(subset)), previous=previous, isolated=bool(args.shards),
+        )
+        if args.update_family:
+            assert catalog is not None
+            wire_store.validate(json.loads(text), catalog, args.family)
+            wire_store.write_file(path, text)
+            print(f"wrote {path}")
+            return 0
+        if args.probe or subset and not args.check:
             print(text, end="")
             return 0
         if args.check:
             assert probe is not None and playback is not None
             probed, _ = probe.communicate()
             playback.wait()
-            committed = SNAPSHOT_PATH.read_text()
+            committed = path.read_text()
+            if subset and not args.shards:
+                stored = json.loads(committed)
+                committed = render(wire_store.expand(stored, subset), previous=stored["chars"])
             if committed != text:
                 diff = difflib.unified_diff(
                     committed.splitlines(), text.splitlines(), "committed", "fresh", n=0, lineterm=""
                 )
-                print(f"{SNAPSHOT_PATH.relative_to(REPO_ROOT)} is stale:")
+                print(f"{path} is stale:")
                 print("\n".join(line[:240] for _, line in zip(range(20), diff, strict=False)))
                 return 1
             if probe.returncode:

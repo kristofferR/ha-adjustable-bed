@@ -13,6 +13,8 @@ from dataclasses import asdict
 from types import FunctionType
 from typing import Any
 
+from scripts.wire_beds import FiniteProbe
+
 type Description = dict[str, Any]
 type Operation = Callable[[Any], Awaitable[Any]]
 
@@ -112,21 +114,12 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
     return lambda ctrl: fn(ctrl, call["value"])
 
 
-def leases(controller: Any, bed_type: str) -> dict[str, Description]:
+def leases(controller: Any, finite: FiniteProbe | None) -> dict[str, Description]:
     """Prefer renewable motion. Distinguish finite cancellation probes explicitly."""
     execution = controller.execution
-    # DYRM has only the two one-shot opposed arrows, despite the family
-    # supporting stream holds. Interrupt an actual press during its release.
-    opposed = bed_type == "mlily_classic" and controller.faceplate == "DYRM"
-    if execution.hold is None or opposed:
-        # Interrupt a finite tap while a request is still in flight.
-        expiry, stop = (725, 435) if bed_type == "sleeptracker" else (90, 40)
-        tap = ({"entity": "button", "key": "mlily_classic_head_up_legs_down", "action": "press"}
-               if opposed else _cover("back_open"))
-        if bed_type == "sleep_number_mcr":
-            # Let status and pinch preflight complete before interrupting the motor.
-            expiry, stop = 625, 475
-            tap = _cover("back_right_open")
+    if execution.hold is None or finite is not None:
+        probe = finite or FiniteProbe(_cover("back_open"), 90, 40)
+        tap, expiry, stop = probe.move, probe.expire_ms, probe.stop_ms
         return {
             f"lease:{end}": {
                 "lease": end, "action": "up", "duration_ms": expiry, "end_after_ms": ms,

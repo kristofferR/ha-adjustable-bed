@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass, field
+from functools import cache
+from importlib import import_module
+from pkgutil import iter_modules
 from typing import Any, Protocol
 
 Notify = Callable[[str, bytes], None]
@@ -22,38 +26,55 @@ class Bed(Protocol):
         """Explain a known rejected probe. Leave new errors visible."""
 
 
-def create(bed_type: str, variant: str | None, sid: str, layout: dict[str, Any]) -> Bed | None:
-    """A new receiver per connection, including the second clock run."""
-    if bed_type == "hjbed" and variant == "hj_bedbjrn":
-        from .hjbed import HJBed
+@dataclass(frozen=True)
+class Route:
+    bed_type: str
+    variant: str | None
+    sid: str
+    layout: dict[str, Any]
 
-        return HJBed(layout.get("properties", {}).get("*", []))
-    if bed_type == "sleep_number":
-        from .sleep_number import Fuzion
 
-        return Fuzion(bonded=sid != "sleep_number:unbonded")
-    if bed_type == "sleep_number_mcr":
-        from .sleep_number import MCR
+@dataclass(frozen=True)
+class FiniteProbe:
+    """Interrupt a tap on a layout that cannot run a renewable hold."""
 
-        return MCR()
-    if bed_type == "linak":
-        from .linak import Linak
+    move: dict[str, Any]
+    expire_ms: int
+    stop_ms: int
 
-        return Linak(variant)
-    if bed_type in {"octo", "cosyworld"}:
-        from .octo import Octo
 
-        return Octo(sid)
-    if bed_type == "keeson" and variant in {"ore_ultramatic", "leva_sleep"}:
-        from .ore_ultramatic import OreUltramatic
+@dataclass(frozen=True)
+class Recipe:
+    """Capture-only choices. All actions and device inputs end up in the file."""
 
-        return OreUltramatic(variant, list(layout.get("services") or layout.get("pool", ())))
-    if bed_type == "mlily_classic" and variant:
-        from .mlily_classic import MlilyClassic
+    bed: Bed
+    startup: tuple[str, ...] = ()
+    extra: dict[str, dict[str, Any]] = field(default_factory=dict)
+    finite: FiniteProbe | None = None
+    renew: tuple[int, int] | None = None  # duration and renewal offset, ms
+    loss_after_ms: int | None = None
 
-        return MlilyClassic(variant)
-    if bed_type == "sleeptracker":
-        from .sleeptracker import Sleeptracker
 
-        return Sleeptracker()
-    return None
+type Factory = Callable[[Route], Recipe | None]
+
+
+@cache
+def _factories() -> dict[str, list[Factory]]:
+    """A public module builds its namesake bed type or its explicit BED_TYPES."""
+    factories: dict[str, list[Factory]] = {}
+    for item in iter_modules(__path__):
+        if item.name.startswith("_"):
+            continue
+        module = import_module(f"{__name__}.{item.name}")
+        for key in getattr(module, "BED_TYPES", (item.name,)):
+            factories.setdefault(key, []).append(module.build)
+    return factories
+
+
+def create(bed_type: str, variant: str | None, sid: str, layout: dict[str, Any]) -> Recipe | None:
+    """Reject ambiguous ownership even if two modules support the same bed type."""
+    route = Route(bed_type, variant, sid, layout)
+    matches = [recipe for build in _factories().get(bed_type, ()) if (recipe := build(route))]
+    if len(matches) > 1:
+        raise ValueError(f"multiple wire models for {sid}")
+    return matches[0] if matches else None

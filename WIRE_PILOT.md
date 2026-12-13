@@ -750,3 +750,41 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   All 2,472 prior cases present. 7 Full families, 357 Full scenarios.
   +207/−24 source and tests including model +23/−3, 387 model lines in
   total for Sleep Number. No new production bugs identified in the faults.
+
+### Module and shard checkpoint
+
+- 07:17:18 link-fault commit +573/−30 including the log and snapshot.
+  07:17:22 began full validation of family modules and split/assembly CLI.
+  A module exposes build(Route) returning a Recipe or declines that route.
+  It can add startup, actions, finite-tap probes, lease renewal or link loss.
+  Multiple claims on one route fail. 07:17:36 ty, Ruff and 15 model and
+  shard tests passed. The canonical file is retained. The 196 additional
+  replay files are scratch only. A fresh split is needed for a changed
+  scenario list or changed capture constants.
+- 07:18:06 checked Alya commands.json availability. The DACHENG two-motor
+  layout does not expose the clock despite sharing P3, which does on other
+  routes. CB24 five uses P4 and side zero. 07:19:35 tried one button action
+  per press, ignoring refreshes until release. Use minimum level one while
+  on, separate power off and no unsolicited state at subscription. Only
+  the requested massage and alarm reports and documented preset ACKs are
+  generated. 07:20:00 13/13 replayed, no gaps. These physical choices are
+  simulations, not claims about real firmware.
+- 07:20:23 independent replay audit matched all 19,098 static writes, both
+  bytes and layout availability, plus 48 clock and 48 alarm frames using
+  two local civil instants and the report formulae. 07:20:43 changing only
+  a received P4 alarm from 06:45 to 22:18 still replayed. The controller
+  updates its public diagnostic record but publishes no state key for
+  that time. Extra observation needed to pin this parser.
+- 07:21:18 considered Reverie to exercise a family spanning several
+  independently sourced apps and transports. 07:22:00 verified checksum
+  lists for Mattress1st 1.3, Reverie Remote 1.2 and both the original 002
+  and amended Nightstand 3.3.3.8 union-repair-005. The union supersedes the
+  historical crypto and is source-complete with review status PARTIAL.
+- 07:22:35 full --check 2,473/2,473, 313.373 s wall, 924.693 s CPU.
+  07:22:38 final split/join 1.525/1.419 s. Exact SHA-256
+  d7189bb166b7ffee11a7040dbce0cb08ed0e4a06795ec86d5bc70c8c8038558f.
+  Sleep Number shard --check 3.528 s, one refused setup 3.195 s.
+  No family outcome, wire or fixture change in this shared phase.
+- 07:23:12 33 focused checks passed including the full capture under both
+  seeds. +417/−94 source/tests. Factory and recipe declarations moved to
+  their family modules, no new receiver behavior.
