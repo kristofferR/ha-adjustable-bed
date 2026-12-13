@@ -7,7 +7,7 @@ The rules are described in docs/apk-analysis/TRACKERS.md.
     apk_tracker_guard.py guard <event.json>       workflow mode for issues.edited
 
 Guard mode restores the previous body when an edit breaks the rules and the
-previous body passed them, and recomputes #436's Status counts after a clean
+previous body passed them, and recomputes a queue's Status counts after a clean
 edit. Standard library only, so the workflow needs no setup.
 """
 
@@ -35,20 +35,24 @@ class Tracker:
 
 # Record tables grow with every accepted unit. A body limit stays under GitHub's
 # 262,144-character cap on an issue body.
-TRACKERS: dict[int, Tracker] = {
-    436: Tracker(
-        sections=(
-            ("Status", 2500),
-            ("Goal", 2000),
-            ("Hardware validation policy", 3000),
-            ("Queue", None),
-            ("Definition of done", 1500),
-            ("History", 800),
-        ),
-        max_bytes=None,
-        has_queue=True,
-        allow_hashes=False,
+_QUEUE = Tracker(
+    sections=(
+        ("Status", 2500),
+        ("Goal", 2000),
+        ("Hardware validation policy", 3000),
+        ("Queue", None),
+        ("Definition of done", 1500),
+        ("History", 800),
     ),
+    max_bytes=None,
+    has_queue=True,
+    allow_hashes=False,
+)
+
+TRACKERS: dict[int, Tracker] = {
+    # The first queue, closed as finished on 2026-12-13, and the queue that continues it.
+    436: _QUEUE,
+    1670: _QUEUE,
     443: Tracker(
         sections=(
             ("Operational audit method", 34000),
@@ -140,7 +144,7 @@ def _compacted(line: str) -> bool:
 
 
 def queue_rows(lines: list[str]) -> list[list[str]]:
-    """Cells of every #436 queue row; raises ValueError when the table is malformed."""
+    """Cells of every queue row; raises ValueError when the table is malformed."""
     try:
         start, end = lines.index(QUEUE_START), lines.index(QUEUE_END)
     except ValueError:
@@ -204,7 +208,7 @@ def count_table(rows: list[list[str]]) -> list[str]:
 
 
 def with_counts(body: str) -> str:
-    """The #436 body with its count table recomputed from the queue."""
+    """A queue body with its count table recomputed from the queue."""
     lines = body.replace("\r\n", "\n").split("\n")
     start = lines.index(COUNTS_HEADER)
     end = start
@@ -270,7 +274,7 @@ def _api(method: str, path: str, payload: dict[str, str] | None = None) -> dict:
 def guard(event: dict) -> int:
     """Check one issues.edited event; restore the previous body if the edit broke the rules.
 
-    A clean #436 edit whose Status counts no longer match its queue gets them recomputed.
+    A clean queue edit whose Status counts no longer match its queue gets them recomputed.
     """
     number = event["issue"]["number"]
     previous = event.get("changes", {}).get("body", {}).get("from")

@@ -137,7 +137,7 @@ dependencies from Home Assistant's own manifests.
 | [Repository instructions](../AGENTS.md) | Architecture, controller contracts, contribution and release rules |
 | [Design notes](#design-notes) | Codecs and profiles, execution capabilities, command lifecycle and paired runtimes |
 | [APK Protocol Audit workflow](apk-analysis/phase4-coordinator-workflow.md) | Coordination and evidence gates |
-| [APK tracker rules](apk-analysis/TRACKERS.md) | What the #436, #443 and #447 issue bodies hold, and the guard that keeps them clean |
+| [APK tracker rules](apk-analysis/TRACKERS.md) | What the #1670, #436, #443 and #447 issue bodies hold, the guard that keeps them clean, and the generated wire snapshot tracker in #936 |
 | [Analysis tooling](apk-analysis/TOOLING.md) | Protocol-neutral decompiler setup and stack coverage |
 | [Analyst prompt](apk-analysis/phase4-analyst-prompt.md) and [schema](apk-analysis/analysis.schema.json) | Pinned clean-room inputs |
 

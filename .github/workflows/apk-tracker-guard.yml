@@ -17,7 +17,7 @@ concurrency:
 jobs:
   guard:
     name: Check tracker edit
-    if: contains(fromJSON('[436, 443, 447]'), github.event.issue.number)
+    if: contains(fromJSON('[436, 443, 447, 1670]'), github.event.issue.number)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

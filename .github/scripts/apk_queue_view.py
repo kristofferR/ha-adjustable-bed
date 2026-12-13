@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Regenerate the published APK Protocol Audit pages from the #436 body.
+"""Regenerate the published APK Protocol Audit pages from the queue issue's body.
 
-    apk_queue_view.py queue  <436-body.md|->                        > queue.html
-    apk_queue_view.py status <436-body.md|-> <current-status.html> > status.html
+    apk_queue_view.py queue  <queue-body.md|->                        > queue.html
+    apk_queue_view.py status <queue-body.md|-> <current-status.html> > status.html
 
-Both pages read #436, and the status page also reads the GitHub pull request
-list, live in the browser whenever they open, so they stay current between
-publishes. The baked copy is what /raw readers and scripts without JavaScript
-see. The queue view is built from #436 alone; the status page carries over its
-run note. Publish the output with the html-communication skill's publish script.
+Both pages read the queue issue, and the status page also reads the GitHub pull
+request list, live in the browser whenever they open, so they stay current
+between publishes. The baked copy is what /raw readers and scripts without
+JavaScript see. The queue view is built from the issue alone; the status page
+carries over its run note. Publish the output with the html-communication skill's publish script.
 """
 
 from __future__ import annotations
@@ -23,6 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apk_tracker_guard import STATUSES, queue_rows  # noqa: E402
 
 REPO = "https://github.com/kristofferR/ha-adjustable-bed"
+# The queue the pages show, and the first queue, which finished on 2026-12-13.
+QUEUE_ISSUE = 1670
+FIRST_QUEUE = 436
 QUEUE_VIEW = "https://plans.kristofferr.com/d/ch8geif5zzyg"
 LIVE_STATUS = "https://plans.kristofferr.com/d/1aydd9y2s65x"
 # The page titles also select which published draft an upload replaces, so keep them.
@@ -40,7 +43,7 @@ def status_class(status: str) -> str:
 
 
 def inline(text: str) -> str:
-    """Render a #436 cell: markdown links, `code` and bare #N references."""
+    """Render a queue cell: markdown links, `code` and bare #N references."""
     parts: list[str] = []
     last = 0
     for match in _MD_LINK.finditer(text):
@@ -58,7 +61,7 @@ def _plain(text: str) -> str:
 
 
 def app_html(app: str) -> str:
-    """An app cell: its name, if any, over its package IDs. Cluster IDs stay in #436."""
+    """An app cell: its name, if any, over its package IDs. Cluster IDs stay in the issue."""
     name = _CODE.sub("", app).strip(" ·,")
     packages = [p for p in _CODE.findall(app) if not p.startswith("cluster-")]
     listed = "".join(f"<code>{html.escape(p)}</code>" for p in packages)
@@ -123,12 +126,12 @@ font-size:13px;cursor:pointer;text-align:left;color:var(--muted)}.tile b{display
 .tile[aria-pressed="true"]{border-color:var(--text);color:var(--text)}
 input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);
 color:var(--text);font:inherit;margin:0 0 12px}
-.hidden{display:none}
+.hidden{display:none!important}
 @media (max-width:760px){.queue thead,.queue colgroup{display:none}table.queue{table-layout:auto}.queue tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;
 padding:8px 0;border-top:1px solid var(--line)}.queue td{border:0;padding:0}.queue .app,.queue .version,.queue .details{grid-column:1/-1}}
 """
 
-# Shared by both pages: read #436 live and render its cells like the Python side does.
+# Shared by both pages: read the queue issue live and render its cells like the Python side does.
 LIVE_JS = """
 const REPO='kristofferR/ha-adjustable-bed',GH='https://github.com/'+REPO,API='https://api.github.com/repos/'+REPO;
 const LABELS=__LABELS__;
@@ -149,7 +152,7 @@ function rowHtml([o,s,a,v,d],version=true){return `<tr data-status="${cls(s)}"><
 async function getJson(path){const url=path.startsWith('https:')?path:API+path;
 const r=await fetch(url,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
 if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
-async function read436(){const body=(await getJson('/issues/436')).body.replace(/\\r\\n/g,'\\n');
+async function readQueue(){const body=(await getJson('/issues/__ISSUE__')).body.replace(/\\r\\n/g,'\\n');
 const a=body.indexOf('<!-- phase4-queue:start -->'),b=body.indexOf('<!-- phase4-queue:end -->');
 return body.slice(a,b).split('\\n').filter(l=>l.startsWith('| ')&&!l.startsWith('| Order'))
 .map(l=>l.trim().replace(/^\\|\\s*|\\s*\\|$/g,'').split(/\\s*\\|\\s*/));}
@@ -167,17 +170,17 @@ function bindTiles(){tiles.splice(0,tiles.length,...document.querySelectorAll('.
 tiles.forEach(t=>t.addEventListener('click',()=>{only=only===t.dataset.filter?'all':t.dataset.filter;
 tiles.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===only)));filter();}));}
 search.addEventListener('input',filter);bindTiles();
-(async()=>{const note=document.querySelector('#freshness');try{const rows=await read436();
+(async()=>{const note=document.querySelector('#freshness');try{const rows=await readQueue();
 document.querySelector('#units').innerHTML=rows.map(r=>rowHtml(r)).join('');
 const n={};rows.forEach(r=>n[r[1]]=(n[r[1]]||0)+1);
 const t=[['all','Total',rows.length],...Object.entries(LABELS).map(([s,l])=>[cls(s),l,n[s]||0])];
 document.querySelector('#counts').innerHTML=t.map(([k,l,c])=>`<button class="tile ${k}" data-filter="${k}" aria-pressed="${k===only}"><b>${c}</b>${l}</button>`).join('');
-bindTiles();filter();note.textContent='Live from #436, read '+stamp()+'.';}
-catch(err){note.textContent='Showing the published snapshot; reading #436 live failed ('+err.message+').';}})();
+bindTiles();filter();note.textContent='Live from #__ISSUE__, read '+stamp()+'.';}
+catch(err){note.textContent='Showing the published snapshot; reading #__ISSUE__ live failed ('+err.message+').';}})();
 """
 
 STATUS_JS = """
-(async()=>{const note=document.querySelector('#freshness');try{const rows=await read436();
+(async()=>{const note=document.querySelector('#freshness');try{const rows=await readQueue();
 const active=rows.filter(([o,s])=>s==='IN PROGRESS'||s==='IN REVIEW');
 const followup=rows.filter(([o,s])=>s==='FOLLOW-UP');
 const held=rows.filter(([o,s])=>s==='BLOCKED');
@@ -197,24 +200,29 @@ const prs=[...open.filter(p=>byPr.has(p.number)).map(p=>[p,'Open']),
 document.querySelector('#prs').innerHTML=prs.map(([p,state])=>{const r=byPr.get(p.number);
 return `<tr><td class="order">${esc(r[0])}</td><td class="app">${appHtml(r[2])}</td><td><a href="${p.html_url}" target="_blank">PR #${p.number}</a> ${esc(p.title)}</td><td>${state}</td></tr>`;}).join('')
 ||'<tr><td colspan="4">No queue PR opened or merged in the last 7 days.</td></tr>';
-note.textContent='Live from #436 and GitHub, read '+stamp()+'.';}catch(err){note.textContent='Showing the published snapshot; reading live data failed ('+err.message+').';}})();
+note.textContent='Live from #__ISSUE__ and GitHub, read '+stamp()+'.';}catch(err){note.textContent='Showing the published snapshot; reading live data failed ('+err.message+').';}})();
 """
 
 
 def _links(*extra: tuple[str, str]) -> str:
-    items = [(f"{REPO}/issues/436", "Queue issue #436"), *extra]
+    items = [
+        (f"{REPO}/issues/{QUEUE_ISSUE}", f"Queue issue #{QUEUE_ISSUE}"),
+        *extra,
+        (f"{REPO}/issues/{FIRST_QUEUE}", f"First queue #{FIRST_QUEUE}, finished"),
+    ]
     return " · ".join(f'<a href="{url}" target="_blank">{label}</a>' for url, label in items)
 
 
 def _page(title: str, heading: str, content: str, script: str) -> str:
     labels = "{" + ",".join(f"'{s}':'{label}'" for s, label in STATUSES.items()) + "}"
+    live = (LIVE_JS + script).replace("__LABELS__", labels).replace("__ISSUE__", str(QUEUE_ISSUE))
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>{STYLE}</style></head>
 <body><main>
 <h1>{heading}</h1>
 {content}
-</main><script>{LIVE_JS.replace("__LABELS__", labels)}{script}</script></body></html>
+</main><script>{live}</script></body></html>
 """
 
 

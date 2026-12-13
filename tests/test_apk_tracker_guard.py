@@ -179,6 +179,19 @@ def test_queue_view_is_built_from_436_alone() -> None:
     assert "<b>2</b>Total" in page and "<b>1</b>Merged" in page and "<b>1</b>Queued" in page
 
 
+def test_pages_show_the_current_queue_and_the_workflow_guards_every_tracker() -> None:
+    assert guard.TRACKERS[view.QUEUE_ISSUE].has_queue
+    page = view.render(clean_body(view.QUEUE_ISSUE))
+    assert f"/issues/{view.QUEUE_ISSUE}'" in page and "/issues/436'" not in page
+    assert f"First queue #{view.FIRST_QUEUE}, finished" in page
+    # An issue missing from the workflow's list would be edited with no guard at all.
+    workflow = (_PATH.parents[1] / "workflows" / "apk-tracker-guard.yml").read_text(
+        encoding="utf-8"
+    )
+    guarded = workflow.split("fromJSON('[")[1].split("]')")[0]
+    assert sorted(int(number) for number in guarded.split(",")) == sorted(guard.TRACKERS)
+
+
 def test_guard_recomputes_436_counts_after_a_clean_edit(api: FakeApi) -> None:
     clean = clean_body(436)
     stale = clean.replace("| Total | 0 |", "| Total | 7 |")

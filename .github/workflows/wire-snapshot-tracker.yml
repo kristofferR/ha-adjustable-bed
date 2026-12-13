@@ -1,0 +1,42 @@
+name: Wire snapshot tracker
+
+# Regenerates the tracker block in #936 when the snapshot changes on main, as
+# docs/apk-analysis/TRACKERS.md describes. The Notes column is kept.
+on:
+  push:
+    branches: [main]
+    paths:
+      - tests/fixtures/wire_snapshot.json
+      - .github/scripts/wire_snapshot_tracker.py
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: wire-snapshot-tracker
+  cancel-in-progress: true
+
+jobs:
+  update:
+    name: Update the tracker in #936
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            .github/scripts
+            tests/fixtures/wire_snapshot.json
+      - name: Rewrite the tracker block
+        # bash runs with pipefail, so a failed or empty read stops the step before it can write.
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh issue view 936 --json body | jq -ej '.body | strings | select(length > 0)' > body.md
+          python3 .github/scripts/wire_snapshot_tracker.py issue body.md \
+            tests/fixtures/wire_snapshot.json "${GITHUB_SHA::8}" > new.md
+          cmp -s body.md new.md || gh issue edit 936 --body-file new.md

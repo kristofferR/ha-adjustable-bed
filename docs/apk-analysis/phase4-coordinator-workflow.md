@@ -1,6 +1,7 @@
 # APK Protocol Audit coordinator workflow
 
-How coordinators run the #436 queue. The pinned [analyst prompt](phase4-analyst-prompt.md),
+How coordinators run the APK queue, #1670. The first queue, #436, finished on
+2026-12-13. The pinned [analyst prompt](phase4-analyst-prompt.md),
 [schema](analysis.schema.json), completion gates and clean-room boundary stay as
 they are. Everything around them exists to get merged implementation PRs out
 quickly. Where older wording in #436, #443, #447 or a run handoff is stricter
@@ -54,7 +55,7 @@ stalled for days without one.
 - `FOLLOW-UP` and `PARTIAL` rows with open implementation or static analysis
   come before new analysis. A deferral never ends a unit's work: it stays in
   the queue until it ships or is excluded.
-- Take units from the single ordered queue in #436. #443 holds the method and
+- Take units from the single ordered queue in #1670. #443 holds the method and
   accepted evidence for scheduled rows; #447 is the early-work registry, not
   another queue.
 - Target integration changes at `main`. Verify linked PR states before treating
@@ -231,13 +232,13 @@ against `origin/main`: every changed frame must be one the PR meant to change.
 
 After acceptance, reopening or implementation changes, update the trackers and
 the published queue in the same task, following [the tracker rules](TRACKERS.md):
-change the affected #436 queue row in place and add one evidence row
+change the affected #1670 queue row in place and add one evidence row
 to #443 or #447. Publish transitions only, never progress. Make one edit per
 transition and check it with `.github/scripts/apk_tracker_guard.py`; no readback
 receipts, delta files or verification scripts.
 
 The last step of every unit, and the one that matters most, is recording its
-implementation PR: link it in the #436 row and the evidence row when it opens
+implementation PR: link it in the #1670 row and the evidence row when it opens
 and again when it merges, regenerate the queue view with
 `.github/scripts/apk_queue_view.py`, and update the live status page. The unit
 is not finished until they all show the PR.

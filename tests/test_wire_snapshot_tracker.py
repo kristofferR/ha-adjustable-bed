@@ -1,0 +1,80 @@
+"""The wire snapshot tracker block in #936 follows the snapshot and keeps its hand-written notes."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+_ROOT = Path(__file__).resolve().parents[1]
+_SCRIPTS = _ROOT / ".github" / "scripts"
+sys.path.insert(0, str(_SCRIPTS))
+_SPEC = importlib.util.spec_from_file_location(
+    "wire_snapshot_tracker", _SCRIPTS / "wire_snapshot_tracker.py"
+)
+assert _SPEC and _SPEC.loader
+tracker = importlib.util.module_from_spec(_SPEC)
+sys.modules[_SPEC.name] = tracker
+_SPEC.loader.exec_module(tracker)
+
+
+def _scenario(module: str | None, bed_type: str, gaps: int, *statuses: str) -> dict:
+    return {
+        "info": {"bed_type": bed_type, "module": module, "gaps": [f"gap{n}" for n in range(gaps)]},
+        "commands": {f"command{n}": {"status": status} for n, status in enumerate(statuses)},
+    }
+
+
+SNAPSHOT = {
+    "schema": 3,
+    "scenarios": {
+        "clean": _scenario("clean.controller", "clean", 0, "ok", "no_writes"),
+        "mixed": _scenario("mixed.controller", "mixed", 0, "ok"),
+        "mixed:gapped": _scenario("mixed.app", "mixed", 2, "ok", "error", "timeout"),
+        # A bed type whose bare scenario fails to build still belongs to its family.
+        "mixed_bare": _scenario(None, "mixed", 0),
+        "silent": _scenario("silent", "silent", 3, "error", "timeout"),
+    },
+}
+
+
+def test_a_family_takes_the_status_its_scenarios_share() -> None:
+    block = tracker.block(SNAPSHOT, {})
+    assert "| `clean` | ONE-WAY | 1 |  |  |" in block
+    assert (
+        "| `mixed` | PARTIAL | 3 | 2 gaps in `mixed:gapped`; none succeeds in `mixed_bare` |  |"
+    ) in block
+    assert "| `silent` | MISSING | 1 | No command succeeds |  |" in block
+    assert "| One-way | 1 | 2 |" in block and "| Missing | 1 | 2 |" in block
+    # Schema 3 cannot record the bed's side, so nothing is Full yet.
+    assert "| Full | 0 | 0 |" in block
+
+
+def test_regenerating_keeps_notes_and_everything_outside_the_block() -> None:
+    first = tracker.rewrite("## Problem\n\nProse.\n", SNAPSHOT, "abc12345")
+    assert first.startswith("## Problem\n\nProse.\n\n" + tracker.START)
+    # A pipe in a note is escaped, as in any markdown table cell.
+    note = "[PR #7 \\| draft](https://github.com/kristofferR/ha-adjustable-bed/pull/7)"
+    row = "| `silent` | MISSING | 1 | No command succeeds |  |"
+    noted = (
+        first.replace(row, f"| `silent` | MISSING | 1 | stale | {note} |") + "\nTrailing prose.\n"
+    )
+    again = tracker.rewrite(noted, SNAPSHOT, "abc12345")
+    assert f"| No command succeeds | {note} |" in again
+    assert "stale" not in again and again.endswith("\nTrailing prose.\n")
+    assert tracker.rewrite(again, SNAPSHOT, "abc12345") == again
+
+
+def test_page_bakes_every_family_and_reads_the_issue_live() -> None:
+    page = tracker.render(tracker.rewrite("", SNAPSHOT))
+    assert '<span class="chip missing">MISSING</span>' in page
+    assert "<b>3</b>Families" in page and "<b>1</b>Partial" in page
+    assert f"/issues/{tracker.ISSUE}'" in page
+
+
+def test_the_shipped_snapshot_places_every_scenario_in_one_family() -> None:
+    snapshot = json.loads((_ROOT / "tests/fixtures/wire_snapshot.json").read_text(encoding="utf-8"))
+    rows = tracker.tracker_rows(tracker.rewrite("", snapshot))
+    assert sum(int(cells[2]) for cells in rows) == len(snapshot["scenarios"])
+    assert {cells[1] for cells in rows} <= set(tracker.LEVELS)

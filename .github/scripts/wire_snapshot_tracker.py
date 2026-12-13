@@ -1,0 +1,342 @@
+#!/usr/bin/env python3
+"""Keep the wire snapshot tracker in #936 and its published page current.
+
+    wire_snapshot_tracker.py issue <936-body.md|-> <wire_snapshot.json> [revision] > body.md
+    wire_snapshot_tracker.py page  <936-body.md|->                                 > page.html
+
+`issue` rewrites the tracker block from the snapshot and keeps every family's
+Notes cell, the only part written by hand. `page` builds the published view,
+which reads #936 live in the browser; the baked copy is what /raw readers and
+scripts without JavaScript see. Publish it with the html-communication skill's
+publish script. Standard library only, so the workflow needs no setup.
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from apk_queue_view import LIVE_STATUS as APK_STATUS  # noqa: E402
+from apk_queue_view import QUEUE_ISSUE, REPO, STYLE, inline  # noqa: E402
+
+ISSUE = 936
+TRACKER_VIEW = "https://plans.kristofferr.com/d/0w26gdrvsp7l"
+# The page title also selects which published draft an upload replaces, so keep it.
+TITLE = "Wire Snapshot Tracker"
+
+# A row's closing delimiter, which an escaped pipe at the end of a note is not.
+_CLOSING_PIPE = re.compile(r"(?<!\\)\|$")
+START = "<!-- wire-snapshot-tracker:start -->"
+END = "<!-- wire-snapshot-tracker:end -->"
+HEADER = "| Family | Status | Scenarios | Open | Notes |"
+# Every status and its label, best first.
+LEVELS: dict[str, str] = {
+    "FULL": "Full",
+    "ONE-WAY": "One-way",
+    "PARTIAL": "Partial",
+    "MISSING": "Missing",
+}
+LEGEND = """\
+- **Full**: the bed's side is recorded, no command fails unmarked, and the scenario has its leased hold and its second clock instant.
+- **One-way**: every declared command succeeds, but only the integration's writes are recorded.
+- **Partial**: some declared commands fail. Open counts them, as the snapshot's `gaps` do.
+- **Missing**: no command succeeds, so the session never gets going.
+
+A family is the package or module under `beds/` that builds the scenario's controller. It takes the status all its scenarios share, and is Partial otherwise."""
+
+
+def level(scenario: dict) -> str:
+    """One scenario's status. Schema 3 holds the integration's writes only, so none is Full yet.
+
+    The schema that records the bed's side (#936) extends this with its hold and clock captures.
+    """
+    if not any(command.get("status") == "ok" for command in scenario["commands"].values()):
+        return "MISSING"
+    return "PARTIAL" if scenario["info"].get("gaps") else "ONE-WAY"
+
+
+def _family(module: str | None) -> str | None:
+    return module.split(".")[0] if module else None
+
+
+def families(snapshot: dict) -> dict[str, dict[str, dict]]:
+    """Scenarios by family. One that failed to build joins the family of its bed type."""
+    scenarios: dict[str, dict] = snapshot["scenarios"]
+    by_bed_type = {
+        scenario["info"]["bed_type"]: family
+        for scenario in scenarios.values()
+        if (family := _family(scenario["info"].get("module")))
+    }
+    grouped: dict[str, dict[str, dict]] = {}
+    for key, scenario in scenarios.items():
+        info = scenario["info"]
+        family = _family(info.get("module")) or by_bed_type.get(info["bed_type"], info["bed_type"])
+        grouped.setdefault(family, {})[key] = scenario
+    return dict(sorted(grouped.items()))
+
+
+def family_level(levels: list[str]) -> str:
+    return levels[0] if len(set(levels)) == 1 else "PARTIAL"
+
+
+def _named(keys: list[str]) -> str:
+    shown = ", ".join(f"`{key}`" for key in keys[:3])
+    return shown + (f" and {len(keys) - 3} more" if len(keys) > 3 else "")
+
+
+def _open(scenarios: dict[str, dict]) -> str:
+    """What keeps a family from One-way, in a few words."""
+    missing = [key for key, scenario in scenarios.items() if level(scenario) == "MISSING"]
+    gapped = [key for key, scenario in scenarios.items() if level(scenario) == "PARTIAL"]
+    gaps = sum(len(scenarios[key]["info"]["gaps"]) for key in gapped)
+    parts: list[str] = []
+    if gapped:
+        where = _named(gapped) if len(gapped) <= 3 else f"{len(gapped)} scenarios"
+        parts.append(f"{gaps} {'gap' if gaps == 1 else 'gaps'} in {where}")
+    if missing:
+        whole = len(missing) == len(scenarios)
+        parts.append("No command succeeds" if whole else f"none succeeds in {_named(missing)}")
+    return "; ".join(parts)
+
+
+def _cells(row: str) -> list[str]:
+    """A family row's five cells. Only Notes is hand-written, so only it may hold a pipe."""
+    row = _CLOSING_PIPE.sub("", row.strip().removeprefix("|"))
+    return [cell.strip() for cell in row.split("|", 4)]
+
+
+def tracker_rows(body: str) -> list[list[str]]:
+    """Cells of every family row in the body's tracker block."""
+    if START not in body or END not in body:
+        return []
+    block = body.replace("\r\n", "\n").split(START, 1)[1].split(END, 1)[0]
+    rows = [_cells(line) for line in block.split("\n") if line.startswith("| `")]
+    return [cells for cells in rows if len(cells) == 5]
+
+
+def block(snapshot: dict, notes: dict[str, str], revision: str = "") -> str:
+    """The generated tracker block: the counts, what each status means and one row per family."""
+    grouped = families(snapshot)
+    commands = Counter(
+        command.get("status")
+        for scenario in snapshot["scenarios"].values()
+        for command in scenario["commands"].values()
+    )
+    gaps = sum(len(s["info"].get("gaps") or []) for s in snapshot["scenarios"].values())
+    scenario_counts = Counter(level(s) for s in snapshot["scenarios"].values())
+    family_counts: Counter[str] = Counter()
+    rows: list[str] = []
+    for family, scenarios in grouped.items():
+        status = family_level([level(scenario) for scenario in scenarios.values()])
+        family_counts[status] += 1
+        cells = [
+            f"`{family}`",
+            status,
+            str(len(scenarios)),
+            _open(scenarios),
+            notes.get(family, ""),
+        ]
+        rows.append("| " + " | ".join(cells) + " |")
+    at = f"At `{revision}`, snapshot" if revision else "Snapshot"
+    lines = [
+        START,
+        "## Status",
+        "",
+        f"[Tracker view]({TRACKER_VIEW})",
+        "",
+        f"{at} schema {snapshot['schema']}: {len(snapshot['scenarios']):,} scenarios in "
+        f"{len(grouped)} families and {sum(commands.values()):,} commands, of which "
+        f"{commands['error']:,} end in `error` and {commands['timeout']:,} in `timeout`, "
+        f"with {gaps:,} gaps.",
+        "",
+        "| Status | Families | Scenarios |",
+        "|---|---:|---:|",
+        *(
+            f"| {label} | {family_counts[status]} | {scenario_counts[status]:,} |"
+            for status, label in LEVELS.items()
+        ),
+        "",
+        LEGEND,
+        "",
+        "This block is generated from `tests/fixtures/wire_snapshot.json` by "
+        "`.github/scripts/wire_snapshot_tracker.py` whenever the snapshot changes on `main`. "
+        "Only the Notes column is written by hand: a PR link, or who has the family.",
+        "",
+        "## Families",
+        "",
+        HEADER,
+        "|---|---|---:|---|---|",
+        *rows,
+        END,
+    ]
+    return "\n".join(lines)
+
+
+def rewrite(body: str, snapshot: dict, revision: str = "") -> str:
+    """The body with its tracker block regenerated, or appended when it has none."""
+    body = body.replace("\r\n", "\n")
+    notes = {cells[0].strip("`"): cells[4] for cells in tracker_rows(body)}
+    generated = block(snapshot, notes, revision)
+    markers = (body.count(START), body.count(END))
+    if markers == (0, 0):
+        body = (body.rstrip("\n") + "\n\n" if body.strip() else "") + generated
+    elif markers == (1, 1) and body.index(START) < body.index(END):
+        body = body.split(START, 1)[0] + generated + body.split(END, 1)[1]
+    else:
+        raise SystemExit("the tracker block needs one start marker followed by one end marker")
+    return body.rstrip("\n") + "\n"
+
+
+def status_class(status: str) -> str:
+    return status.lower().replace(" ", "-")
+
+
+def _row(cells: list[str]) -> str:
+    family, status, scenarios, open_, notes = cells
+    columns = [
+        f'<td class="app">{inline(family)}</td>',
+        f'<td><span class="chip {status_class(status)}">{html.escape(status)}</span></td>',
+        f'<td class="order">{html.escape(scenarios)}</td>',
+        f'<td class="details">{inline(open_)}</td>',
+        f'<td class="details">{inline(notes)}</td>',
+    ]
+    return f'<tr data-status="{status_class(status)}">{"".join(columns)}</tr>'
+
+
+def _tiles(rows: list[list[str]]) -> str:
+    counts = Counter(cells[1] for cells in rows)
+    tiles = [("all", "Families", len(rows))] + [
+        (status_class(status), label, counts[status]) for status, label in LEVELS.items()
+    ]
+    return "".join(
+        f'<button class="tile {key}" data-filter="{key}" aria-pressed="{str(key == "all").lower()}">'
+        f"<b>{count}</b>{label}</button>"
+        for key, label, count in tiles
+    )
+
+
+PAGE_STYLE = """
+.full{color:var(--merged)}.one-way{color:var(--review)}.missing{color:var(--blocked)}
+.tile.full b{color:var(--merged)}.tile.one-way b{color:var(--review)}.tile.missing b{color:var(--blocked)}
+table.families{table-layout:fixed}.families col.family{width:24%}.families col.status{width:112px}
+.families col.count{width:92px}.families col.notes{width:22%}.families .order{text-align:right}
+.families th:nth-child(3){text-align:right}
+@media (max-width:760px){.families thead,.families colgroup{display:none}table.families{table-layout:auto}
+.families tr{display:grid;grid-template-columns:1fr auto auto;gap:2px 10px;padding:8px 0;border-top:1px solid var(--line)}
+.families td{border:0;padding:0}.families .details{grid-column:1/-1}}
+"""
+
+PAGE_JS = """
+const REPO='kristofferR/ha-adjustable-bed',GH='https://github.com/'+REPO,API='https://api.github.com/repos/'+REPO;
+const LABELS=__LABELS__,START='__START__',END='__END__';
+const cls=s=>s.toLowerCase().replace(/ /g,'-');
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#x27;'}[c]));
+const plain=t=>esc(t).replace(/(^|[^\\w\\/#])#(\\d+)\\b/g,(x,p,n)=>`${p}<a href="${GH}/issues/${n}" target="_blank">#${n}</a>`)
+.replace(/`([^`]+)`/g,'<code>$1</code>');
+function inline(t){const re=/\\[([^\\]]+)\\]\\((https:\\/\\/[^)\\s]+)\\)/g;let out='',last=0,m;
+while((m=re.exec(t))){out+=plain(t.slice(last,m.index))+`<a href="${esc(m[2])}" target="_blank">${esc(m[1])}</a>`;last=re.lastIndex;}
+return out+plain(t.slice(last));}
+const rowHtml=([f,s,n,o,note])=>`<tr data-status="${cls(s)}"><td class="app">${inline(f)}</td>`+
+`<td><span class="chip ${cls(s)}">${esc(s)}</span></td><td class="order">${esc(n)}</td>`+
+`<td class="details">${inline(o)}</td><td class="details">${inline(note)}</td></tr>`;
+const search=document.querySelector('#search');let only='all';
+function filter(){const q=search.value.trim().toLowerCase();
+document.querySelectorAll('#units tr').forEach(e=>e.classList.toggle('hidden',
+(only!=='all'&&e.dataset.status!==only)||(q&&!e.textContent.toLowerCase().includes(q))));}
+function bindTiles(){const tiles=[...document.querySelectorAll('.tile')];
+tiles.forEach(t=>t.addEventListener('click',()=>{only=only===t.dataset.filter?'all':t.dataset.filter;
+tiles.forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.filter===only)));filter();}));}
+search.addEventListener('input',filter);bindTiles();
+(async()=>{const note=document.querySelector('#freshness');note.textContent='Reading live data…';
+try{const r=await fetch(API+'/issues/__ISSUE__',{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
+if(!r.ok)throw new Error('HTTP '+r.status);
+const body=(await r.json()).body.replace(/\\r\\n/g,'\\n'),a=body.indexOf(START),b=body.indexOf(END);
+if(a<0||b<0)throw new Error('no tracker block');
+const lines=body.slice(a,b).split('\\n');
+const cells=l=>{let rest=l.trim().replace(/^\\||(?<!\\\\)\\|$/g,'');const c=[];
+for(let i=0;i<4;i++){const k=rest.indexOf('|');c.push(rest.slice(0,k).trim());rest=rest.slice(k+1);}
+return [...c,rest.trim()];};
+const rows=lines.filter(l=>l.startsWith('| `')).map(cells);
+document.querySelector('#units').innerHTML=rows.map(rowHtml).join('');
+const n={};rows.forEach(r=>n[r[1]]=(n[r[1]]||0)+1);
+const t=[['all','Families',rows.length],...Object.entries(LABELS).map(([s,l])=>[cls(s),l,n[s]||0])];
+document.querySelector('#counts').innerHTML=t.map(([k,l,c])=>`<button class="tile ${k}" data-filter="${k}" aria-pressed="${k===only}"><b>${c}</b>${l}</button>`).join('');
+const at=lines.find(l=>/ schema \\d+: /.test(l));if(at)document.querySelector('#summary').innerHTML=inline(at);
+bindTiles();filter();const now=new Date().toISOString().slice(0,16).replace('T',' ');
+note.textContent='Live from #__ISSUE__, read '+now+' UTC.';}
+catch(err){note.textContent='Showing the published snapshot; reading #__ISSUE__ live failed ('+err.message+').';}})();
+"""
+
+
+def render(body: str) -> str:
+    """The published page for the tracker block in a #936 body."""
+    body = body.replace("\r\n", "\n")
+    rows = tracker_rows(body)
+    lines = body.split(START, 1)[1].split(END, 1)[0].split("\n")
+    summary = next((line for line in lines if " schema " in line), "")
+    legend = "".join(
+        f"<li>{inline(line[2:]).replace('**', '')}</li>"
+        for line in lines
+        if line.startswith("- **")
+    )
+    links = " · ".join(
+        f'<a href="{url}" target="_blank">{label}</a>'
+        for url, label in (
+            (f"{REPO}/issues/{ISSUE}", f"Issue #{ISSUE}"),
+            (f"{REPO}/issues/{QUEUE_ISSUE}", f"APK queue #{QUEUE_ISSUE}"),
+            (APK_STATUS, "APK queue live status"),
+        )
+    )
+    labels = "{" + ",".join(f"'{s}':'{label}'" for s, label in LEVELS.items()) + "}"
+    script = (
+        PAGE_JS.replace("__LABELS__", labels)
+        .replace("__START__", START)
+        .replace("__END__", END)
+        .replace("__ISSUE__", str(ISSUE))
+    )
+    units = "\n".join(_row(cells) for cells in rows)
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{TITLE}</title><style>{STYLE}{PAGE_STYLE}</style></head>
+<body><main>
+<h1>Wire snapshot tracker</h1>
+<p>{links}</p>
+<p id="freshness">Published snapshot. Opening the page in a browser reads the live data.</p>
+<p id="summary">{inline(summary)}</p>
+<div class="tiles" id="counts">{_tiles(rows)}</div>
+<ul>{legend}</ul>
+<input id="search" type="search" placeholder="Filter by family, status, scenario or note" aria-label="Filter the families">
+<div class="panel"><table class="families"><colgroup><col class="family"><col class="status"><col class="count"><col><col class="notes"></colgroup><thead><tr><th>Family</th><th>Status</th><th>Scenarios</th><th>Open</th><th>Notes</th></tr></thead>
+<tbody id="units">
+{units}
+</tbody></table></div>
+</main><script>{script}</script></body></html>
+"""
+
+
+def _read(path: str) -> str:
+    return sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+
+
+def main(argv: list[str]) -> int:
+    if not (
+        argv[:1] == ["issue"] and len(argv) in (3, 4) or argv[:1] == ["page"] and len(argv) == 2
+    ):
+        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+        return 2
+    body = _read(argv[1])
+    if argv[0] == "page":
+        sys.stdout.write(render(body))
+        return 0
+    snapshot = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+    sys.stdout.write(rewrite(body, snapshot, argv[3] if len(argv) == 4 else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
