@@ -1,6 +1,6 @@
 # Wire snapshot pilot
 
-[Remaining estimate](#two-hour-receiver-run-2026-12-13-utc) · [Original estimate](#sizing-for-a-production-rollout) · [Pilot measurements](#pilot-measurements-by-checkpoint) · [Continuation measurements](#continuation-measurements-by-checkpoint) · [Evidence](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Validation](#closing-validation-and-storage)
+[Remaining estimate](#four-families-with-379-gaps-2026-12-13-utc) · [Original estimate](#sizing-for-a-production-rollout) · [Pilot measurements](#pilot-measurements-by-checkpoint) · [Continuation measurements](#continuation-measurements-by-checkpoint) · [Evidence](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Validation](#cross-family-verification)
 
 This is a chronological log. Early limitations and timings describe the
 checkpoint under test. The continuation moves all calls into the reference,
@@ -2592,3 +2592,254 @@ renamed IDs passed again from 18:19:50 to 18:22:34. The challenge from
 mismatches.
 The full repository suite ran before the completion timestamp and
 SmartBed follow-ups. The later checks targeted the affected behavior.
+
+## Four families with 379 gaps, 2026-12-13 UTC
+
+**Budget another 62.5 hours of effort, with a 35–110 hour range.**
+Allow 20 minutes (12–35) for each of 103 One-way families, 50 minutes
+(25–90) for each of 29 Partial families and four hours (2–6) for combined
+review and checks. No family is Missing. Hardware verification, recovering
+new evidence and production repairs are outside this estimate.
+
+All 243 scenarios replayed identically at both instants. Solace and
+GoodVibe reached Full. Bedgear and FurniMove still need app evidence for
+eleven cases, leaving 232/243 Full. No hardware was tested and no
+production code changed.
+
+| Catalog | Start at `c822b1b37` | End at `da51f6a5e` |
+|---|---:|---:|
+| Full / Partial / One-way / Missing families | 62 / 31 / 103 / 0 | 64 / 29 / 103 / 0 |
+| Full scenarios / total | 846 / 2,479 | 1,078 / 2,495 |
+| Command rows | 145,173 | 147,068 |
+| Open gaps across both instants | 755 | 396 |
+| Lease pairs | 835 | 1,071 |
+| Enabled alarms / advertised alarm cases at both instants | 482 / 890 | 525 / 928 |
+
+### Time and changes
+
+Started at 18:27:11. Four concurrent assignments used 49 min 8 s of
+implementation time over 17 min 21 s. Initial acceptance ended at 18:50:47,
+23 min 36 s after the start. Review overlapped implementation.
+The receiver commits were verified on the pilot remote at 19:16:01.
+Final test accounting finished at 19:39:02, 71 min 51 s after the start.
+That includes the interrupted runs and extra checks below.
+Each assignment owned its receiver, test, input and generated snapshot.
+The reviewer handled the shared call formats, lease setup and index.
+The table gives final receiver sizes and the diff of each family commit.
+
+| Family | Implementation | First review | Scenarios Full / total | Commands before → after | Receiver lines | Git + / − |
+|---|---|---|---:|---:|---:|---:|
+| Solace | 18:29:02–18:38:13 | 18:39:03–18:40:32 | 22 / 22 | 1,253 → 1,753 | 399 | 2,804 / 969 |
+| FurniMove | 18:29:41–18:40:47 | 18:41:05–18:44:30 | 12 / 18 | 695 → 1,034 | 408 | 2,387 / 476 |
+| GoodVibe | 18:29:32–18:41:02 | 18:44:30–18:48:19 | 52 / 52 | 2,655 → 2,954 | 282 | 104,645 / 40,677 |
+| Bedgear | 18:28:55–18:46:16 | 18:48:19–18:50:47 | 146 / 151 | 9,612 → 10,369 | 510 | 20,997 / 7,048 |
+
+| Family | Input bytes | Snapshot bytes | Ordinary check, seconds | Strict check, seconds | Focused tests passed |
+|---|---:|---:|---:|---:|---:|
+| Solace | 6,827 → 6,410 | 310,739 → 469,839 | 2.563 → 2.751 | 2.751 | 499 |
+| FurniMove | 2,715 → 7,391 | 235,892 → 382,896 | 2.852 → 2.887 | 2.880 | 404 |
+| GoodVibe | 11,367 → 12,084 | 2,843,606 → 6,913,334 | 8.376 → 10.157 | 10.157 | 417 |
+| Bedgear | 20,083 → 20,630 | 2,542,420 → 3,820,541 | 13.959 → 18.008 | 17.872 | 6,068 |
+
+For green families the strict timing also serves as the ordinary check.
+Focused counts are individual first-review runs.
+
+- 18:34:29–18:36:45, `1584bd9f1`, +75/−1. Resolve a GoodVibe request
+  using the capture's local time and an L2 Motion mode request using the
+  supplied confirmation. Require an enabled local schedule for alarm credit.
+  47 tests passed.
+- 18:36:45–18:39:03, `35fdbb70d`, +10/−1. Record a public action before
+  both leases when a previous control left the wrong side selected or a
+  lock engaged. 43 tests passed.
+- Family commits in order were `a33c654bc`, `1a4544421`, `0ce55fea9`
+  and `08fe19c1f`. The GoodVibe diff includes its alarm menu check.
+  Index promotion at 18:50:55 and 19:06:53–19:07:20 protected sixteen
+  new IDs in `da51f6a5e` (+18/−2). All 196 family snapshots were unchanged
+  by promotion. Final formatting in `d0660b3b6` changed three files, +130/−36,
+  bringing the four receivers to 1,599 lines.
+  Before this report the batch changed 24 files, +131,030/−49,174.
+  Its Python diff was +2,690/−4.
+
+### What happened to the failures
+
+| Family | Previous gaps | Now write | Intended rejection | Open gaps | Other unexplained failures |
+|---|---:|---:|---:|---:|---:|
+| Solace | 75 | 57 | 18 | 0 | 0 |
+| FurniMove | 52 | 0 | 52 | 0 | 12 |
+| GoodVibe | 104 | 102 | 2 | 0 | 0 |
+| Bedgear | 148 | 38 | 90 | 20 | 0 |
+| Total | 379 | 197 | 162 | 20 | 12 |
+
+The 197 newly successful probes had needed receiver behavior or corrected
+setup. No original declared gap was attributed to a confirmed integration
+bug. The 162 intended rejections are a subset of the 1,360 marked rows,
+which include old undeclared actions and new negative controls. The
+tracker's gap count omits undeclared actions. FurniMove therefore has
+a blank gaps cell and still correctly reads Partial.
+
+Compared all 14,215 original commands at both instants. Of 28,430 rows,
+410 gained traffic, 248 changed traffic and 12 stopped writing. All 12
+were Solace recalls that now correctly reject a slot without a saved
+value. Separate successful recalls remain. The only old call description
+change was the explicit MLILY session refusal at both instants.
+All 192 other snapshot families stayed byte-identical.
+
+The batch now has 243 scenarios and 16,110 rows, including 235 renewable
+hold pairs and one finite probe on the unnamed Solace fallback. Two
+factory refusals, one refused connection and four legacy peripherals
+without a hold have no lease. All 61 advertised clocks and 89 alarm
+cases have examples at both instants. The legacy peripheral cases
+exercise existing operations only.
+
+### Evidence and discrepancies
+
+Verified 22 report manifests and three later VivaSleep manifests
+(2,041 checksum entries). GATT layouts, initial state, response timing
+and physical effects are simulated.
+
+**Solace.** HomeKobo 1.4, Sweet Night 1.0.6, SealyMotionFlex 1.0.3,
+Sophie 1.0.6 with A124-001, Sleep Sophie 4.0 and FlexiRest 1.0.4 supplied
+command literals, callback fields and gates. Setting the advertised name
+as well as the entry name corrected Sophie routing. Five new automatic
+routes check discovery. MotionFlex sets its clock on connect.
+Thirteen brightness probes lack the advertised feature and five memory
+probes lack a saved slot.
+
+HomeKobo's Q1 `03 12 00 AA/AB` markers arrive at 307 and 814 ms.
+Home Assistant publishes the two memory flags only on programming echoes
+at 74,294 and 74,322 ms. Q2's `03 06 00 0A/0B` markers work immediately.
+HomeKobo's N-MASS callback also reads massage levels the controller ignores.
+
+**FurniMove.** The December FurniMove 2.0.1 recheck and Dunlopillo 2.2
+supplied discovery, offline keys and status fields, with 23 and 67
+reproduced vectors. For the distinct 2.2.0 app, only archived row 157
+dispositions and the frozen handset catalog were available. Some reset
+and mode keys have only frame-level checks. The 52 declared failures
+were massage controls absent on the chosen handset. Six DOT layouts
+still fail light on and off. D034 identifies length and byte 13 but
+lacks a complete reply.
+
+On 83126, combined motion still writes while child lock is reported.
+The 2.0.1 UI blocks motion. The evidence leaves that behavior unsettled
+for 2.2.0. The lease setup explicitly unlocks. Dunlopillo CU170 blocks
+and resumes motion on lock and unlock. A separate case tests an ignored
+nine-byte read followed by a full ten-byte light report. Reversing the
+RF and CSS discovery order changes both motor framing and rename target.
+
+**GoodVibe.** Good Vibe Sleep 2.0.1, Power Bob Base 1.0.9, Galaxy Bed
+Control 3.3.0 and MLILY Control 5.0.2 supplied menu gates, motion fields
+and alarm formats. The first audit remains partial. For all 46 renewable
+routes a telemetry field moves on virtual time. Motor speed, starting
+angle, stored companion name and alarm records are synthetic.
+
+The empty product selection and dual-role MLILY RM still reject. Two
+old probes require that refused connection. A new split-role case tests
+existing RM writes without synthetic peripheral replies. Across both
+instants the 102 MLILY light probes gained traffic, 88 subscriptions
+changed characteristic and twelve clock frames advanced with the added
+work. Bob SH restores a valid side before both holds.
+
+**Bedgear.** Bedgear 2.0.1, L2 Motion 2.0.2 with A1/A2, MoodBase 1.0.5,
+ErgoBed 1.0.3, Adjustable Lift Bed 1.0.4 and VivaSleep 1.0.4 with its later
+audits supplied handset, bind, mode, alarm and status formats. The model
+enabled 38 L2 Motion quick toggles. Eighty-six VivaSleep requests need
+confirmation. The four L2 Motion mixer sliders require Custom mode.
+Every wrapped route writes all four values after selecting Custom. Only
+L2 Motion has independent evidence for rejecting the other mode. Leave
+the 20 Bedgear, MoodBase and VivaSleep probes open.
+
+MoodBase disables at the reported 08:15. Suppressing the long settings
+report until the first alarm write restores the 06:45 fallback. A direct
+clock probe on a non-E ErgoBed still writes despite the app's E-only
+startup gate. The `bedgear:13` stream submits a final refresh at its
+2,000 ms deadline and begins release at 2,007 ms.
+
+### Cross-family verification
+
+| UTC | Check or follow-up | Outcome |
+|---|---|---|
+| 18:29:37–18:37:36 | Baseline list, family timings and global check | List 0.157 s. Global check 170.824 s |
+| 18:49:05–18:52:14 | First combined check | 2,488/2,490 in 188.980 s. Okimiki inherited the GoodVibe menu check despite having a separate alarm action |
+| 18:52:45–18:56:35 | Limit alarm recognition to the exact controller, rerun | Okimiki 5/5, GoodVibe 52/52. Global 2,490/2,490 in 186.827 s without changing Okimiki |
+| 18:56:40–19:00:14 | First coverage comparison | Gained 203 branches, lost three |
+| 19:02:38–19:04:00 | Restore MoodBase fallback alongside alarm readback | 151/151 identical, five mixer cases Partial |
+| 19:03:35–19:06:41 | Exercise both RF/CSS orders, short-read recovery and restore the RF default | 18/18 identical, six DOT cases One-way |
+| 19:07:30–19:10:38 | Final list and two-seed check with replay | List 0.172 s. Global 2,495/2,495 in 186.961 s |
+| 19:07:45–19:08:14 | Export, independent readers and ID comparison | All 2,472 schema 3 scenarios and 140,089 command IDs remain |
+| 19:08:49–19:10:27 | File-only challenges on the four families | 243/243 originals reproduced. Corruption results below |
+| 19:10:42–19:14:09 | Final instrumented check | 206.353 s, 204 branches gained and none lost against batch start |
+| 19:12:30–19:15:18 | File-only replay after renaming every scenario and 142,369 commands | 2,495/2,495 identical in 167.632 s with capture helpers and input files blocked |
+| 19:15:13–19:15:33 | Formatting and checks in `d0660b3b6` | Unchanged syntax trees, 27 tests, Ruff and whole-project ty passed |
+
+The first full-suite run from 18:50:55 to 19:05:13 found two
+FurniMove lease failures. The old mixed layout selected RF, while the
+first split assigned the original ID to ordinary framing. Restoring RF
+on that ID and adding an ordinary case preserved both paths with no
+change to the standalone tests. An unrelated Simmons Blue cancellation
+test recorded only STOP with a 1 ms motion window and left a task at teardown.
+It passed in isolation and in the 83-test rerun with the affected
+families and standalone leases. The next full run from 19:07:25 to
+19:14:41 ended at 65% with SIGTERM. Another run from 19:15:33 to
+19:18:00 ended the same way at 16%. Neither gave a pytest failure
+or an out-of-memory event.
+
+The final run used four disjoint groups to limit the cost of a restart.
+The recorded path lists covered all 1,010 tracked test files exactly
+once. The three large groups each used four workers under `heavy`.
+
+| UTC | Files | Passed | Skipped | Wall seconds |
+|---|---:|---:|---:|---:|
+| 19:18:24–19:28:11, snapshot guard and affected tests, serial | 12 | 231 | 0 | 586.697 |
+| 19:28:16–19:31:52, remaining A–G | 287 | 26,163 | 0 | 216.123 |
+| 19:31:56–19:34:34, remaining H–P | 322 | 29,596 | 0 | 158.531 |
+| 19:34:39–19:38:41, remaining Q–Z | 389 | 51,696 | 1 | 242.533 |
+| **Total** | **1,010** | **107,686** | **1** | **1,203.884** |
+
+The one skip is the existing fractional heart-rate example for the
+integer-only MM record. A separate check with skip reasons confirmed it
+at 19:39:02. No retry is counted twice.
+
+The final uninstrumented check cost 16.137 s more (+9.4%). These are single
+observations on a shared host. Branch counts use the same
+56,206 branches in `beds`, `codec` and `profiles` throughout. Coverage
+rose from 24,589 (43.75%) to 24,793 (44.11%). Executed lines rose from
+129,215 to 129,540. Solace added 59 branches, Bedgear and FurniMove
+49 each, GoodVibe 43 and the shared FF frame module four.
+
+Replay detected all 236 changed final lease writes, 241 changed
+publications, 63 stale clock-dependent payloads, three altered refusal
+details and four other changed writes. It caught 59/59 swaps selected
+for a changed report field. Of 64 more general reply swaps, 60 changed
+an observable output. The other four were HomeKobo massage samples.
+Substituting a different saved-memory slot on those same four routes
+changed a later write in every case. A matching replay cannot show
+that all app-recognized fields are consumed.
+
+### Storage and next assignments
+
+The 196 snapshot files and index grew from 54,741,495 to 60,395,993 bytes.
+The input files grew from 790,175 to 795,698 bytes. The joined export
+grew from 54,320,342 to 59,974,031 bytes, or 3,717,317 to 4,097,381
+with gzip level 6. The final SHA-256 is
+`96dd18627e5f987d842b91280b98297ca5695dbf256d3cd19fdae49c70cf3cda`.
+Packing the 394 input and snapshot blobs from scratch on one thread
+used 3,968,930 bytes before and 4,368,690 after. Including their history
+over the batch used 4,484,580 bytes, an increase of 515,650 bytes.
+
+GoodVibe accounts for 72% of the raw increase. On that family, 202,346
+of 209,854 publications repeated the previous value for the same key
+in the session. Keep the order and timestamps. Git stores the repetition
+efficiently and the command comparison is much easier to review than
+raw lines. Across 4,990 sessions independent Python and JavaScript
+readers matched on 294,136 rows, 1,485,832 operations, 64,117 device
+events and 668,065 publications. Setup reconstruction also agreed
+on 3,854 services, 10,168 characteristics, 23 descriptors and 35 cases
+with manufacturer data.
+
+Keep one reviewer for four parallel families. Time alone understated
+the review cost. All four needed additional tests or changes before
+acceptance. For the next four, consider Hush Base, Jensen, MotionFlex
+and Kaidi. Their 61 cases contain 118 of the remaining 396 gaps and
+exercise connection failure, saved-memory state, light discovery and
+product capabilities. Keep Richmat and Keeson separate until the
+13 and 32 bed types in those families are matched to their source reports.
