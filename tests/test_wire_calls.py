@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime
 import json
 from dataclasses import replace
@@ -79,3 +80,24 @@ def test_native_lease_keeps_the_motor_ceiling_distinct_from_the_lease_deadline()
     controller.execution = ExecutionCapabilities()
     with pytest.raises(ValueError, match="renewable motor"):
         calls.leases(controller, None, timed=True)
+
+
+async def test_initial_lease_deadline_is_visible_before_the_first_write() -> None:
+    from custom_components.adjustable_bed.command_scheduler import current_command_context
+    from tests.hold_lease_wire import run_lease, virtual_clock
+
+    cancel = asyncio.Event()
+    coordinator = SimpleNamespace(cancel_command=cancel, command_scheduler=SimpleNamespace(token=object()))
+    controller = SimpleNamespace(_coordinator=coordinator)
+
+    async def move(_controller: object) -> None:
+        context = current_command_context()
+        assert context is not None
+        assert context.hold_deadline == asyncio.get_running_loop().time() + 2
+        await cancel.wait()
+
+    with virtual_clock() as clock:
+        await run_lease(
+            controller, SimpleNamespace(events=[]), clock, move,
+            end_after_s=2, end="expire", lease_s=2, drain_s=0, require_active=True,
+        )

@@ -220,6 +220,8 @@ def test_snapshot_uses_report_write_type_and_release() -> None:
         for end in ("expire", "stop"):
             lease = commands[f"lease:{end}"]["writes"]
             assert lease[0][3] == (P1["m1up"] if route == "p1" else P2["m1up"]) and lease[0][5] == 200
+            if end == "expire":
+                assert lease[0][4] == 10 and lease[1][0] == 2000
             assert lease[-1][3:] == [stop, 2, 100]
         recall = commands["preset_zero_g"]["writes"]
         if route == "p2":

@@ -120,6 +120,8 @@ async def run_lease(
             raise ValueError("lease must still be active when renewed")
         if end == "expire" and abs(lease_s + renew_after_s - end_after_s) > 1e-6:
             raise ValueError("expiry must follow the renewed deadline")
+    if leased:
+        # The scheduler binds the initial deadline before the operation runs.
         context.hold_deadline = asyncio.get_running_loop().time() + lease_s
     if timed_move:
         _count, delay_ms = controller.motor_pulse_settings()
@@ -207,9 +209,12 @@ async def leased_hold(
                 await tool._connect(controller, recorder, clock)
                 recorder.events.clear()
                 clock.begin_phase()
+                # STOP interrupts a live lease. A zero-length probe only inspects setup.
+                lease_s = end_after_s if end == "expire" and end_after_s else end_after_s + 1
                 ended, split = await run_lease(
                     controller, recorder, clock, move, end_after_s=end_after_s,
-                    end=end, leased=leased, timed_move=timed_move, drain_s=tool.DRAIN_WINDOW_S,
+                    end=end, leased=leased, timed_move=timed_move, lease_s=lease_s,
+                    drain_s=tool.DRAIN_WINDOW_S,
                 )
                 coordinator = controller._coordinator
                 pulse_count = coordinator.motor_pulse_count
