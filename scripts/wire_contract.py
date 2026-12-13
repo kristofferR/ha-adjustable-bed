@@ -84,6 +84,13 @@ def ordered(commands: dict, delta: dict) -> list[tuple[str, dict]]:
             _require(call == {"background": True} and row["status"] == "background", "bad background marker")
         elif name == "disconnect":
             _require(call == {"prepare_disconnect": True} and step == len(rows) - 1, "bad disconnect action")
+        if "stop" in call:
+            move = call.get("move", {})
+            _require(
+                call.get("lease") == "stop" and move.get("entity") == "cover" and move.get("key")
+                and call["stop"] == {"entity": "cover", "key": move["key"], "action": "stop"},
+                "lease STOP must target the moving cover",
+            )
         if "expect" in call:
             _require(call["expect"] in ("write", "supported"), "unknown command expectation")
         _require(step == commands[name]["step"] and same_json(call, commands[name]["call"]),

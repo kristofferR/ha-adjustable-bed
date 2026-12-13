@@ -103,7 +103,8 @@ Schema 4 adds these replay inputs and outputs:
   flag. A lease wraps a move with its mode, ceiling, duration and end offset.
   Its resource defaults to motor:back. An optional ``renew_after_ms`` resets
   the live deadline to this offset plus duration. Expiry signals cancellation. STOP also
-  cancels the task and calls stop_all.
+  cancels the task and calls stop_all, unless the lease records a ``stop``
+  cover operation for that motor. That callback runs after cancellation.
   ``ended_ms`` is the observed offset, ``before_release`` the number of expanded
   operations preceding cancellation. ``no_lease`` identifies finite-only
   routes or an explicitly refused connection. A ``refusal`` on the connect
@@ -2619,6 +2620,7 @@ def _operation(
             end_after_s=call["end_after_ms"] / 1000, drain_s=DRAIN_WINDOW_S,
             resource=call.get("resource", "motor:back"),
             renew_after_s=call.get("renew_after_ms", 0) / 1000,
+            stop=wire_calls.resolve(ctrl, call["stop"], clock.local_start) if "stop" in call else None,
         )
         recorder.lease_end = round(ended * 1000), split
 

@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
+from custom_components.adjustable_bed.beds.entity_specs import MotorControlSpec
 from custom_components.adjustable_bed.codec.ar_connect import Routine
 from custom_components.adjustable_bed.execution import ExecutionCapabilities
 from scripts import wire_calls as calls
@@ -82,11 +83,12 @@ def test_native_lease_keeps_the_motor_ceiling_distinct_from_the_lease_deadline()
     motor = SimpleNamespace(key="back", timed_move_fn=AsyncMock())
     controller = SimpleNamespace(
         execution=ExecutionCapabilities(hold="stream", max_hold_ms=7500),
-        held_control_options=(), motor_control_specs=[motor],
+        held_control_options=(), motor_control_specs=[motor], supports_stop_all=True,
     )
     expire, stop = calls.leases(controller, None, timed=True).values()
     assert expire["move"] == stop["move"] == calls.timed_move("back", False, 7500)
     assert (expire["ceiling_ms"], expire["end_after_ms"], stop["end_after_ms"]) == (7500, 2000, 1375)
+    assert "stop" not in stop
     motor.timed_move_fn = None
     with pytest.raises(ValueError, match="no native timed move"):
         calls.leases(controller, None, timed=True)
@@ -114,3 +116,36 @@ async def test_initial_lease_deadline_is_visible_before_the_first_write() -> Non
             controller, SimpleNamespace(events=[]), clock, move,
             end_after_s=2, end="expire", lease_s=2, drain_s=0, require_active=True,
         )
+
+
+async def test_silent_motor_stop_is_recorded_and_runs_after_cancellation() -> None:
+    from scripts import wire_snapshot
+    from tests.hold_lease_wire import virtual_clock
+
+    cancel = asyncio.Event()
+    events = []
+
+    async def move(controller, up, duration_ms):
+        try:
+            await cancel.wait()
+        finally:
+            events.append("cancelled")
+
+    async def release(controller):
+        assert cancel.is_set()
+        events.append("released")
+
+    motor = MotorControlSpec("back", "back", AsyncMock(), AsyncMock(), release, timed_move_fn=move)
+    controller = SimpleNamespace(
+        execution=ExecutionCapabilities(hold="stream", max_hold_ms=7500),
+        held_control_options=(), motor_control_specs=[motor], supports_stop_all=False,
+        auto_stops_on_idle=True, stop_all=AsyncMock(),
+        _coordinator=SimpleNamespace(cancel_command=cancel, command_scheduler=SimpleNamespace(token=object())),
+    )
+    expire, stop = calls.leases(controller, None, timed=True).values()
+    assert "stop" not in expire and stop["stop"] == calls.cover("back", "stop")
+    with virtual_clock() as clock:
+        recorder = wire_snapshot.Recorder(clock)
+        await wire_snapshot._operation(controller, recorder, clock, json.loads(json.dumps(stop)))(controller)
+    assert events == ["cancelled", "released"]
+    controller.stop_all.assert_not_called()

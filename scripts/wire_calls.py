@@ -321,6 +321,7 @@ def leases(
             for end, ms in (("expire", expiry), ("stop", stop))
         }
     options = controller.held_control_options
+    motor_stop = None
     extra = {}
     motors = controller.motor_control_specs
     back = next((s for s in motors if s.key == "back"), None)
@@ -352,11 +353,13 @@ def leases(
             if motor.timed_move_fn is None:
                 raise ValueError(f"{motor.key} has no native timed move")
             move = timed_move(motor.key, False, execution.hold_ceiling_ms)
+            if not controller.supports_stop_all and controller.auto_stops_on_idle:
+                motor_stop = cover(motor.key, "stop")
         else:
             move = cover(motor.key, "close")
         if motor.key != "back":
             extra["resource"] = motor.scheduler_resource or f"motor:{motor.key}"
-    return {
+    result: dict[str, Description] = {
         f"lease:{end}": {
             "lease": end,
             "action": action,
@@ -369,3 +372,7 @@ def leases(
         }
         for end, ms in (("expire", 2000), ("stop", 1375))
     }
+    if motor_stop is not None:
+        # A cover's stop callback can end refresh without a global STOP opcode.
+        result["lease:stop"]["stop"] = motor_stop
+    return result

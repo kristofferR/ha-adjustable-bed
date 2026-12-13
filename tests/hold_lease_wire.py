@@ -5,7 +5,8 @@ controller on its stored GATT layout with a recording client and a virtual
 clock. Here the hold runs inside a leased ``CommandContext``, as the scheduler
 binds it, and ends the way the coordinator ends one: lease expiry sets the
 cancel event and lets the operation finish; STOP also cancels the operation
-task and then sends ``stop_all``. Timing is exact, and no real timer is awaited.
+task and then runs the motor's stop callback or the global ``stop_all``.
+Timing is exact, and no real timer is awaited.
 """
 
 from __future__ import annotations
@@ -98,6 +99,7 @@ async def run_lease(
     require_active: bool = False,
     action: str = "up",
     resource: str = "motor:back",
+    stop: Callable[[Any], Awaitable[None]] | None = None,
 ) -> tuple[float, int]:
     """Drive a lease on an open session. Return end time and the release boundary."""
     coordinator = controller._coordinator
@@ -163,7 +165,10 @@ async def run_lease(
         cancel.set()
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
-        await controller.stop_all()
+        if stop is None:
+            await controller.stop_all()
+        else:
+            await stop(controller)
     # Let delayed release frames go out.
     await asyncio.sleep(drain_s)
     return ended, split
