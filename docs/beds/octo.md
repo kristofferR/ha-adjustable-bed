@@ -526,7 +526,8 @@ Further setup rules:
   timing claim.
 - Like earlier releases, it runs only for a receiver that reports a PIN or never
   reports its PIN state, and a receiver without a complete capability list also
-  gets the configured PIN at connect.
+  gets the configured PIN at connect. If the receiver reports that PIN protection
+  is off, a saved PIN stays unused even during a long movement or memory recall.
 - During a long held motor or memory operation, the controller tracks the
   existing monotonic refresh deadline from the last successful PIN write and
   refreshes within that admitted lane. Movement-write transport time counts

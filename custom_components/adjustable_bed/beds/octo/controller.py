@@ -926,6 +926,11 @@ class OctoController(BedController, OctoPacketCodec):
         return bool(self._pin_feature_active and self._has_pin and self._pin_locked)
 
     @property
+    def _pin_refresh_required(self) -> bool:
+        """Refresh unlocked PIN receivers and the legacy undiscovered fallback."""
+        return bool(self._pin and (self._has_pin or self.requires_pin))
+
+    @property
     def normal_controls_available(self) -> bool:
         """Fail closed while an active PIN capability has unknown lock state."""
         if self._pin_feature_active is not True or self._has_pin is False:
@@ -1396,6 +1401,11 @@ class OctoController(BedController, OctoPacketCodec):
             if not self._held_session_is_current(client, session_generation):
                 raise ConnectionError("OCTO session changed during held operation")
             if now >= next_refresh_at - epsilon:
+                # Keep the same pulse and STOP deadlines even if a notification
+                # cleared the PIN after this operation started.
+                if not self._pin_refresh_required:
+                    next_refresh_at = float("inf")
+                    continue
                 refreshed = await self._send_keepalive_pin(cancel_event=cancel_event)
                 if cancel_event.is_set():
                     break
@@ -2291,10 +2301,7 @@ class OctoController(BedController, OctoPacketCodec):
 
     async def start_keepalive(self) -> None:
         """Start periodic PIN refresh for a configured, held OCTO link."""
-        if not self._pin:
-            return
-        # Only beds with a PIN, or that never reported one, drop unrefreshed links.
-        if not (self._has_pin or self.requires_pin):
+        if not self._pin_refresh_required:
             return
         client = self.client
         if not self._session_ready or client is None or not client.is_connected:
@@ -2331,7 +2338,7 @@ class OctoController(BedController, OctoPacketCodec):
                 generation == self._keepalive_generation
                 and session_generation == self._session_generation
                 and self._session_ready
-                and self._pin
+                and self._pin_refresh_required
             ):
                 await asyncio.sleep(OCTO_PIN_KEEPALIVE_INTERVAL)
                 client = self.client
@@ -2339,7 +2346,7 @@ class OctoController(BedController, OctoPacketCodec):
                     generation != self._keepalive_generation
                     or session_generation != self._session_generation
                     or not self._session_ready
-                    or not self._pin
+                    or not self._pin_refresh_required
                     or client is None
                     or not client.is_connected
                 ):
@@ -2370,7 +2377,7 @@ class OctoController(BedController, OctoPacketCodec):
         """Refresh configured PIN authentication without changing live lock state."""
         if cancel_event is not None and cancel_event.is_set():
             return False
-        if not self._pin or not self._session_ready:
+        if not self._pin_refresh_required or not self._session_ready:
             return False
         client = self.client
         if client is None or not client.is_connected:

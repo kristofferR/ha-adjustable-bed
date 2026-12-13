@@ -25,6 +25,7 @@ from custom_components.adjustable_bed.beds.octo.controller import (
     OCTO_MOTOR_HEAD,
     OCTO_PROTOCOL_HOLD_INTERVAL_MS,
     OCTO_SYSTEM_PIN_AUTH,
+    OCTO_SYSTEM_PIN_CLEARED,
     OctoCapabilityRecord,
     OctoController,
 )
@@ -356,6 +357,50 @@ async def test_registered_octo_motor_and_memory_holds_refresh_pin_in_lane(
         current - previous == OCTO_PROTOCOL_HOLD_INTERVAL_MS
         for previous, current in zip(state.motor_times, state.motor_times[1:], strict=False)
     )
+
+
+@pytest.mark.parametrize("route", ["hold_control", "goto_preset", "native_cover"])
+@pytest.mark.parametrize("reported", ["inactive", "no_pin", "no_record", "cleared_during_hold"])
+async def test_saved_octo_pin_is_not_sent_to_a_pinless_receiver(
+    hass: HomeAssistant,
+    mock_bleak_client: MagicMock,
+    monkeypatch: pytest.MonkeyPatch,
+    route: str,
+    reported: str,
+) -> None:
+    """A saved PIN alone must not trigger authentication during movement."""
+    _entry, coordinator, controller, device = await _active_octo_service_target(
+        hass, mock_bleak_client, pin="1234"
+    )
+    if reported == "inactive":
+        controller._pin_feature_active = False
+        controller._has_pin = None
+    elif reported == "no_pin":
+        controller._has_pin = False
+    elif reported == "no_record":
+        controller._pin_feature_active = controller._has_pin = None
+
+    async def report_clear(_packet: bytes, count: int) -> None:
+        if reported == "cleared_during_hold" and count == 1:
+            controller._handle_pin_notification(OCTO_SYSTEM_PIN_CLEARED, [])
+
+    state = _install_virtual_octo_clock(
+        monkeypatch, coordinator, controller, mock_bleak_client, after_write=report_clear
+    )
+    if route == "native_cover":
+        coordinator._motor_pulse_count = 80
+        coordinator._motor_pulse_delay_ms = 350
+        await _native_octo_cover(coordinator, controller).async_open_cover()
+    else:
+        action = {"control": "back_up"} if route == "hold_control" else {"preset": 1}
+        await hass.services.async_call(
+            DOMAIN, route, {"device_id": device.id, "duration": 26, **action}, blocking=True
+        )
+
+    pulses = state.memory_times if route == "goto_preset" else state.motor_times
+    assert pulses[-1] > OCTO_PIN_KEEPALIVE_INTERVAL * 1000
+    assert not state.pin_times
+    assert state.packets[-1] == controller._build_packet([0x02, 0x73])
 
 
 @pytest.mark.parametrize(
