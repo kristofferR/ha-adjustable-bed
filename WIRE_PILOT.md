@@ -975,3 +975,65 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 08:07:26 Stareep full --check 2,473/2,473 in 406.047 s wall / 1,128.251 s
   CPU. Code and tests +330/−69. 08:07:47 33 snapshot and related tests
   passed. The host was under load. The final timings include a separate run.
+
+### Stareep checkpoint and shared feedback
+
+- 08:07:56 Stareep +3,019/−1,920 including fixture and notes. 08:07:59
+  applied the same recorded feedback policy to every modeled case. Expanded
+  aliases first and checked serialized JSON equality of all data except the
+  one setup-field replacement. No command, state, event, gap or time change,
+  no additional model lines, no product issue. The new fixture is 38,396,667
+  bytes (+9) or 2,591,604 gzip. 08:08:14 15 tests passed, including single
+  and batched state readback and position readback. 08:08:16 Ruff and ty
+  clean. The old cache selection remains for the unconverted scenarios.
+- 08:08:47 eight mutations were accepted by replay in scratch. In each of
+  Alya, Stareep, Sleep Number and Linak, a published boolean and a write
+  response flag compared equal to a JSON number. A climate power argument
+  changed a write but did not report the type error. 08:09:44 the standalone
+  reader rechecked every planned timeline with type, timing, read response
+  and disconnect checks in 1.254 s.
+- 08:10:32 the first two-worker snapshot test process had exited on SIGTERM
+  after two cases without an assertion failure. Restarted at 08:10:38.
+  08:10:55 the revised reader and comparison rejected all eight mutations
+  and reported the malformed power argument. 08:11:49 31 tests passed on
+  an isolated copy including adversarial timeline cases.
+- 08:11:57–08:12:01 split the complete export into 196 snapshots plus an
+  index (38,789,070 bytes total) and joined them again in 1.697 + 1.580 s.
+  The two SHA-256 hashes were equal. 08:12:03 --list 2,473 in 2.238 s.
+  08:12:16 independent controller replay of the 386 sorted-key planned
+  scenarios passed in 98.993 s. Blocked plan generation, scenario definitions,
+  models, capture clients, layouts, startup defaults and lease selection.
+  Flipping only the Octo unlock response removed a background stream.
+  08:12:24 started timing an isolated strict check of the largest family.
+- 08:13:18 Git pack experiment. Read only the fixture blob IDs, one
+  thread, compression level 6, no reuse of old deltas or compressed data,
+  window 28 and depth 24. Schema 3 alone 737,952 bytes, current 2,612,753,
+  endpoints together 3,097,503, all 18 distinct blobs 3,310,313, for
+  628,692,298 raw bytes across history. This is a local illustration of
+  delta compression. Server repacks and fetches have their own settings.
+- 08:13:38 checked scope. Primary clock has 23,701 converted rows with
+  7,675 inputs and 44,365 publications, including 863 diagnostic samples.
+  363 streaming and 11 latched scenarios have both lease endings. 14
+  renew, six finite taps and two non-renewable timed holds exercise both
+  cancellations. Four cases lack a usable hold (HJBed and Sleep Number
+  refusals, Mattress1st response-only and Stareep MI70 climate only).
+  147 command deltas span 99 scenarios. Plan and step overhead averages
+  77.91 bytes on 22,937 non-lease rows. Extending that mean to the remaining
+  118,289 rows costs another 9.22 MB just for those fields, before traffic,
+  publications, leases and clocks.
+- 08:13:43 MLILY's isolated strict check 322/322 in 78.351 s (225.348 s
+  CPU) under load. The trial used the preliminary standard-library reader.
+  08:14:14 feedback --check 2,473/2,473 in 374.961 s wall / 1,083.149 s CPU,
+  previously 406.047 s. Code and tests +35/−3. The job cgroup reported
+  zero OOM kills. Cause of earlier SIGTERM unknown.
+- 08:15:17 compared all modeled families to the original schema 3 file.
+  All 22,592 prior row IDs remain. 1,109 added. 6,537 old exceptions,
+  timeouts and failed aliases include ten failed aliases. 595 now succeed,
+  5,942 still fail as intended and eight new rejections are intentional.
+  Separately identified two app/controller discrepancies on successful
+  writes. Of the remaining 185 families, 44 have just one scenario and
+  41 have at least ten. Median remaining family sizes by original class
+  are 4 One-way and 7 Partial. Neither Missing family remains.
+- 08:16:55 all 33 feedback checks passed on the repeat, including every
+  snapshot test under both hash seeds. The model-level and full replay
+  results stand. Beginning final validation of the separate timeline reader.

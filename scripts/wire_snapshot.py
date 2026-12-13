@@ -22,6 +22,10 @@ Schema 4 adds these replay inputs and outputs:
   GATT service pairs retain handle order. A pool expands to one service per UUID,
   each with the whole pool as characteristics. Properties use the UUID override,
   then "*", then the capture default. ``pulse`` is [count, delay_ms].
+  With ``setup.cache_feedback``, retain the latest position and state per
+  key for the controller to read back, including single-key publications.
+  Older plans have only ``cache_updates``, which retains batched state when
+  true. Both record every publication independently of the cache.
 - ``info.entropy`` (when used) records [operation, size, value] in draw order.
   bits, below and index give unsigned hex integers with the bit count
   or exclusive limit. index selects an element of an ordered collection.
@@ -2140,6 +2144,7 @@ class Coordinator:
         self.position_data: dict[str, float] = {}
         self.controller_state: dict[str, Any] = {}
         self.cache_updates = False
+        self.cache_feedback = False
         self.capability_controller = None
         self.starcode_app_retained_state = None
         self.furnimove_widget_state = (False, None, None)
@@ -2216,9 +2221,13 @@ class Coordinator:
 
     def position(self, key: str, angle: float) -> None:
         self.client._recorder.publish("position", key, angle)
+        if self.cache_feedback:
+            self.position_data[key] = angle
 
     def handle_controller_state_update(self, key: str, value: object) -> None:
         self.client._recorder.publish("state", key, value)
+        if self.cache_feedback:
+            self.controller_state[key] = value
 
     def handle_controller_state_updates(self, *updates: Any) -> None:
         for update in updates:
@@ -2277,6 +2286,7 @@ class Scenario:
     advertisement_hex: str | None = None
     restored_state: dict[str, Any] | None = None
     cache_updates: bool | None = None
+    cache_feedback: bool = False
     bcrypt_salt: str | None = None
 
 
@@ -2317,7 +2327,6 @@ def _cache_updates(scenario: Scenario) -> bool:
             "electrobed", "lp_comfort", "sealy_smart_life", "yuanfang_luna",
         }
         or (bed == "solace" and variant in ("flexirest", "sleep_sophie"))
-        or bed == "stareep"
         or (bed, variant) in {
             ("richmat_classic_apps", "svenson"), ("richmat_sleep_receiver", "thomas"),
             ("keeson", "purple"),
@@ -2342,7 +2351,7 @@ def _setup(scenario: Scenario, layout: dict[str, Any]) -> dict[str, Any]:
         "properties": scenario.properties,
         "pair_primary": scenario.pair_primary,
         "stop_during_timed_move": scenario.stop_during_timed_move,
-        "cache_updates": _cache_updates(scenario),
+        **({"cache_feedback": True} if scenario.cache_feedback else {"cache_updates": _cache_updates(scenario)}),
         **({"bcrypt_salt": scenario.bcrypt_salt} if scenario.bcrypt_salt else {}),
     }
 
@@ -5589,7 +5598,8 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     )
     coordinator.hass.config.time_zone = zone
     coordinator.client = client
-    coordinator.cache_updates = _cache_updates(scenario)
+    coordinator.cache_feedback = scenario.cache_feedback
+    coordinator.cache_updates = not scenario.cache_feedback and _cache_updates(scenario)
     if scenario.bed_type == "axis":
         from bleak.backends.device import BLEDevice
 
@@ -6588,6 +6598,8 @@ async def _capture(
                 scenario = replace(scenario, restored_state={"app_id": "001122334455"})
         if recipe and recipe.variant and not scenario.protocol_variant:
             scenario = replace(scenario, protocol_variant=recipe.variant)
+        if recipe:
+            scenario = replace(scenario, cache_feedback=True)
         setup = _setup(scenario, layout)
         if scenario.restored_state is not None:
             setup["restored_state"] = scenario.restored_state

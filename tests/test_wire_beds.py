@@ -321,3 +321,23 @@ async def test_lost_link_and_stale_characteristics_reject_writes() -> None:
     with pytest.raises(ValueError, match="stale"):
         await client.write_gatt_char(old, b"1")
     assert not recorder.events
+
+
+async def test_readback_is_explicit_and_independent_of_capture() -> None:
+    """A controller may react to single, batched and position updates within one command."""
+    from types import SimpleNamespace
+
+    coordinator = wire.Coordinator("linak", None, {}, (1, 100))
+    recorder = wire.Recorder(wire.FakeClock())
+    coordinator.client = SimpleNamespace(_recorder=recorder)
+    for full in (False, True):
+        coordinator.cache_feedback = full
+        coordinator.cache_updates = not full
+        coordinator.position("back", 8.25)
+        coordinator.handle_controller_state_update("running", False)
+        coordinator.handle_controller_state_updates(SimpleNamespace(key="timer", value=10))
+        assert coordinator.position_data == ({"back": 8.25} if full else {})
+        assert coordinator.controller_state == ({"running": False, "timer": 10} if full else {"timer": 10})
+        coordinator.controller_state.clear()
+    assert len(recorder.published) == 6
+    assert recorder.published[:3] == recorder.published[3:]
