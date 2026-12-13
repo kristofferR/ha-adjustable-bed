@@ -1361,3 +1361,22 @@ only touches the test harness, test data, local tracker generator and its reader
 - 13:26:27 both seeds and 2,473 replays passed in 314.601 s. At 13:26:52
   77 snapshot and related checks passed with two workers. No fake device
   changes, failures reclassified or production bugs found.
+
+### Pairlink probe classification
+
+- 13:40:12 the catalog-wide trial exposed three previously hidden
+  unsupported probes on Reverie Pairlink. Already queued publications
+  arrived while they ran. The new plan must preserve those boundaries.
+  The intermediate tracker consequently dropped the family to Partial.
+- 13:41:14 rechecked the checksum and P4 command ledger in the Nightstand
+  3.3.3.8 union-repair-005 report. The fixed R510L dashboard has no neck
+  axis, TV preset or generic massage toggle. Treat only these exact
+  undeclared probes returning unsupported as intended. Keep a declared
+  rejection and any timeout unexplained. No integration bug.
+- 13:42:04 verified the next capture in isolation. Exactly three
+  explanations changed and all six scenarios passed the strict check in
+  4.147 s. The seven-line model adjustment and nine test lines can land
+  before the harness begins reporting those probes. The existing fixture
+  stays at 38,789,608 bytes. 13:46:00 three targeted model tests passed.
+- 13:46:14 the previous harness plus this model also matched all six
+  scenarios under both seeds and replay in 4.069 s.

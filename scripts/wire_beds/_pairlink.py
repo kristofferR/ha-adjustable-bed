@@ -52,6 +52,13 @@ class Pairlink(Motion):
         }
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if not declared and error == "unsupported":
+            # Nightstand union 005, P4 fixed dashboard commands.
+            return {
+                "neck_up": "R510L has head, foot and lumbar axes only",
+                "preset_tv": "R510L offers flat, zero gravity and anti-snore presets",
+                "massage_toggle": "R510L uses separate strength and stop controls",
+            }.get(name)
         if (error == "ValueError" and name in {f"memory_program_{n}" for n in range(1, 5)}
                 and detail == "This bed cannot save memory positions"):
             return "The R510L dashboard recalls slots 1 to 4 but cannot save them"

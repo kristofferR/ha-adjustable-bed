@@ -13,6 +13,15 @@ from scripts.wire_beds import _pairlink as pairlink
 from scripts.wire_beds.reverie import Service108
 
 
+def test_pairlink_allows_only_the_undeclared_dashboard_probes() -> None:
+    bed = pairlink.Pairlink()
+    for name in ("neck_up", "preset_tv", "massage_toggle"):
+        assert bed.intended(name, "unsupported", "", declared=False)
+        assert not bed.intended(name, "unsupported", "", declared=True)
+        assert not bed.intended(name, "timeout", "", declared=False)
+    assert not bed.intended("lumbar_up", "unsupported", "", declared=False)
+
+
 def test_fixed_mesh_login_and_native_vector() -> None:
     # Frozen Nightstand union 005 native vectors RVA010 and RVA012.
     bed = pairlink.Pairlink()
