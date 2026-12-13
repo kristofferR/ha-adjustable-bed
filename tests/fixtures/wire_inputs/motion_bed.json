@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "motion_bed": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "motion_bed": {"bed_type": "motion_bed", "entry_data": {"ble_device_name": "QMS-IQ"}}
+  }
+}

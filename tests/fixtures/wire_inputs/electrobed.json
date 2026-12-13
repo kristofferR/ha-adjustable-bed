@@ -1,0 +1,12 @@
+{
+  "layouts": {
+    "electrobed": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write", "write-without-response", "notify"]}}
+  },
+  "scenarios": {
+    "electrobed": {"bed_type": "electrobed", "factory_kwargs": {"device_name": "S3-4"}, "replies": {"write:ffffffff01000111": "ffffffff0100030b00", "write:ffffffff01000a0b0f2104": "ffffffff01000a0b001004", "write:ffffffff050005ff23c728": "ffffffff05000105", "write:ffffffff03002800039f09": "ffffffff0306000a"}, "layout_id": "electrobed", "cache_updates": true},
+    "electrobed:w13": {"bed_type": "electrobed", "factory_kwargs": {"device_name": "S5-Y"}, "replies": {"write:ffffffff01000111": "ffffffff0100030b00", "write:ffffffff01000a0b0f2104": "ffffffff01000a0b001004", "write:ffffffff050005ff23c728": "ffffffff05000105", "write:ffffffff03002800091f0e": "ffffffff031200aa"}, "layout_id": "electrobed", "cache_updates": true},
+    "electrobed:w3": {"bed_type": "electrobed", "factory_kwargs": {"device_name": "QMS-NQ"}, "replies": {"write:ffffffff01000111": "ffffffff0100030b00", "write:ffffffff01000a0b0f2104": "ffffffff01000a0b001004", "write:ffffffff050005ff23c728": "ffffffff05000105", "write:ffffffff03002800091f0e": "ffffffff031200aa"}, "layout_id": "electrobed", "cache_updates": true},
+    "electrobed:w3_qms3": {"bed_type": "electrobed", "factory_kwargs": {"device_name": "QMS3"}, "replies": {"write:ffffffff01000111": "ffffffff0100030b00", "write:ffffffff01000a0b0f2104": "ffffffff01000a0b001004", "write:ffffffff050005ff23c728": "ffffffff05000105", "write:ffffffff03002800039f09": "ffffffff0306000a"}, "layout_id": "electrobed", "cache_updates": true},
+    "electrobed:w4": {"bed_type": "electrobed", "factory_kwargs": {"device_name": "QMS-MQ"}, "replies": {"write:ffffffff01000111": "ffffffff0100030b00", "write:ffffffff01000a0b0f2104": "ffffffff01000a0b001004", "write:ffffffff050005ff23c728": "ffffffff05000105", "write:ffffffff03002800039f09": "ffffffff0306000a"}, "layout_id": "electrobed", "cache_updates": true}
+  }
+}

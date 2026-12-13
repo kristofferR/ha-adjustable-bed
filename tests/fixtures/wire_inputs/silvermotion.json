@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "silvermotion": {"services": {"b9934c43-5c91-462b-80a1-30fccc29d758": ["b9934c44-5c91-462b-80a1-30fccc29d758"]}, "properties": {"*": ["write-without-response", "notify"]}}
+  },
+  "scenarios": {
+    "silvermotion": {"bed_type": "silvermotion", "entry_data": {"product_type": "queen", "has_massage": true}}
+  }
+}

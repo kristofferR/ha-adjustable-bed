@@ -53,7 +53,7 @@ def test_pilot_replay_needs_neither_the_plan_nor_the_model(monkeypatch: pytest.M
     monkeypatch.setattr(wire, "build_scenarios", forbidden)
     monkeypatch.setattr(wire, "capture_client", forbidden)
     monkeypatch.setattr(wire, "STARTUP_HOOKS", None)
-    monkeypatch.setattr(wire, "LAYOUTS_PATH", None)
+    monkeypatch.setattr(wire, "load_inputs", forbidden)
     # Use the CLI's loop settings. Debug tracebacks on every virtual-clock
     # yield otherwise dominate the two real sessions.
     with asyncio.Runner(debug=False) as runner:

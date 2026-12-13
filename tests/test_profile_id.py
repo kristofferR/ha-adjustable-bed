@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from collections.abc import Iterator
 from dataclasses import replace
@@ -86,6 +85,7 @@ from custom_components.adjustable_bed.profile_review import v5_profile_review_ma
 from custom_components.adjustable_bed.profiles import taly
 from custom_components.adjustable_bed.setup_questions import setup_profile_for
 from custom_components.adjustable_bed.validators import VARIANTS_BY_BED_TYPE
+from scripts import wire_inputs
 
 ADDRESS = "AA:BB:CC:DD:EE:01"
 # What 4.4.2's setup saved on every bed. Schema 5.6 turns it into the connection
@@ -479,8 +479,8 @@ async def _build_or_error(tool: Any, scenario: Any, layout: dict[str, Any]) -> t
 async def test_wire_snapshot_routes_build_identically_from_their_profile_ids() -> None:
     """The snapshot builds from bed types; their profile ids build the same controllers."""
     tool = _wire_tool()
-    layouts = json.loads(tool.LAYOUTS_PATH.read_text())
-    for scenario in tool.build_scenarios():
+    inputs = wire_inputs.load_inputs()
+    for scenario in inputs.scenarios.values():
         data = {**tool._base_entry_data(), **scenario.entry_data, CONF_BED_TYPE: scenario.bed_type}
         if scenario.protocol_variant is not None:
             data[CONF_PROTOCOL_VARIANT] = scenario.protocol_variant
@@ -488,7 +488,7 @@ async def test_wire_snapshot_routes_build_identically_from_their_profile_ids() -
         assert (route.bed_type, route.variant) == (scenario.bed_type, scenario.protocol_variant)
         if (key := app_profile_key(route.bed_type, route.variant)) is not None:
             assert route.app_profile == data.get(key), scenario.id
-        layout = layouts[scenario.layout_id or scenario.id]
+        layout = inputs.layouts[scenario.layout_id or scenario.id]
         rebuilt = replace(scenario, bed_type=route.bed_type, protocol_variant=route.variant)
         rebuilt_type = await _build_or_error(tool, rebuilt, layout)
         assert rebuilt_type is await _build_or_error(tool, scenario, layout), scenario.id

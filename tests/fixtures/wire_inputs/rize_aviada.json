@@ -1,0 +1,5 @@
+{
+  "scenarios": {
+    "rize_aviada": {"bed_type": "rize_aviada", "entry_data": {"rize_aviada_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit"}
+  }
+}

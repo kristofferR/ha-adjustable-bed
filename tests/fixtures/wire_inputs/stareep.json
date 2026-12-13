@@ -1,0 +1,16 @@
+{
+  "layouts": {
+    "stareep": {"services": {"00000000-0000-0000-0000-000000000125": ["00000000-0000-0000-0000-000000000126", "00000000-0000-0000-0000-000000000127"]}, "properties": {"00000000-0000-0000-0000-000000000126": ["write-without-response"], "00000000-0000-0000-0000-000000000127": ["notify"]}}
+  },
+  "scenarios": {
+    "stareep": {"bed_type": "stareep", "protocol_variant": "mi20", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1}},
+    "stareep:fi10": {"bed_type": "stareep", "protocol_variant": "fi10", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1}, "layout_id": "stareep"},
+    "stareep:fi21": {"bed_type": "stareep", "protocol_variant": "fi21", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1}, "layout_id": "stareep"},
+    "stareep:mi30": {"bed_type": "stareep", "protocol_variant": "mi30", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1}, "layout_id": "stareep"},
+    "stareep:mi70": {"bed_type": "stareep", "protocol_variant": "mi70", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1}, "layout_id": "stareep"},
+    "stareep:v106:fi10": {"bed_type": "stareep", "protocol_variant": "fi10", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1, "stareep_app_profile": "v106"}, "layout_id": "stareep"},
+    "stareep:v106:fi12": {"bed_type": "stareep", "protocol_variant": "fi12", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1, "stareep_app_profile": "v106"}, "layout_id": "stareep"},
+    "stareep:v106:fi21": {"bed_type": "stareep", "protocol_variant": "fi21", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1, "stareep_app_profile": "v106"}, "layout_id": "stareep"},
+    "stareep:v106:mi30": {"bed_type": "stareep", "protocol_variant": "mi30", "entry_data": {"stareep_receiver": "AA:BB:CC:DD:EE:FF", "motor_pulse_count": 1, "stareep_app_profile": "v106"}, "layout_id": "stareep"}
+  }
+}

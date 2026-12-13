@@ -1,0 +1,10 @@
+{
+  "layouts": {
+    "smart_zone_bed": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "write-without-response", "notify"], "0000ffe2-0000-1000-8000-00805f9b34fb": ["notify"]}}
+  },
+  "scenarios": {
+    "smart_zone_bed": {"bed_type": "smart_zone_bed", "entry_data": {"product_type": "2ZONE"}, "factory_kwargs": {"device_name": "2ZONE-123"}},
+    "smart_zone_bed:6ZONE": {"bed_type": "smart_zone_bed", "entry_data": {"product_type": "6ZONE"}, "factory_kwargs": {"device_name": "6ZONE-123"}, "layout_id": "smart_zone_bed"},
+    "smart_zone_bed:iZONE": {"bed_type": "smart_zone_bed", "entry_data": {"product_type": "iZONE"}, "factory_kwargs": {"device_name": "iZONE-123"}, "layout_id": "smart_zone_bed"}
+  }
+}

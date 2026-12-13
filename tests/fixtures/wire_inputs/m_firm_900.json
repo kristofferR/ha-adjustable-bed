@@ -1,0 +1,5 @@
+{
+  "scenarios": {
+    "m_firm_900": {"bed_type": "m_firm_900", "entry_data": {"m_firm_900_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit"}
+  }
+}

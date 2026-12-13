@@ -1,0 +1,10 @@
+{
+  "layouts": {
+    "glideaway_motion": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "glideaway_motion": {"bed_type": "glideaway_motion", "protocol_variant": "motion_400"},
+    "glideaway_motion:props_write": {"bed_type": "glideaway_motion", "protocol_variant": "motion_400", "layout_id": "glideaway_motion", "properties": ["read", "write", "notify", "indicate"]},
+    "glideaway_motion:props_wwr": {"bed_type": "glideaway_motion", "protocol_variant": "motion_400", "layout_id": "glideaway_motion", "properties": ["read", "write-without-response", "notify", "indicate"]}
+  }
+}

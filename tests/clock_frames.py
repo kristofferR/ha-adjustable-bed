@@ -7,11 +7,12 @@ on the wire that a bed's own clock operation did, at the snapshot's frozen time.
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
+
+from scripts import wire_inputs
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "wire_snapshot.py"
 
@@ -45,14 +46,13 @@ async def capture(
 
     tool = _tool()
     baseline = asyncio.all_tasks()
-    scenario = next(s for s in tool.build_scenarios() if s.id == scenario_id)
+    scenario, layout = wire_inputs.case(scenario_id)
     scenario = dataclasses.replace(
         scenario,
         bed_type=bed_type or scenario.bed_type,
         entry_data={**scenario.entry_data, **(entry_data or {})},
         layout_id=scenario.layout_id or scenario.id,
     )
-    layout = json.loads(tool.LAYOUTS_PATH.read_text())[scenario.layout_id or scenario.id]
     with freeze_time(tool.FROZEN_NOW, real_asyncio=True) as frozen:
         clock = tool.FakeClock(frozen)
         recorder = tool.Recorder(clock)

@@ -1,0 +1,26 @@
+{
+  "layouts": {
+    "solace": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
+    "solace:sophie": {"services": {"12340000-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
+    "sophie": {"services": {"12340000-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "solace": {"bed_type": "solace"},
+    "solace:flexirest:fault": {"bed_type": "solace", "protocol_variant": "flexirest", "entry_data": {"ble_device_name": "S4-6", "bed_type": "solace", "protocol_variant": "flexirest"}, "replies": {"write:ffffffff01000a0b0f": "ffffffff01000a0b01", "write:ffffffff050005ff23": "ffffffff05000105", "write:ffffffff030028": "ffffffff0306000a", "write:ffffffff030030": "ffffffff0306000b", "*": "ffffffff010004130f0730008a01020100"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:flexirest:qms2": {"bed_type": "solace", "protocol_variant": "flexirest", "entry_data": {"ble_device_name": "QMS2", "bed_type": "solace", "protocol_variant": "flexirest"}, "replies": {"write:ffffffff01000a0b0f": "ffffffff01000a0b01", "write:ffffffff050005ff23": "ffffffff05000105", "write:ffffffff030028": "ffffffff0306000a", "write:ffffffff030030": "ffffffff0306000b", "*": "ffffffff010004131f0730008a01020100"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:flexirest:standard": {"bed_type": "solace", "protocol_variant": "flexirest", "entry_data": {"ble_device_name": "Sealy-K1", "bed_type": "solace", "protocol_variant": "flexirest"}, "replies": {"write:ffffffff01000a0b0f": "ffffffff01000a0b01", "write:ffffffff050005ff23": "ffffffff05000105", "write:ffffffff030028": "ffffffff0306000a", "write:ffffffff030030": "ffffffff0306000b", "*": "ffffffff010004130f0730008a01020100"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:homekobo": {"bed_type": "solace", "protocol_variant": "homekobo", "entry_data": {"ble_device_name": "QMS-MQ-1520"}, "layout_id": "solace"},
+    "solace:sleep_sophie:A": {"bed_type": "solace", "protocol_variant": "sleep_sophie", "entry_data": {"ble_device_name": "1520"}, "replies": {"before:memory_recall_1": "00aa", "before:memory_recall_2": "00ab"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:sleep_sophie:B": {"bed_type": "solace", "protocol_variant": "sleep_sophie", "entry_data": {"ble_device_name": "KQ-MQ"}, "replies": {"before:memory_recall_1": "00aa", "before:memory_recall_2": "00ab"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:sleep_sophie:C": {"bed_type": "solace", "protocol_variant": "sleep_sophie", "entry_data": {"ble_device_name": "MQ"}, "replies": {"before:memory_recall_1": "00aa", "before:memory_recall_2": "00ab"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:sleep_sophie:D": {"bed_type": "solace", "protocol_variant": "sleep_sophie", "entry_data": {"ble_device_name": "KQ2-1520"}, "replies": {"before:memory_recall_1": "00aa", "before:memory_recall_2": "00ab"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:sleep_sophie:E": {"bed_type": "solace", "protocol_variant": "sleep_sophie", "entry_data": {"ble_device_name": "430-420-1520"}, "replies": {"before:memory_recall_1": "00aa", "before:memory_recall_2": "00ab"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:sleep_sophie:F": {"bed_type": "solace", "protocol_variant": "sleep_sophie", "entry_data": {"ble_device_name": "U700-1520"}, "replies": {"before:memory_recall_1": "00aa", "before:memory_recall_2": "00ab"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:sleep_sophie:G": {"bed_type": "solace", "protocol_variant": "sleep_sophie", "entry_data": {"ble_device_name": "730-1520"}, "replies": {"before:memory_recall_1": "00aa", "before:memory_recall_2": "00ab"}, "layout_id": "sophie", "cache_updates": true},
+    "solace:sophie": {"bed_type": "solace", "protocol_variant": "sophie"},
+    "solace:sophie:fallback": {"bed_type": "solace", "protocol_variant": "sophie", "entry_data": {"ble_device_name": "1520"}, "replies": {"write:ffffffff01000a0b0f": "ffffffff01000a0b01", "*": "ffffffff010004130f0730008a01020100"}, "layout_id": "sophie"},
+    "solace:sophie:named": {"bed_type": "solace", "protocol_variant": "sophie", "entry_data": {"ble_device_name": "QMS-MQ-1520"}, "replies": {"write:ffffffff01000a0b0f": "ffffffff01000a0b01", "*": "ffffffff010004130f0730008a01020100"}, "layout_id": "sophie"},
+    "solace:sophie:qms2": {"bed_type": "solace", "protocol_variant": "sophie", "entry_data": {"ble_device_name": "QMS2-1520"}, "replies": {"write:ffffffff01000a0b0f": "ffffffff01000a0b01", "*": "ffffffff010004130f0730008a01020100"}, "layout_id": "sophie"},
+    "solace:sophie:side_alarm": {"bed_type": "solace", "protocol_variant": "sophie", "entry_data": {"ble_device_name": "QMS-430-1520"}, "replies": {"write:ffffffff01000a0b0f": "ffffffff01000a0b01", "*": "ffffffff010004130f0730008a01020100"}, "layout_id": "sophie"}
+  }
+}

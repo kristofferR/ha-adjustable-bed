@@ -1,0 +1,12 @@
+{
+  "layouts": {
+    "jensen": {"services": {"00001234-0000-1000-8000-00805f9b34fb": ["00001111-0000-1000-8000-00805f9b34fb"]}},
+    "svane:jensen_linon": {"services": {"0000abcb-0000-1000-8000-00805f9b34fb": ["000001ac-0000-1000-8000-00805f9b34fb", "0000bae9-0000-1000-8000-00805f9b34fb", "0000143d-0000-1000-8000-00805f9b34fb", "0000fb6e-0000-1000-8000-00805f9b34fb", "0000a8e0-0000-1000-8000-00805f9b34fb"], "0000c258-0000-1000-8000-00805f9b34fb": ["000001ac-0000-1000-8000-00805f9b34fb", "0000bae9-0000-1000-8000-00805f9b34fb", "0000143d-0000-1000-8000-00805f9b34fb", "0000fb6e-0000-1000-8000-00805f9b34fb", "0000a8e0-0000-1000-8000-00805f9b34fb"], "0000d07b-0000-1000-8000-00805f9b34fb": ["000001ac-0000-1000-8000-00805f9b34fb", "0000bae9-0000-1000-8000-00805f9b34fb", "0000143d-0000-1000-8000-00805f9b34fb", "0000fb6e-0000-1000-8000-00805f9b34fb", "0000a8e0-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "jensen": {"bed_type": "jensen"},
+    "jensen:props_write": {"bed_type": "jensen", "layout_id": "jensen", "properties": ["read", "write", "notify", "indicate"]},
+    "jensen:props_wwr": {"bed_type": "jensen", "layout_id": "jensen", "properties": ["read", "write-without-response", "notify", "indicate"]},
+    "svane:jensen_linon": {"bed_type": "svane", "protocol_variant": "jensen_linon", "replies": {"read:0000143d-0000-1000-8000-00805f9b34fb": "0102", "read:00001111-0000-1000-8000-00805f9b34fb": "000001020304"}}
+  }
+}

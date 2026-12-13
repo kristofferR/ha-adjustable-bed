@@ -1,0 +1,9 @@
+{
+  "scenarios": {
+    "sinca_comfort": {"bed_type": "sinca_comfort", "protocol_variant": "sleep", "entry_data": {"product_type": "two"}, "layout_id": "mline"},
+    "sinca_comfort:okin:four": {"bed_type": "sinca_comfort", "protocol_variant": "okin", "entry_data": {"product_type": "four"}, "layout_id": "mline"},
+    "sinca_comfort:smart:triple": {"bed_type": "sinca_comfort", "protocol_variant": "smart", "entry_data": {"product_type": "triple"}, "layout_id": "mline"},
+    "sinca_comfort:smartsainuo:two": {"bed_type": "sinca_comfort", "protocol_variant": "smartsainuo", "entry_data": {"product_type": "two"}, "layout_id": "mline:ffe"},
+    "sinca_comfort:unknown:unknown": {"bed_type": "sinca_comfort", "protocol_variant": "unknown", "entry_data": {"product_type": "unknown"}, "layout_id": "mline:overwrite"}
+  }
+}

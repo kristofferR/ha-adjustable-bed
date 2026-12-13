@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -24,6 +23,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.pairing import supports_single_address_pairing
 from custom_components.adjustable_bed.profiles.richmat import BEDTECH_APP_PROFILES
 from custom_components.adjustable_bed.setup_questions import setup_profile_for
+from scripts import wire_inputs
 from tests.bedtech_vectors import ROUTES, VECTORS
 
 
@@ -132,8 +132,7 @@ async def test_explicit_connection_test_uses_first_head_for_two_seconds(model):
     from tests.hold_lease_wire import _tool
 
     tool = _tool()
-    scenario = next(s for s in tool.build_scenarios() if s.id == f"bedtech:{model}")
-    layout = json.loads(tool.LAYOUTS_PATH.read_text())["bedtech"]
+    scenario, layout = wire_inputs.case(f"bedtech:{model}")
     clock = tool.FakeClock()
     recorder = tool.Recorder(clock)
     with tool.virtual_time(clock):

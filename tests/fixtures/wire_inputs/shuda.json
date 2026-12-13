@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "shuda": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
+  },
+  "scenarios": {
+    "shuda": {"bed_type": "shuda", "entry_data": {"ble_device_name": "Smartbed"}, "replies": {"write:00c0": "a50c0000000000000000", "write:00d0": "a50d00ffbe0116050001"}}
+  }
+}

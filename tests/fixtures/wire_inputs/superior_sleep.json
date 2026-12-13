@@ -1,0 +1,13 @@
+{
+  "layouts": {
+    "superior_sleep:ble": {"services": {"00001000-0000-1000-8000-00805f9b34fb": ["00001001-0000-1000-8000-00805f9b34fb", "00001002-0000-1000-8000-00805f9b34fb"]}, "properties": {"00001001-0000-1000-8000-00805f9b34fb": ["write-without-response"], "00001002-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "superior_sleep:nordic": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
+  },
+  "scenarios": {
+    "superior_sleep": {"bed_type": "superior_sleep", "protocol_variant": "ss350", "entry_data": {"ble_device_name": "Smartbed123"}, "layout_id": "superior_sleep:nordic"},
+    "superior_sleep:ss350:ble": {"bed_type": "superior_sleep", "protocol_variant": "ss350", "entry_data": {"ble_device_name": "BLE123"}, "factory_kwargs": {"device_name": "BLE123"}, "layout_id": "superior_sleep:ble"},
+    "superior_sleep:ss350:nordic": {"bed_type": "superior_sleep", "protocol_variant": "ss350", "entry_data": {"ble_device_name": "Smartbed123"}, "factory_kwargs": {"device_name": "Smartbed123"}, "layout_id": "superior_sleep:nordic"},
+    "superior_sleep:ss650:ble": {"bed_type": "superior_sleep", "protocol_variant": "ss650", "entry_data": {"ble_device_name": "BLE123"}, "factory_kwargs": {"device_name": "BLE123"}, "layout_id": "superior_sleep:ble"},
+    "superior_sleep:ss650:nordic": {"bed_type": "superior_sleep", "protocol_variant": "ss650", "entry_data": {"ble_device_name": "Smartbed123"}, "factory_kwargs": {"device_name": "Smartbed123"}, "layout_id": "superior_sleep:nordic"}
+  }
+}

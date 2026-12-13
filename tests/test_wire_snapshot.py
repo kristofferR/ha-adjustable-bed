@@ -159,7 +159,7 @@ async def test_replay_uses_saved_inputs_and_detects_changed_publications(monkeyp
     monkeypatch.setattr(tool, "build_scenarios", forbidden)
     monkeypatch.setattr(tool, "_base_entry_data", forbidden)
     monkeypatch.setattr(tool.FakeClient, "__init__", forbidden)
-    monkeypatch.setattr(tool, "LAYOUTS_PATH", None)
+    monkeypatch.setattr(tool, "load_inputs", forbidden)
     assert await tool.replay(snapshot) == {}
     snapshot["scenarios"][sid]["info"]["published"][0][-1] = "incorrect publication"
     assert "published" in (await tool.replay(snapshot))[sid]

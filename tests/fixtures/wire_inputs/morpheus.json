@@ -1,0 +1,5 @@
+{
+  "scenarios": {
+    "morpheus": {"bed_type": "morpheus", "entry_data": {"morpheus_receiver": "AA:BB:CC:DD:EE:FF"}, "replies": {"write:00b0": "a50b0e0102580406000000000000000000", "write:00c0": "a50c0e010403071e000100000000000000"}, "layout_id": "ultramatic_smart_bed"}
+  }
+}

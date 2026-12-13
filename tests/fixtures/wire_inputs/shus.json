@@ -1,0 +1,13 @@
+{
+  "layouts": {
+    "shus": {"services": {"00000000-0000-0000-0000-000000000001": ["00003001-0606-0505-0404-030302020101"], "00000000-0000-0000-0000-000000000002": ["00003002-0606-0505-0404-030302020101"]}, "properties": {"00003001-0606-0505-0404-030302020101": ["write", "write-without-response"], "00003002-0606-0505-0404-030302020101": ["notify"]}}
+  },
+  "scenarios": {
+    "shus": {"bed_type": "shus", "entry_data": {"product_type": "shus_heat"}},
+    "shus:lift-split": {"bed_type": "shus", "entry_data": {"product_type": "shus_one", "shus_lift_layout": "split"}, "layout_id": "shus"},
+    "shus:lift-whole": {"bed_type": "shus", "entry_data": {"product_type": "shus_one", "shus_lift_layout": "whole"}, "layout_id": "shus"},
+    "shus:one": {"bed_type": "shus", "entry_data": {"product_type": "shus_one"}, "layout_id": "shus"},
+    "shus:three": {"bed_type": "shus", "entry_data": {"product_type": "shus_three"}, "layout_id": "shus"},
+    "shus:two": {"bed_type": "shus", "entry_data": {"product_type": "shus_two"}, "layout_id": "shus"}
+  }
+}

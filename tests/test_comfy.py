@@ -542,7 +542,7 @@ async def test_gatt_session_finds_exact_chars_across_arbitrary_services():
     tool = _tool()
     clock = tool.FakeClock()
     recorder = tool.Recorder(clock)
-    scenario = tool.default_scenario("comfyds")
+    scenario = tool.load_inputs("kaidi").scenarios["comfyds"]
     layout = {
         "services": {
             "11111111-2222-3333-4444-555555555555": [codec.WRITE_CHAR_UUID],

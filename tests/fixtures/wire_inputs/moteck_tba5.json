@@ -1,0 +1,6 @@
+{
+  "scenarios": {
+    "moteck_tba5": {"bed_type": "moteck_tba5", "replies": {"6e400003-b5a3-f393-e0a9-e50e24dcca9e": "b0020101b4"}},
+    "moteck_tba5:single_motor": {"bed_type": "moteck_tba5", "entry_data": {"motor_count": 1}, "replies": {"6e400003-b5a3-f393-e0a9-e50e24dcca9e": "b0020101b4"}, "layout_id": "moteck_tba5", "properties": ["write"]}
+  }
+}

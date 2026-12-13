@@ -1,0 +1,18 @@
+{
+  "layouts": {
+    "comfort_enhancements": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
+    "comfort_enhancements:mc2": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
+    "comfort_enhancements:mc3": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
+    "comfort_enhancements:mc4": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
+    "comfort_enhancements:mc5": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "comfort_enhancements": {"bed_type": "comfort_enhancements", "protocol_variant": "mc2"},
+    "comfort_enhancements:mc2": {"bed_type": "comfort_enhancements", "protocol_variant": "mc2"},
+    "comfort_enhancements:mc3": {"bed_type": "comfort_enhancements", "protocol_variant": "mc3"},
+    "comfort_enhancements:mc4": {"bed_type": "comfort_enhancements", "protocol_variant": "mc4"},
+    "comfort_enhancements:mc5": {"bed_type": "comfort_enhancements", "protocol_variant": "mc5"},
+    "comfort_enhancements:props_write": {"bed_type": "comfort_enhancements", "protocol_variant": "mc2", "layout_id": "comfort_enhancements", "properties": ["read", "write", "notify", "indicate"]},
+    "comfort_enhancements:props_wwr": {"bed_type": "comfort_enhancements", "protocol_variant": "mc2", "layout_id": "comfort_enhancements", "properties": ["read", "write-without-response", "notify", "indicate"]}
+  }
+}

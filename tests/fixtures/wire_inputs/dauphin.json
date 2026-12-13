@@ -1,0 +1,6 @@
+{
+  "scenarios": {
+    "dauphin": {"bed_type": "dauphin", "protocol_variant": "p1", "entry_data": {"product_type": "confort", "has_massage": true}, "layout_id": "harlequin"},
+    "dauphin:p2": {"bed_type": "dauphin", "protocol_variant": "p2", "entry_data": {"product_type": "confort", "has_massage": true}, "replies": {"write:2a0000048100": "2a000004810602013c5080c4", "write:2a000002810103": "2a000002810103000000000000"}, "layout_id": "harlequin"}
+  }
+}

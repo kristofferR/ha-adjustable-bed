@@ -1,0 +1,6 @@
+{
+  "scenarios": {
+    "minamoto": {"bed_type": "minamoto", "protocol_variant": "p1", "layout_id": "dynasty_base_a:p1"},
+    "minamoto:p2": {"bed_type": "minamoto", "protocol_variant": "p2", "layout_id": "ultramatic_smart_bed"}
+  }
+}

@@ -1318,3 +1318,26 @@ only touches the test harness, test data, local tracker generator and its reader
   It shared the host with the two-seed test and other workloads. The unchanged
   export is the comparability check. The difference in time is not an isolated
   estimate of storage overhead. Ruff, type and whitespace checks passed.
+
+### Family-owned scenario and GATT data
+
+- 12:57:23 audited the old builders. Six bed types select controllers in
+  more than one family. Assign inputs by actual controller family. Of 584
+  layouts, 31 serve multiple families and four are unused by the primary plan.
+  Keep these 35 together under shared ownership. Give each family its own
+  remaining layouts, setup, fixed responses and local cases.
+- 13:03:01 compared 2,473 decoded setups with the old builders and all
+  layouts, including service and reply order. No differences. Separate
+  checks still require the supported bed types, selected variants and 1,105
+  enumerated product and route IDs from the live tables.
+- 13:07:24 installed the independent inputs (720,458 bytes, replacing a
+  303,692-byte layout table and most of the scenario script). Family
+  refreshes read only their own cases and shared layouts. They can add a
+  case without changing the index. Losing a command or scenario fails.
+- 13:14:02 both seeds and 2,473 replays passed in 321.308 s. Snapshot files
+  and export unchanged at 38,789,070 and 38,396,667 bytes. The list took
+  0.421 s, with the same set of IDs, now grouped by owner. The Linak
+  family check passed all seven scenarios in 15.452 s.
+- 13:15:31 snapshot, input, reader, route, hold and profile checks passed
+  (2,215 tests with two workers). No change to simulated devices, errors
+  or production behavior.

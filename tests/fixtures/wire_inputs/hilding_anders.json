@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "hilding_anders": {"services": {"00000000-0000-0000-0000-000000000000": ["62741525-52f9-8864-b1ab-3b3a8d65950b"]}, "properties": {"62741525-52f9-8864-b1ab-3b3a8d65950b": ["write"]}}
+  },
+  "scenarios": {
+    "hilding_anders": {"bed_type": "hilding_anders", "entry_data": {"hilding_anders_receiver_address": "AA:BB:CC:DD:EE:FF"}}
+  }
+}

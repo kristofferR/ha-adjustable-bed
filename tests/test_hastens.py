@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from contextlib import ExitStack
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -33,6 +31,7 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.services import async_register_services
+from scripts import wire_inputs
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import virtual_clock
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check
@@ -60,7 +59,7 @@ FRAMES = {
         "stop": "040200000000",
     },
 }
-LAYOUTS = json.loads((Path(__file__).parent / "fixtures/wire_snapshot_layouts.json").read_text())
+LAYOUTS = wire_inputs.layouts()
 PRESETS = {
     "p1": ("e5fe1600001000f6", "e5fe1600002000e6", "e5fe1600004000c6", "e5fe160000800086",
            "e5fe160001000005"),

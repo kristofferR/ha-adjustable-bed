@@ -206,7 +206,9 @@ def split(snapshot: Snapshot, root: Path, *, update: bool = False) -> None:
 def validate(part: Snapshot, catalog: Snapshot, family: str) -> None:
     if any(not wire_contract.same_json(part[k], catalog[k]) for k in ("schema", "capture")):
         raise ValueError(f"mismatched capture settings in {family}")
-    if sorted(part["scenarios"]) != catalog["families"][family]:
+    # A worker may add cases without touching the central roster. A complete
+    # refresh promotes the additions to protected IDs for subsequent exports.
+    if not part["scenarios"] or set(catalog["families"][family]) - part["scenarios"].keys():
         raise ValueError(f"mismatched scenario list in {family}")
     if set(families(part)) != {family}:
         raise ValueError(f"wrong controller family in {family}")
@@ -218,6 +220,16 @@ def validate(part: Snapshot, catalog: Snapshot, family: str) -> None:
             for row in case["commands"].values() for w in row.get("writes", [])}
     if used != part["chars"].keys():
         raise ValueError(f"wrong characteristic table in {family}")
+
+
+def preserve_rows(before: Snapshot, after: Snapshot) -> None:
+    """A scoped refresh may extend a plan, but cannot quietly lose existing probes."""
+    for sid, case in before["scenarios"].items():
+        if sid not in after["scenarios"]:
+            raise ValueError(f"lost scenario: {sid}")
+        missing = case["commands"].keys() - after["scenarios"][sid]["commands"].keys()
+        if missing:
+            raise ValueError(f"lost commands in {sid}: {sorted(missing)}")
 
 
 def load(path: Path = SNAPSHOT_DIR, *, family: str | None = None) -> Snapshot:

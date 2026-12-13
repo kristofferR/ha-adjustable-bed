@@ -1,0 +1,8 @@
+{
+  "scenarios": {
+    "jerome_c3": {"bed_type": "jerome_c3", "entry_data": {"jerome_c3_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit"},
+    "power_bob_ultra": {"bed_type": "power_bob_ultra", "entry_data": {"power_bob_ultra_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit"},
+    "rize_clarity_ii": {"bed_type": "rize_clarity_ii", "entry_data": {"rize_clarity_ii_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit"},
+    "rize_contempo_iii": {"bed_type": "rize_contempo_iii", "entry_data": {"rize_contempo_iii_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit"}
+  }
+}

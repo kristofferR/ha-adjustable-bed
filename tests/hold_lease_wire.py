@@ -13,7 +13,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import importlib.util
-import json
 import sys
 from collections.abc import Awaitable, Callable, Generator, Mapping
 from dataclasses import dataclass, replace
@@ -33,6 +32,7 @@ from custom_components.adjustable_bed.command_scheduler import (
     HoldLease,
 )
 from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
+from scripts import wire_inputs
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "wire_snapshot.py"
 End = Literal["expire", "stop"]
@@ -188,8 +188,7 @@ async def leased_hold(
     from freezegun import freeze_time
 
     tool = _tool()
-    scenarios = {scenario.id: scenario for scenario in tool.build_scenarios()}
-    scenario = scenarios[scenario_id]
+    scenario, layout = wire_inputs.case(scenario_id)
     if entry_data or variant:
         scenario = replace(
             scenario,
@@ -197,8 +196,6 @@ async def leased_hold(
             protocol_variant=variant or scenario.protocol_variant,
             layout_id=scenario.layout_id or scenario.id,
         )
-    layouts = json.loads(tool.LAYOUTS_PATH.read_text())
-    layout = layouts[scenario.layout_id or scenario.id]
     if scenario.properties is not None:
         layout = {**layout, "properties": {**layout.get("properties", {}), "*": list(scenario.properties)}}
     baseline = asyncio.all_tasks()

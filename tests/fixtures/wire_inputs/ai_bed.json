@@ -1,0 +1,29 @@
+{
+  "layouts": {
+    "ai_bed": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
+    "ai_bed:hj001": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}},
+    "ai_bed:limos": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
+    "ai_bed:qrrm": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}},
+    "mpe_v2": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write-without-response", "notify"]}},
+    "mpe_v2:adaptive": {"services": {"8653000a-43e6-47b7-9cb0-5fc21d4ae340": ["8653000c-43e6-47b7-9cb0-5fc21d4ae340", "8653000b-43e6-47b7-9cb0-5fc21d4ae340"]}, "properties": {"8653000c-43e6-47b7-9cb0-5fc21d4ae340": ["write-without-response"], "8653000b-43e6-47b7-9cb0-5fc21d4ae340": ["notify"]}}
+  },
+  "scenarios": {
+    "ai_bed": {"bed_type": "ai_bed", "protocol_variant": "305", "entry_data": {"ble_device_name": "MpeV3B-5-M2"}},
+    "ai_bed:201": {"bed_type": "ai_bed", "protocol_variant": "201", "entry_data": {"ble_device_name": "MpeV2B-3", "has_massage": false, "has_light": false}, "layout_id": "mpe_v2"},
+    "ai_bed:209": {"bed_type": "ai_bed", "protocol_variant": "209", "entry_data": {"ble_device_name": "MpeV2B-9-M1", "has_massage": true, "has_light": true}, "layout_id": "mpe_v2"},
+    "ai_bed:h122": {"bed_type": "ai_bed", "protocol_variant": "h122", "entry_data": {"ble_device_name": "H122"}, "layout_id": "mpe_v2:adaptive"},
+    "ai_bed:hj001": {"bed_type": "ai_bed", "protocol_variant": "hj001", "layout_id": "ai_bed:hj001"},
+    "ai_bed:limos": {"bed_type": "ai_bed", "protocol_variant": "limos", "layout_id": "ai_bed:limos"},
+    "ai_bed:m62bs": {"bed_type": "ai_bed", "protocol_variant": "m62bs", "entry_data": {"ble_device_name": "M62BS"}, "layout_id": "mpe_v2:adaptive"},
+    "ai_bed:qrrm": {"bed_type": "ai_bed", "protocol_variant": "qrrm", "layout_id": "ai_bed:qrrm"},
+    "mpe_v2": {"bed_type": "mpe_v2", "protocol_variant": "201", "entry_data": {"ble_device_name": "MpeV2B-3"}},
+    "mpe_v2:202": {"bed_type": "mpe_v2", "protocol_variant": "202", "entry_data": {"ble_device_name": "MpeV2B-2", "has_massage": true, "has_light": true}, "layout_id": "mpe_v2"},
+    "mpe_v2:203": {"bed_type": "mpe_v2", "protocol_variant": "203", "entry_data": {"ble_device_name": "MpeV2L-3"}, "layout_id": "mpe_v2"},
+    "mpe_v2:305": {"bed_type": "mpe_v2", "protocol_variant": "305", "entry_data": {"ble_device_name": "MpeV3B-5E"}, "layout_id": "mpe_v2"},
+    "mpe_v2:h122": {"bed_type": "mpe_v2", "protocol_variant": "h122", "entry_data": {"ble_device_name": "H122"}, "layout_id": "mpe_v2:adaptive"},
+    "mpe_v2:hj001": {"bed_type": "mpe_v2", "protocol_variant": "hj001", "entry_data": {"ble_device_name": "MPE_HJ001"}, "layout_id": "ai_bed:hj001"},
+    "mpe_v2:limos": {"bed_type": "mpe_v2", "protocol_variant": "limos", "entry_data": {"ble_device_name": "limos"}, "layout_id": "mpe_v2"},
+    "mpe_v2:m62bs": {"bed_type": "mpe_v2", "protocol_variant": "m62bs", "entry_data": {"ble_device_name": "M62BS"}, "layout_id": "mpe_v2:adaptive"},
+    "mpe_v2:qrrm": {"bed_type": "mpe_v2", "protocol_variant": "qrrm", "entry_data": {"ble_device_name": "QRRM"}, "layout_id": "ai_bed:qrrm"}
+  }
+}

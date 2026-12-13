@@ -1,0 +1,5 @@
+{
+  "scenarios": {
+    "n32_motion_bed": {"bed_type": "n32_motion_bed"}
+  }
+}

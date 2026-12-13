@@ -1,0 +1,10 @@
+{
+  "layouts": {
+    "zinus": {"properties": {"68880010-04bd-4e92-b291-ace42cae55fd": ["notify"], "68880011-04bd-4e92-b291-ace42cae55fd": ["write-without-response"]}, "services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["68880010-04bd-4e92-b291-ace42cae55fd", "68880011-04bd-4e92-b291-ace42cae55fd"]}},
+    "zinus:b800_b900": {"properties": {"68880020-04bd-4e92-b291-ace42cae55fd": ["write"], "68880021-04bd-4e92-b291-ace42cae55fd": ["indicate"]}, "services": {"0000ff00-0000-1000-8000-00805f9b34fb": ["68880020-04bd-4e92-b291-ace42cae55fd", "68880021-04bd-4e92-b291-ace42cae55fd"]}}
+  },
+  "scenarios": {
+    "zinus": {"bed_type": "zinus", "protocol_variant": "m666", "entry_data": {"zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 2}, "replies": {"*": "4F4B0D0A"}},
+    "zinus:b800_b900": {"bed_type": "zinus", "protocol_variant": "b800_b900", "entry_data": {"zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 4}, "replies": {"write:0400020000": "0501"}}
+  }
+}

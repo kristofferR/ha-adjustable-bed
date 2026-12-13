@@ -1,8 +1,6 @@
 """Beyond Sleep vectors, explicit entry admission, and gesture lifecycles."""
 
 import asyncio
-import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -34,6 +32,7 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import beyond_sleep as app
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
+from scripts import wire_inputs
 from scripts.wire_snapshot import FakeServices
 from tests.beyond_sleep_vectors import ACCESSORY, BASE, STARTUP
 from tests.hold_lease_wire import virtual_clock
@@ -45,7 +44,7 @@ from tests.test_vmatbasic_public import close
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 REVISION = const.DEVICE_INFO_CHARS["software_revision"]
 MANUFACTURER = const.DEVICE_INFO_CHARS["manufacturer_name"]
-LAYOUTS = json.loads((Path(__file__).parent / "fixtures/wire_snapshot_layouts.json").read_text())
+LAYOUTS = wire_inputs.layouts()
 ACCESSORY_FRAMES = {key: bytes.fromhex(frame) for key, _, frame in ACCESSORY}
 
 

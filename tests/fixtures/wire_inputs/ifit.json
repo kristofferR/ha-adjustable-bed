@@ -1,0 +1,5 @@
+{
+  "scenarios": {
+    "ifit": {"bed_type": "ifit"}
+  }
+}

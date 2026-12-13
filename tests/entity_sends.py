@@ -16,7 +16,6 @@ import asyncio
 import contextlib
 import functools
 import importlib.util
-import json
 import sys
 from collections.abc import Awaitable, Callable, Generator, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -28,6 +27,7 @@ from unittest.mock import MagicMock, patch
 from homeassistant.components.light.const import DATA_PROFILES
 from homeassistant.helpers.entity import Entity
 
+from scripts import wire_inputs
 from tests.state_helpers import state_writer
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -430,7 +430,7 @@ async def _drive(
 
 @functools.cache
 def layouts() -> dict[str, Any]:
-    return json.loads(wire_snapshot().LAYOUTS_PATH.read_text())
+    return wire_inputs.layouts()
 
 
 async def entity_sends(

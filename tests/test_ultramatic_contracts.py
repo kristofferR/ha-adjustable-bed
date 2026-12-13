@@ -10,7 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.adjustable_bed.profiles import ultramatic as app
-from scripts import wire_store
+from scripts import wire_inputs, wire_store
 from tests.card_placements import FIXTURE, controller_entities, placements
 from tests.entity_translation_reachability import entity_strings, missing_translations
 from tests.hold_lease_wire import virtual_clock
@@ -82,7 +82,7 @@ def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
             assert disable["status"] == "no_writes" and "writes" not in disable
         else:
             assert disable["status"] == "ok"
-    layouts = json.loads((ROOT / "tests/fixtures/wire_snapshot_layouts.json").read_text())
+    layouts = wire_inputs.layouts()
     for key, notify in ((BED, "notify"), (BED + ":indicate", "indicate")):
         assert layouts[key] == {
             "services": {app.SERVICE_UUID: [app.WRITE_UUID, app.NOTIFY_UUID]},

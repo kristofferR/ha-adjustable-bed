@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "bedjet_powerlayer": {"services": {"00001001-bed0-0080-aa55-4265644a6574": ["00002001-bed0-0080-aa55-4265644a6574", "00002006-bed0-0080-aa55-4265644a6574", "00002007-bed0-0080-aa55-4265644a6574"]}}
+  },
+  "scenarios": {
+    "bedjet_powerlayer": {"bed_type": "bedjet_powerlayer"}
+  }
+}
