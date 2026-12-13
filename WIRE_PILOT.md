@@ -1,10 +1,12 @@
 # Wire snapshot pilot
 
+[Rollout estimate](#sizing-for-a-production-rollout) · [Time, diffs, and validation](#pilot-measurements-by-checkpoint) · [Evidence and exceptions](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Extension](#second-window)
+
 Local measurements on 2026-12-13, UTC. Time includes reading, implementation, waiting
 for validation and recording the results. Each check uses both hash seeds on the shared
 Omarchy host. Fixture sizes are bytes, with gzip level 6 for a storage comparison.
 Diff counts include this log and the generated JSON. Use `git diff --shortstat HEAD^ HEAD`
-at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code delta.
+at each checkpoint. Exclude the snapshot JSON and this log for the code and test delta.
 
 ## Baseline
 
@@ -1058,7 +1060,7 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 08:18:00 counted the remaining risks using recorded reads and subscriptions.
   84 families have a read or subscription but no incoming event, including
   61 One-way. 21 have no such operation at all. 80 already receive input.
-  92 of 134 One-way still contain at least one error or timeout, mostly
+  92 of 134 One-way still contain at least one error or timeout, including
   unadvertised probes. The remaining 26 cases with no success are spread
   across 11 Partial families. Keeson alone spans 32 bed types and 60
   variant values. A family count is a rough planning unit.
@@ -1146,3 +1148,141 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   A net increase alone would miss those cases. MLILY added only five
   directly named branches despite its 322 scenarios. Sleep Number and
   Reverie accounted for 684 of the extension's 885 new branches.
+- 08:35:49 uninstrumented --check on the alias checkpoint passed both
+  seeds and 2,473/2,473 replays. 317.926 s wall and 938.817 s CPU with
+  no concurrent pytest, capture or coverage run from this pilot. Relative
+  to schema 3, wall time changed by +24.683 s (+8.4%) and CPU by
+  +73.1%. Relative to the end of the first window the wall difference
+  was +29.479 s (+10.2%). The original and first-window runs overlapped
+  focused tests. Other work on the shared machine varied. The file still
+  has 2,087 hybrid scenarios. Three reproduce construction errors. The
+  386 converted scenarios work with all capture sources disabled.
+- All implementation and test changes are local to the pilot branch.
+  The second window began at 06:09:08 with a budget through 08:39:08.
+  Nothing was published. No production files were changed. The closing
+  log commit changes documentation only, so this validation still applies.
+- 08:36:08 the complete branch diff passed the whitespace check and every
+  changed Python file passed Ruff. 08:36:20 checked ledger totals, commit
+  order, byte count and both joins. Final focused passes cover 33 snapshot
+  and related checks and 41 additional family and format checks. The full
+  integration test suite was outside this pilot. No background runs remain.
+
+## Pilot measurements by checkpoint
+
+Times use UTC on December 13. A span runs from initial work or evidence
+review to the local Git timestamp. The elapsed times overlap. While a
+checkpoint validated, work continued on later experiments in scratch.
+Alya includes a long gap between report verification at 06:53:30 and model
+construction at 07:14:37. Commits are in validation order. For each row
+the previous row supplies the baseline for bytes and check time.
+
+All means `git diff --shortstat` including the log and JSON. Code and tests
+include any layout edits but exclude this log and the canonical snapshot.
+Model lines count receiver implementations at introduction.
+The shared interface started at 23 lines. Later factory declarations moved
+into the family modules. At the final checkpoint those modules contain
+2,254 lines (including 158 in the Pairlink helper) plus 87 shared.
+The final alias timing is the separate uninstrumented check.
+
+| Checkpoint | Start UTC | End UTC | Span | All | Code and tests | Model lines | Bytes | Check (s) | Local commit |
+|---|---|---|---:|---:|---:|---:|---:|---:|---|
+| Baseline | 04:17:57 | 04:23:34 | 5:37 | +29/−0 | +0/−0 | 0 | 16,946,859 | 293.243 | `ceceafd6e` |
+| Schema and replay | 04:23:35 | 04:48:44 | 25:09 | +365,467/−142,813 | +657/−299 | 0 | 32,108,458 | 285.856 | `f1be3f5e5` |
+| Survey | 04:48:44 | 04:53:42 | 4:58 | +149/−0 | +116/−0 | 0 | 32,108,458 | 254.634 | `69238aaff` |
+| Holds, startup, calls and clocks | 04:53:42 | 05:07:53 | 14:11 | +558/−91 | +514/−90 | 0 | 32,108,516 | 275.529 | `617875d76` |
+| Linak | 05:07:53 | 05:18:01 | 10:08 | +17,131/−583 | +283/−68 | 146 | 33,028,836 | 274.555 | `098f5297a` |
+| Octo | 05:18:01 | 05:32:49 | 14:48 | +3,220/−1,330 | +238/−45 | 141 | 33,188,388 | 313.015 | `4afd28822` |
+| Background order | 05:32:49 | 05:38:29 | 5:40 | +97/−50 | +32/−1 | 0 | 33,189,532 | 285.431 | `c7ebd3ed3` |
+| Sleeptracker | 05:33:21 | 05:56:49 | 23:28 | +6,645/−71 | +314/−21 | 200 | 33,811,775 | 288.447 | `699ade13c` |
+| MLILY Classic | 06:09:24 | 06:29:07 | 19:43 | +20,931/−19,196 | +212/−13 | 134 | 36,190,373 | 342.844 | `245c12d7f` |
+| ORE and Leva | 06:16:28 | 06:39:34 | 23:06 | +1,626/−908 | +226/−26 | 110 | 36,340,158 | 355.451 | `037cf063d` |
+| HJBed | 06:29:51 | 06:46:10 | 16:19 | +12,050/−318 | +199/−25 | 95 | 37,292,978 | 310.481 | `6ac27ad35` |
+| Sleep Number | 06:35:39 | 06:54:09 | 18:30 | +7,088/−96 | +471/−5 | 367 | 37,726,263 | 363.116 | `fe49a7975` |
+| Random inputs, side order | 06:48:06 | 07:08:03 | 19:57 | +248/−21 | +190/−14 | 0 | 37,726,780 | 317.075 | `98b76ead5` |
+| Sleep Number faults | 06:54:59 | 07:17:17 | 22:18 | +573/−30 | +207/−24 | +23/−3 | 37,751,103 | 352.352 | `26f623052` |
+| Modules, shards, scoped checks | 07:06:34 | 07:23:18 | 16:44 | +455/−94 | +417/−94 | 0 | 37,751,103 | 313.373 | `59e9c9f21` |
+| Full gate and diagnostics | 07:23:26 | 07:30:45 | 7:19 | +130/−13 | +106/−13 | 0 | 37,751,103 | 324.422 | `d3520a710` |
+| Alya | 06:53:30 | 07:38:09 | 44:39 | +3,227/−1,384 | +315/−0 | 242 | 38,027,454 | 359.934 | `82f5a84d1` |
+| Scan, startup wait, timed probes | 07:31:13 | 07:46:22 | 15:09 | +178/−49 | +136/−49 | 0 | 38,027,454 | 365.511 | `3d9b607ba` |
+| Reverie | 07:21:18 | 07:53:13 | 31:55 | +3,245/−629 | +462/−0 | 383 | 38,206,810 | 361.142 | `ff2bad795` |
+| SUTA King Koil | 07:45:16 | 07:59:44 | 14:28 | +675/−119 | +266/−16 | 128 | 38,254,690 | 326.451 | `ad42cf794` |
+| Stareep | 07:52:32 | 08:07:56 | 15:24 | +3,019/−1,920 | +330/−69 | 233 | 38,396,658 | 406.047 | `0ba465ac0` |
+| Feedback readback | 07:59:12 | 08:17:01 | 17:49 | +483/−389 | +35/−3 | 0 | 38,396,667 | 374.961 | `b3c78a5f7` |
+| Timeline reader and type checks | 08:02:30 | 08:23:25 | 20:55 | +401/−27 | +358/−27 | 0 | 38,396,667 | 345.808 | `16ce9512c` |
+| Alias replay | 08:19:09 | 08:31:02 | 11:53 | +100/−10 | +34/−10 | 0 | 38,396,667 | 317.926 | `af4759295` |
+
+### Family evidence and outcome ledger
+
+Counts compare effective outcomes on old row IDs, including aliased
+failures. Fixed means the improved setup or simulated session gets past
+the failure. Kept and added count intended failures. There are no unexplained
+failed rows in these eleven families. Successful writes can still be wrong.
+The dated notes above list the evidence revisions, verified vectors,
+limitations and individual decisions. Physical timing and initial state
+remain test inputs unless a source supplied them.
+
+| Family | Prior rows | Fixed | Kept | Added | Independent evidence and main decision |
+|---|---:|---:|---:|---:|---|
+| Linak | 419 | 2 | 7 | 0 | Six app reports supply control and reference formats. Simulate travel on four feedback layouts. |
+| Octo | 640 | 14 | 17 | 0 | Smart Control and Cosyworld supply P1, locks and capability data. The field guide supplies Star2. Preserve the unexpected PIN refresh. |
+| Sleeptracker | 46 | 33 | 0 | 0 | Two Horizon 3.6.2 addenda supply session and status transactions. The guide fills motion and preset gaps. Exercise ActiveBreeze and reconnect after interruption. |
+| MLILY Classic | 17,792 | 0 | 5,623 | 0 | Mily 1.0.3 and its addendum supply both ordinary transports and gesture bindings. On A3RM N1 the two save opcodes disagree with app vectors. |
+| ORE Ultramatic | 768 | 0 | 54 | 0 | Ultramatic and Leva supply packet, fragments and alarm rules. Settle queued inputs and renew a live deadline. |
+| HJBed | 231 | 0 | 74 | 0 | Accepted 2.1.2 audit repair supplies W1 selection and menu responses. Reject the layout without write permission. |
+| Sleep Number | 85 | 79 | 2 | 3 | SleepIQ 5.4.11 and the hardware report supply two distinct formats. Simulate link loss, handle reassignment and refusal. |
+| Alya | 1,329 | 432 | 98 | 0 | Alya 1.0.2 covers four protocols. Sample the public diagnostic alarm record where no state key is published. |
+| Reverie | 456 | 35 | 3 | 4 | Mattress1st, Reverie Remote and the amended Nightstand report supply remote and encrypted exchanges. Use one successful central model and distinguish timed probes. |
+| SUTA King Koil | 65 | 0 | 4 | 1 | King Koil 1.16.12 and continuation cover alarm fields and commands. Check state after deferred commit. |
+| Stareep | 761 | 0 | 60 | 0 | Two partial Yuexsleep versions supply FI and MI formats. Simulate several status fields and fragmentation. MI70 has no motor control. |
+| Total | 22,592 | 595 | 5,942 | 8 | All old IDs retained. 1,109 new rows. |
+
+Two product findings remain. A pinless Octo route sends a stale saved
+PIN at 25 seconds during a long hold. MLILY A3RM on P2 sends 43/45 hex for
+memory saves where the effective app bindings use 2b/2c. The latter is an
+app parity discrepancy. The physical response is unknown. Leave both
+production paths unchanged on this branch.
+
+### Sizing for a production rollout
+
+The scope here starts at the schema 3 base. This is an agent-time planning
+range using the same working style, usable app evidence and existing protocol
+code. It includes ordinary independent review, integration and rework. New
+APK research, live hardware work, production bug fixes and queue waits are
+outside the estimate. It is a judgment range from a purposive sample.
+MLILY accounts for 322 of the 386 converted scenarios.
+
+| Work | Count | Central per unit | Bounds per unit | Central hours | Bounds in hours |
+|---|---:|---:|---:|---:|---:|
+| Shared foundation | 1 | 10 h | 8–14 h | 10 | 8–14 |
+| One-way | 138 | 20 min | 12–35 min | 46 | 27.6–80.5 |
+| Partial | 56 | 50 min | 25–90 min | 46.7 | 23.3–84 |
+| Missing | 2 | 90 min | 45–180 min | 3 | 1.5–6 |
+| Total | | | | 105.7 | 60.4–184.5 |
+
+Shared work includes the schema and execution rules, replacing dynamic
+closure inspection with typed construction, completing the remaining call
+shapes, separating family-owned inputs from the shared harness, the validation
+and assembly path, and negative tests for the file contract. Family work
+includes checking the accepted report revision, independently exercising
+its vectors, modeling observed inputs, binding each route, reviewing known
+rejections, and testing an altered input. The allowance above the observed
+family times covers missing receiver evidence, multiple transports and
+review. An incomplete report can justify an explicit unresolved case.
+Do not infer a missing protocol from a family name or copy an existing codec
+into the simulated device.
+
+Give the shared code, schema, roster, tracker and final assembly to one
+owner. Each worker owns a family module, family tests and one snapshot file.
+Shard the scenario definitions and GATT layouts before broad rollout. The
+module owner can handle several faceplates with a shared state machine.
+Separate incompatible transports within a family under one coordinating
+owner. Escalate missing shared operations, ambiguous evidence or behavior
+that disagrees with the app. Reassemble and run the full guard in batches.
+
+The pilot covered four originally One-way families, five Partial and
+both Missing across the two windows. Only 3 of the 31 initial no-success
+scenarios belonged to the two Missing families. Prioritize remaining no-success
+routes and high-gap families independently of tracker class. Goodvibe and
+Bedgear combine many gaps with many routes. Model selection should be based
+on accepted families per unit cost after review, preserving all previous
+commands and catching changed inputs. Only one agent ran this experiment.
