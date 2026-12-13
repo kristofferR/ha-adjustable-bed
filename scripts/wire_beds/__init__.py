@@ -20,4 +20,8 @@ class Bed(Protocol):
 
 def create(bed_type: str, variant: str | None, sid: str) -> Bed | None:
     """A new receiver per connection, including the second clock run."""
+    if bed_type == "linak":
+        from .linak import Linak
+
+        return Linak(variant)
     return None

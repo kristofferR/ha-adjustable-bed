@@ -95,6 +95,7 @@ async def run_lease(
     timed_move: bool = False,
     lease_s: float = 1,
     require_active: bool = False,
+    action: str = "up",
 ) -> tuple[float, int]:
     """Drive a lease on an open session. Return end time and the release boundary."""
     coordinator = controller._coordinator
@@ -108,7 +109,7 @@ async def run_lease(
         kind=CommandKind.HOLD if leased else CommandKind.COMMAND,
         group_id=None,
         resources=frozenset({"motor:back"}),
-        lease=HoldLease(owner="card", generation=1, action="up", duration_s=lease_s)
+        lease=HoldLease(owner="card", generation=1, action=action, duration_s=lease_s)
         if leased
         else None,
     )
@@ -195,7 +196,7 @@ async def leased_hold(
             recorder = tool.Recorder(clock)
             with tool.deterministic_process_state(), tool.virtual_time(clock):
                 controller = await tool._build(
-                    scenario, tool.FakeClient(recorder, layout, scenario.replies)
+                    scenario, tool.capture_client(scenario, recorder, layout)
                 )
                 await tool._connect(controller, recorder, clock)
                 recorder.events.clear()

@@ -1,0 +1,146 @@
+"""LINAK reference outputs, based on Bed Control 6.0.9 and the app reports in WIRE_PILOT.
+
+The byte layout and motor selectors come from the app parsers. Speed, travel,
+starting extensions, notification cadence and timer response latency are synthetic.
+"""
+
+from __future__ import annotations
+
+import asyncio
+
+from . import Notify
+
+_SUFFIX = "-338a-1024-8a49-009c0215f78a"
+_CONTROL = "99fa0002" + _SUFFIX
+_ERROR = "99fa0003" + _SUFFIX
+_MASK = "99fa0029" + _SUFFIX
+_TIMER = "99fa0051" + _SUFFIX
+_NAME = "00002a00-0000-1000-8000-00805f9b34fb"
+# Mask bits 3..7 select BASE, FEET, HEAD, LEGS, BACK in reference UUID order.
+_REFERENCES = tuple(f"99fa002{i}{_SUFFIX}" for i in range(4, 9))
+_MOTORS = (2, 1, 0, 3, 4)  # opcode pairs 02/03 .. 0a/0b
+_RECALL = (0x0E, 0x0F, 0x0C, 0x44)
+_STORE = (0x38, 0x39, 0x3A, 0x45)
+_TOP = 500
+_SPEED = 5  # Signed 12-bit speed, scaled by 0.09765625 extension units/s.
+_PERIOD_MS = 250
+
+
+class Linak:
+    def __init__(self, variant: str | None) -> None:
+        self.variant = variant
+        self.mask = {
+            "bed_control": 0xF8, "aa_control_my_bed": 0xC0,
+            "carpe_diem": 0xC0, "tempur_relax": 0xF8,
+        }.get(variant or "", 0)
+        self.positions = {i: 150 for i in range(5) if self.mask & (8 << i)}
+        self.memories = [dict.fromkeys(self.positions, n) for n in (75, 125, 225, 300)]
+        self.targets: dict[int, int] = {}
+        self.origin: dict[int, int] = {}
+        self.started = 0
+        self.opcode: int | None = None
+        self.tick: asyncio.TimerHandle | None = None
+        self.timer = bytes.fromhex("20000000")
+        self.name = b"Pilot"
+
+    def _reference(self, axis: int, now: int) -> bytes:
+        speed = 0
+        if axis in self.targets:
+            start, target = self.origin[axis], self.targets[axis]
+            direction = 1 if target > start else -1
+            travel = round((now - self.started) * _SPEED * 0.09765625 / 10)
+            distance = abs(target - start)
+            self.positions[axis] = start + direction * min(distance, travel)
+            if travel < distance:
+                speed = direction * _SPEED
+        extension = self.positions[axis]
+        flags = 4 if extension == 0 else 2 if extension == _TOP else 0
+        return (extension | flags << 16 | (speed & 0xFFF) << 20).to_bytes(4, "little")
+
+    def _sample(self, now: int, notify: Notify) -> None:
+        for axis, target in list(self.targets.items()):
+            notify(_REFERENCES[axis], self._reference(axis, now))
+            if self.positions[axis] == target:
+                del self.targets[axis]
+        if self.targets:
+            self.tick = asyncio.get_running_loop().call_later(
+                _PERIOD_MS / 1000, self._sample, now + _PERIOD_MS, notify
+            )
+
+    def _drive(self, opcode: int, now: int, notify: Notify) -> None:
+        if opcode == self.opcode:
+            return  # Refresh continues the current motion without resetting its clock.
+        if self.tick:
+            self.tick.cancel()
+        for axis in list(self.targets):
+            self._reference(axis, now)
+            del self.targets[axis]
+            notify(_REFERENCES[axis], self._reference(axis, now))
+        self.opcode = opcode
+        self.origin, self.started = self.positions.copy(), now
+        if opcode in _RECALL:
+            self.targets = self.memories[_RECALL.index(opcode)].copy()
+        elif opcode in (0, 1):
+            self.targets = dict.fromkeys(self.positions, opcode * _TOP)
+        elif 2 <= opcode <= 11:
+            axis = _MOTORS[opcode // 2 - 1]
+            if axis in self.positions:
+                self.targets[axis] = (opcode & 1) * _TOP
+        elif 0x34 <= opcode <= 0x37:
+            for axis, bit in ((3, 2), (4, 1)):
+                if axis in self.positions:
+                    self.targets[axis] = _TOP if opcode & bit else 0
+        self._sample(now, notify)
+
+    def respond(
+        self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify,
+    ) -> bytes:
+        if action in {"read", "subscribe"} and uuid in _REFERENCES:
+            axis = _REFERENCES.index(uuid)
+            if axis in self.positions:
+                value = self._reference(axis, now_ms)
+                if action == "subscribe":
+                    notify(uuid, value)
+                return value
+        if action == "read":
+            return {
+                _MASK: bytes([self.mask]), _ERROR: b"\x01\x00\x00",
+                _TIMER: self.timer, _NAME: self.name,
+            }.get(uuid, b"")
+        if action != "write":
+            return b""
+        if uuid == _NAME:
+            self.name = data
+        elif uuid == _TIMER:
+            if data[:1] in (b"\x00", b"\x01"):
+                self.timer = bytes([0x20 | data[0]]) + data[1:]
+            elif data == b"\x40":
+                self.timer = bytes.fromhex("20000000")
+            elif data == b"\x20":
+                notify(uuid, self.timer)
+        elif uuid == _CONTROL and data:
+            opcode = data[0]
+            if opcode in _STORE:
+                self.memories[_STORE.index(opcode)] = self.positions.copy()
+            elif data == b"\xff" and self.variant in {"iloom", "performance_legacy"}:
+                self._drive(opcode, now_ms, notify)
+            elif len(data) == 2 and data[1] == 0:
+                # Tempur's alarm-capable primary uses wake for gesture cleanup.
+                # Treat end of refresh as rest in this model. Hardware is unverified.
+                if opcode in _RECALL or opcode <= 11 or 0x34 <= opcode <= 0x37 or opcode == 0xFF or (
+                    opcode == 0xFE and self.variant == "tempur_relax"
+                ):
+                    self._drive(opcode, now_ms, notify)
+        return b""
+
+    def intended(self, name: str, error: str, detail: str) -> str | None:
+        if (self.variant is None and name in {"memory_recall_1", "memory_program_1"}
+                and error == "ValueError" and detail == "Linak memory 1 is not available"):
+            return "Standard receiver has no memory slots"
+        if (self.variant == "iloom" and error == "ServiceValidationError"
+                and detail.endswith("does not support this movement.")):
+            if name in {"head_up", "head_down", "feet_up", "feet_down"}:
+                return "iloom exposes back and legs, with no separate head or feet axis"
+            if name == "preset_flat":
+                return "iloom exposes all-down as a held gesture, with no flat preset"
+        return None

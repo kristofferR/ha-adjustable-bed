@@ -47,8 +47,9 @@ Schema 4 adds these replay inputs and outputs:
   ``intended`` explains a specific rejected probe. Its outcome still has to match.
 - ``info.second`` overlays instant 1 on the first capture. Run the same ordered
   plan on a fresh connection. Replace only the listed commands (full UUIDs)
-  and any changed device or publication stream. An empty delta records a
-  completed second run with the same events.
+  and any changed device or publication stream. For equal-length streams,
+  ``device_changes`` and ``published_changes`` are [zero-based index, new row]
+  patches. An empty delta records a completed run with the same events.
 - The replay client never reads the scenario catalog, layouts or fake replies.
   This pilot still uses the Python plan for scenarios without stored calls.
 
@@ -1838,6 +1839,16 @@ class FakeClient(WireClient):
         return b""
 
 
+def capture_client(
+    scenario: Scenario, recorder: Recorder, layout: dict[str, Any],
+) -> ModelClient | FakeClient:
+    """Use the same receiver for snapshot, lease and entity test sessions."""
+    bed = wire_beds.create(scenario.bed_type, scenario.protocol_variant, scenario.id)
+    if bed is not None:
+        return ModelClient(recorder, layout, bed)
+    return FakeClient(recorder, layout, scenario.replies)
+
+
 class ShusFeedback:
     """Synthetic SHUS reports for recording independent comfort writes."""
 
@@ -3382,9 +3393,6 @@ ROUTE_KWARGS: dict[str, dict[str, Any]] = {
 ROUTE_REPLIES: dict[str, dict[str, str]] = {
     # Floyd also pings for its node: this address answers with vaddr 0x01020304.
     "kaidi:floyd": {"write:03fffffffffe": KAIDI_PING_REPLY},
-    "linak:aa_control_my_bed": {"read:99fa0029-338a-1024-8a49-009c0215f78a": "c0"},
-    "linak:carpe_diem": {"read:99fa0029-338a-1024-8a49-009c0215f78a": "c0"},
-    "linak:tempur_relax": {"read:99fa0029-338a-1024-8a49-009c0215f78a": "f8"},
 }
 # Large variant sets are sampled: the first keys plus the last.
 SAMPLED_ROUTES: dict[str, int] = {"adjustamattress": 3}
@@ -6223,7 +6231,7 @@ def _operation(
 
         ended, split = await run_lease(
             ctrl, recorder, clock, move, require_active=True,
-            end=call["lease"], lease_s=call["duration_ms"] / 1000,
+            end=call["lease"], lease_s=call["duration_ms"] / 1000, action=call["action"],
             end_after_s=call["end_after_ms"] / 1000, drain_s=DRAIN_WINDOW_S,
         )
         recorder.lease_end = round(ended * 1000), split
@@ -6366,8 +6374,11 @@ async def capture_scenario(
         delta = saved["info"]["second"]
         if delta["instant"] != 1:
             raise ValueError("expected a second capture at instant 1")
+        events = list(delta.get("device", saved["info"]["device"]))
+        for index, event in delta.get("device_changes", []):
+            events[index] = event
         other = {
-            "info": {**saved["info"], **delta},
+            "info": {"device": events},
             "commands": {**saved["commands"], **delta["commands"]},
         }
     previous = dt_util.get_default_time_zone()
@@ -6378,11 +6389,18 @@ async def capture_scenario(
         dt_util.set_default_time_zone(previous)
     if list(first["commands"]) != list(later["commands"]):
         raise ValueError("clock changed command selection")
-    first["second"] = {
+    delta = {
         "instant": 1,
         "commands": {k: v for k, v in later["commands"].items() if v != first["commands"][k]},
-        **{k: later[k] for k in ("device", "published") if later[k] != first[k]},
     }
+    for key in ("device", "published"):
+        if len(first[key]) != len(later[key]):
+            delta[key] = later[key]
+        elif first[key] != later[key]:
+            delta[key + "_changes"] = [
+                [index, row] for index, row in enumerate(later[key]) if row != first[key][index]
+            ]
+    first["second"] = delta
     return first
 
 
@@ -6398,20 +6416,14 @@ async def _capture(
 
     clock = FakeClock(frozen, second=second)
     recorder = Recorder(clock)
-    model = (wire_beds.create(scenario.bed_type, scenario.protocol_variant, scenario.id)
-             if saved is None else None)
     recorded = None
     if saved is not None and "call" in saved["commands"].get("connect", {}):
         recorded = dict(sorted(saved["commands"].items(), key=lambda item: item[1]["step"]))
-    recorder.save_errors = model is not None or recorded is not None
     with deterministic_process_state(), virtual_time(clock):
-        client: WireClient
-        if saved is not None:
-            client = ReplayClient(recorder, layout, saved["info"]["device"])
-        elif model is not None:
-            client = ModelClient(recorder, layout, model)
-        else:
-            client = FakeClient(recorder, layout, scenario.replies)
+        client = (ReplayClient(recorder, layout, saved["info"]["device"]) if saved is not None
+                  else capture_client(scenario, recorder, layout))
+        model = client.bed if isinstance(client, ModelClient) else None
+        recorder.save_errors = model is not None or recorded is not None
         if saved is None:
             if scenario.id == "mlily0:restored-alarm":
                 scenario = replace(scenario, restored_state={

@@ -115,13 +115,18 @@ def leases(controller: Any) -> dict[str, Description]:
         return {}
     options = controller.held_control_options
     if "back_up" in options or execution.hold_controls is not None:
-        control = next(key for key in options if execution.hold_for(key))
+        control = ("back_up" if "back_up" in options and execution.hold_for("back_up")
+                   else next(key for key in options if execution.hold_for(key)))
+        action = "up"
         move = {"method": "hold_control", "args": [control, execution.hold_ceiling_ms], "kwargs": {}}
     else:
-        move = _cover("back_open")
+        # The motor plan often finishes near the upper limit. Leave travel
+        # for both sampled leases on a position-reporting receiver.
+        action = "down"
+        move = _cover("back_close")
     return {
         f"lease:{end}": {
-            "lease": end, "duration_ms": 2000, "end_after_ms": ms, "move": move,
+            "lease": end, "action": action, "duration_ms": 2000, "end_after_ms": ms, "move": move,
             "mode": execution.hold, "ceiling_ms": execution.hold_ceiling_ms,
         }
         for end, ms in (("expire", 2000), ("stop", 1375))

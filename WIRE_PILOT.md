@@ -157,3 +157,53 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   tracker and quick snapshot suite passed, 17 tests. Type and lint checks
   passed. Source and tests +514/-90, including 23 lines of model interface.
 - 05:07:49 all 27 focused tests passed, including the eight full capture partitions.
+
+## Linak
+
+- 05:07:53 started from the shared checkpoint (+558/-91). Before, 32,108,516
+  bytes and 275.529 s. Seven scenarios, 419 commands, nine errors, no declared
+  gaps. The default receiver stays Standard. Give bed_control a separate real
+  reference service and an Advanced mask. Correct Performance's service as well.
+- 05:08:38 verified Tempur's full-closure manifest and R1 recheck. Its earlier
+  summary missed conditional cleanup. An alarm-capable primary sends FE 00,
+  even though the direct STOP API uses FF 00. No integration bug here.
+- Sources under phase4-early, checked against REPORT.SHA256. Bed Control
+  com.linak.linakbed.ble.memory 6.0.9 (20260829) supplied the GATT roles,
+  selectors, slot map, little-endian references, speed scaling, error and timer
+  grammar. AA Control My Bed 6.1.3 (A47), Carpe Diem Beds 5.2.5 (A67) and
+  Tempur Relax Control 6.1.3 (A79, full-closure) confirmed reference handling
+  and their own app differences. iloom 1.0.17 (2026-12-01) and Performance
+  com.linak.leggettandplatt 1.0 (20260829) have one-byte releases and no
+  decoded position reports. The reports do not measure travel, starting
+  extension, speed, reporting cadence or the physical effect of wake. These
+  are simulation choices. Only the four feedback layouts send changing values.
+- 05:10:07 initial capture and replay 7/7. The report's 12.34 extension vector
+  exceeds the range accepted for some angles. Use synthetic travel 0–5, start
+  1.5, raw speed 5 and 250 ms samples independent of write cadence. Arbitrary
+  starts at the high end can hide movement on a second lease. Exercise downward
+  cover moves after the motor plan. Independent stand-alone helper tests keep
+  their own choices. All three test harnesses use the same capture client.
+- 05:10:23 saw four changed input/publication rows at instant 1 duplicating
+  whole streams. Store indexed row replacements when lengths match. The second
+  capture now takes 3,220 bytes including command differences, compared with
+  183,323 bytes for the three full affected streams alone.
+- 05:12:20 final slice captured and replayed 7/7 in 16.865 s. 454 commands,
+  14 leases, 1,490 notifications, 50 reads, 14,229 state and 651 position
+  publications. AA's enabled alarm and Tempur's daily and same-day alarms
+  change bytes. Angle callbacks climbed 12.4, 13.4, 14.4, 15.5 degrees on
+  back_up and fell during both lease endings. Before/after rows classify as
+  two fixed setup limitations (slot 1 on the Advanced receiver), two intended
+  Standard memory probes and five intended iloom probes. No controller defect.
+- 05:12:36 local tracker 1 Full family / 7 scenarios. Started complete check.
+  05:13:44 model and leased-hold tests passed (40). 05:14:03 the two model
+  checks took 2.14 s on the CLI's loop settings. 05:14:41 another 1,226 Linak,
+  Carpe Diem and Tempur tests passed. 05:14:49 substituting the frozen D204A500
+  report at 2,225 ms failed replay at publication 218 with unchanged writes.
+  Type and lint checks passed. Model module 146 lines, including classification.
+  Changes excluding the generated fixture and this log +283/-68.
+- 05:15:36 12,056 of 14,880 publications repeat the key's previous value.
+  Keeping both adjacent JSON versions in a Git pack cost 84,809 additional
+  bytes. Exact repetition matters to the current replay contract.
+- 05:17:09 complete check 2,472/2,472 in 274.555 s (808.625 CPU s). Fixture
+  33,028,836 bytes (2,269,075 gzipped), +920,320 bytes uncompressed.
+- 05:17:54 focused snapshot and tracker suite passed, 27 tests in 307.504 s wall.

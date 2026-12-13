@@ -1,0 +1,64 @@
+"""Independent checks on device dynamics and the file-only pilot replay."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from unittest.mock import Mock
+
+import pytest
+
+from scripts import wire_snapshot as wire
+from scripts.wire_beds.linak import Linak
+
+
+async def test_linak_moves_between_writes_then_stops() -> None:
+    from tests.hold_lease_wire import virtual_clock
+
+    control = "99fa0002-338a-1024-8a49-009c0215f78a"
+    back = "99fa0028-338a-1024-8a49-009c0215f78a"
+    bed = Linak("bed_control")
+    reports: list[bytes] = []
+
+    def notify(uuid: str, data: bytes) -> None:
+        assert uuid == back
+        reports.append(data)
+
+    with virtual_clock():
+        bed.respond("write", control, bytes.fromhex("0b00"), 0, notify)
+        await asyncio.sleep(0.6)
+        # One write, several spontaneous four-byte reference-output reports.
+        samples = [int.from_bytes(frame, "little") for frame in reports]
+        assert len(samples) >= 3
+        assert all((a & 0xFFFF) < (b & 0xFFFF) for a, b in zip(samples, samples[1:], strict=False))
+        assert all(word >> 20 for word in samples)
+        bed.respond("write", control, bytes.fromhex("ff00"), 600, notify)
+        count = len(reports)
+        assert int.from_bytes(reports[-1], "little") >> 20 == 0
+        await asyncio.sleep(0.8)
+        assert len(reports) == count
+        assert bed.respond("read", back, b"", 1400, notify) == reports[-1]
+
+
+def test_pilot_replay_needs_neither_the_plan_nor_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    sid = "linak:aa_control_my_bed"
+    case = snapshot["scenarios"][sid]
+    snapshot["scenarios"] = {sid: case}
+    # A JSON reader is free to return object members in any order.
+    case["commands"] = dict(sorted(case["commands"].items()))
+    forbidden = Mock(side_effect=AssertionError("used capture inputs during replay"))
+    monkeypatch.setattr(wire, "plan_commands", forbidden)
+    monkeypatch.setattr(wire, "build_scenarios", forbidden)
+    monkeypatch.setattr(wire, "capture_client", forbidden)
+    monkeypatch.setattr(wire, "STARTUP_HOOKS", None)
+    monkeypatch.setattr(wire, "LAYOUTS_PATH", None)
+    # Use the CLI's loop settings. Debug tracebacks on every virtual-clock
+    # yield otherwise dominate the two real sessions.
+    with asyncio.Runner(debug=False) as runner:
+        assert runner.run(wire.replay(snapshot)) == {}
+        later = case["info"]["second"]
+        assert set(later["commands"]) == {"set_alarm:True"}
+        later["commands"]["set_alarm:True"]["writes"][1][3] = "00"
+        assert "second clock" in runner.run(wire.replay(snapshot))[sid]
+    forbidden.assert_not_called()
