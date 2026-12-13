@@ -879,3 +879,46 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   Previous check 359.934 s. Same 38,027,454 bytes and outcomes, +136/−49
   in shared code and tests. No new model lines or integration bugs here.
 - 07:46:16 33 focused tests passed on both hash seeds.
+
+### Reverie checkpoint
+
+- 07:46:22 shared commit +178/−49. Began the Reverie shard check.
+  Only that family changed after assembly, 38,206,810 bytes / 2,567,924
+  gzip, 141,962 commands, 1,010 gaps. Previous 38,027,454 / 365.511 s.
+  Nine Full families / 376 scenarios. Six Reverie routes in five bed types.
+  The two remotes use the same outbound shape without usable position
+  responses. Nightstand P1 uses per-axis characteristics, P2 uses nine-byte
+  status and P4 uses a central join and encrypted dashboard. 383 model lines.
+- Replaced the Pairlink scenario's unspecified model by R510L. The old case
+  neither picked a supported dashboard nor completed join. No live peer was
+  contacted. Only the fixed, central, successful-add path is modeled. The
+  variable-key, peripheral and paired STK modes are outside this six-case
+  sample. Simulated rates, start state, A7 strength echo and first-change
+  masks are assumptions. Fixed synthetic login, status and alarm formats
+  come from the reports. No new integration bug proved.
+- 35 of 38 earlier errors restored (seven light settings and 28 Pairlink).
+  Three pre-existing and four new intended failures. Four Pairlink saves
+  on a recall-only model, two relative decrements from zero after off, one
+  explicit bounded-release rejection on a response-only Mattress1st link.
+  Three renewable leases. Two non-renewable timed holds release at 10,007 ms
+  despite the 2,000 ms cancellation signal, but respond to task STOP at
+  1,375 ms. Pin as a probe, not evidence of advertised lease support.
+  07:47:33 967 related tests passed. Whole-project ty and Ruff passed.
+  07:47:38 strict shard --check 4.172 s, 6/6 replayed.
+- 07:47:48 chose ordered subcalls with a shared command budget and
+  completion-time diagnostics. 07:48:30 began King Koil AT device.
+  07:49:13 first scratch replay 1/1. 07:49:47 measured three attempted
+  calls in the inactive-mode probe. The third fails after six valid
+  writes. Positive two-zone mode writes alternate 50 ms apart.
+  07:50:37 independently replayed with subcall boundaries at 0, 307 and
+  614 ms and foreground-operation counts 0, 3 and 6.
+- 07:50:45 deliberately shuffled JSON key order by sorting and disabled
+  the plan, description builder, scenario definitions, layouts, startup
+  registry, capture client and models. 376/376 replays, 97.666 s.
+  An unlock response mutation on Octo still fails correctly.
+  07:51:33 all three King Koil tests passed in isolation. 07:52:08 matched
+  389 physical writes on each clock, 362 frozen literals plus 24 dynamic
+  alarm and three local-clock values per run.
+- 07:52:29 full --check 2,473/2,473 in 361.142 s wall / 1,026.192 s CPU.
+  Shard capture 3.034 s, assembly 1.457 s. New family code/test +462/−0.
+- 07:53:06 all 33 snapshot and capability checks passed.
