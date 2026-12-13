@@ -76,7 +76,14 @@ Schema 4 adds these replay inputs and outputs:
   call pins the expected exception type and message. A refused selection
   may retain downstream probes without traffic. A connect_only refusal
   records exactly the stated number of rejected reads at the given UUID.
-  Its ``finite_probe`` exercises the lease cancellation paths during a short
+  When present, scanner records a connectable proxy's backend, source and
+  RSSI. setup.advertisement_hex holds the raw advertising structures.
+  async_on_connect runs the controller's session hook, including any requested
+  subscription. A {"wait_ms": n} step advances virtual time by n ms, allowing
+  asynchronous setup writes and their callbacks to finish.
+  The hold_probe mode runs an explicit timed method under a
+  test lease when the controller advertises no renewable execution mode.
+  The ``finite_probe`` mode exercises the lease cancellation paths during a short
   tap without claiming renewable movement. A tuple argument uses {"tuple": [...]}.
   ``intended`` explains a specific rejected probe. Its outcome still has to match.
 - ``info.second`` overlays instant 1 on the first capture. Run the same ordered
@@ -5820,8 +5827,48 @@ async def _connect_caresse_limoss(controller: Any) -> None:
         await controller._optional_task
 
 
+async def _session_connect(
+    controller: Any, recorder: Recorder, start_notify: Callable[[], Awaitable[None]],
+    scanner: dict[str, Any] | None,
+) -> None:
+    coordinator = controller._coordinator
+    client = controller.client
+    session = SimpleNamespace(
+        client=client, is_current=lambda: coordinator.client is client and client.is_connected,
+        address=coordinator.address, hass=coordinator.hass, async_start_notify=start_notify,
+    )
+    if scanner is None:
+        await controller.async_on_connect(session)
+        return
+
+    from unittest.mock import Mock, patch
+
+    from bleak_esphome.backend.client import ESPHomeClient
+
+    from custom_components.adjustable_bed.bluetooth_freshness import advertisement_time_marker
+
+    if scanner["backend"] != "esphome" or recorder.advertisement_hex is None:
+        raise ValueError("missing proxy advertisement")
+    advertisement = bytes.fromhex(recorder.advertisement_hex)
+    client._backend = Mock(spec=ESPHomeClient)
+    client._connected_scanner = SimpleNamespace(source=scanner["source"])
+    proxy = SimpleNamespace(
+        source=scanner["source"], connectable=scanner["connectable"],
+        serialize_discovered_devices=lambda: SimpleNamespace(
+            discovered_device_advertisement_datas={
+                session.address: (client, SimpleNamespace(rssi=scanner["rssi"])),
+            },
+            discovered_device_timestamps={session.address: advertisement_time_marker()},
+            discovered_device_raw={session.address: advertisement},
+        ),
+    )
+    with patch("homeassistant.components.bluetooth.async_scanner_by_source", return_value=proxy):
+        await controller.async_on_connect(session)
+
+
 async def _connect(
-    controller: Any, recorder: Recorder, clock: FakeClock, steps: list[str] | None = None,
+    controller: Any, recorder: Recorder, clock: FakeClock, steps: list[str | dict[str, int]] | None = None,
+    scanner_settings: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Replay the coordinator's post-connect hooks and record any handshake traffic."""
     from custom_components.adjustable_bed.const import (
@@ -5839,8 +5886,14 @@ async def _connect(
     async def hooks() -> None:
         if steps is not None:
             for step in steps:
-                if step == "start_notify":
+                if isinstance(step, dict):
+                    if set(step) != {"wait_ms"} or type(step["wait_ms"]) is not int or step["wait_ms"] <= 0:
+                        raise ValueError("invalid virtual startup wait")
+                    await asyncio.sleep(step["wait_ms"] / 1000)
+                elif step == "start_notify":
                     await start_notify()
+                elif step == "async_on_connect":
+                    await _session_connect(controller, recorder, start_notify, scanner_settings)
                 elif step == "settle_notifications":
                     # Allow reports queued by start_notify to reach the parser
                     # before the first unrelated control is attempted.
@@ -6141,41 +6194,13 @@ async def _connect(
             ))
             return
         if bed_type == "mattress1st":
-            from unittest.mock import Mock, patch
-
-            from bleak_esphome.backend.client import ESPHomeClient
-
-            from custom_components.adjustable_bed.bluetooth_freshness import (
-                advertisement_time_marker,
-            )
-
-            coordinator = controller._coordinator
-            client = controller.client
-            client._backend = Mock(spec=ESPHomeClient)
-            client._connected_scanner = SimpleNamespace(source="wire-snapshot")
-            session = SimpleNamespace(
-                client=client, is_current=lambda: coordinator.client is client,
-                address=coordinator.address, hass=coordinator.hass,
-            )
-            scanner = SimpleNamespace(
-                source="wire-snapshot",
-                connectable=True,
-                serialize_discovered_devices=lambda: SimpleNamespace(
-                    discovered_device_advertisement_datas={
-                        session.address: (client, SimpleNamespace(rssi=-53)),
-                    },
-                    discovered_device_timestamps={session.address: advertisement_time_marker()},
-                    discovered_device_raw={session.address: recorder.advertised(b"\x08\x09Reverie")},
-                ),
-            )
-            with patch("homeassistant.components.bluetooth.async_scanner_by_source", return_value=scanner):
-                await controller.async_on_connect(session)
+            recorder.advertised(b"\x08\x09Reverie")
+            await _session_connect(controller, recorder, start_notify, {
+                "backend": "esphome", "source": "wire-snapshot", "rssi": -53, "connectable": True,
+            })
             return
         if bed_type == "reverie_remote":
-            await controller.async_on_connect(SimpleNamespace(
-                client=controller.client, is_current=lambda: controller.client.is_connected,
-                async_start_notify=start_notify,
-            ))
+            await _session_connect(controller, recorder, start_notify, None)
             return
         if bed_type == "titan_enso":
             from unittest.mock import patch
@@ -6595,6 +6620,8 @@ async def _capture(
                 })
             elif scenario.bed_type == "avek":
                 scenario = replace(scenario, restored_state={"app_id": "001122334455"})
+        if recipe and recipe.variant and not scenario.protocol_variant:
+            scenario = replace(scenario, protocol_variant=recipe.variant)
         setup = _setup(scenario, layout)
         if scenario.restored_state is not None:
             setup["restored_state"] = scenario.restored_state
@@ -6619,14 +6646,21 @@ async def _capture(
                 "device": recorder.device, "published": recorder.published, "commands": {},
             }
         starts = {"connect": recorder.now_ms}
-        hooks = None
+        hooks: list[str | dict[str, int]] | None = None
+        scanner = None
         if recorded is not None:
             hooks = recorded["connect"]["call"]["start"]
+            scanner = recorded["connect"]["call"].get("scanner")
         elif recipe is not None:
             hooks = ["async_discover_capabilities", "start_notify"] + [
                 name for name in STARTUP_HOOKS.get(scenario.bed_type, ()) if hasattr(controller, name)
             ]
+            if recipe.connect is not None:
+                hooks = list(recipe.connect)
             hooks.extend(recipe.startup)
+            if recipe.scanner is not None:
+                scanner = dict(recipe.scanner)
+                recorder.advertisement_hex = scanner.pop("advertisement_hex")
         observed = (recorded["connect"]["call"].get("observe_after_notify", []) if recorded is not None
                     else list(recipe.observe_after_notify) if recipe else [])
         if observed:
@@ -6637,7 +6671,7 @@ async def _capture(
 
             client.after_notify = sample
         commands: dict[str, dict[str, Any]] = {
-            "connect": await _connect(controller, recorder, clock, hooks)
+            "connect": await _connect(controller, recorder, clock, hooks, scanner)
         }
         refusal = (recorded["connect"]["call"].get("refusal") if recorded is not None
                    else getattr(model, "refusal", None))
@@ -6660,7 +6694,12 @@ async def _capture(
                 calls = {
                     key: wire_calls.describe(c.name, c.call, clock.local_start) for key, c in indexed.items()
                 }
-                leases = {} if refusal else wire_calls.leases(controller, recipe.finite)
+                if recipe.blocked_hold and (
+                    controller.execution.hold is not None or controller.held_control_options
+                    or controller.supports_held_control
+                ):
+                    raise ValueError("cannot omit a supported hold")
+                leases = {} if refusal or recipe.blocked_hold else wire_calls.leases(controller, recipe.finite)
                 if recipe.renew:
                     duration, renewal = recipe.renew
                     for call in leases.values():
@@ -6764,7 +6803,7 @@ async def _capture(
                     raise ValueError("wrong persisted identifier")
                 entry = {**scenario.entry_data, **{k: int(v, 16) for k, v in persisted.items()}}
                 controller = await _build(replace(scenario, entry_data=entry), client, zone=clock.zone)
-                commands[key] = await _connect(controller, recorder, clock, reconnect["reconnect"])
+                commands[key] = await _connect(controller, recorder, clock, reconnect["reconnect"], scanner)
                 if "first_handle" in reconnect:
                     commands[key]["handles"] = [[k, c.uuid] for k, c in client.services.characteristics.items()]
         # Let delayed work from the final command run before cleanup cancels it.
@@ -6811,6 +6850,8 @@ async def _capture(
         _order_position_pairs(recorder.published, info["position_pairs"])
     if hooks is not None:
         calls["connect"] = {"start": hooks}
+        if scanner is not None:
+            calls["connect"]["scanner"] = scanner
         if observed:
             calls["connect"]["observe_after_notify"] = observed
         calls["background"] = {"background": True}

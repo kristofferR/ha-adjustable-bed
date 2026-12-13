@@ -107,3 +107,35 @@ async def test_strict_replay_cannot_invoke_an_unconverted_plan(monkeypatch) -> N
         "incomplete": "ValueError: no recorded plan"
     }
     forbidden.assert_not_called()
+
+
+async def test_virtual_startup_wait_allows_a_reply_before_the_first_control() -> None:
+    import asyncio
+    from types import SimpleNamespace
+
+    from homeassistant.components import bluetooth
+
+    clock = wire.FakeClock()
+    recorder = wire.Recorder(clock)
+    recorder.advertisement_hex = "020106"
+    scanner = {"backend": "esphome", "source": "demo", "connectable": True, "rssi": -64}
+    client = SimpleNamespace(is_connected=True)
+    coordinator = SimpleNamespace(client=client, address="AA:BB:CC:DD:EE:FF", hass=None)
+    ready = []
+
+    async def start(session):
+        assert session.is_current()
+        proxy = bluetooth.async_scanner_by_source(session.hass, "demo")
+        assert proxy.source == "demo" and proxy.connectable
+        devices = proxy.serialize_discovered_devices()
+        assert devices.discovered_device_raw[session.address] == bytes.fromhex("020106")
+        assert devices.discovered_device_advertisement_datas[session.address][1].rssi == -64
+        asyncio.get_running_loop().call_later(0.007, lambda: ready.append(recorder.now_ms))
+
+    controller = SimpleNamespace(client=client, _coordinator=coordinator, async_on_connect=start)
+    with wire.virtual_time(clock):
+        result = await wire._connect(controller, recorder, clock, ["async_on_connect", {"wait_ms": 20}], scanner)
+        assert result == {"status": "no_writes"}
+        assert ready == [7] and recorder.now_ms == 20
+        for step in ({"wait_ms": -1}, {"wait_ms": True}, {"wait": 5}):
+            assert (await wire._connect(controller, recorder, clock, [step]))["error"] == "ValueError"

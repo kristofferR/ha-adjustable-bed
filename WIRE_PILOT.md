@@ -837,3 +837,45 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   run. The 7 ms write delay lets the plan issue 75 operations before join.
   One zero-delay event-loop yield does not wait out that exchange.
   07:37:42 all 33 focused tests passed including both hash seeds.
+
+### Startup actions and timed holds
+
+- 07:30:59–07:38:09 Alya checkpoint +3,227/−1,384 total. Test and model
+  changes +315/−0. 07:31:13–07:38:51 extracted session hooks and explicit
+  proxy backend, scanner ID, connectability, RSSI and advertising data in
+  scratch. Added a positive integer virtual wait to an ordered startup plan,
+  a non-renewable timed hold probe, and a guard against skipping supported
+  holds. No family exemption by name. 07:39:02 50 ms startup wait let
+  Pairlink run all 75 previously premature commands. The new probe on the
+  unsupported Mattress1st link returned the bounded-release error.
+- 07:39:30 applied session helpers apart from the model. Included recipe
+  calls in the survey and restored startup from saved hooks. 07:39:35
+  started full validation without changes to the fixture. Survey 18.811 s,
+  7,888 names including three new recipe names, 140,336 stored rows excluding
+  probe boundaries, leases and fault rows. 07:40:17 six focused tests
+  passed including a 7 ms callback within a 20 ms wait, ESPHome scan data
+  and invalid waits. Fixed a type narrowing in the scanner closure. Ruff
+  and whole-project ty passed.
+- 07:41:07 encrypted dashboard replies gave 270 input events and 397
+  publications in the first working Pairlink trial. 07:42:03 added a
+  complete 14-field query and two decrements from known positive levels.
+  Both failed. The simulated A7 reply used UI levels instead of the raw
+  command scale. The report describes the strength formula and names the
+  selector, but does not prove the physical echo behavior. Reused the raw
+  wire strength in those simulated replies. 07:42:35 all six routes
+  replayed. Observed published levels 0 through 10, followed by 10 and 9.
+  This is why positive probes must supplement intended edge failures.
+- 07:43:35 hardened the distinction between the two remotes' 16-bit
+  nightlight writes and Nightstand XOR frames. Same result on all routes.
+  07:44:29 three family tests passed in isolation, including replacing the
+  add-success with a failure on replay. 07:45:00 the frozen union's
+  proofs/native_model.py accepted and re-encoded all 175 outgoing and
+  283 incoming encrypted frames and gave the exact expected login reply.
+  The remotes used 283 literal vector matches and 46 more value-builder
+  matches. 07:45:16 selected King Koil to exercise a bespoke closure.
+  07:45:44 verified all 38 hashes in the COMPLETE King Koil 1.16.12 (28)
+  report. Checked the two Stareep reports as alternatives. Both PARTIAL.
+- 07:45:41 full --check 2,473/2,473, 365.511 s wall / 1,022.745 s CPU.
+  Previous check 359.934 s. Same 38,027,454 bytes and outcomes, +136/−49
+  in shared code and tests. No new model lines or integration bugs here.
+- 07:46:16 33 focused tests passed on both hash seeds.

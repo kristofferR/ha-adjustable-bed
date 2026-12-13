@@ -41,6 +41,7 @@ class FiniteProbe:
     move: dict[str, Any]
     expire_ms: int
     stop_ms: int
+    mode: str = "finite_probe"
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,11 @@ class Recipe:
     """Capture-only choices. All actions and device inputs end up in the file."""
 
     bed: Bed
-    startup: tuple[str, ...] = ()
+    startup: tuple[str | dict[str, int], ...] = ()
+    connect: tuple[str, ...] | None = None
+    blocked_hold: bool = False
+    scanner: dict[str, Any] | None = None
+    variant: str | None = None
     observe_after_notify: tuple[str, ...] = ()
     extra: dict[str, dict[str, Any]] = field(default_factory=dict)
     finite: FiniteProbe | None = None

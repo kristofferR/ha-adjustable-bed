@@ -123,7 +123,7 @@ def leases(controller: Any, finite: FiniteProbe | None) -> dict[str, Description
         return {
             f"lease:{end}": {
                 "lease": end, "action": "up", "duration_ms": expiry, "end_after_ms": ms,
-                "move": tap, "mode": "finite_probe", "ceiling_ms": None,
+                "move": tap, "mode": probe.mode, "ceiling_ms": None,
             }
             for end, ms in (("expire", expiry), ("stop", stop))
         }
