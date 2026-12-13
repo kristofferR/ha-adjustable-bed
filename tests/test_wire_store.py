@@ -128,6 +128,14 @@ def test_full_requires_enabled_alarm_and_clock_writes_at_both_instants() -> None
         store.require_full(case)
 
 
+def test_alarm_toggle_or_disabled_edit_cannot_replace_sonic_sleep_schedule() -> None:
+    case = store.load(family="sonicsleep")["scenarios"]["sonicsleep"]
+    assert case["info"]["time_controls"] == ["clock", "alarm"]
+    store.require_full(case)
+    del case["commands"]["alarm:new"]
+    assert wire_contract.missing_time_controls(case) == {"alarm"}
+
+
 def test_alarm_preflight_write_cannot_count_for_the_setting_step() -> None:
     case = store.load(family="morpheus")["scenarios"]["morpheus"]
     del case["commands"]["probe:alarm_once"]

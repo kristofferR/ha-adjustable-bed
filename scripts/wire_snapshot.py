@@ -2951,7 +2951,8 @@ async def _capture(
         if commands["connect"]["status"] not in {"error", "timeout"}:
             if controller.supports_clock_sync:
                 time_controls.append("clock")
-            if controller.alarm_capability:
+            # SonicSleep exposes its own alarm action outside the generic capability.
+            if controller.alarm_capability or scenario.bed_type == "sonicsleep":
                 time_controls.append("alarm")
         refusal = (recorded["connect"]["call"].get("refusal") if recorded is not None
                    else getattr(model, "refusal", None))

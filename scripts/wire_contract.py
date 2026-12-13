@@ -168,6 +168,15 @@ def _time_control(call: dict) -> str | None:
         request = args[0].get("alarm")
     elif method == "configure_clock_alarm":
         request = call.get("kwargs")
+    elif method == "set_alarm":
+        # Symphony programs its local schedule after a separate prepare_alarm.
+        request = call.get("kwargs")
+        if not isinstance(request, dict) or not {"week", "mode"} <= request.keys():
+            return None
+    elif call.get("service") == "sonicsleep.request":
+        request = call.get("data")
+        if not isinstance(request, dict) or request.get("operation") not in ("new", "edit"):
+            return None
     elif call.get("service") == "ultramatic.set_alarm":
         request = call.get("data")
     else:
