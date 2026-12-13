@@ -119,7 +119,7 @@ class Morpheus:
 
 
 def build(route: Route) -> Recipe | None:
-    if route.bed_type != "morpheus" or route.variant is not None or route.sid != "morpheus":
+    if route.bed_type != "morpheus" or route.variant is not None:
         return None
     # A 03:00 alarm resolves to tomorrow in UTC and today in Kathmandu.
     alarm = {

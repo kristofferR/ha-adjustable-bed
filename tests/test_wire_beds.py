@@ -114,7 +114,7 @@ def test_octo_requires_ordered_discovery_and_pin_on_each_connection() -> None:
         bed.respond("write", endpoint, bytes.fromhex(frame), 0, notify)
 
     for _ in range(2):
-        bed = Octo("octo")
+        bed = Octo(locked=True)
         bed.respond("subscribe", endpoint, b"", 0, notify)
         with pytest.raises(ValueError, match="out of order"):
             send("4020710000ef40")
@@ -399,3 +399,20 @@ async def test_duplicate_characteristics_keep_service_and_subscription() -> None
     assert reports == [("feet", b"1"), ("head", b"2")]
     assert [event[-1] for event in recorder.device] == [1, 0]
     assert recorder.gatt_services == {"1": "head", "2": "feet", "3": "feet", "4": "feet", "5": "head"}
+
+
+@pytest.mark.parametrize(("family", "sid"), [
+    ("octo", "cosyworld:4:indicate"), ("octo", "octo:star2"),
+    ("sleep_number", "sleep_number:unbonded"), ("ifit", "ifit"), ("morpheus", "morpheus"),
+])
+async def test_receiver_setup_survives_a_scenario_rename(family: str, sid: str) -> None:
+    from dataclasses import replace
+
+    from scripts.wire_inputs import case
+
+    scenario, layout = case(sid)
+    expected = wire_store.load(family=family)["scenarios"][sid]["info"]
+    result = await wire.capture_scenario(replace(scenario, id="renamed"), layout)
+    assert result["receiver"] == "model"
+    assert result["device"] == expected["device"]
+    assert result["setup"]["entry_data"] == scenario.entry_data

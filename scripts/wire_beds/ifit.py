@@ -46,7 +46,7 @@ class Ifit:
 
 
 def build(route: Route) -> Recipe | None:
-    if route.bed_type != "ifit" or route.variant is not None or route.sid != "ifit":
+    if route.bed_type != "ifit" or route.variant is not None:
         return None
     return Recipe(Ifit(), extra={
         f"probe:long_{control}": {"method": "hold_control", "args": [control, duration], "kwargs": {}}

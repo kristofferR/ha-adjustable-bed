@@ -49,11 +49,13 @@ def _record(key: int, value: bytes, attribute: bytes = b"\x01") -> bytes:
 
 
 class Octo:
-    def __init__(self, sid: str) -> None:
-        self.star = sid == "octo:star2"
-        self.cosy = sid.startswith("cosyworld")
-        self.motors = int(sid.split(":")[1]) if self.cosy and ":" in sid else 2
-        self.pin = b"\x01\x02\x03\x04" if sid in {"octo", "cosyworld:4:indicate"} else None
+    def __init__(
+        self, *, star: bool = False, cosy: bool = False, motors: int = 2, locked: bool = False,
+    ) -> None:
+        self.star = star
+        self.cosy = cosy
+        self.motors = motors
+        self.pin = b"\x01\x02\x03\x04" if locked else None
         self.unlocked = self.pin is None
         self.stage = "disconnected"
         self.motion: bytes | None = None
@@ -144,4 +146,6 @@ class Octo:
 
 
 def build(route: Route) -> Recipe:
-    return Recipe(Octo(route.sid))
+    return Recipe(Octo(
+        star=route.variant == "star2", cosy=route.bed_type == "cosyworld", **route.receiver_options,
+    ))

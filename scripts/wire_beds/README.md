@@ -27,7 +27,10 @@ harness. Never patch the production controller to get a passing capture.
    types. Return `None` on unowned routes. Private helpers start with an
    underscore. Each invocation must start with a fresh receiver. Select
    products by `route.variant`, `route.entry_data` (including defaults)
-   and `route.layout`. Keep scenario IDs as labels.
+   and `route.layout`. Keep scenario IDs as labels. Put synthetic initial
+   conditions such as a locked receiver or a busy first reply in the input
+   scenario's `receiver_options`. Only the capture model consumes them.
+   Replay gets the resulting device events directly from the file.
 3. Implement `respond(action, uuid, data, now_ms, notify)`. Return bytes for
    reads and `b""` for other operations. Use the documented characteristic
    for notifications. Model state transitions, authentication sequence,

@@ -390,7 +390,7 @@ class MCR:
 
 
 def build(route: Route) -> Recipe:
-    if route.sid == "sleep_number:unbonded":
+    if route.bed_type == "sleep_number" and route.receiver_options.get("bonded") is False:
         return Recipe(Fuzion(bonded=False))
     read = {"method": "read_positions", "args": [], "kwargs": {}}
     extra = {"fault:link_loss": read, "after_reconnect:read_positions": read}

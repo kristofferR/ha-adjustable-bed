@@ -33,6 +33,7 @@ class Route:
     sid: str
     layout: dict[str, Any]
     entry_data: Mapping[str, Any]
+    receiver_options: Mapping[str, Any] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -84,10 +85,13 @@ def _factories() -> dict[str, list[Factory]]:
 
 def create(
     bed_type: str, variant: str | None, sid: str, layout: dict[str, Any], entry_data: Mapping[str, Any],
+    *, receiver_options: Mapping[str, Any] | None = None,
 ) -> Recipe | None:
     """Reject ambiguous ownership even if two modules support the same bed type."""
-    route = Route(bed_type, variant, sid, layout, entry_data)
+    route = Route(bed_type, variant, sid, layout, entry_data, receiver_options or {})
     matches = [recipe for build in _factories().get(bed_type, ()) if (recipe := build(route))]
     if len(matches) > 1:
         raise ValueError(f"multiple wire models for {sid}")
+    if receiver_options and not matches:
+        raise ValueError(f"receiver options without a model for {sid}")
     return matches[0] if matches else None

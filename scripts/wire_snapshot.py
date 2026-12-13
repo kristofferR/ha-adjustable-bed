@@ -2095,6 +2095,7 @@ def capture_client(
     """Resolve identical inputs for snapshot, lease, clock and entity tests."""
     recipe = wire_beds.create(
         scenario.bed_type, scenario.protocol_variant, scenario.id, layout, _entry_data(scenario),
+        receiver_options=scenario.receiver_options,
     )
     recorder.advertisement_hex = scenario.advertisement_hex
     if recipe is None:

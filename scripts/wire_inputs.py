@@ -59,6 +59,8 @@ class Scenario:
     cache_updates: bool = False
     cache_feedback: bool = False
     bcrypt_salt: str | None = None
+    # Initial device conditions. Only the capture model sees these settings.
+    receiver_options: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
