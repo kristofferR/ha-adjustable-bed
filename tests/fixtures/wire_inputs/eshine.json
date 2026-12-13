@@ -1,10 +1,18 @@
 {
   "layouts": {
-    "eshine": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}}
+    "eshine": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]
+      }
+    }
   },
   "scenarios": {
     "eshine": {"bed_type": "eshine"},
-    "eshine:props_write": {"bed_type": "eshine", "layout_id": "eshine", "properties": ["read", "write", "notify", "indicate"]},
-    "eshine:props_wwr": {"bed_type": "eshine", "layout_id": "eshine", "properties": ["read", "write-without-response", "notify", "indicate"]}
+    "eshine:props_write": {"bed_type": "eshine", "layout_id": "eshine", "properties": ["write"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
+    "eshine:props_wwr": {"bed_type": "eshine", "layout_id": "eshine", "properties": ["write-without-response"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"}
   }
 }
