@@ -150,6 +150,22 @@ def test_goodvibe_needs_an_enabled_local_schedule_at_both_instants() -> None:
         assert wire_contract.missing_time_controls(case) == {"alarm"}
 
 
+def test_hush_clock_and_alarm_require_separate_writes_at_both_instants() -> None:
+    def action(operation, **kwargs):
+        call = {"service": "hush_base.request", "data": {"operation": operation, **kwargs}}
+        return {"call": call, "status": "ok", "writes": [[0, "tx", False, "00", 1, 0]]}
+
+    commands = {"sync": action("time_sync"), "once": action("alarm", enabled=True, hour=7, minute=30)}
+    later = {"once": action("repeat_alarm", enabled=True, hour=8, minute=0, days=[1, 7])}
+    case = {"info": {"time_controls": ["clock", "alarm"], "second": {"commands": later}}, "commands": commands}
+    assert not wire_contract.missing_time_controls(case)
+    later["once"] = action("repeat_query", enabled=True, hour=8, minute=0)
+    assert wire_contract.missing_time_controls(case) == {"alarm"}
+    later["once"] = action("repeat_alarm", enabled=False, hour=8, minute=0)
+    later["sync"] = action("alarm_cancel")
+    assert wire_contract.missing_time_controls(case) == {"clock", "alarm"}
+
+
 def test_alarm_preflight_write_cannot_count_for_the_setting_step() -> None:
     case = store.load(family="morpheus")["scenarios"]["morpheus"]
     del case["commands"]["probe:alarm_once"]

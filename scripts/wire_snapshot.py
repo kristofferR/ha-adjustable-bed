@@ -120,7 +120,9 @@ Schema 4 adds these replay inputs and outputs:
   action with all its typed fields in ``data``. For ``goodvibe.request``,
   ``local_time: [hour, minute]`` replaces the time of day on ``local_start``
   with seconds and microseconds set to zero. The ``l2motion.sync_mode``
-  service takes explicit ``wired`` and ``confirm`` flags. An overlap lists two motions
+  service takes explicit ``wired`` and ``confirm`` flags. A ``hush_base.request``
+  carries the operation, local hour and minute for an alarm, and any weekdays
+  (``days``) or colour channels (``rgb``) as ordered arrays. An overlap lists two motions
   (motor, action, offset and duration in milliseconds). A cover timed_move has
   an up flag and a duration in ms. A STOP wraps a move with a delay and scheduler
   flag. A lease wraps a move with its mode, ceiling, duration and end offset.
@@ -2970,13 +2972,14 @@ async def _capture(
         if commands["connect"]["status"] not in {"error", "timeout"}:
             from custom_components.adjustable_bed.beds.goodvibe.controller import GoodVibeController
 
-            if controller.supports_clock_sync:
+            # Hush exposes its time actions after a clock capability report.
+            hush_clock = scenario.bed_type == "hush_base" and "clock_available" in controller.events
+            if controller.supports_clock_sync or (hush_clock and controller.product[10]):
                 time_controls.append("clock")
-            # Both families offer alarm actions outside the generic capability.
-            # GoodVibe products can require a menu-enabling reply during startup.
-            # Its Okimiki subclass has a separate alarm service and request type.
+            # Okimiki inherits GoodVibe but has a separate alarm service.
             if (
                 controller.alarm_capability or scenario.bed_type == "sonicsleep"
+                or (hush_clock and controller.product[4])
                 or (type(controller) is GoodVibeController and controller.menu_available("alarm"))
             ):
                 time_controls.append("alarm")

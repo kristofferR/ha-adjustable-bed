@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -68,6 +68,21 @@ async def test_sonicsleep_alarm_retains_days_without_mutating_the_recorded_call(
         Request("new", hour=7, minute=15, days=(1, 3, 5)),
     )
     assert data["days"] == [1, 3, 5]
+
+
+async def test_hush_request_restores_tuple_fields_without_mutating_the_plan() -> None:
+    from custom_components.adjustable_bed.beds.casper_base.protocol import Request
+
+    controller = SimpleNamespace(async_execute_casper_base_request=AsyncMock())
+    for request in (
+        Request("repeat_alarm", hour=6, minute=45, days=(1, 7), mode="Flat"),
+        Request("rgb_color", rgb=(17, 34, 51)),
+    ):
+        data = json.loads(json.dumps(asdict(request)))
+        call = {"service": "hush_base.request", "data": data}
+        await calls.resolve(controller, call, FakeClock().local_start)(controller)
+        controller.async_execute_casper_base_request.assert_awaited_with(request)
+        assert data["days"] == list(request.days) and data["rgb"] == list(request.rgb)
 
 
 async def test_goodvibe_alarm_binds_local_time_again_for_each_instant() -> None:

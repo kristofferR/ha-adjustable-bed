@@ -195,6 +195,16 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
         sync = BedgearRequest(operation="sync_mode", wired=data["wired"], confirm=data["confirm"])
         return lambda ctrl: ctrl.configure(sync)
+    if name == "hush_base.request":
+        from custom_components.adjustable_bed.beds.casper_base.protocol import (
+            Request as HushRequest,
+        )
+
+        for field in ("days", "rgb"):
+            if field in data:
+                data[field] = tuple(data[field])
+        hush = HushRequest(**data)
+        return lambda ctrl: ctrl.async_execute_casper_base_request(hush)
     if name == "goodvibe.request":
         from custom_components.adjustable_bed.beds.goodvibe.services import (
             Request as GoodVibeRequest,

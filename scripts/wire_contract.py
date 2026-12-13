@@ -193,6 +193,14 @@ def _time_control(call: dict) -> str | None:
         request = call.get("data")
         if not isinstance(request, dict) or request.get("operation") not in ("new", "edit"):
             return None
+    elif call.get("service") == "hush_base.request":
+        request = call.get("data")
+        if not isinstance(request, dict):
+            return None
+        if request.get("operation") == "time_sync":
+            return "clock"
+        if request.get("operation") not in ("alarm", "repeat_alarm"):
+            return None
     elif call.get("service") == "goodvibe.request":
         request = call.get("data")
         if not isinstance(request, dict) or request.get("operation") not in ("single", "repeat"):
