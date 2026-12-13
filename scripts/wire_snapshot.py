@@ -117,7 +117,8 @@ Schema 4 adds these replay inputs and outputs:
   A {"wait_ms": n} step advances time for asynchronous setup and replies.
   The scanner describes service information, a connected adapter, a proxy,
   a proxy backend alone or a BlueZ adapter with explicit endpoints.
-  setup.advertisement_hex holds the raw advertising structures.
+  An adapter or proxy sighting remains queryable by address after startup.
+  scanner.name is its optional BLE name, setup.advertisement_hex the raw packet.
   setup.environment can override device and coordinator names, motor count,
   entry state and queue occupancy. bluez_writers maps writer UUIDs to required
   response flags (null allows either). A prepare_disconnect call runs the
@@ -2466,6 +2467,9 @@ def deterministic_process_state(
             bluetooth, "async_scanner_by_source",
             lambda hass, source: getattr(hass, "bluetooth_scanners", {}).get(source),
         ))
+        stack.enter_context(patch.object(
+            bluetooth, "async_scanner_devices_by_address", wire_startup.scanner_devices_by_address,
+        ))
         yield
 
 
@@ -2968,7 +2972,9 @@ async def _capture(
                     or controller.supports_held_control
                 ):
                     raise ValueError("cannot omit a supported hold")
-                leases = {} if refusal or recipe.blocked_hold else wire_calls.leases(controller, recipe.finite)
+                leases = {} if refusal or recipe.blocked_hold else wire_calls.leases(
+                    controller, recipe.finite, timed=recipe.timed_lease,
+                )
                 if recipe.renew:
                     duration, renewal = recipe.renew
                     for call in leases.values():

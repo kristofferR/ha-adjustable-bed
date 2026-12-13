@@ -86,6 +86,26 @@ def _adapter(stack: ExitStack, coordinator: Any, settings: dict) -> None:
     )
 
 
+def scanner_devices_by_address(
+    hass: Any, address: str, connectable: bool = True,
+) -> list[SimpleNamespace]:
+    """Expose recorded sightings to controllers that query a scanner after startup."""
+    sightings = []
+    for scanner in getattr(hass, "bluetooth_scanners", {}).values():
+        # A BlueZ adapter used for bonding need not have seen an advertisement.
+        if not hasattr(scanner, "serialize_discovered_devices") or (
+            connectable and not scanner.connectable
+        ):
+            continue
+        devices = scanner.serialize_discovered_devices().discovered_device_advertisement_datas
+        if (pair := devices.get(address.upper())) is not None:
+            device, advertisement = pair
+            sightings.append(SimpleNamespace(
+                scanner=scanner, ble_device=device, advertisement=advertisement,
+            ))
+    return sightings
+
+
 def _scanner(stack: ExitStack, coordinator: Any, settings: dict, advertisement: str | None) -> None:
     from homeassistant.components import bluetooth
 
@@ -125,12 +145,13 @@ def _scanner(stack: ExitStack, coordinator: Any, settings: dict, advertisement: 
         return
     if backend not in {"adapter", "esphome"} or raw is None:
         raise ValueError("unknown scanner backend or missing advertisement")
+    device = SimpleNamespace(address=address, name=settings.get("name"))
     scanner = SimpleNamespace(
         source=source,
         connectable=settings["connectable"],
         serialize_discovered_devices=lambda: SimpleNamespace(
             discovered_device_advertisement_datas={
-                address: (SimpleNamespace(address=address), SimpleNamespace(rssi=settings["rssi"])),
+                address: (device, SimpleNamespace(rssi=settings["rssi"])),
             },
             discovered_device_timestamps={address: advertisement_time_marker()},
             discovered_device_raw={address: raw},

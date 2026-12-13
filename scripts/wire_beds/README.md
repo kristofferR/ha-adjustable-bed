@@ -40,6 +40,9 @@ harness. Never patch the production controller to get a passing capture.
    `extra` to add calls and `observe_after_notify` or `observe_after` to
    sample public diagnostics. A changed connection can make additional
    actions reachable. Check the first and last frames of both lease endings.
+   If a tap finishes early but the motor supports a renewable native timed
+   move, use `timed_lease=True` to hold it up to the controller's ceiling.
+   Reserve `FiniteProbe` for controls without a renewable hold.
    Check `info.time_controls` after discovery. Cover `clock` with a successful
    `sync_clock` write. For `alarm`, program an enabled alarm at an explicit
    local time and verify its encoded time and any readback. If a report and

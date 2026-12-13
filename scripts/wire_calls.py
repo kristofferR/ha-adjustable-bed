@@ -290,9 +290,13 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
     return lambda ctrl: fn(ctrl, call["value"])
 
 
-def leases(controller: Any, finite: FiniteProbe | None) -> dict[str, Description]:
+def leases(
+    controller: Any, finite: FiniteProbe | None, *, timed: bool = False,
+) -> dict[str, Description]:
     """Prefer renewable motion. Distinguish finite cancellation probes explicitly."""
     execution = controller.execution
+    if timed and (finite is not None or execution.hold_for() is None):
+        raise ValueError("timed leases require a renewable motor")
     if execution.hold is None or finite is not None:
         probe = finite or FiniteProbe(cover("back", "open"), 90, 40)
         tap, expiry, stop = probe.move, probe.expire_ms, probe.stop_ms
@@ -313,7 +317,9 @@ def leases(controller: Any, finite: FiniteProbe | None) -> dict[str, Description
     motors = controller.motor_control_specs
     back = next((s for s in motors if s.key == "back"), None)
     # Prefer a named hold over a cover that may offer finite pulses only.
-    if "back_up" in options or execution.hold_controls is not None or (back is None and options):
+    if not timed and (
+        "back_up" in options or execution.hold_controls is not None or (back is None and options)
+    ):
         control = (
             "back_up"
             if "back_up" in options and execution.hold_for("back_up")
@@ -334,7 +340,12 @@ def leases(controller: Any, finite: FiniteProbe | None) -> dict[str, Description
         if not motors:
             raise ValueError("no renewable control or motor on this layout")
         motor = back or motors[0]
-        move = cover(motor.key, "close")
+        if timed:
+            if motor.timed_move_fn is None:
+                raise ValueError(f"{motor.key} has no native timed move")
+            move = timed_move(motor.key, False, execution.hold_ceiling_ms)
+        else:
+            move = cover(motor.key, "close")
         if motor.key != "back":
             extra["resource"] = motor.scheduler_resource or f"motor:{motor.key}"
     return {

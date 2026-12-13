@@ -12,6 +12,7 @@ import pytest
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.codec.ar_connect import Routine
+from custom_components.adjustable_bed.execution import ExecutionCapabilities
 from scripts import wire_calls as calls
 from scripts.wire_snapshot import FakeClock
 
@@ -61,3 +62,20 @@ async def test_timed_stop_keeps_the_spec_key_direction_and_duration() -> None:
     assert stop["stop_after_ms"] == 125 and stop["scheduled"]
     await calls.resolve(controller, stop["move"], FakeClock().local_start)(controller)
     move.assert_awaited_once_with(controller, False, 770)
+
+
+def test_native_lease_keeps_the_motor_ceiling_distinct_from_the_lease_deadline() -> None:
+    motor = SimpleNamespace(key="back", timed_move_fn=AsyncMock())
+    controller = SimpleNamespace(
+        execution=ExecutionCapabilities(hold="stream", max_hold_ms=7500),
+        held_control_options=(), motor_control_specs=[motor],
+    )
+    expire, stop = calls.leases(controller, None, timed=True).values()
+    assert expire["move"] == stop["move"] == calls.timed_move("back", False, 7500)
+    assert (expire["ceiling_ms"], expire["end_after_ms"], stop["end_after_ms"]) == (7500, 2000, 1375)
+    motor.timed_move_fn = None
+    with pytest.raises(ValueError, match="no native timed move"):
+        calls.leases(controller, None, timed=True)
+    controller.execution = ExecutionCapabilities()
+    with pytest.raises(ValueError, match="renewable motor"):
+        calls.leases(controller, None, timed=True)

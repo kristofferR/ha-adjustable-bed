@@ -184,6 +184,27 @@ async def test_virtual_startup_wait_allows_a_reply_before_the_first_control() ->
             assert (await wire._connect(controller, recorder, clock, [step]))["error"] == "ValueError"
 
 
+async def test_raw_sighting_survives_startup_only_for_the_recorded_receiver() -> None:
+    from types import SimpleNamespace
+
+    from homeassistant.components import bluetooth
+
+    from custom_components.adjustable_bed.bluetooth_freshness import (
+        async_freshest_raw_advertisements,
+    )
+
+    address = "AA:BB:CC:DD:EE:FF"
+    hass = SimpleNamespace(bluetooth_scanners={})
+    coordinator = SimpleNamespace(client=SimpleNamespace(), address=address, hass=hass)
+    scanner = {"backend": "adapter", "source": "demo", "name": "Bed", "connectable": False, "rssi": -57}
+    with wire.deterministic_process_state():
+        assert not async_freshest_raw_advertisements(hass, address)
+        await wire.wire_startup.run(SimpleNamespace(_coordinator=coordinator), [], scanner, "04ff4f4b36")
+        assert not bluetooth.async_scanner_devices_by_address(hass, address)
+        assert not async_freshest_raw_advertisements(hass, "00:01:02:03:04:05")
+        assert async_freshest_raw_advertisements(hass, address) == (("Bed", b"\x04\xffOK6"),)
+
+
 def test_duplicate_command_keys_and_lost_commands_are_rejected(parts, tmp_path) -> None:
     root, original = parts
     ambiguous = tmp_path / "duplicates"
