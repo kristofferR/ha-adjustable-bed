@@ -1,6 +1,22 @@
 {
   "layouts": {
-    "symphony": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a26-0000-1000-8000-00805f9b34fb", "00002a27-0000-1000-8000-00805f9b34fb"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
+    "symphony": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a26-0000-1000-8000-00805f9b34fb", "00002a27-0000-1000-8000-00805f9b34fb"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"], "00002a26-0000-1000-8000-00805f9b34fb": ["read"], "00002a27-0000-1000-8000-00805f9b34fb": ["read"]}},
+    "symphony_mixed": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"],
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a26-0000-1000-8000-00805f9b34fb", "00002a27-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["indicate"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"],
+        "00002a26-0000-1000-8000-00805f9b34fb": ["read"],
+        "00002a27-0000-1000-8000-00805f9b34fb": ["read"]
+      }
+    }
   },
   "scenarios": {
     "symphony": {"bed_type": "symphony", "protocol_variant": "4", "entry_data": {"product_type": "0"}, "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
@@ -9,6 +25,6 @@
     "symphony:12:9": {"bed_type": "symphony", "protocol_variant": "9", "entry_data": {"product_type": "12"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
     "symphony:13:4": {"bed_type": "symphony", "protocol_variant": "4", "entry_data": {"product_type": "13"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
     "symphony:15:4": {"bed_type": "symphony", "protocol_variant": "4", "entry_data": {"product_type": "15"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
-    "symphony:20:7": {"bed_type": "symphony", "protocol_variant": "7", "entry_data": {"product_type": "20"}, "layout_id": "symphony", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
+    "symphony:20:7": {"bed_type": "symphony", "protocol_variant": "7", "entry_data": {"product_type": "20"}, "layout_id": "symphony_mixed", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
   }
 }
