@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
 
-from scripts import wire_calls
+from scripts import wire_calls, wire_store
 from scripts import wire_snapshot as wire
 from scripts.wire_beds.suta_king_koil import KingKoil
 
@@ -51,7 +50,7 @@ async def test_steps_stop_on_first_error() -> None:
 
 
 def test_deferred_alarm_state_and_grouped_steps_are_replayable(monkeypatch) -> None:
-    data = json.loads(wire.SNAPSHOT_PATH.read_text())
+    data = wire_store.load(family="suta_king_koil")
     sid = "suta_king_koil"
     case = data["scenarios"][sid]
     data["scenarios"] = {sid: case}

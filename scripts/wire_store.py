@@ -1,14 +1,13 @@
-"""Split a canonical snapshot into independent family files and assemble an export.
+"""Read, validate and export the committed wire snapshots using the standard library.
 
-    uv run --no-sync python -m scripts.wire_store split tests/fixtures/wire_snapshot.json /tmp/wire
-    uv run --no-sync python scripts/wire_snapshot.py --shards /tmp/wire --family linak --check
-    uv run --no-sync python scripts/wire_snapshot.py --shards /tmp/wire --family linak --update-family
-    uv run --no-sync python -m scripts.wire_store join /tmp/wire /tmp/export.json
+    uv run --no-sync python -m scripts.wire_store join tests/fixtures/wire_snapshot /tmp/export.json
+    uv run --no-sync python -m scripts.wire_store split /tmp/export.json /tmp/wire
+    uv run --no-sync python scripts/wire_snapshot.py --family linak --update-family
+    uv run --no-sync python scripts/wire_snapshot.py --family linak --check
 
-Every shard is a replayable snapshot. The index freezes ownership, common settings
-and previously assigned UUID aliases across independent updates. New UUIDs use
-their full spelling so two new prefixes cannot collide when the files are joined.
-A changed scenario roster or new capture settings require a fresh split.
+The family files are authoritative. Each is a standalone snapshot. The index
+freezes ownership, capture settings and existing UUID aliases. New UUIDs use
+their full spelling so independent changes never fight over a short prefix.
 """
 
 from __future__ import annotations
@@ -25,7 +24,8 @@ from typing import Any
 
 from scripts import wire_contract
 
-type Snapshot = dict[str, Any]
+Snapshot = dict[str, Any]
+SNAPSHOT_DIR = Path(__file__).resolve().parents[1] / "tests/fixtures/wire_snapshot"
 
 
 @cache
@@ -38,9 +38,24 @@ def _tracker() -> ModuleType:
         sys.path[:] = paths
 
 
-def families(snapshot: Snapshot) -> dict[str, dict[str, dict]]:
-    """The issue tracker owns grouping, including the fallback for build errors."""
-    return _tracker().families(snapshot)
+def _family(module: str | None) -> str | None:
+    return module.split(".")[0] if module else None
+
+
+def families(snapshot: dict) -> dict[str, dict[str, dict]]:
+    """Scenarios by family. One that failed to build joins the family of its bed type."""
+    scenarios: dict[str, dict] = snapshot["scenarios"]
+    by_bed_type = {
+        scenario["info"]["bed_type"]: family
+        for scenario in scenarios.values()
+        if (family := _family(scenario["info"].get("module")))
+    }
+    grouped: dict[str, dict[str, dict]] = {}
+    for key, scenario in scenarios.items():
+        info = scenario["info"]
+        family = _family(info.get("module")) or by_bed_type.get(info["bed_type"], info["bed_type"])
+        grouped.setdefault(family, {})[key] = scenario
+    return dict(sorted(grouped.items()))
 
 
 def require_full(entry: Snapshot) -> None:
@@ -55,8 +70,73 @@ def require_full(entry: Snapshot) -> None:
         wire_contract.ordered(commands, delta)
 
 
+def visible(result: dict[str, Any]) -> bool:
+    return result["status"] != "unsupported" or bool(result.get("declared") or result.get("inputs"))
+
+
+def render(
+    snapshot: dict[str, Any], *, previous: dict[str, str] | None = None, isolated: bool = False,
+) -> str:
+    """Stable text form: one line per command so diffs stay reviewable.
+
+    Characteristic UUIDs are replaced by their first eight hex digits (the full
+    UUID where two share them) and listed once under ``chars``.
+    """
+    uuids = sorted(
+        {
+            write[1]
+            for entry in snapshot["scenarios"].values()
+            for cmd in entry.get("commands", {}).values()
+            for write in cmd.get("writes", [])
+        }
+    )
+    prefixes = [u[:8] for u in uuids]
+    # Appending another UUID with a shared prefix must not rename the existing
+    # scenarios' characteristic references. New collisions use their full UUID.
+    if previous is None:
+        previous = read_index()["chars"]
+    aliases = {uuid: name for name, uuid in previous.items()}
+    short = {
+        u: aliases.get(u, u if isolated or u[:8] in previous or prefixes.count(u[:8]) > 1 else u[:8])
+        for u in uuids
+    }
+    lines = ["{", f'"schema": {snapshot["schema"]},']
+    lines.append('"capture": ' + json.dumps(snapshot["capture"], sort_keys=True) + ",")
+    lines.append('"chars": ' + json.dumps({short[u]: u for u in uuids}, sort_keys=True) + ",")
+    lines.append('"scenarios": {')
+    blocks: list[str] = []
+    for sid, entry in sorted(snapshot["scenarios"].items()):
+        head = {k: v for k, v in entry.items() if k != "commands"}
+        device = head.pop("device")
+        published = head.pop("published")
+        meta = json.dumps(head, sort_keys=True, separators=(",", ":"), allow_nan=False)
+        block = [f"{json.dumps(sid)}: {{", f'"info": {meta[:-1]},']
+        for key, stream in (("device", device), ("published", published)):
+            records = ",\n".join(
+                json.dumps(row, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                for row in stream
+            )
+            block.append(f'"{key}": [' + ("\n" + records + "\n" if records else "") + "]")
+            block[-1] += "," if key == "device" else "},"
+
+        rows = []
+        for name, cmd in entry.get("commands", {}).items():
+            if not visible(cmd):
+                continue
+            if "writes" in cmd:
+                cmd = {**cmd, "writes": [[w[0], short[w[1]], *w[2:]] for w in cmd["writes"]]}
+            rows.append(
+                f"{json.dumps(name)}: {json.dumps(cmd, sort_keys=True, separators=(',', ':'))}"
+            )
+        block.append('"commands": {' + (("\n" + ",\n".join(rows) + "\n") if rows else "") + "}}")
+        blocks.append("\n".join(block))
+    lines.append(",\n".join(blocks))
+    lines.append("}}")
+    return "\n".join(lines) + "\n"
+
+
 def expand(stored: Snapshot, ids: list[str] | None = None) -> Snapshot:
-    """Invert wire_snapshot.render without modifying stored rows or invoking a controller."""
+    """Invert render without modifying stored rows or invoking a controller."""
     scenarios = {}
     for sid in ids if ids is not None else stored["scenarios"]:
         entry = stored["scenarios"][sid]
@@ -90,27 +170,49 @@ def write_file(path: Path, text: str) -> None:
     Path(file.name).replace(path)
 
 
-def split(snapshot: Snapshot, root: Path) -> None:
-    from scripts.wire_snapshot import render
+def read_index(root: Path = SNAPSHOT_DIR) -> Snapshot:
+    return json.loads((root / "index.json").read_text(encoding="utf-8"))
 
+
+def split(snapshot: Snapshot, root: Path, *, update: bool = False) -> None:
+    """Validate every change before replacing any files, preserving stable aliases."""
     catalog = index(snapshot)
     root.mkdir(parents=True, exist_ok=True)
-    if any(root.iterdir()):
+    if update:
+        old = read_index(root)
+        removed = old["families"].keys() - catalog["families"].keys()
+        if removed:
+            raise ValueError(f"refusing to drop families: {sorted(removed)}")
+        # New characteristics retain their full name. Preserve old alias assignments
+        # even if the corresponding hardware stops being exercised for a while.
+        catalog["chars"] = old["chars"]
+    elif any(root.iterdir()):
         raise ValueError(f"split target must be empty: {root}")
+    changed = {}
     for family, ids in catalog["families"].items():
-        text = render(expand(snapshot, ids), previous=catalog["chars"])
-        write_file(family_path(root, family), text)
-    write_file(root / "index.json", json.dumps(catalog, indent=2, sort_keys=True) + "\n")
+        path = family_path(root, family)
+        text = render(expand(snapshot, ids), previous=catalog["chars"], isolated=True)
+        validate(json.loads(text), catalog, family)
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            changed[path] = text
+    text = json.dumps(catalog, indent=2, sort_keys=True) + "\n"
+    path = root / "index.json"
+    if not path.exists() or path.read_text(encoding="utf-8") != text:
+        changed[path] = text
+    for path, text in changed.items():
+        write_file(path, text)
 
 
 def validate(part: Snapshot, catalog: Snapshot, family: str) -> None:
-    if any(part[k] != catalog[k] for k in ("schema", "capture")):
+    if any(not wire_contract.same_json(part[k], catalog[k]) for k in ("schema", "capture")):
         raise ValueError(f"mismatched capture settings in {family}")
     if sorted(part["scenarios"]) != catalog["families"][family]:
         raise ValueError(f"mismatched scenario list in {family}")
     if set(families(part)) != {family}:
         raise ValueError(f"wrong controller family in {family}")
-    if any(catalog["chars"].get(k, k) != uuid for k, uuid in part["chars"].items()):
+    aliases = {uuid: key for key, uuid in catalog["chars"].items()}
+    if any(catalog["chars"].get(k, k) != uuid or aliases.get(uuid, uuid) != k
+           for k, uuid in part["chars"].items()):
         raise ValueError(f"conflicting UUID alias in {family}")
     used = {w[1] for case in part["scenarios"].values()
             for row in case["commands"].values() for w in row.get("writes", [])}
@@ -118,23 +220,38 @@ def validate(part: Snapshot, catalog: Snapshot, family: str) -> None:
         raise ValueError(f"wrong characteristic table in {family}")
 
 
-def join(root: Path) -> str:
-    from scripts.wire_snapshot import render
-
-    catalog = json.loads((root / "index.json").read_text())
-    expected = {family_path(root, key) for key in catalog["families"]}
-    if set(root.glob("*.json")) != expected | {root / "index.json"}:
+def load(path: Path = SNAPSHOT_DIR, *, family: str | None = None) -> Snapshot:
+    """Return stored rows, without importing the capture harness or running a controller."""
+    if not path.is_dir():
+        if family is not None:
+            raise ValueError("select a family in a snapshot directory")
+        return json.loads(path.read_text(encoding="utf-8"))
+    catalog = read_index(path)
+    if family is not None:
+        part = load(family_path(path, family))
+        validate(part, catalog, family)
+        return part
+    expected = {family_path(path, key) for key in catalog["families"]}
+    if set(path.glob("*.json")) != expected | {path / "index.json"}:
         raise ValueError("missing or unexpected family file")
     scenarios: dict[str, Any] = {}
-    aliases = dict(catalog["chars"])
-    for path in sorted(expected):
-        part = json.loads(path.read_text())
-        validate(part, catalog, path.stem)
+    aliases: dict[str, str] = {}
+    for shard in sorted(expected):
+        part = load(shard)
+        validate(part, catalog, shard.stem)
         if not scenarios.keys().isdisjoint(part["scenarios"]):
-            raise ValueError(f"duplicate scenario in {path.stem}")
-        scenarios.update(expand(part)["scenarios"])
+            raise ValueError(f"duplicate scenario in {shard.stem}")
+        scenarios.update(part["scenarios"])
         aliases.update(part["chars"])
-    return render({**catalog, "scenarios": scenarios}, previous=aliases)
+    return {
+        "schema": catalog["schema"], "capture": catalog["capture"],
+        "chars": dict(sorted(aliases.items())), "scenarios": dict(sorted(scenarios.items())),
+    }
+
+
+def join(root: Path = SNAPSHOT_DIR) -> str:
+    snapshot = load(root)
+    return render(expand(snapshot), previous=snapshot["chars"])
 
 
 def main() -> None:

@@ -1,0 +1,42 @@
+{
+"schema": 4,
+"capture": {"address": "AA:BB:CC:DD:EE:FF", "budget_ms": 60000, "default_properties": ["read", "write", "write-without-response", "notify", "indicate"], "drain_ms": 2000, "entry_defaults": {"ble_device_name": "STAR252201123456", "furnimove_remote": "00000", "jiecang_app_layout": "standard_2", "jiecang_app_profile": "dreamask", "jiecang_app_transport": "g1", "logicdata_app_family": "p1", "logicdata_app_layout": "standard_2", "logicdata_app_profile": "phone", "logicdata_app_transport": "t1", "malouf_app_model": "L600", "malouf_app_profile": "malouf", "malouf_app_transport": "okin_new", "product_type": "bed", "remacro_model": 50, "starcode_abm5_4_command_selector": "none", "starcode_abm5_4_transport_selector": "BOX3633", "starcode_abm5_4_ui_selector": "none", "starcode_m1x12_profile": "cb25", "starcode_m5x5_profile": "cb25", "vibradorm_app_profile": "caresse", "vibradorm_control_type": "2", "vmatbasic_profile": "basic"}, "exceptions": {"button:softide_335_start_waist_care": {"budget_ms": 910000, "hold_cap_ms": null}, "button:stareep_fi_flexible_help_stand": {"budget_ms": 195000, "hold_cap_ms": 190000}}, "hold_cap_ms": 50000, "instants": [{"utc": "2026-01-02 03:04:05", "zone": "UTC"}, {"utc": "2026-07-15 20:34:56", "zone": "Asia/Kathmandu"}], "mtu": 185, "seed": 0, "settle_yields": [20, 200, 20000], "stop_after_ms": 300, "write_ms": 7},
+"chars": {"0000ffe1": "0000ffe1-0000-1000-8000-00805f9b34fb"},
+"scenarios": {
+"motosleep": {
+"info": {"bed_type":"motosleep","controller":"MotoSleepController","module":"motosleep","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"device": [],
+"published": []},
+"commands": {
+"connect": {"at_ms":0,"status":"no_writes"},
+"head_up": {"at_ms":0,"status":"ok","writes":[[0,"0000ffe1",true,"2423244b520d",10,107],[970,"0000ffe1",true,"24232462520d",5,37]]},
+"head_down": {"at_ms":1125,"status":"ok","writes":[[0,"0000ffe1",true,"2423244c520d",10,107],[970,"0000ffe1",true,"24232462520d",5,37]]},
+"head_stop": {"at_ms":2250,"status":"ok","writes":[[0,"0000ffe1",true,"24232462520d",5,37]]},
+"back_up": {"at_ms":2405,"status":"ok","writes":[[0,"0000ffe1",true,"2423244b520d",10,107],[970,"0000ffe1",true,"24232462520d",5,37]]},
+"back_down": {"at_ms":3530,"status":"ok","writes":[[0,"0000ffe1",true,"2423244c520d",10,107],[970,"0000ffe1",true,"24232462520d",5,37]]},
+"back_stop": {"at_ms":4655,"status":"ok","writes":[[0,"0000ffe1",true,"24232462520d",5,37]]},
+"legs_up": {"at_ms":4810,"status":"ok","writes":[[0,"0000ffe1",true,"2423244d520d",10,107],[970,"0000ffe1",true,"24232462520d",5,37]]},
+"legs_down": {"at_ms":5935,"status":"ok","writes":[[0,"0000ffe1",true,"2423244e520d",10,107],[970,"0000ffe1",true,"24232462520d",5,37]]},
+"legs_stop": {"at_ms":7060,"status":"ok","writes":[[0,"0000ffe1",true,"24232462520d",5,37]]},
+"feet_up": {"at_ms":7215,"status":"ok","writes":[[0,"0000ffe1",true,"2423244d520d",10,107],[970,"0000ffe1",true,"24232462520d",5,37]]},
+"feet_down": {"at_ms":8340,"status":"ok","writes":[[0,"0000ffe1",true,"2423244e520d",10,107],[970,"0000ffe1",true,"24232462520d",5,37]]},
+"feet_stop": {"at_ms":9465,"status":"ok","writes":[[0,"0000ffe1",true,"24232462520d",5,37]]},
+"lumbar_stop": {"at_ms":9620,"status":"ok","writes":[[0,"0000ffe1",true,"24232462520d",5,37]]},
+"neck_stop": {"at_ms":9775,"status":"ok","writes":[[0,"0000ffe1",true,"24232462520d",5,37]]},
+"tilt_stop": {"at_ms":9930,"status":"ok","writes":[[0,"0000ffe1",true,"24232462520d",5,37]]},
+"stop_all": {"at_ms":10085,"status":"ok","writes":[[0,"0000ffe1",true,"24232462520d",5,37]]},
+"preset_flat": {"at_ms":10240,"status":"ok","writes":[[0,"0000ffe1",true,"2423244f520d",1,0]]},
+"memory_recall_1": {"at_ms":10247,"error":"ValueError","status":"error","writes":[]},
+"memory_program_1": {"at_ms":10247,"error":"ValueError","status":"error","writes":[]},
+"cover:back_open": {"as":"back_up","at_ms":10247,"ok":"ok","status":"same"},
+"cover:back_close": {"as":"back_down","at_ms":11372,"ok":"ok","status":"same"},
+"cover:back_stop": {"as":"back_stop","at_ms":12497,"ok":"ok","status":"same"},
+"cover:legs_open": {"as":"legs_up","at_ms":12652,"ok":"ok","status":"same"},
+"cover:legs_close": {"as":"legs_down","at_ms":13777,"ok":"ok","status":"same"},
+"cover:legs_stop": {"as":"legs_stop","at_ms":14902,"ok":"ok","status":"same"},
+"stop:back_open": {"at_ms":15057,"status":"ok","writes":[[0,"0000ffe1",true,"2423244b520d",3,107],[321,"0000ffe1",true,"24232462520d",5,37],[476,"0000ffe1",true,"24232462520d",5,37]]},
+"stop:back_close": {"at_ms":15688,"status":"ok","writes":[[0,"0000ffe1",true,"2423244c520d",3,107],[321,"0000ffe1",true,"24232462520d",5,37],[476,"0000ffe1",true,"24232462520d",5,37]]},
+"stop:legs_open": {"at_ms":16319,"status":"ok","writes":[[0,"0000ffe1",true,"2423244d520d",3,107],[321,"0000ffe1",true,"24232462520d",5,37],[476,"0000ffe1",true,"24232462520d",5,37]]},
+"stop:legs_close": {"at_ms":16950,"status":"ok","writes":[[0,"0000ffe1",true,"2423244e520d",3,107],[321,"0000ffe1",true,"24232462520d",5,37],[476,"0000ffe1",true,"24232462520d",5,37]]}
+}}
+}}

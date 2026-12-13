@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keep the wire snapshot tracker in #936 and its published page current.
 
-    wire_snapshot_tracker.py issue <936-body.md|-> <wire_snapshot.json> [revision] > body.md
+    wire_snapshot_tracker.py issue <936-body.md|-> <wire_snapshot/|export.json> [revision] > body.md
     wire_snapshot_tracker.py page  <936-body.md|->                                 > page.html
 
 `issue` rewrites the tracker block from the snapshot and keeps every family's
@@ -14,15 +14,17 @@ publish script. Standard library only, so the workflow needs no setup.
 from __future__ import annotations
 
 import html
-import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apk_queue_view import LIVE_STATUS as APK_STATUS  # noqa: E402
 from apk_queue_view import QUEUE_ISSUE, REPO, STYLE, inline  # noqa: E402
+
+from scripts.wire_store import families, load  # noqa: E402
 
 ISSUE = 936
 TRACKER_VIEW = "https://plans.kristofferr.com/d/0w26gdrvsp7l"
@@ -138,26 +140,6 @@ def level(scenario: dict) -> str:
     return "ONE-WAY"
 
 
-def _family(module: str | None) -> str | None:
-    return module.split(".")[0] if module else None
-
-
-def families(snapshot: dict) -> dict[str, dict[str, dict]]:
-    """Scenarios by family. One that failed to build joins the family of its bed type."""
-    scenarios: dict[str, dict] = snapshot["scenarios"]
-    by_bed_type = {
-        scenario["info"]["bed_type"]: family
-        for scenario in scenarios.values()
-        if (family := _family(scenario["info"].get("module")))
-    }
-    grouped: dict[str, dict[str, dict]] = {}
-    for key, scenario in scenarios.items():
-        info = scenario["info"]
-        family = _family(info.get("module")) or by_bed_type.get(info["bed_type"], info["bed_type"])
-        grouped.setdefault(family, {})[key] = scenario
-    return dict(sorted(grouped.items()))
-
-
 def family_level(levels: list[str]) -> str:
     return levels[0] if len(set(levels)) == 1 else "PARTIAL"
 
@@ -241,7 +223,7 @@ def block(snapshot: dict, notes: dict[str, str], revision: str = "") -> str:
         "",
         LEGEND,
         "",
-        "This block is generated from `tests/fixtures/wire_snapshot.json` by "
+        "This block is generated from `tests/fixtures/wire_snapshot/` by "
         "`.github/scripts/wire_snapshot_tracker.py` whenever the snapshot changes on `main`. "
         "Only the Notes column is written by hand: a PR link, or who has the family.",
         "",
@@ -411,7 +393,7 @@ def main(argv: list[str]) -> int:
     if argv[0] == "page":
         sys.stdout.write(render(body))
         return 0
-    snapshot = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+    snapshot = load(Path(argv[2]))
     sys.stdout.write(rewrite(body, snapshot, argv[3] if len(argv) == 4 else ""))
     return 0
 

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from unittest.mock import Mock
 
 import pytest
 
 from scripts import wire_snapshot as wire
+from scripts import wire_store
 from scripts.wire_beds.stareep import _fi, _mi_frame, _mi_items
 
 
@@ -30,7 +30,7 @@ def test_frozen_fi_and_mi_examples() -> None:
 
 
 def test_stateful_operations_and_fragmented_status(monkeypatch) -> None:
-    data = json.loads(wire.SNAPSHOT_PATH.read_text())
+    data = wire_store.load(family="stareep")
     cases = data["scenarios"] = {sid: s for sid, s in data["scenarios"].items() if s["info"]["bed_type"] == "stareep"}
     assert len(cases) == 9
     for sid, case in cases.items():

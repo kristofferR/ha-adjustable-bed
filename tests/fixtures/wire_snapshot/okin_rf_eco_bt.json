@@ -1,0 +1,42 @@
+{
+"schema": 4,
+"capture": {"address": "AA:BB:CC:DD:EE:FF", "budget_ms": 60000, "default_properties": ["read", "write", "write-without-response", "notify", "indicate"], "drain_ms": 2000, "entry_defaults": {"ble_device_name": "STAR252201123456", "furnimove_remote": "00000", "jiecang_app_layout": "standard_2", "jiecang_app_profile": "dreamask", "jiecang_app_transport": "g1", "logicdata_app_family": "p1", "logicdata_app_layout": "standard_2", "logicdata_app_profile": "phone", "logicdata_app_transport": "t1", "malouf_app_model": "L600", "malouf_app_profile": "malouf", "malouf_app_transport": "okin_new", "product_type": "bed", "remacro_model": 50, "starcode_abm5_4_command_selector": "none", "starcode_abm5_4_transport_selector": "BOX3633", "starcode_abm5_4_ui_selector": "none", "starcode_m1x12_profile": "cb25", "starcode_m5x5_profile": "cb25", "vibradorm_app_profile": "caresse", "vibradorm_control_type": "2", "vmatbasic_profile": "basic"}, "exceptions": {"button:softide_335_start_waist_care": {"budget_ms": 910000, "hold_cap_ms": null}, "button:stareep_fi_flexible_help_stand": {"budget_ms": 195000, "hold_cap_ms": 190000}}, "hold_cap_ms": 50000, "instants": [{"utc": "2026-01-02 03:04:05", "zone": "UTC"}, {"utc": "2026-07-15 20:34:56", "zone": "Asia/Kathmandu"}], "mtu": 185, "seed": 0, "settle_yields": [20, 200, 20000], "stop_after_ms": 300, "write_ms": 7},
+"chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b"},
+"scenarios": {
+"okin_rf_eco_bt": {
+"info": {"bed_type":"okin_rf_eco_bt","controller":"OkinRfEcoBtController","module":"okin_rf_eco_bt","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"device": [],
+"published": []},
+"commands": {
+"connect": {"at_ms":0,"status":"no_writes"},
+"back_up": {"at_ms":0,"status":"ok","writes":[[0,"62741525",true,"040200000001",10,107]]},
+"back_down": {"at_ms":970,"status":"ok","writes":[[0,"62741525",true,"040200000002",10,107]]},
+"back_stop": {"at_ms":1940,"status":"no_writes"},
+"tilt_up": {"at_ms":1940,"status":"no_writes"},
+"tilt_down": {"at_ms":1940,"status":"no_writes"},
+"tilt_stop": {"at_ms":1940,"status":"no_writes"},
+"stop_all": {"at_ms":1940,"status":"no_writes"},
+"preset_zero_g": {"at_ms":1940,"error":"ServiceValidationError","status":"error","writes":[]},
+"preset_anti_snore": {"at_ms":1940,"error":"ServiceValidationError","status":"error","writes":[]},
+"lights_toggle": {"at_ms":1940,"status":"ok","writes":[[0,"62741525",true,"040200020000",1,0]]},
+"lights_on": {"at_ms":1947,"status":"ok","writes":[[0,"62741525",true,"040200020000",1,0]]},
+"lights_off": {"at_ms":1954,"status":"ok","writes":[[0,"62741525",true,"040200020000",1,0]]},
+"massage_toggle": {"at_ms":1961,"status":"no_writes"},
+"massage_off": {"at_ms":1961,"status":"no_writes"},
+"cover:stair_open": {"at_ms":1961,"status":"ok","writes":[[0,"62741525",true,"040200000001",10,107]]},
+"cover:stair_close": {"at_ms":2931,"status":"ok","writes":[[0,"62741525",true,"040200000002",10,107]]},
+"cover:stair_stop": {"at_ms":3901,"status":"no_writes"},
+"child_lock_toggle": {"at_ms":3901,"error":"ServiceValidationError","status":"error","writes":[]},
+"massage_foot_down": {"at_ms":3901,"status":"no_writes"},
+"massage_foot_toggle": {"at_ms":3901,"status":"no_writes"},
+"massage_foot_up": {"at_ms":3901,"status":"no_writes"},
+"massage_head_down": {"at_ms":3901,"status":"no_writes"},
+"massage_head_toggle": {"at_ms":3901,"status":"no_writes"},
+"massage_head_up": {"at_ms":3901,"status":"no_writes"},
+"massage_mode_step": {"at_ms":3901,"status":"no_writes"},
+"read_positions": {"at_ms":3901,"status":"no_writes"},
+"sync_positions": {"at_ms":3901,"error":"ServiceValidationError","status":"error","writes":[]},
+"stop:stair_open": {"at_ms":3901,"status":"ok","writes":[[0,"62741525",true,"040200000001",3,107]]},
+"stop:stair_close": {"at_ms":4222,"status":"ok","writes":[[0,"62741525",true,"040200000002",3,107]]}
+}}
+}}

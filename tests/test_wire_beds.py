@@ -9,6 +9,7 @@ from unittest.mock import Mock
 import pytest
 
 from scripts import wire_snapshot as wire
+from scripts import wire_store
 from scripts.wire_beds.linak import Linak
 
 
@@ -41,7 +42,7 @@ async def test_linak_moves_between_writes_then_stops() -> None:
 
 
 def test_pilot_replay_needs_neither_the_plan_nor_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    snapshot = wire_store.load(family="linak")
     sid = "linak:aa_control_my_bed"
     case = snapshot["scenarios"][sid]
     snapshot["scenarios"] = {sid: case}
@@ -118,7 +119,7 @@ def test_sleeptracker_does_not_accept_authentication_from_a_previous_link() -> N
 
     # Reuse the integration's wire output, so a fixed success response would
     # fail this test even with a well-formed login and the same processor MAC.
-    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    snapshot = wire_store.load(family="sleeptracker")
     session = snapshot["scenarios"]["sleeptracker"]["commands"]["connect"]
     login = next(bytes.fromhex(data) for _, char, _, data, *_ in session["writes"]
                  if snapshot["chars"][char] == CONFIG and data)
@@ -176,7 +177,7 @@ def test_mlily_alarm_uses_both_writes_on_each_transport(write, reply, initialize
 
 def test_ore_keeps_both_preset_calls_and_the_renewed_lease(monkeypatch):
     sid = "ore_ultramatic:P2:3"
-    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    snapshot = wire_store.load(family="ore_ultramatic")
     case = snapshot["scenarios"][sid]
     snapshot["scenarios"] = {sid: case}
     commands = case["commands"]
@@ -285,7 +286,7 @@ async def test_mcr_reassembles_split_bind_and_requires_new_binding_after_disconn
 
 
 def test_link_loss_requires_new_handles_and_another_authenticated_read(monkeypatch):
-    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    snapshot = wire_store.load(family="sleep_number")
     forbidden = Mock(side_effect=AssertionError("used capture inputs during fault replay"))
     monkeypatch.setattr(wire, "plan_commands", forbidden)
     monkeypatch.setattr(wire, "capture_client", forbidden)

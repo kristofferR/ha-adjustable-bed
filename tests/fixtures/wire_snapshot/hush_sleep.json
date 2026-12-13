@@ -1,0 +1,58 @@
+{
+"schema": 4,
+"capture": {"address": "AA:BB:CC:DD:EE:FF", "budget_ms": 60000, "default_properties": ["read", "write", "write-without-response", "notify", "indicate"], "drain_ms": 2000, "entry_defaults": {"ble_device_name": "STAR252201123456", "furnimove_remote": "00000", "jiecang_app_layout": "standard_2", "jiecang_app_profile": "dreamask", "jiecang_app_transport": "g1", "logicdata_app_family": "p1", "logicdata_app_layout": "standard_2", "logicdata_app_profile": "phone", "logicdata_app_transport": "t1", "malouf_app_model": "L600", "malouf_app_profile": "malouf", "malouf_app_transport": "okin_new", "product_type": "bed", "remacro_model": 50, "starcode_abm5_4_command_selector": "none", "starcode_abm5_4_transport_selector": "BOX3633", "starcode_abm5_4_ui_selector": "none", "starcode_m1x12_profile": "cb25", "starcode_m5x5_profile": "cb25", "vibradorm_app_profile": "caresse", "vibradorm_control_type": "2", "vmatbasic_profile": "basic"}, "exceptions": {"button:softide_335_start_waist_care": {"budget_ms": 910000, "hold_cap_ms": null}, "button:stareep_fi_flexible_help_stand": {"budget_ms": 195000, "hold_cap_ms": 190000}}, "hold_cap_ms": 50000, "instants": [{"utc": "2026-01-02 03:04:05", "zone": "UTC"}, {"utc": "2026-07-15 20:34:56", "zone": "Asia/Kathmandu"}], "mtu": 185, "seed": 0, "settle_yields": [20, 200, 20000], "stop_after_ms": 300, "write_ms": 7},
+"chars": {"00000002": "00000002-3c17-d293-8e48-14fe2e4da212", "00000003": "00000003-3c17-d293-8e48-14fe2e4da212"},
+"scenarios": {
+"hush_remote": {
+"info": {"bed_type":"hush_remote","controller":"HushRemoteController","module":"hush_sleep.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000e0ff-3c17-d293-8e48-14fe2e4da212",["2320567c-05cf-6eb4-c341-772851827e1b","00000002-3c17-d293-8e48-14fe2e4da212"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]],["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe2-0000-1000-8000-00805f9b34fb"]],["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb"]],["2320567c-05cf-6eb4-c341-772851827e1b",["00000003-3c17-d293-8e48-14fe2e4da212","00000002-3c17-d293-8e48-14fe2e4da212","6e400001-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e","0000fee9-0000-1000-8000-00805f9b34fb","d44bc439-abfd-45a2-b575-925416129600","0000fee9-0000-1000-8000-00805f9b34bb","d44bc439-abfd-45a2-b575-925416129622","0000ffe0-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb","0000fff0-0000-1000-8000-00805f9b34fb","0000fff2-0000-1000-8000-00805f9b34fb","0000e0ff-3c17-d293-8e48-14fe2e4da212"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"device": [],
+"published": [
+[0,0,"state","casper_remote_status","connected"]
+]},
+"commands": {
+"connect": {"at_ms":0,"status":"no_writes"},
+"stop_all": {"at_ms":0,"error":"ValueError","status":"error","writes":[]}
+}},
+"hush_sleep_mm": {
+"info": {"bed_type":"hush_sleep_mm","connect_error":"ValueError","controller":"HushSleepController","module":"hush_sleep.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000e0ff-3c17-d293-8e48-14fe2e4da212",["2320567c-05cf-6eb4-c341-772851827e1b","00000002-3c17-d293-8e48-14fe2e4da212"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]],["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe2-0000-1000-8000-00805f9b34fb"]],["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb"]],["2320567c-05cf-6eb4-c341-772851827e1b",["00000003-3c17-d293-8e48-14fe2e4da212","00000002-3c17-d293-8e48-14fe2e4da212","6e400001-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e","0000fee9-0000-1000-8000-00805f9b34fb","d44bc439-abfd-45a2-b575-925416129600","0000fee9-0000-1000-8000-00805f9b34bb","d44bc439-abfd-45a2-b575-925416129622","0000ffe0-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb","0000fff0-0000-1000-8000-00805f9b34fb","0000fff2-0000-1000-8000-00805f9b34fb","0000e0ff-3c17-d293-8e48-14fe2e4da212"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"device": [],
+"published": [
+[0,0,"state","hush_sleep_live_requested",false]
+]},
+"commands": {
+"connect": {"at_ms":0,"error":"ValueError","status":"error","writes":[]},
+"stop_all": {"at_ms":0,"status":"no_writes"}
+}},
+"hush_sleep_sxb": {
+"info": {"bed_type":"hush_sleep_sxb","controller":"HushSleepController","module":"hush_sleep.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000e0ff-3c17-d293-8e48-14fe2e4da212",["2320567c-05cf-6eb4-c341-772851827e1b","00000002-3c17-d293-8e48-14fe2e4da212"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]],["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe2-0000-1000-8000-00805f9b34fb"]],["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb"]],["2320567c-05cf-6eb4-c341-772851827e1b",["00000003-3c17-d293-8e48-14fe2e4da212","00000002-3c17-d293-8e48-14fe2e4da212","6e400001-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e","0000fee9-0000-1000-8000-00805f9b34fb","d44bc439-abfd-45a2-b575-925416129600","0000fee9-0000-1000-8000-00805f9b34bb","d44bc439-abfd-45a2-b575-925416129622","0000ffe0-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb","0000fff0-0000-1000-8000-00805f9b34fb","0000fff2-0000-1000-8000-00805f9b34fb","0000e0ff-3c17-d293-8e48-14fe2e4da212"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"device": [],
+"published": [
+[107,0,"state","casper_sleep_status","connected"],
+[107,0,"state","hush_sleep_live_requested",false]
+]},
+"commands": {
+"connect": {"at_ms":0,"status":"ok","writes":[[0,"00000003","notify","",1,0],[100,"00000002",true,"000101003e0000110343554437007b226964223a312c22636d64223a22735f74696d65222c2276616c223a7b227473223a313736373332333034352c22757463223a307d7d",1,0]]},
+"stop_all": {"at_ms":107,"status":"no_writes"}
+}},
+"hush_sleep_sxb:props_write": {
+"info": {"bed_type":"hush_sleep_sxb","controller":"HushSleepController","module":"hush_sleep.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000e0ff-3c17-d293-8e48-14fe2e4da212",["2320567c-05cf-6eb4-c341-772851827e1b","00000002-3c17-d293-8e48-14fe2e4da212"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]],["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe2-0000-1000-8000-00805f9b34fb"]],["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb"]],["2320567c-05cf-6eb4-c341-772851827e1b",["00000003-3c17-d293-8e48-14fe2e4da212","00000002-3c17-d293-8e48-14fe2e4da212","6e400001-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e","0000fee9-0000-1000-8000-00805f9b34fb","d44bc439-abfd-45a2-b575-925416129600","0000fee9-0000-1000-8000-00805f9b34bb","d44bc439-abfd-45a2-b575-925416129622","0000ffe0-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb","0000fff0-0000-1000-8000-00805f9b34fb","0000fff2-0000-1000-8000-00805f9b34fb","0000e0ff-3c17-d293-8e48-14fe2e4da212"]]]},"layout_id":"hush_sleep_sxb","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"device": [],
+"published": [
+[107,0,"state","casper_sleep_status","connected"],
+[107,0,"state","hush_sleep_live_requested",false]
+]},
+"commands": {
+"connect": {"at_ms":0,"status":"ok","writes":[[0,"00000003","notify","",1,0],[100,"00000002",true,"000101003e0000110343554437007b226964223a312c22636d64223a22735f74696d65222c2276616c223a7b227473223a313736373332333034352c22757463223a307d7d",1,0]]},
+"stop_all": {"at_ms":107,"status":"no_writes"}
+}},
+"hush_sleep_sxb:props_wwr": {
+"info": {"bed_type":"hush_sleep_sxb","connect_error":"ValueError","controller":"HushSleepController","module":"hush_sleep.controller","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000e0ff-3c17-d293-8e48-14fe2e4da212",["2320567c-05cf-6eb4-c341-772851827e1b","00000002-3c17-d293-8e48-14fe2e4da212"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]],["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe2-0000-1000-8000-00805f9b34fb"]],["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb"]],["2320567c-05cf-6eb4-c341-772851827e1b",["00000003-3c17-d293-8e48-14fe2e4da212","00000002-3c17-d293-8e48-14fe2e4da212","6e400001-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e","0000fee9-0000-1000-8000-00805f9b34fb","d44bc439-abfd-45a2-b575-925416129600","0000fee9-0000-1000-8000-00805f9b34bb","d44bc439-abfd-45a2-b575-925416129622","0000ffe0-0000-1000-8000-00805f9b34fb","0000ffe2-0000-1000-8000-00805f9b34fb","0000fff0-0000-1000-8000-00805f9b34fb","0000fff2-0000-1000-8000-00805f9b34fb","0000e0ff-3c17-d293-8e48-14fe2e4da212"]]]},"layout_id":"hush_sleep_sxb","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"device": [],
+"published": [
+[0,0,"state","hush_sleep_live_requested",false]
+]},
+"commands": {
+"connect": {"at_ms":0,"error":"ValueError","status":"error","writes":[]},
+"stop_all": {"at_ms":0,"status":"no_writes"}
+}}
+}}

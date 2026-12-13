@@ -1286,3 +1286,35 @@ routes and high-gap families independently of tracker class. Goodvibe and
 Bedgear combine many gaps with many routes. Model selection should be based
 on accepted families per unit cost after review, preserving all previous
 commands and catching changed inputs. Only one agent ran this experiment.
+
+## Shared foundation after the pilot
+
+Continuation on December 13, UTC. The baseline is the last pilot checkpoint.
+The timings overlap while preparing subsequent changes separately. This work
+only touches the test harness, test data, local tracker generator and its readers.
+
+### Family files and deterministic export
+
+- 12:50:50 started the next phase. Rechecked the issue and branch, mapped
+  37 tracked users of the old snapshot or layout paths.
+- 12:54:38 the baseline list took 2.353 s. The check ran from 12:54:40 to
+  12:59:57 in 316.942 s. All 2,473 replays matched, including the legacy
+  cases still dependent on Python plans.
+- 12:56:33 moved the authoritative golden files under
+  `tests/fixtures/wire_snapshot/`. Keep the index with the harness owner.
+  Existing aliases remain frozen. Each new UUID uses its full spelling.
+  Index plus 196 files occupy 38,789,070 bytes. A standard-library join
+  produced 38,396,667 bytes with the exact original SHA-256
+  `81bd2b087295975fbbcc3701c88565c6c5e4222c8cbc928441bd470b4475bc40`.
+- 12:57:06 reproduced the sparse-checkout tracker locally using isolated
+  Python with no site packages. The directory and the export generated the
+  same issue text. No issue or page updates were run.
+- 13:01:04 a King Koil family refresh and strict check in scratch took 7.588
+  and 7.518 s and left identical bytes. 13:01:46 the affected vector and
+  storage tests passed (2,886). At 13:05:13 the complete two-seed snapshot
+  test and related checks passed (33), in addition to 66 focused checks.
+  No receiver changes, failure reclassification or integration bugs here.
+- 13:07:06 the directory-based check passed all 2,473 scenarios in 419.475 s.
+  It shared the host with the two-seed test and other workloads. The unchanged
+  export is the comparability check. The difference in time is not an isolated
+  estimate of storage overhead. Ruff, type and whitespace checks passed.

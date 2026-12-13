@@ -225,7 +225,7 @@ Parallel PRs collide on shared tables and generated files. Never hand-merge a
 generated file or keep both sides of a conflict: rerun its generator
 (`scripts/generate_bluetooth_matchers.py`, `scripts/generate_codec_docs.py`,
 `python -m tests.card_placements`, `scripts/wire_snapshot.py`) and copy
-`strings.json` to `translations/en.json`. Then diff `tests/fixtures/wire_snapshot.json`
+`strings.json` to `translations/en.json`. Then diff `tests/fixtures/wire_snapshot/`
 against `origin/main`: every changed frame must be one the PR meant to change.
 
 ## Publish milestones

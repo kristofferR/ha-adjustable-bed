@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.adjustable_bed.profiles import ultramatic as app
+from scripts import wire_store
 from tests.card_placements import FIXTURE, controller_entities, placements
 from tests.entity_translation_reachability import entity_strings, missing_translations
 from tests.hold_lease_wire import virtual_clock
@@ -59,7 +60,7 @@ async def test_card_app_fixture_matches_actual_factory(runtime):  # noqa: F811 -
 
 
 def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
-    data = json.loads((ROOT / "tests/fixtures/wire_snapshot.json").read_text())
+    data = wire_store.load(family="ultramatic")
     app_scenarios = {key for key in data["scenarios"] if key == BED or key.startswith(BED + ":")}
     assert app_scenarios == {BED} | {
         f"{BED}:{side}:{notify}:{header}"

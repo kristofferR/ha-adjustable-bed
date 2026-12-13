@@ -24,6 +24,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from scripts import wire_store
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "wire_snapshot.py"
 CAPTURE_PARTS = 4
@@ -51,7 +53,7 @@ def wire_catalog(request):
     )
     assert listed.returncode == 0, listed.stderr
     ids = sorted(listed.stdout.splitlines())
-    committed = json.loads((REPO_ROOT / "tests" / "fixtures" / "wire_snapshot.json").read_text())
+    committed = wire_store.load()
     assert len(ids) == len(set(ids)), "Duplicate wire scenario ids"
     assert set(ids) == set(committed["scenarios"]), "Wire catalog and committed scenarios differ"
     return hash_seed, ids, committed
@@ -140,15 +142,17 @@ def test_wire_subprocess_diagnostic_routing(monkeypatch, verbose, returncode, ha
 
 def test_existing_snapshot_has_canonical_rendering_without_capture() -> None:
     """Appending accepted captures must retain the renderer's canonical order."""
-    tool = _load_tool()
-    text = tool.SNAPSHOT_PATH.read_text()
-    stored = json.loads(text)
-    assert tool.render(tool.wire_store.expand(stored), previous=stored["chars"]) == text
+    for family in wire_store.read_index()["families"]:
+        path = wire_store.family_path(wire_store.SNAPSHOT_DIR, family)
+        stored = wire_store.load(family=family)
+        assert wire_store.render(
+            wire_store.expand(stored), previous=stored["chars"]
+        ) == path.read_text(encoding="utf-8"), family
 
 
 async def test_replay_uses_saved_inputs_and_detects_changed_publications(monkeypatch) -> None:
     tool = _load_tool()
-    snapshot = json.loads(tool.SNAPSHOT_PATH.read_text())
+    snapshot = wire_store.load(family="fsm_relax")
     sid = "caresse_limoss"
     snapshot["scenarios"] = {sid: snapshot["scenarios"][sid]}
     forbidden = Mock(side_effect=AssertionError("replay accessed capture inputs"))
@@ -252,8 +256,7 @@ async def test_virtual_clock_orders_sleeps_and_timeouts() -> None:
 
 def test_background_reads_map_to_the_right_operation_at_equal_times() -> None:
     """Reconstruct operation order using the fixture alone, including simultaneous reads."""
-    tool = _load_tool()
-    snapshot = json.loads(tool.SNAPSHOT_PATH.read_text())
+    snapshot = wire_store.load()
 
     def expand(row):
         for _, uuid, kind, _, count, _ in row.get("writes", []):
@@ -296,7 +299,7 @@ def test_stored_random_values_do_not_depend_on_a_python_seed() -> None:
 
 def test_mcr_bind_replay_depends_on_recorded_input() -> None:
     tool = _load_tool()
-    snapshot = json.loads(tool.SNAPSHOT_PATH.read_text())
+    snapshot = wire_store.load(family="sleep_number")
     sid = "sleep_number_mcr"
     case = snapshot["scenarios"][sid]
     snapshot["scenarios"] = {sid: case}

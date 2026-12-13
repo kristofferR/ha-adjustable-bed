@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from unittest.mock import Mock
 
 import pytest
 
 from scripts import wire_snapshot as wire
+from scripts import wire_store
 from scripts.wire_beds import _pairlink as pairlink
 from scripts.wire_beds.reverie import Service108
 
@@ -50,7 +50,7 @@ def test_remote_word_replaces_checksum_but_nightstand_checks_xor() -> None:
 
 
 def test_remote_selection_timed_probes_and_mesh_replay(monkeypatch) -> None:
-    data = json.loads(wire.SNAPSHOT_PATH.read_text())
+    data = wire_store.load(family="reverie")
     scenarios = data["scenarios"] = {
         k: v for k, v in data["scenarios"].items() if v["info"].get("module", "").startswith("reverie.")
     }

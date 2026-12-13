@@ -125,4 +125,4 @@ async def survey(snapshot: dict[str, Any]) -> None:
 
 if __name__ == "__main__":
     logging.disable(logging.CRITICAL)
-    asyncio.run(survey(json.loads(wire.SNAPSHOT_PATH.read_text())))
+    asyncio.run(survey(wire.wire_store.load()))

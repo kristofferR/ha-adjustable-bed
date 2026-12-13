@@ -1,0 +1,63 @@
+{
+"schema": 4,
+"capture": {"address": "AA:BB:CC:DD:EE:FF", "budget_ms": 60000, "default_properties": ["read", "write", "write-without-response", "notify", "indicate"], "drain_ms": 2000, "entry_defaults": {"ble_device_name": "STAR252201123456", "furnimove_remote": "00000", "jiecang_app_layout": "standard_2", "jiecang_app_profile": "dreamask", "jiecang_app_transport": "g1", "logicdata_app_family": "p1", "logicdata_app_layout": "standard_2", "logicdata_app_profile": "phone", "logicdata_app_transport": "t1", "malouf_app_model": "L600", "malouf_app_profile": "malouf", "malouf_app_transport": "okin_new", "product_type": "bed", "remacro_model": 50, "starcode_abm5_4_command_selector": "none", "starcode_abm5_4_transport_selector": "BOX3633", "starcode_abm5_4_ui_selector": "none", "starcode_m1x12_profile": "cb25", "starcode_m5x5_profile": "cb25", "vibradorm_app_profile": "caresse", "vibradorm_control_type": "2", "vmatbasic_profile": "basic"}, "exceptions": {"button:softide_335_start_waist_care": {"budget_ms": 910000, "hold_cap_ms": null}, "button:stareep_fi_flexible_help_stand": {"budget_ms": 195000, "hold_cap_ms": 190000}}, "hold_cap_ms": 50000, "instants": [{"utc": "2026-01-02 03:04:05", "zone": "UTC"}, {"utc": "2026-07-15 20:34:56", "zone": "Asia/Kathmandu"}], "mtu": 185, "seed": 0, "settle_yields": [20, 200, 20000], "stop_after_ms": 300, "write_ms": 7},
+"chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
+"scenarios": {
+"moteck_tba5": {
+"info": {"bed_type":"moteck_tba5","controller":"MoteckTba5Controller","module":"moteck_tba5.controller","pulse":[10,80],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"device": [
+[0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
+],
+"published": []},
+"commands": {
+"connect": {"at_ms":0,"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"b10700021122334455b9",1,0]]},
+"head_stop": {"at_ms":7,"status":"no_writes"},
+"back_up": {"at_ms":7,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0010086",10,80]]},
+"back_down": {"at_ms":734,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0020087",10,80]]},
+"back_stop": {"at_ms":1461,"status":"no_writes"},
+"legs_up": {"at_ms":1461,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0040089",10,80]]},
+"legs_down": {"at_ms":2188,"status":"ok","writes":[[0,"6e400002",false,"b0051000c008008d",10,80]]},
+"legs_stop": {"at_ms":2915,"status":"no_writes"},
+"feet_stop": {"at_ms":2915,"status":"no_writes"},
+"stop_all": {"at_ms":2915,"status":"no_writes"},
+"cover:back_open": {"as":"back_up","at_ms":2915,"ok":"ok","status":"same"},
+"cover:back_close": {"as":"back_down","at_ms":3642,"ok":"ok","status":"same"},
+"cover:back_stop": {"as":"back_stop","at_ms":4369,"ok":"no_writes","status":"same"},
+"cover:legs_open": {"as":"legs_up","at_ms":4369,"ok":"ok","status":"same"},
+"cover:legs_close": {"as":"legs_down","at_ms":5096,"ok":"ok","status":"same"},
+"cover:legs_stop": {"as":"legs_stop","at_ms":5823,"ok":"no_writes","status":"same"},
+"hold_back_up": {"at_ms":5823,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0010086",13,80]]},
+"hold_back_down": {"at_ms":6790,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0020087",13,80]]},
+"hold_legs_up": {"at_ms":7757,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0040089",13,80]]},
+"hold_legs_down": {"at_ms":8724,"status":"ok","writes":[[0,"6e400002",false,"b0051000c008008d",13,80]]},
+"stop:back_open": {"at_ms":9691,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0010086",4,80]]},
+"stop:back_close": {"at_ms":9991,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0020087",4,80]]},
+"stop:legs_open": {"at_ms":10291,"status":"ok","writes":[[0,"6e400002",false,"b0051000c0040089",4,80]]},
+"stop:legs_close": {"at_ms":10591,"status":"ok","writes":[[0,"6e400002",false,"b0051000c008008d",4,80]]}
+}},
+"moteck_tba5:single_motor": {
+"info": {"bed_type":"moteck_tba5","controller":"MoteckTba5Controller","module":"moteck_tba5.controller","pulse":[10,80],"setup":{"cache_updates":false,"entry_data":{"motor_count":1},"factory_kwargs":{},"gatt":{"properties":{"*":["write"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":["write"],"protocol_variant":null,"stop_during_timed_move":false},
+"device": [
+[0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
+],
+"published": []},
+"commands": {
+"connect": {"at_ms":0,"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"b10700021122334455b9",1,0]]},
+"head_stop": {"at_ms":7,"status":"no_writes"},
+"back_up": {"at_ms":7,"status":"ok","writes":[[0,"6e400002",true,"b0051000c0010086",10,80]]},
+"back_down": {"at_ms":734,"status":"ok","writes":[[0,"6e400002",true,"b0051000c0020087",10,80]]},
+"back_stop": {"at_ms":1461,"status":"no_writes"},
+"legs_up": {"at_ms":1461,"error":"ServiceValidationError","status":"error","writes":[]},
+"legs_down": {"at_ms":1461,"error":"ServiceValidationError","status":"error","writes":[]},
+"legs_stop": {"at_ms":1461,"status":"no_writes"},
+"feet_stop": {"at_ms":1461,"status":"no_writes"},
+"stop_all": {"at_ms":1461,"status":"no_writes"},
+"cover:back_open": {"as":"back_up","at_ms":1461,"ok":"ok","status":"same"},
+"cover:back_close": {"as":"back_down","at_ms":2188,"ok":"ok","status":"same"},
+"cover:back_stop": {"as":"back_stop","at_ms":2915,"ok":"no_writes","status":"same"},
+"hold_back_up": {"at_ms":2915,"status":"ok","writes":[[0,"6e400002",true,"b0051000c0010086",13,80]]},
+"hold_back_down": {"at_ms":3882,"status":"ok","writes":[[0,"6e400002",true,"b0051000c0020087",13,80]]},
+"stop:back_open": {"at_ms":4849,"status":"ok","writes":[[0,"6e400002",true,"b0051000c0010086",4,80]]},
+"stop:back_close": {"at_ms":5149,"status":"ok","writes":[[0,"6e400002",true,"b0051000c0020087",4,80]]}
+}}
+}}

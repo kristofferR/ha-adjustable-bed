@@ -66,6 +66,22 @@ def test_incomplete_or_contaminated_exports_fail_closed(parts) -> None:
         store.join(root)
 
 
+def test_refresh_preserves_other_files_and_rejects_lost_families(parts) -> None:
+    root, original = parts
+    untouched = root / "a.json"
+    before = untouched.stat()
+    snapshot = json.loads(original)
+    snapshot["scenarios"]["two"]["commands"]["probe"]["writes"][0][3] = "ff"
+    store.split(snapshot, root, update=True)
+    assert store.load(root) == snapshot
+    assert store.load(root, family="b")["scenarios"] == {"two": snapshot["scenarios"]["two"]}
+    assert untouched.stat().st_ino == before.st_ino
+    del snapshot["scenarios"]["one"]
+    with pytest.raises(ValueError, match="drop families"):
+        store.split(snapshot, root, update=True)
+    assert "one" in store.load(root)["scenarios"]
+
+
 def test_receiver_registration_rejects_ambiguous_routes(monkeypatch) -> None:
     from scripts import wire_beds
 
@@ -77,7 +93,7 @@ def test_receiver_registration_rejects_ambiguous_routes(monkeypatch) -> None:
 
 
 def test_full_evidence_needs_the_same_ordered_plan_at_each_instant() -> None:
-    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    snapshot = store.load(family="sleep_number")
     case = snapshot["scenarios"]["sleep_number"]
     store.require_full(case)
     first = case["commands"]["lease:stop"]
@@ -97,7 +113,7 @@ def test_full_evidence_needs_the_same_ordered_plan_at_each_instant() -> None:
 async def test_strict_replay_cannot_invoke_an_unconverted_plan(monkeypatch) -> None:
     from unittest.mock import Mock
 
-    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    snapshot = store.load(family="linak")
     case = snapshot["scenarios"]["linak:aa_control_my_bed"]
     del case["commands"]["connect"]["call"]
     forbidden = Mock(side_effect=AssertionError("called a Python plan"))

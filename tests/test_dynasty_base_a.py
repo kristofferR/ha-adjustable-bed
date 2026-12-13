@@ -17,6 +17,7 @@ from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.keeson import dynasty_base_a as bed
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles import dynasty_base_a as app
+from scripts import wire_store
 from tests.hold_lease_wire import virtual_clock
 from tests.test_dynasty_base_a_vectors import VECTORS
 
@@ -779,7 +780,7 @@ async def test_wire_scenario_builds_its_actual_layout(route, layout):
         f"{axis}_up" for axis in app.LAYOUTS[layout] if axis in ("tilt", "lumbar")
     }
     assert {s.key for s in ctrl.motor_control_specs} == set(app.LAYOUTS[layout])
-    snapshot = json.loads(tool.SNAPSHOT_PATH.read_text())["scenarios"][sid]["commands"]
+    snapshot = wire_store.load(family="keeson")["scenarios"][sid]["commands"]
     for axis in ("tilt", "lumbar"):
         command = snapshot[f"{axis}_up"]
         if axis in app.LAYOUTS[layout]:

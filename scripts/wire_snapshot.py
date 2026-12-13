@@ -154,10 +154,10 @@ How it works, and where it stops:
   scenarios before replay can fall back to the original plan. It checks the
   tracker level, steps, aliases and command selection at both instants.
 - Use ``--only ID ... --check`` or ``--family NAME --check`` for a focused
-  check with the same replay and seed requirements. For independent work,
-  ``python -m scripts.wire_store --help`` describes splitting, updating one
-  standalone file with ``--shards DIR --family NAME --update-family``, and
-  reassembling a single canonical snapshot.
+  check with the same replay and seed requirements. Update only one family
+  with ``--family NAME --update-family``. The committed files under
+  ``tests/fixtures/wire_snapshot/`` are independent snapshots. Export one
+  canonical file with ``python -m scripts.wire_store join tests/fixtures/wire_snapshot /tmp/export.json``.
 - ``--check`` runs capture under two hash seeds and replays the committed file
   in a separate process. Hash differences outside ``SEED_DEPENDENT`` fail.
 """
@@ -190,7 +190,6 @@ from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SNAPSHOT_PATH = REPO_ROOT / "tests" / "fixtures" / "wire_snapshot.json"
 LAYOUTS_PATH = REPO_ROOT / "tests" / "fixtures" / "wire_snapshot_layouts.json"
 SCHEMA_VERSION = 4
 
@@ -199,6 +198,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts import wire_beds, wire_calls, wire_contract, wire_store  # noqa: E402
 from scripts.wire_contract import same_json  # noqa: E402
+from scripts.wire_store import SNAPSHOT_DIR, render, visible  # noqa: E402
 
 # Held in a tuple so freezegun, which patches module attributes, leaves it real.
 _REAL_CLOCK = (time.perf_counter,)
@@ -6858,8 +6858,8 @@ async def _capture(
         elif controller.execution.hold is None:
             info["no_lease"] = "Controller declares no renewable hold"
         declared = {key for key, c in indexed.items() if c.declared}
-        visible = ((name, result) for name, result in commands.items() if _visible(result))
-        for step, (name, result) in enumerate(visible):
+        rows = ((name, result) for name, result in commands.items() if visible(result))
+        for step, (name, result) in enumerate(rows):
             result["step"] = step
             result["call"] = calls[name]
             if model is not None and ("error" in result or result["status"] == "timeout"):
@@ -6936,71 +6936,6 @@ async def capture_all(only: list[str] | None = None) -> dict[str, Any]:
     }
 
 
-def _visible(result: dict[str, Any]) -> bool:
-    return result["status"] != "unsupported" or bool(result.get("declared") or result.get("inputs"))
-
-
-def render(
-    snapshot: dict[str, Any], *, previous: dict[str, str] | None = None, isolated: bool = False,
-) -> str:
-    """Stable text form: one line per command so diffs stay reviewable.
-
-    Characteristic UUIDs are replaced by their first eight hex digits (the full
-    UUID where two share them) and listed once under ``chars``.
-    """
-    uuids = sorted(
-        {
-            write[1]
-            for entry in snapshot["scenarios"].values()
-            for cmd in entry.get("commands", {}).values()
-            for write in cmd.get("writes", [])
-        }
-    )
-    prefixes = [u[:8] for u in uuids]
-    # Appending another UUID with a shared prefix must not rename the existing
-    # scenarios' characteristic references. New collisions use their full UUID.
-    if previous is None:
-        previous = json.loads(SNAPSHOT_PATH.read_text())["chars"] if SNAPSHOT_PATH.exists() else {}
-    aliases = {uuid: name for name, uuid in previous.items()}
-    short = {
-        u: aliases.get(u, u if isolated or u[:8] in previous or prefixes.count(u[:8]) > 1 else u[:8])
-        for u in uuids
-    }
-    lines = ["{", f'"schema": {snapshot["schema"]},']
-    lines.append('"capture": ' + json.dumps(snapshot["capture"], sort_keys=True) + ",")
-    lines.append('"chars": ' + json.dumps({short[u]: u for u in uuids}, sort_keys=True) + ",")
-    lines.append('"scenarios": {')
-    blocks: list[str] = []
-    for sid, entry in sorted(snapshot["scenarios"].items()):
-        head = {k: v for k, v in entry.items() if k != "commands"}
-        device = head.pop("device")
-        published = head.pop("published")
-        meta = json.dumps(head, sort_keys=True, separators=(",", ":"), allow_nan=False)
-        block = [f"{json.dumps(sid)}: {{", f'"info": {meta[:-1]},']
-        for key, stream in (("device", device), ("published", published)):
-            records = ",\n".join(
-                json.dumps(row, sort_keys=True, separators=(",", ":"), allow_nan=False)
-                for row in stream
-            )
-            block.append(f'"{key}": [' + ("\n" + records + "\n" if records else "") + "]")
-            block[-1] += "," if key == "device" else "},"
-
-        rows = []
-        for name, cmd in entry.get("commands", {}).items():
-            if not _visible(cmd):
-                continue
-            if "writes" in cmd:
-                cmd = {**cmd, "writes": [[w[0], short[w[1]], *w[2:]] for w in cmd["writes"]]}
-            rows.append(
-                f"{json.dumps(name)}: {json.dumps(cmd, sort_keys=True, separators=(',', ':'))}"
-            )
-        block.append('"commands": {' + (("\n" + ",\n".join(rows) + "\n") if rows else "") + "}}")
-        blocks.append("\n".join(block))
-    lines.append(",\n".join(blocks))
-    lines.append("}}")
-    return "\n".join(lines) + "\n"
-
-
 # Commands whose output may follow set iteration order, as (bed type, command),
 # which a second hash seed is allowed to change. Empty: every controller now
 # writes in a fixed order, so any difference between seeds fails the check.
@@ -7028,7 +6963,7 @@ def _compare_replay(
 ) -> str | None:
     """Compare exact input consumption, outputs and outcome. Return the first divergence."""
     commands = {
-        k: v for k, v in actual["commands"].items() if _visible(v)
+        k: v for k, v in actual["commands"].items() if visible(v)
     }
     if actual.get("build_error") != expected["info"].get("build_error"):
         return f"build: {actual.get('build_error')}"
@@ -7107,7 +7042,7 @@ async def replay(
 
 
 def _replay_file(path: Path, only: list[str] | None, *, require_full: bool) -> int:
-    snapshot = json.loads(path.read_text())
+    snapshot = wire_store.load(path)
     failures = asyncio.run(replay(snapshot, only, require_full=require_full))
     total = len(only or snapshot["scenarios"])
     print(f"Replayed {total - len(failures)}/{total} scenarios identically")
@@ -7120,7 +7055,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     parser.add_argument("--check", action="store_true", help="fail if the snapshot is stale")
     parser.add_argument(
-        "--replay", type=Path, nargs="?", const=SNAPSHOT_PATH, help="replay a recorded file alone"
+        "--replay", type=Path, nargs="?", const=SNAPSHOT_DIR, help="replay a recorded file alone"
     )
     parser.add_argument("--require-full", action="store_true", help="require file-only replay and Full evidence")
     parser.add_argument("--list", action="store_true", help="list scenario ids")
@@ -7135,8 +7070,8 @@ def main() -> int:
         parser.error("--require-full requires --check or --replay")
     if args.shards and not args.family:
         parser.error("--shards requires --family")
-    if args.update_family and not args.shards:
-        parser.error("--update-family requires --shards")
+    if args.update_family and not args.family:
+        parser.error("--update-family requires --family")
     if (sum(map(bool, (args.check, args.replay, args.list, args.update_family))) > 1
             or args.probe and (args.check or args.update_family)):
         parser.error("choose one of --check, --replay, --list or --update-family")
@@ -7152,22 +7087,17 @@ def main() -> int:
 
     if args.replay:
         return _replay_file(args.replay, args.only, require_full=args.require_full)
-    path = SNAPSHOT_PATH
-    previous = catalog = None
+    root = args.shards or SNAPSHOT_DIR
+    path = root
+    catalog = wire_store.read_index(root)
     selection = ["--only", *args.only] if args.only else []
     subset = args.only
     if args.family:
-        if args.shards:
-            catalog = json.loads((args.shards / "index.json").read_text())
-            path = wire_store.family_path(args.shards, args.family)
-            selection = ["--shards", str(args.shards), "--family", args.family]
-        else:
-            catalog = wire_store.index(json.loads(path.read_text()))
-            selection = ["--family", args.family]
+        path = wire_store.family_path(root, args.family)
+        selection = ["--shards", str(root), "--family", args.family]
         subset = catalog["families"].get(args.family)
         if not subset:
             parser.error(f"unknown or empty family: {args.family}")
-        previous = catalog["chars"]
     if args.list:
         for scenario in build_scenarios():
             if not subset or scenario.id in subset:
@@ -7193,10 +7123,9 @@ def main() -> int:
                 text=True,
             )
         text = render(
-            asyncio.run(capture_all(subset)), previous=previous, isolated=bool(args.shards),
+            asyncio.run(capture_all(subset)), previous=catalog["chars"], isolated=True,
         )
         if args.update_family:
-            assert catalog is not None
             wire_store.validate(json.loads(text), catalog, args.family)
             wire_store.write_file(path, text)
             print(f"wrote {path}")
@@ -7208,10 +7137,14 @@ def main() -> int:
             assert probe is not None and playback is not None
             probed, _ = probe.communicate()
             playback.wait()
-            committed = path.read_text()
-            if subset and not args.shards:
-                stored = json.loads(committed)
+            if args.family:
+                committed = path.read_text(encoding="utf-8")
+                wire_store.validate(json.loads(committed), catalog, args.family)
+            elif subset:
+                stored = wire_store.load(root)
                 committed = render(wire_store.expand(stored, subset), previous=stored["chars"])
+            else:
+                committed = wire_store.join(root)
             if committed != text:
                 diff = difflib.unified_diff(
                     committed.splitlines(), text.splitlines(), "committed", "fresh", n=0, lineterm=""
@@ -7227,8 +7160,8 @@ def main() -> int:
                 print("\n".join(differing[:20]))
                 return 1
             return int(bool(playback.returncode))
-        SNAPSHOT_PATH.write_text(text)
-        print(f"wrote {SNAPSHOT_PATH.relative_to(REPO_ROOT)}")
+        wire_store.split(json.loads(text), root, update=True)
+        print(f"updated {root.relative_to(REPO_ROOT)}")
         return 0
     finally:
         for process in (probe, playback):

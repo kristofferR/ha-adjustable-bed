@@ -12,6 +12,7 @@ import pytest
 
 from scripts import wire_contract as contract
 from scripts import wire_snapshot as wire
+from scripts import wire_store
 
 UUID = "12345678-1234-1234-1234-123456789abc"
 
@@ -105,7 +106,7 @@ def test_boolean_publication_cannot_be_replaced_by_number() -> None:
 
 
 def test_opaque_command_ids_preserve_aliases_but_never_skip_the_call() -> None:
-    data = json.loads(wire.SNAPSHOT_PATH.read_text())
+    data = wire_store.load(family="linak")
     case = data["scenarios"]["linak"]
     data["scenarios"] = {"scenario-1": case}
     commands = case["commands"]

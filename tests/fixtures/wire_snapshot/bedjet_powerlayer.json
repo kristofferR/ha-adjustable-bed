@@ -1,0 +1,50 @@
+{
+"schema": 4,
+"capture": {"address": "AA:BB:CC:DD:EE:FF", "budget_ms": 60000, "default_properties": ["read", "write", "write-without-response", "notify", "indicate"], "drain_ms": 2000, "entry_defaults": {"ble_device_name": "STAR252201123456", "furnimove_remote": "00000", "jiecang_app_layout": "standard_2", "jiecang_app_profile": "dreamask", "jiecang_app_transport": "g1", "logicdata_app_family": "p1", "logicdata_app_layout": "standard_2", "logicdata_app_profile": "phone", "logicdata_app_transport": "t1", "malouf_app_model": "L600", "malouf_app_profile": "malouf", "malouf_app_transport": "okin_new", "product_type": "bed", "remacro_model": 50, "starcode_abm5_4_command_selector": "none", "starcode_abm5_4_transport_selector": "BOX3633", "starcode_abm5_4_ui_selector": "none", "starcode_m1x12_profile": "cb25", "starcode_m5x5_profile": "cb25", "vibradorm_app_profile": "caresse", "vibradorm_control_type": "2", "vmatbasic_profile": "basic"}, "exceptions": {"button:softide_335_start_waist_care": {"budget_ms": 910000, "hold_cap_ms": null}, "button:stareep_fi_flexible_help_stand": {"budget_ms": 195000, "hold_cap_ms": 190000}}, "hold_cap_ms": 50000, "instants": [{"utc": "2026-01-02 03:04:05", "zone": "UTC"}, {"utc": "2026-07-15 20:34:56", "zone": "Asia/Kathmandu"}], "mtu": 185, "seed": 0, "settle_yields": [20, 200, 20000], "stop_after_ms": 300, "write_ms": 7},
+"chars": {"00002001": "00002001-bed0-0080-aa55-4265644a6574", "00002006": "00002006-bed0-0080-aa55-4265644a6574", "00002007": "00002007-bed0-0080-aa55-4265644a6574"},
+"scenarios": {
+"bedjet_powerlayer": {
+"info": {"bed_type":"bedjet_powerlayer","controller":"BedJetPowerLayerController","module":"bedjet_powerlayer","pulse":[10,100],"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["00001001-bed0-0080-aa55-4265644a6574",["00002001-bed0-0080-aa55-4265644a6574","00002006-bed0-0080-aa55-4265644a6574","00002007-bed0-0080-aa55-4265644a6574"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"device": [
+[0,1,"value","00002001-bed0-0080-aa55-4265644a6574",""],
+[11689,130,"value","00002006-bed0-0080-aa55-4265644a6574",""]
+],
+"published": []},
+"commands": {
+"connect": {"at_ms":0,"status":"ok","writes":[[0,"00002001","read","",1,0],[0,"00002006","notify","",1,0]]},
+"head_up": {"at_ms":0,"status":"ok","writes":[[0,"00002007",false,"0102",10,107]]},
+"head_down": {"at_ms":970,"status":"ok","writes":[[0,"00002007",false,"0103",10,107]]},
+"head_stop": {"at_ms":1940,"status":"no_writes"},
+"back_up": {"at_ms":1940,"status":"ok","writes":[[0,"00002007",false,"0102",10,107]]},
+"back_down": {"at_ms":2910,"status":"ok","writes":[[0,"00002007",false,"0103",10,107]]},
+"back_stop": {"at_ms":3880,"status":"no_writes"},
+"legs_up": {"at_ms":3880,"status":"ok","writes":[[0,"00002007",false,"0104",10,107]]},
+"legs_down": {"at_ms":4850,"status":"ok","writes":[[0,"00002007",false,"0105",10,107]]},
+"legs_stop": {"at_ms":5820,"status":"no_writes"},
+"feet_up": {"at_ms":5820,"status":"ok","writes":[[0,"00002007",false,"0104",10,107]]},
+"feet_down": {"at_ms":6790,"status":"ok","writes":[[0,"00002007",false,"0105",10,107]]},
+"feet_stop": {"at_ms":7760,"status":"no_writes"},
+"stop_all": {"at_ms":7760,"status":"no_writes"},
+"preset_flat": {"at_ms":7760,"status":"ok","writes":[[0,"00002007",false,"0110",1,0]]},
+"preset_zero_g": {"at_ms":7767,"status":"ok","writes":[[0,"00002007",false,"0112",1,0]]},
+"preset_anti_snore": {"at_ms":7774,"status":"ok","writes":[[0,"00002007",false,"0111",1,0]]},
+"preset_tv": {"at_ms":7781,"status":"ok","writes":[[0,"00002007",false,"0113",1,0]]},
+"memory_recall_1": {"at_ms":7788,"status":"ok","writes":[[0,"00002007",false,"0120",1,0]]},
+"memory_program_1": {"at_ms":7795,"error":"ValueError","status":"error","writes":[]},
+"memory_program_2": {"at_ms":7795,"error":"ValueError","status":"error","writes":[]},
+"memory_recall_2": {"at_ms":7795,"status":"ok","writes":[[0,"00002007",false,"0121",1,0]]},
+"memory_program_3": {"at_ms":7802,"error":"ValueError","status":"error","writes":[]},
+"memory_recall_3": {"at_ms":7802,"status":"ok","writes":[[0,"00002007",false,"0122",1,0]]},
+"cover:back_open": {"as":"back_up","at_ms":7809,"ok":"ok","status":"same"},
+"cover:back_close": {"as":"back_down","at_ms":8779,"ok":"ok","status":"same"},
+"cover:back_stop": {"as":"back_stop","at_ms":9749,"ok":"no_writes","status":"same"},
+"cover:legs_open": {"as":"legs_up","at_ms":9749,"ok":"ok","status":"same"},
+"cover:legs_close": {"as":"legs_down","at_ms":10719,"ok":"ok","status":"same"},
+"cover:legs_stop": {"as":"legs_stop","at_ms":11689,"ok":"no_writes","status":"same"},
+"read_positions": {"at_ms":11689,"status":"ok","writes":[[0,"00002006","read","",1,0]]},
+"stop:back_open": {"at_ms":11689,"status":"ok","writes":[[0,"00002007",false,"0102",3,107]]},
+"stop:back_close": {"at_ms":12010,"status":"ok","writes":[[0,"00002007",false,"0103",3,107]]},
+"stop:legs_open": {"at_ms":12331,"status":"ok","writes":[[0,"00002007",false,"0104",3,107]]},
+"stop:legs_close": {"at_ms":12652,"status":"ok","writes":[[0,"00002007",false,"0105",3,107]]}
+}}
+}}

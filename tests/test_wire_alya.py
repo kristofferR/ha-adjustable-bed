@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from unittest.mock import Mock
 
 import pytest
 
 from scripts import wire_snapshot as wire
+from scripts import wire_store
 from scripts.wire_beds.alya import Alya
 
 
@@ -45,7 +45,7 @@ def test_dacheng_and_cb24_use_different_side_defaults() -> None:
 
 
 def test_alarm_reports_survive_replay_without_capture_code(monkeypatch) -> None:
-    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    snapshot = wire_store.load(family="alya")
     alarms = {
         "alya:cb_2": "ed8003062d800d0000000000000000cf",
         "alya:cb24_4": "07050001062d000100",

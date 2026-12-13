@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from pathlib import Path
+
+from scripts import wire_store
 
 _ROOT = Path(__file__).resolve().parents[1]
 _SCRIPTS = _ROOT / ".github" / "scripts"
@@ -74,7 +75,7 @@ def test_page_bakes_every_family_and_reads_the_issue_live() -> None:
 
 
 def test_the_shipped_snapshot_places_every_scenario_in_one_family() -> None:
-    snapshot = json.loads((_ROOT / "tests/fixtures/wire_snapshot.json").read_text(encoding="utf-8"))
+    snapshot = wire_store.load()
     rows = tracker.tracker_rows(tracker.rewrite("", snapshot))
     assert sum(int(cells[2]) for cells in rows) == len(snapshot["scenarios"])
     assert {cells[1] for cells in rows} <= set(tracker.LEVELS)
@@ -106,7 +107,7 @@ def test_full_needs_both_lease_endings_and_no_unexplained_errors_at_either_time(
 
 
 def test_refused_link_requires_the_expected_error_and_no_writes_in_either_run() -> None:
-    snapshot = json.loads((_ROOT / "tests/fixtures/wire_snapshot.json").read_text(encoding="utf-8"))
+    snapshot = wire_store.load(family="hjbed")
     case = snapshot["scenarios"]["hjbed:props_wwr"]
     info, commands = case["info"], case["commands"]
     assert len(commands) > 1 and "lease:expire" not in commands
@@ -120,7 +121,7 @@ def test_refused_link_requires_the_expected_error_and_no_writes_in_either_run() 
 
 
 def test_auth_refusal_requires_all_reads_and_only_the_expected_read_errors() -> None:
-    snapshot = json.loads((_ROOT / "tests/fixtures/wire_snapshot.json").read_text(encoding="utf-8"))
+    snapshot = wire_store.load(family="sleep_number")
     case = snapshot["scenarios"]["sleep_number:unbonded"]
     assert tracker.level(case) == "FULL"
     events = case["info"]["device"]
