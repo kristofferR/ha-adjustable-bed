@@ -35,7 +35,9 @@ def _traffic(timeline: wire_contract.Timeline, command: str) -> list[wire_contra
 
 def test_receiver_uses_elapsed_motion_and_rejects_altered_frames() -> None:
     scenario, layout = case("bobpowerbase")
-    recipe = build(Route(scenario.bed_type, scenario.protocol_variant, "different-label", layout, {}))
+    recipe = build(
+        Route(scenario.bed_type, scenario.protocol_variant, "different-label", layout, {})
+    )
     assert recipe is not None
     bed, notify = recipe.bed, Mock()
     bed.respond("subscribe", _W1_RX, b"", 0, notify)
@@ -70,7 +72,13 @@ def test_receiver_uses_elapsed_motion_and_rejects_altered_frames() -> None:
 )
 @pytest.mark.parametrize("instant", [0, 1])
 def test_sampled_leases_move_then_release(
-    sid: str, tx: str, rx: str, response: bool, move: str, release: str, instant: int,
+    sid: str,
+    tx: str,
+    rx: str,
+    response: bool,
+    move: str,
+    release: str,
+    instant: int,
 ) -> None:
     _info, commands, timeline = _capture(sid, instant)
     assert timeline.operations[0] == (0, "connect", rx, "notify", b"")
@@ -79,7 +87,10 @@ def test_sampled_leases_move_then_release(
         assert setup["status"] == "no_writes"
         assert setup["step"] + 1 == commands["lease:expire"]["step"]
         assert setup["call"] == {
-            "entity": "select", "key": "goodvibe_side", "value": "0", "expect": "supported",
+            "entity": "select",
+            "key": "goodvibe_side",
+            "value": "0",
+            "expect": "supported",
         }
 
     for end, deadline in (("expire", 2000), ("stop", 1275)):
@@ -97,9 +108,11 @@ def test_sampled_leases_move_then_release(
         assert {op.payload.hex() for op in submitted[split:]} == {release}
         assert all(op.at_ms >= row["at_ms"] + deadline for op in submitted[split:])
         readings = [
-            event[_MOTOR_EVENT]["angle"] for ms, _, _, key, event in timeline.published
+            event[_MOTOR_EVENT]["angle"]
+            for ms, _, _, key, event in timeline.published
             if submitted[0].at_ms <= ms <= submitted[-1].at_ms + 7
-            and key == "goodvibe_events" and _MOTOR_EVENT in event
+            and key == "goodvibe_events"
+            and _MOTOR_EVENT in event
         ]
         assert readings[-1] > readings[0]
 
@@ -107,14 +120,37 @@ def test_sampled_leases_move_then_release(
 @pytest.mark.parametrize(
     ("sid", "add", "query", "reply", "code"),
     [
-        ("bobpowerbase", "6e200d0501010200062d45a9c5", "6e2008050100009c", "6e200d0501020200062d45a9c6", 0x45),
-        ("galaxy:HNRN", "6e0d200501010200062d45a9c5", "6e0820050100009c", "6e200d0501020200062d45a9c6", 0x45),
-        ("mlily:mdrn:mlily", "6e200d0501010200062d56a9d6", "6e2008050100009c", "6e200d0501020200062d56a9d7", 0x56),
+        (
+            "bobpowerbase",
+            "6e200d0501010200062d45a9c5",
+            "6e2008050100009c",
+            "6e200d0501020200062d45a9c6",
+            0x45,
+        ),
+        (
+            "galaxy:HNRN",
+            "6e0d200501010200062d45a9c5",
+            "6e0820050100009c",
+            "6e200d0501020200062d45a9c6",
+            0x45,
+        ),
+        (
+            "mlily:mdrn:mlily",
+            "6e200d0501010200062d56a9d6",
+            "6e2008050100009c",
+            "6e200d0501020200062d56a9d7",
+            0x56,
+        ),
     ],
 )
 @pytest.mark.parametrize("instant", [0, 1])
 def test_repeat_alarm_writes_schedule_and_reads_it_back(
-    sid: str, add: str, query: str, reply: str, code: int, instant: int,
+    sid: str,
+    add: str,
+    query: str,
+    reply: str,
+    code: int,
+    instant: int,
 ) -> None:
     info, _, timeline = _capture(sid, instant)
     assert set(info["time_controls"]) == {"clock", "alarm"}
@@ -122,16 +158,21 @@ def test_repeat_alarm_writes_schedule_and_reads_it_back(
     assert _traffic(timeline, "alarm:read")[0].payload.hex() == query
     expected = {"alarm_fields": [2, 0, 6, 45, code, 0xA9]}
     alarm_event = "deviceRepeatAlarmListStatusEvent"
+
     def input_commands(frame: str) -> set[str]:
-        return {timeline.operations[trigger - 1].command for _, trigger, _, _, payload, *_ in timeline.device
-                if payload == frame}
+        return {
+            timeline.operations[trigger - 1].command
+            for _, trigger, _, _, payload, *_ in timeline.device
+            if payload == frame
+        }
 
     assert "alarm:read" in input_commands(reply)
     assert "alarm:read_after_delete" not in input_commands(reply)
     [delete, *_] = _traffic(timeline, "alarm:delete")
     assert any(
         key == "goodvibe_events" and values.get(alarm_event) == expected
-        for ms, _, _, key, values in timeline.published if ms <= delete.at_ms
+        for ms, _, _, key, values in timeline.published
+        if ms <= delete.at_ms
     )
 
 
@@ -143,7 +184,9 @@ def test_repeat_alarm_writes_schedule_and_reads_it_back(
     ],
 )
 def test_calendar_and_single_alarm_use_local_time(
-    instant: int, clock: str, countdown: list[str],
+    instant: int,
+    clock: str,
+    countdown: list[str],
 ) -> None:
     _, _, bob = _capture("bobpowerbase", instant)
     assert [op.payload.hex() for op in _traffic(bob, "sync_clock")] == [clock]
@@ -152,7 +195,8 @@ def test_calendar_and_single_alarm_use_local_time(
         assert set(info["time_controls"]) == {"clock", "alarm"}
         assert [op.payload.hex() for op in _traffic(timeline, "alarm:enabled_0645")] == countdown
         assert [op.payload.hex() for op in _traffic(timeline, "alarm:cancel")] == [
-            "6e05000073", "6e06000074",
+            "6e05000073",
+            "6e06000074",
         ]
         assert {row[4] for row in timeline.device} >= {"6e07010177", "6e07010278"}
 
@@ -169,7 +213,8 @@ def test_every_motor_route_reports_travel_and_uses_the_local_calendar() -> None:
                 angles = [
                     bytes.fromhex(payload)[10]
                     for _, trigger, kind, _, payload, *_ in trace.device
-                    if kind == "notify" and payload.startswith("6e200e010203")
+                    if kind == "notify"
+                    and payload.startswith("6e200e010203")
                     and trace.operations[trigger - 1].command == end
                 ]
                 assert len(angles) >= 2 and angles == sorted(angles) and angles[0] < angles[-1]
@@ -181,14 +226,24 @@ def test_every_motor_route_reports_travel_and_uses_the_local_calendar() -> None:
             utc = datetime.fromisoformat(instant["utc"]).replace(tzinfo=UTC)
             local = (utc + timedelta(milliseconds=start)).astimezone(ZoneInfo(instant["zone"]))
             frames = _traffic(trace, "sync_clock")
-            assert frames[-1].payload[6:-1] == bytes((
-                local.year - 1970, local.month, local.day, local.hour, local.minute, local.second,
-            ))
+            assert frames[-1].payload[6:-1] == bytes(
+                (
+                    local.year - 1970,
+                    local.month,
+                    local.day,
+                    local.hour,
+                    local.minute,
+                    local.second,
+                )
+            )
             if info["bed_type"] == "bobpowerbase":
                 assert len(frames) == 1
             else:
                 assert len(frames) == 2
-                assert int.from_bytes(frames[0].payload[6:10], "big") == int(utc.timestamp()) + start // 1000
+                assert (
+                    int.from_bytes(frames[0].payload[6:10], "big")
+                    == int(utc.timestamp()) + start // 1000
+                )
                 assert frames[0].payload[10] == (5 if index else 0)
 
 
@@ -215,7 +270,9 @@ def test_product_selection_sleep_roles_and_light_gate(instant: int) -> None:
     assert commands["light_timer_5 min"]["intended"]
     _, _, admitted = _capture("mlily", instant)
     assert [op.payload.hex() for op in _traffic(admitted, "light_timer_5 min")] == ["6e0b012ca6"]
-    assert [op.payload.hex() for op in _traffic(admitted, "light_timer_Always On")] == ["6e0bffff77"]
+    assert [op.payload.hex() for op in _traffic(admitted, "light_timer_Always On")] == [
+        "6e0bffff77"
+    ]
 
 
 async def test_replay_rejects_a_different_valid_motor_report() -> None:

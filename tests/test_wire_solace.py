@@ -191,7 +191,9 @@ def test_homekobo_q1_saved_reports_are_missed_until_a_program_echo() -> None:
                 (1, "ffffffff031200aa", "ffffffff0306000a", "ffffffff050000a00a2f07"),
                 (2, "ffffffff031200ab", "ffffffff0306000b", "ffffffff050000b00be307"),
             ):
-                report = next(row for row in trace.device if row[4] == (q2_marker if q2 else q1_marker))
+                report = next(
+                    row for row in trace.device if row[4] == (q2_marker if q2 else q1_marker)
+                )
                 key = f"solace_memory_{slot}_selected"
                 publication = next(row for row in trace.published if row[3:] == [key, True])
                 if q2:
