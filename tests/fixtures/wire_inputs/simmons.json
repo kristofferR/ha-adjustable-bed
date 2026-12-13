@@ -1,18 +1,91 @@
 {
   "layouts": {
-    "simmons": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}},
-    "simmons:simmons_inclined": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}},
-    "simmons:simmons_inclined_okin": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}},
-    "simmons:simmons_inclined_smartbed": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}},
-    "simmons:simmons_okin": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}},
-    "simmons:simmons_smartbed": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}}
+    "simmons": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb",
+          "0000ffe9-0000-1000-8000-00805f9b34fb",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        ],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb",
+          "0000ffe9-0000-1000-8000-00805f9b34fb",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        ],
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "service_scoped": true
+    },
+    "simmons:ffe": {
+      "service_scoped": true,
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb"
+        ]
+      }
+    },
+    "simmons:mixed": {
+      "service_scoped": true,
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb",
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
+        ],
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ]
+      }
+    }
   },
   "scenarios": {
-    "simmons": {"bed_type": "simmons"},
-    "simmons:simmons_inclined": {"bed_type": "simmons", "protocol_variant": "simmons_inclined"},
-    "simmons:simmons_inclined_okin": {"bed_type": "simmons", "protocol_variant": "simmons_inclined_okin"},
-    "simmons:simmons_inclined_smartbed": {"bed_type": "simmons", "protocol_variant": "simmons_inclined_smartbed"},
-    "simmons:simmons_okin": {"bed_type": "simmons", "protocol_variant": "simmons_okin"},
-    "simmons:simmons_smartbed": {"bed_type": "simmons", "protocol_variant": "simmons_smartbed"}
+    "simmons": {
+      "bed_type": "simmons"
+    },
+    "simmons:simmons_inclined": {
+      "bed_type": "simmons",
+      "protocol_variant": "simmons_inclined",
+      "layout_id": "simmons"
+    },
+    "simmons:simmons_inclined_okin": {
+      "bed_type": "simmons",
+      "protocol_variant": "simmons_inclined_okin",
+      "layout_id": "simmons"
+    },
+    "simmons:simmons_inclined_smartbed": {
+      "bed_type": "simmons",
+      "protocol_variant": "simmons_inclined_smartbed",
+      "layout_id": "simmons"
+    },
+    "simmons:simmons_okin": {
+      "bed_type": "simmons",
+      "protocol_variant": "simmons_okin",
+      "layout_id": "simmons"
+    },
+    "simmons:simmons_smartbed": {
+      "bed_type": "simmons",
+      "protocol_variant": "simmons_smartbed",
+      "layout_id": "simmons"
+    },
+    "simmons:ffe": {
+      "bed_type": "simmons",
+      "protocol_variant": "simmons_okin"
+    },
+    "simmons:mixed": {
+      "bed_type": "simmons",
+      "protocol_variant": "simmons_inclined_smartbed"
+    }
   }
 }
