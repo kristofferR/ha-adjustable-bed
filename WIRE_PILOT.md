@@ -81,3 +81,36 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 04:48:38 focused validation passed (26 tests, 322.136 s wall). Type and lint
   checks passed. The source and tests changed by +657 / -299. On the other
   families, command semantics and some startup actions remain in Python.
+
+## Command survey
+
+- 04:48:44 started. Rebuild from schema 4, run connect with recorded inputs, inspect
+  the actual plan and join by scenario and name to the original captured rows.
+  Time another full check to measure run-to-run noise without changing the harness.
+- 04:49:32 first survey complete. Controller names alone are ambiguous. Twelve
+  direct names have two signatures each. In six Leva and ORE configurations, four
+  names each refer both to hold_control and hold_preset. Both execute and the last
+  result wins. Use an ordered call list with independent occurrence IDs in production.
+- 04:51:08 grouped all names. "Plain" means the plan creates a direct method
+  through _method and JSON can encode its arguments. A spec callback remains an
+  entity even where its current body is a one-line delegation. JSON arrays may
+  need restoring to tuples in Python. See `uv run --no-sync python -m scripts.wire_command_survey`.
+
+| Shape | Distinct names | Conversion |
+|---|---:|---|
+| Plain method | 2,370 | Store the method, positional and keyword arguments for each occurrence |
+| Entity | 5,128 | Look up the spec by platform and key, then apply the recorded action or value |
+| STOP or timed movement | 228 | Store the operation, duration, scheduler mode and interrupt offset |
+| Typed method only | 30 | Encode AlarmRequest and Routine, including timestamp semantics |
+| Custom | 26 | Encode ordered steps or an explicit operation for preconditions, overlap and expected rejection |
+| Mixed | 2 | set_alarm true and false use simple requests or a preflight depending on the route |
+| Lifecycle | 3 | Connect, disconnect and background are outside plan_commands |
+
+- 04:51:48 second hash seed reproduced the partition. 85,205 direct calls,
+  40,666 entity calls, 11,098 movement wrappers, 482 typed calls, 115 custom
+  calls and 2,523 lifecycle rows sum to the original 140,089. No conversion,
+  fake-device change or new integration bug here. The 24 collisions are in the
+  harness. Type and lint checks passed. No changes to the capture, tests or fixture.
+- 04:53:37 unchanged fixture passed all 2,472 again in 254.634 s (753.487 CPU s),
+  down from 285.856 s with the same code. No concurrent snapshot pytest this time.
+  The other 12 snapshot tests passed separately.
