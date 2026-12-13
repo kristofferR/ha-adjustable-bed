@@ -1541,3 +1541,35 @@ only touches the test harness, test data, local tracker generator and its reader
 - 14:16:43 all 85 snapshot, reader, tracker, inputs and storage tests
   passed with two workers in 295.672 s. The longest case took under 26 s.
   Whole-project type analysis, Ruff and whitespace checks passed.
+
+### eShine OKIN, one unselected product and three real routes
+
+- 14:08:34–14:21:51 UTC, overlapping the factory contract and the two
+  isolated trials. Family check 3.366 s before, update 2.543 s and strict
+  check 2.345 s after. Snapshot 43,328 to 80,005 bytes, inputs 631 to
+  838. Four family files +541 / -97, including 141 model and 90 test lines.
+- 14:08:56 the original com.okin.eshine-1.1.8-2026-11-03-bulk101-188-001
+  report was blocked by missing Dart evidence. Found the accepted repair
+  in work/report-repair-sol-002. At 14:09:24 verified its audit receipt
+  (digest 73ee78edc2b83ff54ae8aebbce52fc0a4f4bfc617bb4bc9780fe0350f49f7594)
+  and 17 gates. The product screen proves the three choices, no default.
+  Recorded an exact pre-GATT selection refusal for the bare factory probe.
+- 14:13:41 the first capture with the model matched the later generated
+  bytes. The repair supplies the 25 constructors, 120 vectors and parser
+  fields, including MASSAGE-TIME-600/599 and ALARM-PARSE-ON. Synthetic
+  choices are reply timing, latched light toggles, persistence, cycling
+  levels and the countdown. No measured positions. E5000 sends all 23
+  constant vectors at each instant. A 03:00 one-shot alarm uses Saturday
+  (40 hex) in January and Thursday (10 hex) in July.
+- 14:17:23 all 170 old commands retained, 189 now, including six lease
+  probes, eleven alarms and two wave probes with massage active. Of 18
+  old failed commands, six needed live light or massage feedback. Twelve
+  are intended, eight controls absent on E2000, two tilt controls absent
+  on E3000/E3100 and two wave changes after Off. Active retries succeed.
+  Seven declared gaps down to zero. No integration defect identified.
+- 14:17:30 focused checks passed. The independent reader counted 2,156
+  operations, 106 incoming events and 294 publications. The tracker
+  reports Full for all four scenarios and 12 families overall. At 14:20:53
+  the global guard matched 2,473/2,473 in 179.734 s (previous 175.232 s).
+  Stored snapshot 51,326,861 bytes. At 14:21:31 all 151 snapshot and
+  eShine tests passed in 217.312 s elapsed with three workers.

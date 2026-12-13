@@ -3,7 +3,13 @@
     "eshine_okin": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}}
   },
   "scenarios": {
-    "eshine_okin": {"bed_type": "eshine_okin"},
+    "eshine_okin": {
+      "bed_type": "eshine_okin",
+      "rejected_selection": {
+        "detail": "Choose E2000, E3000/E3100 or E5000 from the eShine app",
+        "reason": "The app has three product buttons and no selectable default"
+      }
+    },
     "eshine_okin:eshine_e2000": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e2000", "layout_id": "eshine_okin"},
     "eshine_okin:eshine_e30003100": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e30003100", "layout_id": "eshine_okin"},
     "eshine_okin:eshine_e5000": {"bed_type": "eshine_okin", "protocol_variant": "eshine_e5000", "layout_id": "eshine_okin"}
