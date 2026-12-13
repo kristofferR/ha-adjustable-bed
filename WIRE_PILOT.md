@@ -1,6 +1,6 @@
 # Wire snapshot pilot
 
-[Remaining estimate](#four-families-with-379-gaps-2026-12-13-utc) · [Original estimate](#sizing-for-a-production-rollout) · [Pilot measurements](#pilot-measurements-by-checkpoint) · [Continuation measurements](#continuation-measurements-by-checkpoint) · [Evidence](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Validation](#cross-family-verification)
+[Remaining estimate](#discovery-memory-and-enrollment-2026-12-13-utc) · [Original estimate](#sizing-for-a-production-rollout) · [Pilot measurements](#pilot-measurements-by-checkpoint) · [Continuation measurements](#continuation-measurements-by-checkpoint) · [Evidence](#family-evidence-and-outcome-ledger) · [Command survey](#command-survey) · [Validation](#discovery-and-replay-checks)
 
 This is a chronological log. Early limitations and timings describe the
 checkpoint under test. The continuation moves all calls into the reference,
@@ -2843,3 +2843,264 @@ and Kaidi. Their 61 cases contain 118 of the remaining 396 gaps and
 exercise connection failure, saved-memory state, light discovery and
 product capabilities. Keep Richmat and Keeson separate until the
 13 and 32 bed types in those families are matched to their source reports.
+
+## Discovery, memory and enrollment, 2026-12-13 UTC
+
+**Allow another 60 hours of effort, with a 33–105 hour range.** This
+uses the [original rates](#sizing-for-a-production-rollout) for 103 One-way
+families at 20 minutes each (12–35), 26 Partial at 50 minutes each (25–90)
+and four hours (2–6) for final review and checks. No family is Missing.
+The tracker still rates 20 individual scenarios Missing in six mixed
+families. The number of gaps alone gives a poor estimate of remaining
+work. A single discovery refusal accounted for 38 of the old gaps, while
+one successful enrollment needed a new way to carry state across a disconnect.
+The estimate assumes usable app evidence. It excludes new app research,
+hardware testing, production repairs and time spent waiting for a free worker.
+
+All 71 cases in this batch replayed at both instants. Jensen, MotionFlex
+and Kaidi reached Full. Hush Base has two Full and two Partial routes.
+The eight remaining failures point to two likely controller defects.
+No production files changed.
+
+| Catalog | Start at `9822a945b` | End at `db252ddae` |
+|---|---:|---:|
+| Full / Partial / One-way / Missing families | 64 / 29 / 103 / 0 | 67 / 26 / 103 / 0 |
+| Full scenarios / total | 1,078 / 2,495 | 1,147 / 2,505 |
+| Command rows | 147,068 | 148,448 |
+| Gaps across both instants | 396 | 286 |
+| Lease pairs, including finite probes | 1,071 | 1,141 |
+| Enabled alarms / advertised alarm cases at both instants | 525 / 928 | 547 / 931 |
+
+### Four assignments and acceptance
+
+Started at 22:28:54. The four assignments took 35 min 3 s combined
+over 9 min 55 s of parallel work. Each owned a receiver, focused test,
+input and generated snapshot. Shared changes and first review overlapped
+that work. First acceptance ended at 22:50:09. Receiver changes were
+complete by 22:56:56, 28 min 2 s from the start. The table counts final
+receiver lines and the net diff of the four owned files, including review.
+Final verification ended at 23:32:32, 63 min 38 s from the start,
+including the JMC vector follow-up and a second whole-suite run.
+
+| Family | Implementation | First review | Cases before → after | Full | Commands before → after | Receiver lines | Git + / − |
+|---|---|---|---:|---:|---:|---:|---:|
+| Hush Base | 22:31:58–22:40:11 | 22:43:25–22:47:07 | 3 → 4 | 2 | 153 → 213 | 307 | 811 / 78 |
+| Jensen | 22:32:05–22:39:50 | 22:40:09–22:43:25 | 4 → 6 | 6 | 327 → 537 | 317 | 5,365 / 983 |
+| MotionFlex | 22:32:10–22:41:53 | 22:47:07–22:48:10 | 37 → 40 | 40 | 2,643 → 2,971 | 453 | 2,060 / 355 |
+| Kaidi | 22:32:18–22:41:40 | 22:48:11–22:50:09 | 17 → 21 | 21 | 1,009 → 1,791 | 444 | 9,073 / 1,809 |
+
+| Family | Input bytes | Snapshot bytes | Check before → after, seconds | Strict check, seconds | Focused tests passed |
+|---|---:|---:|---:|---:|---:|
+| Hush Base | 997 → 1,427 | 37,908 → 63,906 | 2.814 → 2.280 | 2.358 | 1,416 |
+| Jensen | 1,672 → 2,198 | 98,822 → 337,710 | 2.309 → 2.486 | 2.486 | 403 |
+| MotionFlex | 10,909 → 7,910 | 681,950 → 852,406 | 3.671 → 4.560 | 4.560 | 361 |
+| Kaidi | 8,418 → 6,472 | 428,218 → 943,277 | 2.483 → 2.784 | 2.784 | 2,334 |
+
+For the three Full families, the final strict run also supplies the check
+time. Hush Base replayed 4/4 with the ordinary check. Its strict check
+failed exactly the two L400 routes. Focused counts are separate runs.
+
+| UTC completed | Commit | Scope | Files | Git + / − |
+|---|---|---|---:|---:|
+| 22:36:44 | `f2a715b55` | Hush request fields and time controls | 5 | 58 / 6 |
+| 22:37:59 | `cebe3c602` | Monitored movement and isolated app memory | 3 | 41 / 3 |
+| 22:39:55 | `bd6bc0db9` | Recorded advertisements, enrollment order and app state on reconnect | 4 | 57 / 8 |
+| 22:43:25 | `76657e484` | Jensen and LinOn, including hardware memory and reconnect | 4 | 4,544 / 983 |
+| 22:47:07 | `2cad029fa` | Hush Base, including restored NXZ200 | 4 | 811 / 78 |
+| 22:48:10 | `2b4107f2e` | MotionFlex and the power-on capability check | 5 | 1,899 / 413 |
+| 22:50:09 | `a57fcef80` | Kaidi, Rize enrollment and existing ComfyDS session test | 5 | 9,075 / 1,812 |
+| 22:50:40 | `3b460e484` | Protect nine more scenario IDs in the index | 1 | 11 / 2 |
+| 22:55:33 | `bbae6e4e2` | Retain speaker status and observe MotionFlex menu replies | 3 | 559 / 336 |
+| 22:56:56 | `db252ddae` | Add and index Jensen's configuration timeout | 5 | 783 / 1 |
+| 23:19:13 | `90a8d0762` | Freeze the additional JMC vectors and check their live inputs | 2 | 48 / 3 |
+
+Before documentation the net diff was 28 files, +17,492/−3,251. Python
+accounted for 19 files, +2,905/−24, including 1,521 receiver lines.
+The four assignments needed no edits to one another's files. The old
+ComfyDS test directly created a fixed-reply client. Switching that test
+to the shared capture factory made it exercise the same receiver again.
+
+### Failure accounting and evidence
+
+| Family | Old gaps | Now succeed with receiver or setup changes | Intended rejections | New gaps | Full / total |
+|---|---:|---:|---:|---:|---:|
+| Hush Base | 38 | 0 | 38 | 8 | 2 / 4 |
+| Jensen | 30 | 27 | 3 | 0 | 6 / 6 |
+| MotionFlex | 25 | 0 | 25 | 0 | 40 / 40 |
+| Kaidi | 25 | 0 | 25 | 0 | 21 / 21 |
+| Total | 118 | 27 | 91 | 8 | 69 / 71 |
+
+All 4,132 original commands remain. No successful command began failing
+and no command lost all its traffic. The 91 expected rejections are a
+subset of 176 explicitly marked rows, including undeclared actions and
+new negatives. Three previously undeclared Jensen position reads now
+succeed too. At each instant nine old commands gained traffic and 14
+changed existing operations. The other 192 families stayed byte-identical.
+
+Both instants cover expiry and STOP on 46 streaming and 19 latched
+routes. The five routes with finite movement use bounded interruption
+probes, three Hush and two Kaidi. The refused connection cannot move.
+All 27 advertised clocks and 28 advertised alarm cases in this batch
+have positive examples. L400's missing calendar surfaced by comparing
+to the app, outside the advertised clock set.
+
+Verified 953 file checks across 15 frozen manifests at 22:35:23,
+plus 25 MotionFlex follow-up checksum entries at 22:54:24. The reports
+provide the protocol evidence. Device state, travel and delivery timing
+are simulated unless the source specifies them. No hardware was tested.
+
+**Hush Base.** Hush Base 1.0.5 attempts 001 and 002 and the corrected
+003 transport, control, auxiliary and product reports establish the
+write-property requirement. The write-without-response-only layout
+keeps 51 failed rows with zero GATT activity. The other two original
+layouts subscribe to RX and retain all 856 writes over both instants.
+The restored NXZ200 profile at index 22 exercises a W1 calendar and
+weekday 07:30 alarm, query, readback and deletion. The L400 countdown
+to 03:00 and cancellation both get acknowledgments.
+
+Two issues remain visible on each L400 layout. The product-specific
+report queues a calendar when alarm modes are available. The inherited
+controller gates startup and explicit clock sync on repeating alarms
+instead, so it sends no calendar. The controller also compares the RGB
+operation prefix to light availability at product index 6. Index 7
+is the RGB flag. It rejects ordinary color, timer and off. The auxiliary
+narrative calls the light RGB, but its own product matrix and the
+product 046 callbacks support the ordinary commands. These four failed
+probes per layout stay open for production review.
+
+**Jensen.** Adjustable Sleep 2.0.37 and 2.0.29 supply JMC400 command,
+session and notification evidence. The position query, axes and limits
+also use the [JMC400 hardware notes](docs/beds/jmc.md). Version 2.0.29
+stalls before LinOn writes. Version 2.0.37 supplies the working route,
+and Svane Remote 1.8 corroborates the UUIDs only. Home Assistant sends
+one LinOn STOP pair per release where the app repeats it.
+
+The three JMC400 layouts each changed seven old command streams, covering
+startup, Flat polling, recalls 2–4 and two position targets. Each early
+recall of an empty first slot has a successful counterpart after a save.
+App memory is isolated by storage key and capture instant. A forced loss
+at 175 ms makes the next refresh fail at 307 ms. The controller then
+authenticates on a new connection and recalls saved state. A box type 4 case
+exercises its single hardware slot. The last case withholds warm-up and
+configuration replies. After two five-second waits, the slider queries
+the other axis and preserves it in the new target.
+
+**MotionFlex.** Richmat MotionFlex 1.0.2 and the December corrections
+establish the selectable Series 1–3 profiles, the retained AW profiles,
+service ordering and repeat-alarm add, list and delete. The RGB light
+has color selection and close, with no separate power-on verb. The
+planner now checks explicit on support and retains the 25 rejected
+calls. Both mixed discovery orders and malformed capability reports
+are covered. All 24,914 original operations across both instants match.
+The shipped picker cannot reach the AW profiles. Home Assistant skips
+their third menu query. Raw angles are diagnostic only. The old
+synthetic speaker sample stays separate from the documented menu
+reply, with no claim about its physical audio effect.
+
+**Kaidi.** Rize 1.4.2, ComfyDS 1.0.0, KomfyD 1.0.9 and the accepted
+Isleep 1.6.3 and Floyd 1.0.7 corrections supply the mesh layouts.
+The original Floyd report lacked a seal. Isleep's own controller has a
+separate snapshot. The 25 old gaps comprised 24 unsupported global
+massage actions and one enrollment without a mode 09 sighting.
+All original writes retain their bytes, modes and relative timing.
+
+The positive enrollment starts with a fresh room and a recorded
+manufacturer advertisement. Product 140 receives the room assignment,
+reports `020300`, disconnects, rejoins and acknowledges enrollment
+exactly once before movement. Other probes exercise lock ownership,
+unlock, delayed recall and battery-dependent movement. Floyd and
+Seat 1+2 expose finite movement only. Phone alarms send ordinary
+presets. The legacy Seat controller sends `1c/1d` for global STOP,
+bytes identified as Flat in later Isleep and Rize reports. It also
+refreshes controls those apps send once. The later reports cannot
+establish what older hardware does with those writes.
+
+### Discovery and replay checks
+
+| UTC | Check | Result |
+|---|---|---|
+| 22:31:08–22:34:13 | Baseline list, family checks and global check | List 0.231 s. Replayed 2,495/2,495 in 172.672 s |
+| 22:50:31–22:53:40 | First combined coverage run | Replayed 2,504/2,504 in 189.342 s. Gained 231 branches and lost ten |
+| 22:53:43–22:56:56 | Restore missed branch paths | Seven MotionFlex speaker branches and three Jensen timeout branches recovered |
+| 22:56:56–22:59:54 | Final two-seed global check | Replayed 2,505/2,505 in 178.329 s. List 0.172 s |
+| 22:57:04–22:57:22 | Joined export, standalone reader and independent decoding | All 5,010 sessions agreed |
+| 22:57:22–22:57:42 | Family replay and altered inputs | All 71 original cases matched and every selected mutation was detected |
+| 22:58:06–23:00:52 | Sorted export with renamed IDs and capture helpers disabled | 2,505/2,505 in 165.321 s |
+| 23:00:03–23:03:15 | Final instrumented run | 2,505/2,505 in 192.428 s. Gained 231 branches and lost zero |
+| 23:03:16–23:16:43 | Whole suite, four workers | 107,728 passed, one skipped, one failed in 807.584 s |
+| 23:16:44–23:19:13 | JMC vector review, added checks and strict replay | 403 focused tests passed, 6/6 Jensen cases replayed |
+| 23:19:13–23:32:32 | Final whole suite, four workers | 107,742 passed, one skipped, 44 warnings in 799.007 s |
+
+The first full run caught an incomplete JMC vector inventory outside
+the Jensen test files. It required every write to match a known literal.
+Across both instants, 1,948 writes matched fixed vectors. The 22 PIN
+writes matched the configured digits, all 34 recalls used a saved
+position, and 40 slider targets preserved the latest measurement of the
+other axis. Added the ten distinct synthetic targets and one alternate
+PIN to the inventory. The original subset check stays intact. A new
+test rejected a valid target from another slot and a slider write with
+an outdated foot value at both instants. The test-only change left the
+reference and the integration untouched. Whole-project type checking,
+Ruff and formatting of the new files passed. The only skip was the
+existing fractional rate example for the integer-only MM record.
+
+On the same 56,206 branches in the controllers, codecs and profiles,
+coverage rose from 24,793 (44.11%) to 25,024 (44.52%). Executed lines
+rose from 129,540 to 130,027. Kaidi gained 72 branches, Hush Base
+and Jensen 49 each, Casper Base 30, MotionFlex 28, shared GATT writes
+two and JMC one. The ordinary check took 5.657 s longer (+3.3%).
+These are single observations on a shared host.
+
+Replay used only the joined reference for protocol inputs. Changing all
+scenario IDs, 143,599 command IDs and JSON key order preserved every
+result. Reserved lifecycle, lease and command-limit keys stayed intact.
+Capture builders, family inputs and receiver files were blocked.
+Independent Python and JavaScript readers agreed on 296,896 command
+executions, 1,494,924 operations, 66,555 device events and 685,199
+publications. They also reconstructed 3,851 services, 10,173
+characteristics, 23 descriptors and 35 factory manufacturer maps.
+
+The first negative check exposed 14 MotionFlex cases where replacing
+a menu reply changed no recorded output. Sampling the parsed state
+after each notification made those changes visible. Ten Kaidi swaps
+had exchanged two equivalent reports of local lock ownership. Both
+an unlock and a different owner were detected on all ten cases.
+The final challenges also detected 70 altered lease writes, 70 changed
+publications, 38 changed report fields, 57 swapped replies, 29 stale
+clock-dependent payloads, one service change and one changed refusal.
+The challenge groups overlap.
+
+The 196 snapshot files and index grew from 60,395,993 to 61,346,711
+bytes. Inputs shrank from 795,698 to 791,709 bytes. The joined file
+grew from 59,974,031 to 60,924,238 bytes, or 4,097,381 to 4,218,665
+with gzip level 6. Final SHA-256 was
+`5ab0218dc506216f98347bbd72895d0b916b4b3531ea930544a42406acec8775`.
+Packing just the input and snapshot blobs used 4,368,690 bytes before
+and 4,485,376 after. Including their batch history used 4,501,832
+bytes, an increase of 133,142. Keep the split files in Git and generate
+the joined export on demand.
+
+### Planning the next four families
+
+Count each command once per scenario, taking the union over both
+instants and following aliases. The catalog has 5,531 failed outcomes
+without an explanation. Only 284 of them count as declared gaps. The two
+other declared gaps are BedTech movement probes that returned normally
+without the expected write. This leaves 5,247 unmarked failures outside
+the gap count. Some concern optional actions that a particular layout
+never offers. Check those gates against the app before marking them.
+The 103 One-way families alone account for 1,919 unmarked outcomes.
+
+Keep one owner for shared support and acceptance with four parallel
+family assignments. Review added 251 receiver lines and three scenarios
+to the first submissions, including the end-to-end enrollment case.
+Compare covered production branches and challenge the recorded replies
+as part of acceptance. The first successful replay missed both the
+speaker and timeout paths. Run the combined suite once per batch.
+
+Next consider SUTA (57 cases, 20 gaps), MotoMotion (3, 19), Limoss
+(5, 17) and Majestic Home (31, 12). Together they have 96 cases, 4,873
+commands, 68 gaps and 700 unmarked failures. Check the three unsuccessful
+SUTA names against the app's product selection. Two Limoss startup
+timeouts account for 14 of its gaps. Keep the legacy route distinct from
+Limoss Remote when matching evidence.

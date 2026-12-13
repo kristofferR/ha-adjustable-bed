@@ -87,6 +87,22 @@ harness. Never patch the production controller to get a passing capture.
    `info.plan_end_ms` before the final drain to catch this on the last call.
    A replay match alone cannot verify the device model.
 
+## State across connections
+
+Put inputs the controller needs in the scenario so replay can use them.
+
+- For monitored motion, set `environment.disable_angle_sensing` to `false`.
+  For app-local presets, `environment.memory_store: true` keeps saved values
+  by storage key across reconnects and starts empty at each instant. See
+  [Jensen](../../tests/fixtures/wire_inputs/jensen.json).
+- For enrollment, `Recipe.first_command` moves an existing control ahead of
+  the rest of the plan. A `service_info` scanner can supply `manufacturer_data`
+  as decimal company IDs mapped to hex strings. Set
+  `environment.reconnect_on_disconnect` to `true` when the controller requests
+  a disconnect and needs its last saved app state on the next connection.
+  See [Rize enrollment](../../tests/fixtures/wire_inputs/kaidi.json) and
+  [the checks on the first movement after reconnect](../../tests/test_wire_kaidi.py).
+
 ## Check and regenerate
 
 Run from the repository root with the test environment in AGENTS.md.
@@ -109,6 +125,15 @@ before checking an idempotent light-on action. For a partial implementation omit
 `--require-full` to diagnose replay, then run it again for acceptance.
 A passing check covers both clock instants, two hash seeds, the committed
 bytes and replay from the saved inputs. Keep failure reasons visible.
+
+Check for tests outside the family that read these snapshots or depend on
+old fixed replies. For example, `test_jmc_vectors.py` checks Jensen writes
+against the codec's vector inventory. Verify a new target against the saved
+or reported position before freezing it as a synthetic example.
+
+```sh
+rg 'wire_store\.load\(|scenario\.replies|\.capture_client\(' tests -g 'test_*.py' -g '!test_wire_*.py'
+```
 
 ## Assemble
 
