@@ -24,4 +24,8 @@ def create(bed_type: str, variant: str | None, sid: str) -> Bed | None:
         from .linak import Linak
 
         return Linak(variant)
+    if bed_type in {"octo", "cosyworld"}:
+        from .octo import Octo
+
+        return Octo(sid)
     return None

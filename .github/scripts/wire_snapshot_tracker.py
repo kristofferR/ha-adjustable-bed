@@ -57,7 +57,7 @@ def _complete(commands: dict, no_lease: bool) -> bool:
         status = row.get("ok", row["status"])
         if status not in {"ok", "no_writes", "background"} and not row.get("intended"):
             return False
-    if no_lease:
+    if no_lease and not any(key.startswith("lease:") for key in commands):
         return True
     for end in ("expire", "stop"):
         row = commands.get(f"lease:{end}", {})

@@ -62,3 +62,40 @@ def test_pilot_replay_needs_neither_the_plan_nor_the_model(monkeypatch: pytest.M
         later["commands"]["set_alarm:True"]["writes"][1][3] = "00"
         assert "second clock" in runner.run(wire.replay(snapshot))[sid]
     forbidden.assert_not_called()
+
+
+def test_octo_requires_ordered_discovery_and_pin_on_each_connection() -> None:
+    from scripts.wire_beds.octo import Octo
+
+    endpoint = "0000ffe1-0000-1000-8000-00805f9b34fb"
+    # Raw request vectors from Octo Smart Control 1.03.02.
+    motion = "40027000010b0240"
+    reports: list[str] = []
+
+    def notify(uuid: str, data: bytes) -> None:
+        assert uuid == endpoint
+        reports.append(data.hex())
+
+    def send(frame: str) -> None:
+        bed.respond("write", endpoint, bytes.fromhex(frame), 0, notify)
+
+    for _ in range(2):
+        bed = Octo("octo")
+        bed.respond("subscribe", endpoint, b"", 0, notify)
+        with pytest.raises(ValueError, match="out of order"):
+            send("4020710000ef40")
+        send("40207f0000e140")
+        assert reports[-1] == "40217f0000e040"
+        send("4020700000f040")
+        send("4020710000ef40")
+        assert reports[-1].endswith("ffffff00000040")
+        send("4020430004190000000040")
+        assert reports[-1] == "40214300011b0040"
+        send(motion)
+        assert bed.motion is None
+        send("40204300040f0102030440")
+        assert reports[-1] == "40214300011a0140"
+        send(motion)
+        assert bed.motion == bytes.fromhex(motion)
+        send("40027300000b40")
+        assert bed.motion is None

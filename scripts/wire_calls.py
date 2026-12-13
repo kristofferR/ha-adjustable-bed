@@ -20,6 +20,8 @@ type Operation = Callable[[Any], Awaitable[Any]]
 def _encode(value: Any, start: datetime.datetime) -> Any:
     from custom_components.adjustable_bed.alarm import AlarmRequest
 
+    if isinstance(value, tuple):
+        return {"tuple": list(value)}
     if isinstance(value, AlarmRequest):
         if value.reference_time != start:
             raise ValueError("alarm needs an explicit reference time")
@@ -31,6 +33,8 @@ def _encode(value: Any, start: datetime.datetime) -> Any:
 
 
 def _decode(value: Any, start: datetime.datetime) -> Any:
+    if isinstance(value, dict) and "tuple" in value:
+        return tuple(value["tuple"])
     if isinstance(value, dict) and "alarm" in value:
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -112,12 +116,22 @@ def leases(controller: Any) -> dict[str, Description]:
     """Exercise one real renewable control, past a tap and between refreshes."""
     execution = controller.execution
     if execution.hold is None:
-        return {}
+        return {
+            f"lease:{end}": {
+                "lease": end, "action": "up", "duration_ms": 90, "end_after_ms": ms,
+                "move": _cover("back_open"), "mode": "finite_probe", "ceiling_ms": None,
+            }
+            for end, ms in (("expire", 90), ("stop", 40))
+        }
     options = controller.held_control_options
-    if "back_up" in options or execution.hold_controls is not None:
+    extra = {}
+    if ("back_up" in options or execution.hold_controls is not None
+            or not any(s.key == "back" for s in controller.motor_control_specs)):
         control = ("back_up" if "back_up" in options and execution.hold_for("back_up")
                    else next(key for key in options if execution.hold_for(key)))
-        action = "up"
+        action = "up" if control.endswith("_up") else control
+        if control != "back_up":
+            extra["resource"] = "motor:tv_lift" if control == "tv_lift_up" else "motion"
         move = {"method": "hold_control", "args": [control, execution.hold_ceiling_ms], "kwargs": {}}
     else:
         # The motor plan often finishes near the upper limit. Leave travel
@@ -127,7 +141,7 @@ def leases(controller: Any) -> dict[str, Description]:
     return {
         f"lease:{end}": {
             "lease": end, "action": action, "duration_ms": 2000, "end_after_ms": ms, "move": move,
-            "mode": execution.hold, "ceiling_ms": execution.hold_ceiling_ms,
+            "mode": execution.hold, "ceiling_ms": execution.hold_ceiling_ms, **extra,
         }
         for end, ms in (("expire", 2000), ("stop", 1375))
     }

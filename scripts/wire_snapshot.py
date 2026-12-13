@@ -44,6 +44,8 @@ Schema 4 adds these replay inputs and outputs:
   Expiry signals cancellation. STOP also cancels the task and calls stop_all.
   ``ended_ms`` is the observed offset, ``before_release`` the number of expanded
   operations preceding cancellation. ``no_lease`` identifies a finite-only route.
+  Its ``finite_probe`` exercises the lease cancellation paths during a short
+  tap without claiming renewable movement. A tuple argument uses {"tuple": [...]}.
   ``intended`` explains a specific rejected probe. Its outcome still has to match.
 - ``info.second`` overlays instant 1 on the first capture. Run the same ordered
   plan on a fresh connection. Replace only the listed commands (full UUIDs)
@@ -2302,40 +2304,13 @@ def _ambient_scenario(*, split: bool = False) -> Scenario:
 
 
 def cosyworld_scenario(motors: int = 2, subscription: str = "notify") -> Scenario:
-    """Current-session native discovery with synthetic peer-owned metadata."""
-    from custom_components.adjustable_bed.codec.octo import (
-        OctoCapabilityRecord,
-        OctoPacketCodec,
-        _encode_capability_value,
-    )
-
-    codec = OctoPacketCodec()
-    records = (
-        OctoCapabilityRecord(1, 0, bytes((motors,)), 1, b""),
-        OctoCapabilityRecord(2, 0, b"\x03", 1, b""),
-        OctoCapabilityRecord(3, 0, b"\x00", 1, b"\x00\x01"),
-        OctoCapabilityRecord(4, 0, b"\x03\x01\x01", 1, b"\x01\x02\x03"),
-        *(OctoCapabilityRecord(feature, 0, b"\x01", 1, b"\x00\x40")
-          for feature in (0x11, 0x101, 0x102)),
-        OctoCapabilityRecord(0x103, 0, b"\x01", 1, b"\x05\x40\x3c"),
-        OctoCapabilityRecord(0xFFFFFF, 0, b"", 0, b""),
-    )
+    """Use the shared P1 receiver with each advertised motor layout."""
     return Scenario(
         id="cosyworld" if motors == 2 and subscription == "notify" else f"cosyworld:{motors}:{subscription}",
         bed_type="cosyworld", layout_id="cosyworld",
         properties=("write-without-response", subscription),
-        replies={
-            "write:" + codec._build_packet([0x20, 0x7F]).hex(): codec._build_packet([0x21, 0x7F]).hex(),
-            "write:" + codec._build_packet([0x20, 0x70]).hex(): codec._build_packet(
-                [0x21, 0x70], [1, 2, 3, 4, 0, 1, 0, 2, 0, 3]
-            ).hex(),
-            "write:" + codec._build_packet([0x20, 0x71]).hex(): ",".join(
-                codec._build_packet([0x21, 0x71], _encode_capability_value(r, r.value)).hex()
-                for r in records
-            ),
-        },
+        entry_data={"octo_pin": "1234"} if motors == 4 else {},
     )
-
 
 
 def _ar_connect_scenario(sid: str = "ar_connect", *, mask: int | None = 0xc0,
@@ -3113,6 +3088,9 @@ def default_scenario(bed_type: str) -> Scenario:
             id=bed_type, bed_type=bed_type, protocol_variant=variant, layout_id="dorsal",
             replies={"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f"},
         )
+    if bed_type == const.BED_TYPE_OCTO:
+        # Also exercise a stale saved PIN on the pinless Standard route.
+        data[const.CONF_OCTO_PIN] = "1234"
     if bed_type == "sealy_posturematic":
         data.update({const.CONF_PRODUCT_TYPE: "0", const.CONF_BED_TYPE: "sealy_posturematic"})
     if bed_type == const.BED_TYPE_SEALY_SMART_LIFE:
@@ -3575,7 +3553,8 @@ def route_scenarios() -> list[Scenario]:
                     layout_id="ore_ultramatic:P1"
                     if bed_type == "keeson" and variant in const.ORE_GATT_ROUTED_VARIANTS
                     else base.layout_id,
-                    entry_data={**base.entry_data, **ROUTE_ENTRY_DATA.get(bed_type, {})},
+                    entry_data={} if bed_type == "octo" and variant == "star2"
+                    else {**base.entry_data, **ROUTE_ENTRY_DATA.get(bed_type, {})},
                     factory_kwargs=ROUTE_KWARGS.get(f"{bed_type}:{variant}")
                     or ROUTE_KWARGS.get(bed_type, base.factory_kwargs),
                     replies={**base.replies, **ROUTE_REPLIES.get(f"{bed_type}:{variant}", {})},
@@ -5712,7 +5691,9 @@ async def _connect(
                 elif step in {"async_discover_capabilities", "discover_features", "send_pin", "start_keepalive"}:
                     result = getattr(controller, step)()
                     if inspect.isawaitable(result):
-                        await result
+                        result = await result
+                    if step == "discover_features" and result is False:
+                        raise ConnectionError("receiver discovery did not complete")
                 else:
                     raise ValueError(f"unknown startup hook {step!r}")
             return
@@ -6233,6 +6214,7 @@ def _operation(
             ctrl, recorder, clock, move, require_active=True,
             end=call["lease"], lease_s=call["duration_ms"] / 1000, action=call["action"],
             end_after_s=call["end_after_ms"] / 1000, drain_s=DRAIN_WINDOW_S,
+            resource=call.get("resource", "motor:back"),
         )
         recorder.lease_end = round(ended * 1000), split
 

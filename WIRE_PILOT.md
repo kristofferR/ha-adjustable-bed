@@ -207,3 +207,67 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 05:17:09 complete check 2,472/2,472 in 274.555 s (808.625 CPU s). Fixture
   33,028,836 bytes (2,269,075 gzipped), +920,320 bytes uncompressed.
 - 05:17:54 focused snapshot and tracker suite passed, 27 tests in 307.504 s wall.
+
+## Octo
+
+- 05:18:01 started. Seven scenarios include four Cosyworld layouts and a
+  separate Star2 protocol. The old Cosyworld replies were generated with
+  the integration's own codec. Two listed gaps mask 31 error rows.
+- 05:19:01 verified the manifests of Octo Smart Control 1.03.02 (2026-10-26
+  repair-001, reviewed in audit-002) and Cosyworld Smart Control 1.0.09
+  (2026-11-27 A99 full-contract). The two reports supply the full P1 packet
+  format, exact startup sequence, notification shapes, masks, timing, PIN
+  and capability gates, with no position parser. Device configuration, PIN
+  choice and scheduling of responses are synthetic. Neither report describes
+  Star2. Using the field-derived GATT and command table in docs/beds/octo.md
+  for that write-only receiver.
+- 05:22:10 decided to exercise a locked Standard receiver and four-motor
+  Cosyworld receiver with the report's demo PIN. The three-motor Cosyworld
+  layout only has memory holds. Star2 has no renewable lease. Interrupt its
+  finite tap on the same helper and report these runs separately.
+- 05:23:44 first capture and replay 7/7. All 14 Standard errors cleared, 16
+  rejected Cosyworld lighting probes and the three-motor Flat probe are
+  intended. One stale-PIN case needs further investigation. The template
+  propagated a saved demo PIN to the pinless Standard variant.
+- 05:25:04 confirmed one separate integration defect, outside the error rows.
+  With an inactive PIN capability, no PIN set, requires_pin false and no
+  periodic task, a fresh hold_control("back_up", 26000) sent the stored
+  PIN after exactly 25,000 ms. Same setup at 24 s or 26 s without the PIN
+  sent none. OctoController.hold_control selects _write_with_pin_refresh
+  based on the configured PIN alone. Preserved this setup in octo:standard
+  and kept its writes unchanged. The receiver ignores the unexpected PIN.
+- 05:25:18 final capture and replay 7/7 in 12.115 s. 701 rows, 434 notifications,
+  1,810 state publications, 12 renewable endings and two finite Star2 probes
+  (90 ms expiry and 40 ms STOP). No changes at the second instant. The P1
+  receiver checks framing, order and capability metadata, stores updates,
+  tracks motion until STOP and models PIN replies. Star2 validates the six
+  fixed movement frames and has no demonstrated response.
+- 05:25:23 started complete check, from 33,028,836 bytes and 274.555 s.
+  05:25:31 local tracker confirmed 2 Full families / 14 scenarios.
+  05:25:51 type and lint checks passed. 05:26:09 another 543 tests passed
+  across Octo, Cosyworld, model and standalone lease tests.
+- 05:26:25 all seven replayed with JSON keys sorted and capture sources
+  disabled. Replacing only the receiver's PIN success with a negative reply
+  changed the background writes and failed replay. 05:26:32 Git pack grew
+  33,076 bytes. Model module 141 lines, code and tests +238/-45.
+- 05:27:22 independent JSON expansion found 15 background/foreground
+  millisecond ties across 11 unconverted scenarios. Chronological merging
+  mapped 11 reads to the wrong operations in five scenarios. No such ties
+  in the 14 pilots. The shell running the first Octo check exited with
+  SIGTERM (143), no Python failure or diff output. Verified no check
+  processes remained and restarted at 05:27:31.
+- 05:28:20–05:29:46 measured a shared remedy in scratch while checks ran.
+  The 49 scenarios with background writes (including Octo's PIN refresh)
+  can carry the 91 operation ordinals at minimal cost. All 49 replayed,
+  all 106 reads in them now map unambiguously and no other content changed.
+  Keeping this as a separate shared checkpoint before Sleeptracker.
+- 05:30:27 grouped original scenarios by family for sizing. 19 families
+  with 20 or more scenarios contain 1,583 / 2,472. The 13 large Partial
+  families alone contain 1,232 scenarios and 96 distinct per-family
+  controller classes, counting failed builds as a separate selection.
+  Keeson has 35 classes, whereas mlily_classic has one. The latter accounts
+  for 5,623 original error rows but only 41 distinct failing names. Counts
+  alone cannot establish the number of separate receiver behaviors.
+- 05:31:30 focused checks passed, 27 tests in 359.802 s wall.
+- 05:32:44 complete Octo check passed 2,472/2,472 in 313.015 s (869.544 CPU s).
+  Fixture 33,188,388 bytes (2,291,417 gzipped), +159,552 bytes.

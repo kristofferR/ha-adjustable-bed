@@ -96,6 +96,7 @@ async def run_lease(
     lease_s: float = 1,
     require_active: bool = False,
     action: str = "up",
+    resource: str = "motor:back",
 ) -> tuple[float, int]:
     """Drive a lease on an open session. Return end time and the release boundary."""
     coordinator = controller._coordinator
@@ -108,7 +109,7 @@ async def run_lease(
         intent_id="lease",
         kind=CommandKind.HOLD if leased else CommandKind.COMMAND,
         group_id=None,
-        resources=frozenset({"motor:back"}),
+        resources=frozenset({resource}),
         lease=HoldLease(owner="card", generation=1, action=action, duration_s=lease_s)
         if leased
         else None,
