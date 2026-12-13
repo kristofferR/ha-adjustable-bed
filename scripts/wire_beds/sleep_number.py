@@ -1,0 +1,367 @@
+"""SleepIQ 5.4.11. Report P1 blob, SYCG and P2 UART, binding and parser vectors.
+
+Use synthetic sessions, times of travel, stored presets and state. The app
+documents request and parser shapes, not actual receiver response times.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import zlib
+
+from . import Notify
+
+_AUTH = "8d4675a5-b5fa-42b2-b587-0ee71c46b709"
+_BAM = "421e00f3-ae76-4c49-ab6e-39e4df4a5333"
+_SESSION = bytes.fromhex("00112233445566778899aabbccddeeff")
+_MCR_TX = "ffffd1fd-388d-938b-344a-939d1f6efee1"
+_MCR_RX = "ffffd1fd-388d-938b-344a-939d1f6efee2"
+
+# P1-sycg-parser and ENUM_DOMAINS.json.
+_ANSWERS = {
+    "SYCG": "dual yes yes yes no heat_cool yes yes yes yes yes yes yes yes yes yes",
+    "SYAG": "king-split c360 dual",
+    "SYSA": "done SKUA",
+    "FWPG": "1",
+    "THPG": "true",
+    "CLPG": "false",
+    "SNFG": "45",
+    "SNCG": "0 55 55",
+    "LBPG": "in",
+    "ACHG": "0",
+    "AGCP": "flat",
+}
+
+
+def _blob(data: bytes) -> bytes:
+    frame = b"fUzIoN" + (len(data) + 14).to_bytes(4, "little") + data
+    return frame + zlib.crc32(frame).to_bytes(4, "little")
+
+
+class _Motion:
+    """RH, LH, RF, LF. One percentage point every 50 simulated milliseconds."""
+
+    def __init__(self) -> None:
+        self.positions = bytearray([35, 31, 22, 19])
+        self.moves: dict[int, tuple[int, int, int]] = {}
+
+    def move(self, motor: int, target: int, now_ms: int) -> None:
+        if not 0 <= target <= 100:
+            raise ValueError("outside receiver travel")
+        self.moves[motor] = now_ms, self.positions[motor], target
+
+    def advance(self, now_ms: int) -> None:
+        for motor, (when, start, goal) in list(self.moves.items()):
+            moved = min(abs(start - goal), (now_ms - when) // 50)
+            self.positions[motor] = start + (moved if goal >= start else -moved)
+            if self.positions[motor] == goal:
+                del self.moves[motor]
+
+
+def _motor(side: str, location: str) -> int:
+    return {"left": 1, "right": 0}[side] + {"head": 0, "foot": 2}[location]
+
+
+class Fuzion:
+    def __init__(self) -> None:
+        self.generation = 0
+        self.session = b""
+        self.subscribed = False
+        self.written = bytearray()
+        self.pending = b""
+        self.light = "off 0"
+        self.foot = "off 0 0"
+        self.mode = "off 0"
+        self.motion = _Motion()
+        self.auto_light = "true low"
+        self.responsive = {"left": "1", "right": "1"}
+        self.privacy = "active"
+        self.memory = (32, 17)
+
+    def respond(
+        self,
+        action: str,
+        uuid: str,
+        data: bytes,
+        now_ms: int,
+        notify: Notify,
+    ) -> bytes:
+        if action == "disconnect":
+            self.generation += 1
+            self.session = self.pending = b""
+            self.written.clear()
+            self.subscribed = False
+        if action == "read" and uuid == _AUTH:
+            self.session = _SESSION
+            return self.session
+        if action == "subscribe" and uuid == _BAM and self.session:
+            self.subscribed = True
+        if action == "read" and uuid == _BAM:
+            chunk, self.pending = self.pending[:35], self.pending[35:]
+            return chunk
+        if action != "write":
+            return b""
+        if uuid != _BAM or not self.subscribed:
+            raise ValueError("Fuzion requires Auth and a command subscription")
+        self.written.extend(data)
+        if len(self.written) < 10 or len(self.written) < int.from_bytes(
+            self.written[6:10], "little"
+        ):
+            return b""
+        frame = bytes(self.written)
+        self.written.clear()
+        if frame != _blob(frame[10:-4]):
+            raise ValueError("Fuzion blob magic, size or CRC mismatch")
+        key, args = frame[10:-4].decode().split(" ", 1)
+        if key == "BAMG":
+            requests = json.loads(args)
+            if len(requests) > 15:
+                raise ValueError("too many grouped calls")
+            replies = [self._reply(r["bamkey"], r["args"], now_ms) for r in requests]
+            text = json.dumps(replies, separators=(",", ":"))
+        else:
+            text = self._reply(key, args, now_ms)
+
+        link = self.generation
+
+        def ready() -> None:
+            if link == self.generation:
+                self.pending = _blob(text.encode())
+                notify(_BAM, self.session)
+
+        asyncio.get_running_loop().call_later(0.120, ready)
+        return b""
+
+    def _reply(self, key: str, args: str, now_ms: int) -> str:
+        self.motion.advance(now_ms)
+        words = args.split()
+        value = "ACK"
+        if key in _ANSWERS:
+            value = _ANSWERS[key]
+        elif key == "ACTG":
+            value = str(self.motion.positions[_motor(words[0], words[1])])
+        elif key == "ACTM":
+            value = " ".join(str(int(i in self.motion.moves)) for i in (0, 2, 1, 3))
+        elif key in {"ACTS", "ASTM"}:
+            self.motion.move(_motor(words[0], words[1]), int(words[2]), now_ms)
+        elif key == "ACHA":
+            self.motion.moves.clear()
+        elif key in {"ASTP", "ACSP"}:
+            goals = {
+                "flat": (0, 0),
+                "zero_g": (33, 29),
+                "snore": (12, 0),
+                "read": (43, 12),
+                "watch_tv": (51, 16),
+                "favorite": self.memory,
+            }
+            for axis, pos in zip(("head", "foot"), goals[words[1]], strict=True):
+                self.motion.move(_motor(words[0], axis), pos, now_ms)
+        elif key == "ACPS":
+            self.memory = int(words[2]), int(words[3])
+        elif key == "SPRG":
+            value = self.privacy
+        elif key == "SPRS":
+            self.privacy = args
+        elif key == "LRAG":
+            value = self.responsive[args]
+        elif key == "LRAS":
+            self.responsive[words[0]] = words[1]
+        elif key == "UBAG":
+            value = self.auto_light
+        elif key == "UBAS":
+            self.auto_light = args
+        elif key == "UBLG":
+            value = self.light
+        elif key == "UBLS":
+            self.light = args
+        elif key == "FWTG":
+            value = self.foot
+        elif key == "FWTS":
+            self.foot = f"{words[1]} {words[2]} {words[2]}"
+        elif key in {"CLMG", "THMG"}:
+            value = self.mode
+        elif key in {"CLMS", "THMS"}:
+            self.mode = " ".join(words[1:])
+        elif key not in {"SYRS", "ACFR", "ACHS", "SYTS", "ACCP", "PSNS", "SNFS"}:
+            raise ValueError(f"unmodelled Fuzion request {key} {args}")
+        return "PASS:" + value
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            not declared
+            and name in {"turn_footwarming_off", "turn_footwarming_on"}
+            and error == "ValueError"
+            and detail == "The warming module is not present on the requested side"
+        ):
+            return "Heat/cool module selected instead of a standalone foot warmer"
+        return None
+
+
+def _checksum(body: bytes) -> bytes:
+    total = sum((len(body) - i) * b for i, b in enumerate(body))
+    return (total & 65535).to_bytes(2, "big")
+
+
+class MCR:
+    """UART binding, split-king position and control queries (report P2)."""
+
+    def __init__(self) -> None:
+        self.subscribed = False
+        self.generation = 0
+        self.bound = False
+        self.client = bytes(2)
+        self.bed = bytes.fromhex("5678")
+        self.buffer = bytearray()
+        self.motion = _Motion()
+        self.light = bytearray([75, 45])
+        self.outlets: dict[int, bytes] = {}
+        self.preset = [4, 4]
+        self.pressure = bytearray([45, 55])
+        self.massage = [bytearray(11), bytearray(11)]
+        self.warming = [bytes(3), bytes(3)]
+
+    def respond(
+        self,
+        action: str,
+        uuid: str,
+        data: bytes,
+        now_ms: int,
+        notify: Notify,
+    ) -> bytes:
+        if action == "subscribe" and uuid == _MCR_TX:
+            self.subscribed = True
+        if action == "disconnect":
+            self.generation += 1
+            self.subscribed = self.bound = False
+            self.buffer.clear()
+        if action != "write":
+            return b""
+        if not self.subscribed or uuid != _MCR_RX:
+            raise ValueError("MCR needs a UART subscription")
+        self.buffer.extend(data)
+        if len(self.buffer) < 12 or len(self.buffer) < 14 + (self.buffer[11] & 15):
+            return b""
+        raw = bytes(self.buffer)
+        self.buffer.clear()
+        body = raw[2:-2]
+        if raw[:2] != b"\x16\x16" or raw[-2:] != _checksum(body) or body[:3] != body[5:8]:
+            raise ValueError("bad MCR frame")
+        node, opcode, sub = body[0], body[8], body[9] >> 4
+        payload = body[10:]
+        if len(payload) != body[9] & 15:
+            raise ValueError("bad MCR length")
+        if (node, opcode) == (2, 0):
+            if body[1:5] != bytes(4) or len(payload) != 8 or self.bound:
+                raise ValueError("expected an unbound MCR client")
+            # The i8 capture in #939 assigns the client ID suffix and
+            # returns bind over two notifications. Node addresses stay
+            # unassigned in the destination field of the simulated reply.
+            self.client = payload[-2:]
+            self.bound = True
+            result = payload + self.client
+        else:
+            if not self.bound or body[1:5] != self.client + self.bed:
+                raise ValueError("incorrect client or destination after MCR bind")
+            result = self._command(node, opcode, sub, payload, now_ms)
+        # The same capture shows reply class one lower and ACK high bit set.
+        source = bytes([node - 1]) + self.bed
+        reply = (
+            source
+            + (self.client if opcode else bytes(2))
+            + source
+            + bytes([opcode | 0x80, sub << 4 | len(result)])
+            + result
+        )
+        frame = b"\x16\x16" + reply + _checksum(reply)
+        link = self.generation
+
+        def send(chunk: bytes) -> None:
+            if link == self.generation:
+                notify(_MCR_TX, chunk)
+
+        loop = asyncio.get_running_loop()
+        loop.call_later(0.100, send, frame[:13])
+        loop.call_later(0.120, send, frame[13:])
+        return b""
+
+    def _command(self, node: int, op: int, sub: int, data: bytes, now_ms: int) -> bytes:
+        self.motion.advance(now_ms)
+        match node, op:
+            case 0x72, 0x12:
+                return bytes([0x71, 0x01, 0x51, 0x41])
+            case 0x72, 0x11:
+                return b""
+            case 0x02, 0x02:
+                pass
+            case 0x42, 0x28:
+                return bytes(5)
+            case 0x42, 0x13:
+                self.outlets[sub] = data
+            case 0x42, 0x14:
+                return self.outlets.get(sub, bytes(3))
+            case 0x02, 0x61:
+                return bytes([1, 1, 1, 1])
+            case 0x02, 0x12:
+                return bytes([0, *self.pressure])
+            case 0x02, 0x14:
+                return bytes(self.pressure)
+            case 0x02, 0x11:
+                self.pressure[sub] = data[1]
+            case 0x42, 0x25:
+                return bytes([2, *self.light, 31, 7, 0, 0])
+            case 0x42, 0x12:
+                moving = [int(i in self.motion.moves) for i in range(4)]
+                return bytes(
+                    [
+                        64 | int(any(moving)),
+                        *self.motion.positions,
+                        *bytes(4),
+                        *moving,
+                        0,
+                        self.preset[1] << 4 | self.preset[0],
+                    ]
+                )
+            case 0x42, 0x1A:
+                return bytes(self.massage[sub])
+            case 0x42, 0x2A:
+                return self.warming[sub]
+            case 0x42, 0x29:
+                self.warming[sub] = data
+            case 0x42, 0x24:
+                for side, level in enumerate(data[1:]):
+                    if level != 255:
+                        self.light[side] = level
+            case 0x42, 0x15:
+                self.preset[sub] = data[0]
+                if data[0] == 4:
+                    self.motion.move(sub, 0, now_ms)
+                    self.motion.move(sub + 2, 0, now_ms)
+            case 0x42, 0x11:
+                for offset in (0, 2):
+                    if data[offset] != 255:
+                        self.motion.move(sub + offset, data[offset], now_ms)
+                massage = self.massage[sub]
+                for offset in (4, 5, 6):
+                    if data[offset] != 255:
+                        massage[offset - 3] = data[offset]
+                if data[10:] != b"\xff\xff":
+                    massage[5:7] = data[10:]
+            case 0x42, 0x16:
+                pass
+            case 0x52, 0x1B if data[:4] in {b"MFUL", b"MFUR", b"MFFL", b"MFFR"}:
+                motor = (2 if data[2:3] == b"F" else 0) + int(data[3:4] == b"L")
+                self.motion.move(motor, int(data[4:].split(b"_")[0]), now_ms)
+            case 0x52, 0x1B if data in {b"MFHL110", b"MFHR110"}:
+                side = int(data[3:4] == b"L")
+                for motor in (side, side + 2):
+                    self.motion.moves.pop(motor, None)
+            case 0x52, 0x1B if data[:4] in {b"MFRL", b"MFRR"}:
+                pass
+            case _:
+                raise ValueError(f"unmodelled MCR operation {node:02x}/{op:02x}/{sub} {data.hex()}")
+        return b""
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        return None

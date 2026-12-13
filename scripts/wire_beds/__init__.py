@@ -24,6 +24,14 @@ def create(bed_type: str, variant: str | None, sid: str, layout: dict[str, Any])
         from .hjbed import HJBed
 
         return HJBed(layout.get("properties", {}).get("*", []))
+    if bed_type == "sleep_number":
+        from .sleep_number import Fuzion
+
+        return Fuzion()
+    if bed_type == "sleep_number_mcr":
+        from .sleep_number import MCR
+
+        return MCR()
     if bed_type == "linak":
         from .linak import Linak
 

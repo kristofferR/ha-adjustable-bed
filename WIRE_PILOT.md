@@ -602,3 +602,50 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   and delaying interruptions until motion, both Full in scratch. 50 new
   rows after discovery plus four finite cancellation probes. The only two
   errors are for absent standalone foot warmers on heat/cool hardware.
+
+### Sleep Number validation
+
+- HJBed checkpoint actual Git timestamp 06:46:10. At 06:46:40 the final
+  Sleep Number scratch version released each response at its scheduled
+  virtual time and split MCR at 100/120 ms, with no shared harness delay.
+  06:46:55–47:00 canonical trial captured in 2.925 s and replayed in
+  2.471 s. Tracker 7 Full families (356 scenarios), 136 One-way, 53 Partial,
+  0 Missing. 27 individual sessions still Missing. 37,726,263 bytes and
+  141,820 commands, 1,462 gaps. Two finite interruptions per route,
+  four total. 97 read values, 922 notifications, 504 position publications,
+  4,900 other state updates. One changed clock command, Fuzion SYTS.
+- 06:47:03 began global check. Lint and type checks passed. 06:47:32
+  359 focused tests passed. 06:47:53 both instants compared against
+  reproduce_wire_formats.py and reproduce_parsers.py. 180 P1 command
+  envelopes, 188 returned blobs, 826 paired MCR exchanges including fragment
+  assembly, and 1,000 time-correlated MCR positions agree. This checks
+  encodings and parsers, not every action-to-setting assignment.
+  06:48:05 both sorted JSON sessions replayed with capture sources disabled.
+- 79 of the previous 81 error/timeout outcomes (including aliases) now
+  succeed. The other two are explicit, undeclared foot-warming probes.
+  Three more rows now write instead of returning without traffic, one still
+  has no writes. No confirmed production bug. Source/tests incl layout
+  +471/-5, 367 lines for both receivers and their shared motion model.
+
+### Follow-up replay inputs during Sleep Number validation
+
+- 06:48:06 the seed alone makes the output depend on Python-specific
+  generator behavior. MCR has a 64-bit synthetic identifier (larger than
+  JSON consumers with double-precision integers can safely represent).
+  06:50:16 prototype replayed five sessions with draw order and hex values.
+  06:50:59 21/21 sessions in candidate families replayed. Seven currently
+  consume inputs, MCR 64-bit ID, six random fractions for Reverie PairLink
+  and an index in each of five Stareep random-position scenarios.
+
+### Sleep Number checkpoint
+
+- 06:52:43 replayed 25/25 entropy trials including positive, refused and
+  authenticated sessions. Only seven info rows changed. 06:53:06 full
+  Sleep Number --check 2,472/2,472, 363.116 s wall, 999.732 s CPU.
+  gzip 2,504,032 bytes. 06:53:14 counted the remaining 27 Missing cases
+  in 12 Partial families. 06:53:30 selected Alya (442/1,462 gaps) for an
+  extra calibration and verified all 9 files of the COMPLETE static
+  com.okin.bedding.alya 1.0.2 (3) report. 06:53:33 mutating only the
+  recorded 64-bit ID failed replay at connect write 1. Deletion failed
+  the build on the missing random value. 06:53:59 29 snapshot, tracker and
+  contract tests passed. Local Sleep Number checkpoint.

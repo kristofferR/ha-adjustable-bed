@@ -224,3 +224,61 @@ def test_hjbed_real_w1_characteristics_and_menu_reports() -> None:
     write("6e01002493", 1000)
     write("6e01006edd", 1100)
     assert replies[-1] == "6e200a010302010015b4"
+
+
+async def test_fuzion_auth_and_available_blob_follow_the_link() -> None:
+    from scripts.wire_beds.sleep_number import Fuzion
+    from tests.hold_lease_wire import virtual_clock
+
+    bed = Fuzion()
+    auth = "8d4675a5-b5fa-42b2-b587-0ee71c46b709"
+    bam = "421e00f3-ae76-4c49-ab6e-39e4df4a5333"
+    config = bytes.fromhex("66557a496f4e1300000053594347203cb4f0d0")
+    notify = Mock()
+    with virtual_clock():
+        with pytest.raises(ValueError, match="Auth"):
+            bed.respond("write", bam, config, 0, notify)
+        session = bed.respond("read", auth, b"", 0, notify)
+        bed.respond("subscribe", bam, b"", 0, notify)
+        bed.respond("write", bam, config[:10], 0, notify)
+        bed.respond("write", bam, config[10:], 0, notify)
+        assert bed.respond("read", bam, b"", 0, notify) == b""
+        await asyncio.sleep(0.13)
+        notify.assert_called_once_with(bam, session)
+        parts = [bed.respond("read", bam, b"", 130, notify) for _ in range(3)]
+        assert all(parts)
+        assert b"".join(parts)[10:-4] == b"PASS:dual yes yes yes no heat_cool" + b" yes" * 10
+        bed.respond("write", bam, config, 130, notify)
+        bed.respond("disconnect", "-", b"", 150, notify)
+        await asyncio.sleep(0.13)
+        notify.assert_called_once()
+
+
+async def test_mcr_reassembles_split_bind_and_requires_new_binding_after_disconnect() -> None:
+    from scripts.wire_beds.sleep_number import MCR
+    from tests.hold_lease_wire import virtual_clock
+
+    bed = MCR()
+    rx = "ffffd1fd-388d-938b-344a-939d1f6efee2"
+    tx = "ffffd1fd-388d-938b-344a-939d1f6efee1"
+    bind = bytes.fromhex("161602000000000200000008010203040506070800fe")
+    unassigned = bytes.fromhex("1616421234567842123415020400104c")
+    notify = Mock()
+    with virtual_clock():
+        bed.respond("subscribe", tx, b"", 0, notify)
+        with pytest.raises(ValueError, match="bind"):
+            bed.respond("write", rx, unassigned, 0, notify)
+        bed.respond("write", rx, bind, 0, notify)
+        await asyncio.sleep(0.11)
+        assert notify.call_count == 1
+        await asyncio.sleep(0.02)
+        assert notify.call_count == 2
+        chunks = [call.args[1] for call in notify.call_args_list]
+        assert b"".join(chunks)[12:-2] == bind[12:-2] + b"\x07\x08"
+        with pytest.raises(ValueError, match="destination"):
+            bed.respond("write", rx, unassigned, 130, notify)
+        bed.respond("disconnect", "-", b"", 130, notify)
+        bed.respond("subscribe", tx, b"", 140, notify)
+        bed.respond("write", rx, bind, 150, notify)
+        await asyncio.sleep(0.13)
+        assert notify.call_count == 4

@@ -5752,7 +5752,7 @@ async def _connect(
                     # Allow reports queued by start_notify to reach the parser
                     # before the first unrelated control is attempted.
                     await asyncio.sleep(0)
-                elif step in {"async_discover_capabilities", "discover_features", "send_pin", "start_keepalive"}:
+                elif step in {"async_discover_capabilities", "discover_features", "send_pin", "start_keepalive", "query_config"}:
                     result = getattr(controller, step)()
                     if inspect.isawaitable(result):
                         result = await result
