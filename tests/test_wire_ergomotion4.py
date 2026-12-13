@@ -60,6 +60,13 @@ def test_startup_renewal_and_alarm_writes_at_both_instants(
         assert _writes(timeline, "alarm:weekly") == [(0, WEEKLY)]
         assert _writes(timeline, "alarm:once") == [(0, ONCE[instant])]
         assert _writes(timeline, "alarm:clear_once") == [(0, CLEAR_ONCE)]
+        if suffix == ":custom":
+            assert _writes(timeline, "lights_on") == []
+            assert _writes(timeline, "light:on_after_off") == [
+                (0, "040200020000"), (607, QUERY), (914, QUERY), (1221, QUERY),
+            ]
+            power = [v for _, _, _, key, v in timeline.published if key == "under_bed_lights_on"]
+            assert power[-2:] == [False, True]
 
         # The C381 vibrating-alarm dismiss path in the app dispatches four
         # writes 200 ms apart. Pin HA's single write, with no firmware receipt.

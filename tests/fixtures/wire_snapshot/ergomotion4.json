@@ -660,7 +660,8 @@
 [41744,233,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d02530000000000000000000000",0],
 [43051,244,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d02520000000000000000000000",0],
 [44972,257,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d02500000000000000000000000",0],
-[47900,280,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d00000000000000000000000000",0]
+[47900,280,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d00000000000000000000000000",0],
+[57866,306,"notify","0000ffe4-0000-1000-8000-00805f9b34fb","a50b0d00000000000000000001000000",0]
 ],
 "published": [
 [0,0,"state","app_timer_status",null],
@@ -782,7 +783,16 @@
 [47900,12,"state","left_under_bed_lights_on",false],
 [47900,12,"state","right_app_timer_status",0],
 [47900,12,"state","right_ergomotion4_light",false],
-[47900,12,"state","right_under_bed_lights_on",false]
+[47900,12,"state","right_under_bed_lights_on",false],
+[57866,13,"state","app_timer_status",0],
+[57866,13,"state","ergomotion4_light",true],
+[57866,13,"state","under_bed_lights_on",true],
+[57866,13,"state","left_app_timer_status",0],
+[57866,13,"state","left_ergomotion4_light",true],
+[57866,13,"state","left_under_bed_lights_on",true],
+[57866,13,"state","right_app_timer_status",0],
+[57866,13,"state","right_ergomotion4_light",true],
+[57866,13,"state","right_under_bed_lights_on",true]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000ffe4","notify","",1,0],[300,"0000ffe9",true,"00b0",3,307]]},
@@ -835,6 +845,7 @@
 "lease:stop": {"at_ms":50514,"before_release":13,"call":{"action":"c001","ceiling_ms":30000,"duration_ms":1250,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["c001",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":750,"resource":"motion"},"ended_ms":1375,"status":"ok","step":47,"writes":[[0,"0000ffe9",true,"040200000008",13,107],[1675,"0000ffe9",true,"00b0",6,307]]},
 "alarm:weekly": {"at_ms":55731,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":1,"weekdays":[0,6]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":48,"writes":[[0,"0000ffe9",true,"ed8003071e83030000000000000000e4",1,0]]},
 "alarm:once": {"at_ms":56238,"call":{"args":[{"alarm":{"enabled":true,"hour":7,"massage":true,"minute":30,"record_identity":null,"reference_time":"local_start","slot":2,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":49,"writes":[[0,"0000ffe9",true,"ed800204193703000000000000000039",1,0]]},
-"alarm:clear_once": {"at_ms":56745,"call":{"args":[{"alarm":{"enabled":false,"record_identity":null,"reference_time":"local_start","slot":2,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":50,"writes":[[0,"0000ffe9",true,"ed800200000000000000000000000090",1,0]]}
+"alarm:clear_once": {"at_ms":56745,"call":{"args":[{"alarm":{"enabled":false,"record_identity":null,"reference_time":"local_start","slot":2,"weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":50,"writes":[[0,"0000ffe9",true,"ed800200000000000000000000000090",1,0]]},
+"light:on_after_off": {"at_ms":57252,"call":{"args":[],"expect":"supported","kwargs":{},"method":"lights_on"},"status":"ok","step":51,"writes":[[0,"0000ffe9",true,"040200020000",1,0],[607,"0000ffe9",true,"00b0",3,307]]}
 }}
 }}

@@ -365,6 +365,8 @@ def build(route: Route) -> Recipe | None:
         extra["rgb:set_color"] = method("set_light_color", {"tuple": [255, 128, 0]})
         for key in _RGB_BUTTONS[product]:
             extra[f"rgb:{key}"] = {"entity": "button", "key": key, "action": "press"}
+    elif product == "custom":
+        extra["light:on_after_off"] = method("lights_on")
     loss_after_ms = None
     if product == "M19":
         extra["fault:link_loss"] = method("hold_control", "c179", 1000)
