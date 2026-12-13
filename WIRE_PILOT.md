@@ -1618,3 +1618,33 @@ bytes. Timings are wall seconds and include interpreter startup.
 - 14:27:19 the combined check matched all 2,473 cases in 158.992 s
   (previous 179.734 s). The three new family snapshots brought stored
   size to 51,332,307 bytes. Product selection added no bytes.
+
+### Dauphin acceptance, 14:17:27–14:28:32 UTC
+
+- com.okin.dauphin-0.0.1-2026-12-01 supplies both control protocols,
+  FJORA product gates, refresh/release, connection order and reply layouts.
+  Simulated MFP pages, step cycles, timer encoding and reply latency. The
+  conflicting 53 hex selector has no simulated zone effect. Four intended
+  P1 failures, two unsupported memory saves and two absolute lighting
+  controls on a toggle-only receiver. No outstanding capture failures.
+- The first update hit an invalid alarm after 2.156 s. The trial removed
+  its new alarm calls and left two expected failures. A passing tracker
+  at that point hid evidence missing from the plan.
+- 14:20:48–14:21:17 compared the report's E09 evidence in work/blutter
+  and work/recheck/blutter. The alarm page and both driver traces match
+  between copies. The UI list at 0x3206cc carries hour, minute, ff, mode
+  and a boolean. The dispatch sites 0x414e04 and 0x415a18 supply elements
+  in registers 2,3,7,6,5. Builders 0x415278 and 0x417474 output 7,6,2,3,5
+  with different fixed fields. Days and mode precede the time. The report
+  table and four generated vectors missed this reorder and used a duration
+  for the switch. The shipped integration already matches the app. No
+  production change and no new integration defect.
+- 14:27:08 a corrected trial programmed massage and both memories then
+  disabled the alarm on each route. The 300 ms queries report 06:45 and
+  then clear it. At 14:27:47 regenerated in 2.605 s and passed strict
+  replay in 2.433 s. 127 original calls retained, 139 total. Only P2
+  connect and three light writes changed. Independent totals 1,222
+  operations, 102 inputs and 370 publications. Snapshot 40,926 to
+  52,202 bytes. Final four family files +822/−151 including 313 model
+  lines. 14:28:18 passed 184 focused tests with no expected failures.
+  14:28:24 whole-project type analysis passed.
