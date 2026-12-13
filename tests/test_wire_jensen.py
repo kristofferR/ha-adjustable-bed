@@ -202,6 +202,46 @@ def test_jmc_session_seek_memory_and_leases(
 
 
 @pytest.mark.parametrize("instant", [0, 1])
+def test_jmc_targets_use_the_saved_slot_or_the_latest_other_axis(instant: int) -> None:
+    """A frozen target from another slot or an earlier report is still wrong."""
+    snapshot = wire_store.load(family="jensen")
+    for scenario in snapshot["scenarios"].values():
+        if scenario["info"]["bed_type"] != "jensen":
+            continue
+        stream = wire_contract.timeline(scenario, snapshot["chars"], instant)
+        commands = scenario["commands"]
+        slots: dict[int, str] = {}
+        reports = (
+            event
+            for event in stream.device
+            if isinstance(event[1], int) and event[2] == "notify" and event[4].startswith("10")
+        )
+        report = next(reports, None)
+        pose = ""
+        for number, op in enumerate(stream.operations, 1):
+            # A query reply can arrive at the next write's exact timestamp.
+            while report and report[0] <= op.at_ms and report[1] < number:
+                pose = report[4][4:]
+                source = stream.operations[report[1] - 1].command
+                save = commands[source]["call"]
+                if save.get("method") == "program_memory" and report[4].startswith("10ff"):
+                    slots[save["args"][0]] = pose
+                report = next(reports, None)
+            if not op.payload.startswith(b"\x10\x04"):
+                continue
+            call = commands[op.command]["call"]
+            if call["method"] == "preset_memory":
+                target = slots[call["args"][0]]
+            else:
+                assert call["method"] == "set_motor_position"
+                axis, percent = call["args"]
+                assert percent == 50 and axis in {"back", "legs"}
+                # The measured limits in #631 give 30402 for the head and 29684 for the foot.
+                target = "c276" + pose[4:] if axis == "back" else pose[:4] + "f473"
+            assert op.payload.hex() == "1004" + target
+
+
+@pytest.mark.parametrize("instant", [0, 1])
 def test_first_slider_reads_the_other_axis_after_missed_startup_reports(instant: int) -> None:
     snapshot = wire_store.load(family="jensen")
     case = snapshot["scenarios"]["jensen:config_timeout"]
