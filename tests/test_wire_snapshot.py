@@ -320,6 +320,13 @@ async def test_clock_waits_for_callbacks_and_uncollected_results() -> None:
         assert await asyncio.wait_for(asyncio.sleep(1, "tie"), 1) == "tie"
         assert clock.now == 2
 
+        # A controller test may install its own clock inside a module fixture.
+        inner = tool.FakeClock()
+        with tool.virtual_time(inner):
+            await asyncio.create_task(asyncio.sleep(0.25))
+        await asyncio.sleep(0.5)
+        assert (clock.now, inner.now) == (2.5, 0.25)
+
 
 def test_background_reads_map_to_the_right_operation_at_equal_times() -> None:
     """Reconstruct operation order using the fixture alone, including simultaneous reads."""

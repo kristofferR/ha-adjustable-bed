@@ -1736,3 +1736,29 @@ bytes. Timings are wall seconds and include interpreter startup.
   658a6c6203bfbff3fe074e3e1264637d6fec650ba454604bbb058916de9495eb.
   This checks interpretation of the data. Hardware response remains
   unverified.
+
+### Virtual time inside Home Assistant test fixtures
+
+- 14:51:55 UTC the four-worker project run completed in 798.354 s with
+  107,195 passing, one skipped and three failures. All fresh snapshot
+  partitions and file-only replays passed. The three failures were in
+  MLILY audio entity tests. All three reproduced alone at 14:52:02.
+  No production defect and no receiver limitation.
+- 14:52:30 identified nested virtual clocks. An automatic module fixture
+  installed the first clock, then each failing test entered another.
+  The readiness optimization asked for the task on the outer loop
+  proxy and received None. Reproduced with a pair of clocks without
+  Home Assistant entities at 14:52:40.
+- 14:52:50 let asyncio find the current task on its native loop. Added a
+  nested sleep and restoration assertion. The independent reproducer
+  then left the inner clock at 250 ms and the outer at 1,500 ms.
+  At 14:53:07 all 158 focused MLILY and clock tests passed. At 14:53:25
+  the whole-project type check passed and at 14:54:57 Ruff passed on
+  every changed Python file. Two files +9/−1 before these notes.
+- 14:52:53–14:55:51 the complete check passed in 177.951 s, 504.187 s
+  CPU, under concurrent load. Both capture seeds and all 2,473 replays
+  matched. No snapshot, receiver, intended outcome or integration change.
+  The previous check was 164.525 s. Stored size remains 51,405,853 bytes.
+- 14:53:12–14:55:56 a separate replay of the single exported file with
+  capture-time setup, plans, model creation and file access to receiver,
+  input and snapshot directories denied passed 2,473/2,473 in 163.557 s.

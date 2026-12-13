@@ -1523,7 +1523,8 @@ def virtual_time(clock: FakeClock) -> Generator[None]:
 
     async def wait_until(deadline: float, quiet: int, stop: Callable[[], bool]) -> bool:
         """Wait until ``deadline`` is the earliest pending one; False if ``stop()`` first."""
-        task = asyncio.current_task(loop=loop)
+        # An enclosing virtual clock can supply a proxy. Tasks belong to the real loop.
+        task = asyncio.current_task()
         assert task is not None
         waiting[task] = stop
         clock.sleepers.append(deadline)
