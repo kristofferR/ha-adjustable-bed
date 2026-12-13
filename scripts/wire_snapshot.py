@@ -40,8 +40,13 @@ Schema 4 adds these replay inputs and outputs:
   Read values include empty reads. Subscription and read notifications use
   call_soon, write replies arrive on completion, boundary inputs arrive inline.
   The settle_notifications startup step drains subscription callbacks
-  before the first command. A disconnect ends the link. A reconnect row records the preceding command
-  and the startup hooks for a fresh controller on the same GATT layout.
+  before the first command. A disconnect ends the link. An extra "link_loss"
+  means an unsolicited drop, which also invalidates the controller immediately.
+  Reconnect records the preceding command and the fresh controller's startup
+  hooks. Handles start at 1 and advance for each service then its characteristics.
+  A read_error has an empty value and the BleakError detail as a final field.
+  first_handle changes the base for the new link. entry_u64 overlays persisted
+  config values as unsigned hex integers.
   Operation and subscription ordinals continue across links. Synthetic bcrypt
   sessions use the salt in setup. Replay checks delivery times and order.
 - ``info.published`` lists [absolute_ms, device_events_so_far, position|state,
@@ -1642,7 +1647,7 @@ class Recorder:
             self.events.append((self._clock.elapsed, _uuid(char), kind, bytes(data)))
         return self.operations
 
-    def input(self, trigger: int | str, kind: str, uuid: str, data: bytes, *args: int) -> None:
+    def input(self, trigger: int | str, kind: str, uuid: str, data: bytes, *args: int | str) -> None:
         self.device.append([self.now_ms, trigger, kind, uuid, data.hex(), *args])
 
     def publish(self, kind: str, key: str, value: object) -> None:
@@ -1697,7 +1702,7 @@ class FakeServices:
         default = properties.get("*", ALL_PROPERTIES)
         self._services: list[FakeService] = []
         self.characteristics: dict[int, FakeChar] = {}
-        handle = 1
+        handle = layout.get("first_handle", 1)
         for service_uuid, chars in services.items():
             service = FakeService(service_uuid, handle)
             handle += 1
@@ -1744,6 +1749,21 @@ class WireClient:
         self._recorder = recorder
         self._subscribers: list[tuple[Any, Callable[..., Any]]] = []
         self.services = FakeServices(layout)
+        self.lost = False
+        self.rebound = False
+        self.link_lost: Callable[[], None] | None = None
+        self.entry_u64: dict[str, str] = {}
+
+    def _live(self, char: Any) -> Any:
+        if self.lost:
+            raise ConnectionError("GATT link lost")
+        if not self.rebound:
+            return char
+        if isinstance(char, FakeChar) and self.services.characteristics.get(char.handle) is not char:
+            raise ValueError("stale GATT characteristic")
+        if isinstance(char, int):
+            return self.services.characteristics[char]
+        return char
 
     def deliver(self, trigger: int | str, index: int, data: bytes) -> None:
         target, callback = self._subscribers[index]
@@ -1754,11 +1774,13 @@ class WireClient:
         raise NotImplementedError
 
     async def write_gatt_char(self, char: Any, data: Any, response: bool | None = None) -> None:
+        char = self._live(char)
         trigger = self._recorder.add(char, response, data)
         await asyncio.sleep(WRITE_DURATION_S)
         self.respond(trigger, "write", _uuid(char), bytes(data))
 
     async def start_notify(self, char: Any, callback: Callable[..., Any], **_: Any) -> None:
+        char = self._live(char)
         trigger = self._recorder.add(char, "notify")
         uuid = _uuid(char)
         target = self.services.get_characteristic(uuid) or char
@@ -1766,12 +1788,20 @@ class WireClient:
         self.respond(trigger, "subscribe", uuid)
 
     async def stop_notify(self, char: Any) -> None:
+        char = self._live(char)
         self._recorder.add(char, "unnotify")
 
     async def read_gatt_char(self, char: Any, **_: Any) -> bytearray:
+        char = self._live(char)
         trigger = self._recorder.add(char, "read")
         uuid = _uuid(char)
-        value = self.respond(trigger, "read", uuid)
+        try:
+            value = self.respond(trigger, "read", uuid)
+        except wire_beds.ReadDenied as exc:
+            from bleak.exc import BleakError
+
+            self._recorder.input(trigger, "read_error", uuid, b"", str(exc))
+            raise BleakError(str(exc)) from exc
         self._recorder.input(trigger, "value", uuid, value)
         return bytearray(value)
 
@@ -1782,6 +1812,13 @@ class WireClient:
     def drop(self, trigger: int | str) -> None:
         self._recorder.input(trigger, "disconnect", "-", b"")
         self.is_connected = False
+
+    def lose_link(self, trigger: int | str) -> None:
+        self._recorder.input(trigger, "disconnect", "-", b"", "link_loss")
+        self.is_connected = False
+        self.lost = True
+        if self.link_lost is not None:
+            self.link_lost()
 
     async def disconnect(self) -> bool:
         trigger = self._recorder.add("-", "disconnect")
@@ -1797,6 +1834,11 @@ class ModelClient(WireClient):
         self.bed = bed
         self.active: dict[str, int] = {}
         self.model_error: Exception | None = None
+
+    def lose_link(self, trigger: int | str) -> None:
+        self.active.clear()
+        self.bed.respond("disconnect", "-", b"", self._recorder.now_ms, lambda *_: None)
+        super().lose_link(trigger)
 
     def check_model(self) -> None:
         if self.model_error is not None:
@@ -1823,6 +1865,8 @@ class ModelClient(WireClient):
 
         try:
             return self.bed.respond(action, uuid, data, self._recorder.now_ms, notify)
+        except wire_beds.ReadDenied:
+            raise
         except Exception as err:
             # A controller may suppress failures of optional probes. Never
             # accept a broken simulation as a successful capture.
@@ -1844,15 +1888,21 @@ class ReplayClient(WireClient):
         for at, _, kind, target, payload, *args in self._events.pop(trigger, ()):
             frame = bytes.fromhex(payload)
             delay_ms = at - self._recorder.now_ms
+            if kind == "read_error":
+                if action != "read" or target != uuid or delay_ms or frame:
+                    raise ValueError(f"unexpected read error for {target}")
+                detail, = args
+                raise wire_beds.ReadDenied(detail)
             if kind == "value":
                 if action != "read" or target != uuid:
                     raise ValueError(f"unexpected read response for {target}")
                 value = frame
             elif kind == "disconnect":
+                lose = self.lose_link if args == ["link_loss"] else self.drop
                 if delay_ms > 0:
-                    asyncio.get_running_loop().call_later(delay_ms / 1000, self.drop, trigger)
+                    asyncio.get_running_loop().call_later(delay_ms / 1000, lose, trigger)
                 else:
-                    self.drop(trigger)
+                    lose(trigger)
             elif kind == "notify":
                 (index,) = args
                 if delay_ms > 0:
@@ -2151,7 +2201,11 @@ class Coordinator:
     remember_fsm_relax_capabilities = remember_limoss_keyboard_capabilities = _ignore
     remember_vibradorm_app_metadata = _ignore
     remember_vibradorm_app_floor_default = remember_remacro_led_level = _ignore
-    remember_sleep_number_mcr_client_id = remember_richmat_mh_snapshot = _ignore
+    remember_richmat_mh_snapshot = _ignore
+
+    def remember_sleep_number_mcr_client_id(self, identifier: int) -> None:
+        self.client.entry_u64["sleep_number_mcr_client_id"] = format(identifier, "x")
+
     _ble_bond_established = False
     require_persistent_command_connection = _ignore
     save_app_state = _ignore
@@ -5459,6 +5513,7 @@ def build_scenarios() -> list[Scenario]:
                     by_id[sid], id=f"{sid}:{suffix}", layout_id=sid, properties=properties
                 )
             )
+    scenarios.append(Scenario("sleep_number:unbonded", "sleep_number", layout_id="sleep_number"))
     ids = [scenario.id for scenario in scenarios]
     assert len(ids) == len(set(ids)), "duplicate scenario ids"
     return scenarios
@@ -5646,6 +5701,7 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
         **scenario.factory_kwargs,
     )
     coordinator.controller = controller
+    client.link_lost = controller.on_disconnect
     if scenario.restored_state is not None:
         controller.restore_persisted_app_state(copy.deepcopy(scenario.restored_state))
     elif scenario.bed_type == "avek" and scenario.entry_defaults is None:
@@ -6570,7 +6626,7 @@ async def _capture(
             startup_state = {"light_level": state.get(LIGHT_LEVEL), "synchro_mode": state.get(SYNCHRO_MODE)}
         calls: dict[str, wire_calls.Description] = {}
         if recorded is None:
-            plan = plan_commands(
+            plan = [] if refusal and refusal.get("connect_only") else plan_commands(
                 controller, stop_during_timed_move=scenario.stop_during_timed_move,
                 local_time=clock.local_start if model is not None else None,
             )
@@ -6585,6 +6641,11 @@ async def _capture(
                         call.update(duration_ms=1250, renew_after_ms=750)
                     calls[name] = call
                     indexed[name] = Command(name, _operation(controller, recorder, clock, call), True, True)
+                if not refusal and scenario.bed_type in {"sleep_number", "sleep_number_mcr"}:
+                    for name in ("fault:link_loss", "after_reconnect:read_positions"):
+                        call = {"method": "read_positions", "args": [], "kwargs": {}}
+                        calls[name] = call
+                        indexed[name] = Command(name, _operation(controller, recorder, clock, call), True)
         else:
             calls = {name: row["call"] for name, row in recorded.items()
                      if name not in {"connect", "background"}}
@@ -6624,8 +6685,12 @@ async def _capture(
                 _before(client, scenario, command, trigger, shus_feedback)
             else:
                 client.respond(trigger, "before", "-")
+            if row_id == "fault:link_loss" and isinstance(client, ModelClient):
+                asyncio.get_running_loop().call_later(0.050, client.lose_link, trigger)
             starts[row_id] = recorder.now_ms
             result = await _run_command(controller, recorder, clock, command)
+            if client.lost:
+                result["elapsed_ms"] = recorder.now_ms - starts[row_id]
             if result["status"] == "unsupported" and len(recorder.device) != previous_inputs:
                 result["inputs"] = True
             if shus_feedback is not None:
@@ -6649,16 +6714,32 @@ async def _capture(
             if model is not None and not client.is_connected and row_id != next(reversed(indexed)):
                 key = f"reconnect:{row_id}"
                 calls[key] = {"reconnect": hooks, "after": row_id}
+                if client.lost:
+                    calls[key]["first_handle"] = 257
+                if client.entry_u64:
+                    calls[key]["entry_u64"] = dict(client.entry_u64)
                 reconnects[row_id] = key
             if row_id in reconnects:
                 key = reconnects[row_id]
                 if client.is_connected:
                     raise ValueError(f"{key} requires a disconnected client")
-                controller.on_disconnect()
+                reconnect = calls[key]
+                if not client.lost:
+                    controller.on_disconnect()
+                client.lost = False
                 client.is_connected = True
                 starts[key] = recorder.now_ms
-                controller = await _build(scenario, client, zone=clock.zone)
-                commands[key] = await _connect(controller, recorder, clock, calls[key]["reconnect"])
+                if "first_handle" in reconnect:
+                    client.services = FakeServices({**layout, "first_handle": reconnect["first_handle"]})
+                    client.rebound = True
+                persisted = reconnect.get("entry_u64", {})
+                if client.entry_u64 != persisted:
+                    raise ValueError("wrong persisted identifier")
+                entry = {**scenario.entry_data, **{k: int(v, 16) for k, v in persisted.items()}}
+                controller = await _build(replace(scenario, entry_data=entry), client, zone=clock.zone)
+                commands[key] = await _connect(controller, recorder, clock, reconnect["reconnect"])
+                if "first_handle" in reconnect:
+                    commands[key]["handles"] = [[k, c.uuid] for k, c in client.services.characteristics.items()]
         # Let delayed work from the final command run before cleanup cancels it.
         clock.begin_phase()
         await asyncio.sleep(DRAIN_WINDOW_S)
@@ -6716,10 +6797,14 @@ async def _capture(
         for step, (name, result) in enumerate(visible):
             result["step"] = step
             result["call"] = calls[name]
-            if model is not None and "error" in result:
+            if model is not None and ("error" in result or result["status"] == "timeout"):
                 reason = model.intended(
-                    name, result["error"], result.get("detail", ""), declared=name in declared
+                    name, result.get("error", result["status"]), result.get("detail", ""), declared=name in declared
                 )
+                if name == "fault:link_loss":
+                    if (result.get("elapsed_ms") != getattr(model, "loss_deadline_ms", None)
+                            or len(result.get("writes", [])) != 1):
+                        reason = None
                 if reason:
                     result["intended"] = reason
             if recorded is not None and name in recorded and "intended" in recorded[name]:

@@ -84,7 +84,7 @@ async def survey(snapshot: dict[str, Any]) -> None:
             commands = await plan(sid, entry["info"], snapshot["capture"]["entry_defaults"], frozen)
             stored = {
                 row.get("name", name) for name, row in entry["commands"].items()
-                if not row.get("inputs") and not name.startswith(("lease:", "reconnect:"))
+                if not row.get("inputs") and not name.startswith(("lease:", "reconnect:", "fault:", "after_reconnect:"))
             }
             seen: dict[str, str] = {}
             for command in commands:

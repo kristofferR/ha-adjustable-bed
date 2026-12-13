@@ -700,3 +700,53 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 07:07:42 --check 2,472/2,472 in 317.075 s wall, 923.667 s CPU.
   37,726,780 bytes (gzip 2,504,273), +517 raw. 32 focused tests passed.
   No new model lines, failure reclassifications or production changes.
+
+- 07:08:03 random input checkpoint +248/−21 total, +190/−14 source
+  and tests. 07:08:09 inserted seven rows and the new negative scenario.
+  Total 2,473 scenarios, 141,827 commands, 37,751,103 bytes (gzip
+  2,507,493). 07:08:49 replay with capture inputs disabled and JSON map
+  keys sorted passed 3/3. 324 family and device tests passed. 07:09:17
+  extra seed 2 passed 2,472/2,472 on the previous checkpoint in 323.633 s.
+- 07:10:42 the first complete fault check was externally terminated (143)
+  with no output. 07:11:05 restarted. The tracker caught a distinction
+  between HJBed's refused selection (14 local default publications, zero
+  traffic) and unbonded authentication (three rejected reads, no published
+  state). Restricted the stricter publication rule to connect-only probes.
+  07:11:14 all three Sleep Number and three HJBed cases Full. 07:12:08
+  25/25 non-partition tests, Ruff and whole-project ty passed. The new
+  reconnect guard catches the tampered identity before a comparison of
+  bind writes. A second mutation changes both copies to test that comparison.
+
+### Family file prototype, in parallel with fault validation
+
+- 07:08:46 split and joined 196 self-contained files plus the scenario
+  index. The first focused capture was missing the unrelated AR Connect
+  test vectors in the scratch copy. This exposed a remaining dependency of
+  capture on global scenario construction. Added the two test data links
+  to that copy. No such dependency for replay of converted scenarios.
+  07:09:17 second split 1.652 s, join 1.857 s, 38,143,346 bytes total.
+  Export identical byte-for-byte. The full two-seed and replay checks on
+  just the Sleep Number shard and one negative case took 3.816 and 3.641 s.
+- 07:09:41–07:09:46 removed the master fixture from the scratch copy.
+  Concurrent ORE and Sleep Number writers took 4.734 s together. Every
+  digest including the index matched. Rejoined exactly. 07:11:23 changed
+  only one occurrence of the saved identity. The focused check rejected
+  both stale bytes and the resulting replay mismatch. Updating only Sleep
+  Number restored all digests. 07:12:16 started extracting per-family capture
+  choices. 07:14:13 standalone captures of six families from the new
+  module registry matched their shards byte-for-byte.
+- 07:14:37 began Alya model construction from the four builder tables and
+  sixteen parser examples. The routes selecting the inbound parser do not
+  always select the same outbound builder.
+
+### Fault checkpoint
+
+- 07:14:45 both hash seeds passed all eight partitions. The workers had
+  loaded the pre-correction tracker and tamper test. Those two cases
+  failed as expected in that run. 07:15:12 both passed on disk, in addition
+  to the 25-test rerun. 07:16:22 first Alya trial, 13/13 replayed. Of 530
+  previous errors, 176 remain. 78 depend on the simulated massage state.
+- 07:16:58 full --check 2,473/2,473, 352.352 s wall / 984.639 s CPU.
+  All 2,472 prior cases present. 7 Full families, 357 Full scenarios.
+  +207/−24 source and tests including model +23/−3, 387 model lines in
+  total for Sleep Number. No new production bugs identified in the faults.

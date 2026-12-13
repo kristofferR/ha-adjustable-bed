@@ -10,7 +10,7 @@ import asyncio
 import json
 import zlib
 
-from . import Notify
+from . import Notify, ReadDenied
 
 _AUTH = "8d4675a5-b5fa-42b2-b587-0ee71c46b709"
 _BAM = "421e00f3-ae76-4c49-ab6e-39e4df4a5333"
@@ -64,7 +64,13 @@ def _motor(side: str, location: str) -> int:
 
 
 class Fuzion:
-    def __init__(self) -> None:
+    loss_deadline_ms = 7135
+
+    def __init__(self, *, bonded: bool = True) -> None:
+        self.refusal = None if bonded else {
+            "error": "BleakError", "detail": "Insufficient authentication",
+            "read": _AUTH, "attempts": 3, "connect_only": True,
+        }
         self.generation = 0
         self.session = b""
         self.subscribed = False
@@ -93,7 +99,9 @@ class Fuzion:
             self.written.clear()
             self.subscribed = False
         if action == "read" and uuid == _AUTH:
-            self.session = _SESSION
+            if self.refusal:
+                raise ReadDenied(self.refusal["detail"])
+            self.session = (int.from_bytes(_SESSION) + self.generation).to_bytes(16)
             return self.session
         if action == "subscribe" and uuid == _BAM and self.session:
             self.subscribed = True
@@ -189,6 +197,10 @@ class Fuzion:
         return "PASS:" + value
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if name == "fault:link_loss" and error == "timeout":
+            return "Lost the pending BAM reply before its deadline"
+        if name == "connect" and self.refusal and error == self.refusal["error"] and detail == self.refusal["detail"]:
+            return "Auth reads require a bonded link"
         if (
             not declared
             and name in {"turn_footwarming_off", "turn_footwarming_on"}
@@ -205,6 +217,8 @@ def _checksum(body: bytes) -> bytes:
 
 
 class MCR:
+    loss_deadline_ms = 907
+
     """UART binding, split-king position and control queries (report P2)."""
 
     def __init__(self) -> None:
@@ -364,4 +378,10 @@ class MCR:
         return b""
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            name == "fault:link_loss"
+            and error == "ConnectionError"
+            and detail == "Sleep Number command belongs to an ended BLE session"
+        ):
+            return "MCR refuses to continue a query on an ended session"
         return None

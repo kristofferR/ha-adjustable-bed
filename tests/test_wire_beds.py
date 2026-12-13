@@ -282,3 +282,42 @@ async def test_mcr_reassembles_split_bind_and_requires_new_binding_after_disconn
         bed.respond("write", rx, bind, 150, notify)
         await asyncio.sleep(0.13)
         assert notify.call_count == 4
+
+
+def test_link_loss_requires_new_handles_and_another_authenticated_read(monkeypatch):
+    snapshot = json.loads(wire.SNAPSHOT_PATH.read_text())
+    forbidden = Mock(side_effect=AssertionError("used capture inputs during fault replay"))
+    monkeypatch.setattr(wire, "plan_commands", forbidden)
+    monkeypatch.setattr(wire, "capture_client", forbidden)
+    ids = ["sleep_number", "sleep_number_mcr", "sleep_number:unbonded"]
+    with asyncio.Runner(debug=False) as runner:
+        assert runner.run(wire.replay(snapshot, ids)) == {}
+        for sid in ids[:2]:
+            case = snapshot["scenarios"][sid]
+            commands = case["commands"]
+            lost = commands["fault:link_loss"]
+            assert lost["intended"] and lost["elapsed_ms"] > 50
+            assert [lost["at_ms"] + 50, "before:fault:link_loss", "disconnect", "-", "", "link_loss"] in case["info"]["device"]
+            rebind = commands["reconnect:fault:link_loss"]
+            assert rebind["status"] == commands["after_reconnect:read_positions"]["status"] == "ok"
+            rebind["call"]["first_handle"] = 1
+            assert "handles" in runner.run(wire.replay(snapshot, [sid]))[sid]
+        case = snapshot["scenarios"][ids[-1]]
+        case["info"]["device"].pop()
+        assert ids[-1] in runner.run(wire.replay(snapshot, [ids[-1]]))
+    forbidden.assert_not_called()
+
+
+async def test_lost_link_and_stale_characteristics_reject_writes() -> None:
+    recorder = wire.Recorder(wire.FakeClock())
+    client = wire.ReplayClient(recorder, {"pool": ["control"]}, [])
+    old = client.services.get_characteristic("control")
+    client.lose_link(0)
+    with pytest.raises(ConnectionError, match="lost"):
+        await client.write_gatt_char(old, b"1")
+    client.services = wire.FakeServices({"pool": ["control"], "first_handle": 257})
+    client.lost = False
+    client.rebound = True
+    with pytest.raises(ValueError, match="stale"):
+        await client.write_gatt_char(old, b"1")
+    assert not recorder.events

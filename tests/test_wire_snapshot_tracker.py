@@ -117,3 +117,18 @@ def test_refused_link_requires_the_expected_error_and_no_writes_in_either_run() 
     del info["second"]["commands"]["head_up"]
     commands["connect"]["detail"] = "Different error"
     assert tracker.level(case) != "FULL"
+
+
+def test_auth_refusal_requires_all_reads_and_only_the_expected_read_errors() -> None:
+    snapshot = json.loads((_ROOT / "tests/fixtures/wire_snapshot.json").read_text(encoding="utf-8"))
+    case = snapshot["scenarios"]["sleep_number:unbonded"]
+    assert tracker.level(case) == "FULL"
+    events = case["info"]["device"]
+    last = events.pop()
+    assert tracker.level(case) != "FULL"
+    events.append(last)
+    last[3] = "other-uuid"
+    assert tracker.level(case) != "FULL"
+    last[3] = events[0][3]
+    case["commands"]["connect"]["writes"][0][2] = True
+    assert tracker.level(case) != "FULL"

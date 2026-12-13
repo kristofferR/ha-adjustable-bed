@@ -282,7 +282,7 @@ def test_background_reads_map_to_the_right_operation_at_equal_times() -> None:
         for index, operation in zip(background["operation_ids"], expand(background), strict=True):
             operations.insert(index - 1, operation)
         for _, index, kind, uuid, *_ in scenario["info"]["device"]:
-            if kind == "value":
+            if kind in {"value", "read_error"}:
                 assert operations[index - 1] == ("read", uuid), sid
 
 
@@ -313,6 +313,9 @@ def test_mcr_bind_replay_depends_on_recorded_input() -> None:
     with asyncio.Runner(debug=False) as runner:
         assert runner.run(tool.replay(snapshot)) == {}
         case["info"]["entropy"][0][2] = "0102030405060708"
+        assert "wrong persisted identifier" in runner.run(tool.replay(snapshot))[sid]
+        stored = case["commands"]["reconnect:fault:link_loss"]["call"]["entry_u64"]
+        stored["sleep_number_mcr_client_id"] = "102030405060708"
         assert "connect write 1" in runner.run(tool.replay(snapshot))[sid]
         del case["info"]["entropy"]
         assert sid in runner.run(tool.replay(snapshot))

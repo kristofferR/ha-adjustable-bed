@@ -71,16 +71,32 @@ def _complete(commands: dict, no_lease: bool) -> bool:
     return True
 
 
-def _refused(commands: dict, expected: dict) -> bool:
+def _refused(commands: dict, expected: dict, device: list) -> bool:
     """Keep negative setup probes honest. No successful traffic on a refused session."""
     connect = commands["connect"]
+    if expected.get("connect_only"):
+        attempts = expected.get("attempts", 0)
+        reads = connect.get("writes", [])
+        if not (
+            set(commands) == {"connect"} and attempts > 0
+            and len(reads) == 1 and len(reads[0]) == 6
+            and reads[0][2:] == ["read", "", attempts, 0]
+            and reads[0][1] and expected.get("read", "").startswith(reads[0][1])
+            and device == [
+                [reads[0][0], i + 1, "read_error", expected["read"], "", expected["detail"]]
+                for i in range(attempts)
+            ]
+        ):
+            return False
+    elif device or any(row.get("writes") for row in commands.values()):
+        return False
     return (
         bool(expected.get("error") and expected.get("detail"))
         and connect.get("call", {}).get("refusal") == expected
         and connect.get("error") == expected["error"] and connect.get("detail") == expected["detail"]
         and connect["status"] == "error"
         and all(
-            not row.get("writes") and not key.startswith(("lease:", "reconnect:"))
+            not key.startswith(("lease:", "reconnect:"))
             and (row["status"] == "no_writes" or row["status"] == "error" and row.get("intended"))
             for key, row in commands.items()
         )
@@ -96,10 +112,11 @@ def level(scenario: dict) -> str:
         if (
             info.get("connect_error") == refusal.get("error") and info.get("no_lease")
             and {"setup", "device", "published"} <= info.keys() and not info.get("gaps")
-            and not info["device"] and not second.get("device") and not second.get("device_changes")
+            and not (refusal.get("connect_only") and info["published"])
+            and not {"device", "device_changes", "published", "published_changes"} & second.keys()
             and second.get("instant") == 1 and isinstance(second.get("commands"), dict)
             and all(
-                _refused(run, refusal) and _complete(run, True)
+                _refused(run, refusal, info["device"]) and _complete(run, True)
                 for run in (commands, {**commands, **second["commands"]})
             )
         ):

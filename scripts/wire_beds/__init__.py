@@ -8,6 +8,10 @@ from typing import Any, Protocol
 Notify = Callable[[str, bytes], None]
 
 
+class ReadDenied(Exception):
+    """A planned BLE read failure from the receiver."""
+
+
 class Bed(Protocol):
     def respond(
         self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify,
@@ -27,7 +31,7 @@ def create(bed_type: str, variant: str | None, sid: str, layout: dict[str, Any])
     if bed_type == "sleep_number":
         from .sleep_number import Fuzion
 
-        return Fuzion()
+        return Fuzion(bonded=sid != "sleep_number:unbonded")
     if bed_type == "sleep_number_mcr":
         from .sleep_number import MCR
 
