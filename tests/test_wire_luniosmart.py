@@ -4,7 +4,6 @@ from datetime import datetime
 from unittest.mock import Mock
 
 import pytest
-from freezegun import freeze_time
 
 from scripts import wire_contract, wire_snapshot, wire_store
 from scripts.wire_beds import Route
@@ -61,8 +60,7 @@ async def test_mixed_services_select_writer_notify_and_query_independently() -> 
         "properties": {NORDIC_TX: ["write"], W1_TX: ["write-without-response", "notify"], W1_RX: ["notify"]},
     }
     scenario = Scenario("luniosmart:S5", "luniosmart", entry_data={"motor_count": 2})
-    with freeze_time(wire_snapshot.FROZEN_NOW, real_asyncio=True) as frozen:
-        case = await wire_snapshot.capture_scenario(scenario, layout, frozen)
+    case = await wire_snapshot.capture_scenario(scenario, layout)
     assert case["receiver"] == "model"
     assert case["commands"]["connect"]["writes"] == [
         [0, W1_TX, "notify", "", 1, 0],

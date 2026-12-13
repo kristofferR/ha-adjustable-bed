@@ -2787,6 +2787,16 @@ async def capture_scenario(
     """Use a fresh connection for each instant. Store only the second pass's deltas."""
     from homeassistant.util import dt as dt_util
 
+    if frozen is None:
+        # Standalone scenario tests also need a virtual monotonic clock.
+        # Load HA's datetime decoders before freezing time, as in capture_all.
+        from freezegun import freeze_time
+
+        import custom_components.adjustable_bed.controller_factory  # noqa: F401
+
+        with freeze_time(FROZEN_NOW, real_asyncio=True) as clock:
+            return await capture_scenario(scenario, layout, clock, saved=saved)
+
     async def session(second: bool, entry: dict[str, Any] | None) -> dict[str, Any]:
         baseline = asyncio.all_tasks()
         try:
