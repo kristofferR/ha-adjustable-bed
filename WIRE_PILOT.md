@@ -1432,3 +1432,37 @@ only touches the test harness, test data, local tracker generator and its reader
   complete fresh captures with both seeds and independent replay partitions.
   Slowest partition 83.57 s, below the 300 s per-test timeout. Whole-project
   type analysis, Ruff and whitespace checks passed.
+
+### Virtual clock performance
+
+- 13:42:51 tested shorter settling periods during the two-clock rollout.
+  At 13:47:07 one capture finished in 255.859 s, but changing 20 and
+  200 turns to 6 and 40 changed 98 scenarios. Rejected that result and
+  kept the previous settling limits, including ties at equal deadlines.
+- 13:48:34 tested skipping repeated polls only when CPython's ready
+  queue held virtual timers alone. 13:51:20 one capture took 166.493 s
+  but advanced too early in Avek, Sleep Number and Solace Flexirest QMS2.
+  A completed task or cancellation means a waiter can resume now.
+- 13:52:13 to 13:54:48 a corrected capture took 154.601 s. The complete
+  50,897,781-byte export matched byte for byte. Unrecognized loop or
+  callback types and pending real timers retain the conservative path.
+- 13:56:16 reproduced the race with a chain of callbacks and a pending
+  wait_for result. The incorrect shortcut advanced a second too early.
+  The corrected clock and original both stayed at zero. Added that case
+  and a tied sleep and timeout to the clock tests. Three targeted tests
+  and the type and lint checks passed.
+- 13:57:41 the independent replay started at 13:49:23 with the previous
+  clock completed in 498.069 s. All 2,473 sessions matched using only
+  the export with model creation, input loading, plan construction and
+  file access to family data and model modules forbidden.
+- 13:55:44 to 13:58:27 both hash seeds and replay passed in 162.839 s
+  wall, 465.829 s CPU. This compares to 593.374 s with all the same
+  plans before optimization, and 293.243 s on the original schema 3.
+  Concurrency on the shared host varied. No new simulation gaps,
+  intended rejections or controller bugs. Zero model or fixture changes.
+- 14:01:17 all 348 selected tests passed in 200.604 s wall with three
+  workers, including every capture and replay partition. The slowest
+  partition took 25.22 s. A separate pre-change check for the next step
+  found three Konfurt comparisons still assuming the schema 3 shape.
+  Those tests compare different GATT inputs and unnormalized clock
+  deltas. Investigate separately from the timing change.

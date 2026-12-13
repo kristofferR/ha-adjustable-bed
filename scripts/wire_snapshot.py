@@ -1493,9 +1493,31 @@ def virtual_time(clock: FakeClock) -> Generator[None]:
         for name in ("sleep", "wait", "wait_for", "timeout", "timeout_at", "get_running_loop")
     }
     real_wait = real["wait"]
+    loop = real["get_running_loop"]()
+    waiting: dict[asyncio.Task[Any], Callable[[], bool]] = {}
+
+    def only_timers_ready() -> bool:
+        # CPython's ready queue lets us prove a round can only poll virtual
+        # timers. Other loops (or any pending callback) keep the full delay.
+        ready = getattr(loop, "_ready", None)
+        if ready is None or getattr(loop, "_scheduled", True):
+            return False
+        for handle in ready:
+            step = getattr(handle, "_callback", None)
+            if (
+                type(step).__name__ != "TaskStepMethWrapper"
+                or getattr(step, "__self__", None) not in waiting
+            ):
+                return False
+        # A wait_for polling a completed task can already resume, even if
+        # there is no wakeup callback in the queue.
+        return not any(task.cancelling() or done() for task, done in waiting.items())
 
     async def wait_until(deadline: float, quiet: int, stop: Callable[[], bool]) -> bool:
         """Wait until ``deadline`` is the earliest pending one; False if ``stop()`` first."""
+        task = asyncio.current_task(loop=loop)
+        assert task is not None
+        waiting[task] = stop
         clock.sleepers.append(deadline)
         clock.activity += 1
         try:
@@ -1509,6 +1531,15 @@ def virtual_time(clock: FakeClock) -> Generator[None]:
                         still += 1
                         if still >= quiet:
                             break
+                        # Equal deadlines need all their settling turns for
+                        # the usual sleep-before-timeout ordering.
+                        if (
+                            still >= 3
+                            and deadline == min(clock.sleepers)
+                            and clock.sleepers.count(deadline) == 1
+                            and only_timers_ready()
+                        ):
+                            break
                     else:
                         seen, still = clock.activity, 0
                 if not stop() and deadline <= min(clock.sleepers):
@@ -1516,6 +1547,7 @@ def virtual_time(clock: FakeClock) -> Generator[None]:
                     return True
             return False
         finally:
+            del waiting[task]
             clock.sleepers.remove(deadline)
             clock.activity += 1
 
@@ -1609,7 +1641,6 @@ def virtual_time(clock: FakeClock) -> Generator[None]:
         await wait_until(clock.now + timeout, TIMEOUT_SETTLE_YIELDS, finished)
         return {f for f in futures if f.done()}, {f for f in futures if not f.done()}
 
-    loop = real["get_running_loop"]()
     previous_factory = loop.get_task_factory()
 
     def counting_factory(loop: asyncio.AbstractEventLoop, coro: Any, **kwargs: Any) -> Any:

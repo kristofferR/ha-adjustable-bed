@@ -279,6 +279,31 @@ async def test_virtual_clock_orders_sleeps_and_timeouts() -> None:
     assert asyncio.timeout_at is real_timeout_at
 
 
+async def test_clock_waits_for_callbacks_and_uncollected_results() -> None:
+    """A completed wait_for is runnable even before its caller polls again."""
+    tool = _load_tool()
+    clock = tool.FakeClock()
+    with tool.virtual_time(clock):
+        loop = asyncio.get_running_loop()
+        result = loop.create_future()
+
+        def finish_after(turns: int) -> None:
+            if turns:
+                loop.call_soon(finish_after, turns - 1)
+            else:
+                result.set_result("done")
+
+        # Complete the future immediately before the earlier timer's turn.
+        loop.call_soon(finish_after, 7)
+        timer = asyncio.create_task(asyncio.sleep(1))
+        assert await asyncio.wait_for(result, 5) == "done"
+        assert clock.now == 0 and not timer.done()
+        await timer
+        assert clock.now == 1
+        assert await asyncio.wait_for(asyncio.sleep(1, "tie"), 1) == "tie"
+        assert clock.now == 2
+
+
 def test_background_reads_map_to_the_right_operation_at_equal_times() -> None:
     """Reconstruct operation order using the fixture alone, including simultaneous reads."""
     snapshot = wire_store.load()
