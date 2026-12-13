@@ -1,7 +1,7 @@
 {
   "scenarios": {
-    "mline": {"bed_type": "mline", "protocol_variant": "sleep", "entry_data": {"product_type": "two"}, "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
-    "mline:ffe": {"bed_type": "mline", "protocol_variant": "sleep", "entry_data": {"product_type": "two"}, "layout_id": "mline:ffe", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "mline": {"receiver_options": {"truncated_live": true}, "bed_type": "mline", "protocol_variant": "sleep", "entry_data": {"product_type": "two"}, "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "mline:ffe": {"receiver_options": {"legacy_sensor": true}, "bed_type": "mline", "protocol_variant": "sleep", "entry_data": {"product_type": "two"}, "layout_id": "mline:ffe", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "mline:okin:four": {"bed_type": "mline", "protocol_variant": "okin", "entry_data": {"product_type": "four", "has_massage": true}, "layout_id": "mline", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "mline:okin:triple": {"bed_type": "mline", "protocol_variant": "okin", "entry_data": {"product_type": "triple", "has_massage": true}, "layout_id": "mline", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "mline:okin:two": {"bed_type": "mline", "protocol_variant": "okin", "entry_data": {"product_type": "two", "has_massage": true}, "layout_id": "mline", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
