@@ -1282,8 +1282,9 @@ def ergomotion_4_profile(style: str) -> AppProfile:
         layout=style,
         actions=(),
         alarm=AlarmTableScheduleSpec(128, 3),
-        shutdown_count=1,
-        shutdown_delay_ms=0,
+        # C381: the app's one-key shutdown repeats four times, 200 ms apart.
+        shutdown_count=4,
+        shutdown_delay_ms=200,
     )
 
 

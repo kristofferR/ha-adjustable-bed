@@ -4429,7 +4429,7 @@ physical/parent target once when configuring shared state.
 | Clock | `E7 80 01 year_minus_1900 month_minus_1 day hour24 minute second checksum` | `sync_clock` action |
 | Weekly alarms | `ED 80 03` + 3 × `[hour minute weekday_bits wake]` + checksum | `set_alarm` |
 | One-time alarms | `ED 80 02` + 3 × `[delta_hours delta_minutes delta_seconds wake]` + checksum | `set_alarm` |
-| Wake vibration dismissal | `E1 80 04 9A`, once | Dismiss wake vibration button |
+| Wake vibration dismissal | 4 × `E1 80 04 9A`, 200 ms apart | Dismiss wake vibration button |
 | Meditation start, M14 or Flex3 Massage | `04 02 48 00 00 00`, wait 200 ms, query ×3 | Start meditation button |
 | Meditation start, M21 or 20th Anniversary | `04 02 00 01 10 00`, wait 200 ms, query ×3 | Start meditation button |
 | Meditation stop | `04 02 08 00 00 00`, wait 200 ms, query ×3 | Stop meditation button |

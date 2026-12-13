@@ -31254,7 +31254,7 @@
 "lights_on": {"error":"ValueError","status":"error","writes":[]},
 "lights_off": {"error":"ValueError","status":"error","writes":[]},
 "async_refresh_diagnostics": {"status":"no_writes"},
-"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
+"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
 "sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e00020304050b",1,0]]},
 "light_color": {"error":"ValueError","status":"error","writes":[]},
 "hold_c049": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe160080000086",10,107],[1000,"0000ffe9",true,"e5fe160000000006",1,0]]},
@@ -31292,7 +31292,7 @@
 "button:c068": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1610000000f6",10,107],[1000,"0000ffe9",true,"e5fe160000000006",1,0]]},
 "button:c069": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600400000c6",10,107],[1000,"0000ffe9",true,"e5fe160000000006",1,0]]},
 "button:c070": {"status":"ok","writes":[[0,"0000ffe9",true,"e5fe1600100000f6",1,0]]},
-"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]}
+"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]}
 }},
 "ergomotion_4:4194RGB": {
 "info": {"bed_type": "ergomotion_4", "controller": "Ergomotion4Controller", "gaps": ["lights_off"], "module": "ergomotion4.controller", "pulse": [10, 100]},
@@ -31316,8 +31316,8 @@
 "lights_on": {"status":"no_writes"},
 "lights_off": {"status":"timeout","writes":[[0,"0000ffe9",true,"040200020000",1,0],[607,"0000ffe9",true,"00b0",3,307]]},
 "async_refresh_diagnostics": {"status":"no_writes"},
-"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040e02",1,0]]},
+"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
+"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040f01",1,0]]},
 "light_color": {"status":"ok","writes":[[0,"0000ffe9",true,"0a02000000000101bb007fff00",1,0]]},
 "hold_c004": {"status":"ok","writes":[[0,"0000ffe9",true,"0402000000a0",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "hold_c005": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000050",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
@@ -31339,7 +31339,7 @@
 "button:c027": {"status":"ok","writes":[[0,"0000ffe9",true,"0a02000000000101bb007fff00",1,0]]},
 "button:c028": {"status":"ok","writes":[[0,"0000ffe9",true,"0a02000000000101bbcce6ff00",1,0]]},
 "button:c029": {"status":"ok","writes":[[0,"0000ffe9",true,"0a02000000000101bb66b3ff00",1,0]]},
-"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]}
+"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]}
 }},
 "ergomotion_4:M10": {
 "info": {"bed_type": "ergomotion_4", "controller": "Ergomotion4Controller", "module": "ergomotion4.controller", "pulse": [10, 100]},
@@ -31363,8 +31363,8 @@
 "lights_on": {"error":"ValueError","status":"error","writes":[]},
 "lights_off": {"error":"ValueError","status":"error","writes":[]},
 "async_refresh_diagnostics": {"status":"no_writes"},
-"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040a06",1,0]]},
+"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
+"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040b05",1,0]]},
 "light_color": {"error":"ValueError","status":"error","writes":[]},
 "hold_c071": {"status":"ok","writes":[[0,"0000ffe9",true,"040200008000",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "hold_c073": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000008",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
@@ -31389,7 +31389,7 @@
 "button:c082": {"status":"ok","writes":[[0,"0000ffe9",true,"040204000000",1,0],[607,"0000ffe9",true,"00b0",3,307]]},
 "button:c083": {"status":"ok","writes":[[0,"0000ffe9",true,"040200004000",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "button:c084": {"status":"ok","writes":[[0,"0000ffe9",true,"040200001000",1,0]]},
-"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]}
+"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]}
 }},
 "ergomotion_4:M14": {
 "info": {"bed_type": "ergomotion_4", "controller": "Ergomotion4Controller", "module": "ergomotion4.controller", "pulse": [10, 100]},
@@ -31413,8 +31413,8 @@
 "lights_on": {"error":"ValueError","status":"error","writes":[]},
 "lights_off": {"error":"ValueError","status":"error","writes":[]},
 "async_refresh_diagnostics": {"status":"no_writes"},
-"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040a06",1,0]]},
+"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
+"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040b05",1,0]]},
 "light_color": {"error":"ValueError","status":"error","writes":[]},
 "hold_c111": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000004",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "hold_c112": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000002",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
@@ -31435,7 +31435,7 @@
 "button:c119": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000200",1,0],[607,"0000ffe9",true,"00b0",3,307]]},
 "button:c120": {"status":"ok","writes":[[0,"0000ffe9",true,"040200001000",1,0]]},
 "button:c121": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000008",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
-"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
+"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
 "button:meditation_start": {"status":"ok","writes":[[0,"0000ffe9",true,"040248000000",1,0],[507,"0000ffe9",true,"00b0",3,307]]},
 "button:meditation_stop": {"status":"ok","writes":[[0,"0000ffe9",true,"040208000000",1,0],[507,"0000ffe9",true,"00b0",3,307]]}
 }},
@@ -31461,8 +31461,8 @@
 "lights_on": {"status":"no_writes"},
 "lights_off": {"status":"timeout","writes":[[0,"0000ffe9",true,"040200020000",1,0],[607,"0000ffe9",true,"00b0",3,307]]},
 "async_refresh_diagnostics": {"status":"no_writes"},
-"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040e02",1,0]]},
+"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
+"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040f01",1,0]]},
 "light_color": {"status":"ok","writes":[[0,"0000ffe9",true,"090a0002000001ff800000",1,0]]},
 "hold_c174": {"status":"ok","writes":[[0,"0000ffe9",true,"040200008000",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "hold_c176": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000008",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
@@ -31484,7 +31484,7 @@
 "button:c184": {"status":"ok","writes":[[0,"0000ffe9",true,"090a0002000001ff800000",1,0]]},
 "button:c185": {"status":"ok","writes":[[0,"0000ffe9",true,"090a000200000133190000",1,0]]},
 "button:c186": {"status":"ok","writes":[[0,"0000ffe9",true,"090a0002000001994c0000",1,0]]},
-"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]}
+"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]}
 }},
 "ergomotion_4:M22": {
 "info": {"bed_type": "ergomotion_4", "controller": "Ergomotion4Controller", "module": "ergomotion4.controller", "pulse": [10, 100]},
@@ -31508,8 +31508,8 @@
 "lights_on": {"error":"ValueError","status":"error","writes":[]},
 "lights_off": {"error":"ValueError","status":"error","writes":[]},
 "async_refresh_diagnostics": {"status":"no_writes"},
-"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040a06",1,0]]},
+"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
+"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040b05",1,0]]},
 "light_color": {"error":"ValueError","status":"error","writes":[]},
 "hold_c221": {"status":"ok","writes":[[0,"0000ffe9",true,"040200002000",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "rename_device": {"status":"ok","writes":[[0,"0000ffe9",true,"ef0242656400000000000000000000000003",1,0]]},
@@ -31531,7 +31531,7 @@
 "button:c222": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000100",1,0],[607,"0000ffe9",true,"00b0",3,307]]},
 "button:c223": {"status":"ok","writes":[[0,"0000ffe9",true,"040202000000",1,0],[607,"0000ffe9",true,"00b0",3,307]]},
 "button:c224": {"status":"ok","writes":[[0,"0000ffe9",true,"040200001000",1,0]]},
-"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]}
+"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]}
 }},
 "ergomotion_4:M30": {
 "info": {"bed_type": "ergomotion_4", "controller": "Ergomotion4Controller", "module": "ergomotion4.controller", "pulse": [10, 100]},
@@ -31555,15 +31555,15 @@
 "lights_on": {"error":"ValueError","status":"error","writes":[]},
 "lights_off": {"error":"ValueError","status":"error","writes":[]},
 "async_refresh_diagnostics": {"status":"no_writes"},
-"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040907",1,0]]},
+"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
+"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040a06",1,0]]},
 "light_color": {"error":"ValueError","status":"error","writes":[]},
 "hold_c255": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000002",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "hold_c256": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000001",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "rename_device": {"status":"ok","writes":[[0,"0000ffe9",true,"ef0242656400000000000000000000000003",1,0]]},
 "button:c255": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000002",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "button:c256": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000001",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
-"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]}
+"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]}
 }},
 "ergomotion_4:custom": {
 "info": {"bed_type": "ergomotion_4", "controller": "Ergomotion4Controller", "module": "ergomotion4.controller", "pulse": [10, 100]},
@@ -31587,8 +31587,8 @@
 "lights_on": {"error":"ValueError","status":"error","writes":[[0,"0000ffe9",true,"00b0",1,0]]},
 "lights_off": {"error":"ValueError","status":"error","writes":[[0,"0000ffe9",true,"00b0",1,0]]},
 "async_refresh_diagnostics": {"status":"no_writes"},
-"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]},
-"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203040f01",1,0]]},
+"stop_wake_routine": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]},
+"sync_clock": {"status":"ok","writes":[[0,"0000ffe9",true,"e780017e000203041000",1,0]]},
 "light_color": {"error":"ValueError","status":"error","writes":[]},
 "hold_c001": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000008",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "hold_c006": {"status":"ok","writes":[[0,"0000ffe9",true,"040200000004",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
@@ -31613,7 +31613,7 @@
 "button:c044": {"status":"ok","writes":[[0,"0000ffe9",true,"040200010000",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "button:c045": {"status":"ok","writes":[[0,"0000ffe9",true,"040200002000",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
 "button:c046": {"status":"ok","writes":[[0,"0000ffe9",true,"040200004000",10,107],[1300,"0000ffe9",true,"00b0",3,307]]},
-"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",1,0]]}
+"button:dismiss_alarm": {"status":"ok","writes":[[0,"0000ffe9",true,"e180049a",4,207]]}
 }},
 "ergomotion_app": {
 "info": {"bed_type": "ergomotion_app", "controller": "ErgomotionAppController", "module": "ergomotion_app", "pulse": [10, 100]},
