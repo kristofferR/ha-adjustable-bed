@@ -570,3 +570,35 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
   All 768 previous calls retained, 54 intended rejections. No confirmed
   integration bug. The harness dropped repeated labels, queued menu state
   during a later unrelated probe and failed to renew the live lease.
+
+### HJBed checkpoint
+
+- 06:39:34 applied the trial. Lint + whole-project types passed. 06:39:44–51
+  capture 3.814 s and replay 3.073 s, tracker 3/3 Full. 37,292,978 bytes,
+  gzip 2,467,208. New totals 141,766 commands, 1,504 gaps, 6 Full families.
+  All 74 errors were intended, zero new integration defects. Two corrected
+  notification UUIDs, four new lease probes, 768 notifications, 10,822
+  publications. Fast-changing motor feedback is expensive in raw JSON.
+- 06:40:24 379 HJBed, Richmat hold and model tests passed, 3/3 replay
+  with the plan disabled. 06:39:54–06:45:04 global check 2,472/2,472,
+  310.481 s wall and 918.760 s CPU. 06:45:55 confirmed 29 snapshot,
+  tracker and contract checks passed. Source/tests and layout +199/-25,
+  95 model lines. 06:46:00 local checkpoint.
+
+### Sleep Number experiments during HJBed validation
+
+- 06:40:08 the two controllers have finite moves. Test interruption with a
+  delayed response. MCR needs an actual side-specific cover and enough
+  time for two checks before the motor write. First attempt only interrupted
+  preflight, despite a green lease helper. Move to 625 and 475 ms.
+- 06:42:17 checked read-only hardware evidence in #939 for MCR response
+  node, ACK bit, assigned client suffix and split bind. The frozen
+  com.selectcomfort.SleepIQ 5.4.11 (1787576046) report, verified against
+  REPORT.SHA256, supplied both GATT tables, Auth gate, notification/read
+  transport, binding fields, blob and checksum algorithms, command tables,
+  enum domains, parser fields and capability formats. Simulated values and
+  delays. Zero destination for the unbound reply is a tested assumption.
+- 06:43:32 both variants replay. 06:44:44 after adding clock-driven travel
+  and delaying interruptions until motion, both Full in scratch. 50 new
+  rows after discovery plus four finite cancellation probes. The only two
+  errors are for absent standalone foot warmers on heat/cool hardware.

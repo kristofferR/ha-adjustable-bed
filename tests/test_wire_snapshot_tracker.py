@@ -103,3 +103,17 @@ def test_full_needs_both_lease_endings_and_no_unexplained_errors_at_either_time(
     commands["lease:stop"]["ended_ms"] = 900
     del commands["probe"]["intended"]
     assert tracker.level(scenario) != "FULL"
+
+
+def test_refused_link_requires_the_expected_error_and_no_writes_in_either_run() -> None:
+    snapshot = json.loads((_ROOT / "tests/fixtures/wire_snapshot.json").read_text(encoding="utf-8"))
+    case = snapshot["scenarios"]["hjbed:props_wwr"]
+    info, commands = case["info"], case["commands"]
+    assert len(commands) > 1 and "lease:expire" not in commands
+    assert tracker.level(case) == "FULL"
+    probe = commands["head_up"]
+    info["second"]["commands"]["head_up"] = {**probe, "writes": [[0, "x", False, "01", 1, 0]]}
+    assert tracker.level(case) != "FULL"
+    del info["second"]["commands"]["head_up"]
+    commands["connect"]["detail"] = "Different error"
+    assert tracker.level(case) != "FULL"

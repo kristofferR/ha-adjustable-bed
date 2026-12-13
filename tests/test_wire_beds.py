@@ -196,3 +196,31 @@ def test_ore_keeps_both_preset_calls_and_the_renewed_lease(monkeypatch):
         # Without renewal the pulse train ends before the recorded expiry.
         del commands["lease:expire"]["call"]["renew_after_ms"]
         assert "lease:expire" in runner.run(wire.replay(snapshot))[sid]
+
+
+def test_hjbed_real_w1_characteristics_and_menu_reports() -> None:
+    from scripts.wire_beds.hjbed import HJBed
+
+    bed = HJBed(["write", "write-without-response"])
+    rx = "d44bc439-abfd-45a2-b575-925416129601"
+    tx = "d44bc439-abfd-45a2-b575-925416129600"
+    replies = []
+
+    def notify(target: str, frame: bytes) -> None:
+        assert target == rx
+        replies.append(frame.hex())
+
+    def write(frame: str, at: int) -> None:
+        bed.respond("write", tx, bytes.fromhex(frame), at, notify)
+
+    bed.respond("subscribe", rx, b"", 0, notify)
+    with pytest.raises(ValueError, match="ExitLimit"):
+        write("6e08010178", 0)
+    write("6e02010071", 0)
+    write("6e08010178", 300)
+    write("6e0a000179", 600)
+    write("6e15010185", 900)
+    assert replies == ["6e09010078", "6e0e00037f", "6e16010186"]
+    write("6e01002493", 1000)
+    write("6e01006edd", 1100)
+    assert replies[-1] == "6e200a010302010015b4"

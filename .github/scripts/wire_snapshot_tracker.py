@@ -45,7 +45,7 @@ LEGEND = """\
 - **Full**: both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present.
 - **One-way**: no declared gaps remain, but the scenario still lacks part of the Full contract.
 - **Partial**: some declared commands fail. Open counts them, as the snapshot's `gaps` do.
-- **Missing**: no command succeeds, so the session never gets going.
+- **Missing**: no command succeeds and the setup is not a verified refusal.
 
 A family is the package or module under `beds/` that builds the scenario's controller. It takes the status all its scenarios share, and is Partial otherwise."""
 
@@ -71,14 +71,44 @@ def _complete(commands: dict, no_lease: bool) -> bool:
     return True
 
 
+def _refused(commands: dict, expected: dict) -> bool:
+    """Keep negative setup probes honest. No successful traffic on a refused session."""
+    connect = commands["connect"]
+    return (
+        bool(expected.get("error") and expected.get("detail"))
+        and connect.get("call", {}).get("refusal") == expected
+        and connect.get("error") == expected["error"] and connect.get("detail") == expected["detail"]
+        and connect["status"] == "error"
+        and all(
+            not row.get("writes") and not key.startswith(("lease:", "reconnect:"))
+            and (row["status"] == "no_writes" or row["status"] == "error" and row.get("intended"))
+            for key, row in commands.items()
+        )
+    )
+
+
 def level(scenario: dict) -> str:
     """Require evidence in both passes. Old snapshots retain their previous levels."""
     info, commands = scenario["info"], scenario["commands"]
+    second = info.get("second", {})
+    refusal = commands.get("connect", {}).get("call", {}).get("refusal")
+    if refusal:
+        if (
+            info.get("connect_error") == refusal.get("error") and info.get("no_lease")
+            and {"setup", "device", "published"} <= info.keys() and not info.get("gaps")
+            and not info["device"] and not second.get("device") and not second.get("device_changes")
+            and second.get("instant") == 1 and isinstance(second.get("commands"), dict)
+            and all(
+                _refused(run, refusal) and _complete(run, True)
+                for run in (commands, {**commands, **second["commands"]})
+            )
+        ):
+            return "FULL"
+        return "MISSING"
     if not any(command.get("status") == "ok" for command in commands.values()):
         return "MISSING"
     if info.get("gaps"):
         return "PARTIAL"
-    second = info.get("second", {})
     exempt = bool(info.get("no_lease"))
     if (
         {"setup", "device", "published"} <= info.keys()

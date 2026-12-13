@@ -53,7 +53,10 @@ Schema 4 adds these replay inputs and outputs:
   the live deadline to this offset plus duration. Expiry signals cancellation. STOP also
   cancels the task and calls stop_all.
   ``ended_ms`` is the observed offset, ``before_release`` the number of expanded
-  operations preceding cancellation. ``no_lease`` identifies a finite-only route.
+  operations preceding cancellation. ``no_lease`` identifies finite-only
+  routes or an explicitly refused connection. A ``refusal`` on the connect
+  call pins the expected exception type and message. Such a scenario keeps
+  downstream probes, with no successful writes or incoming traffic.
   Its ``finite_probe`` exercises the lease cancellation paths during a short
   tap without claiming renewable movement. A tuple argument uses {"tuple": [...]}.
   ``intended`` explains a specific rejected probe. Its outcome still has to match.
@@ -1888,8 +1891,7 @@ def capture_client(
 ) -> ModelClient | FakeClient:
     """Use the same receiver for snapshot, lease and entity test sessions."""
     bed = wire_beds.create(
-        scenario.bed_type, scenario.protocol_variant, scenario.id,
-        list(layout.get("services") or layout.get("pool", ())),
+        scenario.bed_type, scenario.protocol_variant, scenario.id, layout,
     )
     if bed is not None:
         return ModelClient(recorder, layout, bed)
@@ -6510,6 +6512,8 @@ async def _capture(
         commands: dict[str, dict[str, Any]] = {
             "connect": await _connect(controller, recorder, clock, hooks)
         }
+        refusal = (recorded["connect"]["call"].get("refusal") if recorded is not None
+                   else getattr(model, "refusal", None))
         if recorder.advertisement_hex is not None:
             setup["advertisement_hex"] = recorder.advertisement_hex
         startup_state = None
@@ -6529,7 +6533,8 @@ async def _capture(
                 calls = {
                     key: wire_calls.describe(c.name, c.call, clock.local_start) for key, c in indexed.items()
                 }
-                for name, call in wire_calls.leases(controller, scenario.bed_type).items():
+                leases = {} if refusal else wire_calls.leases(controller, scenario.bed_type)
+                for name, call in leases.items():
                     if ore:
                         call.update(duration_ms=1250, renew_after_ms=750)
                     calls[name] = call
@@ -6647,7 +6652,10 @@ async def _capture(
     if hooks is not None:
         calls["connect"] = {"start": hooks}
         calls["background"] = {"background": True}
-        if calls.get("lease:expire", {}).get("mode") == "finite_probe" and controller.execution.hold:
+        if refusal:
+            calls["connect"]["refusal"] = refusal
+            info["no_lease"] = "Connection refused before any control was available"
+        elif calls.get("lease:expire", {}).get("mode") == "finite_probe" and controller.execution.hold:
             info["no_lease"] = "This layout only has one-shot buttons"
         elif controller.execution.hold is None:
             info["no_lease"] = "Controller declares no renewable hold"
