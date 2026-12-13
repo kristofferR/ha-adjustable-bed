@@ -66,6 +66,7 @@ class Recipe:
     stop_ms: int | None = None  # Pick a STOP between refreshes for the normal lease.
     loss_after_ms: int | None = None
     lease_setup: dict[str, Any] | None = None  # Restore a selectable route before both holds.
+    first_command: str | None = None  # Run a prerequisite such as room enrollment before other controls.
 
 
 type Factory = Callable[[Route], Recipe | None]

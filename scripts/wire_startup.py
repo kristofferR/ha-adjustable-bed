@@ -106,6 +106,14 @@ def scanner_devices_by_address(
     return sightings
 
 
+def last_service_info(hass: Any, address: str, connectable: bool = True) -> Any:
+    """Keep a recorded manufacturer advertisement available for post-connect actions."""
+    info = getattr(hass, "wire_service_info", None)
+    if info is None or info.address != address or (connectable and not info.connectable):
+        return None
+    return info
+
+
 def _scanner(stack: ExitStack, coordinator: Any, settings: dict, advertisement: str | None) -> None:
     from homeassistant.components import bluetooth
 
@@ -138,10 +146,13 @@ def _scanner(stack: ExitStack, coordinator: Any, settings: dict, advertisement: 
             connectable=settings["connectable"],
             rssi=settings["rssi"],
             raw=raw,
-            manufacturer_data={},
+            manufacturer_data={int(k): bytes.fromhex(v) for k, v in settings.get("manufacturer_data", {}).items()},
             time=advertisement_time_marker(),
         )
-        stack.enter_context(patch.object(bluetooth, "async_last_service_info", return_value=info))
+        if info.manufacturer_data:
+            coordinator.hass.wire_service_info = info
+        else:
+            stack.enter_context(patch.object(bluetooth, "async_last_service_info", return_value=info))
         return
     if backend not in {"adapter", "esphome"} or raw is None:
         raise ValueError("unknown scanner backend or missing advertisement")

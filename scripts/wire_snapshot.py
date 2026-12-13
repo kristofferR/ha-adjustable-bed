@@ -144,11 +144,15 @@ Schema 4 adds these replay inputs and outputs:
   The scanner describes service information, a connected adapter, a proxy,
   a proxy backend alone or a BlueZ adapter with explicit endpoints.
   An adapter or proxy sighting remains queryable by address after startup.
+  A service_info scanner with manufacturer_data (decimal company IDs to hex)
+  also keeps that sighting available for actions on the same device.
   scanner.name is its optional BLE name, setup.advertisement_hex the raw packet.
   setup.environment can override device and coordinator names, motor count,
   entry state and queue occupancy. ``disable_angle_sensing`` defaults to true.
   With ``memory_store: true``, app memory starts empty at each instant. Saves
   replace a JSON value by storage key, surviving reconnects within that run.
+  With ``reconnect_on_disconnect: true``, a coordinator disconnect closes
+  the link. The next controller restores the last app state saved on that run.
   bluez_writers maps writer UUIDs to required
   response flags (null allows either). A prepare_disconnect call runs the
   controller's pre-disconnect hook after the drain window.
@@ -1877,6 +1881,7 @@ class WireClient:
         self.rebound = False
         self.link_lost: Callable[[], None] | None = None
         self.entry_u64: dict[str, str] = {}
+        self.saved_app_state: dict[str, Any] | None = None
 
     def _live(self, char: Any) -> Any:
         if self.lost:
@@ -2237,6 +2242,7 @@ class Coordinator:
         self.has_massage = True
         self.is_shutting_down = False
         self.disable_angle_sensing = True
+        self.reconnect_on_disconnect = False
         self.malouf_layout = MALOUF_LAYOUT_AUTO
         self.malouf_memory_slots = MALOUF_MEMORY_SLOTS_AUTO
         self.head_max_angle = self.back_max_angle = 68.0
@@ -2285,7 +2291,8 @@ class Coordinator:
         self.cancel_command.set()
 
     async def async_disconnect(self, *_: Any, **__: Any) -> None:
-        return None
+        if self.reconnect_on_disconnect and self.client.is_connected:
+            await self.client.disconnect()
 
     async def async_recover_unresponsive_session(self, _expected_session: Callable[[], bool]) -> None:
         """Wire capture keeps the same simulated client throughout the scenario."""
@@ -2297,8 +2304,9 @@ class Coordinator:
     async def async_start_notify(self) -> None:
         return None
 
-    async def async_write_app_state(self, *_: Any) -> None:
-        return None
+    async def async_write_app_state(self, controller: Any, state: Mapping[str, Any]) -> None:
+        if self.reconnect_on_disconnect and controller is self.controller:
+            self.client.saved_app_state = copy.deepcopy(dict(state))
 
     async def async_update_app_state(
         self, controller: Any, update: Callable[[dict[str, Any]], Mapping[str, Any]],
@@ -2514,7 +2522,7 @@ def deterministic_process_state(
         from homeassistant.components import bluetooth
 
         stack.enter_context(
-            patch.object(bluetooth, "async_last_service_info", lambda *_, **__: None)
+            patch.object(bluetooth, "async_last_service_info", wire_startup.last_service_info)
         )
         stack.enter_context(patch.object(bluetooth, "async_current_scanners", lambda *_: []))
         stack.enter_context(patch.object(
@@ -2544,6 +2552,7 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     coordinator.wire_scanner = scenario.scanner
     env = scenario.environment
     coordinator.disable_angle_sensing = env.get("disable_angle_sensing", True)
+    coordinator.reconnect_on_disconnect = env.get("reconnect_on_disconnect", False)
     if "entry_state" in env:
         coordinator.entry.state = env["entry_state"]
     if "device_name" in env:
@@ -2585,8 +2594,11 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     )
     coordinator.controller = controller
     client.link_lost = controller.on_disconnect
-    if scenario.restored_state is not None:
-        controller.restore_persisted_app_state(copy.deepcopy(scenario.restored_state))
+    state = scenario.restored_state
+    if coordinator.reconnect_on_disconnect and client.saved_app_state is not None:
+        state = client.saved_app_state
+    if state is not None:
+        controller.restore_persisted_app_state(copy.deepcopy(state))
     return controller
 
 
@@ -3026,6 +3038,9 @@ async def _capture(
                 indexed = dict(sorted(indexed.items(), key=lambda item: item[0] in {"lights_on", "lights_off"}))
             calls = {key: c.call for key, c in indexed.items()}
             if recipe is not None:
+                if recipe.first_command is not None:
+                    first = recipe.first_command
+                    indexed = {first: indexed.pop(first), **indexed}
                 if recipe.blocked_hold and (
                     controller.execution.hold is not None or controller.held_control_options
                     or controller.supports_held_control

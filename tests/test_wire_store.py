@@ -243,6 +243,28 @@ async def test_raw_sighting_survives_startup_only_for_the_recorded_receiver() ->
         assert async_freshest_raw_advertisements(hass, address) == (("Bed", b"\x04\xffOK6"),)
 
 
+async def test_enrollment_sighting_is_scoped_to_the_receiver_and_connectability() -> None:
+    from types import SimpleNamespace
+
+    from homeassistant.components import bluetooth
+
+    address = "AA:BB:CC:DD:EE:FF"
+    hass = SimpleNamespace()
+    coordinator = SimpleNamespace(client=SimpleNamespace(), address=address, hass=hass)
+    scanner = {
+        "backend": "service_info", "source": "adapter", "rssi": -56, "connectable": False,
+        "manufacturer_data": {"65535": "00ff09"},
+    }
+    with wire.deterministic_process_state():
+        await wire.wire_startup.run(SimpleNamespace(_coordinator=coordinator), [], scanner, None)
+        lookup = bluetooth.async_last_service_info
+        assert lookup(hass, address, connectable=True) is None
+        assert lookup(hass, "00:01:02:03:04:05", connectable=False) is None
+        assert lookup(SimpleNamespace(), address, connectable=False) is None
+        info = lookup(hass, address, connectable=False)
+        assert info and info.manufacturer_data == {65535: bytes.fromhex("00ff09")}
+
+
 def test_duplicate_command_keys_and_lost_commands_are_rejected(parts, tmp_path) -> None:
     root, original = parts
     ambiguous = tmp_path / "duplicates"
