@@ -92,6 +92,11 @@ def test_native_lease_keeps_the_motor_ceiling_distinct_from_the_lease_deadline()
     motor.timed_move_fn = None
     with pytest.raises(ValueError, match="no native timed move"):
         calls.leases(controller, None, timed=True)
+    controller.held_control_options = ("head_up", "head_down")
+    expire, stop = calls.leases(controller, None, control="head_down").values()
+    assert expire["move"] == stop["move"] == calls.method("hold_control", "head_down", 7500)
+    with pytest.raises(ValueError, match="invalid renewable control"):
+        calls.leases(controller, None, control="legs_down")
     controller.execution = ExecutionCapabilities()
     with pytest.raises(ValueError, match="renewable motor"):
         calls.leases(controller, None, timed=True)

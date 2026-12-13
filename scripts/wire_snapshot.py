@@ -3024,7 +3024,7 @@ async def _capture(
                 ):
                     raise ValueError("cannot omit a supported hold")
                 leases = {} if refusal or recipe.blocked_hold else wire_calls.leases(
-                    controller, recipe.finite, timed=recipe.timed_lease,
+                    controller, recipe.finite, timed=recipe.timed_lease, control=recipe.lease_control,
                 )
                 if recipe.renew:
                     duration, renewal = recipe.renew

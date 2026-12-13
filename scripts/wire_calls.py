@@ -299,12 +299,17 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
 
 
 def leases(
-    controller: Any, finite: FiniteProbe | None, *, timed: bool = False,
+    controller: Any, finite: FiniteProbe | None, *, timed: bool = False, control: str | None = None,
 ) -> dict[str, Description]:
     """Prefer renewable motion. Distinguish finite cancellation probes explicitly."""
     execution = controller.execution
     if timed and (finite is not None or execution.hold_for() is None):
         raise ValueError("timed leases require a renewable motor")
+    if control is not None and (
+        timed or finite is not None or control not in controller.held_control_options
+        or not execution.hold_for(control)
+    ):
+        raise ValueError(f"invalid renewable control {control!r}")
     if execution.hold is None or finite is not None:
         probe = finite or FiniteProbe(cover("back", "open"), 90, 40)
         tap, expiry, stop = probe.move, probe.expire_ms, probe.stop_ms
@@ -327,19 +332,20 @@ def leases(
     back = next((s for s in motors if s.key == "back"), None)
     # Prefer a named hold over a cover that may offer finite pulses only.
     if not timed and (
-        "back_up" in options or execution.hold_controls is not None or (back is None and options)
+        control is not None or "back_up" in options or execution.hold_controls is not None
+        or (back is None and options)
     ):
-        control = (
+        selected: str = control or (
             "back_up"
             if "back_up" in options and execution.hold_for("back_up")
             else next(key for key in options if execution.hold_for(key))
         )
-        action = "up" if control.endswith("_up") else control
-        if control != "back_up":
-            extra["resource"] = "motor:tv_lift" if control == "tv_lift_up" else "motion"
+        action = "up" if selected.endswith("_up") else selected
+        if selected != "back_up":
+            extra["resource"] = "motor:tv_lift" if selected == "tv_lift_up" else "motion"
         move = {
             "method": "hold_control",
-            "args": [control, execution.hold_ceiling_ms],
+            "args": [selected, execution.hold_ceiling_ms],
             "kwargs": {},
         }
     else:

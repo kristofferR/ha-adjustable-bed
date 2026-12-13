@@ -60,6 +60,7 @@ class Recipe:
     extra: dict[str, dict[str, Any]] = field(default_factory=dict)
     finite: FiniteProbe | None = None
     timed_lease: bool = False  # A cover tap is finite, but its native timed move can be leased.
+    lease_control: str | None = None  # A named renewable action when the cover only taps.
     renew: tuple[int, int] | None = None  # duration and renewal offset, ms
     loss_after_ms: int | None = None
 
