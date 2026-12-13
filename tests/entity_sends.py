@@ -380,7 +380,8 @@ async def _drive(
     sends: list[Send] = []
     failures: list[str] = []
     with ws.deterministic_process_state(scenario.bcrypt_salt), ws.virtual_time(clock), _offline_registries():
-        controller = await ws._build(scenario, ws.capture_client(scenario, recorder, layout))
+        scenario, client = ws.capture_client(scenario, recorder, layout)
+        controller = await ws._build(scenario, client)
         await ws._connect(controller, recorder, clock)
         sends += _frames(recorder, "connect")
 
@@ -450,7 +451,7 @@ async def entity_sends(
 
     ws = wire_snapshot()
     if layout is None:
-        layout = layouts()[scenario.layout_id or scenario.id]
+        layout = wire_inputs.effective_layout(scenario, layouts()[scenario.layout_id or scenario.id])
     baseline = asyncio.all_tasks()
     with freeze_time(ws.FROZEN_NOW, real_asyncio=True) as frozen:
         try:

@@ -21,6 +21,21 @@ def test_each_scenario_has_one_owner_and_each_bed_has_its_default() -> None:
     }
 
 
+@pytest.mark.parametrize("sid", ["konfurt:2:no_response", "softide:1:care:no_response", "hjbed:props_wwr"])
+def test_helper_characteristic_roles_match_capture(sid: str) -> None:
+    scenario, layout = wire_inputs.case(sid)
+    assert scenario.properties
+    family = {"konfurt": "keeson", "softide": "sleep_assistant"}.get(scenario.bed_type, "hjbed")
+    case = wire_store.load(family=family)["scenarios"][sid]
+    props = layout["properties"]
+    assert props == case["info"]["setup"]["gatt"]["properties"]
+    if scenario.property_target:
+        assert ["notify"] in props.values()
+        assert props[scenario.property_target] == ["write-without-response"]
+        _, default = wire_inputs.case(scenario.bed_type)
+        assert default["properties"][scenario.property_target] == ["write"]
+
+
 def test_layouts_are_local_or_explicitly_shared(tmp_path) -> None:
     (tmp_path / "_shared.json").write_text('{"layouts": {}}')
     (tmp_path / "a.json").write_text(

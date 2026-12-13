@@ -1,0 +1,86 @@
+# Testing one receiver family
+
+Use the controller module name as the family. The bed type and app name can
+differ from it. For example, `caresse_limoss` belongs to `fsm_relax`.
+
+| File | Role |
+| --- | --- |
+| `scripts/wire_beds/<family>.py` | Receiver behavior and route selection |
+| `tests/fixtures/wire_inputs/<family>.json` | Capture cases, GATT layouts, environment and startup |
+| `tests/test_wire_<family>.py` | Independent examples, negative cases and checks on the resulting traffic |
+| `tests/fixtures/wire_snapshot/<family>.json` | Generated self-contained reference |
+
+Changes in different families can be made in separate checkouts. Keep the
+index, shared layouts, schema, tracker, virtual clock and call resolver with
+one owner. A new operation needed by two families belongs in the common
+harness. Never patch the production controller to get a passing capture.
+
+## Build the receiver
+
+1. Identify the exact app, version, transport and route. Check the frozen
+   report's checksum manifest. Derive the model and literal examples from
+   its command table, parser, traces and vector results. State what is
+   synthetic, such as initial values, elapsed travel and reply latency.
+   Keep the source files and any audit material outside the repository.
+2. Define `build(route: Route) -> Recipe | None`. A public module registers
+   its filename by default. Use `BED_TYPES` for a family with several bed
+   types. Return `None` on unowned routes. Private helpers start with an
+   underscore. Each invocation must start with a fresh receiver.
+3. Implement `respond(action, uuid, data, now_ms, notify)`. Return bytes for
+   reads and `b""` for other operations. Use the documented characteristic
+   for notifications. Model state transitions, authentication sequence,
+   position and release only where supported. A write-only app can still
+   check command bytes and release order. Do not invent an incoming frame.
+   An exception from the receiver invalidates the capture even if a
+   controller catches it.
+4. Keep the old scenario and command IDs. Remove superseded fixed replies.
+   Use `Recipe.connect` to replace startup, `startup` to append hooks,
+   `extra` to add calls and `observe_after_notify` or `observe_after` to
+   sample public diagnostics. A changed connection can make additional
+   actions reachable. Check the first and last frames of both lease endings.
+5. In `intended`, identify the precise rejected action, route, exception
+   and relevant detail. An unexpected failure returns `None`. Confirm a
+   previously explained failure cannot hide a changed outcome. Keep missing
+   evidence, unsupported simulations and possible integration defects open.
+6. Test a valid exchange and an altered input. Check independent bytes,
+   response mode, characteristic, time, decoded publications and cleanup
+   as applicable. If a write-only protocol has no receive parser, change a
+   command or a release. A replay match alone cannot verify the device model.
+
+## Check and regenerate
+
+Run from the repository root with the test environment in AGENTS.md.
+The example below updates just one family.
+
+```sh
+family=alya
+uv run --no-sync python scripts/wire_snapshot.py --list --family "$family"
+uv run --no-sync python scripts/wire_snapshot.py --family "$family" --update-family
+uv run --no-sync python scripts/wire_snapshot.py --family "$family" --check --require-full
+uv run --no-sync python -I -S scripts/wire_contract.py "tests/fixtures/wire_snapshot/$family.json"
+uv run --no-sync pytest -n 0 -q "tests/test_wire_$family.py"
+```
+
+The update rejects lost commands or cases. Inspect the diff and investigate
+changes to existing traffic. For a partial implementation omit
+`--require-full` to diagnose replay, then run it again for acceptance.
+A passing check covers both clock instants, two hash seeds, the committed
+bytes and replay from the saved inputs. Keep failure reasons visible.
+
+## Assemble
+
+Run `uv run --no-sync python scripts/wire_snapshot.py --check` after combining
+families. The complete regeneration command, without arguments, promotes
+new scenario IDs into the shared index. Existing UUID aliases stay fixed.
+Export a single file without constructing any controllers as follows.
+
+```sh
+uv run --no-sync python -m scripts.wire_store join tests/fixtures/wire_snapshot /tmp/wire.json
+uv run --no-sync python -I -S scripts/wire_contract.py /tmp/wire.json
+uv run --no-sync python scripts/wire_snapshot.py --replay /tmp/wire.json
+```
+
+The standard-library reader expands repeats, aliases, background operations
+and the second instant. The replay command runs the integration against the
+recorded input stream. See the docstring of `scripts/wire_snapshot.py` for
+the schema and execution rules.

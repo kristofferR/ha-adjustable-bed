@@ -7,8 +7,8 @@ from unittest.mock import Mock
 
 import pytest
 
+from scripts import wire_inputs, wire_store
 from scripts import wire_snapshot as wire
-from scripts import wire_store
 from scripts.wire_beds import _pairlink as pairlink
 from scripts.wire_beds.reverie import Service108
 
@@ -56,6 +56,24 @@ def test_remote_word_replaces_checksum_but_nightstand_checks_xor() -> None:
     notify = Mock()
     bed.respond("write", char, bytes.fromhex("55512226"), 0, notify)
     assert notify.call_args.args[1][2] == 34
+
+
+@pytest.mark.parametrize("sid", ["reverie_pairlink", "mattress1st:without-response"])
+async def test_helper_connection_uses_the_recorded_receiver_setup(sid: str) -> None:
+    raw, layout = wire_inputs.case(sid)
+    clock = wire.FakeClock()
+    recorder = wire.Recorder(clock)
+    scenario, client = wire.capture_client(raw, recorder, layout)
+    saved = wire_store.load(family="reverie")["scenarios"][sid]
+    setup = saved["info"]["setup"]
+    connect = saved["commands"]["connect"]["call"]
+    controller = await wire._build(scenario, client)
+    coordinator = controller._coordinator
+    assert coordinator.cache_feedback
+    assert scenario.protocol_variant == setup["protocol_variant"]
+    assert coordinator.wire_startup == connect["start"]
+    assert coordinator.wire_scanner == connect.get("scanner")
+    assert recorder.advertisement_hex == setup.get("advertisement_hex")
 
 
 def test_remote_selection_timed_probes_and_mesh_replay(monkeypatch) -> None:

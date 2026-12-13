@@ -191,6 +191,23 @@ async def test_replay_uses_saved_inputs_and_detects_changed_publications(monkeyp
     forbidden.assert_not_called()
 
 
+async def test_both_instants_ignore_and_restore_the_callers_time_zone() -> None:
+    from zoneinfo import ZoneInfo
+
+    from homeassistant.util import dt as dt_util
+
+    tool = _load_tool()
+    snapshot = wire_store.load(family="sonicsleep")
+    previous = dt_util.get_default_time_zone()
+    caller = ZoneInfo("Asia/Kathmandu")
+    try:
+        dt_util.set_default_time_zone(caller)
+        assert await tool.replay(snapshot, ["sonicsleep"]) == {}
+        assert dt_util.get_default_time_zone() == caller
+    finally:
+        dt_util.set_default_time_zone(previous)
+
+
 async def test_recorded_link_drop_and_read_value() -> None:
     tool = _load_tool()
     clock = tool.FakeClock()

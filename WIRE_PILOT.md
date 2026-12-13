@@ -1466,3 +1466,43 @@ only touches the test harness, test data, local tracker generator and its reader
   found three Konfurt comparisons still assuming the schema 3 shape.
   Those tests compare different GATT inputs and unnormalized clock
   deltas. Investigate separately from the timing change.
+
+### Align the capture and test helpers
+
+- 13:57:00 compared the entity, clock and lease helpers with the complete
+  capture. They instantiated the same receiver but could miss startup
+  hooks, variant, feedback cache and scanner data. Konfurt and Softide
+  also depended on production profile constants to apply GATT property
+  changes. The lease helper used a wildcard that could not override
+  these explicit roles.
+- 13:58:04 exercised the family workflow on a scratch copy of Alya.
+  Isolated update reproduced all 13 cases byte for byte. Strict check,
+  file reader and three family tests passed. The workflow is documented
+  in the receiver directory.
+- 14:00:06 Reverie and Ore Ultramatic passed before the change in 2.446
+  and 2.732 s. The expanded 348-test baseline found three failures. At
+  14:01:44 all three reproduced on the original slow clock. Konfurt's
+  test assumed equal scenario setup and normalized the response flag at
+  only the first instant. Check the specific advertised modes and response
+  flags before comparing both complete timelines.
+- 14:01:54 unified capture inputs and placed the write target on the 28
+  routes with explicit GATT roles. 14:02:13 all eight focused tests passed.
+  14:02:29 Reverie and Ore Ultramatic passed in 2.792 and 2.822 s.
+- 14:03:49 seven cases passed with a Pacific host time zone. 14:03:56
+  changing Home Assistant's default zone to Kathmandu changed 6 of 12
+  sampled results, including Morpheus and both Dauphin routes. The January
+  instant had inherited the caller's zone. Set each zone explicitly and
+  restore the caller's default on exit. At 14:04:32 the same sample
+  replayed 12/12 and restored Kathmandu. Both targeted tests passed.
+  No receiver or controller changes. These were harness and test defects.
+- 14:05:20 full check begun at 14:02:24 passed in 176.653 s with all
+  2,473 replays, before the separate caller-zone fix. The packed
+  inputs now total 791,061 bytes. The stored 51,290,184 bytes and
+  50,897,781-byte export remain unchanged.
+- 14:06:09 independently compared every helper's resolved configuration
+  against the saved setup, including scanner, advertisement and ordered
+  startup. All 2,473 matched.
+- 14:06:43 all 1,605 tests passed in 254.151 s wall with three workers.
+  The new zone regression was also checked separately. Whole-project
+  type analysis, Ruff and whitespace checks passed. This is the common
+  checkpoint for the two isolated family assignments.

@@ -40,6 +40,8 @@ class Scenario:
     layout_id: str | None = None
     # Properties every characteristic advertises, overriding the stored layout.
     properties: tuple[str, ...] | None = None
+    # A route can override only the writer on a layout with explicit GATT roles.
+    property_target: str | None = None
     # BLE name of the primary receiver, when capturing a split editor.
     pair_primary: str | None = None
     # Pulse count and delay an entry saved, in place of the route's defaults.
@@ -124,11 +126,28 @@ def _catalog() -> Inputs:
     return load_inputs()
 
 
+def effective_layout(scenario: Scenario, layout: dict[str, Any]) -> dict[str, Any]:
+    """Apply the route's advertised properties without changing a shared layout."""
+    if scenario.properties is None:
+        return layout
+    props = dict(layout.get("properties", {}))
+    if scenario.property_target is None:
+        props["*"] = list(scenario.properties)
+    else:
+        if scenario.property_target not in props:
+            raise ValueError(f"{scenario.id}: unknown write property target")
+        props[scenario.property_target] = [
+            key for key in scenario.properties if key in ("write", "write-without-response")
+        ]
+    return {**layout, "properties": props}
+
+
 def case(sid: str) -> tuple[Scenario, dict[str, Any]]:
     """Give test helpers their own mutable inputs without reloading every family."""
     inputs = _catalog()
     scenario = inputs.scenarios[sid]
-    return deepcopy((scenario, inputs.layouts[scenario.layout_id or sid]))
+    layout = effective_layout(scenario, inputs.layouts[scenario.layout_id or sid])
+    return deepcopy((scenario, layout))
 
 
 def layouts() -> dict[str, dict[str, Any]]:

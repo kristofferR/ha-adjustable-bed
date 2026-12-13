@@ -224,6 +224,7 @@ from scripts.wire_inputs import (  # noqa: E402
     StartupStep,
     build_scenarios,
     decode_factory,
+    effective_layout,
     load_inputs,
 )
 from scripts.wire_store import SNAPSHOT_DIR, render, visible  # noqa: E402
@@ -2030,15 +2031,29 @@ class FakeClient(WireClient):
 
 def capture_client(
     scenario: Scenario, recorder: Recorder, layout: dict[str, Any],
-) -> ModelClient | FakeClient:
-    """Use the same receiver for snapshot, lease and entity test sessions."""
-    recorder.advertisement_hex = scenario.advertisement_hex
+) -> tuple[Scenario, ModelClient | FakeClient]:
+    """Resolve identical inputs for snapshot, lease, clock and entity tests."""
     recipe = wire_beds.create(
         scenario.bed_type, scenario.protocol_variant, scenario.id, layout,
     )
-    if recipe is not None:
-        return ModelClient(recorder, layout, recipe)
-    return FakeClient(recorder, layout, scenario.replies)
+    recorder.advertisement_hex = scenario.advertisement_hex
+    if recipe is None:
+        return scenario, FakeClient(recorder, layout, scenario.replies)
+
+    hooks = scenario.startup if scenario.startup is not None else wire_startup.DEFAULT_START
+    scanner = scenario.scanner
+    if recipe.scanner is not None:
+        scanner = dict(recipe.scanner)
+        recorder.advertisement_hex = scanner.pop("advertisement_hex")
+    scenario = replace(
+        scenario,
+        protocol_variant=scenario.protocol_variant or recipe.variant,
+        startup=[*(recipe.connect if recipe.connect is not None else hooks), *recipe.startup],
+        scanner=scanner,
+        advertisement_hex=recorder.advertisement_hex,
+        cache_feedback=True,
+    )
+    return scenario, ModelClient(recorder, layout, recipe)
 
 
 class ShusFeedback:
@@ -2761,25 +2776,26 @@ async def capture_scenario(
         finally:
             await _cancel_strays(baseline)
 
-    first = await session(False, saved)
-    other = None
-    if saved is not None:
-        delta = saved["info"]["second"]
-        if delta["instant"] != 1:
-            raise ValueError("expected a second capture at instant 1")
-        events = list(delta.get("device", saved["info"]["device"]))
-        for index, event in delta.get("device_changes", []):
-            events[index] = event
-        other = {
-            "info": {
-                **saved["info"], "device": events,
-                "entropy": delta.get("entropy", saved["info"].get("entropy", [])),
-            },
-            "commands": {**saved["commands"], **delta["commands"]},
-        }
     previous = dt_util.get_default_time_zone()
-    dt_util.set_default_time_zone(ZoneInfo(SECOND_ZONE))
     try:
+        dt_util.set_default_time_zone(ZoneInfo("UTC"))
+        first = await session(False, saved)
+        other = None
+        if saved is not None:
+            delta = saved["info"]["second"]
+            if delta["instant"] != 1:
+                raise ValueError("expected a second capture at instant 1")
+            events = list(delta.get("device", saved["info"]["device"]))
+            for index, event in delta.get("device_changes", []):
+                events[index] = event
+            other = {
+                "info": {
+                    **saved["info"], "device": events,
+                    "entropy": delta.get("entropy", saved["info"].get("entropy", [])),
+                },
+                "commands": {**saved["commands"], **delta["commands"]},
+            }
+        dt_util.set_default_time_zone(ZoneInfo(SECOND_ZONE))
         later = await session(True, other)
     finally:
         dt_util.set_default_time_zone(previous)
@@ -2841,18 +2857,16 @@ async def _capture(
         scenario.bcrypt_salt, recorded=draws,
         saved=saved["info"].get("entropy", []) if saved is not None else None,
     ), virtual_time(clock):
-        client = (ReplayClient(recorder, layout, saved["info"]["device"]) if saved is not None
-                  else capture_client(scenario, recorder, layout))
+        if saved is None:
+            scenario, client = capture_client(scenario, recorder, layout)
+        else:
+            client = ReplayClient(recorder, layout, saved["info"]["device"])
+            recorder.advertisement_hex = scenario.advertisement_hex
         recipe = client.recipe if isinstance(client, ModelClient) else None
         model = recipe.bed if recipe else None
-        if recipe and recipe.variant and not scenario.protocol_variant:
-            scenario = replace(scenario, protocol_variant=recipe.variant)
-        if recipe:
-            scenario = replace(scenario, cache_feedback=True)
         setup = _setup(scenario, layout)
         if scenario.restored_state is not None:
             setup["restored_state"] = scenario.restored_state
-        recorder.advertisement_hex = scenario.advertisement_hex
         try:
             controller = await _build(scenario, client, zone=clock.zone)
         except Exception as err:  # noqa: BLE001 - three deliberately incomplete selections
@@ -2881,13 +2895,6 @@ async def _capture(
         else:
             hooks = list(controller._coordinator.wire_startup)
             scanner = scenario.scanner
-            if recipe is not None:
-                if recipe.connect is not None:
-                    hooks = list(recipe.connect)
-                hooks.extend(recipe.startup)
-                if recipe.scanner is not None:
-                    scanner = dict(recipe.scanner)
-                    recorder.advertisement_hex = scanner.pop("advertisement_hex")
         observed = (recorded["connect"]["call"].get("observe_after_notify", []) if recorded is not None
                     else list(recipe.observe_after_notify) if recipe else [])
 
@@ -3148,22 +3155,7 @@ async def capture_all(only: list[str] | None = None, *, family: str | None = Non
                     file=sys.stderr, flush=True,
                 )
             try:
-                layout = layouts[scenario.layout_id or scenario.id]
-                if scenario.properties is not None:
-                    if scenario.bed_type in ("konfurt", "softide"):
-                        from custom_components.adjustable_bed.profiles import konfurt, softide
-
-                        write_uuid = konfurt.WRITE if scenario.bed_type == "konfurt" else softide.WRITE
-
-                        # These layouts have explicit per-characteristic roles, which
-                        # take precedence over a default. Keep the notify role.
-                        properties = {**layout.get("properties", {}), write_uuid: [
-                            prop for prop in scenario.properties
-                            if prop in ("write", "write-without-response")
-                        ]}
-                    else:
-                        properties = {**layout.get("properties", {}), "*": list(scenario.properties)}
-                    layout = {**layout, "properties": properties}
+                layout = effective_layout(scenario, layouts[scenario.layout_id or scenario.id])
                 result[scenario.id] = await capture_scenario(scenario, layout, frozen)
             except Exception as err:
                 raise RuntimeError(f"capture failed for {scenario.id}") from err

@@ -196,17 +196,14 @@ async def leased_hold(
             protocol_variant=variant or scenario.protocol_variant,
             layout_id=scenario.layout_id or scenario.id,
         )
-    if scenario.properties is not None:
-        layout = {**layout, "properties": {**layout.get("properties", {}), "*": list(scenario.properties)}}
     baseline = asyncio.all_tasks()
     try:
         with freeze_time(tool.FROZEN_NOW, real_asyncio=True) as frozen:
             clock = tool.FakeClock(frozen)
             recorder = tool.Recorder(clock)
             with tool.deterministic_process_state(scenario.bcrypt_salt), tool.virtual_time(clock):
-                controller = await tool._build(
-                    scenario, tool.capture_client(scenario, recorder, layout)
-                )
+                scenario, client = tool.capture_client(scenario, recorder, layout)
+                controller = await tool._build(scenario, client)
                 await tool._connect(controller, recorder, clock)
                 recorder.events.clear()
                 clock.begin_phase()
