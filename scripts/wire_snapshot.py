@@ -56,6 +56,8 @@ Schema 4 adds these replay inputs and outputs:
   named by the connect call's observe_after_notify list, in order, immediately
   after each notification callback. These snapshots are distinct from state
   callbacks and may include an unchanged or partially assembled record.
+  A call can also name fields under ``observe_after`` to sample once the
+  operation has finished, including any deferred state commit.
   If ``position_pairs`` is present, two consecutive axis pairs from the same
   instant and input may arrive in either side order. Store them in the listed
   order. Preserve each pair's internal order and every other publication.
@@ -64,6 +66,10 @@ Schema 4 adds these replay inputs and outputs:
   then #3 and so on). A suffixed row records its original label in ``name``.
   Its ``call`` describes a method with args and kwargs, an entity
   with a key and action/value, ordered startup hooks, or background traffic.
+  A ``steps`` list executes in order within that same command, sharing
+  the budget, cancellation signal and start time. Stop at the first error.
+  Each attempted step appends [offset_ms, foreground_operations_so_far]
+  to ``step_starts`` in the result. Both counts are relative to this command.
   Alarm reference ``local_start`` is the frozen UTC instant converted to the
   indicated Home Assistant zone. A STOP wraps a move with a delay and scheduler
   flag. A lease wraps a move with its mode, ceiling, duration and end offset.
@@ -867,14 +873,13 @@ def plan_commands(
             )
             plan.append(Command(f"set_alarm:{enabled}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "suta_king_koil":
-        async def active_massage_mode(ctrl: Any, option: str) -> None:
-            # SUTA's mode is admitted only after enabling a zone. Record that
-            # real setup write alongside each mode, rather than guessing state.
-            await ctrl.set_step("HEAD", 1)
-            await ctrl.set_mode(option)
-
-        plan = [dataclasses.replace(command, call=lambda ctrl, command=command: active_massage_mode(ctrl, command.name.split("=", 1)[1]))
-                if command.name.startswith("select:suta_king_koil_massage_mode=") else command for command in plan]
+        # A mode requires an active zone. Keep both writes in this one command.
+        for index, command in enumerate(plan):
+            if command.name.startswith("select:suta_king_koil_massage_mode="):
+                mode = command.name.split("=", 1)[1]
+                plan[index] = replace(command, call=wire_calls.Steps((
+                    _method("set_step", "HEAD", 1), _method("set_mode", mode),
+                )))
         for operation in ("SA", "CA", "DA"):
             plan.append(Command(f"alarm:{operation}", _method("alarm_operation", operation, [0, 6], 7, 30), True))
     if controller._coordinator.bed_type == "powersbedding":
@@ -6420,12 +6425,21 @@ async def _run_command(
     hold_cap = None if cap is None else asyncio.ensure_future(release(cap))
     try:
         try:
-            awaitable = command.call(controller)
+            step_starts: list[list[int]] = []
+            call = command.call
+            if isinstance(call, wire_calls.Steps):
+                def mark() -> None:
+                    step_starts.append([round(clock.elapsed * 1000), len(recorder.events)])
+
+                call = replace(call, boundary=mark)
+            awaitable = call(controller)
         except NotImplementedError:
             return {"status": "unsupported"}
         except Exception as err:  # noqa: BLE001
             return {"status": "error", "error": type(err).__name__}
         result = await _timed(awaitable, recorder, clock, budget=budget)
+        if step_starts:
+            result["step_starts"] = step_starts
         if recorder.lease_end is not None:
             result["ended_ms"], result["before_release"] = recorder.lease_end
             recorder.lease_end = None
@@ -6663,13 +6677,14 @@ async def _capture(
                 recorder.advertisement_hex = scanner.pop("advertisement_hex")
         observed = (recorded["connect"]["call"].get("observe_after_notify", []) if recorded is not None
                     else list(recipe.observe_after_notify) if recipe else [])
-        if observed:
-            def sample() -> None:
-                diagnostics = controller.protocol_diagnostics
-                for key in observed:
-                    recorder.publish("diagnostic", key, diagnostics[key])
 
-            client.after_notify = sample
+        def sample(fields: list[str]) -> None:
+            diagnostics = controller.protocol_diagnostics
+            for key in fields:
+                recorder.publish("diagnostic", key, diagnostics[key])
+
+        if observed:
+            client.after_notify = functools.partial(sample, observed)
         commands: dict[str, dict[str, Any]] = {
             "connect": await _connect(controller, recorder, clock, hooks, scanner)
         }
@@ -6710,6 +6725,8 @@ async def _capture(
                     calls[name] = call
                     operation = _operation(controller, recorder, clock, call)
                     indexed[name] = Command(name, operation, True, name in leases)
+                for name, diagnostics in recipe.observe_after.items():
+                    calls[name] = {**calls[name], "observe_after": list(diagnostics)}
         else:
             calls = {name: row["call"] for name, row in recorded.items()
                      if name not in {"connect", "background"}}
@@ -6755,6 +6772,8 @@ async def _capture(
                 )
             starts[row_id] = recorder.now_ms
             result = await _run_command(controller, recorder, clock, command)
+            if fields := calls.get(row_id, {}).get("observe_after"):
+                sample(fields)
             if client.lost:
                 result["elapsed_ms"] = recorder.now_ms - starts[row_id]
             if result["status"] == "unsupported" and len(recorder.device) != previous_inputs:

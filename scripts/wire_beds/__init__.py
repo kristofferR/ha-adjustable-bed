@@ -55,6 +55,7 @@ class Recipe:
     scanner: dict[str, Any] | None = None
     variant: str | None = None
     observe_after_notify: tuple[str, ...] = ()
+    observe_after: dict[str, tuple[str, ...]] = field(default_factory=dict)
     extra: dict[str, dict[str, Any]] = field(default_factory=dict)
     finite: FiniteProbe | None = None
     renew: tuple[int, int] | None = None  # duration and renewal offset, ms

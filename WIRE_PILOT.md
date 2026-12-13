@@ -922,3 +922,36 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 07:52:29 full --check 2,473/2,473 in 361.142 s wall / 1,026.192 s CPU.
   Shard capture 3.034 s, assembly 1.457 s. New family code/test +462/−0.
 - 07:53:06 all 33 snapshot and capability checks passed.
+
+### King Koil checkpoint
+
+- 07:53:13 Reverie +3,245/−629 total. Applied the ordered call sequence
+  and post-command observation used by SUTA King Koil together with that
+  family. Corrected a scratch-only import sorting difference. 07:53:19
+  capture 7.213 s, assembly 2.283 s. 38,254,690 bytes (2,572,560 gzip),
+  141,968 rows, 1,010 gaps. Previous 38,206,810 / 361.142 s. Ten Full
+  families / 377 scenarios. Model 128 lines. 07:53:44 520 focused tests,
+  Ruff and ty passed, strict --check 1/1 in 2.668 s.
+- com.suta.king_koil 1.16.12 P1 and CONTINUATION.md supply all command
+  families, CRLF/version fragments, grouped GA records, timing examples,
+  entry requirements and local-day handling. Firmware persistence is a
+  choice. Keep DA as the app's edit confirmation without inferring deletion.
+  Three alarm operations and two one-shot/weekly calls produce distinct
+  committed state on Friday versus Thursday. Four prior errors intended
+  (head vs back, lights absent). Added one intended rejection after
+  deactivating both massage zones. No product defect.
+- 07:52:32–07:55:14 surveyed Stareep. The two December 5 addenda to
+  com.dreame.yuexsleep 1.1.0 and audit-corrected FI/MI evidence for
+  com.dreames.yuexsleep 1.0.6 supply frame formulas, literal vectors,
+  encrypted examples, commands and several receive fields. Both PARTIAL.
+  Started modeling after adding separate power and temperature calls.
+  07:56:15 nine scratch captures replayed, no lost commands or published
+  keys. 07:57:54 positive timer/frequency probes exposed an old cache gate.
+  The harness only stored updates for v1.0.6. Identical FI21 actions
+  published active state on both apps but the 1.1.0 route never saw it.
+  07:58:47 all nine replayed with the cache on. An active-zone probe now
+  includes ten GATT actions instead of four. 07:59:12 began a broader
+  feedback experiment with position and single-key caches for all 386 cases.
+- 07:58:56 full --check 2,473/2,473 in 326.451 s wall / 959.470 s CPU.
+  Code and tests +266/−16 with the reusable ordered-call support.
+- 07:59:28 33 snapshot, tracker and capability tests passed.

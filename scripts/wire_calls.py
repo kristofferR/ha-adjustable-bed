@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime
 import inspect
 from collections.abc import Awaitable, Callable
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from types import FunctionType
 from typing import Any
 
@@ -17,6 +17,22 @@ from scripts.wire_beds import FiniteProbe
 
 type Description = dict[str, Any]
 type Operation = Callable[[Any], Awaitable[Any]]
+
+
+@dataclass(frozen=True)
+class Steps:
+    """Run a command's prerequisites and final action in one command context."""
+
+    actions: tuple[Operation, ...]
+    boundary: Callable[[], None] | None = None
+
+    async def __call__(self, controller: Any) -> None:
+        if not self.actions:
+            raise ValueError("empty command sequence")
+        for action in self.actions:
+            if self.boundary:
+                self.boundary()
+            await action(controller)
 
 
 def _encode(value: Any, start: datetime.datetime) -> Any:
@@ -58,6 +74,8 @@ def _cover(name: str) -> Description:
 
 def describe(name: str, fn: Operation, start: datetime.datetime) -> Description:
     """Translate only the plan shapes proven by the pilot families."""
+    if isinstance(fn, Steps):
+        return {"steps": [describe("", action, start) for action in fn.actions]}
     if getattr(fn, "__qualname__", "").startswith("_method.<locals>."):
         bound = inspect.getclosurevars(fn).nonlocals
         return {
@@ -87,6 +105,10 @@ def describe(name: str, fn: Operation, start: datetime.datetime) -> Description:
 
 def resolve(controller: Any, call: Description, start: datetime.datetime) -> Operation:
     """Resolve spec callbacks at plan creation, before any commands run."""
+    if "steps" in call:
+        if not call["steps"]:
+            raise ValueError("empty command sequence")
+        return Steps(tuple(resolve(controller, action, start) for action in call["steps"]))
     if "method" in call:
         name = call["method"]
         if not name.isidentifier() or name.startswith("_"):
