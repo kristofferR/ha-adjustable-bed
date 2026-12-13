@@ -5,10 +5,10 @@
     "enso2:property": {"services": {"00001800-0000-1000-8000-00805f9b34fb": [], "00001801-0000-1000-8000-00805f9b34fb": [], "0000ffb0-0000-1000-8000-00805f9b34fb": ["0000ffb1-0000-1000-8000-00805f9b34fb", "0000ffb2-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffb1-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ffb2-0000-1000-8000-00805f9b34fb": ["indicate"]}}
   },
   "scenarios": {
-    "enso2": {"bed_type": "enso2", "protocol_variant": "E3RM", "replies": {"write:6e0a000179": "6e0e00037f", "write:6e1a000088": "6e1a000189"}},
-    "enso2:property": {"bed_type": "enso2", "protocol_variant": "Y6RM", "entry_data": {"ble_device_name": "Y6RM", "enso2_property_fallback": true}, "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00017d"}, "layout_id": "enso2:property"},
-    "enso2:raw": {"bed_type": "enso2", "protocol_variant": "6BRM", "entry_data": {"ble_device_name": "6BRM", "enso2_property_fallback": false}, "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00017d"}, "layout_id": "enso2:nordic"},
-    "enso2:w2": {"bed_type": "enso2", "protocol_variant": "U3RM", "entry_data": {"ble_device_name": "U3RM", "enso2_property_fallback": false}, "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00017d"}, "layout_id": "enso2:w2"},
-    "enso2:w4": {"bed_type": "enso2", "protocol_variant": "A9RM", "entry_data": {"ble_device_name": "A9RM", "enso2_property_fallback": false}, "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00017d"}, "layout_id": "enso2:w4"}
+    "enso2": {"bed_type": "enso2", "protocol_variant": "E3RM", "replies": {"write:6e0a000179": "6e0e00037f", "write:6e1a000088": "6e1a000189"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "enso2:property": {"bed_type": "enso2", "protocol_variant": "Y6RM", "entry_data": {"ble_device_name": "Y6RM", "enso2_property_fallback": true}, "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00017d"}, "layout_id": "enso2:property", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "enso2:raw": {"bed_type": "enso2", "protocol_variant": "6BRM", "entry_data": {"ble_device_name": "6BRM", "enso2_property_fallback": false}, "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00017d"}, "layout_id": "enso2:nordic", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "enso2:w2": {"bed_type": "enso2", "protocol_variant": "U3RM", "entry_data": {"ble_device_name": "U3RM", "enso2_property_fallback": false}, "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00017d"}, "layout_id": "enso2:w2", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "enso2:w4": {"bed_type": "enso2", "protocol_variant": "A9RM", "entry_data": {"ble_device_name": "A9RM", "enso2_property_fallback": false}, "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00017d"}, "layout_id": "enso2:w4", "startup": ["async_discover_capabilities", "async_on_connect:none"]}
   }
 }

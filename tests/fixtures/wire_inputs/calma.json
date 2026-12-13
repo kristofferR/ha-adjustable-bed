@@ -1,5 +1,5 @@
 {
   "scenarios": {
-    "calma": {"bed_type": "calma", "layout_id": "ultramatic_smart_bed"}
+    "calma": {"bed_type": "calma", "layout_id": "ultramatic_smart_bed", "startup": ["async_discover_capabilities", "async_on_connect"]}
   }
 }

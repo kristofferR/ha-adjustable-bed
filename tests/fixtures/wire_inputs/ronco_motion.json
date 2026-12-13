@@ -7,16 +7,16 @@
     "ronco_motion:4": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff2-0000-1000-8000-00805f9b34fb": ["write"], "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
-    "ronco_motion": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:0"},
-    "ronco_motion:economy:0": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:0"},
-    "ronco_motion:economy:1": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:1"},
-    "ronco_motion:economy:2": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:2"},
-    "ronco_motion:economy:3": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:3"},
-    "ronco_motion:economy:4": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:4"},
-    "ronco_motion:premium:0": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:0"},
-    "ronco_motion:premium:1": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:1"},
-    "ronco_motion:premium:2": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:2"},
-    "ronco_motion:premium:3": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:3"},
-    "ronco_motion:premium:4": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:4"}
+    "ronco_motion": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:0", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:economy:0": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:0", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:economy:1": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:1", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:economy:2": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:2", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:economy:3": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:3", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:economy:4": {"bed_type": "ronco_motion", "protocol_variant": "economy", "layout_id": "ronco_motion:4", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:premium:0": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:0", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:premium:1": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:1", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:premium:2": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:2", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:premium:3": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:3", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "ronco_motion:premium:4": {"bed_type": "ronco_motion", "protocol_variant": "premium", "layout_id": "ronco_motion:4", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
   }
 }

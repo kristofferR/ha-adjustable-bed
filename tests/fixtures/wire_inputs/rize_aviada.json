@@ -1,5 +1,5 @@
 {
   "scenarios": {
-    "rize_aviada": {"bed_type": "rize_aviada", "entry_data": {"rize_aviada_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit"}
+    "rize_aviada": {"bed_type": "rize_aviada", "entry_data": {"rize_aviada_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit", "scanner": {"backend": "esphome", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "11079ecadc240ee5a9e093f3a3b50100406e", "prepare_disconnect": true}
   }
 }

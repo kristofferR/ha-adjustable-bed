@@ -4,15 +4,15 @@
     "leva:okin": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"]}}
   },
   "scenarios": {
-    "leva": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "ascent"}, "layout_id": "leva:nordic"},
-    "leva:ascent:dual": {"bed_type": "leva", "protocol_variant": "dual", "entry_data": {"product_type": "ascent"}, "layout_id": "leva:dual"},
-    "leva:elite250:dual": {"bed_type": "leva", "protocol_variant": "dual", "entry_data": {"product_type": "elite250"}, "layout_id": "leva:dual"},
-    "leva:elite250:nordic": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "elite250"}, "layout_id": "leva:nordic"},
-    "leva:elite500:nordic": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "elite500"}, "layout_id": "leva:nordic"},
-    "leva:elite500:okin": {"bed_type": "leva", "protocol_variant": "okin", "entry_data": {"product_type": "elite500"}, "layout_id": "leva:okin"},
-    "leva:evolutionlx:nordic": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "evolutionlx"}, "layout_id": "leva:nordic"},
-    "leva:evolutionlx:okin": {"bed_type": "leva", "protocol_variant": "okin", "entry_data": {"product_type": "evolutionlx"}, "layout_id": "leva:okin"},
-    "leva:questelite:dual": {"bed_type": "leva", "protocol_variant": "dual", "entry_data": {"product_type": "questelite"}, "layout_id": "leva:dual"},
-    "leva:questelite:nordic": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "questelite"}, "layout_id": "leva:nordic"}
+    "leva": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "ascent"}, "layout_id": "leva:nordic", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:ascent:dual": {"bed_type": "leva", "protocol_variant": "dual", "entry_data": {"product_type": "ascent"}, "layout_id": "leva:dual", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:elite250:dual": {"bed_type": "leva", "protocol_variant": "dual", "entry_data": {"product_type": "elite250"}, "layout_id": "leva:dual", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:elite250:nordic": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "elite250"}, "layout_id": "leva:nordic", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:elite500:nordic": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "elite500"}, "layout_id": "leva:nordic", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:elite500:okin": {"bed_type": "leva", "protocol_variant": "okin", "entry_data": {"product_type": "elite500"}, "layout_id": "leva:okin", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:evolutionlx:nordic": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "evolutionlx"}, "layout_id": "leva:nordic", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:evolutionlx:okin": {"bed_type": "leva", "protocol_variant": "okin", "entry_data": {"product_type": "evolutionlx"}, "layout_id": "leva:okin", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:questelite:dual": {"bed_type": "leva", "protocol_variant": "dual", "entry_data": {"product_type": "questelite"}, "layout_id": "leva:dual", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "leva:questelite:nordic": {"bed_type": "leva", "protocol_variant": "nordic", "entry_data": {"product_type": "questelite"}, "layout_id": "leva:nordic", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
   }
 }

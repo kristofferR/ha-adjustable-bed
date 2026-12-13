@@ -28,7 +28,7 @@ from scripts import wire_store
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "scripts" / "wire_snapshot.py"
-CAPTURE_PARTS = 4
+CAPTURE_PARTS = 8
 
 
 def _load_tool():
@@ -108,6 +108,28 @@ def test_wire_bytes_match_committed_snapshot(wire_catalog, part: int) -> None:
         )
 
 
+@pytest.fixture(scope="module")
+def recorded_ids() -> list[str]:
+    # Family additions are valid even before promotion to the shared index.
+    return sorted(wire_store.load()["scenarios"])
+
+
+@pytest.mark.parametrize("part", range(CAPTURE_PARTS))
+def test_recorded_plan_replays_without_capture_inputs(recorded_ids: list[str], part: int) -> None:
+    """Replay the committed artifact independently of capture and the hash-seed runs."""
+    selected = recorded_ids[part::CAPTURE_PARTS]
+    assert selected
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--replay", "--only", *selected],
+        env={**os.environ, "PYTHONHASHSEED": "0"},
+        capture_output=True,
+        text=True,
+        cwd=REPO_ROOT,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout[:4000] + result.stderr[-2000:]
+
+
 @pytest.mark.parametrize("hash_seed", ("0", "1"))
 @pytest.mark.parametrize("verbose", [False, True])
 @pytest.mark.parametrize("returncode", [0, 1])
@@ -158,6 +180,9 @@ async def test_replay_uses_saved_inputs_and_detects_changed_publications(monkeyp
     forbidden = Mock(side_effect=AssertionError("replay accessed capture inputs"))
     monkeypatch.setattr(tool, "build_scenarios", forbidden)
     monkeypatch.setattr(tool, "_base_entry_data", forbidden)
+    monkeypatch.setattr(tool, "plan_commands", forbidden)
+    monkeypatch.setattr(tool, "_preparation", forbidden)
+    monkeypatch.setattr(tool, "capture_client", forbidden)
     monkeypatch.setattr(tool.FakeClient, "__init__", forbidden)
     monkeypatch.setattr(tool, "load_inputs", forbidden)
     assert await tool.replay(snapshot) == {}
@@ -327,3 +352,17 @@ def test_only_complete_simultaneous_sided_position_pairs_commute() -> None:
         before = rows.copy()
         tool._order_position_pairs(rows, pairs)
         assert rows == before
+
+
+async def test_imported_sleep_follows_each_session_clock() -> None:
+    from custom_components.adjustable_bed.beds.resident import controller as resident
+
+    tool = _load_tool()
+    original = resident.sleep
+    first, second = tool.FakeClock(), tool.FakeClock(second=True)
+    for clock in (first, second):
+        with tool.virtual_time(clock):
+            await resident.sleep(0.3)
+        assert resident.sleep is original
+        assert first.now == 0.3
+    assert second.now == 0.3

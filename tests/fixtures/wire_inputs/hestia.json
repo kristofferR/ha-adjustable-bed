@@ -5,12 +5,12 @@
     "hestia_motion": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}}
   },
   "scenarios": {
-    "comfortbase_ore": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "0"}},
-    "comfortbase_ore:1": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "1"}, "layout_id": "comfortbase_ore:tx_only"},
-    "comfortbase_ore:2": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "2"}, "layout_id": "comfortbase_ore"},
-    "comfortbase_ore:3": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "3"}, "layout_id": "comfortbase_ore"},
-    "comfortbase_ore:4": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "4"}, "layout_id": "comfortbase_ore"},
-    "comfortbase_ore:5": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "5"}, "layout_id": "comfortbase_ore"},
+    "comfortbase_ore": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "0"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "comfortbase_ore:1": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "1"}, "layout_id": "comfortbase_ore:tx_only", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "comfortbase_ore:2": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "2"}, "layout_id": "comfortbase_ore", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "comfortbase_ore:3": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "3"}, "layout_id": "comfortbase_ore", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "comfortbase_ore:4": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "4"}, "layout_id": "comfortbase_ore", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "comfortbase_ore:5": {"bed_type": "comfortbase_ore", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "comfortbase_ore_receiver": "AA:BB:CC:DD:EE:FF", "product_type": "5"}, "layout_id": "comfortbase_ore", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "hestia_motion": {"bed_type": "hestia_motion"}
   }
 }

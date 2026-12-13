@@ -5,7 +5,7 @@
     "vibradorm_app": {"services": {"00001525-9f03-0de5-96c5-b8f4f3081186": ["00001526-9f03-0de5-96c5-b8f4f3081186", "00001529-9f03-0de5-96c5-b8f4f3081186", "00001550-9f03-0de5-96c5-b8f4f3081186", "00001551-9f03-0de5-96c5-b8f4f3081186", "00002a00-0000-1000-8000-00805f9b34fb", "00002a29-0000-1000-8000-00805f9b34fb", "00002a24-0000-1000-8000-00805f9b34fb", "00002a26-0000-1000-8000-00805f9b34fb", "00002a28-0000-1000-8000-00805f9b34fb", "0000180a-0000-1000-8000-00805f9b34fb", "00001533-9f03-0de5-96c5-b8f4f3081186"], "00001527-9f03-0de5-96c5-b8f4f3081186": ["00001533-9f03-0de5-96c5-b8f4f3081186"]}}
   },
   "scenarios": {
-    "lattoflex": {"bed_type": "lattoflex", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "bed_type": "lattoflex", "lattoflex_receiver": "AA:BB:CC:DD:EE:FF"}, "replies": {"write:003d3d": "3d1f06310000000000", "write:003d3f": "3f017dfa7dc8fa00", "write:003d11": "1101033c", "write:003d35": "35000001"}},
+    "lattoflex": {"bed_type": "lattoflex", "entry_data": {"address": "AA:BB:CC:DD:EE:FF", "bed_type": "lattoflex", "lattoflex_receiver": "AA:BB:CC:DD:EE:FF"}, "replies": {"write:003d3d": "3d1f06310000000000", "write:003d3f": "3f017dfa7dc8fa00", "write:003d11": "1101033c", "write:003d35": "35000001"}, "startup": ["async_discover_capabilities", "next_generation", "async_on_connect"], "environment": {"bluez_writers": {"00001550-9f03-0de5-96c5-b8f4f3081186": false}}},
     "vibradorm": {"bed_type": "vibradorm"},
     "vibradorm:props_write": {"bed_type": "vibradorm", "layout_id": "vibradorm", "properties": ["read", "write", "notify", "indicate"]},
     "vibradorm:props_wwr": {"bed_type": "vibradorm", "layout_id": "vibradorm", "properties": ["read", "write-without-response", "notify", "indicate"]},

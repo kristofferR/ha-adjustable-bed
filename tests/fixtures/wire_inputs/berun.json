@@ -6,10 +6,10 @@
     "berun:v9": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
   },
   "scenarios": {
-    "berun": {"bed_type": "berun", "protocol_variant": "v6", "layout_id": "berun:v6"},
-    "berun:v6": {"bed_type": "berun", "protocol_variant": "v6", "layout_id": "berun:v6"},
-    "berun:v7": {"bed_type": "berun", "protocol_variant": "v7", "layout_id": "berun:v7"},
-    "berun:v8": {"bed_type": "berun", "protocol_variant": "v8", "layout_id": "berun:v8"},
-    "berun:v9": {"bed_type": "berun", "protocol_variant": "v9", "layout_id": "berun:v9"}
+    "berun": {"bed_type": "berun", "protocol_variant": "v6", "layout_id": "berun:v6", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "berun:v6": {"bed_type": "berun", "protocol_variant": "v6", "layout_id": "berun:v6", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "berun:v7": {"bed_type": "berun", "protocol_variant": "v7", "layout_id": "berun:v7", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "berun:v8": {"bed_type": "berun", "protocol_variant": "v8", "layout_id": "berun:v8", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "berun:v9": {"bed_type": "berun", "protocol_variant": "v9", "layout_id": "berun:v9", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]}
   }
 }

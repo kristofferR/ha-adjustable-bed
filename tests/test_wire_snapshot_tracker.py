@@ -95,6 +95,9 @@ def test_full_needs_both_lease_endings_and_no_unexplained_errors_at_either_time(
     scenario = {"info": info, "commands": commands}
     assert tracker.level(scenario) == "ONE-WAY"
     info["second"] = {"instant": 1, "commands": {}}
+    info["receiver"] = "fixed"
+    assert tracker.level(scenario) == "ONE-WAY"
+    info["receiver"] = "model"
     assert tracker.level(scenario) == "FULL"
     info["second"]["commands"]["probe"] = {"call": commands["probe"]["call"], "status": "timeout"}
     assert tracker.level(scenario) != "FULL"
@@ -133,3 +136,12 @@ def test_auth_refusal_requires_all_reads_and_only_the_expected_read_errors() -> 
     last[3] = events[0][3]
     case["commands"]["connect"]["writes"][0][2] = True
     assert tracker.level(case) != "FULL"
+
+
+def test_gaps_include_both_instants_without_double_counting() -> None:
+    case = _scenario("timed", "timed", 0, "ok")
+    case["info"]["second"] = {"instant": 1, "commands": {}, "gaps": ["morning", "evening"]}
+    assert tracker.level(case) == "PARTIAL"
+    case["info"]["gaps"] = ["evening"]
+    block = tracker.block({"schema": 4, "scenarios": {"timed": case}}, {})
+    assert "| `timed` | PARTIAL | 1 | 2 gaps in `timed` |" in block

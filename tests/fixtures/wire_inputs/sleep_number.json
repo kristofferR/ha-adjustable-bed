@@ -4,8 +4,8 @@
     "sleep_number_mcr": {"services": {"ffffd1fd-388d-938b-344a-939d1f6efee0": ["ffffd1fd-388d-938b-344a-939d1f6efee1", "ffffd1fd-388d-938b-344a-939d1f6efee2"]}, "properties": {"ffffd1fd-388d-938b-344a-939d1f6efee1": ["notify"], "ffffd1fd-388d-938b-344a-939d1f6efee2": ["write", "write-without-response"]}}
   },
   "scenarios": {
-    "sleep_number": {"bed_type": "sleep_number", "replies": {"read:8d4675a5-b5fa-42b2-b587-0ee71c46b709": "00112233445566778899aabbccddeeff"}},
-    "sleep_number:unbonded": {"bed_type": "sleep_number", "layout_id": "sleep_number"},
-    "sleep_number_mcr": {"bed_type": "sleep_number_mcr"}
+    "sleep_number": {"bed_type": "sleep_number", "replies": {"read:8d4675a5-b5fa-42b2-b587-0ee71c46b709": "00112233445566778899aabbccddeeff"}, "startup": ["async_discover_capabilities", "start_notify", "query_config"]},
+    "sleep_number:unbonded": {"bed_type": "sleep_number", "layout_id": "sleep_number", "startup": ["async_discover_capabilities", "start_notify", "query_config"]},
+    "sleep_number_mcr": {"bed_type": "sleep_number_mcr", "startup": ["async_discover_capabilities", "start_notify", "query_config"]}
   }
 }

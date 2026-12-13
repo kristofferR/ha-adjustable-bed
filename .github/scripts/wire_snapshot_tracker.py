@@ -44,9 +44,9 @@ LEVELS: dict[str, str] = {
     "MISSING": "Missing",
 }
 LEGEND = """\
-- **Full**: both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present.
+- **Full**: a receiver model drives capture. Both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present.
 - **One-way**: no declared gaps remain, but the scenario still lacks part of the Full contract.
-- **Partial**: some declared commands fail. Open counts them, as the snapshot's `gaps` do.
+- **Partial**: some declared commands fail. Open counts distinct gaps across both clocks.
 - **Missing**: no command succeeds and the setup is not a verified refusal.
 
 A family is the package or module under `beds/` that builds the scenario's controller. It takes the status all its scenarios share, and is Partial otherwise."""
@@ -105,6 +105,11 @@ def _refused(commands: dict, expected: dict, device: list) -> bool:
     )
 
 
+def _gaps(info: dict) -> set[str]:
+    """Count a failed declaration once, even when it fails at both instants."""
+    return set(info.get("gaps", [])) | set(info.get("second", {}).get("gaps", []))
+
+
 def level(scenario: dict) -> str:
     """Require evidence in both passes. Old snapshots retain their previous levels."""
     info, commands = scenario["info"], scenario["commands"]
@@ -112,8 +117,9 @@ def level(scenario: dict) -> str:
     refusal = commands.get("connect", {}).get("call", {}).get("refusal")
     if refusal:
         if (
-            info.get("connect_error") == refusal.get("error") and info.get("no_lease")
-            and {"setup", "device", "published"} <= info.keys() and not info.get("gaps")
+            info.get("receiver") == "model"
+            and info.get("connect_error") == refusal.get("error") and info.get("no_lease")
+            and {"setup", "device", "published"} <= info.keys() and not _gaps(info)
             and not (refusal.get("connect_only") and info["published"])
             and not {"device", "device_changes", "published", "published_changes"} & second.keys()
             and second.get("instant") == 1 and isinstance(second.get("commands"), dict)
@@ -126,8 +132,10 @@ def level(scenario: dict) -> str:
         return "MISSING"
     if not any(command.get("status") == "ok" for command in commands.values()):
         return "MISSING"
-    if info.get("gaps"):
+    if _gaps(info):
         return "PARTIAL"
+    if info.get("receiver") != "model":
+        return "ONE-WAY"
     exempt = bool(info.get("no_lease"))
     if (
         {"setup", "device", "published"} <= info.keys()
@@ -153,7 +161,7 @@ def _open(scenarios: dict[str, dict]) -> str:
     """What keeps a family from One-way, in a few words."""
     missing = [key for key, scenario in scenarios.items() if level(scenario) == "MISSING"]
     gapped = [key for key, scenario in scenarios.items() if level(scenario) == "PARTIAL"]
-    gaps = sum(len(scenarios[key]["info"]["gaps"]) for key in gapped)
+    gaps = sum(len(_gaps(scenarios[key]["info"])) for key in gapped)
     parts: list[str] = []
     if gapped:
         where = _named(gapped) if len(gapped) <= 3 else f"{len(gapped)} scenarios"
@@ -187,7 +195,7 @@ def block(snapshot: dict, notes: dict[str, str], revision: str = "") -> str:
         for scenario in snapshot["scenarios"].values()
         for command in scenario["commands"].values()
     )
-    gaps = sum(len(s["info"].get("gaps") or []) for s in snapshot["scenarios"].values())
+    gaps = sum(len(_gaps(s["info"])) for s in snapshot["scenarios"].values())
     scenario_counts = Counter(level(s) for s in snapshot["scenarios"].values())
     family_counts: Counter[str] = Counter()
     rows: list[str] = []

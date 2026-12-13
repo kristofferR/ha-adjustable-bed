@@ -3,7 +3,7 @@
     "cheers_smart_bed": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff3-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff3-0000-1000-8000-00805f9b34fb": ["write-without-response"]}}
   },
   "scenarios": {
-    "cheers_smart_bed": {"bed_type": "cheers_smart_bed", "entry_data": {"product_type": "storage_platform"}},
-    "cheers_smart_bed:storage_101": {"bed_type": "cheers_smart_bed", "protocol_variant": "storage_101", "entry_data": {"product_type": "storage_platform"}, "layout_id": "cheers_smart_bed"}
+    "cheers_smart_bed": {"bed_type": "cheers_smart_bed", "entry_data": {"product_type": "storage_platform"}, "startup": ["async_on_connect"]},
+    "cheers_smart_bed:storage_101": {"bed_type": "cheers_smart_bed", "protocol_variant": "storage_101", "entry_data": {"product_type": "storage_platform"}, "layout_id": "cheers_smart_bed", "startup": ["async_on_connect"]}
   }
 }

@@ -3,8 +3,8 @@
     "rize_home": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
   },
   "scenarios": {
-    "rize_home": {"bed_type": "rize_home"},
-    "rize_home:contempo_iv": {"bed_type": "rize_home", "protocol_variant": "contempo_iv", "layout_id": "rize_home"},
-    "rize_home:remedy_iii": {"bed_type": "rize_home", "protocol_variant": "remedy_iii", "layout_id": "rize_home"}
+    "rize_home": {"bed_type": "rize_home", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "rize_home:contempo_iv": {"bed_type": "rize_home", "protocol_variant": "contempo_iv", "layout_id": "rize_home", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "rize_home:remedy_iii": {"bed_type": "rize_home", "protocol_variant": "remedy_iii", "layout_id": "rize_home", "startup": ["async_discover_capabilities", "async_on_connect"]}
   }
 }

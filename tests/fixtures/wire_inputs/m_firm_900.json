@@ -1,5 +1,5 @@
 {
   "scenarios": {
-    "m_firm_900": {"bed_type": "m_firm_900", "entry_data": {"m_firm_900_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit"}
+    "m_firm_900": {"bed_type": "m_firm_900", "entry_data": {"m_firm_900_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "ifit", "scanner": {"backend": "adapter", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"], "advertisement_hex": "060969466c6578", "prepare_disconnect": true}
   }
 }

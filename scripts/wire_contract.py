@@ -27,6 +27,17 @@ class Timeline(NamedTuple):
     published: list[list[Any]]
 
 
+def read_json(path: Path) -> dict:
+    """A repeated key could silently discard a command, argument or entire scenario."""
+    def unique(pairs: list[tuple[str, Any]]) -> dict:
+        result = dict(pairs)
+        if len(pairs) != len(result):
+            raise ValueError(f"duplicate JSON key in {path}")
+        return result
+
+    return json.loads(path.read_bytes(), object_pairs_hook=unique)
+
+
 def same_json(left: Any, right: Any) -> bool:
     """Python equates 0 and False, but wire modes and published values are typed."""
     return left is right or (
@@ -66,11 +77,19 @@ def ordered(commands: dict, delta: dict) -> list[tuple[str, dict]]:
     previous = None
     for step, (name, row) in enumerate(rows):
         call = row["call"]
-        _require(bool(call) and row["step"] == step, "missing or duplicate command step")
+        _require(isinstance(call, dict) and bool(call) and row["step"] == step, "missing or duplicate command step")
+        if name == "connect":
+            _require(isinstance(call["start"], list), "missing startup plan")
+        elif name == "background":
+            _require(call == {"background": True} and row["status"] == "background", "bad background marker")
+        elif name == "disconnect":
+            _require(call == {"prepare_disconnect": True} and step == len(rows) - 1, "bad disconnect action")
+        if "expect" in call:
+            _require(call["expect"] in ("write", "supported"), "unknown command expectation")
         _require(step == commands[name]["step"] and same_json(call, commands[name]["call"]),
                  f"changed plan at second instant: {name}")
         if "reconnect" in call:
-            _require(call["after"] == previous, "reconnect out of order")
+            _require(isinstance(call["reconnect"], list) and call["after"] == previous, "reconnect out of order")
         if row["status"] == "same":
             source = run.get(row["as"])
             if not source or source["status"] == "same" or source["step"] >= step:
@@ -142,11 +161,17 @@ def timeline(case: dict, chars: dict, instant: int) -> Timeline:
     info, commands = case["info"], case["commands"]
     _require(_ms(instant) in (0, 1) and _ms(info["second"]["instant"]) == 1, "unknown instant")
     overlay = info["second"] if instant else {}
-    _require("commands" in overlay or instant == 0, "missing second command overlay")
+    _require(isinstance(overlay.get("commands"), dict) or instant == 0, "missing second command overlay")
     delta = overlay.get("commands", {})
-    operations = _operations(commands, delta, chars)
     device = _stream(info, overlay, "device")
     published = _stream(info, overlay, "published")
+    if "build_error" in info:
+        _require(
+            bool(info["build_error"]) and "setup" in info and not (commands or delta or device or published),
+            "unexpected activity on a rejected selection",
+        )
+        return Timeline([], [], [])
+    operations = _operations(commands, delta, chars)
     reads = {i for i, op in enumerate(operations, 1) if op.kind == "read"}
     closes = {i for i, op in enumerate(operations, 1) if op.kind == "disconnect"}
     subscriptions = [op for op in operations if op.kind == "notify"]
@@ -196,7 +221,7 @@ def main() -> int:
     parser.add_argument("file", type=Path)
     parser.add_argument("--planned-only", action="store_true", help="count and skip legacy scenarios")
     args = parser.parse_args()
-    data = json.loads(args.file.read_text())
+    data = read_json(args.file)
     _require(data["schema"] == 4 and len(data["capture"]["instants"]) == 2, "unsupported schema")
     checked = skipped = errors = operations = inputs = outputs = 0
     for sid, case in data["scenarios"].items():

@@ -7,14 +7,18 @@ A scenario may borrow another layout in its file or one from _shared.json.
 
 from __future__ import annotations
 
-import json
 from copy import deepcopy
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
 from typing import Any
 
+from scripts.wire_contract import read_json
+
 INPUT_DIR = Path(__file__).resolve().parents[1] / "tests/fixtures/wire_inputs"
+
+
+type StartupStep = str | dict[str, int]
 
 
 @dataclass(frozen=True)
@@ -44,6 +48,10 @@ class Scenario:
     entry_defaults: dict[str, Any] | None = None
     advertisement_hex: str | None = None
     restored_state: dict[str, Any] | None = None
+    startup: list[StartupStep] | None = None
+    scanner: dict[str, Any] | None = None
+    prepare_disconnect: bool = False
+    environment: dict[str, Any] = field(default_factory=dict)
     cache_updates: bool = False
     cache_feedback: bool = False
     bcrypt_salt: str | None = None
@@ -66,20 +74,6 @@ def decode_factory(options: dict[str, Any]) -> dict[str, Any]:
     return kwargs
 
 
-def _unique(items: list[tuple[str, Any]]) -> dict:
-    fields = dict(items)
-    if len(fields) != len(items):
-        raise ValueError("duplicate JSON key")
-    return fields
-
-
-def _read(path: Path) -> dict:
-    try:
-        return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique)
-    except ValueError as exc:
-        raise ValueError(f"{path}: {exc}") from exc
-
-
 def _scenario(sid: str, data: dict[str, Any]) -> Scenario:
     if "entry_defaults" in data:
         raise ValueError(f"{sid}: entry defaults are reserved for replay")
@@ -95,13 +89,13 @@ def load_inputs(family: str | None = None, *, root: Path = INPUT_DIR) -> Inputs:
     """Load exactly the selected family, or the complete catalog with collision checks."""
     if family and (not family.isidentifier() or family == "_shared"):
         raise ValueError(f"invalid input family: {family}")
-    shared = _read(root / "_shared.json")["layouts"]
+    shared = read_json(root / "_shared.json")["layouts"]
     result = Inputs(layouts=shared.copy())
     files = [root / f"{family}.json"] if family else sorted(root.glob("*.json"))
     for path in files:
         if path.stem == "_shared":
             continue
-        data = _read(path)
+        data = read_json(path)
         cases = data.get("scenarios", {})
         local = data.get("layouts", {})
         if not cases or data.keys() - {"scenarios", "layouts"}:

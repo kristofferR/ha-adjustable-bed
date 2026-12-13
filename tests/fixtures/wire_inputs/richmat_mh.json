@@ -68,7 +68,7 @@
     "richmat_revive:model_vjrm": {"bed_type": "richmat_revive", "protocol_variant": "model_vjrm"},
     "richmat_revive:model_vorm": {"bed_type": "richmat_revive", "protocol_variant": "model_vorm"},
     "richmat_sleep_receiver": {"bed_type": "richmat_sleep_receiver"},
-    "richmat_sleep_receiver:thomas": {"bed_type": "richmat_sleep_receiver", "protocol_variant": "thomas", "entry_data": {"address": "AA:BB:CC:DD:EE:FF"}, "replies": {"write:fa025e01": "fa2a28127b2253444d6f6465223a322c2253444d6f6465536574223a322c224c49223a312c225249,223a307d"}, "layout_id": "richmat_sleep_receiver", "cache_updates": true},
+    "richmat_sleep_receiver:thomas": {"bed_type": "richmat_sleep_receiver", "protocol_variant": "thomas", "entry_data": {"address": "AA:BB:CC:DD:EE:FF"}, "replies": {"write:fa025e01": "fa2a28127b2253444d6f6465223a322c2253444d6f6465536574223a322c224c49223a312c225249,223a307d"}, "layout_id": "richmat_sleep_receiver", "cache_updates": true, "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 314}]},
     "richmat_thomas": {"bed_type": "richmat_thomas", "protocol_variant": "model_y5rm", "layout_id": "richmat_revive"},
     "richmat_thomas:model_2i": {"bed_type": "richmat_thomas", "protocol_variant": "model_2i", "replies": {"write:6e9a000008": "6e900002ff", "write:6e08010178": "6e09010078"}, "layout_id": "richmat_revive"},
     "richmat_thomas:model_3i": {"bed_type": "richmat_thomas", "protocol_variant": "model_3i", "replies": {"write:6e9a000008": "6e900002ff", "write:6e08010178": "6e09010078"}, "layout_id": "richmat_revive"},

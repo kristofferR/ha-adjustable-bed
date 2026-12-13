@@ -155,3 +155,16 @@ async def test_virtual_startup_wait_allows_a_reply_before_the_first_control() ->
         assert ready == [7] and recorder.now_ms == 20
         for step in ({"wait_ms": -1}, {"wait_ms": True}, {"wait": 5}):
             assert (await wire._connect(controller, recorder, clock, [step]))["error"] == "ValueError"
+
+
+def test_duplicate_command_keys_and_lost_commands_are_rejected(parts, tmp_path) -> None:
+    root, original = parts
+    ambiguous = tmp_path / "duplicates"
+    ambiguous.write_text('{"commands":{"move":1,"move":2}}')
+    with pytest.raises(ValueError, match="duplicate JSON key"):
+        store.load(ambiguous)
+    changed = json.loads(original)
+    del changed["scenarios"]["one"]["commands"]["probe"]
+    with pytest.raises(ValueError, match="lost commands"):
+        store.split(changed, root, update=True)
+    assert store.join(root) == original

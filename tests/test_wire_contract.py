@@ -70,6 +70,9 @@ def test_expand_ties_aliases_and_overlays_without_mutating_base(case) -> None:
 @pytest.mark.parametrize(("path", "value", "error"), [
     (("commands", "background", "operation_ids"), [3], "unsolicited read"),
     (("commands", "again", "as"), "again", "invalid alias"),
+    (("commands", "connect", "call", "start"), None, "missing startup plan"),
+    (("commands", "background", "call"), {"method": "poll"}, "background marker"),
+    (("info", "second", "commands", "move", "call"), {"method": "other"}, "changed plan"),
     (("commands", "move", "writes", 0, 2), 0, "GATT kind"),
     (("info", "device", 1, 5), 1, "subscription"),
     (("info", "device", 1, 0), 24, "input before trigger"),
@@ -119,3 +122,30 @@ def test_opaque_command_ids_preserve_aliases_but_never_skip_the_call() -> None:
         # Changing only the aliased call must still change its observed writes.
         alias["call"]["action"] = "close"
         assert "command action-25" in runner.run(wire.replay(data, require_full=True))["scenario-1"]
+
+def test_invalid_selection_must_be_silent_and_rejected_at_both_instants() -> None:
+    data = wire_store.load(family="goodvibe")
+    case = data["scenarios"]["goodvibe"]
+    data["scenarios"] = {"rejected": case}
+    assert "build_error" in case["info"]
+    for instant in (0, 1):
+        assert contract.timeline(case, data["chars"], instant) == ([], [], [])
+    case["info"]["second"]["commands"]["extra"] = {}
+    with pytest.raises(ValueError, match="rejected selection"):
+        contract.timeline(case, data["chars"], 1)
+
+
+def test_rejected_control_with_a_timed_boundary_cannot_be_dropped() -> None:
+    data = wire_store.load(family="langjue")
+    sid = "langjue:rest_assist"
+    case = data["scenarios"][sid]
+    data["scenarios"] = {sid: case}
+    rows = case["commands"]
+    probe = next(
+        row for row in rows.values()
+        if row["status"] == "unsupported" and row["call"]["before"].get("wait_ms")
+    )
+    with asyncio.Runner(debug=False) as runner:
+        assert runner.run(wire.replay(data)) == {}
+        probe["call"]["before"]["wait_ms"] += 1
+        assert sid in runner.run(wire.replay(data))

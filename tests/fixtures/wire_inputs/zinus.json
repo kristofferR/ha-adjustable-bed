@@ -5,6 +5,6 @@
   },
   "scenarios": {
     "zinus": {"bed_type": "zinus", "protocol_variant": "m666", "entry_data": {"zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 2}, "replies": {"*": "4F4B0D0A"}},
-    "zinus:b800_b900": {"bed_type": "zinus", "protocol_variant": "b800_b900", "entry_data": {"zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 4}, "replies": {"write:0400020000": "0501"}}
+    "zinus:b800_b900": {"bed_type": "zinus", "protocol_variant": "b800_b900", "entry_data": {"zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 4}, "replies": {"write:0400020000": "0501"}, "environment": {"motor_count": 4}}
   }
 }

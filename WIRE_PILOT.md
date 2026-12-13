@@ -1380,3 +1380,55 @@ only touches the test harness, test data, local tracker generator and its reader
   stays at 38,789,608 bytes. 13:46:00 three targeted model tests passed.
 - 13:46:14 the previous harness plus this model also matched all six
   scenarios under both seeds and replay in 4.069 s.
+
+### Complete recorded plans and two-clock capture
+
+- 13:21:26 began moving startup choices into the family inputs. The 2,470
+  controllers that build use 27 sequences, including 1,757 cases using
+  discovery and subscription. Store the scanner, raw advertisement,
+  initialization, transport roles and prior state where needed. The three
+  rejected factory selections now run at both instants with no traffic.
+- 13:25:51 started a trial capture. Of 1,010 previously listed gaps, 84
+  appeared only as labels without corresponding commands. Keep those
+  controls and attach the write or support expectation to the actual call.
+  Record command prerequisites and a post-drain disconnect explicitly.
+- 13:29:48 first sample replayed 64/66. Omitted unsupported commands had
+  advanced a Langjue cooldown and triggered Sven state publications. The
+  original-byte comparison also caught a bad mock of the Rize Aviada
+  proxy. Five related lease tests failed. Give the simulated backend
+  stable client, source and address fields. At 13:30:53 all 106 targeted
+  checks passed. No change to the BLE integration.
+- 13:33:17 all 66 startup and boundary samples matched their original
+  traffic and replayed identically. 13:34:53 the standard-library reader
+  caught secondary timestamps on invisible Resident probes. Resident had
+  retained a sleep function bound to the first session. Rebind it at each
+  instant and compare just the retained commands. Confirmed at 13:36:24
+  that only clock sync changed on this route.
+- 13:36:32 two Nordic-Ergo AFEG200 DreamSense layouts received no
+  confirmation for a different July countdown. The fixed response matches
+  only the January write. Two first failures and two downstream refusals
+  increase the union of declared gaps from 1,010 to 1,014. All four are
+  simulation limits. No new production bug proved.
+- 13:39:38 full comparison after the corrections. All 141,990 prior
+  commands, wire values, inputs and publications at instant zero were
+  preserved. Added 528 unsupported controls, 84 declared and 444 with
+  input, time or state boundaries. The 142,518 stored commands all carry
+  explicit calls and order. At the other instant, 951 scenarios have
+  changed commands and 2,139 rows differ.
+- 13:49:25 complete check with both seeds and replay matched 2,473/2,473
+  in 593.374 s, concurrent with the expanded snapshot tests and clock
+  experiments. At 13:49:48 the final three Pairlink explanations also
+  passed the family guard in 3.653 s and all six scenarios read Full.
+  13:49:52 a further 41 tracker, store, input, contract and family tests
+  passed. No other family was promoted. A model is required for Full.
+- 13:50:15 verified the export and tracker locally. The 196 files and
+  index total 51,290,184 bytes. The export is 50,897,781 bytes, 3,311,108
+  gzip. The independent reader expanded both clocks for every case,
+  1,422,744 operations, 43,823 device events and 478,735 publications,
+  with no errors. 11 Full, 134 One-way, 51 Partial, no Missing families.
+  26 individual scenarios still have no success. Three of these reject
+  construction, leaving 2,084 cases with a fixed receiver and 386 modeled.
+- 13:50:38 all 297 focused tests passed with three workers, including
+  complete fresh captures with both seeds and independent replay partitions.
+  Slowest partition 83.57 s, below the 300 s per-test timeout. Whole-project
+  type analysis, Ruff and whitespace checks passed.

@@ -3,6 +3,6 @@
     "dandy_home": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"]}}
   },
   "scenarios": {
-    "dandy_home": {"bed_type": "dandy_home", "entry_data": {"dandy_home_confirmed_address": "AA:BB:CC:DD:EE:FF"}}
+    "dandy_home": {"bed_type": "dandy_home", "entry_data": {"dandy_home_confirmed_address": "AA:BB:CC:DD:EE:FF"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]}
   }
 }

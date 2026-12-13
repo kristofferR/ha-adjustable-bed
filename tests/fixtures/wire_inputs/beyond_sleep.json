@@ -4,9 +4,9 @@
     "vibra_sonic": {"services": {"0000ab00-0000-1000-8000-00805f9b34fb": ["0000ab01-0000-1000-8000-00805f9b34fb", "0000ab02-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ab01-0000-1000-8000-00805f9b34fb": ["write-without-response"], "0000ab02-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
-    "beyond_sleep": {"bed_type": "beyond_sleep", "entry_data": {"beyond_sleep_receiver": "AA:BB:CC:DD:EE:FF"}},
-    "beyond_sleep:no_manufacturer": {"bed_type": "beyond_sleep", "entry_data": {"beyond_sleep_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "beyond_sleep:no_manufacturer"},
-    "beyond_sleep:star": {"bed_type": "beyond_sleep", "entry_data": {"beyond_sleep_receiver": "AA:BB:CC:DD:EE:FF"}, "replies": {"read:00002a29-0000-1000-8000-00805f9b34fb": "53746172"}, "layout_id": "beyond_sleep"},
-    "vibra_sonic": {"bed_type": "vibra_sonic", "entry_data": {"beyond_sleep_receiver": "AA:BB:CC:DD:EE:FF"}}
+    "beyond_sleep": {"bed_type": "beyond_sleep", "entry_data": {"beyond_sleep_receiver": "AA:BB:CC:DD:EE:FF"}, "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "beyond_sleep:no_manufacturer": {"bed_type": "beyond_sleep", "entry_data": {"beyond_sleep_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "beyond_sleep:no_manufacturer", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "beyond_sleep:star": {"bed_type": "beyond_sleep", "entry_data": {"beyond_sleep_receiver": "AA:BB:CC:DD:EE:FF"}, "replies": {"read:00002a29-0000-1000-8000-00805f9b34fb": "53746172"}, "layout_id": "beyond_sleep", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "vibra_sonic": {"bed_type": "vibra_sonic", "entry_data": {"beyond_sleep_receiver": "AA:BB:CC:DD:EE:FF"}, "startup": ["async_discover_capabilities", "async_on_connect"]}
   }
 }

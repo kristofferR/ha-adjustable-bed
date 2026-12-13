@@ -59,7 +59,7 @@ def families(snapshot: dict) -> dict[str, dict[str, dict]]:
 
 
 def require_full(entry: Snapshot) -> None:
-    """Fail before replay could fall back to a Python plan or lose an action."""
+    """Reject incomplete receiver coverage, including a changed second plan."""
     commands = entry["commands"]
     if "call" not in commands.get("connect", {}):
         raise ValueError("no recorded plan")
@@ -171,7 +171,7 @@ def write_file(path: Path, text: str) -> None:
 
 
 def read_index(root: Path = SNAPSHOT_DIR) -> Snapshot:
-    return json.loads((root / "index.json").read_text(encoding="utf-8"))
+    return wire_contract.read_json(root / "index.json")
 
 
 def split(snapshot: Snapshot, root: Path, *, update: bool = False) -> None:
@@ -194,6 +194,8 @@ def split(snapshot: Snapshot, root: Path, *, update: bool = False) -> None:
         text = render(expand(snapshot, ids), previous=catalog["chars"], isolated=True)
         validate(json.loads(text), catalog, family)
         if not path.exists() or path.read_text(encoding="utf-8") != text:
+            if update and path.exists():
+                preserve_rows(load(path), {"scenarios": {sid: snapshot["scenarios"][sid] for sid in ids}})
             changed[path] = text
     text = json.dumps(catalog, indent=2, sort_keys=True) + "\n"
     path = root / "index.json"
@@ -237,7 +239,7 @@ def load(path: Path = SNAPSHOT_DIR, *, family: str | None = None) -> Snapshot:
     if not path.is_dir():
         if family is not None:
             raise ValueError("select a family in a snapshot directory")
-        return json.loads(path.read_text(encoding="utf-8"))
+        return wire_contract.read_json(path)
     catalog = read_index(path)
     if family is not None:
         part = load(family_path(path, family))
@@ -273,7 +275,7 @@ def main() -> None:
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
     if args.operation == "split":
-        split(json.loads(args.source.read_text()), args.destination)
+        split(wire_contract.read_json(args.source), args.destination)
     else:
         write_file(args.destination, join(args.source))
 
