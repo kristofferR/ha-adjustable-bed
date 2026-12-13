@@ -140,6 +140,10 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
     if platform == "climate":
         if ("power" in call) == ("temperature" in call):
             raise ValueError("choose exactly one of power or temperature")
+        if "power" in call and type(call["power"]) is not bool:
+            raise ValueError("climate power must be boolean")
+        if "temperature" in call and type(call["temperature"]) not in (int, float):
+            raise ValueError("climate temperature must be numeric")
         return lambda ctrl: spec.set_fn(ctrl, call.get("power"), call.get("temperature"))
     fn = spec.select_fn if platform == "select" else spec.set_fn
     return lambda ctrl: fn(ctrl, call["value"])

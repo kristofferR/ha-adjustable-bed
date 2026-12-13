@@ -9,7 +9,7 @@ client and writes the result as a deterministic JSON snapshot.
 
 Recorded per event: characteristic UUID, kind, payload (hex), order and virtual
 time. The kind is the ``response`` flag (``true``/``false``/``null``) for a GATT
-write, or ``notify``, ``unnotify``, ``read`` or ``pair``. Consecutive identical
+write, or ``notify``, ``unnotify``, ``read``, ``pair`` or ``disconnect``. Consecutive identical
 events with a constant spacing collapse into one run:
 ``[t_ms, char, kind, hex, count, interval_ms]``.
 
@@ -141,6 +141,10 @@ How it works, and where it stops:
   specs or entity specs) that does not succeed is listed in the scenario's
   ``gaps`` unless the rejection is intended. Every event it did record stays in
   the snapshot, whatever its status.
+- Run ``uv run --no-sync python -I -S scripts/wire_contract.py FILE`` to
+  decode both timelines with the standard library alone. On a mixed export
+  use ``--planned-only`` to count and skip unconverted cases. No input
+  is inferred from application code. Use --replay to test the controller.
 - Pass ``--require-full`` with --check or --replay to reject incomplete
   scenarios before replay can fall back to the original plan. It checks the
   tracker level, steps, aliases and command selection at both instants.
@@ -188,7 +192,8 @@ SCHEMA_VERSION = 4
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from scripts import wire_beds, wire_calls, wire_store  # noqa: E402
+from scripts import wire_beds, wire_calls, wire_contract, wire_store  # noqa: E402
+from scripts.wire_contract import same_json  # noqa: E402
 
 # Held in a tuple so freezegun, which patches module attributes, leaves it real.
 _REAL_CLOCK = (time.perf_counter,)
@@ -6532,16 +6537,16 @@ async def capture_scenario(
         raise ValueError("clock changed command selection")
     delta = {
         "instant": 1,
-        "commands": {k: v for k, v in later["commands"].items() if v != first["commands"][k]},
+        "commands": {k: v for k, v in later["commands"].items() if not same_json(v, first["commands"][k])},
     }
     for key in ("device", "published"):
         if len(first[key]) != len(later[key]):
             delta[key] = later[key]
-        elif first[key] != later[key]:
+        elif not same_json(first[key], later[key]):
             delta[key + "_changes"] = [
-                [index, row] for index, row in enumerate(later[key]) if row != first[key][index]
+                [index, row] for index, row in enumerate(later[key]) if not same_json(row, first[key][index])
             ]
-    if first.get("entropy", []) != later.get("entropy", []):
+    if not same_json(first.get("entropy", []), later.get("entropy", [])):
         delta["entropy"] = later.get("entropy", [])
     first["second"] = delta
     return first
@@ -7004,10 +7009,11 @@ def seed_differences(first: str, second: str) -> list[str]:
         for name in sorted(
             set(a.get(sid, {}).get("commands", {})) | set(b.get(sid, {}).get("commands", {}))
         )
-        if a.get(sid, {}).get("commands", {}).get(name)
-        != b.get(sid, {}).get("commands", {}).get(name)
+        if not same_json(
+            a.get(sid, {}).get("commands", {}).get(name), b.get(sid, {}).get("commands", {}).get(name),
+        )
         and (a.get(sid, b.get(sid, {})).get("info", {}).get("bed_type"), name) not in SEED_DEPENDENT
-    ] + [f"{sid}/info" for sid in a if a[sid].get("info") != b.get(sid, {}).get("info")]
+    ] + [f"{sid}/info" for sid in a if not same_json(a[sid].get("info"), b.get(sid, {}).get("info"))]
 
 
 def _compare_replay(
@@ -7020,7 +7026,7 @@ def _compare_replay(
     if actual.get("build_error") != expected["info"].get("build_error"):
         return f"build: {actual.get('build_error')}"
     for attribute in ("controller", "module", "pulse", "startup_state", "connect_error", "no_lease", "entropy", "position_pairs"):
-        if actual.get(attribute) != expected["info"].get(attribute):
+        if not same_json(actual.get(attribute), expected["info"].get(attribute)):
             return f"{attribute}: {actual.get(attribute)!r} != {expected['info'].get(attribute)!r}"
     order = list(expected["commands"])
     if "call" in expected["commands"].get("connect", {}):
@@ -7032,23 +7038,23 @@ def _compare_replay(
         result = commands[name]
         if "writes" in stored:
             stored = {**stored, "writes": [[w[0], chars[w[1]], *w[2:]] for w in stored["writes"]]}
-        if result != stored:
+        if not same_json(result, stored):
             for attribute in sorted(result.keys() | stored.keys()):
-                if result.get(attribute) != stored.get(attribute):
+                if not same_json(result.get(attribute), stored.get(attribute)):
                     got, want = result.get(attribute), stored.get(attribute)
                     if attribute == "writes" and got and want:
                         for index, (write, before) in enumerate(zip(got, want, strict=False)):
-                            if write != before:
+                            if not same_json(write, before):
                                 return f"command {name} write {index}: {str(write)[:180]} != {str(before)[:180]}"
                         return f"command {name} write count: {len(got)} != {len(want)}"
                     return f"command {name} {attribute}: {str(got)[:160]} != {str(want)[:160]}"
             return f"command {name}: fields differ"
-    if actual.get("second") != expected["info"].get("second"):
+    if not same_json(actual.get("second"), expected["info"].get("second")):
         return "second clock capture differs"
     for stream in ("device", "published"):
         rows, wanted = actual[stream], expected["info"][stream]
         for index, (got, want) in enumerate(zip(rows, wanted, strict=False)):
-            if got != want:
+            if not same_json(got, want):
                 return f"{stream} at {index}: {str(got)[:160]} != {str(want)[:160]}"
         if len(rows) != len(wanted):
             return f"{stream} length: {len(rows)} != {len(wanted)}"
@@ -7066,7 +7072,7 @@ async def replay(
 
     settings = dict(snapshot["capture"])
     defaults = settings.pop("entry_defaults")
-    if snapshot["schema"] != SCHEMA_VERSION or settings != capture_settings():
+    if snapshot["schema"] != SCHEMA_VERSION or not same_json(settings, capture_settings()):
         raise ValueError("unsupported snapshot schema or capture constants")
     failures: dict[str, str] = {}
     selected = only or list(snapshot["scenarios"])
@@ -7077,6 +7083,9 @@ async def replay(
             try:
                 if require_full:
                     wire_store.require_full(entry)
+                if "second" in info or "call" in entry["commands"].get("connect", {}):
+                    for instant in (0, 1):
+                        wire_contract.timeline(entry, snapshot["chars"], instant)
                 scenario, layout = _restore(sid, info)
                 actual = await capture_scenario(
                     replace(scenario, entry_defaults=defaults), layout, frozen, saved=entry

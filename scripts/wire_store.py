@@ -23,6 +23,8 @@ from tempfile import NamedTemporaryFile
 from types import ModuleType
 from typing import Any
 
+from scripts import wire_contract
+
 type Snapshot = dict[str, Any]
 
 
@@ -49,17 +51,8 @@ def require_full(entry: Snapshot) -> None:
     level = _tracker().level(entry)
     if level != "FULL":
         raise ValueError(f"tracker level {level}")
-    later = entry["info"]["second"]["commands"]
-    if later.keys() - commands.keys():
-        raise ValueError("second instant adds commands")
-    for run in (commands, {**commands, **later}):
-        if run["connect"].get("step") != 0 or sorted(row.get("step", -1) for row in run.values()) != list(range(len(run))):
-            raise ValueError("missing or duplicate command step")
-        for name, row in run.items():
-            if row["step"] != commands[name]["step"] or row["call"] != commands[name]["call"]:
-                raise ValueError(f"changed plan at second instant: {name}")
-            if row["status"] == "same" and (row.get("as") not in run or run[row["as"]]["status"] == "same"):
-                raise ValueError(f"invalid alias: {name}")
+    for delta in ({}, entry["info"]["second"]["commands"]):
+        wire_contract.ordered(commands, delta)
 
 
 def expand(stored: Snapshot, ids: list[str] | None = None) -> Snapshot:

@@ -1,0 +1,222 @@
+"""Expand and check schema 4 timelines with only the Python standard library.
+
+Run python -I -S scripts/wire_contract.py FILE on a standalone family.
+Use --planned-only on a mixed export. Refuse to infer any missing plan.
+This checks the file's internal consistency, independent of controller replay.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, NamedTuple
+
+
+class Operation(NamedTuple):
+    at_ms: int
+    command: str
+    characteristic: str
+    kind: str | bool | None
+    payload: bytes
+
+
+class Timeline(NamedTuple):
+    operations: list[Operation]
+    device: list[list[Any]]
+    published: list[list[Any]]
+
+
+def same_json(left: Any, right: Any) -> bool:
+    """Python equates 0 and False, but wire modes and published values are typed."""
+    return left is right or (
+        left == right
+        and json.dumps(left, sort_keys=True, allow_nan=False) == json.dumps(right, sort_keys=True, allow_nan=False)
+    )
+
+
+def _require(condition: bool, message: str) -> None:
+    if not condition:
+        raise ValueError(message)
+
+
+def _ms(value: Any) -> int:
+    _require(type(value) is int and value >= 0, f"bad time or ordinal {value!r}")
+    return value
+
+
+def _stream(info: dict, overlay: dict, key: str) -> list:
+    changes = overlay.get(key + "_changes", [])
+    _require(not (changes and key in overlay), f"ambiguous {key} overlay")
+    stream = list(overlay.get(key, info[key]))
+    previous = -1
+    for index, record in changes:
+        _require(previous < _ms(index) < len(stream), f"invalid {key} patch")
+        stream[index] = record
+        previous = index
+    return stream
+
+
+def ordered(commands: dict, delta: dict) -> list[tuple[str, dict]]:
+    """Step numbers, never JSON member order, determine execution order."""
+    _require(not delta.keys() - commands.keys(), "second instant adds commands")
+    run = {**commands, **delta}
+    rows = sorted(run.items(), key=lambda item: _ms(item[1]["step"]))
+    _require(bool(rows) and rows[0][0] == "connect" and "start" in rows[0][1]["call"], "missing startup")
+    previous = None
+    for step, (name, row) in enumerate(rows):
+        call = row["call"]
+        _require(bool(call) and row["step"] == step, "missing or duplicate command step")
+        _require(step == commands[name]["step"] and same_json(call, commands[name]["call"]),
+                 f"changed plan at second instant: {name}")
+        if "reconnect" in call:
+            _require(call["after"] == previous, "reconnect out of order")
+        if row["status"] == "same":
+            source = run.get(row["as"])
+            if not source or source["status"] == "same":
+                raise ValueError(f"invalid alias: {name}")
+            _require(row["ok"] == source["status"] and "writes" not in row, f"ambiguous alias {name}")
+        previous = name
+    return rows
+
+
+def _operations(commands: dict, delta: dict, chars: dict) -> list[Operation]:
+    foreground: list[Operation] = []
+    background: list[Operation] = []
+    ids: list[int] = []
+    now = 0
+    for name, row in ordered(commands, delta):
+        call = row["call"]
+        if name == "background":
+            ids = row["operation_ids"]
+            target, start = background, 0
+        else:
+            start = _ms(row["at_ms"])
+            _require(start >= now, f"backwards command time at {name}")
+            now = start
+            target = foreground
+        source = row["as"] if row["status"] == "same" else name
+        original = delta.get(source, commands[source])
+        offset = len(target)
+        for at, char, kind, payload, count, interval in original.get("writes", []):
+            _require(_ms(count) > 0, "empty GATT run")
+            # Only the base clock uses aliases. A replacement carries full UUIDs.
+            uuid = char if source in delta else chars[char]
+            is_write = kind is None or type(kind) is bool
+            _require(is_write or kind in {"notify", "unnotify", "read", "pair", "disconnect"}, "bad GATT kind")
+            _require(is_write or not payload, "unexpected GATT payload")
+            _require(uuid == "-" if kind in {"pair", "disconnect"} else len(uuid) == 36, "expected full UUID")
+            data = bytes.fromhex(payload)
+            origin, spacing = start + _ms(at), _ms(interval)
+            for repeat in range(count):
+                time = origin + repeat * spacing
+                target.append(Operation(time, name, uuid, kind, data))
+        if "steps" in call:
+            boundaries = row["step_starts"]
+            _require(bool(boundaries) and boundaries[0] == [0, 0], f"missing first action in {name}")
+            _require(len(boundaries) <= len(call["steps"]), f"too many actions in {name}")
+            if row["status"] in {"ok", "no_writes"}:
+                _require(len(boundaries) == len(call["steps"]), f"incomplete sequence in {name}")
+            prev_t = prev_n = 0
+            for t, n in boundaries:
+                _require(prev_t <= _ms(t) and prev_n <= _ms(n) <= len(target) - offset, "invalid action boundary")
+                _require(n == 0 or target[offset + n - 1].at_ms <= start + t, "action before prior operation")
+                _require(offset + n == len(target) or target[offset + n].at_ms >= start + t, "late action start")
+                prev_t, prev_n = t, n
+    _require(len(ids) == len(background), "background count")
+    total = len(foreground) + len(background)
+    last = 0
+    for position in ids:
+        _require(last < _ms(position) <= total, "background operation order")
+        last = position
+    reserved = set(ids)
+    fg, bg = iter(foreground), iter(background)
+    operations = [next(bg if i in reserved else fg) for i in range(1, total + 1)]
+    for before, after in zip(operations, operations[1:], strict=False):
+        _require(before.at_ms <= after.at_ms, f"operation order at {after.command}")
+    return operations
+
+
+def timeline(case: dict, chars: dict, instant: int) -> Timeline:
+    """Materialize absolute operations in trigger order, then validate both event streams."""
+    info, commands = case["info"], case["commands"]
+    _require(_ms(instant) in (0, 1) and _ms(info["second"]["instant"]) == 1, "unknown instant")
+    overlay = info["second"] if instant else {}
+    _require("commands" in overlay or instant == 0, "missing second command overlay")
+    delta = overlay.get("commands", {})
+    operations = _operations(commands, delta, chars)
+    device = _stream(info, overlay, "device")
+    published = _stream(info, overlay, "published")
+    reads = {i for i, op in enumerate(operations, 1) if op.kind == "read"}
+    closes = {i for i, op in enumerate(operations, 1) if op.kind == "disconnect"}
+    subscriptions = [op for op in operations if op.kind == "notify"]
+    now = 0
+    for t, trigger, kind, uuid, payload, *args in device:
+        _require(_ms(t) >= now, "out-of-order receiver event")
+        now = t
+        bytes.fromhex(payload)
+        if isinstance(trigger, str):
+            prefix, _, name = trigger.partition(":")
+            _require(prefix == "before" and name in commands, "unknown input boundary")
+            _require(t >= delta.get(name, commands[name])["at_ms"], "input before command boundary")
+        else:
+            _require(1 <= _ms(trigger) <= len(operations), "unknown trigger")
+            _require(operations[trigger - 1].at_ms <= t, "input before trigger")
+        if kind in {"value", "read_error"}:
+            _require(trigger in reads, "duplicate or unsolicited read response")
+            read = operations[trigger - 1]
+            _require((read.characteristic, read.at_ms) == (uuid, t), "wrong read target or time")
+            _require(not args if kind == "value" else len(args) == 1 and not payload, "malformed read")
+            reads.remove(trigger)
+        elif kind == "notify":
+            (index,) = args
+            _require(_ms(index) < len(subscriptions), "unknown subscription")
+            sub = subscriptions[index]
+            _require(sub.characteristic == uuid and sub.at_ms <= t, "wrong notification target or time")
+        else:
+            _require(kind == "disconnect" and uuid == "-" and not payload and args in ([], ["link_loss"]),
+                     "bad disconnect")
+            if not args:
+                _require(trigger in closes and operations[trigger - 1].at_ms == t, "unexpected disconnect")
+                closes.remove(trigger)
+    _require(not reads, "missing read response")
+    _require(not closes, "unacknowledged disconnect")
+    now = consumed = 0
+    for t, n, kind, key, _ in published:
+        _require(_ms(t) >= now and consumed <= _ms(n) <= len(device), "out-of-order publication")
+        _require(kind in {"state", "position", "diagnostic"} and bool(key), "invalid publication")
+        _require(not n or device[n - 1][0] <= t, "published before input")
+        _require(n == len(device) or device[n][0] >= t, "published after unconsumed input")
+        now, consumed = t, n
+    return Timeline(operations, device, published)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file", type=Path)
+    parser.add_argument("--planned-only", action="store_true", help="count and skip legacy scenarios")
+    args = parser.parse_args()
+    data = json.loads(args.file.read_text())
+    _require(data["schema"] == 4 and len(data["capture"]["instants"]) == 2, "unsupported schema")
+    checked = skipped = errors = operations = inputs = outputs = 0
+    for sid, case in data["scenarios"].items():
+        if "second" not in case["info"] and "call" not in case["commands"].get("connect", {}):
+            skipped += 1
+            continue
+        try:
+            for clock in (0, 1):
+                stream = timeline(case, data["chars"], clock)
+                operations += len(stream.operations)
+                inputs += len(stream.device)
+                outputs += len(stream.published)
+            checked += 1
+        except (KeyError, TypeError, IndexError, ValueError) as err:
+            print(f"{sid}: {err}")
+            errors += 1
+    print(f"{checked} checked at both instants, {skipped} without plans, {errors} errors")
+    print(f"{operations} operations, {inputs} device events, {outputs} publications")
+    return int(not checked or errors > 0 or (skipped > 0 and not args.planned_only))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

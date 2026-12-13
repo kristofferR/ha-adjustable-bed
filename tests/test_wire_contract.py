@@ -1,0 +1,103 @@
+"""Exercise the exchange format independently from recapture and controller replay."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from scripts import wire_contract as contract
+from scripts import wire_snapshot as wire
+
+UUID = "12345678-1234-1234-1234-123456789abc"
+
+
+@pytest.fixture
+def case() -> dict:
+    # Sorted keys put an alias before its source. Background and read traffic
+    # share a timestamp, so only the recorded operation order resolves the read.
+    movement = {
+        "step": 1, "status": "ok", "at_ms": 10,
+        "call": {"method": "move", "args": [], "kwargs": {}},
+        "writes": [[0, "12345678", False, "01", 2, 5]],
+    }
+    return {
+        "commands": {
+            "again": {
+                "step": 2, "at_ms": 20, "status": "same", "as": "move", "ok": "ok",
+                "call": {"method": "repeat_move", "args": [], "kwargs": {}},
+            },
+            "background": {
+                "step": 3, "status": "background", "operation_ids": [2], "call": {"background": True},
+                "writes": [[0, "12345678", True, "02", 1, 0]],
+            },
+            "connect": {
+                "step": 0, "status": "ok", "at_ms": 0, "call": {"start": ["start_notify"]},
+                "writes": [[0, "12345678", "notify", "", 1, 0], [0, "12345678", "read", "", 1, 0]],
+            },
+            "move": movement,
+        },
+        "info": {
+            "device": [[0, 3, "value", UUID, ""], [30, 7, "notify", UUID, "ff", 0]],
+            "published": [[30, 2, "state", "running", True]],
+            "second": {
+                "instant": 1,
+                "commands": {"move": {**movement, "writes": [[0, UUID, False, "03", 2, 5]]}},
+                "device_changes": [[1, [30, 7, "notify", UUID, "00", 0]]],
+                "published": [[30, 2, "state", "running", False]],
+            },
+        },
+    }
+
+
+def test_expand_ties_aliases_and_overlays_without_mutating_base(case) -> None:
+    for instant in (1, 0):
+        stream = contract.timeline(case, {"12345678": UUID}, instant)
+        assert [op.at_ms for op in stream.operations] == [0, 0, 0, 10, 15, 20, 25]
+        assert stream.operations[2].kind == "read"
+        assert stream.operations[5].command == "again"
+        assert all(op.characteristic == UUID for op in stream.operations)
+        assert stream.operations[6].payload == (b"\x03" if instant else b"\x01")
+        assert stream.device[1][4] == ("00" if instant else "ff")
+        assert stream.published[0][-1] is (not instant)
+
+
+@pytest.mark.parametrize(("path", "value", "error"), [
+    (("commands", "background", "operation_ids"), [3], "unsolicited read"),
+    (("commands", "again", "as"), "again", "invalid alias"),
+    (("commands", "move", "writes", 0, 2), 0, "GATT kind"),
+    (("info", "device", 1, 5), 1, "subscription"),
+    (("info", "device", 1, 0), 24, "input before trigger"),
+    (("info", "published", 0, 0), 29, "published before input"),
+    (("info", "second", "device_changes", 0, 0), 2, "device patch"),
+])
+def test_reject_ambiguous_or_impossible_timelines(case, path, value, error) -> None:
+    obj = case
+    for part in path[:-1]:
+        obj = obj[part]
+    obj[path[-1]] = value
+    with pytest.raises(ValueError, match=error):
+        contract.timeline(case, {"12345678": UUID}, int("second" in path))
+
+
+def test_unplanned_export_is_not_silently_accepted(tmp_path, case) -> None:
+    bundle = {
+        "schema": 4, "chars": {"12345678": UUID}, "capture": {"instants": [{}, {}]},
+        "scenarios": {"complete": case, "unplanned": {"info": {}, "commands": {}}},
+    }
+    file = tmp_path / "example.json"
+    file.write_text(json.dumps(bundle, sort_keys=True))
+    command = [sys.executable, "-I", "-S", str(Path(contract.__file__)), str(file)]
+    strict = subprocess.run(command, capture_output=True, text=True, check=False)
+    assert strict.returncode == 1 and "1 without plans" in strict.stdout
+    result = subprocess.run([*command, "--planned-only"], capture_output=True, text=True, check=True)
+    assert "14 operations, 4 device events, 2 publications" in result.stdout
+
+
+def test_boolean_publication_cannot_be_replaced_by_number() -> None:
+    expected = {"info": {"published": [[10, 0, "state", "lights", False]], "device": []}, "commands": {}}
+    actual = {"commands": {}, "published": [[10, 0, "state", "lights", 0]], "device": []}
+    assert "published at 0" in (wire._compare_replay(expected, actual, {}) or "")

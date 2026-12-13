@@ -1037,3 +1037,46 @@ at each checkpoint and exclude `tests/fixtures/wire_snapshot.json` for the code 
 - 08:16:55 all 33 feedback checks passed on the repeat, including every
   snapshot test under both hash seeds. The model-level and full replay
   results stand. Beginning final validation of the separate timeline reader.
+
+### Portable timeline reader and typed comparison
+
+- 08:02:30 format scan (overlaps Stareep and feedback). No stored integers
+  outside the exact 53-bit range. Reconnect ordinals and stored hexadecimal
+  draws survive JSON loading. 08:04:00 first standalone reader. After the
+  malformed-input trials, 08:17:01 applied the reader to
+  the branch, +358/−27 source/tests. No receiver code or fixture changes.
+  `--replay` validates both timelines for every complete plan. Comparisons
+  distinguish the serialized boolean, integer and string forms. The reader
+  accepts a family file by itself under `python -I -S`. Aggregates require
+  an explicit `--planned-only` to pass with incomplete plans.
+- 08:17:01 reran the survey in 17.179 s. With new capabilities, 7,903 labels
+  (2,375 plain method, 5,220 entity, 236 STOP/timed, 30 typed, 26 custom,
+  11 added recipe, 2 mixed, 3 lifecycle). The 24 collisions are distinct
+  rows now. The 7,787-name survey above is the measurement on the original
+  input. 08:17:06 lint and type checks, 08:17:23 40 family, replay and
+  storage tests passed.
+- 08:18:00 counted the remaining risks using recorded reads and subscriptions.
+  84 families have a read or subscription but no incoming event, including
+  61 One-way. 21 have no such operation at all. 80 already receive input.
+  92 of 134 One-way still contain at least one error or timeout, mostly
+  unadvertised probes. The remaining 26 cases with no success are spread
+  across 11 Partial families. Keeson alone spans 32 bed types and 60
+  variant values. A family count is a rough planning unit.
+- 08:19:09 tried opaque IDs on 11 cases with capture sources blocked,
+  renaming ordinary scenario and command IDs and preserving references.
+  Retained reserved lifecycle and lease IDs and the named timing exceptions.
+  After correcting a reference to a reserved ID in the trial, 08:19:31
+  eight diverged. The action ran correctly but replay guessed compression
+  from a cover's label, despite the file's explicit alias. 08:20:03 tried
+  using that reference instead, only if the separately executed results
+  matched. 08:20:06 11 contract tests passed, including changing open to
+  close on the renamed alias without changing its target.
+- 08:21:53 all 386 planned cases replayed with opaque IDs in 106.209 s
+  on the revised scratch copy, zero divergences. The same test blocks
+  catalog, GATT file, models and plan generation. Keep the alias correction
+  as a separate checkpoint so the original and revised behavior can be tested.
+- 08:22:47 full timeline-reader --check passed, 2,473/2,473 in 345.808 s
+  wall / 982.372 s CPU versus 374.961 s previously. Fixture remains
+  38,396,667 bytes. No change to any simulated device or outcome. The
+  eight type-confusion cases were comparison defects in the harness.
+- 08:23:20 all 33 snapshot, tracker and related tests passed on the reader.
