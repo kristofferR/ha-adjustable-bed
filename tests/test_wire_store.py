@@ -6,6 +6,7 @@ import json
 
 import pytest
 
+from scripts import wire_contract
 from scripts import wire_snapshot as wire
 from scripts import wire_store as store
 
@@ -108,6 +109,32 @@ def test_full_evidence_needs_the_same_ordered_plan_at_each_instant() -> None:
     del case["commands"]["connect"]["call"]
     with pytest.raises(ValueError, match="no recorded plan"):
         store.require_full(case)
+
+
+def test_full_requires_enabled_alarm_and_clock_writes_at_both_instants() -> None:
+    case = store.load(family="dauphin")["scenarios"]["dauphin"]
+    assert case["info"]["time_controls"] == ["clock", "alarm"]
+    store.require_full(case)
+    second = case["info"]["second"]["commands"]
+    clock = second["sync_clock"]
+    second["sync_clock"] = {**clock, "status": "no_writes", "writes": []}
+    with pytest.raises(ValueError, match="missing time control writes.*clock"):
+        store.require_full(case)
+    second["sync_clock"] = clock
+    for action in ("massage", "memory_1", "memory_2"):
+        del case["commands"][f"probe:alarm_{action}"]
+    # The off command writes an alarm frame but carries no alarm time.
+    with pytest.raises(ValueError, match="missing time control writes.*alarm"):
+        store.require_full(case)
+
+
+def test_alarm_preflight_write_cannot_count_for_the_setting_step() -> None:
+    case = store.load(family="morpheus")["scenarios"]["morpheus"]
+    del case["commands"]["probe:alarm_once"]
+    setting = case["commands"]["set_alarm:True"]
+    assert wire_contract.missing_time_controls(case) == set()
+    setting["step_starts"][-1][1] = sum(row[4] for row in setting["writes"])
+    assert wire_contract.missing_time_controls(case) == {"alarm"}
 
 
 async def test_strict_replay_cannot_invoke_an_unconverted_plan(monkeypatch) -> None:

@@ -4,7 +4,7 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "moteck_tba3": {
-"info": {"bed_type":"moteck_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,80],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3,"product_type":"3"},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"moteck_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,80],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3,"product_type":"3"},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
 ],
@@ -51,7 +51,7 @@
 "button:moteck_release": {"at_ms":9641,"call":{"action":"press","entity":"button","expect":"supported","key":"moteck_release"},"status":"no_writes","step":38}
 }},
 "moteck_tba3:class:2": {
-"info": {"bed_type":"moteck_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,80],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"product_type":"2"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"moteck_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,80],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"product_type":"2"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
 ],
@@ -91,7 +91,7 @@
 "button:moteck_release": {"at_ms":7079,"call":{"action":"press","entity":"button","expect":"supported","key":"moteck_release"},"status":"no_writes","step":31}
 }},
 "moteck_tba3:class:4": {
-"info": {"bed_type":"moteck_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,80],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"product_type":"4"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"moteck_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,80],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"product_type":"4"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
 ],
@@ -137,7 +137,7 @@
 "button:moteck_release": {"at_ms":10968,"call":{"action":"press","entity":"button","expect":"supported","key":"moteck_release"},"status":"no_writes","step":37}
 }},
 "moteck_tba3:class:5": {
-"info": {"bed_type":"moteck_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,80],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3,"product_type":"5"},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"moteck_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,80],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3,"product_type":"5"},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
 ],
@@ -184,7 +184,7 @@
 "button:moteck_release": {"at_ms":9641,"call":{"action":"press","entity":"button","expect":"supported","key":"moteck_release"},"status":"no_writes","step":38}
 }},
 "umec_tba3": {
-"info": {"bed_type":"umec_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,120],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3,"product_type":"3"},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"umec_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,120],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3,"product_type":"3"},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
 ],
@@ -231,7 +231,7 @@
 "button:moteck_release": {"at_ms":9641,"call":{"action":"press","entity":"button","expect":"supported","key":"moteck_release"},"status":"no_writes","step":38}
 }},
 "umec_tba3:class:2": {
-"info": {"bed_type":"umec_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,120],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"product_type":"2"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"umec_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,120],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"product_type":"2"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
 ],
@@ -271,7 +271,7 @@
 "button:moteck_release": {"at_ms":7079,"call":{"action":"press","entity":"button","expect":"supported","key":"moteck_release"},"status":"no_writes","step":31}
 }},
 "umec_tba3:class:4": {
-"info": {"bed_type":"umec_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,120],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"product_type":"4"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"umec_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,120],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"product_type":"4"},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
 ],
@@ -317,7 +317,7 @@
 "button:moteck_release": {"at_ms":10968,"call":{"action":"press","entity":"button","expect":"supported","key":"moteck_release"},"status":"no_writes","step":37}
 }},
 "umec_tba3:class:5": {
-"info": {"bed_type":"umec_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,120],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3,"product_type":"5"},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"umec_tba3","controller":"MoteckTba3Controller","module":"moteck_tba3","pulse":[1,120],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3,"product_type":"5"},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"*":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"moteck_tba5","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","b0020101b4",0]
 ],

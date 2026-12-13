@@ -4,7 +4,7 @@
 "chars": {"9e5d1e47-5c13-43a0-8635-82adffc1386f": "9e5d1e47-5c13-43a0-8635-82adffc1386f", "9e5d1e47-5c13-43a0-8635-82adffc2386f": "9e5d1e47-5c13-43a0-8635-82adffc2386f"},
 "scenarios": {
 "isleep": {
-"info": {"bed_type":"isleep","controller":"IsleepController","gaps":["button:isleep_enroll"],"module":"isleep","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"kaidi_room_id":10000,"product_type":129},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"isleep","controller":"IsleepController","gaps":["button:isleep_enroll"],"module":"isleep","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"kaidi_room_id":10000,"product_type":129},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["9e5d1e47-5c13-43a0-8635-82adffc1386f","9e5d1e47-5c13-43a0-8635-82adffc2386f"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","021600",0],
 [7,2,"notify","9e5d1e47-5c13-43a0-8635-82adffc2386f","010a01000000",0],

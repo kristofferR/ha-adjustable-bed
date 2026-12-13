@@ -4,7 +4,7 @@
 "chars": {"0000fff1": "0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2": "0000fff2-0000-1000-8000-00805f9b34fb", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "d44bc439": "d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601": "d44bc439-abfd-45a2-b575-925416129601", "d44bc439-abfd-45a2-b575-925416129611": "d44bc439-abfd-45a2-b575-925416129611", "d44bc439-abfd-45a2-b575-925416129622": "d44bc439-abfd-45a2-b575-925416129622"},
 "scenarios": {
 "richmat_classic_apps": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"GORM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"avocadoecobase","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"GORM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"avocadoecobase","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -401,7 +401,7 @@
 "select:richmat_classic_mode=2": {"at_ms":27993,"call":{"entity":"select","expect":"supported","key":"richmat_classic_mode","value":"2"},"status":"no_writes","step":37}
 }},
 "richmat_classic_apps:acaa:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"acaa","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"acaa","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7,0,"state","richmat_classic_status","ready"],
@@ -544,7 +544,7 @@
 "button:richmat_classic_release": {"at_ms":15982,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:acaa:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"acaa","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"acaa","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","richmat_classic_status","ready"],
@@ -687,7 +687,7 @@
 "button:richmat_classic_release": {"at_ms":17179,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"6e400002",true,"6e",1,0]]}
 }},
 "richmat_classic_apps:avocadoecobase:GORM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"GORM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"avocadoecobase","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"GORM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"avocadoecobase","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","richmat_classic_status","ready"],
@@ -1084,7 +1084,7 @@
 "select:richmat_classic_mode=2": {"at_ms":27686,"call":{"entity":"select","expect":"supported","key":"richmat_classic_mode","value":"2"},"status":"no_writes","step":37}
 }},
 "richmat_classic_apps:axisdrive:6BRM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"advertisement_local_name":"6BRM"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"advertisement_local_name":"6BRM"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [292,7,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [17247,118,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0]
@@ -1288,7 +1288,7 @@
 "button:axisdrive_query": {"at_ms":17240,"call":{"action":"press","entity":"button","expect":"supported","key":"axisdrive_query"},"status":"ok","step":22,"writes":[[0,"6e400002",false,"6e0a000179",1,0]]}
 }},
 "richmat_classic_apps:axisdrive:A3RM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"A3RM"},"factory_kwargs":{"advertisement_local_name":"A3RM"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"A3RM"},"factory_kwargs":{"advertisement_local_name":"A3RM"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [292,7,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [24999,160,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0]
@@ -1711,7 +1711,7 @@
 "button:axisdrive_query": {"at_ms":24992,"call":{"action":"press","entity":"button","expect":"supported","key":"axisdrive_query"},"status":"ok","step":40,"writes":[[0,"6e400002",false,"6e0a000179",1,0]]}
 }},
 "richmat_classic_apps:axisdrive:B6RM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"B6RM"},"factory_kwargs":{"advertisement_local_name":"B6RM"},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"B6RM"},"factory_kwargs":{"advertisement_local_name":"B6RM"},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [599,8,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [16354,125,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0]
@@ -1915,7 +1915,7 @@
 "button:axisdrive_query": {"at_ms":16347,"call":{"action":"press","entity":"button","expect":"supported","key":"axisdrive_query"},"status":"ok","step":22,"writes":[[0,"d44bc439",false,"6e0a000179",1,0]]}
 }},
 "richmat_classic_apps:axisdrive:B6RM:w2": {
-"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"B6RM"},"factory_kwargs":{"advertisement_local_name":"B6RM"},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622","d44bc439-abfd-45a2-b575-925416129611"]]]},"layout_id":"tss_remote:w2","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"B6RM"},"factory_kwargs":{"advertisement_local_name":"B6RM"},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622","d44bc439-abfd-45a2-b575-925416129611"]]]},"layout_id":"tss_remote:w2","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [599,8,"notify","d44bc439-abfd-45a2-b575-925416129611","6e0e00037f",0],
 [16354,125,"notify","d44bc439-abfd-45a2-b575-925416129611","6e0e00037f",0]
@@ -2119,7 +2119,7 @@
 "button:axisdrive_query": {"at_ms":16347,"call":{"action":"press","entity":"button","expect":"supported","key":"axisdrive_query"},"status":"ok","step":22,"writes":[[0,"d44bc439-abfd-45a2-b575-925416129622",false,"6e0a000179",1,0]]}
 }},
 "richmat_classic_apps:axisdrive:WLRM:w4": {
-"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"WLRM"},"factory_kwargs":{"advertisement_local_name":"WLRM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"tss_remote:w4","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"WLRM"},"factory_kwargs":{"advertisement_local_name":"WLRM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"tss_remote:w4","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [1106,9,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [43972,115,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0]
@@ -2431,7 +2431,7 @@
 "button:axisdrive_query": {"at_ms":43458,"call":{"action":"press","entity":"button","expect":"supported","key":"axisdrive_query"},"status":"ok","step":31,"writes":[[0,"0000fff2",false,"6e08010178",1,0],[507,"0000fff2",false,"6e0a000179",1,0]]}
 }},
 "richmat_classic_apps:axisdrive:YGRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"YGRM"},"factory_kwargs":{"advertisement_local_name":"YGRM"},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"AxisDriveController","module":"richmat_classic.axisdrive","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"YGRM"},"factory_kwargs":{"advertisement_local_name":"YGRM"},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"axisdrive","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [1270,11,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [3834,13,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -3083,7 +3083,7 @@
 "select:richmat_classic_hold=hold": {"at_ms":41172,"call":{"entity":"select","expect":"supported","key":"richmat_classic_hold","value":"hold"},"status":"ok","step":56,"writes":[[0,"d44bc439",false,"6e01002291",1,0],[157,"d44bc439",false,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:bedsmart:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"BedSmartController","module":"richmat_classic.bedsmart","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"bedsmart","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"BedSmartController","module":"richmat_classic.bedsmart","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"bedsmart","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -3267,7 +3267,7 @@
 "button:bedsmart_query": {"at_ms":16339,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsmart_query"},"status":"ok","step":20,"writes":[[0,"0000fff2",true,"6e0a000179",1,0],[507,"0000fff2",true,"6e1a000088",1,0]]}
 }},
 "richmat_classic_apps:bedsmart:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"BedSmartController","module":"richmat_classic.bedsmart","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"bedsmart","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"BedSmartController","module":"richmat_classic.bedsmart","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"bedsmart","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","richmat_classic_status","ready"],
@@ -3451,7 +3451,7 @@
 "button:bedsmart_query": {"at_ms":17236,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsmart_query"},"status":"ok","step":20,"writes":[[0,"6e400002",true,"6e0a000179",1,0],[507,"6e400002",true,"6e1a000088",1,0]]}
 }},
 "richmat_classic_apps:bedsmart:DHRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"BedSmartController","module":"richmat_classic.bedsmart","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DHRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"bedsmart","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"BedSmartController","module":"richmat_classic.bedsmart","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DHRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"bedsmart","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -3923,7 +3923,7 @@
 "select:bedsmart_mode=right": {"at_ms":35132,"call":{"entity":"select","expect":"supported","key":"bedsmart_mode","value":"right"},"status":"no_writes","step":41}
 }},
 "richmat_classic_apps:coastersleep:FWRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"FWRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"coastersleep","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"FWRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"coastersleep","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [314,0,"state","richmat_classic_status","ready"],
@@ -3996,7 +3996,7 @@
 "button:richmat_classic_release": {"at_ms":6193,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":10,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:dreamlab2:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -4062,7 +4062,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":17017,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":21,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:dreamlab2:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [514,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0]
@@ -4128,7 +4128,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":17914,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":21,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:dreamlab2:APRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"APRM","product_type":"APRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"APRM","product_type":"APRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0],
@@ -4422,7 +4422,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":30984,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":47,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:dreamlab2:D1RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"D1RM","product_type":"D1RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"D1RM","product_type":"D1RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0],
@@ -4646,7 +4646,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":25946,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":34,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:dreamlab2:F5RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"F5RM","product_type":"F5RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"DreamlabController","module":"richmat_classic.dreamlab","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"F5RM","product_type":"F5RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dreamlab2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0],
@@ -4934,7 +4934,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":31812,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":41,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:dynasty:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"DynastyController","module":"richmat_classic.dynasty","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"dynasty","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"DynastyController","module":"richmat_classic.dynasty","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"dynasty","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0]
 ],
@@ -5160,7 +5160,7 @@
 "button:dynasty_query": {"at_ms":18102,"call":{"action":"press","entity":"button","expect":"supported","key":"dynasty_query"},"status":"ok","step":20,"writes":[[0,"6e400002",true,"6e0a000179",1,0],[507,"6e400002",true,"6e1a000088",1,0]]}
 }},
 "richmat_classic_apps:dynasty:U3RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"DynastyController","module":"richmat_classic.dynasty","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"U3RM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dynasty","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"DynastyController","module":"richmat_classic.dynasty","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"U3RM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"dynasty","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0]
 ],
@@ -5707,7 +5707,7 @@
 "number:dynasty_lamp_seconds=300": {"at_ms":39896,"call":{"entity":"number","expect":"supported","key":"dynasty_lamp_seconds","value":300},"status":"ok","step":42,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:fortywinks:CORN": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"CORN"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"fortywinks","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"CORN"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"fortywinks","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -6104,7 +6104,7 @@
 "button:richmat_classic_release": {"at_ms":42366,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":37,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:homezone:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -6286,7 +6286,7 @@
 "button:richmat_classic_release": {"at_ms":16282,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:homezone:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","richmat_classic_status","ready"],
@@ -6468,7 +6468,7 @@
 "button:richmat_classic_release": {"at_ms":15975,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"6e400002",true,"6e",1,0]]}
 }},
 "richmat_classic_apps:homezone:D9RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"D9RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"D9RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -6806,7 +6806,7 @@
 "button:richmat_classic_release": {"at_ms":25204,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":30,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:homezone:DHRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DHRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DHRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -7274,7 +7274,7 @@
 "select:richmat_classic_mode=1": {"at_ms":34620,"call":{"entity":"select","expect":"supported","key":"richmat_classic_mode","value":"1"},"status":"no_writes","step":40}
 }},
 "richmat_classic_apps:homezone:E3RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"E3RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"HomeZoneController","module":"richmat_classic.homezone","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"E3RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"homezone","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -7677,7 +7677,7 @@
 "select:richmat_classic_program=armed": {"at_ms":32981,"call":{"entity":"select","expect":"supported","key":"richmat_classic_program","value":"armed"},"status":"no_writes","step":35}
 }},
 "richmat_classic_apps:innova2:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -7972,7 +7972,7 @@
 "number:innova_control_aroma_pause_3=12": {"at_ms":18309,"call":{"before":{"press_mode":null},"entity":"number","expect":"supported","key":"innova_control_aroma_pause_3","value":12},"status":"ok","step":64,"writes":[[0,"0000fff2",true,"6e1d000c97",1,0]]}
 }},
 "richmat_classic_apps:innova2:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [514,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0]
@@ -8267,7 +8267,7 @@
 "number:innova_control_aroma_pause_3=12": {"at_ms":19206,"call":{"before":{"press_mode":null},"entity":"number","expect":"supported","key":"innova_control_aroma_pause_3","value":12},"status":"ok","step":64,"writes":[[0,"6e400002",true,"6e1d000c97",1,0]]}
 }},
 "richmat_classic_apps:innova2:BRRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"BRRM","product_type":"BRRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"BRRM","product_type":"BRRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e09010078",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
@@ -8977,7 +8977,7 @@
 "number:innova_control_aroma_pause_3=12": {"at_ms":37112,"call":{"before":{"press_mode":null},"entity":"number","expect":"supported","key":"innova_control_aroma_pause_3","value":12},"status":"ok","step":88,"writes":[[0,"0000fff2",true,"6e1d000c97",1,0]]}
 }},
 "richmat_classic_apps:innova2:BTRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"BTRM","product_type":"BTRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"BTRM","product_type":"BTRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -9300,7 +9300,7 @@
 "number:innova_control_aroma_pause_3=12": {"at_ms":16571,"call":{"before":{"press_mode":null},"entity":"number","expect":"supported","key":"innova_control_aroma_pause_3","value":12},"status":"ok","step":66,"writes":[[0,"0000fff2",true,"6e1d000c97",1,0]]}
 }},
 "richmat_classic_apps:innova2:D9RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"D9RM","product_type":"D9RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"D9RM","product_type":"D9RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -9818,7 +9818,7 @@
 "number:innova_control_aroma_pause_3=12": {"at_ms":31514,"call":{"before":{"press_mode":null},"entity":"number","expect":"supported","key":"innova_control_aroma_pause_3","value":12},"status":"ok","step":79,"writes":[[0,"0000fff2",true,"6e1d000c97",1,0]]}
 }},
 "richmat_classic_apps:innova2:E3RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"E3RM","product_type":"E3RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"E3RM","product_type":"E3RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -10364,7 +10364,7 @@
 "number:innova_control_aroma_pause_3=12": {"at_ms":39212,"call":{"before":{"press_mode":null},"entity":"number","expect":"supported","key":"innova_control_aroma_pause_3","value":12},"status":"ok","step":81,"writes":[[0,"0000fff2",true,"6e1d000c97",1,0]]}
 }},
 "richmat_classic_apps:innova2:U3RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"U3RM","product_type":"U3RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"U3RM","product_type":"U3RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -10966,7 +10966,7 @@
 "number:innova_control_aroma_pause_3=12": {"at_ms":44015,"call":{"before":{"press_mode":null},"entity":"number","expect":"supported","key":"innova_control_aroma_pause_3","value":12},"status":"ok","step":85,"writes":[[0,"0000fff2",true,"6e1d000c97",1,0]]}
 }},
 "richmat_classic_apps:innova2:Y6RM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"Y6RM","product_type":"Y6RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"InnovaControlController","module":"richmat_classic.innova_control","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"Y6RM","product_type":"Y6RM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"innova2","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e09010078",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
@@ -11470,7 +11470,7 @@
 "number:innova_control_aroma_pause_3=12": {"at_ms":37211,"call":{"before":{"press_mode":null},"entity":"number","expect":"supported","key":"innova_control_aroma_pause_3","value":12},"status":"ok","step":77,"writes":[[0,"0000fff2",true,"6e1d000c97",1,0]]}
 }},
 "richmat_classic_apps:jerome2:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"JeromeController","module":"richmat_classic.jerome","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"jerome2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"JeromeController","module":"richmat_classic.jerome","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"jerome2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [1321,0,"state","richmat_classic_status","ready"],
@@ -11505,7 +11505,7 @@
 "button:jerome_release": {"at_ms":17295,"call":{"action":"press","entity":"button","expect":"supported","key":"jerome_release"},"status":"ok","step":21,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:jerome2:DXRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"JeromeController","module":"richmat_classic.jerome","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DXRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"jerome2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"JeromeController","module":"richmat_classic.jerome","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DXRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"jerome2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [1014,0,"state","richmat_classic_status","ready"],
@@ -11541,7 +11541,7 @@
 "switch:jerome_synchronization=off": {"at_ms":14987,"call":{"entity":"switch","expect":"supported","key":"jerome_synchronization","value":false},"status":"ok","step":20,"writes":[[3000,"6e400002",true,"bd",1,0]]}
 }},
 "richmat_classic_apps:lady_americana:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"lady_americana","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"lady_americana","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7,0,"state","richmat_classic_status","ready"],
@@ -11684,7 +11684,7 @@
 "button:richmat_classic_release": {"at_ms":15982,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:lady_americana:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"lady_americana","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"lady_americana","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","richmat_classic_status","ready"],
@@ -11827,7 +11827,7 @@
 "button:richmat_classic_release": {"at_ms":17179,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"6e400002",true,"6e",1,0]]}
 }},
 "richmat_classic_apps:lp2:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"Lp2Controller","module":"richmat_classic.lp2","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"lp2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"Lp2Controller","module":"richmat_classic.lp2","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"lp2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [1321,0,"state","richmat_classic_status","ready"],
@@ -11996,7 +11996,7 @@
 "button:richmat_classic_release": {"at_ms":17295,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:lp2:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"Lp2Controller","module":"richmat_classic.lp2","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"lp2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"Lp2Controller","module":"richmat_classic.lp2","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"lp2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","richmat_classic_status","ready"],
@@ -12165,7 +12165,7 @@
 "button:richmat_classic_release": {"at_ms":17179,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"6e400002",true,"6e",1,0]]}
 }},
 "richmat_classic_apps:lp2:APRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"Lp2Controller","module":"richmat_classic.lp2","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"APRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"lp2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"Lp2Controller","module":"richmat_classic.lp2","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"APRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"lp2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [1321,0,"state","richmat_classic_status","ready"],
@@ -12636,7 +12636,7 @@
 "switch:lp2_massage=off": {"at_ms":28149,"call":{"entity":"switch","expect":"supported","key":"lp2_massage","value":false},"status":"ok","step":43,"writes":[[3000,"0000fff2",true,"6e010047b6",1,0],[3157,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:luunarise2:AHRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"AHRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"luunarise2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"AHRM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"luunarise2","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [1521,0,"state","richmat_classic_status","ready"],
@@ -13008,7 +13008,7 @@
 "button:richmat_classic_release": {"at_ms":35150,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":34,"writes":[[50,"6e400002",true,"6e",1,0]]}
 }},
 "richmat_classic_apps:luunarise2:HKRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"HKRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"luunarise2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"HKRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"luunarise2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [1321,0,"state","richmat_classic_status","ready"],
@@ -13344,7 +13344,7 @@
 "select:richmat_classic_mode=1": {"at_ms":35249,"call":{"entity":"select","expect":"supported","key":"richmat_classic_mode","value":"1"},"status":"no_writes","step":31}
 }},
 "richmat_classic_apps:maxprime:6BRM:raw": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [514,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0]
@@ -13401,7 +13401,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":18414,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":21,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:maxprime:6BRM:wrapped": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -13458,7 +13458,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":17517,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":21,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:maxprime:AORM:wrapped": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"AORM"},"factory_kwargs":{"device_name":"AORM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"AORM"},"factory_kwargs":{"device_name":"AORM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -13517,7 +13517,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":24123,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":23,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:maxprime:D9RM:wrapped": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"D9RM"},"factory_kwargs":{"device_name":"MLRM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"D9RM"},"factory_kwargs":{"device_name":"MLRM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -13589,7 +13589,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":24721,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":33,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:maxprime:DHRM:wrapped": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DHRM"},"factory_kwargs":{"device_name":"DHRM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DHRM"},"factory_kwargs":{"device_name":"DHRM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -13680,7 +13680,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":35797,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":43,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:maxprime:DXRM:raw": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DXRM"},"factory_kwargs":{"device_name":"TWRM"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DXRM"},"factory_kwargs":{"device_name":"TWRM"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [514,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e1a000189",0]
@@ -13738,7 +13738,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":16500,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":20,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:maxprime:E3RM:wrapped": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"E3RM"},"factory_kwargs":{"device_name":"E3RM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"E3RM"},"factory_kwargs":{"device_name":"E3RM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -13816,7 +13816,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":33950,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":40,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:maxprime:U3RM:wrapped": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"U3RM"},"factory_kwargs":{"device_name":"U3RM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"U3RM"},"factory_kwargs":{"device_name":"U3RM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e1a000189",0]
@@ -13962,7 +13962,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":38961,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":45,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:maxprime:Y6RM:wrapped": {
-"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"Y6RM"},"factory_kwargs":{"device_name":"Y6RM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"MaxprimeController","module":"richmat_classic.maxprime","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"Y6RM"},"factory_kwargs":{"device_name":"Y6RM"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"maxprime","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e09010078",0],
 [821,4,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
@@ -14046,7 +14046,7 @@
 "number:maxprime_lamp_seconds=300": {"at_ms":32183,"call":{"entity":"number","expect":"supported","key":"maxprime_lamp_seconds","value":300},"status":"ok","step":38,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:milemont:JDRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"JDRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"milemont","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"JDRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"milemont","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -14359,7 +14359,7 @@
 "select:richmat_classic_program=armed": {"at_ms":19071,"call":{"entity":"select","expect":"supported","key":"richmat_classic_program","value":"armed"},"status":"no_writes","step":30}
 }},
 "richmat_classic_apps:powercool:AHRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"AHRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"powercool","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"AHRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"powercool","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [1828,0,"state","richmat_classic_status","ready"],
@@ -14731,7 +14731,7 @@
 "button:richmat_classic_release": {"at_ms":35457,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":34,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:powercool:E3RM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"E3RM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"powercool","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"E3RM"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"powercool","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [1014,0,"state","richmat_classic_status","ready"],
@@ -15115,7 +15115,7 @@
 "select:richmat_classic_program=armed": {"at_ms":35412,"call":{"entity":"select","expect":"supported","key":"richmat_classic_program","value":"armed"},"status":"no_writes","step":35}
 }},
 "richmat_classic_apps:props_write": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"GORM"},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":"avocadoecobase","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"GORM"},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":"avocadoecobase","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -15512,7 +15512,7 @@
 "select:richmat_classic_mode=2": {"at_ms":27993,"call":{"entity":"select","expect":"supported","key":"richmat_classic_mode","value":"2"},"status":"no_writes","step":37}
 }},
 "richmat_classic_apps:props_wwr": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"GORM"},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":"avocadoecobase","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"GORM"},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":"avocadoecobase","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -15909,7 +15909,7 @@
 "select:richmat_classic_mode=2": {"at_ms":27993,"call":{"entity":"select","expect":"supported","key":"richmat_classic_mode","value":"2"},"status":"no_writes","step":37}
 }},
 "richmat_classic_apps:sleepfunction:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"SleepFunctionController","module":"richmat_classic.sleepfunction","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM","protocol_variant":"sleepfunction"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"sleepfunction","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"SleepFunctionController","module":"richmat_classic.sleepfunction","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM","protocol_variant":"sleepfunction"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"sleepfunction","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [514,0,"state","richmat_classic_status","ready"],
@@ -16055,7 +16055,7 @@
 "button:richmat_classic_release": {"at_ms":16489,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":21,"writes":[[50,"6e400002",true,"6e",1,0]]}
 }},
 "richmat_classic_apps:sleepfunction:DHRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"SleepFunctionController","module":"richmat_classic.sleepfunction","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DHRM","protocol_variant":"sleepfunction"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"sleepfunction","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"SleepFunctionController","module":"richmat_classic.sleepfunction","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DHRM","protocol_variant":"sleepfunction"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"sleepfunction","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [821,0,"state","richmat_classic_status","ready"],
@@ -16731,7 +16731,7 @@
 "button:richmat_classic_release": {"at_ms":69495,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":73,"writes":[[50,"0000fff2",true,"6e01006edd",1,0],[107,"0000fff2",true,"6e01016ede",1,0]]}
 }},
 "richmat_classic_apps:sleepfunction:DXRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"SleepFunctionController","module":"richmat_classic.sleepfunction","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DXRM","protocol_variant":"sleepfunction"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"sleepfunction","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"SleepFunctionController","module":"richmat_classic.sleepfunction","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"DXRM","protocol_variant":"sleepfunction"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"sleepfunction","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [821,0,"state","richmat_classic_status","ready"],
@@ -16867,7 +16867,7 @@
 "switch:sleepfunction_7_9=off": {"at_ms":14850,"call":{"entity":"switch","expect":"supported","key":"sleepfunction_7_9","value":false},"status":"ok","step":20,"writes":[[3000,"0000fff2",true,"6e0100bd2c",1,0],[3057,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:sleepfunction:YGRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"SleepFunctionController","module":"richmat_classic.sleepfunction","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"YGRM","protocol_variant":"sleepfunction"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"sleepfunction","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"SleepFunctionController","module":"richmat_classic.sleepfunction","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"YGRM","protocol_variant":"sleepfunction"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"sleepfunction","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [1328,0,"state","richmat_classic_status","ready"],
@@ -17241,7 +17241,7 @@
 "switch:sleepfunction_3_1=off": {"at_ms":34064,"call":{"entity":"switch","expect":"supported","key":"sleepfunction_3_1","value":false},"status":"ok","step":41,"writes":[[0,"0000fff2",true,"6e01002190",1,0],[157,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:sta2:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"sta2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"sta2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7,0,"state","richmat_classic_status","ready"],
@@ -17384,7 +17384,7 @@
 "button:richmat_classic_release": {"at_ms":15982,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:sta2:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"sta2","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"sta2","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","richmat_classic_status","ready"],
@@ -17527,7 +17527,7 @@
 "button:richmat_classic_release": {"at_ms":17179,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"6e400002",true,"6e",1,0]]}
 }},
 "richmat_classic_apps:superior:YGRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","gaps":["button:richmat_classic_9","button:richmat_classic_13","button:richmat_classic_18","button:richmat_classic_19","button:richmat_classic_20"],"module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"YGRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"superior","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"RichmatClassicController","gaps":["button:richmat_classic_9","button:richmat_classic_13","button:richmat_classic_18","button:richmat_classic_19","button:richmat_classic_20"],"module":"richmat_classic.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"YGRM"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"superior","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [307,0,"state","richmat_classic_status","ready"],
@@ -18037,7 +18037,7 @@
 "select:richmat_classic_hold=hold": {"at_ms":34757,"call":{"entity":"select","expect":"supported","key":"richmat_classic_hold","value":"hold"},"status":"no_writes","step":51}
 }},
 "richmat_classic_apps:tss_remote:A9RM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"A9RM","product_type":"A9RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"A9RM","product_type":"A9RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e09010078",0],
 [514,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
@@ -18318,7 +18318,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":34855,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":39,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:APRM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"APRM","product_type":"APRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"APRM","product_type":"APRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [463,10,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
@@ -18617,7 +18617,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":30176,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":48,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:APRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"APRM","product_type":"APRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"APRM","product_type":"APRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [770,11,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -18916,7 +18916,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":30483,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":48,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:AQRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"AQRM","product_type":"AQRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"AQRM","product_type":"AQRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [770,11,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -19066,7 +19066,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":20122,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":31,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:D1RM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"D1RM","product_type":"D1RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"D1RM","product_type":"D1RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [770,11,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -19293,7 +19293,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":25444,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":35,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:D9RM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"MLRM","product_type":"D9RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"MLRM","product_type":"D9RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [463,10,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
@@ -19520,7 +19520,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":23417,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":35,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:DXRM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"DXRM","product_type":"DXRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"DXRM","product_type":"DXRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [4686,41,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0]
@@ -19619,7 +19619,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":17158,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":23,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:DXRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"DXRM","product_type":"DXRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"DXRM","product_type":"DXRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [4993,42,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0]
@@ -19718,7 +19718,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":17578,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":23,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:E3RM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"E3RM","product_type":"E3RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"E3RM","product_type":"E3RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [770,11,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -19889,7 +19889,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":32963,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":42,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:FDRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FDRM","product_type":"FDRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FDRM","product_type":"FDRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e09010078",0],
 [821,4,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -20222,7 +20222,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":36908,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":42,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:FGRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FGRM","product_type":"FGRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FGRM","product_type":"FGRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [3770,11,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -20540,7 +20540,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":33760,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":43,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:FGRM:w4": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FGRM","product_type":"FGRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"tss_remote:w4","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FGRM","product_type":"FGRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"tss_remote:w4","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
 [3770,11,"notify","0000fff1-0000-1000-8000-00805f9b34fb","6e0e00037f",0],
@@ -20858,7 +20858,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":33760,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":43,"writes":[[0,"0000fff2",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:FLRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FLRM","product_type":"FLRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FLRM","product_type":"FLRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [9223,74,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0]
@@ -20943,7 +20943,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":21911,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":29,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:FMRM:w2": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FMRM","product_type":"FMRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622","d44bc439-abfd-45a2-b575-925416129611"]]]},"layout_id":"tss_remote:w2","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FMRM","product_type":"FMRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34bb",["d44bc439-abfd-45a2-b575-925416129622","d44bc439-abfd-45a2-b575-925416129611"]]]},"layout_id":"tss_remote:w2","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129611","6e0e00037f",0],
 [5720,11,"notify","d44bc439-abfd-45a2-b575-925416129611","6e0e00037f",0],
@@ -21301,7 +21301,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":39085,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":43,"writes":[[0,"d44bc439-abfd-45a2-b575-925416129622",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:FNRM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FNRM","product_type":"FNRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"FNRM","product_type":"FNRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [5413,10,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
@@ -21659,7 +21659,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":38779,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":43,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:GVRM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"GVRM","product_type":"GVRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"GVRM","product_type":"GVRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [12088,97,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0]
@@ -21761,7 +21761,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":29285,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":36,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:OTRM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"OTRM","product_type":"OTRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"OTRM","product_type":"OTRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e09010078",0],
 [514,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
@@ -22050,7 +22050,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":26788,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":36,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:Y6RM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"Y6RM","product_type":"Y6RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"Y6RM","product_type":"Y6RM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e09010078",0],
 [821,4,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -22304,7 +22304,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":31698,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":40,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:YFRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"YFRM","product_type":"YFRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"YFRM","product_type":"YFRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [770,11,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -22513,7 +22513,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":20819,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":30,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:ZIRM:n1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"ZIRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"6BRM","product_type":"ZIRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"tss_remote:n1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [7,2,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e09010078",0],
 [514,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
@@ -22826,7 +22826,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":38890,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":42,"writes":[[0,"6e400002",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:ZIRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"TWRM","product_type":"ZIRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"TWRM","product_type":"ZIRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e09010078",0],
 [821,4,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -23139,7 +23139,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":36070,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":42,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:tss_remote:ZWRM:w1": {
-"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"ZWRM","product_type":"ZWRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"TssRemoteController","module":"richmat_classic.tss_remote","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"ZWRM","product_type":"ZWRM","protocol_variant":"tss_remote"},"factory_kwargs":{},"gatt":{"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600","d44bc439-abfd-45a2-b575-925416129601"]]]},"layout_id":"tss_remote:w1","pair_primary":null,"properties":null,"protocol_variant":"tss_remote","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [314,3,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
 [770,11,"notify","d44bc439-abfd-45a2-b575-925416129601","6e0e00037f",0],
@@ -23451,7 +23451,7 @@
 "number:dreamlab_light_seconds=300": {"at_ms":32738,"call":{"entity":"number","expect":"supported","key":"dreamlab_light_seconds","value":300},"status":"ok","step":40,"writes":[[0,"d44bc439",true,"6e0b012ca6",1,0]]}
 }},
 "richmat_classic_apps:zerogravity:6BRM": {
-"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"zerogravity","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"zerogravity","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7,0,"state","richmat_classic_status","ready"],
@@ -23594,7 +23594,7 @@
 "button:richmat_classic_release": {"at_ms":15982,"call":{"action":"press","entity":"button","expect":"supported","key":"richmat_classic_release"},"status":"ok","step":18,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
 }},
 "richmat_classic_apps:zerogravity:6BRM:nordic": {
-"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"zerogravity","stop_during_timed_move":false},
+"info": {"bed_type":"richmat_classic_apps","controller":"ResourceBedController","module":"richmat_classic.resource_controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"zerogravity","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","richmat_classic_status","ready"],

@@ -4,7 +4,7 @@
 "chars": {"0000ffe1": "0000ffe1-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "bedsense": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -1004,7 +1004,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":19837,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":68,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_1": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_1","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_1","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -1972,7 +1972,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":17809,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":68,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_2": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_2","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -2972,7 +2972,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":19837,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":68,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_3": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_3","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_3","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -3972,7 +3972,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":19837,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":68,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_4": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_4","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_4","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -4996,7 +4996,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":19851,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":70,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_5": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_5","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_5","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -6020,7 +6020,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":19851,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":70,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_6": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_6","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_6","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -6680,7 +6680,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":7757,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":49,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_7": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_7","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_7","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -7379,7 +7379,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":12455,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":54,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_8": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_8","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_8","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -8166,7 +8166,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":10420,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":54,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:bedsense_9": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_9","stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_9","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -9097,7 +9097,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":17795,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":66,"writes":[[0,"0000ffe1",false,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:props_write": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedsense","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedsense","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -10097,7 +10097,7 @@
 "button:bedsense_massage_wave_down": {"at_ms":19837,"call":{"action":"press","entity":"button","expect":"supported","key":"bedsense_massage_wave_down"},"status":"ok","step":68,"writes":[[0,"0000ffe1",true,"ffffffff050000001516cf",1,0]]}
 }},
 "bedsense:props_wwr": {
-"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedsense","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"bedsense","controller":"BedSenseController","gaps":["memory_recall_1"],"module":"bedsense","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"bedsense","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],

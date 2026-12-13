@@ -4,7 +4,7 @@
 "chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625": "62741625-52f9-8864-b1ab-3b3a8d65950b"},
 "scenarios": {
 "okin_cst": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -61,7 +61,7 @@
 "preset_lounge": {"at_ms":38972,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":50,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_aviada": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_aviada","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_aviada","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -118,7 +118,7 @@
 "preset_lounge": {"at_ms":38972,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":50,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_bob": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_bob","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_bob","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -173,7 +173,7 @@
 "preset_lounge": {"at_ms":37160,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":48,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_carefree": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_carefree","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_carefree","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -220,7 +220,7 @@
 "preset_lounge": {"at_ms":31112,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":40,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_clarity": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_clarity","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_clarity","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -272,7 +272,7 @@
 "preset_lounge": {"at_ms":34892,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":45,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_contempo": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_contempo","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_contempo","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -329,7 +329,7 @@
 "preset_lounge": {"at_ms":38972,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":50,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_mf900": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_mf900","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_mf900","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -386,7 +386,7 @@
 "preset_lounge": {"at_ms":38972,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":50,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_nectar_move": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_nectar_move","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_nectar_move","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","memory_save_response_observed",false],
@@ -441,7 +441,7 @@
 "preset_lounge": {"at_ms":23964,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":43,"writes":[[0,"62741525",true,"0c02000020000000000000000000",1,0],[107,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_resident": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_resident","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_resident","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -501,7 +501,7 @@
 "preset_lounge": {"at_ms":40940,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":53,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_sanctuary": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_sanctuary","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_sanctuary","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -556,7 +556,7 @@
 "preset_lounge": {"at_ms":37160,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":48,"writes":[[0,"62741525",true,"0c02000020000000000000000000",6,107],[642,"62741525",true,"0c02000000000000000000000000",2,107]]}
 }},
 "okin_cst:cst_support": {
-"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_support","stop_during_timed_move":false},
+"info": {"bed_type":"okin_cst","controller":"OkinCstController","module":"okin_cst","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"cst_support","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

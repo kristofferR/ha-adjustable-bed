@@ -4,7 +4,7 @@
 "chars": {"0000ffe1": "0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "intellibed": {
-"info": {"bed_type":"intellibed","controller":"IntellibedController","gaps":["stop:back_open","stop:back_close","stop:legs_open","stop:legs_close"],"module":"intellibed.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write","notify"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"old","stop_during_timed_move":false},
+"info": {"bed_type":"intellibed","controller":"IntellibedController","gaps":["stop:back_open","stop:back_close","stop:legs_open","stop:legs_close"],"module":"intellibed.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write","notify"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"old","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","under_bed_lights_on",null],
@@ -50,7 +50,7 @@
 "preset_lounge": {"at_ms":12282,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":36,"writes":[[0,"0000ffe9",true,"e5fe1600200000e6",1,0]]}
 }},
 "intellibed:hhc": {
-"info": {"bed_type":"intellibed","controller":"IntellibedController","gaps":["stop:back_open","stop:back_close","stop:legs_open","stop:legs_close"],"module":"intellibed.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"hhc","stop_during_timed_move":false},
+"info": {"bed_type":"intellibed","controller":"IntellibedController","gaps":["stop:back_open","stop:back_close","stop:legs_open","stop:legs_close"],"module":"intellibed.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["write","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"hhc","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","under_bed_lights_on",null],

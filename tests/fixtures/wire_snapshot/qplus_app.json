@@ -4,7 +4,7 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "qplus_app": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": []},
 "commands": {
@@ -59,7 +59,7 @@
 "button:dismiss_alarm": {"at_ms":28383,"call":{"action":"press","entity":"button","expect":"supported","key":"dismiss_alarm"},"status":"ok","step":48,"writes":[[0,"6e400002",true,"e180049a",4,207]]}
 }},
 "qplus_app:H": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"H"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"qplus_app","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"H"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"qplus_app","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": []},
 "commands": {
@@ -124,7 +124,7 @@
 "button:dismiss_alarm": {"at_ms":34455,"call":{"action":"press","entity":"button","expect":"supported","key":"dismiss_alarm"},"status":"ok","step":58,"writes":[[0,"6e400002",true,"e180049a",4,207]]}
 }},
 "qplus_app:both": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"both","stop_during_timed_move":false},
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"both","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": []},
 "commands": {
@@ -179,7 +179,7 @@
 "button:dismiss_alarm": {"at_ms":28383,"call":{"action":"press","entity":"button","expect":"supported","key":"dismiss_alarm"},"status":"ok","step":48,"writes":[[0,"6e400002",true,"e180049a",4,207]]}
 }},
 "qplus_app:side_a": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_a","stop_during_timed_move":false},
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_a","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": []},
 "commands": {
@@ -234,7 +234,7 @@
 "button:dismiss_alarm": {"at_ms":28383,"call":{"action":"press","entity":"button","expect":"supported","key":"dismiss_alarm"},"status":"ok","step":48,"writes":[[0,"6e400002",true,"e180049a",4,207]]}
 }},
 "qplus_app:side_b": {
-"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_b","stop_during_timed_move":false},
+"info": {"bed_type":"qplus_app","controller":"QPlusAppController","module":"qplus_app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"M2"},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_b","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": []},
 "commands": {

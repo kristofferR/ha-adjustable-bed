@@ -4,7 +4,7 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "aminach": {
-"info": {"bed_type":"aminach","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"aminach","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -45,7 +45,7 @@
 "button:aminach_release": {"at_ms":25945,"call":{"action":"press","entity":"button","expect":"supported","key":"aminach_release"},"status":"ok","step":34,"writes":[[0,"6e400002",false,"b0051000c1ff0085",1,0]]}
 }},
 "aminach:motors:1": {
-"info": {"bed_type":"aminach","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":1},"environment":{"motor_count":1},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"aminach","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":1},"environment":{"motor_count":1},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -79,7 +79,7 @@
 "button:aminach_release": {"at_ms":13054,"call":{"action":"press","entity":"button","expect":"supported","key":"aminach_release"},"status":"ok","step":27,"writes":[[0,"6e400002",false,"b0051000c1ff0085",1,0]]}
 }},
 "aminach:motors:2": {
-"info": {"bed_type":"aminach","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"aminach","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -120,7 +120,7 @@
 "button:aminach_release": {"at_ms":25945,"call":{"action":"press","entity":"button","expect":"supported","key":"aminach_release"},"status":"ok","step":34,"writes":[[0,"6e400002",false,"b0051000c1ff0085",1,0]]}
 }},
 "aminach:motors:3": {
-"info": {"bed_type":"aminach","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"aminach","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -168,7 +168,7 @@
 "button:aminach_release": {"at_ms":35422,"call":{"action":"press","entity":"button","expect":"supported","key":"aminach_release"},"status":"ok","step":41,"writes":[[0,"6e400002",false,"b0051000c1ff0085",1,0]]}
 }},
 "aminach_basic": {
-"info": {"bed_type":"aminach_basic","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"aminach_basic","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":3},"environment":{"motor_count":3},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -209,7 +209,7 @@
 "stop:head_close": {"at_ms":31300,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"head"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":34,"writes":[[0,"6e400002",false,"b0051000c02000a5",2,170]]}
 }},
 "aminach_basic:motors:1": {
-"info": {"bed_type":"aminach_basic","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":1},"environment":{"motor_count":1},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"aminach_basic","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":1},"environment":{"motor_count":1},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -236,7 +236,7 @@
 "stop:back_close": {"at_ms":9100,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"back"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":20,"writes":[[0,"6e400002",false,"b0051000c0020087",2,170]]}
 }},
 "aminach_basic:motors:2": {
-"info": {"bed_type":"aminach_basic","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"aminach_basic","controller":"AminachController","module":"aminach","pulse":[10,170],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"aminach","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

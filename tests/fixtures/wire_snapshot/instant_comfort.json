@@ -4,7 +4,7 @@
 "chars": {"d44bc439": "d44bc439-abfd-45a2-b575-925416129600"},
 "scenarios": {
 "instant_comfort": {
-"info": {"bed_type":"instant_comfort","controller":"InstantComfortBase","module":"instant_comfort.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"pf4"},"factory_kwargs":{},"gatt":{"properties":{"*":["write"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"personal_comfort","pair_primary":null,"properties":null,"protocol_variant":"malouf","stop_during_timed_move":false},
+"info": {"bed_type":"instant_comfort","controller":"InstantComfortBase","module":"instant_comfort.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"pf4"},"factory_kwargs":{},"gatt":{"properties":{"*":["write"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":"personal_comfort","pair_primary":null,"properties":null,"protocol_variant":"malouf","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

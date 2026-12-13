@@ -156,6 +156,75 @@ def _operations(commands: dict, delta: dict, chars: dict) -> list[Operation]:
     return operations
 
 
+def _time_control(call: dict) -> str | None:
+    """Match the invoked operation, independent of the row's display name."""
+    method = call.get("method")
+    if method == "sync_clock":
+        return "clock"
+    if method == "configure_alarm":
+        args = call.get("args")
+        if not args or not isinstance(args[0], dict):
+            return None
+        request = args[0].get("alarm")
+    elif method == "configure_clock_alarm":
+        request = call.get("kwargs")
+    elif call.get("service") == "ultramatic.set_alarm":
+        request = call.get("data")
+    else:
+        return None
+    if (
+        isinstance(request, dict) and request.get("enabled") is True
+        and request.get("time_provided", True) and {"hour", "minute"} <= request.keys()
+    ):
+        return "alarm"
+    return None
+
+
+def _step_wrote(row: dict, step: int) -> bool:
+    """A preparatory query before the alarm write must not satisfy this check."""
+    start, end = 0, None
+    if "steps" in row["call"]:
+        starts = row.get("step_starts", [])
+        if len(starts) != len(row["call"]["steps"]):
+            return False
+        start = starts[step][1]
+        if step + 1 < len(starts):
+            end = starts[step + 1][1]
+            if start >= end:
+                return False
+    pos = 0
+    for _, _, kind, _, count, _ in row.get("writes", []):
+        if end is not None and pos >= end:
+            break
+        pos += count
+        if pos > start and (type(kind) is bool or kind is None):
+            return True
+    return False
+
+
+def missing_time_controls(case: dict) -> set[str]:
+    """A query, a fixed relative delay or a disable cannot pin local alarm time."""
+    info, commands = case["info"], case["commands"]
+    required = set(info["time_controls"])
+    if not required:
+        return set()
+    missing: set[str] = set()
+    for delta in ({}, info["second"]["commands"]):
+        pending = required.copy()
+        for name, first in commands.items():
+            row = delta.get(name, first)
+            if row["status"] != "ok":
+                continue
+            call = row.get("call", {})
+            for index, op in enumerate(call.get("steps", [call])):
+                if (control := _time_control(op)) and _step_wrote(row, index):
+                    pending.discard(control)
+            if not pending:
+                break
+        missing.update(pending)
+    return missing
+
+
 def verified_selection_refusal(case: dict) -> bool:
     """A negative factory probe must name its reason and remain completely silent."""
     info = case["info"]
@@ -188,6 +257,9 @@ def timeline(case: dict, chars: dict, instant: int) -> Timeline:
             "unexpected activity on a rejected selection",
         )
         return Timeline([], [], [])
+    if "time_controls" in info:
+        _require(info["time_controls"] in ([], ["clock"], ["alarm"], ["clock", "alarm"]),
+                 "invalid time controls")
     operations = _operations(commands, delta, chars)
     reads = {i for i, op in enumerate(operations, 1) if op.kind == "read"}
     closes = {i for i, op in enumerate(operations, 1) if op.kind == "disconnect"}

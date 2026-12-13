@@ -4,7 +4,7 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "rize_aviada": {
-"info": {"bed_type":"rize_aviada","controller":"RizeAviadaController","module":"rize_aviada","pulse":[1,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"11079ecadc240ee5a9e093f3a3b50100406e","cache_updates":false,"entry_data":{"rize_aviada_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"rize_aviada","controller":"RizeAviadaController","module":"rize_aviada","pulse":[1,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"11079ecadc240ee5a9e093f3a3b50100406e","cache_updates":false,"entry_data":{"rize_aviada_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

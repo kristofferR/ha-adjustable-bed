@@ -91,7 +91,7 @@ def test_full_needs_both_lease_endings_and_no_unexplained_errors_at_either_time(
             "call": {"lease": end, "end_after_ms": 900}, "status": "ok", "before_release": 1,
             "ended_ms": 900, "writes": [[0, "abc", True, "01", 1, 0]],
         }
-    info = {"device": [], "published": [], "setup": {}}
+    info = {"device": [], "published": [], "setup": {}, "time_controls": []}
     scenario = {"info": info, "commands": commands}
     assert tracker.level(scenario) == "ONE-WAY"
     info["second"] = {"instant": 1, "commands": {}}

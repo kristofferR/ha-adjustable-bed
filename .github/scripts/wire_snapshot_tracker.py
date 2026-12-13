@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apk_queue_view import LIVE_STATUS as APK_STATUS  # noqa: E402
 from apk_queue_view import QUEUE_ISSUE, REPO, STYLE, inline  # noqa: E402
 
-from scripts.wire_contract import verified_selection_refusal  # noqa: E402
+from scripts.wire_contract import missing_time_controls, verified_selection_refusal  # noqa: E402
 from scripts.wire_store import families, load  # noqa: E402
 
 ISSUE = 936
@@ -45,7 +45,7 @@ LEVELS: dict[str, str] = {
     "MISSING": "Missing",
 }
 LEGEND = """\
-- **Full**: a receiver model drives capture. Both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present. A deliberately invalid product selection must fail exactly as expected without traffic at both instants.
+- **Full**: a receiver model drives capture. Both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present. Advertised clock sync and alarm programming must issue writes at both instants. A deliberately invalid product selection must fail exactly as expected without traffic at both instants.
 - **One-way**: no declared gaps remain, but the scenario still lacks part of the Full contract.
 - **Partial**: some declared commands fail. Open counts distinct gaps across both clocks.
 - **Missing**: no command succeeds and the setup is not a verified refusal.
@@ -141,11 +141,12 @@ def level(scenario: dict) -> str:
         return "ONE-WAY"
     exempt = bool(info.get("no_lease"))
     if (
-        {"setup", "device", "published"} <= info.keys()
+        {"setup", "device", "published", "time_controls"} <= info.keys()
         and "connect" in commands and not info.get("connect_error")
         and second.get("instant") == 1 and isinstance(second.get("commands"), dict)
         and _complete(commands, exempt)
         and _complete({**commands, **second["commands"]}, exempt)
+        and not missing_time_controls(scenario)
     ):
         return "FULL"
     return "ONE-WAY"

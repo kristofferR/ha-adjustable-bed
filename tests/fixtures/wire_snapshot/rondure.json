@@ -4,7 +4,7 @@
 "chars": {"0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "rondure": {
-"info": {"bed_type":"rondure","controller":"RondureController","module":"rondure","no_lease":"Controller declares no renewable hold","pulse":[25,50],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"rondure","controller":"RondureController","module":"rondure","no_lease":"Controller declares no renewable hold","pulse":[25,50],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -62,7 +62,7 @@
 "stop:tilt_close": {"at_ms":30230,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"tilt"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":51,"writes":[[0,"0000ffe9",false,"e5fe1620000000e6",6,57],[342,"0000ffe9",false,"e5fe160000000006",1,0]]}
 }},
 "rondure:both": {
-"info": {"bed_type":"rondure","controller":"RondureController","module":"rondure","no_lease":"Controller declares no renewable hold","pulse":[25,50],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"both","stop_during_timed_move":false},
+"info": {"bed_type":"rondure","controller":"RondureController","module":"rondure","no_lease":"Controller declares no renewable hold","pulse":[25,50],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"both","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -120,7 +120,7 @@
 "stop:tilt_close": {"at_ms":30230,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"tilt"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":51,"writes":[[0,"0000ffe9",false,"e5fe1620000000e6",6,57],[342,"0000ffe9",false,"e5fe160000000006",1,0]]}
 }},
 "rondure:side_a": {
-"info": {"bed_type":"rondure","controller":"RondureController","module":"rondure","no_lease":"Controller declares no renewable hold","pulse":[25,50],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_a","stop_during_timed_move":false},
+"info": {"bed_type":"rondure","controller":"RondureController","module":"rondure","no_lease":"Controller declares no renewable hold","pulse":[25,50],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_a","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -178,7 +178,7 @@
 "stop:tilt_close": {"at_ms":30230,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"tilt"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":51,"writes":[[0,"0000ffe9",false,"e6fe162000000001e4",6,57],[342,"0000ffe9",false,"e6fe16000000000104",1,0]]}
 }},
 "rondure:side_b": {
-"info": {"bed_type":"rondure","controller":"RondureController","module":"rondure","no_lease":"Controller declares no renewable hold","pulse":[25,50],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_b","stop_during_timed_move":false},
+"info": {"bed_type":"rondure","controller":"RondureController","module":"rondure","no_lease":"Controller declares no renewable hold","pulse":[25,50],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"side_b","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

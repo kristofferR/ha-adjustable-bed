@@ -4,7 +4,7 @@
 "chars": {"0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "scott_living": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -51,7 +51,7 @@
 "button:tv": {"at_ms":17412,"call":{"action":"press","entity":"button","expect":"supported","key":"tv"},"status":"ok","step":38,"writes":[[0,"0000ffe9",false,"e6fe160040000001c4",1,0]]}
 }},
 "scott_living:A": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -98,7 +98,7 @@
 "button:tv": {"at_ms":17412,"call":{"action":"press","entity":"button","expect":"supported","key":"tv"},"status":"ok","step":38,"writes":[[0,"0000ffe9",false,"e6fe160040000001c4",1,0]]}
 }},
 "scott_living:A:no_response": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -145,7 +145,7 @@
 "button:tv": {"at_ms":17412,"call":{"action":"press","entity":"button","expect":"supported","key":"tv"},"status":"ok","step":38,"writes":[[0,"0000ffe9",false,"e6fe160040000001c4",1,0]]}
 }},
 "scott_living:A:write": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"A"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -192,7 +192,7 @@
 "button:tv": {"at_ms":17412,"call":{"action":"press","entity":"button","expect":"supported","key":"tv"},"status":"ok","step":38,"writes":[[0,"0000ffe9",true,"e6fe160040000001c4",1,0]]}
 }},
 "scott_living:B": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -244,7 +244,7 @@
 "button:massage_timer": {"at_ms":17447,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":43,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]}
 }},
 "scott_living:B:no_response": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -296,7 +296,7 @@
 "button:massage_timer": {"at_ms":17447,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":43,"writes":[[0,"0000ffe9",false,"e6fe16000200000102",1,0]]}
 }},
 "scott_living:B:write": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"B"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -348,7 +348,7 @@
 "button:massage_timer": {"at_ms":17447,"call":{"action":"press","entity":"button","expect":"supported","key":"massage_timer"},"status":"ok","step":43,"writes":[[0,"0000ffe9",true,"e6fe16000200000102",1,0]]}
 }},
 "scott_living:C": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -409,7 +409,7 @@
 "button:star_button": {"at_ms":24061,"call":{"action":"press","entity":"button","expect":"supported","key":"star_button"},"status":"ok","step":52,"writes":[[0,"0000ffe9",false,"e6fe16000001000103",1,0]]}
 }},
 "scott_living:C:no_response": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]
@@ -470,7 +470,7 @@
 "button:star_button": {"at_ms":24061,"call":{"action":"press","entity":"button","expect":"supported","key":"star_button"},"status":"ok","step":52,"writes":[[0,"0000ffe9",false,"e6fe16000001000103",1,0]]}
 }},
 "scott_living:C:write": {
-"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"scott_living","controller":"ScottLivingController","module":"scott_living","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"base00000000","product_type":"C"},"factory_kwargs":{"device_name":"base00000000"},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb"]],["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"scott_living","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","scott_living_timer_indicator",null]

@@ -4,7 +4,7 @@
 "chars": {"0000ffe4": "0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "coolbase": {
-"info": {"bed_type":"coolbase","controller":"CoolBaseController","module":"coolbase","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"coolbase","controller":"CoolBaseController","module":"coolbase","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -61,7 +61,7 @@
 "preset_lounge": {"at_ms":27694,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support memory preset 1.","error":"ServiceValidationError","status":"error","step":50,"writes":[]}
 }},
 "coolbase:props_write": {
-"info": {"bed_type":"coolbase","controller":"CoolBaseController","module":"coolbase","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"coolbase","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"coolbase","controller":"CoolBaseController","module":"coolbase","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"coolbase","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -118,7 +118,7 @@
 "preset_lounge": {"at_ms":27694,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"detail":"Contract Test Bed does not support memory preset 1.","error":"ServiceValidationError","status":"error","step":50,"writes":[]}
 }},
 "coolbase:props_wwr": {
-"info": {"bed_type":"coolbase","controller":"CoolBaseController","module":"coolbase","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"coolbase","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"coolbase","controller":"CoolBaseController","module":"coolbase","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffe5-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"coolbase","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

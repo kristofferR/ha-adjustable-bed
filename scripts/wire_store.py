@@ -67,6 +67,9 @@ def require_full(entry: Snapshot) -> None:
         raise ValueError("no recorded plan")
     level = _tracker().level(entry)
     if level != "FULL":
+        if "time_controls" in entry["info"] and "second" in entry["info"]:
+            if missing := wire_contract.missing_time_controls(entry):
+                raise ValueError(f"tracker level {level}, missing time control writes: {sorted(missing)}")
         raise ValueError(f"tracker level {level}")
     for delta in ({}, entry["info"]["second"]["commands"]):
         wire_contract.ordered(commands, delta)

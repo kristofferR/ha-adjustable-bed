@@ -4,7 +4,7 @@
 "chars": {"0000ffe1": "0000ffe1-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "qms_trimix": {
-"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_1","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_1","stop_during_timed_move":false},
+"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_1","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_1","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -972,7 +972,7 @@
 "button:qms_trimix_massage_wave_down": {"at_ms":17809,"call":{"action":"press","entity":"button","expect":"supported","key":"qms_trimix_massage_wave_down"},"status":"ok","step":68,"writes":[[0,"0000ffe1",true,"ffffffff050000001516cf",1,0]]}
 }},
 "qms_trimix:qms_trimix_2": {
-"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_2","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_2","stop_during_timed_move":false},
+"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_2","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_2","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -1972,7 +1972,7 @@
 "button:qms_trimix_massage_wave_down": {"at_ms":19837,"call":{"action":"press","entity":"button","expect":"supported","key":"qms_trimix_massage_wave_down"},"status":"ok","step":68,"writes":[[0,"0000ffe1",true,"ffffffff050000001516cf",1,0]]}
 }},
 "qms_trimix:qms_trimix_4": {
-"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_4","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_4","stop_during_timed_move":false},
+"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_4","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_4","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -2996,7 +2996,7 @@
 "button:qms_trimix_massage_wave_down": {"at_ms":19851,"call":{"action":"press","entity":"button","expect":"supported","key":"qms_trimix_massage_wave_down"},"status":"ok","step":70,"writes":[[0,"0000ffe1",true,"ffffffff050000001516cf",1,0]]}
 }},
 "qms_trimix:qms_trimix_5": {
-"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_5","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_5","stop_during_timed_move":false},
+"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_5","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_5","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -4020,7 +4020,7 @@
 "button:qms_trimix_massage_wave_down": {"at_ms":19851,"call":{"action":"press","entity":"button","expect":"supported","key":"qms_trimix_massage_wave_down"},"status":"ok","step":70,"writes":[[0,"0000ffe1",true,"ffffffff050000001516cf",1,0]]}
 }},
 "qms_trimix:qms_trimix_6": {
-"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_6","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_6","stop_during_timed_move":false},
+"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_6","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_6","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -4680,7 +4680,7 @@
 "button:qms_trimix_massage_wave_down": {"at_ms":7757,"call":{"action":"press","entity":"button","expect":"supported","key":"qms_trimix_massage_wave_down"},"status":"ok","step":49,"writes":[[0,"0000ffe1",true,"ffffffff050000001516cf",1,0]]}
 }},
 "qms_trimix:qms_trimix_7": {
-"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_7","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_7","stop_during_timed_move":false},
+"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_7","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_7","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -5379,7 +5379,7 @@
 "button:qms_trimix_massage_wave_down": {"at_ms":12455,"call":{"action":"press","entity":"button","expect":"supported","key":"qms_trimix_massage_wave_down"},"status":"ok","step":54,"writes":[[0,"0000ffe1",true,"ffffffff050000001516cf",1,0]]}
 }},
 "qms_trimix:qms_trimix_8": {
-"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_8","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_8","stop_during_timed_move":false},
+"info": {"bed_type":"qms_trimix","controller":"QmsTrimixController","module":"qms_trimix","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"address":"AA:BB:CC:DD:EE:FF","protocol_variant":"qms_trimix_8","qms_trimix_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"0000ffe1-0000-1000-8000-00805f9b34fb":["read","notify","write","write-without-response"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"qms_trimix","pair_primary":null,"properties":null,"protocol_variant":"qms_trimix_8","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [200,2,"value","0000ffe1-0000-1000-8000-00805f9b34fb",""]
 ],

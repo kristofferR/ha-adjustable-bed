@@ -4,7 +4,7 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "jerome_c3": {
-"info": {"bed_type":"jerome_c3","controller":"_IFlexController","module":"rize_contempo_iii","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"jerome_c3_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"jerome_c3","controller":"_IFlexController","module":"rize_contempo_iii","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"jerome_c3_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [20066,0,"state","massage_active",true],
@@ -82,7 +82,7 @@
 "disconnect": {"at_ms":22087,"call":{"prepare_disconnect":true},"status":"ok","step":68,"writes":[[0,"6e400002",true,"5a0d00a5",1,0]]}
 }},
 "power_bob_ultra": {
-"info": {"bed_type":"power_bob_ultra","controller":"PowerBobUltraController","module":"rize_contempo_iii","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"power_bob_ultra_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"power_bob_ultra","controller":"PowerBobUltraController","module":"rize_contempo_iii","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"power_bob_ultra_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [4870,0,"state","under_bed_lights_on",true],
@@ -163,7 +163,7 @@
 "disconnect": {"at_ms":19473,"call":{"prepare_disconnect":true},"status":"ok","step":64,"writes":[[0,"6e400002",true,"5a0d00a5",1,0]]}
 }},
 "rize_clarity_ii": {
-"info": {"bed_type":"rize_clarity_ii","controller":"RizeClarityIIController","module":"rize_contempo_iii","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"rize_clarity_ii_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"rize_clarity_ii","controller":"RizeClarityIIController","module":"rize_contempo_iii","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"rize_clarity_ii_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -224,7 +224,7 @@
 "disconnect": {"at_ms":17031,"call":{"prepare_disconnect":true},"status":"ok","step":54,"writes":[[0,"6e400002",true,"5a0d00a5",1,0]]}
 }},
 "rize_contempo_iii": {
-"info": {"bed_type":"rize_contempo_iii","controller":"RizeContempoIIIController","module":"rize_contempo_iii","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"rize_contempo_iii_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"rize_contempo_iii","controller":"RizeContempoIIIController","module":"rize_contempo_iii","pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"rize_contempo_iii_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

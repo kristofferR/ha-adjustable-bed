@@ -26,6 +26,11 @@ Schema 4 adds these replay inputs and outputs:
   key for the controller to read back, including single-key publications.
   Older plans have only ``cache_updates``, which retains batched state when
   true. Both record every publication independently of the cache.
+- ``info.time_controls`` lists the clock and alarm capabilities available
+  after connection. Full coverage requires a clock sync for ``clock`` and
+  programming an enabled local-time alarm for ``alarm``, with successful
+  writes at both instants. Reading, recalling or disabling an alarm alone
+  does not exercise its time conversion.
 - ``info.entropy`` (when used) records [operation, size, value] in draw order.
   bits, below and index give unsigned hex integers with the bit count
   or exclusive limit. index selects an element of an ordered collection.
@@ -2809,6 +2814,8 @@ async def capture_scenario(
         dt_util.set_default_time_zone(previous)
     if first.get("build_error") != later.get("build_error"):
         raise ValueError("clock changed controller construction")
+    if first.get("time_controls") != later.get("time_controls"):
+        raise ValueError("clock changed advertised time controls")
     def plan(result: dict[str, Any]) -> dict[str, Any]:
         return {k: v for k, v in result["commands"].items() if visible(v)}
 
@@ -2925,6 +2932,12 @@ async def _capture(
         commands: dict[str, dict[str, Any]] = {
             "connect": await _connect(controller, recorder, clock, hooks, scanner)
         }
+        time_controls = []
+        if commands["connect"]["status"] not in {"error", "timeout"}:
+            if controller.supports_clock_sync:
+                time_controls.append("clock")
+            if controller.alarm_capability:
+                time_controls.append("alarm")
         refusal = (recorded["connect"]["call"].get("refusal") if recorded is not None
                    else getattr(model, "refusal", None))
         if recorder.advertisement_hex is not None:
@@ -3095,6 +3108,7 @@ async def _capture(
         "published": recorder.published,
         **({"entropy": draws} if draws else {}),
         "receiver": "model" if model else "fixed",
+        "time_controls": time_controls,
         "controller": type(controller).__name__,
         "module": type(controller).__module__.removeprefix("custom_components.adjustable_bed.beds."),
         "pulse": [
@@ -3220,7 +3234,10 @@ def _compare_replay(
     }
     if actual.get("build_error") != expected["info"].get("build_error"):
         return f"build: {actual.get('build_error')}"
-    for attribute in ("controller", "module", "pulse", "gaps", "startup_state", "connect_error", "no_lease", "entropy", "position_pairs"):
+    for attribute in (
+        "controller", "module", "pulse", "gaps", "startup_state", "connect_error",
+        "no_lease", "entropy", "position_pairs", "time_controls",
+    ):
         if not same_json(actual.get(attribute), expected["info"].get(attribute)):
             return f"{attribute}: {actual.get(attribute)!r} != {expected['info'].get(attribute)!r}"
     order = sorted(expected["commands"], key=lambda key: expected["commands"][key]["step"])

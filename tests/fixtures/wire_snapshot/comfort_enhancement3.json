@@ -4,7 +4,7 @@
 "chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625": "62741625-52f9-8864-b1ab-3b3a8d65950b"},
 "scenarios": {
 "comfort_enhancement3": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -56,7 +56,7 @@
 "stop:legs_close": {"at_ms":35499,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":42,"writes":[[0,"62741525",true,"040200000008",3,100],[500,"62741525",true,"040200000000",2,100],[807,"62741525",true,"040200000000",2,100]]}
 }},
 "comfort_enhancement3:apex_0": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_0","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_0","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -108,7 +108,7 @@
 "stop:legs_close": {"at_ms":35499,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":42,"writes":[[0,"62741525",true,"040200000008",3,100],[500,"62741525",true,"040200000000",2,100],[807,"62741525",true,"040200000000",2,100]]}
 }},
 "comfort_enhancement3:apex_1": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_1","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_1","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -160,7 +160,7 @@
 "stop:legs_close": {"at_ms":34557,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":42,"writes":[[0,"62741525",true,"040200000008",3,100],[500,"62741525",true,"040200000000",2,100],[807,"62741525",true,"040200000000",2,100]]}
 }},
 "comfort_enhancement3:apex_10": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_10","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_10","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -225,7 +225,7 @@
 "button:apex_massage_wave": {"at_ms":47616,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_massage_wave"},"status":"ok","step":54,"writes":[[0,"62741525",true,"040200000000",1,0],[7,"62741525",true,"040280000000",1,0]]}
 }},
 "comfort_enhancement3:apex_11": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_11","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_11","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null]
@@ -280,7 +280,7 @@
 "button:apex_midbody_down": {"at_ms":39613,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_midbody_down"},"status":"ok","step":46,"writes":[[0,"62741525",true,"0402000000a0",10,100],[1107,"62741525",true,"040200000000",2,100]]}
 }},
 "comfort_enhancement3:apex_12": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_12","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_12","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null]
@@ -335,7 +335,7 @@
 "button:apex_head_tilt_down": {"at_ms":39613,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_head_tilt_down"},"status":"ok","step":46,"writes":[[0,"62741525",true,"0402000000a0",10,100],[1107,"62741525",true,"040200000000",2,100]]}
 }},
 "comfort_enhancement3:apex_13": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_13","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_13","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -400,7 +400,7 @@
 "button:apex_massage_wave": {"at_ms":47616,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_massage_wave"},"status":"ok","step":54,"writes":[[0,"62741525",true,"040200000000",1,0],[7,"62741525",true,"040280000000",1,0]]}
 }},
 "comfort_enhancement3:apex_14": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_14","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_14","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -465,7 +465,7 @@
 "button:apex_massage_wave": {"at_ms":47616,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_massage_wave"},"status":"ok","step":54,"writes":[[0,"62741525",true,"040200000000",1,0],[7,"62741525",true,"040280000000",1,0]]}
 }},
 "comfort_enhancement3:apex_2": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_2","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_2","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -521,7 +521,7 @@
 "button:apex_m3_m4_down": {"at_ms":40241,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_m3_m4_down"},"status":"ok","step":46,"writes":[[0,"62741525",true,"0402000000a0",10,100],[1107,"62741525",true,"040200000000",2,100]]}
 }},
 "comfort_enhancement3:apex_3": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_3","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_3","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -578,7 +578,7 @@
 "button:apex_massage_wave": {"at_ms":37532,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_massage_wave"},"status":"ok","step":46,"writes":[[0,"62741525",true,"040200000000",1,0],[7,"62741525",true,"040280000000",1,0]]}
 }},
 "comfort_enhancement3:apex_4": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_4","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_4","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -637,7 +637,7 @@
 "button:apex_massage_wave": {"at_ms":37639,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_massage_wave"},"status":"ok","step":48,"writes":[[0,"62741525",true,"040200000000",1,0],[7,"62741525",true,"040280000000",1,0]]}
 }},
 "comfort_enhancement3:apex_5": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_5","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_5","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -696,7 +696,7 @@
 "button:apex_massage_wave": {"at_ms":37639,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_massage_wave"},"status":"ok","step":48,"writes":[[0,"62741525",true,"040200000000",1,0],[7,"62741525",true,"040280000000",1,0]]}
 }},
 "comfort_enhancement3:apex_6": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_6","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_6","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -755,7 +755,7 @@
 "button:apex_massage_wave": {"at_ms":37639,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_massage_wave"},"status":"ok","step":48,"writes":[[0,"62741525",true,"040200000000",1,0],[7,"62741525",true,"040280000000",1,0]]}
 }},
 "comfort_enhancement3:apex_7": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_7","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_7","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -812,7 +812,7 @@
 "button:apex_qs": {"at_ms":41769,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_qs"},"status":"ok","step":47,"writes":[[0,"62741525",true,"040200008000",1,0],[207,"62741525",true,"040200000000",2,100]]}
 }},
 "comfort_enhancement3:apex_8": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_8","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_8","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],
@@ -873,7 +873,7 @@
 "button:apex_massage_wave": {"at_ms":42574,"call":{"action":"press","entity":"button","expect":"supported","key":"apex_massage_wave"},"status":"ok","step":50,"writes":[[0,"62741525",true,"040200000000",1,0],[7,"62741525",true,"040280000000",1,0]]}
 }},
 "comfort_enhancement3:apex_9": {
-"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_9","stop_during_timed_move":false},
+"info": {"bed_type":"comfort_enhancement3","controller":"ComfortEnhancement3Controller","module":"comfort_enhancement3.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"],"62741625-52f9-8864-b1ab-3b3a8d65950b":["notify"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":"comfort_enhancement3","pair_primary":null,"properties":null,"protocol_variant":"apex_9","stop_during_timed_move":false},"time_controls":["alarm"],
 "device": [],
 "published": [
 [0,0,"state","apex_firmware",null],

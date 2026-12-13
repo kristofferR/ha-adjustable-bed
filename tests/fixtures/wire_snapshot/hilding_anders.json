@@ -4,7 +4,7 @@
 "chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b"},
 "scenarios": {
 "hilding_anders": {
-"info": {"bed_type":"hilding_anders","controller":"HildingAndersController","module":"hilding_anders","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"hilding_anders_receiver_address":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"]},"services":[["00000000-0000-0000-0000-000000000000",["62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"hilding_anders","controller":"HildingAndersController","module":"hilding_anders","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"hilding_anders_receiver_address":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write"]},"services":[["00000000-0000-0000-0000-000000000000",["62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {

@@ -4,7 +4,7 @@
 "chars": {"0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb"},
 "scenarios": {
 "keeson:americanstar": {
-"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"americanstar","stop_during_timed_move":false},
+"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"americanstar","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7960,0,"state","massage_timer",null],
@@ -71,7 +71,7 @@
 "number:ore_comfort_massage_wave=3": {"at_ms":19558,"call":{"entity":"number","expect":"supported","key":"ore_comfort_massage_wave","value":3},"status":"ok","step":49,"writes":[[100,"0000ffe9",false,"e5fe1610000023d3",1,0]]}
 }},
 "keeson:americanstar:props_write": {
-"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"keeson:americanstar","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":"americanstar","stop_during_timed_move":false},
+"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"keeson:americanstar","pair_primary":null,"properties":["read","write","notify","indicate"],"protocol_variant":"americanstar","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7960,0,"state","massage_timer",null],
@@ -138,7 +138,7 @@
 "number:ore_comfort_massage_wave=3": {"at_ms":19558,"call":{"entity":"number","expect":"supported","key":"ore_comfort_massage_wave","value":3},"status":"ok","step":49,"writes":[[100,"0000ffe9",true,"e5fe1610000023d3",1,0]]}
 }},
 "keeson:americanstar:props_wwr": {
-"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"keeson:americanstar","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":"americanstar","stop_during_timed_move":false},
+"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"*":["read","write-without-response","notify","indicate"]},"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"keeson:americanstar","pair_primary":null,"properties":["read","write-without-response","notify","indicate"],"protocol_variant":"americanstar","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7960,0,"state","massage_timer",null],
@@ -205,7 +205,7 @@
 "number:ore_comfort_massage_wave=3": {"at_ms":19558,"call":{"entity":"number","expect":"supported","key":"ore_comfort_massage_wave","value":3},"status":"ok","step":49,"writes":[[100,"0000ffe9",false,"e5fe1610000023d3",1,0]]}
 }},
 "keeson:avanti_bases": {
-"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"avanti_bases","stop_during_timed_move":false},
+"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"avanti_bases","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7960,0,"state","massage_timer",null],
@@ -272,7 +272,7 @@
 "number:ore_comfort_massage_wave=3": {"at_ms":19558,"call":{"entity":"number","expect":"supported","key":"ore_comfort_massage_wave","value":3},"status":"ok","step":49,"writes":[[100,"0000ffe9",false,"e5fe1610000023d3",1,0]]}
 }},
 "keeson:bedsense_bases": {
-"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_bases","stop_during_timed_move":false},
+"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"bedsense_bases","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7960,0,"state","massage_timer",null],
@@ -339,7 +339,7 @@
 "number:ore_comfort_massage_wave=3": {"at_ms":19558,"call":{"entity":"number","expect":"supported","key":"ore_comfort_massage_wave","value":3},"status":"ok","step":49,"writes":[[100,"0000ffe9",false,"e5fe1610000023d3",1,0]]}
 }},
 "keeson:dynasty_bases": {
-"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"dynasty_bases","stop_during_timed_move":false},
+"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"dynasty_bases","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7960,0,"state","massage_timer",null],
@@ -406,7 +406,7 @@
 "number:ore_comfort_massage_wave=3": {"at_ms":19558,"call":{"entity":"number","expect":"supported","key":"ore_comfort_massage_wave","value":3},"status":"ok","step":49,"writes":[[100,"0000ffe9",false,"e5fe1610000023d3",1,0]]}
 }},
 "keeson:maxcoil_una": {
-"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"maxcoil_una","stop_during_timed_move":false},
+"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"maxcoil_una","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7960,0,"state","massage_timer",null],
@@ -473,7 +473,7 @@
 "number:ore_comfort_massage_wave=3": {"at_ms":19558,"call":{"entity":"number","expect":"supported","key":"ore_comfort_massage_wave","value":3},"status":"ok","step":49,"writes":[[100,"0000ffe9",false,"e5fe1610000023d3",1,0]]}
 }},
 "keeson:okin_comfort_bed": {
-"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"note":"Synthetic GATT fixture only. Artifact proves characteristic UUIDs across any service; actual hardware service/properties remain unverified.","services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"okin_comfort_bed","stop_during_timed_move":false},
+"info": {"bed_type":"keeson","controller":"OreComfortBedController","module":"ore_comfort_bed","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"note":"Synthetic GATT fixture only. Artifact proves characteristic UUIDs across any service; actual hardware service/properties remain unverified.","services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"okin_comfort_bed","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [7960,0,"state","massage_timer",null],

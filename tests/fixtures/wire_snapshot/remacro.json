@@ -4,7 +4,7 @@
 "chars": {"6e403588": "6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589": "6e403589-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "remacro": {
-"info": {"bed_type":"remacro","controller":"RemacroController","module":"remacro.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"remacro","controller":"RemacroController","module":"remacro.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","remacro_led_brightness",255],
@@ -64,7 +64,7 @@
 "number:remacro_led_brightness=255": {"at_ms":24688,"call":{"entity":"number","expect":"supported","key":"remacro_led_brightness","value":255},"status":"ok","step":49,"writes":[[150,"6e403588",false,"53010105ffffffff",1,0]]}
 }},
 "remacro:jeromes": {
-"info": {"bed_type":"remacro","controller":"RemacroController","module":"remacro.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"jeromes","stop_during_timed_move":false},
+"info": {"bed_type":"remacro","controller":"RemacroController","module":"remacro.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"jeromes","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -117,7 +117,7 @@
 "stop:all_motors_close": {"at_ms":23590,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"all_motors"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":46,"writes":[[0,"6e403588",false,"4501110100000000",1,0],[420,"6e403588",false,"4601010000000000",2,7]]}
 }},
 "remacro:the_brick": {
-"info": {"bed_type":"remacro","controller":"RemacroController","module":"remacro.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"the_brick","stop_during_timed_move":false},
+"info": {"bed_type":"remacro","controller":"RemacroController","module":"remacro.controller","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e403588-b5a3-f393-e0a9-e50e24dcca9e","6e403589-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"the_brick","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","remacro_led_brightness",255],

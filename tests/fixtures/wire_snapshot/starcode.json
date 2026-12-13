@@ -4,7 +4,7 @@
 "chars": {"00002a28": "00002a28-0000-1000-8000-00805f9b34fb", "00002a29": "00002a29-0000-1000-8000-00805f9b34fb", "62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "star_elevate": {
-"info": {"bed_type":"star_elevate","controller":"StarElevateController","module":"starcode.star_elevate","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e","0000180a-0000-1000-8000-00805f9b34fb","00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"star_elevate","controller":"StarElevateController","module":"starcode.star_elevate","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e","0000180a-0000-1000-8000-00805f9b34fb","00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -42,7 +42,7 @@
 "stop:elevate_both_close": {"at_ms":15423,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"elevate_both"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":31,"writes":[[0,"6e400002",false,"5a0103103045a5",3,107],[321,"6e400002",false,"5a010310300fa5",2,7]]}
 }},
 "star_elevate:adjustable_comfort_m1x12": {
-"info": {"bed_type":"star_elevate","controller":"StarElevateM1X12Controller","module":"starcode.m1x12","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"adjustable_comfort_m1x12","stop_during_timed_move":false},
+"info": {"bed_type":"star_elevate","controller":"StarElevateM1X12Controller","module":"starcode.m1x12","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"adjustable_comfort_m1x12","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"value","00002a28-0000-1000-8000-00805f9b34fb",""]
 ],
@@ -88,7 +88,7 @@
 "stop:elevate_both_close": {"at_ms":21507,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"elevate_both"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":37,"writes":[[0,"6e400002",false,"5a0103103045a5",3,107],[321,"6e400002",false,"5a010310300fa5",2,7]]}
 }},
 "starcode_abm5_4": {
-"info": {"bed_type":"starcode_abm5_4","controller":"StarcodeAbm5_4Controller","module":"starcode.abm5_4","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"pool":["0000ffff-0000-1000-8000-00805f9b34fb","00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb","00001000-0000-1000-8000-00805f9b34fb","00001001-0000-1000-8000-00805f9b34fb","00001002-0000-1000-8000-00805f9b34fb","62741523-52f9-8864-b1ab-3b3a8d65950b","62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b","6e400001-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"starcode_abm5_4","controller":"StarcodeAbm5_4Controller","module":"starcode.abm5_4","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"pool":["0000ffff-0000-1000-8000-00805f9b34fb","00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb","00001000-0000-1000-8000-00805f9b34fb","00001001-0000-1000-8000-00805f9b34fb","00001002-0000-1000-8000-00805f9b34fb","62741523-52f9-8864-b1ab-3b3a8d65950b","62741525-52f9-8864-b1ab-3b3a8d65950b","62741625-52f9-8864-b1ab-3b3a8d65950b","6e400001-b5a3-f393-e0a9-e50e24dcca9e","6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","starcode_abm5_4_raw_b",null],
@@ -256,7 +256,7 @@
 "background": {"call":{"background":true},"operation_ids":[6],"status":"background","step":70,"writes":[[500,"62741525",true,"00b0",1,0]]}
 }},
 "starcode_m1x12": {
-"info": {"bed_type":"starcode_m1x12","controller":"StarcodeM1X12Controller","module":"starcode.m1x12","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"starcode_m1x12","controller":"StarcodeM1X12Controller","module":"starcode.m1x12","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,1,"value","00002a28-0000-1000-8000-00805f9b34fb",""],
 [0,3,"value","00002a29-0000-1000-8000-00805f9b34fb",""]
@@ -357,7 +357,7 @@
 "preset_lounge": {"at_ms":91907,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":91,"writes":[[93,"6e400002",false,"05020000200000",3,100],[393,"6e400002",false,"05020000000000",1,0]]}
 }},
 "starcode_m5x5": {
-"info": {"bed_type":"starcode_m5x5","controller":"StarcodeM5X5Controller","module":"starcode.m5x5","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"starcode_m5x5","controller":"StarcodeM5X5Controller","module":"starcode.m5x5","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [
 [0,2,"value","00002a28-0000-1000-8000-00805f9b34fb",""],
 [0,3,"value","00002a29-0000-1000-8000-00805f9b34fb",""]

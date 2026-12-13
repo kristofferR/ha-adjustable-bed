@@ -1676,3 +1676,63 @@ bytes. Timings are wall seconds and include interpreter startup.
   3.347 s, strict 5.728 s after. Seven of seven matched at 14:30:54.
   14:31:04 all 169 focused cases passed. Three files +103/−12, model
   +43/−7, 186 total. Snapshot 990,031 to 992,956 bytes.
+
+### Time controls as a condition of Full
+
+- 14:31:39–14:32:22 UTC. The old tracker only checked calls already
+  selected. Added the discovered clock and alarm controls after connect.
+  Controller replay compares the list, so editing away a capability
+  cannot make strict replay pass. No family code changed.
+- 14:32:29–14:35:04 regenerated in 155.431 s. Stored snapshot 51,346,508
+  to 51,405,853 bytes. The 196 JSON files have one line replaced for
+  each of 2,470 built controllers. At 14:35:13 removing that one field
+  from the new export gave the exact previous document including types.
+- 14:32:50–14:33:56 require actual setting writes at both instants.
+  An alarm requires an enabled scheduled time. Neither a query earlier
+  in the same command nor a successful disable qualifies. The two
+  explicit alarm methods and the Ultramatic service are recognized.
+  Other dedicated operations will need similarly explicit evidence.
+- 14:34:15 type check and Ruff passed. At 14:35:21 all 86 focused tests
+  passed, including missing clock, omitted alarm and query-only mutations.
+  Changes before this log were 203 files +2,601/−2,475, including six
+  Python files +125/−5. No integration changes.
+- 14:35:43 confirmed that 246 of 879 alarm-capable cases contain a
+  successful enabled local-time write at both instants. From 632 without
+  scheduled time, subtract the two Dauphin and one Linak additions.
+  Add two Easy Rest cases using the default countdown and two Nordic
+  Ergo AFEG200 cases failing in July. That leaves 633 in 67 families.
+  Of 811 clock cases, one Dandy Home sync fails with an unsupported
+  alarm-status error. These counts overlap existing gaps. No failures
+  converted to intended. No new integration bug established.
+- 14:35:47–14:38:32 the complete guard replayed 2,473/2,473 in 164.525 s
+  (preceding combined guard 158.992 s). Listing 2,473 IDs took 0.232 s.
+  The local tracker reports 16 Full, 130 One-way and 50 Partial. The
+  25 no-success scenarios are in ten mixed families.
+- 14:37:10 compared every ID against schema 3. Retained 2,472/2,472 cases
+  and 140,089/140,089 command IDs. The extra case is an unbonded receiver.
+  All 142,562 rows now have structured calls. Both clock instants apply to
+  every case, including construction probes. 952 cases have 2,148 changed
+  command rows. 390 cases have paired expiry and STOP probes, including
+  371 streaming, 11 latched, six finite and two explicit timed probes.
+  The other five Full cases cover two connection refusals, a rejected
+  selection and two controllers without a supported renewable hold.
+- 14:38:37 started the project suite with four workers. At 14:39:00
+  the standalone checker expanded 1,423,338 operations, 43,991 device
+  events and 479,257 publications. No missing plans or errors. The
+  joined file is 51,013,450 bytes, 3,326,999 gzipped, SHA-256
+  b48319fc3c2269658bd1d578612b7c90f04c7436c8f3e328ecbf4cad0373c077.
+- 14:40:19 measured git pack-objects on just the snapshot blobs with
+  one thread, no reused deltas or objects. Schema 3 occupied 737,952
+  bytes packed, the current 197 files 3,459,288 and the separate
+  input catalog 82,836. Adding the clock fields to the preceding
+  snapshot history cost 58,568 bytes. Individual before/after packs
+  grew 459 bytes for iFit, 1,098 for Morpheus, 203 for Motion Bed, 2,503
+  for Dauphin and 4,246 for eShine. Repacking policies can change these
+  sizes. The largest current family is MLILY Classic at 4,843,303 bytes.
+- 14:41:52 all 1,624,139 JSON integer literals fit the exact binary64
+  integer range. At 14:42:46 a separate scratch reader and the standard
+  reader agreed on all 4,946 ordered plans, expanded operations and both
+  streams. Hash of the normalized comparison rows
+  658a6c6203bfbff3fe074e3e1264637d6fec650ba454604bbb058916de9495eb.
+  This checks interpretation of the data. Hardware response remains
+  unverified.

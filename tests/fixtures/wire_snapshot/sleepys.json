@@ -4,7 +4,7 @@
 "chars": {"0000ffe9": "0000ffe9-0000-1000-8000-00805f9b34fb", "62741625": "62741625-52f9-8864-b1ab-3b3a8d65950b", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "sleepys_box15": {
-"info": {"bed_type":"sleepys_box15","controller":"SleepysBox15Controller","module":"sleepys.controller","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"sleepys_box15","controller":"SleepysBox15Controller","module":"sleepys.controller","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -46,7 +46,7 @@
 "stop:lumbar_close": {"at_ms":17398,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"lumbar"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":35,"writes":[[0,"0000ffe9",true,"e6fe162000000000e5",3,107],[321,"0000ffe9",true,"e6fe16000000000005",2,7]]}
 }},
 "sleepys_box24": {
-"info": {"bed_type":"sleepys_box24","controller":"SleepysBox24Controller","module":"sleepys.controller","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"sleepys_box24","controller":"SleepysBox24Controller","module":"sleepys.controller","no_lease":"Controller declares no renewable hold","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["0000ffe9-0000-1000-8000-00805f9b34fb","62741625-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": []},
 "commands": {
@@ -80,7 +80,7 @@
 "stop:legs_close": {"at_ms":12806,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":27,"writes":[[0,"62741625",false,"a55a0000002004",3,107],[321,"62741625",false,"a55a0000002000",2,7]]}
 }},
 "sleepys_box25": {
-"info": {"bed_type":"sleepys_box25","controller":"SleepysBox25LegacyController","module":"sleepys.box25","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"sleepys_box25","controller":"SleepysBox25LegacyController","module":"sleepys.box25","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","massage_all_intensity",0],
@@ -206,7 +206,7 @@
 "preset_lounge": {"at_ms":49811,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":85,"writes":[[0,"6e400002",false,"05020000200000",3,107],[321,"6e400002",false,"05020000000000",1,0]]}
 }},
 "sleepys_box25:box25_legacy": {
-"info": {"bed_type":"sleepys_box25","controller":"SleepysBox25LegacyController","module":"sleepys.box25","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"box25_legacy","stop_during_timed_move":false},
+"info": {"bed_type":"sleepys_box25","controller":"SleepysBox25LegacyController","module":"sleepys.box25","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"box25_legacy","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","massage_all_intensity",0],
@@ -332,7 +332,7 @@
 "preset_lounge": {"at_ms":49811,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":85,"writes":[[0,"6e400002",false,"05020000200000",3,107],[321,"6e400002",false,"05020000000000",1,0]]}
 }},
 "sleepys_box25:box25_star": {
-"info": {"bed_type":"sleepys_box25","controller":"SleepysBox25Controller","module":"sleepys.box25","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"box25_star","stop_during_timed_move":false},
+"info": {"bed_type":"sleepys_box25","controller":"SleepysBox25Controller","module":"sleepys.box25","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"box25_star","stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [0,0,"state","massage_all_intensity",0],
@@ -461,7 +461,7 @@
 "preset_lounge": {"at_ms":49818,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":86,"writes":[[0,"6e400002",false,"5a0103103017a5",3,107],[321,"6e400002",false,"5a010310300fa5",1,0]]}
 }},
 "sleepys_elite_app": {
-"info": {"bed_type":"sleepys_elite_app","controller":"SleepysEliteAppController","module":"sleepys.app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"sleepys_elite_selector":"BOX24"},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},
+"info": {"bed_type":"sleepys_elite_app","controller":"SleepysEliteAppController","module":"sleepys.app","pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"sleepys_elite_selector":"BOX24"},"factory_kwargs":{},"gatt":{"services":[["0000180a-0000-1000-8000-00805f9b34fb",["00002a28-0000-1000-8000-00805f9b34fb","00002a29-0000-1000-8000-00805f9b34fb"]],["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
 "device": [],
 "published": [
 [340,0,"state","under_bed_lights_on",true],
