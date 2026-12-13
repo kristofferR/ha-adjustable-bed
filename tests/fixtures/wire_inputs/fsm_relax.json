@@ -6,7 +6,7 @@
     "caresse_limoss": {"bed_type": "caresse_limoss", "entry_data": {"product_type": "bed"}, "layout_id": "fsm_relax", "properties": ["read", "write-without-response", "notify", "indicate"], "restored_state": {"slots": {"1": {"0": 48, "1": 96, "2": 144, "3": 192}}}, "startup": ["async_discover_capabilities", "await_optional"], "environment": {"entry_state": null}},
     "caresse_limoss:bed_accessories": {"bed_type": "caresse_limoss", "entry_data": {"product_type": "bed", "has_massage": true, "has_light": true}, "layout_id": "fsm_relax", "properties": ["read", "write-without-response", "notify", "indicate"], "restored_state": {"slots": {"1": {"0": 48, "1": 96, "2": 144, "3": 192}}}, "startup": ["async_discover_capabilities", "await_optional"], "environment": {"entry_state": null}},
     "caresse_limoss:chair": {"bed_type": "caresse_limoss", "entry_data": {"product_type": "chair"}, "layout_id": "fsm_relax", "properties": ["read", "write-without-response", "notify", "indicate"], "restored_state": {"slots": {"1": {"0": 48, "1": 96, "2": 144, "3": 192}}}, "startup": ["async_discover_capabilities", "await_optional"], "environment": {"entry_state": null}},
-    "fsm_relax": {"bed_type": "fsm_relax"},
-    "fsm_relax:massage_light": {"bed_type": "fsm_relax", "entry_data": {"has_massage": true, "has_light": true}, "layout_id": "fsm_relax"}
+    "fsm_relax": {"bed_type": "fsm_relax", "layout_id": "fsm_relax", "startup": ["async_discover_capabilities", "start_notify", "await_optional"], "environment": {"entry_state": null}},
+    "fsm_relax:massage_light": {"bed_type": "fsm_relax", "entry_data": {"has_massage": true, "has_light": true}, "layout_id": "fsm_relax", "startup": ["async_discover_capabilities", "start_notify", "await_optional"], "environment": {"entry_state": null}}
   }
 }
