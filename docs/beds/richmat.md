@@ -4777,8 +4777,12 @@ Hush adds to the family's parser:
 
 #### Services
 
-- Every light operation needs the light capability reply; the product's
-  lighting flag selects the RGB operations or the ordinary ones.
+- Both the product and the bed's reply must indicate light support. Use
+  `light_rgb`, `light_seconds` and `light_off` for an ordinary light. Only
+  restored profiles with an RGB strip use the `rgb_*` operations.
+- Products with alarm positions send local time after the initial queries.
+  Once the bed reports its clock, `time_sync` can send the time again.
+  L400 and L500 support this even though their alarms are countdowns only.
 - The countdown alarm sends `6E 05 minutes_low 00 sum8` first, then
   `6E 06 minutes_high mode sum8`.
 - The last light duration and colour persist for the entry.

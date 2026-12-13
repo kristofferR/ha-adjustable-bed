@@ -40599,7 +40599,7 @@
 "hush_base": {
 "info": {"bed_type": "hush_base", "controller": "HushBaseController", "module": "hush_base.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400002","notify","",1,0],[100,"6e400002",false,"00",1,0],[207,"6e400002",false,"01",3,107]]},
+"connect": {"status":"ok","writes":[[0,"6e400002","notify","",1,0],[100,"6e400002",false,"00",1,0],[207,"6e400002",false,"01",3,107],[528,"6e400002",false,"6e200d080301380102030405ee",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"41",10,107],[1170,"6e400002",false,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",false,"42",10,107],[1170,"6e400002",false,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[100,"6e400002",false,"6e",1,0]]},
@@ -40654,7 +40654,7 @@
 "hush_base:props_write": {
 "info": {"bed_type": "hush_base", "controller": "HushBaseController", "module": "hush_base.controller", "pulse": [10, 100]},
 "commands": {
-"connect": {"status":"ok","writes":[[0,"6e400002","notify","",1,0],[100,"6e400002",true,"00",1,0],[207,"6e400002",true,"01",3,107]]},
+"connect": {"status":"ok","writes":[[0,"6e400002","notify","",1,0],[100,"6e400002",true,"00",1,0],[207,"6e400002",true,"01",3,107],[528,"6e400002",true,"6e200d080301380102030405ee",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",true,"41",10,107],[1170,"6e400002",true,"6e",1,0]]},
 "head_down": {"status":"ok","writes":[[100,"6e400002",true,"42",10,107],[1170,"6e400002",true,"6e",1,0]]},
 "head_stop": {"status":"ok","writes":[[100,"6e400002",true,"6e",1,0]]},
