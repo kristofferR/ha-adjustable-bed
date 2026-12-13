@@ -136,6 +136,20 @@ def test_alarm_toggle_or_disabled_edit_cannot_replace_sonic_sleep_schedule() -> 
     assert wire_contract.missing_time_controls(case) == {"alarm"}
 
 
+def test_goodvibe_needs_an_enabled_local_schedule_at_both_instants() -> None:
+    request = {"service": "goodvibe.request", "data": {
+        "operation": "repeat", "enabled": True, "local_time": [7, 30],
+    }}
+    row = {"call": request, "status": "ok", "writes": [[0, "tx", True, "00", 1, 0]]}
+    second = {"commands": {}}
+    case = {"info": {"time_controls": ["alarm"], "second": second}, "commands": {"set": row}}
+    assert not wire_contract.missing_time_controls(case)
+    for change in ({"operation": "enable_alarm"}, {"enabled": False}, {"local_time": [7, 60]}):
+        call = {"service": "goodvibe.request", "data": {**request["data"], **change}}
+        second["commands"]["set"] = {**row, "call": call}
+        assert wire_contract.missing_time_controls(case) == {"alarm"}
+
+
 def test_alarm_preflight_write_cannot_count_for_the_setting_step() -> None:
     case = store.load(family="morpheus")["scenarios"]["morpheus"]
     del case["commands"]["probe:alarm_once"]

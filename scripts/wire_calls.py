@@ -188,6 +188,23 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         data["days"] = tuple(data.get("days", ()))
         alarm_request = SonicSleepRequest(**data)
         return lambda ctrl: ctrl.execute_request(alarm_request)
+    if name == "l2motion.sync_mode":
+        from custom_components.adjustable_bed.beds.bedgear.controller import (
+            Request as BedgearRequest,
+        )
+
+        sync = BedgearRequest(operation="sync_mode", wired=data["wired"], confirm=data["confirm"])
+        return lambda ctrl: ctrl.configure(sync)
+    if name == "goodvibe.request":
+        from custom_components.adjustable_bed.beds.goodvibe.services import (
+            Request as GoodVibeRequest,
+        )
+
+        if "local_time" in data:
+            hour, minute = data.pop("local_time")
+            data["when"] = start.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        goodvibe = GoodVibeRequest(**data)
+        return lambda ctrl: ctrl.async_execute_goodvibe_request(goodvibe)
     if name == "betterliving2.diagnostic":
         from custom_components.adjustable_bed.beds.keeson.betterliving2 import require
         from custom_components.adjustable_bed.beds.keeson.betterliving2_services import (

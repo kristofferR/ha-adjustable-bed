@@ -193,6 +193,18 @@ def _time_control(call: dict) -> str | None:
         request = call.get("data")
         if not isinstance(request, dict) or request.get("operation") not in ("new", "edit"):
             return None
+    elif call.get("service") == "goodvibe.request":
+        request = call.get("data")
+        if not isinstance(request, dict) or request.get("operation") not in ("single", "repeat"):
+            return None
+        local = request.get("local_time")
+        if (
+            request.get("enabled") is True and isinstance(local, list) and len(local) == 2
+            and type(local[0]) is int and 0 <= local[0] < 24
+            and type(local[1]) is int and 0 <= local[1] < 60
+        ):
+            return "alarm"
+        return None
     elif call.get("service") == "ultramatic.set_alarm":
         request = call.get("data")
     else:

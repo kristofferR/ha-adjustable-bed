@@ -70,6 +70,34 @@ async def test_sonicsleep_alarm_retains_days_without_mutating_the_recorded_call(
     assert data["days"] == [1, 3, 5]
 
 
+async def test_goodvibe_alarm_binds_local_time_again_for_each_instant() -> None:
+    from custom_components.adjustable_bed.beds.goodvibe.services import Request
+
+    controller = SimpleNamespace(async_execute_goodvibe_request=AsyncMock())
+    call = {"service": "goodvibe.request", "data": {
+        "operation": "repeat", "local_time": [7, 15], "weekdays": {"tuple": [0, 6]}, "enabled": True,
+    }}
+    original = json.dumps(call)
+    for second in (False, True):
+        start = FakeClock(second=second).local_start
+        await calls.resolve(controller, call, start)(controller)
+        controller.async_execute_goodvibe_request.assert_awaited_with(
+            Request("repeat", when=start.replace(hour=7, minute=15, second=0, microsecond=0),
+                    weekdays=(0, 6), enabled=True),
+        )
+    assert json.dumps(call) == original
+
+
+async def test_l2motion_sync_keeps_explicit_confirmation_separate_from_wired() -> None:
+    from custom_components.adjustable_bed.beds.bedgear.controller import Request
+
+    controller = SimpleNamespace(configure=AsyncMock())
+    for wired, confirm in ((False, True), (True, False)):
+        call = {"service": "l2motion.sync_mode", "data": {"wired": wired, "confirm": confirm}}
+        await calls.resolve(controller, call, FakeClock().local_start)(controller)
+        controller.configure.assert_awaited_with(Request(operation="sync_mode", wired=wired, confirm=confirm))
+
+
 async def test_timed_stop_keeps_the_spec_key_direction_and_duration() -> None:
     move = AsyncMock()
     controller = SimpleNamespace(motor_control_specs=[SimpleNamespace(key="lift", timed_move_fn=move)])
