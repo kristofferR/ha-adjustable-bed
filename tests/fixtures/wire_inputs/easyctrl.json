@@ -3,7 +3,7 @@
     "easyctrl": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e403588-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response", "notify"], "6e403589-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
   },
   "scenarios": {
-    "easyctrl": {"bed_type": "easyctrl", "entry_data": {"product_type": "100"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "easyctrl": {"bed_type": "easyctrl", "entry_data": {"product_type": "100"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "easyctrl:100": {"bed_type": "easyctrl", "entry_data": {"product_type": "100"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "easyctrl:101": {"bed_type": "easyctrl", "entry_data": {"product_type": "101"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "easyctrl:102": {"bed_type": "easyctrl", "entry_data": {"product_type": "102"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
@@ -40,6 +40,6 @@
     "easyctrl:310": {"bed_type": "easyctrl", "entry_data": {"product_type": "310"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "easyctrl:311": {"bed_type": "easyctrl", "entry_data": {"product_type": "311"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
     "easyctrl:312": {"bed_type": "easyctrl", "entry_data": {"product_type": "312"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
-    "easyctrl:324": {"bed_type": "easyctrl", "entry_data": {"product_type": "324"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"]}
+    "easyctrl:324": {"bed_type": "easyctrl", "entry_data": {"product_type": "324"}, "layout_id": "easyctrl", "startup": ["async_discover_capabilities", "async_on_connect:none"], "receiver_options": {"led_on": true}}
   }
 }
