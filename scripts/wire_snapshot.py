@@ -2117,36 +2117,6 @@ def capture_client(
     return scenario, ModelClient(recorder, layout, recipe)
 
 
-class ShusFeedback:
-    """Synthetic SHUS reports for recording independent comfort writes."""
-
-    def __init__(self) -> None:
-        self.points = bytearray((40, 60, 20, 15))
-        self.positions = bytes((3, 7, 9, 10))
-        self.mode = 1
-        self.inflation = b"\x08\x0f\x01"
-
-    def publish(self, client: FakeClient, trigger: str) -> None:
-        body = b"\xbb\x12\x31\x01\x03" + self.points[:2] + bytes.fromhex("19 23 13 1d 00 00 00 00 00 00 ff")
-        waist = b"\xbb\x0b\x31\x06" + self.points[2:] + bytes.fromhex("14 19 15 16 7e")
-        settings = bytes.fromhex("bb 12 31 05") + self.positions + bytes((self.mode,)) + self.inflation + bytes.fromhex("00 77 06 1e 1f aa")
-        client.publish(trigger, body + waist + settings)
-
-    def accept(self, events: list[Event]) -> None:
-        for _, _, kind, frame in events:
-            if kind is not False or len(frame) < 3:
-                continue
-            if frame[2] == 0xC5:
-                self.points[:len(frame) - 3] = frame[3:]
-            elif frame[2] == 0xC7:
-                head, foot, right, shared = frame[3:7]
-                self.positions = bytes((head, right, foot, shared))
-            elif frame[2] == 0xD8:
-                self.mode = frame[3]
-            elif frame[2] == 0xC8:
-                self.inflation = frame[3:6]
-
-
 def _collapse(events: list[Event]) -> list[list[Any]]:
     """Collapse constant-interval repeats of one event into ``[t, char, kind, hex, n, dt]``."""
     runs: list[list[Any]] = []
@@ -2725,10 +2695,7 @@ async def _cancel_strays(baseline: set[asyncio.Task[Any]]) -> None:
     await asyncio.gather(*strays, return_exceptions=True)
 
 
-def _before(
-    client: FakeClient, scenario: Scenario, command: Command, trigger: str,
-    shus_feedback: ShusFeedback | None,
-) -> None:
+def _before(client: FakeClient, scenario: Scenario, command: Command, trigger: str) -> None:
     """Unsolicited inputs for legacy scenarios, always delivered via subscriptions."""
     if command.name.startswith((
         "select:moodbase_sync_mode=", "switch:moodbase_sync_enabled=", "switch:vivasleep_sync_enabled=",
@@ -2741,8 +2708,6 @@ def _before(
     if replies := scenario.replies.get(f"before:{command.name}"):
         for frame in replies.split(","):
             client.publish(trigger, bytes.fromhex(frame))
-    if shus_feedback is not None:
-        shus_feedback.publish(client, trigger)
     if scenario.bed_type == "lp_comfort":
         # Replay a fresh .103 report for each independent action. Wave
         # speed changes start in Wave with an active head and foot.
@@ -3074,16 +3039,13 @@ async def _capture(
             key: _operation(controller, recorder, clock, command.call) for key, command in indexed.items()
         }
         reconnects = {call["after"]: name for name, call in calls.items() if "reconnect" in call}
-        shus_feedback = None
-        if saved is None and scenario.bed_type == "shus":
-            shus_feedback = ShusFeedback()
         for row_id, command in indexed.items():
             previous_inputs = len(recorder.device), len(recorder.published), clock.now
             if before := calls[row_id].get("before"):
                 await _prepare(controller, before)
             trigger = f"before:{row_id}"
             if isinstance(client, FakeClient):
-                _before(client, scenario, command, trigger, shus_feedback)
+                _before(client, scenario, command, trigger)
             else:
                 client.respond(trigger, "before", "-")
             if row_id == "fault:link_loss" and recipe and recipe.loss_after_ms:
@@ -3102,8 +3064,6 @@ async def _capture(
                 before or (len(recorder.device), len(recorder.published), clock.now) != previous_inputs
             ):
                 result["inputs"] = True
-            if shus_feedback is not None:
-                shus_feedback.accept(recorder.events)
             # Capture compresses matching cover and move output. On replay the
             # file supplies the reference. Execute both actions independently.
             twin = None
