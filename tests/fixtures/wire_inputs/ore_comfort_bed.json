@@ -1,19 +1,27 @@
 {
   "layouts": {
-    "keeson:avanti_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "keeson:bedsense_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "keeson:dynasty_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "keeson:maxcoil_una": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "keeson:okin_comfort_bed": {"note": "Synthetic GATT fixture only. Artifact proves characteristic UUIDs across any service; actual hardware service/properties remain unverified.", "services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+    "ore_comfort_bed": {
+      "note": "Synthetic GATT service and properties. The reports identify FFE9 and FFE4 across all services and leave the ATT write mode to runtime.",
+      "services": {
+        "0000ffff-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb",
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    }
   },
   "scenarios": {
-    "keeson:americanstar": {"bed_type": "keeson", "protocol_variant": "americanstar"},
-    "keeson:americanstar:props_write": {"bed_type": "keeson", "protocol_variant": "americanstar", "layout_id": "keeson:americanstar", "properties": ["read", "write", "notify", "indicate"]},
-    "keeson:americanstar:props_wwr": {"bed_type": "keeson", "protocol_variant": "americanstar", "layout_id": "keeson:americanstar", "properties": ["read", "write-without-response", "notify", "indicate"]},
-    "keeson:avanti_bases": {"bed_type": "keeson", "protocol_variant": "avanti_bases"},
-    "keeson:bedsense_bases": {"bed_type": "keeson", "protocol_variant": "bedsense_bases"},
-    "keeson:dynasty_bases": {"bed_type": "keeson", "protocol_variant": "dynasty_bases"},
-    "keeson:maxcoil_una": {"bed_type": "keeson", "protocol_variant": "maxcoil_una"},
-    "keeson:okin_comfort_bed": {"bed_type": "keeson", "protocol_variant": "okin_comfort_bed"}
+    "keeson:americanstar": {"bed_type": "keeson", "protocol_variant": "americanstar", "layout_id": "ore_comfort_bed"},
+    "keeson:americanstar:props_write": {"bed_type": "keeson", "protocol_variant": "americanstar", "layout_id": "ore_comfort_bed", "properties": ["write"], "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb"},
+    "keeson:americanstar:props_wwr": {"bed_type": "keeson", "protocol_variant": "americanstar", "layout_id": "ore_comfort_bed", "properties": ["write-without-response"], "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb"},
+    "keeson:avanti_bases": {"bed_type": "keeson", "protocol_variant": "avanti_bases", "layout_id": "ore_comfort_bed"},
+    "keeson:bedsense_bases": {"bed_type": "keeson", "protocol_variant": "bedsense_bases", "layout_id": "ore_comfort_bed"},
+    "keeson:dynasty_bases": {"bed_type": "keeson", "protocol_variant": "dynasty_bases", "layout_id": "ore_comfort_bed"},
+    "keeson:maxcoil_una": {"bed_type": "keeson", "protocol_variant": "maxcoil_una", "layout_id": "ore_comfort_bed"},
+    "keeson:okin_comfort_bed": {"bed_type": "keeson", "protocol_variant": "okin_comfort_bed", "layout_id": "ore_comfort_bed"}
   }
 }
