@@ -2291,8 +2291,12 @@ report nothing.
         6631, 6922, 7243, 7546, 7810, 8174, 8546, 8718
   ```
 
-- Frames shorter than seven bytes are ignored, and so is the 16-byte frame that
-  starts `A5 0B 0D`: it carries the massage timer's seconds in bytes 3-4.
+- Only 16- and 19-byte status frames supply positions. A 16-byte frame starting
+  `A5 0B 0D` carries timer seconds in bytes 3-4. Other 16-byte frames are
+  ignored when byte 13 has bit 5 set.
+- A 19-byte frame with bit 1 set in byte 16 is reserved for the app's
+  `Right` selector. None of the available settings (A, B, Both) selects it.
+  The massage timer can also update from 20- and 23-byte frames.
 - MX reports no position. It is the app's P2 remote, and its status frames were
   never read for positions, so it has no sliders and `set_position` refuses it.
   Choosing MX saves **Read bed position** off.
