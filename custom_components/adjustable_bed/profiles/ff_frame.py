@@ -369,6 +369,8 @@ class BedSenseProfile:
     layouts: Mapping[int, tuple[str, ...]]
     actions: Mapping[str, BedSenseAction]
     memory_rules: tuple[MemoryRule, ...]
+    massage_02_bar: Literal["head", "foot"]
+    """Display bar updated by the app's 02-series massage callbacks."""
     read_delay_ms: int
     """After subscribing, wait this long, then read every FFE1 characteristic."""
     query_start_ms: int
@@ -566,6 +568,7 @@ BEDSENSE: Final = BedSenseProfile(
     },
     actions=BEDSENSE_ACTIONS,
     memory_rules=BEDSENSE_MEMORY_RULES,
+    massage_02_bar="head",
     read_delay_ms=200,
     query_start_ms=2000,
     query_spacing_ms=200,

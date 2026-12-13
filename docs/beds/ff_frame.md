@@ -1009,8 +1009,9 @@ The app's memory flags and circulation indicators use the same parser for
 reads, notifications and successful local submissions. The state source is
 recorded as `read`, `notification`, `local_write` or `restored_app_state`.
 These are app indicators. Physical positions, measured massage intensity
-and receiver-confirmed preset storage are unverified. Massage display bars
-are available in diagnostics.
+and receiver-confirmed preset storage are unverified. Diagnostics keep
+separate head, foot and wave display bars. An `02 00` or `02 21` through
+`02 23` callback changes only the foot bar. Timer off (`00 1C`) clears all three.
 
 #### Evidence
 

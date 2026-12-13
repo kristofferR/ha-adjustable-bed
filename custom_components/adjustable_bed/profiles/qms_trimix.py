@@ -39,6 +39,7 @@ BACKGROUND_TAP: Final = replace(
 QMS_TRIMIX: Final = replace(
     BEDSENSE,
     key=BED_TYPE_QMS_TRIMIX,
+    massage_02_bar="foot",
     layouts=_SHARED_LAYOUTS,
     actions={
         key: replace(action, variants=variants)
