@@ -297,6 +297,7 @@
     "ar_connect": [
       "ar_connect",
       "ar_connect:alarm",
+      "ar_connect:back_legs",
       "ar_connect:headboard_0",
       "ar_connect:headboard_1",
       "ar_connect:headboard_2",

@@ -2848,14 +2848,6 @@ def _before(
             client.publish(trigger, bytes.fromhex(frame))
     if shus_feedback is not None:
         shus_feedback.publish(client, trigger)
-    if scenario.bed_type == "ar_connect" and scenario.protocol_variant == "headboard":
-        # Replay the frozen source-derived FD01 chunk literals through
-        # the actual notification callback before independent actions.
-        from custom_components.adjustable_bed.profiles.ar_headboard import TRANSPORTS
-        rows = json.loads((REPO_ROOT / "tests/fixtures/ar_connect/parser-vectors.json").read_text())
-        for row in rows:
-            if row["id"] in {"FD01.length", "FD01.first_chunk", "FD01.completed_chunks"}:
-                client.publish(trigger, bytes.fromhex(row["input_hex"]), TRANSPORTS["routine"][1])
     if scenario.bed_type == "axis" and command.name in {"lights_on", "lights_off"}:
         packet = bytes(12) + bytes((int(command.name == "lights_off"),))
         client.publish(trigger, packet)
