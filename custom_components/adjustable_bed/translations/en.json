@@ -10253,6 +10253,12 @@
       "sleeptracker_wave_minutes": {
         "name": "Relaxation duration"
       },
+      "sleeptracker_back_position": {
+        "name": "Back position"
+      },
+      "sleeptracker_legs_position": {
+        "name": "Legs position"
+      },
       "sleepstar_noise_volume": {
         "name": "White noise volume"
       },

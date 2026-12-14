@@ -209,8 +209,9 @@ async def test_profile_change_builds_only_the_current_sleeptracker_state(hass, m
 
 
 @pytest.mark.parametrize("model", ["activebreeze_small", "unknown"])
-async def test_motor_snapshot_reaches_read_only_sensors_for_the_layout(hass, model):
+async def test_motor_snapshot_reaches_the_position_entities_for_the_layout(hass, model):
     from custom_components.adjustable_bed.binary_sensor import _binary_sensor_entities_for
+    from custom_components.adjustable_bed.number import _number_entities_for
     from custom_components.adjustable_bed.sensor import _sensor_entities_for
 
     runtime, controller = target(hass, model)
@@ -219,13 +220,22 @@ async def test_motor_snapshot_reaches_read_only_sensors_for_the_layout(hass, mod
     runtime.controller_state = {}
     runtime.handle_controller_state_updates.side_effect = state_writer(runtime.controller_state)
     sensors = {e.translation_key: e for e in _sensor_entities_for(hass, runtime)}
+    numbers = {e.translation_key: e for e in _number_entities_for(hass, runtime)}
     sync = next(
         e for e in _binary_sensor_entities_for(hass, runtime)
         if e.translation_key == "sleeptracker_wireless_sync"
     )
-    back = sensors["sleeptracker_head_pulse_count"]
+    # Premium layouts set back and legs targets; the others only read them.
+    if model == "activebreeze_small":
+        back = numbers["sleeptracker_back_position"]
+        legs = numbers["sleeptracker_legs_position"]
+        assert "sleeptracker_head_pulse_count" not in sensors
+    else:
+        back = sensors["sleeptracker_head_pulse_count"]
+        legs = sensors["sleeptracker_foot_pulse_count"]
+        assert back.state_class == SensorStateClass.MEASUREMENT
+        assert "sleeptracker_back_position" not in numbers
     assert back.native_value is None and sync.is_on is None
-    assert back.state_class == SensorStateClass.MEASUREMENT
     assert back.native_unit_of_measurement == "pulses"
 
     # ActiveBreeze STS-60 command reply (#1668). Even the absent tilt motor has a zero.
@@ -239,7 +249,7 @@ async def test_motor_snapshot_reaches_read_only_sensors_for_the_layout(hass, mod
     }
     controller._update_status({"details": {"body": {"snapshots": [snapshot]}}})
     assert back.native_value == 5609
-    assert sensors["sleeptracker_foot_pulse_count"].native_value == 10882
+    assert legs.native_value == 10882
     assert sync.is_on is False
     if model == "activebreeze_small":
         assert sensors["sleeptracker_lumbar_pulse_count"].native_value == 0

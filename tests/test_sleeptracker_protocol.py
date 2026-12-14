@@ -538,3 +538,23 @@ def test_speaker_sync_matches_the_issue693_vectors(on, action, side) -> None:
         "request": {"speakerSync": {"action": action, "position": {"side": side}}},
     }
     assert list(value["request"]["speakerSync"]) == ["action", "position"]
+
+
+def test_absolute_target_is_the_app_statement_alone() -> None:
+    # The video sequence's pulseCounts statement, sent by itself at once (#1668).
+    wire = p.seek("foot", 10696, 2, "token")
+    assert wire == (
+        b'{"wsCommand":"motor-animation","authToken":"token","request":{"statement":'
+        b'{"type":"sequence","statements":[{"type":"command","command":{"pulseCounts":'
+        b'{"position":{"side":2},"pulseCountSettings":[{"location":"foot","pulseCount":10696}]}},'
+        b'"startDelayMs":0}]}}}'
+    )
+
+
+@pytest.mark.parametrize(
+    ("axis", "count"),
+    [("lumbar", 100), ("head", -1), ("head", p.MAX_PULSE_COUNT + 1), ("head", True)],
+)
+def test_absolute_target_rejects_untested_axes_and_counts(axis, count) -> None:
+    with pytest.raises(ValueError):
+        p.seek(axis, count, 0, None)

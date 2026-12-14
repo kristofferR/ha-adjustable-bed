@@ -6271,8 +6271,14 @@
  "number:sleepstar_noise_volume": {
   "card_section": "audio"
  },
+ "number:sleeptracker_back_position": {
+  "card_section": "utility"
+ },
  "number:sleeptracker_left_level": {
   "card_section": "climate"
+ },
+ "number:sleeptracker_legs_position": {
+  "card_section": "utility"
  },
  "number:sleeptracker_right_level": {
   "card_section": "climate"

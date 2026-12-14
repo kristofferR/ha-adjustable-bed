@@ -52,6 +52,10 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 REPLY_TIMEOUT = 60.0
+# The processor reports positions only when asked (#1668), so a target move
+# reads status until the motor settles. Home Assistant timing, not the app's.
+SEEK_POLL_SECONDS = 2.0
+SEEK_TIMEOUT_SECONDS = 120.0
 
 
 @dataclass(slots=True)
@@ -106,7 +110,10 @@ _OPTION_FIELDS: Final = frozenset(
         *(side + suffix for side in ("left", "right") for suffix in ("_mode", "_curve")),
     }
 )
-_NUMBER_FIELDS: Final = frozenset({"wave_minutes", "left_level", "right_level"})
+_NUMBER_FIELDS: Final = frozenset(
+    {"wave_minutes", "left_level", "right_level"}
+    | {axis + "_pulse_count" for axis in ("head", "foot", "lumbar")}
+)
 
 
 def _option_key(field: str) -> StateKey[str | None]:
@@ -680,6 +687,34 @@ class SleeptrackerController(BedController):
         finally:
             await self._release(axis)
 
+    async def _seek(self, axis: p.Axis, count: int) -> None:
+        """Send an absolute target, then read status until the motor stops.
+
+        A command sent mid-move ends the move and is itself ignored (#1668),
+        so the move holds the command lane until it settles.
+        """
+        await self._control(
+            p.seek(axis, count, self._unit, None if self._restricted else self._token)
+        )
+        cancel = self._coordinator.cancel_command
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + SEEK_TIMEOUT_SECONDS
+        previous = None
+        while (remaining := deadline - loop.time()) > 0:
+            with suppress(TimeoutError):
+                await asyncio.wait_for(cancel.wait(), min(SEEK_POLL_SECONDS, remaining))
+            if cancel.is_set() or loop.time() >= deadline:
+                break
+            await self.read_positions()
+            current = self._state.get(axis + "_pulse_count")
+            # An unchanged reading means the motor stopped short, e.g. at its end limit.
+            if current in (count, previous):
+                return
+            previous = current
+        # STOP, another command or the deadline ended the wait while the motor
+        # may still travel. Stop it so the next command is not ignored.
+        await self._release()
+
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:
         return ()
@@ -1194,6 +1229,28 @@ class SleeptrackerController(BedController):
                     card=CARD_MASSAGE,
                 )
             )
+        for axis in self._seek_axes:
+
+            async def seek(ctrl: BedController, value: float, target: p.Axis = axis) -> None:
+                await _controller(ctrl)._seek(target, round(value))
+
+            # Shows the last reported count; setting it moves the motor there.
+            # A command sent mid-move ends the move and is itself ignored
+            # (#1668), so a new target waits for the running one.
+            name = "sleeptracker_" + ("back" if axis == "head" else "legs") + "_position"
+            specs.append(
+                ControllerNumberSpec(
+                    name,
+                    name,
+                    _number_key(axis + "_pulse_count"),
+                    0,
+                    p.MAX_PULSE_COUNT,
+                    1,
+                    seek,
+                    "pulses",
+                    cancel_running=False,
+                )
+            )
         if self._model.breeze:
             fan_sides: tuple[p.FanSide, ...] = ("left", "right")
             for side in fan_sides:
@@ -1247,12 +1304,18 @@ class SleeptrackerController(BedController):
             ControllerStateSensorSpec(
                 "sleeptracker_" + axis + "_pulse_count",
                 "sleeptracker_" + axis + "_pulse_count",
-                _field_key(axis + "_pulse_count"),
+                _number_key(axis + "_pulse_count"),
                 "mdi:counter",
                 native_unit_of_measurement="pulses",
             )
             for axis in self._model.axes
+            if axis not in self._seek_axes
         )
+
+    @property
+    def _seek_axes(self) -> tuple[p.Axis, ...]:
+        # The app sends pulseCounts only in the premium layouts' video sequence.
+        return p.SEEK_AXES if self._model.premium else ()
 
     async def set_sound_massage(self, on: bool) -> None:
         """Switch SoundScape mode, whose massage follows the audio the base plays."""

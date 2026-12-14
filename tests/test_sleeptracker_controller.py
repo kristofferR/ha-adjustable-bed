@@ -1106,3 +1106,93 @@ async def test_sound_massage_switch_sends_speaker_sync_and_shows_the_report(mode
     await target.bed.stop_notify()
     for other in ("ergo", "ergo_smart", "slim", "slim_smart"):
         assert not Processor(model=other).bed.controller_switch_specs
+
+
+def moving_processor(target: Processor, *, head: int, limit: int = 13902, step: int = 3000):
+    """Move the head toward its pulseCounts target by one step per status read (#1668)."""
+    motor = {"position": head, "target": head}
+    original = target.client.write_gatt_char.side_effect
+
+    async def write(char, data, response):
+        if char.uuid != p.CONTROL_UUID:
+            return await original(char, data, response)
+        if (payload := target.outgoing[char.uuid].feed(bytes(data))) is None:
+            return
+        value = json.loads(payload)
+        target.requests.append((char.uuid, value))
+        if value["wsCommand"] == "motor-animation":
+            settings = value["request"]["statement"]["statements"][0]["command"]["pulseCounts"]
+            motor["target"] = min(settings["pulseCountSettings"][0]["pulseCount"], limit)
+        elif value["wsCommand"] == "motor-status":
+            gap = motor["target"] - motor["position"]
+            motor["position"] += max(-step, min(step, gap))
+        snapshot = {"head": {"motor": {"pulseCount": motor["position"]}}}
+        reply = {"details": {"body": {"snapshots": [snapshot]}}}
+        for frame in p.frames(json.dumps(reply).encode(), 500):
+            target.receivers[char.uuid](char, bytearray(frame))
+
+    target.client.write_gatt_char.side_effect = write
+
+
+def position_number(target: Processor, key: str = "sleeptracker_back_position"):
+    return next(s for s in target.bed.controller_number_specs if s.key == key)
+
+
+@pytest.mark.parametrize(
+    ("requested", "reached", "reads"), [(10426, 10426, 2), (20000, 13902, 4), (4830, 4830, 1)]
+)
+async def test_position_target_moves_and_reads_until_the_motor_settles(
+    requested, reached, reads
+) -> None:
+    target = Processor(model="activebreeze_small")
+    await target.bed.start_notify()
+    moving_processor(target, head=6136 if requested != 4830 else 4830)
+    target.requests.clear()
+    with patch("custom_components.adjustable_bed.beds.sleeptracker.controller.SEEK_POLL_SECONDS", 0):
+        await position_number(target).set_fn(target.bed, requested)
+    sent = [value for _, value in target.requests]
+    assert sent[0] == json.loads(p.seek("head", requested, 2, "session-secret"))
+    assert [value["wsCommand"] for value in sent[1:]] == ["motor-status"] * reads
+    assert target.states["sleeptracker_head_pulse_count"] == reached
+
+
+async def test_stop_or_another_command_ends_a_position_target_with_stop_all() -> None:
+    target = Processor(model="ergo_prosmart")
+    await target.bed.start_notify()
+    moving_processor(target, head=0)
+    target.requests.clear()
+    move = asyncio.create_task(
+        position_number(target, "sleeptracker_legs_position").set_fn(target.bed, 8000)
+    )
+    while "sleeptracker_head_pulse_count" not in target.states:
+        await asyncio.sleep(0)
+    # STOP arrives while the motor travels and the move waits for its next read.
+    target.coordinator.cancel_command.set()
+    await move
+    sent = [value for _, value in target.requests]
+    assert [value["wsCommand"] for value in sent] == ["motor-animation", "motor-command"]
+    assert sent[1]["request"] == {"stop": {"action": "all", "position": {"side": 2}}}
+
+
+@pytest.mark.parametrize(
+    ("model", "numbers", "sensors"),
+    [
+        ("activebreeze_small", {"back", "legs"}, {"lumbar"}),
+        ("slim_prosmart", {"back", "legs"}, {"lumbar"}),
+        ("ergo_smart", set(), {"head", "foot", "lumbar"}),
+        ("unknown", set(), {"head", "foot"}),
+    ],
+)
+def test_premium_layouts_set_back_and_legs_and_read_the_rest(model, numbers, sensors) -> None:
+    bed = Processor(model=model).bed
+    assert not any(s.cancel_running for s in bed.controller_number_specs if s.key.endswith("_position"))
+    assert {
+        s.key.removeprefix("sleeptracker_").removesuffix("_position")
+        for s in bed.controller_number_specs
+        if s.key.endswith("_position")
+    } == numbers
+    assert {
+        s.key.removeprefix("sleeptracker_").removesuffix("_pulse_count")
+        for s in bed.controller_state_sensor_specs
+        if s.key.endswith("_pulse_count")
+    } == sensors
