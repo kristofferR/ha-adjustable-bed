@@ -280,7 +280,15 @@ def _is_button(action: MotionBedAction) -> bool:
 
 
 @lru_cache(maxsize=32)
-def button_actions_for(owners: frozenset[str]) -> Mapping[str, MotionBedAction]:
+def _actions_for(owners: frozenset[str], sleep_axes: int) -> tuple[MotionBedAction, ...]:
+    return tuple(
+        action for action in MOTION_BED_ACTIONS
+        if action.owner in owners and action.min_sleep_axes <= sleep_axes
+    )
+
+
+@lru_cache(maxsize=32)
+def button_actions_for(owners: frozenset[str], sleep_axes: int = 4) -> Mapping[str, MotionBedAction]:
     """Map each active function key to the one action its button sends.
 
     Screens shown together can offer the same function with identical frames
@@ -288,7 +296,7 @@ def button_actions_for(owners: frozenset[str]) -> Mapping[str, MotionBedAction]:
     so hub routing and its receiver context apply.
     """
     chosen: dict[str, MotionBedAction] = {}
-    active = [action for action in MOTION_BED_ACTIONS if action.owner in owners and _is_button(action)]
+    active = [action for action in _actions_for(owners, sleep_axes) if _is_button(action)]
     for action in sorted(active, key=lambda action: action.kind == "held"):
         key = motion_bed_button_key(action)
         if key in _NOT_BUTTONS:
@@ -558,6 +566,10 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
 
     @property
     def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        # Keep registry identities for sleep-adjustment buttons exposed on older versions.
+        if self.selection.surface == "home":
+            previous = button_actions_for(self._active_owners())
+            return frozenset(("button", key) for key in previous.keys() - self._buttons.keys())
         # A hub reports its modules after connecting; keep each module's controls.
         if self.selection.surface != "hub":
             return frozenset()
@@ -601,11 +613,14 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
 
     @property
     def actions(self) -> tuple[MotionBedAction, ...]:
-        owners = self._active_owners()
-        return tuple(action for action in MOTION_BED_ACTIONS if action.owner in owners)
+        return _actions_for(self._active_owners(), self.selection.sleep_axes)
+
+    @property
+    def _buttons(self) -> Mapping[str, MotionBedAction]:
+        return button_actions_for(self._active_owners(), self.selection.sleep_axes)
 
     def controller_button_available(self, key: str) -> bool:
-        action = button_actions_for(self._active_owners()).get(key)
+        action = self._buttons.get(key)
         if action is None:
             return False
         try:
@@ -626,7 +641,7 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
                 # One button per brightness step or timer length: off by default.
                 enabled="_brightness_" not in key and not _FIXED_TIMER.search(key),
             )
-            for key, action in button_actions_for(self._active_owners()).items()
+            for key, action in self._buttons.items()
             if key not in _CONTROL_KEYS
         )
 
@@ -637,7 +652,7 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
         return self.selection.surface == "hub"
 
     def _actions_present(self, *keys: str) -> bool:
-        actions = button_actions_for(self._active_owners())
+        actions = self._buttons
         return all(key in actions for key in keys)
 
     @property
@@ -668,7 +683,7 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
         await self.async_execute_motion_bed_action(self._function_action(switch.on))
 
     def _function_action(self, key: str) -> str:
-        action = button_actions_for(self._active_owners()).get(key)
+        action = self._buttons.get(key)
         if action is None:
             raise ValueError("This control is unavailable in the selected Motion Bed profile")
         return action.key
@@ -1237,7 +1252,7 @@ class MotionBedController(ProfileExecution[MotionBedProfile], BedController, Mot
     def validate_motion_bed_action(self, key: str, *, branch: str = "app",
                                   duration: float = 1, confirmed: bool = False) -> None:
         action = ACTION_BY_KEY.get(key)
-        if action is None or action.owner not in self._active_owners():
+        if action is None or action not in self.actions:
             raise ValueError("This bed model does not offer that action")
         if not 0 < duration <= 10:
             raise ValueError("Choose a duration of up to 10 seconds")

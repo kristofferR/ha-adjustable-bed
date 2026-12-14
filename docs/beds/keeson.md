@@ -2189,9 +2189,9 @@ each one moves. Every other button is on each side only.
 | Side B (`side_b`) | `E6 FE 16 01 00 00 00 02 02` | `E6 FE 16 00 00 00 00 02 03` |
 
 MX keys the sparse builder accepts (any other key is sent as zero): `0x1`, `0x2`,
-`0x4`, `0x8`, `0x10`, `0x20`, `0x200`, `0x400`, `0x800`, `0x2000`, `0x4000`,
-`0x8000`, `0x10000`, `0x20000`, `0x800000`, `0x1000000`, `0x2000000`, `0x4000000`,
-`0x8000000`, `0x40000000`.
+`0x4`, `0x8`, `0x10`, `0x20`, `0x100`, `0x200`, `0x400`, `0x800`, `0x1000`,
+`0x2000`, `0x4000`, `0x8000`, `0x10000`, `0x20000`, `0x800000`, `0x1000000`,
+`0x2000000`, `0x4000000`, `0x8000000`, `0x40000000`.
 <!-- /generated -->
 
 The bed needs both its write and its notify characteristic; its Timing section
@@ -2238,6 +2238,7 @@ pick it in **Configure**.
 | Tilt Down | `tilt_down` | `0x20` | `04 02 00 00 00 20` | `held` | MX |
 | Anti-snore | `anti_snore` | `0x8000` | `04 02 00 00 80 00` | `held` | MX |
 | MX Memory 1 | `mx_memory1` | `0x10000` | `04 02 00 01 00 00` | `held` | MX |
+| Zero_G | `zero_g` | `0x1000` | `04 02 00 00 10 00` | `single` | MX |
 | Flat | `flat` | `0x8000000` | `04 02 08 00 00 00` | `single` | MX |
 | Light | `light` | `0x4000` | `04 02 00 00 40 00` | `single` | MX |
 | Massage head | `massage_head` | `0x800` | `04 02 00 00 08 00` | `pulse` | MX |
@@ -2290,8 +2291,12 @@ report nothing.
         6631, 6922, 7243, 7546, 7810, 8174, 8546, 8718
   ```
 
-- Frames shorter than seven bytes are ignored, and so is the 16-byte frame that
-  starts `A5 0B 0D`: it carries the massage timer's seconds in bytes 3-4.
+- Only 16- and 19-byte status frames supply positions. A 16-byte frame starting
+  `A5 0B 0D` carries timer seconds in bytes 3-4. Other 16-byte frames are
+  ignored when byte 13 has bit 5 set.
+- A 19-byte frame with bit 1 set in byte 16 is reserved for the app's
+  `Right` selector. None of the available settings (A, B, Both) selects it.
+  The massage timer can also update from 20- and 23-byte frames.
 - MX reports no position. It is the app's P2 remote, and its status frames were
   never read for positions, so it has no sliders and `set_position` refuses it.
   Choosing MX saves **Read bed position** off.
@@ -4424,7 +4429,7 @@ physical/parent target once when configuring shared state.
 | Clock | `E7 80 01 year_minus_1900 month_minus_1 day hour24 minute second checksum` | `sync_clock` action |
 | Weekly alarms | `ED 80 03` + 3 × `[hour minute weekday_bits wake]` + checksum | `set_alarm` |
 | One-time alarms | `ED 80 02` + 3 × `[delta_hours delta_minutes delta_seconds wake]` + checksum | `set_alarm` |
-| Wake vibration dismissal | `E1 80 04 9A`, once | Dismiss wake vibration button |
+| Wake vibration dismissal | 4 × `E1 80 04 9A`, 200 ms apart | Dismiss wake vibration button |
 | Meditation start, M14 or Flex3 Massage | `04 02 48 00 00 00`, wait 200 ms, query ×3 | Start meditation button |
 | Meditation start, M21 or 20th Anniversary | `04 02 00 01 10 00`, wait 200 ms, query ×3 | Start meditation button |
 | Meditation stop | `04 02 08 00 00 00`, wait 200 ms, query ×3 | Stop meditation button |

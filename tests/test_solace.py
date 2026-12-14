@@ -39,7 +39,7 @@ from custom_components.adjustable_bed.const import (
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.number import _number_entities_for
 from custom_components.adjustable_bed.profiles.ff_frame import SOLACE_PROFILES
-from tests.state_helpers import published
+from tests.state_helpers import published, state_writer
 
 
 @pytest.fixture
@@ -785,6 +785,52 @@ class TestSolaceProfiles:
         controller._parse_notification(SolaceCommands.PROGRAM_MEMORY_1)
         assert coordinator.handle_controller_state_updates.call_count == 1
         assert published(*coordinator.handle_controller_state_updates.call_args.args) == {"solace_memory_1_selected": True}
+
+    @pytest.mark.parametrize(
+        ("name", "tv_selected"), [("QMS-IQ", True), ("QMS-JQ-D", False)]
+    )
+    async def test_homekobo_q1_saved_slots_change_the_next_command(
+        self, name: str, tv_selected: bool
+    ) -> None:
+        coordinator = MagicMock()
+        coordinator.ble_device_name = name
+        state: dict[str, object] = {}
+        coordinator.controller_state = state
+        coordinator.handle_controller_state_updates = state_writer(state)
+        controller = SolaceController(coordinator)
+        controller.write_command = AsyncMock()
+
+        controller._parse_notification(bytes.fromhex("FFFFFFFF03060005"))
+        assert not state
+        for marker in ("AA", "AB", "A5", "A9", "AF"):
+            controller._parse_notification(bytes.fromhex(f"00 FFFFFFFF031200 {marker} 00"))
+        assert state == {
+            "solace_memory_1_selected": True,
+            "solace_memory_2_selected": True,
+            "solace_zero_g_selected": True,
+            "solace_anti_snore_selected": True,
+            **({"solace_tv_selected": True} if tv_selected else {}),
+        }
+        await controller.program_memory(2)
+        await controller.preset_tv()
+        controller._parse_notification(bytes.fromhex("FFFFFFFF05000050052B03"))
+        await controller.preset_tv()
+        assert [call.args[0].hex() for call in controller.write_command.await_args_list] == [
+            "ffffffff050000bf0be6f7",
+            "ffffffff05000051052a93" if tv_selected else "ffffffff05000000051703",
+            "ffffffff05000051052a93",
+        ]
+
+    def test_compound_home_k2_name_uses_only_q2_slot_replies(self) -> None:
+        coordinator = MagicMock()
+        coordinator.ble_device_name = "QMS4-QMS2"
+        controller = SolaceController(coordinator)
+        controller._parse_notification(bytes.fromhex("FFFFFFFF031200AB"))
+        coordinator.handle_controller_state_updates.assert_not_called()
+        controller._parse_notification(bytes.fromhex("FFFFFFFF03060005"))
+        assert published(*coordinator.handle_controller_state_updates.call_args.args) == {
+            "solace_tv_selected": True,
+        }
 
     async def test_named_presets_use_selected_branch_after_status_reply(self) -> None:
         coordinator = MagicMock()

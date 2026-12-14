@@ -4914,6 +4914,20 @@
       ]
     },
     {
+      "id": "qplus_app/MX/zero_g",
+      "app": "qplus_app",
+      "layout": "MX",
+      "key": "zero_g",
+      "label": "Zero_G",
+      "mask": "0x1000",
+      "mode": "single",
+      "attempted_frames_300ms_adapter": [
+        "040200001000",
+        "00b0",
+        "00b0"
+      ]
+    },
+    {
       "id": "qplus_app/MX/flat",
       "app": "qplus_app",
       "layout": "MX",

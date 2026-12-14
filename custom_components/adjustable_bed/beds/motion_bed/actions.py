@@ -40,6 +40,7 @@ class MotionBedAction:
     context: MotionBedContext
     kind: ActionKind
     packets: tuple[MotionBedPacket, ...]
+    min_sleep_axes: int = 0
 
     def select(self, state: MotionBedState, alternate: bool, *, branch: str = "app") -> tuple[str, ...]:
         if branch != "app":
@@ -220,17 +221,17 @@ MOTION_BED_ACTIONS: tuple[MotionBedAction, ...] = (
         MotionBedPacket('SleepAdjustActivity:411', None, True, None, ''),
     )),
     MotionBedAction('sleep_adjust_activity_adjust_head_up', 'Sleep adjustment head up', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
-        MotionBedPacket('SleepAdjustActivity:243:caller line 188', None, True, None, ''),
-    )),
-    MotionBedAction('sleep_adjust_activity_adjust_back_up', 'Sleep adjustment back up', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
         MotionBedPacket('SleepAdjustActivity:243:caller line 204', None, True, None, ''),
+    ), min_sleep_axes=4),
+    MotionBedAction('sleep_adjust_activity_adjust_back_up', 'Sleep adjustment back up', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
+        MotionBedPacket('SleepAdjustActivity:243:caller line 188', None, True, None, ''),
     )),
     MotionBedAction('sleep_adjust_activity_adjust_legs_up', 'Sleep adjustment legs up', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
         MotionBedPacket('SleepAdjustActivity:243:caller line 218', None, True, None, ''),
     )),
     MotionBedAction('sleep_adjust_activity_adjust_lumbar_up', 'Sleep adjustment lumbar up', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
         MotionBedPacket('SleepAdjustActivity:243:caller line 232', None, True, None, ''),
-    )),
+    ), min_sleep_axes=3),
     MotionBedAction('sleep_adjust_activity_stop', 'Stop', 'SleepAdjustActivity', 'sleep_adjust', 'stop', (
         MotionBedPacket('SleepAdjustActivity:251', None, True, None, ''),
         MotionBedPacket('SleepAdjustActivity:269', None, True, None, ''),
@@ -242,17 +243,17 @@ MOTION_BED_ACTIONS: tuple[MotionBedAction, ...] = (
         MotionBedPacket('SleepAdjustActivity:289', None, True, None, ''),
     )),
     MotionBedAction('sleep_adjust_activity_adjust_head_down', 'Sleep adjustment head down', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
-        MotionBedPacket('SleepAdjustActivity:261:caller line 181', None, True, None, ''),
-    )),
-    MotionBedAction('sleep_adjust_activity_adjust_back_down', 'Sleep adjustment back down', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
         MotionBedPacket('SleepAdjustActivity:261:caller line 197', None, True, None, ''),
+    ), min_sleep_axes=4),
+    MotionBedAction('sleep_adjust_activity_adjust_back_down', 'Sleep adjustment back down', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
+        MotionBedPacket('SleepAdjustActivity:261:caller line 181', None, True, None, ''),
     )),
     MotionBedAction('sleep_adjust_activity_adjust_legs_down', 'Sleep adjustment legs down', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
         MotionBedPacket('SleepAdjustActivity:261:caller line 211', None, True, None, ''),
     )),
     MotionBedAction('sleep_adjust_activity_adjust_lumbar_down', 'Sleep adjustment lumbar down', 'SleepAdjustActivity', 'sleep_adjust', 'held', (
         MotionBedPacket('SleepAdjustActivity:261:caller line 225', None, True, None, ''),
-    )),
+    ), min_sleep_axes=3),
     MotionBedAction('sleep_data_entry_activity_exit_status', 'Exit calibration status', 'SleepDataEntryActivity', 'calibration_capture', 'query', (
         MotionBedPacket('SleepDataEntryActivity:105', None, True, None, ''),
     )),

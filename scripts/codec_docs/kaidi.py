@@ -32,7 +32,6 @@ _SEAT_ROWS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Foot up / down / stop", ("foot_up", "foot_down", "foot_stop")),
     ("Back up / down / stop", ("back_up", "back_down", "back_stop")),
     ("Waist (lumbar) up / down / stop", ("waist_up", "waist_down", "waist_stop")),
-    ("Stop all", ("stop_all",)),
     ("Head (back) setting", ("head_setting",)),
     ("Leg setting", ("leg_setting",)),
     ("Flat", ("preset_flat",)),

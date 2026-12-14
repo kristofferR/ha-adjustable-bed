@@ -213,6 +213,25 @@ def test_independent_observer_vectors(row):
         assert controller.protocol_diagnostics[f"{key}_circulation"] == "head"
 
 
+async def test_massage_callbacks_keep_the_foot_bar_separate_until_timer_off():
+    controller = make_controller()
+    client = await connect(controller)
+    characteristic, notify = client.start_notify.await_args.args
+    notify(characteristic, bytearray.fromhex("01 1f"))
+    notify(characteristic, bytearray.fromhex("03 26"))
+
+    for token, width in (("02 21", 20), ("02 22", 40), ("02 00", 0), ("02 23", 60)):
+        notify(characteristic, bytearray.fromhex(token))
+        state = controller.protocol_diagnostics
+        assert state["qms_trimix_foot_bar"] == width
+        assert state["qms_trimix_head_bar"] == 40
+        assert state["qms_trimix_wave_bar"] == 45
+
+    notify(characteristic, bytearray.fromhex("00 1c"))
+    for zone in ("head", "foot", "wave"):
+        assert controller.protocol_diagnostics[f"qms_trimix_{zone}_bar"] == 0
+
+
 def test_distinct_default_q3_observer_marker():
     controller = make_controller()
     controller._saved[1] = True

@@ -7,13 +7,14 @@ import inspect
 import logging
 from abc import ABC, abstractmethod
 from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import TYPE_CHECKING, Any
 
 from bleak import BleakClient
 from bleak.exc import BleakError
 
 from ..command_scheduler import (
+    current_command_context,
     note_frame_skipped,
     note_frame_written,
     note_write_not_counted,
@@ -28,6 +29,17 @@ if TYPE_CHECKING:
     from ..coordinator import AdjustableBedCoordinator
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def _wait_for_repeat(delay: float, cancel: asyncio.Event) -> None:
+    # Lease expiry only signals the event. Wake the movement loop so its
+    # release can run promptly, leaving cleanup's own repeat spacing alone.
+    context = current_command_context()
+    if context is not None and context.lease is not None and cancel is context.cancel_event:
+        with suppress(TimeoutError):
+            await asyncio.wait_for(cancel.wait(), delay)
+    else:
+        await asyncio.sleep(delay)
 
 
 class GattWriteDeadlineExpired(TimeoutError):
@@ -357,7 +369,7 @@ class GattWriter(ABC):
                     delay_seconds -= asyncio.get_running_loop().time() - write_started
                 if delay_seconds > 0:
                     try:
-                        await asyncio.sleep(delay_seconds)
+                        await _wait_for_repeat(delay_seconds, effective_cancel)
                     except asyncio.CancelledError:
                         # A repeat is still pending: part of the command is unsent.
                         note_frame_skipped()

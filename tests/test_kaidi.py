@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.kaidi.controller import KaidiController
 from custom_components.adjustable_bed.beds.kaidi.protocol import (
@@ -32,7 +33,6 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.controller_state import ControllerState
 from custom_components.adjustable_bed.profiles.kaidi import (
-    SEAT_1,
     SEAT_PROFILES,
     resolve_kaidi_variant,
 )
@@ -451,29 +451,27 @@ async def test_move_legs_down_uses_variant_specific_command_profile(
 
 
 @pytest.mark.asyncio
-async def test_stop_all_uses_dedicated_command_when_available(mock_bleak_client: MagicMock) -> None:
-    """Seat-1 should use its dedicated stop-all opcode."""
-    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1)
-
+@pytest.mark.parametrize(
+    ("variant", "product", "stops"),
+    [
+        (KAIDI_VARIANT_SEAT_1, 129, (0x03, 0x06)),
+        (KAIDI_VARIANT_SEAT_2, 130, (0x0C, 0x0F)),
+        (KAIDI_VARIANT_SEAT_3, 129, (0x15, 0x18, 0x1B)),
+        (KAIDI_VARIANT_SEAT_1, 131, (0x03, 0x06, 0x7C)),
+        (KAIDI_VARIANT_SEAT_2, 134, (0x0C, 0x0F, 0x7F, 0x88)),
+        (KAIDI_VARIANT_SEAT_1, 136, (0x03, 0x06, 0x7C, 0x85)),
+    ],
+)
+async def test_stop_all_releases_the_supported_seat_axes(
+    mock_bleak_client: MagicMock, variant: str, product: int, stops: tuple[int, ...]
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=variant)
+    controller._product_id = product
+    controller._coordinator.cancel_command.set()
     await controller.stop_all()
-
-    calls = mock_bleak_client.write_gatt_char.await_args_list
-    assert len(calls) == 1
-    assert calls[0].args[1] == controller._build_control_packet(SEAT_1.stop_all)
-
-
-@pytest.mark.asyncio
-async def test_stop_all_falls_back_to_per_motor_stops(mock_bleak_client: MagicMock) -> None:
-    """Seat-3 (no stop_all) should stop every supported actuator explicitly."""
-    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_3)
-
-    await controller.stop_all()
-
-    calls = mock_bleak_client.write_gatt_char.await_args_list
-    assert len(calls) == 3
-    assert calls[0].args[1] == controller._build_control_packet(0x15)  # seat_3 head_stop
-    assert calls[1].args[1] == controller._build_control_packet(0x18)  # seat_3 foot_stop
-    assert calls[2].args[1] == controller._build_control_packet(0x1B)  # seat_3 waist_stop
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in stops
+    ]
 
 
 @pytest.mark.asyncio
@@ -692,18 +690,108 @@ async def test_seat_1_2_sends_both_sides_for_head_up(mock_bleak_client: MagicMoc
 
 
 @pytest.mark.asyncio
-async def test_seat_1_2_stop_all_sends_both_sides(mock_bleak_client: MagicMock) -> None:
-    """seat_1_2 stop_all should send seat_1 STOP_ALL then seat_2 STOP_ALL."""
-    controller = await _prepare_controller(
-        mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2
+@pytest.mark.parametrize(
+    ("side", "stops"),
+    [
+        (None, (3, 12, 6, 15, 124, 127, 133, 136)),
+        (SIDE_BOTH, (3, 12, 6, 15, 124, 127, 133, 136)),
+        (SIDE_LEFT, (3, 6, 124, 133)),
+        (SIDE_RIGHT, (12, 15, 127, 136)),
+    ],
+)
+async def test_seat_1_2_stop_all_uses_only_releases_for_the_selected_lanes(
+    mock_bleak_client: MagicMock, side: str | None, stops: tuple[int, ...]
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    controller._product_id = 134
+    with controller.side_scope(side):
+        await controller.stop_all()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in stops
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("operation", "failures", "attempts"),
+    [
+        ("stop_all", (0,), (3, 12, 6, 15)),
+        ("stop_all", (1, 2), (3, 12, 6, 15)),
+        ("move_head_stop", (0,), (3, 12)),
+        ("move_head_up", (2,), (1, 10, 3, 12)),
+        ("move_head_up", (0,), (1, 3, 12)),
+    ],
+)
+async def test_split_seat_finishes_releases_after_write_failure(
+    mock_bleak_client: MagicMock,
+    operation: str,
+    failures: tuple[int, ...],
+    attempts: tuple[int, ...],
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    controller._product_id = 130
+    results: list[BleakError | None] = [None] * len(attempts)
+    for index in failures:
+        results[index] = BleakError(f"failure {index}")
+    mock_bleak_client.write_gatt_char.side_effect = results
+    with pytest.raises(BleakError, match=f"failure {failures[0]}"):
+        await getattr(controller, operation)()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in attempts
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("queued", [False, True])
+async def test_legacy_stop_aborts_if_the_mesh_route_changes(
+    mock_bleak_client: MagicMock, queued: bool
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    first = controller._build_control_packet(3)
+    trace = controller._coordinator.record_command_trace
+    assert isinstance(trace, MagicMock)
+    trace.reset_mock()
+
+    def change_target(*args, **kwargs) -> None:
+        controller._handle_notification(
+            MagicMock(), bytearray.fromhex("0300000000ffffeeddccbbaa78563412")
+        )
+
+    if queued:
+        async with controller.ble_lock:
+            task = asyncio.create_task(controller.stop_all(), eager_start=True)
+            controller._handle_notification(MagicMock(), bytearray.fromhex("010a01020304"))
+    else:
+        mock_bleak_client.write_gatt_char.side_effect = change_target
+        task = asyncio.create_task(controller.stop_all())
+    with pytest.raises(ConnectionError):
+        await task
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == (
+        [] if queued else [first]
     )
+    assert trace.call_count == mock_bleak_client.write_gatt_char.await_count
 
-    await controller.stop_all()
 
-    calls = mock_bleak_client.write_gatt_char.await_args_list
-    assert len(calls) == 2
-    assert calls[0].args[1] == controller._build_control_packet(0x1C)  # SEAT_1_STOP_ALL
-    assert calls[1].args[1] == controller._build_control_packet(0x1D)  # SEAT_2_STOP_ALL
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("operation", "swap_after"), [("stop_all", 1), ("move_head_up", 1), ("move_head_up", 2)]
+)
+async def test_split_seat_does_not_continue_on_a_replacement_link(
+    mock_bleak_client: MagicMock, operation: str, swap_after: int
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    replacement = MagicMock(is_connected=True)
+    replacement.write_gatt_char = AsyncMock()
+
+    async def replace_client(*args: object, **kwargs: object) -> None:
+        if mock_bleak_client.write_gatt_char.await_count == swap_after:
+            controller._coordinator.client = replacement
+
+    mock_bleak_client.write_gatt_char.side_effect = replace_client
+    with pytest.raises(ConnectionError, match="previous BLE connection"):
+        await getattr(controller, operation)()
+    assert mock_bleak_client.write_gatt_char.await_count == swap_after
+    replacement.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.asyncio

@@ -544,9 +544,25 @@ class ParamountController(ProfileExecution, BedController):
                 pending.set_result(reply)
                 break
 
-    def _track_reply(self, command: bytes) -> asyncio.Future[codec.Reply]:
-        pending = asyncio.get_running_loop().create_future()
-        self._replies.append((command[1] - 128, pending))
+    async def _send_tracked(
+        self, command: bytes, event: asyncio.Event
+    ) -> asyncio.Future[codec.Reply]:
+        """Register only submitted requests, before an immediate indication can arrive."""
+        pending: asyncio.Future[codec.Reply] = asyncio.get_running_loop().create_future()
+        # A STOP can still cancel the lock wait. Once submitted, finish the
+        # bounded GATT write before neutral, without waiting for its indication.
+        await self._write_gatt_with_retry(
+            self.control_characteristic_uuid,
+            command,
+            cancel_event=event,
+            response=self._write_with_response,
+            expected_client=self.client,
+            on_submit=lambda: self._replies.append((command[1] - 128, pending)),
+            settle_write=True,
+            write_timeout=self.profile.response_timeout_ms / 1000,
+        )
+        if event.is_set():
+            raise asyncio.CancelledError
         return pending
 
     async def _wait_for_reply(
@@ -589,8 +605,7 @@ class ParamountController(ProfileExecution, BedController):
                 pass
         if event.is_set():
             raise asyncio.CancelledError
-        pending = self._track_reply(command)
-        await self.write_command(command, cancel_event=event)
+        pending = await self._send_tracked(command, event)
         return await self._wait_for_reply(pending, event)
 
     async def async_on_connect(self, session: ControllerSession) -> None:
@@ -661,8 +676,7 @@ class ParamountController(ProfileExecution, BedController):
 
     async def _send_stop(self) -> None:
         # Release does not wait on the missing reply that may have stopped motion.
-        self._track_reply(codec.control(0))
-        await self.write_command(codec.control(0), cancel_event=asyncio.Event())
+        await self._send_tracked(codec.control(0), asyncio.Event())
 
     async def stop_all(self) -> None:
         await self._send_stop()

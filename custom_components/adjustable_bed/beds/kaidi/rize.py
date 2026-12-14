@@ -27,7 +27,7 @@ from ..entity_specs import (
     ControllerStateBinarySensorSpec,
     ControllerSwitchSpec,
 )
-from .app import KaidiAppController
+from .app import KaidiAppController, MeshRoute
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -177,8 +177,13 @@ class RizeController(KaidiAppController):
     async def write_command(
         self, command: bytes, repeat_count: int = 1, repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        *, required_route: MeshRoute | None = None,
     ) -> None:
         """One callback-gated write; retain the app's 50ms sender cadence."""
+        def verify() -> None:
+            self._check_route(required_route)
+            self._validate_power_for_write(command)
+
         cancel = cancel_event or self._coordinator.cancel_command
         client = self.client
         async with self._pacing_lock:
@@ -193,13 +198,15 @@ class RizeController(KaidiAppController):
             await self._write_gatt_with_retry(
                 codec.WRITE_CHAR_UUID, command, response=True, cancel_event=cancel,
                 expected_client=client,
-                before_write=lambda: self._validate_power_for_write(command),
+                before_write=verify,
             )
             self._next_write_at = time.monotonic() + self.profile.write_spacing_s
 
-    async def _send_opcode(self, opcode: int, *, cancel: asyncio.Event | None = None) -> None:
+    async def _send_opcode(
+        self, opcode: int, *, cancel: asyncio.Event | None = None, required_route: MeshRoute | None = None
+    ) -> None:
         try:
-            await super()._send_opcode(opcode, cancel=cancel)
+            await super()._send_opcode(opcode, cancel=cancel, required_route=required_route)
         finally:
             # E-FRAME: the app resets its payload on every manager accessor.
             self._parameter = 0
@@ -223,10 +230,10 @@ class RizeController(KaidiAppController):
         await super()._move(axis, up)
 
     async def stop_all(self) -> None:
-        for axis in self.profile.axes:
-            await self._stop(axis)
-        if self.profile.layout != 9:
-            await self._stop("all")
+        if self.profile.layout == 9:
+            await self._stop_axes(self.profile.axes)
+        else:
+            await super().stop_all()
 
     async def move_neck_up(self) -> None:
         await self._move("neck", True)

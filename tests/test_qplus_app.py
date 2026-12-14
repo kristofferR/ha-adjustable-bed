@@ -95,6 +95,35 @@ def test_the_timer_frame_is_not_read_as_a_position():
     assert coord.controller_state["app_timer_status"] == 20
 
 
+@pytest.mark.parametrize("length", [7, 15, 17, 18, 20, 23, 32])
+def test_fragments_and_other_status_packets_cannot_move_the_sliders(length):
+    coord = coordinator()
+    controller = QPlusAppController(coord, layout="M1")
+    data = bytearray(_frame(327, 570, length))
+    if length in (20, 23):
+        data[14 if length == 20 else 15] = 3
+    assert _positions(controller, bytes(data)) == {}
+    if length in (20, 23):
+        assert coord.controller_state["app_timer_status"] == 30
+
+
+@pytest.mark.parametrize("side", ["side_a", "side_b", "both"])
+@pytest.mark.parametrize(
+    ("length", "flags", "accepted"),
+    [(16, 0x20, False), (16, 3, True), (19, 0, True), (19, 1, True), (19, 2, False), (19, 3, False)],
+)
+def test_only_admitted_p1_status_can_update_angles(side, length, flags, accepted):
+    coord = coordinator()
+    controller = QPlusAppController(coord, layout="M3", side=side)
+    data = bytearray(_frame(327, 570, length))
+    data[13 if length == 16 else 16] = flags
+    data[7] = 1  # Suppresses the massage LED update only.
+    data[14 if length == 16 else 15] = 2
+    expected = {"back": 1.0, "legs": 1.0} if accepted else {}
+    assert _positions(controller, bytes(data)) == expected
+    assert coord.controller_state == {}
+
+
 def test_mx_reports_no_position():
     """MX is the app's P2 remote; its status frames were never read for positions."""
     controller = QPlusAppController(coordinator(), layout="MX")

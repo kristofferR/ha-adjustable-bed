@@ -62,6 +62,7 @@ def test_parser_rssi_and_sentinel_rules() -> None:
 def bed() -> ParamountController:
     coordinator = MagicMock()
     coordinator.client.is_connected = True
+    coordinator.client.write_gatt_char = AsyncMock()
     coordinator.cancel_command = asyncio.Event()
     coordinator.controller_state = ControllerState()
 
@@ -85,8 +86,9 @@ def responding(bed: ParamountController) -> list[bytes]:
     sent: list[bytes] = []
     current = codec.parse(bytes.fromhex(REPLIES[2])).settings
 
-    async def write(command: bytes, **kwargs: object) -> None:
+    async def write(uuid: str, command: bytes, *, response: bool) -> None:
         nonlocal current
+        assert uuid == codec.WRITE_UUID and response
         sent.append(command)
         opcode = command[1] - 128
         if opcode == 5:
@@ -105,7 +107,7 @@ def responding(bed: ParamountController) -> list[bytes]:
         if raw:
             bed._notification(raw)
 
-    bed.write_command = AsyncMock(side_effect=write)
+    bed.client.write_gatt_char = AsyncMock(side_effect=write)
     return sent
 
 
@@ -125,14 +127,12 @@ def test_capabilities_gate_every_layout_independently(bed: ParamountController, 
 async def test_missing_reply_never_replays_movement_and_always_releases(
     bed: ParamountController,
 ) -> None:
-    bed.write_command = AsyncMock()
     with pytest.raises(TimeoutError, match="not replayed"):
         await bed.hold_control("head_up", 1000)
-    assert [call.args[0] for call in bed.write_command.await_args_list] == [
+    assert [call.args[1] for call in bed.client.write_gatt_char.await_args_list] == [
         codec.control(2),
         codec.control(0),
     ]
-    assert not bed.write_command.await_args_list[-1].kwargs["cancel_event"].is_set()
 
 
 async def test_stop_during_response_wait_releases_without_waiting_for_reply(
@@ -140,13 +140,13 @@ async def test_stop_during_response_wait_releases_without_waiting_for_reply(
 ) -> None:
     bed.profile = replace(bed.profile, response_timeout_ms=10000)
     written = asyncio.Event()
-    bed.write_command = AsyncMock(side_effect=lambda *args, **kwargs: written.set())
+    bed.client.write_gatt_char = AsyncMock(side_effect=lambda *args, **kwargs: written.set())
     task = asyncio.create_task(bed.hold_control("height_up", 10000))
     await written.wait()
     bed._coordinator.cancel_command.set()
     with pytest.raises(asyncio.CancelledError):
         await asyncio.wait_for(task, 0.2)
-    assert bed.write_command.await_args_list[-1].args[0] == codec.control(0)
+    assert bed.client.write_gatt_char.await_args_list[-1].args[1] == codec.control(0)
 
 
 @pytest.mark.parametrize("source", ("diagnostic", "stop"))
@@ -154,7 +154,7 @@ async def test_late_neutral_reply_is_drained_before_new_movement(
     bed: ParamountController, source: str
 ) -> None:
     written = asyncio.Event()
-    bed.write_command = AsyncMock(side_effect=lambda *args, **kwargs: written.set())
+    bed.client.write_gatt_char = AsyncMock(side_effect=lambda *args, **kwargs: written.set())
     if source == "diagnostic":
         query = asyncio.create_task(bed.read_positions())
         await written.wait()
@@ -168,12 +168,12 @@ async def test_late_neutral_reply_is_drained_before_new_movement(
     movement = asyncio.create_task(bed.hold_control("head_up", 1000))
     await asyncio.sleep(0)
     await asyncio.sleep(0)
-    assert bed.write_command.await_count == 1
+    assert bed.client.write_gatt_char.await_count == 1
     bed._notification(bytes.fromhex(REPLIES[3]))
     await asyncio.wait_for(written.wait(), 0.2)
     with pytest.raises(TimeoutError, match="not replayed"):
         await movement
-    assert [call.args[0] for call in bed.write_command.await_args_list] == [
+    assert [call.args[1] for call in bed.client.write_gatt_char.await_args_list] == [
         codec.control(0),
         codec.control(2),
         codec.control(0),
@@ -184,13 +184,13 @@ async def test_cancelled_movement_and_release_both_drain_before_next_request(
     bed: ParamountController,
 ) -> None:
     written = asyncio.Event()
-    bed.write_command = AsyncMock(side_effect=lambda *args, **kwargs: written.set())
+    bed.client.write_gatt_char = AsyncMock(side_effect=lambda *args, **kwargs: written.set())
     movement = asyncio.create_task(bed.hold_control("head_up", 1000))
     await written.wait()
     bed._coordinator.cancel_command.set()
     with pytest.raises(asyncio.CancelledError):
         await movement
-    assert bed.write_command.await_count == 2
+    assert bed.client.write_gatt_char.await_count == 2
     bed._coordinator.cancel_command.clear()
     written.clear()
     query = asyncio.create_task(bed.read_positions())
@@ -198,26 +198,87 @@ async def test_cancelled_movement_and_release_both_drain_before_next_request(
     bed._notification(bytes.fromhex(REPLIES[3]))
     await asyncio.sleep(0)
     await asyncio.sleep(0)
-    assert bed.write_command.await_count == 2
+    assert bed.client.write_gatt_char.await_count == 2
     bed._notification(bytes.fromhex(REPLIES[3]))
     await asyncio.wait_for(written.wait(), 0.2)
     bed._notification(bytes.fromhex(REPLIES[3]))
     await query
-    assert bed.write_command.await_count == 3
+    assert bed.client.write_gatt_char.await_count == 3
 
 
 async def test_undrained_release_blocks_new_command_until_disconnect(
     bed: ParamountController,
 ) -> None:
-    bed.write_command = AsyncMock()
     await bed.stop_all()
     with pytest.raises(TimeoutError, match="not replayed"):
         await bed.read_positions()
-    bed.write_command.assert_awaited_once()
+    bed.client.write_gatt_char.assert_awaited_once()
     bed.on_disconnect()
     sent = responding(bed)
     await bed.read_positions()
     assert sent == [codec.control(0)]
+
+
+async def test_preempted_poll_waiting_for_ble_does_not_owe_an_indication(
+    bed: ParamountController,
+) -> None:
+    async with bed.ble_lock:
+        poll = asyncio.create_task(bed.read_positions(), eager_start=True)
+        assert not poll.done()
+        poll.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await poll
+    bed.client.write_gatt_char.assert_not_awaited()
+    sent = responding(bed)
+    await bed.read_positions()
+    assert sent == [codec.control(0)]
+
+
+async def test_stop_during_submitted_write_completes_it_then_sends_neutral(
+    bed: ParamountController,
+) -> None:
+    bed.profile = replace(bed.profile, response_timeout_ms=500)
+    submitted, finish = asyncio.Event(), asyncio.Event()
+    received: list[bytes] = []
+
+    async def write(uuid: str, command: bytes, *, response: bool) -> None:
+        assert uuid == codec.WRITE_UUID and response
+        if command == codec.control(2):
+            submitted.set()
+            await finish.wait()
+        received.append(command)
+        bed._notification(bytes.fromhex(REPLIES[3]))
+
+    bed.client.write_gatt_char = AsyncMock(side_effect=write)
+    move = asyncio.create_task(bed.hold_control("head_up", 1000))
+    await asyncio.wait_for(submitted.wait(), 1)
+    move.cancel()
+    await asyncio.sleep(0)
+    finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await move
+    assert received == [codec.control(2), codec.control(0)]
+    await bed.read_positions()
+    assert received == [codec.control(2), codec.control(0), codec.control(0)]
+
+
+async def test_uncertain_write_timeout_still_requires_the_reply_or_a_disconnect(
+    bed: ParamountController,
+) -> None:
+    async def write(uuid: str, command: bytes, *, response: bool) -> None:
+        if command == codec.control(2):
+            await asyncio.Event().wait()
+        bed._notification(bytes.fromhex(REPLIES[3]))
+
+    bed.client.write_gatt_char = AsyncMock(side_effect=write)
+    with pytest.raises(TimeoutError):
+        await bed.hold_control("head_up", 1000)
+    with pytest.raises(TimeoutError, match="not replayed"):
+        await bed.read_positions()
+    assert [call.args[1] for call in bed.client.write_gatt_char.await_args_list] == [
+        codec.control(2),
+        codec.control(0),
+    ]
 
 
 async def test_reply_driven_hold_is_bounded_and_cleans_up(bed: ParamountController) -> None:
@@ -281,7 +342,7 @@ async def test_idle_refresh_requests_settings_every_fifth_reply(bed: ParamountCo
 async def test_unsolicited_and_old_session_replies_do_not_complete_current_request(
     bed: ParamountController,
 ) -> None:
-    pending = bed._track_reply(codec.frame(0x81))
+    pending = await bed._send_tracked(codec.frame(0x81), asyncio.Event())
     bed._notification(bytes.fromhex(REPLIES[3]))
     assert not pending.done()
     bed.on_disconnect()
@@ -316,7 +377,6 @@ async def test_session_subscribes_before_startup_and_reads_binary_serial(
 async def test_connect_wait_enters_registration_without_claiming_a_verified_bond(
     bed: ParamountController,
 ) -> None:
-    bed.write_command = AsyncMock()
     session = SimpleNamespace(
         async_start_notify=AsyncMock(), hass=MagicMock(), address="AA:BB:CC:DD:EE:FF"
     )
@@ -328,7 +388,9 @@ async def test_connect_wait_enters_registration_without_claiming_a_verified_bond
         pytest.raises(ConnectionError, match="registration mode"),
     ):
         await bed.async_on_connect(session)
-    bed.write_command.assert_awaited_once_with(bytes.fromhex(AUTH))
+    bed.client.write_gatt_char.assert_awaited_once_with(
+        codec.WRITE_UUID, bytes.fromhex(AUTH), response=True
+    )
 
 
 @pytest.mark.parametrize("uuid", (codec.CONNECT_WAIT_UUID, codec.REGISTRATION_UUID))
@@ -346,9 +408,10 @@ async def test_disabled_manual_axis_never_writes_movement_even_without_posture(
     bed: ParamountController,
 ) -> None:
     bed._range_enabled["head"] = False
-    bed.write_command = AsyncMock()
     await bed.hold_control("head_up", 1000)
-    assert [call.args[0] for call in bed.write_command.await_args_list] == [codec.control(0)]
+    assert [call.args[1] for call in bed.client.write_gatt_char.await_args_list] == [
+        codec.control(0)
+    ]
 
 
 async def test_local_preferences_survive_controller_rebuild(bed: ParamountController) -> None:
@@ -391,7 +454,7 @@ async def test_late_notification_from_old_subscription_cannot_hydrate_new_sessio
 
 async def test_release_failure_is_reported(bed: ParamountController) -> None:
     bed._range_enabled["head"] = False
-    bed.write_command = AsyncMock(side_effect=ConnectionError("release failed"))
+    bed.client.write_gatt_char = AsyncMock(side_effect=ConnectionError("release failed"))
     with pytest.raises(ConnectionError, match="release failed"):
         await bed.hold_control("head_up", 1000)
 
@@ -463,11 +526,10 @@ async def test_linked_motion_refuses_narrowed_enabled_axis_ranges_after_restore(
     bed: ParamountController, axis: str, limits: tuple[int, int]
 ) -> None:
     bed.restore_persisted_app_state({"ranges": {axis: list(limits)}, "range_enabled": {axis: True}})
-    bed.write_command = AsyncMock()
     for direction in ("up", "down"):
         with pytest.raises(ValueError, match="cannot move together"):
             await bed.hold_control("gearing_" + direction, 1000)
-    bed.write_command.assert_not_awaited()
+    bed.client.write_gatt_char.assert_not_awaited()
 
 
 def test_linked_motion_keeps_the_app_gate_for_disabled_axis_ranges(

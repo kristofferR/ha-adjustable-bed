@@ -41,7 +41,7 @@ from ..entity_specs import (
     ControllerSwitchSpec,
     MotorControlSpec,
 )
-from .app import KaidiAppController
+from .app import KaidiAppController, MeshRoute
 
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
@@ -379,6 +379,8 @@ class ComfyController(KaidiAppController):
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        *,
+        required_route: MeshRoute | None = None,
     ) -> None:
         """Capture bytes/link before pacing; never retry or replay on a new session."""
         client, generation = self.client, self._generation
@@ -402,6 +404,7 @@ class ComfyController(KaidiAppController):
                     or not client.is_connected
                 ):
                     raise ConnectionError("App frame belongs to a disconnected session")
+                self._check_route(required_route)
                 self._record_command_trace(codec.WRITE_CHAR_UUID, command, response=True)
                 await client.write_gatt_char(codec.WRITE_CHAR_UUID, command, response=True)
                 note_frame_written(cancel)
@@ -543,11 +546,15 @@ class ComfyController(KaidiAppController):
         # Readiness also serves direct unlock/query, whose admission differs.
         await self._ensure_session()
 
-    async def _send_opcode(self, opcode: int, *, cancel: asyncio.Event | None = None) -> None:
+    async def _send_opcode(
+        self, opcode: int, *, cancel: asyncio.Event | None = None, required_route: MeshRoute | None = None
+    ) -> None:
         if self._own is None or self._target is None:
             raise ConnectionError("No live app source/destination")
         await self.write_command(
-            codec.control(wire_target(self._target), self._own, opcode), cancel_event=cancel
+            codec.control(wire_target(self._target), self._own, opcode),
+            cancel_event=cancel,
+            required_route=required_route,
         )
 
     async def _move(self, axis: str, up: bool) -> None:
@@ -607,15 +614,16 @@ class ComfyController(KaidiAppController):
         if self._ready and self._target is not None and self._own is not None:
             self._ordinary_guard(release=True)
             await self._send_opcode(
-                self._opcode(self._axis(axis) + "_stop"), cancel=asyncio.Event()
+                self._opcode(self._axis(axis) + "_stop"),
+                cancel=asyncio.Event(),
+                required_route=self._mesh_route,
             )
 
     async def stop_all(self) -> None:
         if self._consume_preempted_release():
             return
         # Protocol-specific fan-out only; no fabricated global/memory STOP.
-        for axis in self.profile.axes:
-            await self._stop(axis)
+        await self._stop_axes(self.profile.axes)
 
     def validate_control(self, action: str) -> None:
         if action not in COMFY_ACTIONS:

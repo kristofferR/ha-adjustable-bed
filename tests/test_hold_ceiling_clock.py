@@ -167,6 +167,34 @@ async def test_a_renewed_stream_hold_control_stops_at_30_s(bed: Bed) -> None:
     assert bed.coordinator._command_scheduler.recent_records[-1].outcome is CommandOutcome.EXPIRED
 
 
+@pytest.mark.parametrize(
+    ("bed", "refresh_ms"),
+    [("comfort_enhancements:mc2", 200), ("okimattmotion", 100)],
+    indirect=["bed"],
+)
+@pytest.mark.parametrize(("lease_ms", "release_ms"), [(610, 632), (650, 650)])
+async def test_lease_expiry_interrupts_repeat_delay_but_finishes_submitted_write(
+    bed: Bed, refresh_ms: int, lease_ms: int, release_ms: int
+) -> None:
+    await bed.controller.async_discover_capabilities()
+    # Both start their last 32 ms write at 600 ms. Expire during it or between ticks.
+    began = round(bed.clock.time() * 1000)
+    await bed.hass.services.async_call(
+        DOMAIN,
+        "timed_move",
+        {
+            "device_id": ["bed"], "motor": "back", "direction": "up",
+            "duration_ms": lease_ms, "hold_owner": "card", "hold_generation": 1,
+        },
+        blocking=True,
+    )
+    frames = bed.frames(began)
+    moves = list(range(0, 601, refresh_ms))
+    assert [at for at, data in frames if data == "e5fe160000000105"] == moves
+    assert frames[len(moves)] == (release_ms, "e5fe160000000006")
+    assert bed.coordinator._command_scheduler.recent_records[-1].outcome is CommandOutcome.EXPIRED
+
+
 @pytest.mark.parametrize("bed", ["reverie"], indirect=True)
 @pytest.mark.parametrize(
     ("service", "fields"),

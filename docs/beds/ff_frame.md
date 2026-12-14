@@ -479,7 +479,7 @@ Replies arrive as notifications in the same framing. No app checks their
 trailers. Each profile section names the replies it consumes:
 
 - **Solace routes** and **Woosa**: substring parsers in `beds/solace/controller.py` and
-  `beds/woosa.py` (preset state `FF FF FF FF 03 06 00 <selector>`, program echoes,
+  `beds/woosa.py` (preset state `03 06 00` or `03 12 00` after the header, program echoes,
   light, volume, alarm and Woosa massage replies).
 - **BedSense**: the ordered memory-indicator rules in `profiles/ff_frame.py`.
 - **Adjustable bed app (QMS / Tri-mix)**: the shared memory and accessory indicator parser with
@@ -580,10 +580,13 @@ See [Timing](#timing). Presets are single writes without STOP.
 
 #### Notifications
 
-- Preset state: `FF FF FF FF 03 06 00` followed by selector `0A`, `0B`, `05`,
-  `09` or `0F` marks Memory 1, Memory 2, TV, Zero-G or Anti-Snore selected.
-  Program frames echoed back ([Presets](#presets), [Memory](#memory)) set or
-  clear the same flags. These flags are not position feedback.
+- Q2 replies start with `FF FF FF FF 03 06 00`. Selectors `0A`, `0B`, `05`,
+  `09` and `0F` mark Memory 1, Memory 2, TV, Zero-G and Anti-Snore selected.
+- Q1 uses `FF FF FF FF 03 12 00` with `AA`, `AB`, `A5`, `A9` and `AF` on Home K1.
+  The Home K2 app checks `AB` for both Memory 2 and TV. On K2 with Q1 the
+  integration treats `AB` as Memory 2 and requires a TV program echo to
+  change TV selection. Program echoes ([Presets](#presets), [Memory](#memory))
+  set or clear individual flags on both query families.
 - MotionFlex: brightness (`FF FF FF FF 05 00 01`, level in the next byte),
   music volume (`FF FF FF FF 01 00 15 0B`, the low nibble of the next byte,
   read as the 1-5 level the app's slider sets; other values are unknown),
@@ -1009,8 +1012,9 @@ The app's memory flags and circulation indicators use the same parser for
 reads, notifications and successful local submissions. The state source is
 recorded as `read`, `notification`, `local_write` or `restored_app_state`.
 These are app indicators. Physical positions, measured massage intensity
-and receiver-confirmed preset storage are unverified. Massage display bars
-are available in diagnostics.
+and receiver-confirmed preset storage are unverified. Diagnostics keep
+separate head, foot and wave display bars. An `02 00` or `02 21` through
+`02 23` callback changes only the foot bar. Timer off (`00 1C`) clears all three.
 
 #### Evidence
 
@@ -1143,8 +1147,8 @@ Select the explicit **Motion Bed app** route and the original case-sensitive Blu
 
 | Control | Up | Down |
 |---|---|---|
-| Head | `FF FF FF FF 05 00 00 02 03 96 61` | `FF FF FF FF 05 00 00 02 04 D7 A3` |
-| Back | `FF FF FF FF 05 00 00 02 01 17 A0` | `FF FF FF FF 05 00 00 02 02 57 A1` |
+| Head | `FF FF FF FF 05 00 00 02 01 17 A0` | `FF FF FF FF 05 00 00 02 02 57 A1` |
+| Back | `FF FF FF FF 05 00 00 02 03 96 61` | `FF FF FF FF 05 00 00 02 04 D7 A3` |
 | Legs | `FF FF FF FF 05 00 00 02 06 56 62` | `FF FF FF FF 05 00 00 02 07 97 A2` |
 | Lumbar | `FF FF FF FF 05 00 00 02 0D 17 A5` | `FF FF FF FF 05 00 00 02 0E 57 A4` |
 
@@ -1183,6 +1187,11 @@ Select the explicit **Motion Bed app** route and the original case-sensitive Blu
 | Calibration debug | Polls every 2 s, at most ten samples |
 | Thermal status | First poll after 2 s, then every 5 s while the thermal surface is active |
 | Pressure live edit | Waits 2.5 s |
+
+Sleep adjustment always offers Back and Legs. A saved name containing
+`QMS-I<digit>6`, `QMS-L<digit>4`, `QMS4` or `QMS3` adds Lumbar. Otherwise,
+`S4-N` in the name adds both Head and Lumbar. This selection is separate
+from the ordinary movement controls.
 
 Frames are in the table under Controls. Thermal polling holds the
 connection across its waits and stops when the module changes, polling is

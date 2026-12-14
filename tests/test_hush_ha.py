@@ -134,10 +134,10 @@ async def test_service_preflight_and_public_buttons(hass):
         await hass.services.async_call(
             DOMAIN,
             "hush_base",
-            {"device_id": [device.id], "operation": "rgb_power", "enabled": True},
+            {"device_id": [device.id], "operation": "light_off"},
             blocking=True,
         )
-    assert bytes(c.client.write_gatt_char.await_args.args[1]).hex() == "6e20090404010001a1"
+    assert bytes(c.client.write_gatt_char.await_args.args[1]).hex() == "6e010075e4"
     entities = []
     await button.async_setup_entry(hass, entry, entities.extend)
     assert any((e.translation_key or "").startswith("catalog_") for e in entities)

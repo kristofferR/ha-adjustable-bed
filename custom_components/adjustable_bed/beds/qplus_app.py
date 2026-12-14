@@ -102,12 +102,19 @@ class QPlusAppController(AppController):
     def _parse_notification(self, data: bytes | None) -> None:
         """Read the head and foot pulse counts (bytes 3-4 and 5-6, little-endian)."""
         super()._parse_notification(data)
-        if (
-            not data
-            or len(data) < 7
-            or not self.supports_position_feedback
-            or (len(data) == 16 and data[:3] == _TIMER_PREFIX)
-        ):
+        if not data or not self.supports_position_feedback:
+            return
+        # Only these two reports carry pulses. The massage LED filter on
+        # bytes 7-9 is independent of whether the position is valid.
+        if len(data) == 16:
+            if data.startswith(_TIMER_PREFIX) or data[13] & 0x20:
+                return
+        elif len(data) == 19:
+            # The app reserves this flag for "Right". None of A, B or Both
+            # selects it, and the app provides no physical mapping for A/B.
+            if data[16] & 0x02:
+                return
+        else:
             return
         head = pulse_to_angle(int.from_bytes(data[3:5], "little"), HEAD_PULSE_TABLE)
         foot = pulse_to_angle(int.from_bytes(data[5:7], "little"), FOOT_PULSE_TABLE)
