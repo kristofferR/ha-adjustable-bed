@@ -931,6 +931,7 @@
     ],
     "eshine": [
       "eshine",
+      "eshine:framed_endpoint",
       "eshine:props_write",
       "eshine:props_wwr"
     ],
