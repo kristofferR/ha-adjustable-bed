@@ -2331,6 +2331,9 @@ class Coordinator:
         async with self.operation_lock:
             await command_fn(self.controller)
 
+    async def async_execute_controller_inspection(self, inspect_fn: Any, *, resource: str | None = None) -> None:
+        await self.async_execute_controller_command(inspect_fn, resource=resource)
+
     async def async_execute_controller_query(self, query_fn: Any, **kwargs: Any) -> Any:
         async with self.operation_lock:
             run_if = kwargs.get("run_if")
@@ -2820,22 +2823,6 @@ def _before(
             client.publish(trigger, bytes.fromhex(frame))
     if shus_feedback is not None:
         shus_feedback.publish(client, trigger)
-    if scenario.bed_type == "lp_comfort":
-        # Replay a fresh .103 report for each independent action. Wave
-        # speed changes start in Wave with an active head and foot.
-        from custom_components.adjustable_bed.profiles.lp_comfort import CATALOG, STATE
-
-        mode = "22"
-        if command.name.startswith("select:massage_wave_speed="):
-            catalog = CATALOG[scenario.entry_data.get("product_type", 10000)]
-            mode = "00" if "wave" in catalog.modes else "10"
-        client.publish(trigger, bytes.fromhex(f"{mode}0080820000a411223340000000"), STATE)
-        if command.name.startswith("switch:control_lock="):
-            locked = "80" if command.name.endswith("=on") else "00"
-            client._replies = {
-                **scenario.replies,
-                "write:474554205354415445": f"220080820000a41122334000{locked}00",
-            }
     if scenario.bed_type == "ar_connect" and scenario.protocol_variant == "headboard":
         # Replay the frozen source-derived FD01 chunk literals through
         # the actual notification callback before independent actions.
