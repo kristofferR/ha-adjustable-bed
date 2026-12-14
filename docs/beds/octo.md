@@ -535,14 +535,18 @@ Further setup rules:
   movement write completes; its own write consumes the remaining pulse gap and
   can delay the next pulse if still in flight. The requested hold deadline
   remains finite.
-- It also retries a stored PIN once after the app's one-second lock challenge.
+- It retries a stored PIN once after the app's one-second lock challenge.
+  If the receiver reports that it has no PIN during that second, Home
+  Assistant cancels the pending STOP and retry. Queued PIN writes stay on
+  the connection that requested them.
 
 ### PIN enrollment
 
 To enroll a PIN, call `adjustable_bed.octo_enroll_pin` for one Standard
 receiver, enter the PIN twice, and target a single side when the bed is paired.
 Home Assistant stores the PIN for reconnects after sending the enrollment
-command.
+command. If the receiver reports a PIN before the queued command can be
+sent, enrollment stops and Home Assistant leaves the saved PIN unchanged.
 
 ### PIN protocol
 
