@@ -923,7 +923,9 @@
       "enso2:w4"
     ],
     "ergo_slim": [
-      "ergo_slim"
+      "ergo_slim",
+      "ergo_slim:B",
+      "ergo_slim:C"
     ],
     "ergobq": [
       "ergobq"
