@@ -110,20 +110,53 @@ async def test_initial_lease_deadline_is_visible_before_the_first_write() -> Non
         )
 
 
+@pytest.mark.parametrize("cancel_only", [False, True])
+async def test_failed_lease_cleanup_surfaces_before_returning(cancel_only: bool) -> None:
+    from tests.hold_lease_wire import run_lease, virtual_clock
+
+    coordinator = SimpleNamespace(cancel_command=asyncio.Event(), command_scheduler=SimpleNamespace(token=object()))
+    controller = SimpleNamespace(_coordinator=coordinator, stop_all=AsyncMock())
+
+    async def move(_controller: object) -> None:
+        try:
+            await asyncio.Event().wait()
+        finally:
+            raise RuntimeError("cleanup failed")
+
+    with virtual_clock() as clock, pytest.raises(RuntimeError, match="cleanup failed"):
+        await run_lease(
+            controller, SimpleNamespace(events=[]), clock, move,
+            end_after_s=0.002, end="stop", drain_s=0, leased=False, cancel_only=cancel_only,
+        )
+    assert controller.stop_all.await_count == (0 if cancel_only else 1)
+
+
 async def test_silent_motor_stop_is_recorded_and_runs_after_cancellation() -> None:
+    from custom_components.adjustable_bed.command_scheduler import (
+        CommandKind,
+        current_command_context,
+    )
     from scripts import wire_snapshot
     from tests.hold_lease_wire import virtual_clock
 
     cancel = asyncio.Event()
     events = []
 
+    owner = None
+
     async def move(controller, up, duration_ms):
+        nonlocal owner
+        owner = current_command_context()
         try:
             await cancel.wait()
         finally:
             events.append("cancelled")
 
     async def release(controller):
+        context = current_command_context()
+        assert context is not None and context.kind is CommandKind.STOP
+        assert owner is not None and context.preempted_contexts == (owner,)
+        assert not context.cancel_event.is_set()
         assert cancel.is_set()
         events.append("released")
 

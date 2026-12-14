@@ -133,7 +133,7 @@ async def test_combined_native_hold_renews_and_releases(key, end):
     assert wire.held[0].at_ms == 100
     assert intervals(wire.held) == {100}
     assert {v.data for v in wire.held} == {expected("lumber_and_pillow_up", route)}
-    assert [v.data for v in wire.after] == [expected("stop", route)] * (2 if end == "stop" else 1)
+    assert [v.data for v in wire.after] == [expected("stop", route)]
 
 
 async def test_searchable_setup_owns_capabilities(hass):
