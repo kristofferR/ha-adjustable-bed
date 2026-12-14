@@ -2080,7 +2080,11 @@
       "motomotion:SOFA000006AD00H"
     ],
     "motosleep": [
-      "motosleep"
+      "motosleep",
+      "motosleep:hhc_wr1140",
+      "motosleep:hhc_wr1140_raw",
+      "motosleep:power_bob_a15",
+      "motosleep:power_bob_wr1140"
     ],
     "myside": [
       "myside",

@@ -1,0 +1,360 @@
+"""HHC panel examples from the bed guide and Power Bob's December 2026 seal."""
+
+from __future__ import annotations
+
+from unittest.mock import Mock
+
+import pytest
+
+from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
+from scripts.wire_beds import Bed, Route
+from scripts.wire_beds.motosleep import build
+from tests.motomotion_vectors import MOTOSLEEP_FRAMES
+
+_LEGACY = "motosleep"
+_WRAPPED = "motosleep:hhc_wr1140"
+_RAW = "motosleep:hhc_wr1140_raw"
+_MOOD = "motosleep:power_bob_wr1140"
+_NIGHT = "motosleep:power_bob_a15"
+_CHANNEL = "0000ffe1-0000-1000-8000-00805f9b34fb"
+_TIMER = "power_bob_motion_sensor_timer"
+_RECONNECT = "reconnect:fault:link_loss"
+
+
+class _Trace:
+    def __init__(self, sid: str, instant: int) -> None:
+        data = wire_store.load(family="motosleep")
+        case = data["scenarios"][sid]
+        self.info = case["info"]
+        self.rows = {**case["commands"], **(self.info["second"]["commands"] if instant else {})}
+        self.stream = wire_contract.timeline(case, data["chars"], instant)
+
+    def writes(self, name: str) -> list[tuple[int, bytes]]:
+        start = self.rows[name]["at_ms"]
+        return [
+            (op.at_ms - start, op.payload)
+            for op in self.stream.operations
+            if op.command == name and isinstance(op.kind, bool)
+        ]
+
+    def report(self, name: str, subscription: int = 0) -> tuple[list[str], dict[str, object]]:
+        """Decode the two fragments triggered by one $z, before the following write."""
+        (trigger,) = (
+            i
+            for i, op in enumerate(self.stream.operations, 1)
+            if op.command == name and op.payload == b"$z"
+        )
+        at = self.stream.operations[trigger - 1].at_ms + 7
+        (marker, body) = [i for i, event in enumerate(self.stream.device, 1) if event[1] == trigger]
+        assert self.stream.device[marker - 1] == [
+            at,
+            trigger,
+            "notify",
+            _CHANNEL,
+            "24",
+            subscription,
+        ]
+        packet = self.stream.device[body - 1]
+        assert packet == [at, trigger, "notify", _CHANNEL, packet[4], subscription]
+        raw = bytes.fromhex(packet[4])
+        assert raw.endswith(b"\r")
+        values = {
+            key: value
+            for t, consumed, kind, key, value in self.stream.published
+            if (t, consumed, kind) == (at, body, "state")
+        }
+        return raw[:-1].decode().split(" "), values
+
+
+@pytest.mark.parametrize(
+    ("sid", "first", "move", "release", "lumbar"),
+    [
+        (_LEGACY, 0, b"$#$KR\r", b"$#$bR\r", None),
+        (_WRAPPED, 0, b"$#$KR\r", b"$#$bR\r", b"$#$pR\r"),
+        (_RAW, 0, b"$K", b"$b", b"$p"),
+        (_MOOD, 100, b"$K", b"$b", b"$p"),
+        (_NIGHT, 100, b"$K", None, b"$P"),
+    ],
+)
+def test_pulses_and_both_finite_endings(
+    sid: str, first: int, move: bytes, release: bytes | None, lumbar: bytes | None
+) -> None:
+    for instant in (0, 1):
+        trace = _Trace(sid, instant)
+        power_bob = sid in (_MOOD, _NIGHT)
+        assert trace.info["receiver"] == "model"
+        assert trace.info["no_lease"] == "Controller declares no renewable hold"
+        assert trace.info["time_controls"] == (["clock", "alarm"] if sid == _MOOD else [])
+        assert all(op.characteristic == _CHANNEL for op in trace.stream.operations)
+        assert all(
+            op.kind is (not power_bob) or (power_bob and op.kind == "notify")
+            for op in trace.stream.operations
+        )
+        subscriptions = [("connect", 0)] if power_bob else []
+        if sid == _MOOD:
+            subscriptions.append((_RECONNECT, trace.rows[_RECONNECT]["at_ms"]))
+        assert [
+            (op.command, op.at_ms) for op in trace.stream.operations if op.kind == "notify"
+        ] == subscriptions
+        assert not any(row[2] == "position" for row in trace.stream.published)
+        if not power_bob:
+            assert trace.stream.device == []
+        if sid != _LEGACY:
+            setup = trace.info["setup"]
+            assert setup["entry_data"]["ble_device_name"] == setup["factory_kwargs"]["device_name"]
+
+        # A write takes 7 ms. The app intervals are 100 ms for a pulse and 30 ms for release.
+        back = [(first + i * 107, move) for i in range(10)]
+        if release:
+            back += [(first + 970 + i * 37, release) for i in range(5)]
+        assert trace.writes("cover:back_open") == back
+        if lumbar:
+            assert trace.writes("cover:lumbar_open")[0] == (first, lumbar)
+            for command, key in (
+                ("preset_flat", b"O"),
+                ("preset_anti_snore", b"R"),
+                ("preset_tv", b"S"),
+                ("preset_zero_g", b"T"),
+                ("memory_recall_1", b"U"),
+                ("memory_recall_2", b"V"),
+                ("memory_program_1", b"Z"),
+                ("memory_program_2", b"a"),
+            ):
+                frame = b"$#$" + key + b"R\r" if sid == _WRAPPED else b"$" + key
+                assert trace.writes(command) == [(0, frame)]
+
+        for end, deadline in (("expire", 550), ("stop", 350)):
+            name = f"lease:{end}"
+            row = trace.rows[name]
+            pulses = [(t, move) for t in range(first, deadline, 107)]
+            assert row["call"]["mode"] == "finite_probe"
+            assert (row["ended_ms"], row["before_release"]) == (deadline, len(pulses))
+            # STOP follows the motor's cleanup with an explicit stop_all on these controllers.
+            batches = [deadline] if end == "expire" else [deadline, deadline + 155]
+            stops = [(t + i * 37, release) for t in batches for i in range(5)] if release else []
+            assert trace.writes(name) == pulses + stops
+
+
+@pytest.mark.parametrize("sid", [_WRAPPED, _RAW])
+def test_motosleep_wr1140_color_and_sync(sid: str) -> None:
+    for instant in (0, 1):
+        trace = _Trace(sid, instant)
+        assert trace.writes("cover:auxiliary_open")[0] == (
+            0,
+            b"$#$PR\r" if sid == _WRAPPED else b"$P",
+        )
+        assert trace.writes("light_color") == [
+            (0, b"$#001200031500004R\r"),
+            (27, b"$#000600031600002R\r"),
+            (54, b"$#000000031700005R\r"),
+        ]
+        assert trace.writes("set_synchro_on") == [(0, b"$#000120000000003R\r")]
+        assert trace.writes("set_synchro_off") == [(0, b"$#000150000000004R\r")]
+        assert trace.stream.published[-1][2:] == ["state", "under_bed_lights_rgb", [255, 128, 0]]
+        # The frozen inventory covers white and off. Green at 60 comes from the guide.
+        frames = {op.payload.hex() for op in trace.stream.operations}
+        assert frames - MOTOSLEEP_FRAMES["motosleep"] == {b"$#000600031600002R\r".hex()}
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_power_bob_light_vectors_and_night_settings(instant: int) -> None:
+    mood, night = _Trace(_MOOD, instant), _Trace(_NIGHT, instant)
+    for trace in (mood, night):
+        assert trace.writes("lights_toggle") == [(0, b"$A")]
+        for seconds, frame in (
+            (0, b"$#003190000000011R\r"),
+            (30, b"$#003190003000008R\r"),
+            (540, b"$#003190054000010R\r"),
+        ):
+            key = f"number:{_TIMER}={seconds}"
+            assert trace.writes(key) == [(0, b"$z"), (57, frame)]
+            assert [
+                v
+                for t, _, _, k, v in trace.stream.published
+                if k == _TIMER and t == trace.rows[key]["at_ms"] + 64
+            ] == [seconds]
+
+    # All six channel literals from preview orange and final blue. HA uses the
+    # prefixed preview schedule for both colors, never the app's debounce path.
+    assert mood.writes("light_color") == [
+        (0, b"$z"),
+        (27, b"$#003150012000004R\r"),
+        (54, b"$z"),
+        (81, b"$#003160006000002R\r"),
+        (108, b"$z"),
+        (135, b"$#003170000000005R\r"),
+    ]
+    assert mood.writes("light:blue") == [
+        (0, b"$z"),
+        (27, b"$#003150000000007R\r"),
+        (54, b"$z"),
+        (81, b"$#003160000000004R\r"),
+        (108, b"$z"),
+        (135, b"$#003170012000006R\r"),
+    ]
+    assert mood.writes("cover:auxiliary_open")[0] == (100, b"$P")
+    assert not {"light_color", "sync_clock", "cover:auxiliary_open"} & night.rows.keys()
+    assert night.writes("stop_all") == []
+    assert {row[3] for row in night.stream.published} == {_TIMER}
+    fields, published = night.report(f"number:{_TIMER}=0")
+    assert len(fields) == 39 and fields[18:21] == ["120", "60", "0"]
+    assert fields[30] == "540" and published == {_TIMER: 540}
+    fields, published = night.report(f"number:{_TIMER}=540")
+    assert fields[30] == "0" and published == {}
+
+
+@pytest.mark.parametrize(
+    ("instant", "startup", "sync", "reconnect"),
+    [
+        (0, b"$#345110000002A\r", b"$#3429110000012A\r", b"$#3442110000001A\r"),
+        (1, b"$#21956110000009A\r", b"$#22020110000002A\r", b"$#22033110000000A\r"),
+    ],
+)
+def test_power_bob_clock_alarm_and_reconnect(
+    instant: int, startup: bytes, sync: bytes, reconnect: bytes
+) -> None:
+    trace = _Trace(_MOOD, instant)
+    assert trace.writes("connect") == [(500, b"$z"), (507, startup)]
+    assert trace.writes("sync_clock") == [(0, b"$z"), (7, sync)]
+    fields, published = trace.report("connect")
+    assert len(fields) == 75 and fields[28:31] == ["120", "60", "0"]
+    assert (fields[8], fields[9], fields[11], fields[54]) == ("06", "45", "2", "540")
+    assert published == {
+        _TIMER: 540,
+        "under_bed_lights_on": True,
+        "under_bed_lights_rgb": [255, 127, 0],
+        "light_level": 255,
+        "power_bob_alarm": "06:45",
+        "power_bob_alarm_strength": 2,
+    }
+    for name, strength, literal in (
+        ("alarm:strength_1", 1, b"$#063000011800013R\r"),
+        ("alarm:strength_2", 2, b"$#063000021900015R\r"),
+        ("alarm:off", 0, b"$#063000001700003R\r"),
+    ):
+        assert trace.writes(name) == [(0, b"$z"), (57, literal)]
+        assert literal.hex() in MOTOSLEEP_FRAMES["power_bob"]
+        assert {
+            k: v for t, _, _, k, v in trace.stream.published if t == trace.rows[name]["at_ms"] + 64
+        } == {
+            "power_bob_alarm": "06:30",
+            "power_bob_alarm_strength": strength,
+        }
+    fields, published = trace.report("alarm:strength_2")
+    assert (fields[8], fields[9], fields[11]) == ("06", "30", "1")
+    assert published == {}  # A report before the new write cannot replace commanded state.
+
+    fault = "fault:link_loss"
+    lost = trace.rows[fault]
+    assert lost["intended"] and lost["error"] == "ConnectionError"
+    assert trace.writes(fault) == trace.writes("light:after_reconnect") == [(0, b"$A")]
+    (ordinal,) = (i for i, op in enumerate(trace.stream.operations, 1) if op.command == fault)
+    assert trace.info["interrupted_writes"] == [[ordinal, lost["at_ms"] + 7]]
+    assert [
+        lost["at_ms"] + 3,
+        "before:fault:link_loss",
+        "disconnect",
+        "-",
+        "",
+        "link_loss",
+    ] in trace.stream.device
+    assert trace.rows[_RECONNECT]["handles"] == [[258, _CHANNEL]]
+    assert trace.writes(_RECONNECT) == [(500, b"$z"), (507, reconnect)]
+    fields, published = trace.report(_RECONNECT, subscription=1)
+    assert fields[28:31] == ["0", "0", "120"]
+    assert (fields[8], fields[9], fields[11], fields[54]) == ("06", "30", "2", "30")
+    assert published["under_bed_lights_rgb"] == [0, 0, 255]
+    assert published[_TIMER] == 30
+    assert published["power_bob_alarm"] == "06:30"
+    assert published["power_bob_alarm_strength"] == 2
+    assert trace.rows["alarm:off"]["call"]["args"][0]["alarm"]["time_provided"] is False
+
+
+def _receiver(sid: str) -> Bed:
+    scenario, layout = wire_inputs.case(sid)
+    recipe = build(Route(scenario.bed_type, None, "renamed", layout, scenario.entry_data))
+    assert recipe is not None
+    return recipe.bed
+
+
+def test_legacy_refusals_require_the_exact_slot_probe() -> None:
+    bed = _receiver(_LEGACY)
+    named = _receiver(_WRAPPED)
+    detail = "Unsupported memory slot: 1"
+    for name in ("memory_recall_1", "memory_program_1"):
+        assert bed.intended(name, "ValueError", detail, declared=False)
+        assert bed.intended(name, "ValueError", detail, declared=True) is None
+        assert (
+            bed.intended(name, "ValueError", "Unsupported memory slot: 2", declared=False) is None
+        )
+        assert named.intended(name, "ValueError", detail, declared=False) is None
+    for instant in (0, 1):
+        legacy = _Trace(_LEGACY, instant)
+        assert {op.payload.hex() for op in legacy.stream.operations} == MOTOSLEEP_FRAMES["legacy"]
+        for name in ("memory_recall_1", "memory_program_1"):
+            assert legacy.rows[name]["intended"] and legacy.writes(name) == []
+
+
+def test_power_bob_light_and_alarm_flags_are_independent_of_the_panel() -> None:
+    _, layout = wire_inputs.case(_MOOD)
+    # Keep the WR1140 panel and change only the two independent settings flags.
+    for name, color, alarm in (("HHC0000095DE00", False, True), ("HHC00000950000", True, False)):
+        recipe = build(Route("motosleep", None, "renamed", layout, {"ble_device_name": name}))
+        assert recipe is not None
+        assert ("light:blue" in recipe.extra) is color
+        assert ("alarm:strength_2" in recipe.extra) is alarm
+
+
+def test_remote_rejects_mixed_transport_incomplete_stop_and_bad_settings() -> None:
+    notify = Mock()
+    hhc, mood, night = _receiver(_WRAPPED), _receiver(_MOOD), _receiver(_NIGHT)
+    with pytest.raises(ValueError, match="Unexpected MotoSleep"):
+        hhc.respond("write", _CHANNEL, b"$K", 0, notify)
+    hhc.respond("write", _CHANNEL, b"$#$KR\r", 0, notify)
+    for i in range(4):
+        hhc.respond("write", _CHANNEL, b"$#$bR\r", 7 + 37 * i, notify)
+    with pytest.raises(ValueError, match="Incomplete motor release"):
+        hhc.respond("before", "-", b"", 150, notify)
+    hhc.respond("write", _CHANNEL, b"$#$bR\r", 155, notify)
+    hhc.respond("before", "-", b"", 162, notify)
+    with pytest.raises(ValueError, match="subscribed"):
+        mood.respond("write", _CHANNEL, b"$z", 0, notify)
+    for bed in (mood, night):
+        bed.respond("subscribe", _CHANNEL, b"", 0, notify)
+    with pytest.raises(ValueError, match="subscribed"):
+        mood.respond("write", "0000ffe2-0000-1000-8000-00805f9b34fb", b"$z", 7, notify)
+    with pytest.raises(ValueError, match="digit XOR"):
+        mood.respond("write", _CHANNEL, b"$#003190054000011R\r", 7, notify)
+    with pytest.raises(ValueError, match="Unavailable"):
+        mood.respond("write", _CHANNEL, b"$#001200031500004R\r", 7, notify)
+    with pytest.raises(ValueError, match="RGB registers in order"):
+        mood.respond("write", _CHANNEL, b"$#003160006000002R\r", 7, notify)
+    for invalid in (b"$b", b"$p", b"$#003150012000004R\r", b"$#063000021900015R\r"):
+        with pytest.raises(ValueError, match="Unavailable"):
+            night.respond("write", _CHANNEL, invalid, 7, notify)
+    notify.assert_not_called()
+
+
+async def test_replay_accepts_the_alternate_71_token_timer_layout() -> None:
+    data = wire_store.load(family="motosleep")
+    device = data["scenarios"][_NIGHT]["info"]["device"]
+    # The seal's 71-token variant keeps the same field offsets as the 39-token report.
+    first = bytes.fromhex(device[1][4])
+    assert len(first.split()) == 39
+    device[1][4] = (first[:-1] + b" 0" * 32 + b"\r").hex()
+    assert await wire_snapshot.replay(data, [_NIGHT], require_full=True) == {}
+
+
+async def test_replay_rejects_stale_alarm_used_to_turn_it_off() -> None:
+    data = wire_store.load(family="motosleep")
+    case = data["scenarios"][_MOOD]
+    stream = wire_contract.timeline(case, data["chars"], 0)
+    reports = {
+        stream.operations[row[1] - 1].command: row
+        for row in case["info"]["device"]
+        if row[2] == "notify" and row[4] != "24"
+    }
+    # Still a valid 75-token report. The omitted time must now encode 06:45 instead of 06:30.
+    reports[_RECONNECT][4] = reports["connect"][4]
+    failures = await wire_snapshot.replay(data, [_MOOD], require_full=True)
+    assert failures[_MOOD].startswith("command alarm:off write 1")
