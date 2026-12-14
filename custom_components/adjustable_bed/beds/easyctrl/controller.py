@@ -68,6 +68,10 @@ class LocalState:
     powers: dict[str, int] = field(default_factory=lambda: dict.fromkeys(MODES, 1))
 
 
+class _MotionWindowEnded(Exception):
+    """A queued movement expired before the link was available."""
+
+
 class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataController):
     write_response = False
     settle_writes = True
@@ -237,13 +241,20 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         link: Link | None = None,
         cached: bool = False,
         cleanup: bool = False,
+        expires: Callable[[], float] | None = None,
     ) -> None:
         captured = self._live(link)
-        frame = self.local.counters.control(code, value, cached=cached)
+
+        def frame() -> bytes:
+            if expires is not None and asyncio.get_running_loop().time() >= expires():
+                note_frame_skipped()
+                raise _MotionWindowEnded
+            return self.local.counters.control(code, value, cached=cached)
+
         if not cleanup and self._coordinator.cancel_command.is_set():
             note_frame_skipped()
             raise asyncio.CancelledError
-        await self._send(frame, captured, cleanup=cleanup)
+        await self._send(frame if expires is not None else frame(), captured, cleanup=cleanup)
         if not cleanup and self._coordinator.cancel_command.is_set():
             raise asyncio.CancelledError
 
@@ -316,27 +327,33 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         start = loop.time()
         deadline = start + duration / 1000
         interval = self.profile.refresh_ms if self.profile.stream else duration
+
+        def expires() -> float:
+            # A renewal can move the deadline even while waiting for the BLE lock.
+            if (
+                context is not None
+                and context.cancel_event is cancel
+                and context.hold_deadline is not None
+            ):
+                return min(deadline, context.hold_deadline)
+            return deadline
+
         completed = False
         try:
             # Only streaming models refresh. Integer offsets keep the release
             # instant out of the press sequence even if a timer wakes early.
             for offset in range(0, duration, interval):
-                end = deadline
-                if (
-                    context is not None
-                    and context.cancel_event is cancel
-                    and context.hold_deadline is not None
-                ):
-                    # A renewal can move the deadline while this gesture runs.
-                    end = min(end, context.hold_deadline)
-                if cancel.is_set() or max(loop.time(), start + offset / 1000) >= end:
+                if cancel.is_set() or max(loop.time(), start + offset / 1000) >= expires():
                     break
                 await self._control(
-                    axis.up if up else axis.down, link=link, cached=self.profile.stream
+                    axis.up if up else axis.down, link=link, cached=self.profile.stream,
+                    expires=expires,
                 )
                 next_at = min(deadline, start + (offset + interval) / 1000)
                 await cancellable(asyncio.sleep(max(0, next_at - loop.time())), cancel)
             completed = not cancel.is_set()
+        except _MotionWindowEnded:
+            return
         finally:
             if (
                 flat_tap

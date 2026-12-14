@@ -203,6 +203,22 @@ async def test_motor_press_never_repeats_at_release(model, start, duration, pres
     ]
 
 
+async def test_queued_refresh_expires_while_waiting_for_the_ble_lock():
+    ctrl, c = make(100)
+    await ctrl.start_notify()
+
+    async def busy_link():
+        await asyncio.sleep(0.05)
+        async with ctrl._ble_lock:
+            await asyncio.sleep(0.2)
+
+    with virtual_clock():
+        await asyncio.gather(ctrl.move_axis("all", False, 200), busy_link())
+    assert [int.from_bytes(bytes.fromhex(f)[2:4], "little") for f in frames(c)] == [
+        0x111, 1, 1, 1
+    ]
+
+
 @pytest.mark.parametrize("task_cancel", [False, True])
 async def test_cancel_sends_cleanup_with_fresh_event(task_cancel):
     ctrl, c = make(300)
