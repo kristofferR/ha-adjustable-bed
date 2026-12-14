@@ -124,6 +124,8 @@ Schema 4 adds these replay inputs and outputs:
   (motor, action, offset and duration in milliseconds). A cover timed_move has
   an up flag and a duration in ms. A STOP wraps a move with a delay and scheduler
   flag. A lease wraps a move with its mode, ceiling, duration and end offset.
+  A pulsed lease (``pulse_lease``) extends a cover's repeat plan to the recorded
+  ceiling for this command only, keeping its normal inter-pulse delay.
   Its resource defaults to motor:back. An optional ``renew_after_ms`` resets
   the live deadline to this offset plus duration. Expiry signals cancellation. STOP also
   cancels the task and calls stop_all, unless the lease records a ``stop``
@@ -2735,15 +2737,22 @@ def _operation(
     async def leased(ctrl: Any) -> None:
         from tests.hold_lease_wire import run_lease
 
-        ended, split = await run_lease(
-            ctrl, recorder, clock, move, require_active=True,
-            end=call["lease"], lease_s=call["duration_ms"] / 1000, action=call["action"],
-            end_after_s=call["end_after_ms"] / 1000, drain_s=DRAIN_WINDOW_S,
-            resource=call.get("resource", "motor:back"),
-            renew_after_s=call.get("renew_after_ms", 0) / 1000,
-            stop=wire_calls.resolve(ctrl, call["stop"], clock.local_start) if "stop" in call else None,
-            cancel_only=call.get("cancel_only", False),
-        )
+        coordinator = ctrl._coordinator  # noqa: SLF001
+        ceiling = call["ceiling_ms"] if call.get("pulse_lease") else None
+        settings = (coordinator.motor_pulse_count, coordinator.motor_pulse_delay_ms) if ceiling is not None else None
+        try:
+            ended, split = await run_lease(
+                ctrl, recorder, clock, move, require_active=True, pulse_ceiling_ms=ceiling,
+                end=call["lease"], lease_s=call["duration_ms"] / 1000, action=call["action"],
+                end_after_s=call["end_after_ms"] / 1000, drain_s=DRAIN_WINDOW_S,
+                resource=call.get("resource", "motor:back"),
+                renew_after_s=call.get("renew_after_ms", 0) / 1000,
+                stop=wire_calls.resolve(ctrl, call["stop"], clock.local_start) if "stop" in call else None,
+                cancel_only=call.get("cancel_only", False),
+            )
+        finally:
+            if settings is not None:
+                coordinator.motor_pulse_count, coordinator.motor_pulse_delay_ms = settings
         recorder.lease_end = round(ended * 1000), split
 
     return leased
@@ -3142,6 +3151,7 @@ async def _capture(
                     raise ValueError("cannot omit a supported hold")
                 leases = {} if refusal or recipe.blocked_hold else wire_calls.leases(
                     controller, recipe.finite, timed=recipe.timed_lease, control=recipe.lease_control,
+                    pulse=recipe.pulse_lease,
                 )
                 if recipe.renew:
                     duration, renewal = recipe.renew
