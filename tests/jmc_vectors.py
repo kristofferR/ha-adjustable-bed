@@ -3,9 +3,9 @@
 ``jensen`` holds the Adjustable Sleep frames the pre-v5 controller tests froze:
 the 2.0.29 audit's PIN, config, motion and preset frames, the 2.0.37 light-off
 vector TV078, and the go-to and massage frames of the #631 JMC400 capture. It
-adds the frames the wire snapshot records for the ``jensen`` bed type: every
-light and fan level, the massage sweeps, and the position query the integration
-sends, and the 2.0.37 Comfort favourite's frames.
+adds the frames the wire snapshot records for the ``jensen`` bed type, including
+every light and fan level, massage sweeps, the position query, simulated
+targets and PIN, and the 2.0.37 Comfort favourite's frames.
 
 ``svane_remote`` holds the JMC400 and lamp frames of the accepted Svane Remote
 1.8 vectors (``tests/test_svane_artifact_vectors.py``), and the lamp
@@ -31,6 +31,12 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
         " 101100000000 102100000000 101200000000 102200000000"
         # Flat, device memory save and recall, and the #631 go-to (head 30771, foot 30000).
         " 108100000000 104000000000 108000000000 100433783075"
+        # Synthetic wire scenarios. PIN 2048 and the poses saved in app memory.
+        " 1e02000408 100430753075 100435768774 100437768574"
+        " 10043a76d773 10049d763075"
+        # Half travel on one axis (head 30402 or foot 29684), retaining the other.
+        " 1004c2763075 1004c2766874 1004c2766a74 1004c276cc74 1004c276d773"
+        " 1004c276f473 10043576f473"
         # Massage: off, the #631 sweep (head 6, wave 6), and the snapshot's levels.
         " 120000000000 120600060000"
         " 120005000000 120105000000 120205000000 120305000000 120405000000 120505000000"
