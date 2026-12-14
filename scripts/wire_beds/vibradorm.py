@@ -1,0 +1,522 @@
+"""Vibradorm receivers, selected by the actual layout and app settings.
+
+Sources are de.fuse.lattoflex.lattoflex 1.3.1 (11) final E04–E14,
+de.vibradorm.diamant 0.3 (3) repair 002 and de.vibradorm.werkmeister 0.2
+(2) repair 001. The generic two-motor route uses docs/beds/vibradorm.md
+and the legacy literals in tests/vibradorm_vectors.py. The GATT inventory,
+identity, memory contents, travel, reply latency and link loss are synthetic.
+"""
+
+from __future__ import annotations
+
+from scripts.wire_beds import FiniteProbe, Notify, Recipe, Route
+from scripts.wire_calls import cover, method, press, set_value
+
+BED_TYPES = ("lattoflex", "vibradorm", "vibradorm_app")
+
+_VENDOR = "-9f03-0de5-96c5-b8f4f3081186"
+_STANDARD = "-0000-1000-8000-00805f9b34fb"
+_SERVICE = "00001525" + _VENDOR
+_MOTOR = "00001526" + _VENDOR
+_LIGHT = "00001529" + _VENDOR
+_CBI = "00001550" + _VENDOR
+_RESPONSE = "00001551" + _VENDOR
+_NAME = "00002a00" + _STANDARD
+_READS = {
+    _NAME: b"Bed",
+    "00002a29" + _STANDARD: b"Test",
+    "00002a24" + _STANDARD: b" Model B\x00",
+    "00002a26" + _STANDARD: b" 1.2 ",
+    "00002a28" + _STANDARD: b"2.1\x00",
+}
+_READ_ORDER = tuple(_READS)
+_SLOTS = (0x0E, 0x0F, 0x0C, 0x1A, 0x1B, 0x1C)
+
+
+class Lattoflex:
+    """P1. A direction goes idle as repeat traffic ends. 0000 is Reset."""
+
+    _directions = (3, 2, 11, 10, 9, 8, 5, 4, 7, 6)
+
+    def __init__(self) -> None:
+        self._subscribed = False
+        self._pulse: tuple[int, int] | None = None
+        self._axes = bytearray.fromhex("7dfa7dc8fa")
+        self._accessories = {0x11: (3, 60), 0x35: (0, 1)}
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before":
+            return b""
+        if action == "disconnect":
+            self._subscribed = False
+            self._pulse = None
+            return b""
+        if action == "subscribe" and uuid == _RESPONSE:
+            self._subscribed = True
+            return b""
+        if action != "write" or uuid != _CBI or not self._subscribed:
+            raise ValueError("Lattoflex needs the subscribed CBI channel")
+
+        # Synthetic travel of one unit per 4 ms, at most 100 ms per refresh.
+        if self._pulse is not None:
+            index, start = self._pulse
+            delta = min(100, now_ms - start) // 4
+            axis = index // 2
+            value = self._axes[axis] + (delta if index % 2 == 0 else -delta)
+            self._axes[axis] = max(0, min(250, value))
+            self._pulse = None
+        if data == b"\x00\x3d\x3d":
+            notify(_RESPONSE, bytes.fromhex("3d1f06310000000000"))
+        elif data == b"\x00\x3d\x3f":
+            notify(_RESPONSE, b"\x3f\x01" + bytes(self._axes) + b"\x00")
+        elif data in (b"\x00\x3d\x11", b"\x00\x3d\x35"):
+            level, minutes = self._accessories[data[2]]
+            notify(_RESPONSE, bytes((data[2], int(level > 0), level, minutes)))
+        elif len(data) == 2 and data[0] == 0 and data[1] in self._directions:
+            self._pulse = self._directions.index(data[1]), now_ms
+        elif data == b"\x00\x00":
+            self._axes[:] = bytes(5)
+        elif len(data) == 9 and data[:4] == b"\x00\x0e\x01\x3f" and max(data[4:]) <= 250:
+            self._axes[:] = data[4:]
+        elif (
+            len(data) == 4
+            and data[0] == 0
+            and data[1] in self._accessories
+            and data[2] <= 6
+            and data[3] <= 60
+        ):
+            self._accessories[data[1]] = data[2], data[3]
+        else:
+            raise ValueError(f"Invalid Lattoflex command {data.hex()}")
+        return b""
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        return None
+
+
+class _Buttons:
+    """A held packet cannot change before release. Saves end in four STOPs."""
+
+    def __init__(self) -> None:
+        self.subscribed = False
+        self.held: bytes | None = None
+        self.toggle = 0
+        self.stores = 0
+        self.releases = 0
+
+    def boundary(self) -> None:
+        if self.held or self.stores or self.releases:
+            raise ValueError("Movement or memory sequence missing release")
+
+    def release(self) -> None:
+        if self.stores:
+            raise ValueError("Incomplete memory store")
+        self.held = None
+        if self.releases:
+            self.releases -= 1
+
+    def store(self, opcode: int) -> None:
+        if opcode == 0x0D and self.stores < 4:
+            self.stores += 1
+        elif self.stores == 4 and opcode in _SLOTS:
+            self.stores = 0
+            self.releases = 4
+        else:
+            raise ValueError("Expected four STORE words then a memory slot")
+
+
+class Legacy(_Buttons):
+    """Generic 1526 motors, 1529 light and per-send CBI toggle."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self._position = [3500, 7000]
+        self._memory = {slot: [2100, 2800] for slot in _SLOTS}
+
+    def _move(self, data: bytes) -> None:
+        if self.held not in (None, data) or len(data) != 1:
+            raise ValueError("Changed legacy motion without FF")
+        opcode = data[0]
+        # One percent per pulse, saturating at the guide's estimated travel limits.
+        if opcode in (11, 10, 9, 8):
+            axis = int(opcode in (9, 8))
+            step = (70, 140)[axis]
+            value = self._position[axis] + (step if opcode % 2 else -step)
+            self._position[axis] = max(0, min(100 * step, value))
+        elif opcode == 0 or opcode in _SLOTS:
+            targets = [0, 0] if opcode == 0 else self._memory[opcode]
+            for axis, step in enumerate((70, 140)):
+                diff = targets[axis] - self._position[axis]
+                self._position[axis] += max(-step, min(step, diff))
+        else:
+            raise ValueError("Unknown two-motor command")
+        self.held = data
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before":
+            self.boundary()
+        elif action == "subscribe" and uuid == _RESPONSE:
+            self.subscribed = True
+        elif action != "write" or not self.subscribed:
+            raise ValueError("Expected a subscribed legacy receiver")
+        elif uuid == _MOTOR and data == b"\xff":
+            self.release()
+        elif self.releases or (self.held and uuid != _MOTOR) or (self.stores and uuid != _CBI):
+            raise ValueError("Interrupted legacy command")
+        elif uuid == _MOTOR:
+            self._move(data)
+        elif uuid == _LIGHT and data in (bytes(3), b"\xff\x00\x00"):
+            pass
+        elif uuid == _CBI and len(data) >= 2 and data[0] == self.toggle:
+            self.toggle ^= 0x80
+            if len(data) == 2:
+                self.store(data[1])
+                if data[1] in _SLOTS:
+                    self._memory[data[1]] = self._position.copy()
+            elif self.stores:
+                raise ValueError("Interrupted legacy store")
+            elif data[1:] == b"\x3d\x3f":
+                counts = b"".join(value.to_bytes(2) for value in self._position)
+                notify(_RESPONSE, b"\x20\x3f\x00" + counts)
+            elif data[1:] not in (b"\x34\x01", b"\x34\x00"):
+                raise ValueError("Invalid legacy CBI command")
+        else:
+            raise ValueError("Unexpected legacy endpoint or toggle")
+        return b""
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        return None
+
+
+_ZONE_KEYS = {
+    f"massage_{zone}_{action}" for zone in ("head", "foot") for action in ("toggle", "up", "down")
+}
+_WAVES = {f"select:vibradorm_app_massage_wave={wave}" for wave in range(1, 5)}
+
+
+class Remote(_Buttons):
+    """Caresse P1 type 2 or restored P2 type 6, Werkmeister P1 type 7."""
+
+    loss_deadline_ms = 214  # Third attempt after two 100 ms cycles with 7 ms writes.
+
+    def __init__(self, control: str) -> None:
+        super().__init__()
+        self.control = control
+        self._info = 0
+        self._sync = False
+        self._pending: int | None = None
+        self._massage = "off"
+        self._modes_seen: set[str] = set()
+        self._lost_feet = False
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        basic = self.control == "2"
+        if action == "disconnect":
+            self._lost_feet = self.control == "7" and self.held in (b"\x00\x05", b"\x80\x05")
+            self.subscribed = False
+            self.held = self._pending = None
+            self.toggle = 0
+        elif action == "before":
+            self.boundary()
+            if self._info or self._pending is not None:
+                raise ValueError("Unfinished information or sync exchange")
+        elif action == "subscribe" and uuid == _RESPONSE and not basic:
+            self.subscribed = True
+        elif not basic and not self.subscribed:
+            raise ValueError("CBI app requires notifications")
+        elif action == "read":
+            self.boundary()
+            if self._info >= len(_READ_ORDER) or uuid != _READ_ORDER[self._info]:
+                raise ValueError("Out-of-order information read")
+            self._info += 1
+            if basic and self._info == len(_READS):
+                self._info = 0
+            return _READS[uuid]
+        elif action != "write" or uuid != (_MOTOR if basic else _CBI):
+            raise ValueError("Wrong app operation or endpoint")
+        elif self._info:
+            if self._info < len(_READS) or data != b"\x01\xa0\xc8":
+                raise ValueError("Expected article request after five reads")
+            self._info = (self._info + 1) % (len(_READS) + 3)
+            notify(_RESPONSE, b"\x21\xa0\xc8 A\x00 ")
+        elif data == (b"\xff" if basic else b"\x00\xff"):
+            self.release()
+            self._pending = None
+        elif self.releases or self.held:
+            if data != self.held:
+                raise ValueError("Missing app release or changed held packet")
+        elif basic:
+            if data not in (b"\x0b", b"\x0a", b"\x09", b"\x08", b"\x10", b"\x00"):
+                raise ValueError("Not a Caresse two-section movement")
+            self.held = data
+        else:
+            self._command(data, notify)
+        return b""
+
+    def _command(self, data: bytes, notify: Notify) -> None:
+        if len(data) < 2:
+            raise ValueError("Incomplete CBI word")
+        high, opcode = data[:2]
+        werkmeister = self.control == "7"
+        group = 0 if werkmeister else 0x10
+        if self._pending is not None:
+            if data != bytes((self.toggle, self._pending)):
+                raise ValueError("Wrong sync action for last status")
+            self.toggle ^= 0x80
+            self._sync = opcode == 0x18
+            self._pending = None
+            self.held = data
+        elif self.stores == 4:
+            if len(data) != 2 or high != 0:
+                raise ValueError("Save consumes a fifth toggle but the slot word is literal")
+            self.store(opcode)
+            self.toggle ^= 0x80
+        elif self.stores or opcode == 0x0D:
+            if len(data) != 2 or high != self.toggle:
+                raise ValueError("Invalid app STORE word")
+            self.store(opcode)
+            self.toggle ^= 0x80
+        elif opcode == 0x11 and high in (group, group | 0x80):
+            levels = (0, 32, 64, 96, 128, 160, 192, 224, 200) if werkmeister else range(7)
+            if len(data) != 4 or data[2] not in levels or data[3] > 60:
+                raise ValueError("Invalid floor light level or timer")
+            # A floor toggle advances before construction, a level does not.
+            # Both advance on construction and again on execution (E08).
+            self.toggle = high & 0x80
+        elif (
+            high == self.toggle
+            and len(data) == 2
+            and (
+                opcode in (0, 2, 3, 8, 9, 10, 11, 16, *_SLOTS) or (werkmeister and opcode in (4, 5))
+            )
+        ):
+            self.toggle ^= 0x80
+            self.held = data
+        elif werkmeister and data == bytes((self.toggle, 0x3D, 0x3F)):
+            self.toggle ^= 0x80
+            self._pending = 0x19 if self._sync else 0x18
+            notify(_RESPONSE, bytes.fromhex("203f40" if self._sync else "3f0000"))
+        elif not werkmeister and high == group | self.toggle:
+            self._accessory(opcode, data[2:])
+            self.toggle ^= 0x80
+        else:
+            raise ValueError(f"Unknown app command or wrong toggle {data.hex()}")
+
+    def _accessory(self, opcode: int, args: bytes) -> None:
+        if opcode == 0x77 and (
+            not args
+            or (len(args) == 5 and args[:2] == b"\x01\x00")
+            or (len(args) == 2 and args[0] == 8 and args[1] in (1, 2, 3))
+            or (len(args) == 2 and args[0] == 9 and args[1] in range(2, 19, 2))
+        ):
+            return
+        if opcode == 0x34 and args == b"\x00":
+            self._massage = "off"
+            return
+        if (
+            opcode == 0x30
+            and len(args) == 8
+            and args[0] <= 4
+            and 1 <= args[1] <= 5
+            and max(args[2:4]) <= 5
+            and args[4:] == bytes(4)
+        ):
+            mode = "automatic" if args[0] else "individual"
+            if self._massage not in ("off", mode):
+                raise ValueError("Switching massage modes requires an off frame first")
+            self._massage = mode
+            self._modes_seen.add(mode)
+            return
+        raise ValueError("Invalid restored Caresse accessory command")
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            self._lost_feet
+            and declared
+            and name == "fault:link_loss"
+            and (error, detail) == ("ConnectionError", "Not connected")
+        ):
+            return (
+                "The Werkmeister link dropped during feet-up before its next refresh and release."
+            )
+        if error != "ValueError":
+            return None
+        if (
+            not declared
+            and detail == "This bed model does not offer that control"
+            and (
+                (self.control == "2" and name in ("head_up", "head_down"))
+                or (self.control != "7" and name in ("feet_up", "feet_down"))
+            )
+        ):
+            return "This Caresse layout has no independent control for this section."
+        if self.control == "2" and not declared:
+            if name in ("memory_recall_1", "memory_program_1") and detail == (
+                "Memory slot must be an integer from 1 to 0"
+            ):
+                return "Fresh Caresse type 2 has no memory slots."
+            if name in ("lights_toggle", "lights_on", "lights_off") and detail == (
+                "This bed model has no floor light"
+            ):
+                return "Fresh Caresse has no floor light enabled."
+        if name in _ZONE_KEYS and detail == (
+            "This massage control is not available in the current massage mode"
+        ):
+            if self.control != "6" and not declared:
+                return "This remote has no massage controls."
+            if self.control == "6" and declared and "individual" in self._modes_seen:
+                return "The initial zone probes precede massage activation."
+        if (
+            self.control == "6"
+            and declared
+            and name in _WAVES
+            and self._modes_seen == {"individual", "automatic"}
+            and detail == "Wave needs automatic massage and a wave option from 1 to 4"
+        ):
+            return "The wave selector is probed in Individual mode and needs Automatic."
+        return None
+
+
+def _lattoflex() -> Recipe:
+    return Recipe(
+        Lattoflex(),
+        renew=(1200, 800),
+        observe_after={
+            "button:lattoflex_reset_position": ("bed", "engine"),
+            "button:lattoflex_undo_position": ("engine",),
+            "drawing:apply": ("engine",),
+            "drawing:undo": ("engine",),
+        },
+        extra={
+            # V-undo's source positions, followed by V-draw with inverted foot.
+            "drawing:initial": method("apply_drawing", (25, 50, 75, 100, 125)),
+            "drawing:apply": method("apply_drawing", (50, 100, 150, 200, 250)),
+            "drawing:undo": press("lattoflex_undo_position"),
+            "lamp:stock": press("lattoflex_lamp_memory"),
+            "heat:stock_off": press("lattoflex_heating_memory"),
+        },
+    )
+
+
+def _remote(control: str) -> Recipe:
+    extra = {}
+    diagnostics: dict[str, tuple[str, ...]] = {}
+    if control != "2":
+        extra["floor:timer"] = method("set_light_timer", "1 min")
+        extra["floor:apply"] = method("lights_on")
+    if control == "6":
+        diagnostics = {
+            "massage_foot_down": ("massage_intent",),
+            "select:vibradorm_app_massage_wave=1": ("massage_intent",),
+            "automatic:wave:4": ("massage_intent",),
+        }
+        for zone in ("head", "foot"):
+            for action in ("toggle", "up", "down"):
+                extra[f"individual:{zone}:{action}"] = method(f"massage_{zone}_{action}")
+        extra["automatic:activate"] = press("vibradorm_app_massage_automatic")
+        for wave in range(1, 5):
+            extra[f"automatic:wave:{wave}"] = set_value(
+                "select", "vibradorm_app_massage_wave", str(wave)
+            )
+    if control == "7":
+        # The regular sequence enters every save with T set. Save and
+        # immediately recall each slot from the opposite phase.
+        for slot in range(1, 7):
+            extra[f"save:{slot}"] = method("program_memory", slot)
+            extra[f"recall:{slot}"] = method("hold_control", f"memory_{slot}", 100)
+        for minutes in (0, 1, 60):
+            timer = f"{minutes} min" if minutes else "Off"
+            extra[f"floor:{minutes}:timer"] = method("set_light_timer", timer)
+            for level in range(1, 9):
+                extra[f"floor:{minutes}:{level}"] = method("set_light_level", level)
+            extra[f"floor:{minutes}:on"] = method("lights_on")
+            extra[f"floor:{minutes}:off"] = method("lights_off")
+        extra.update(
+            {
+                "all:up": method("hold_control", "all_up", 100),
+                "all:down": method("hold_control", "all_down", 100),
+                "sync:again": method("hold_control", "sync", 350),
+                "fault:link_loss": method("hold_control", "feet_up", 1000),
+                "sync:reconnect": method("hold_control", "sync", 350),
+                "feet:retry": method("hold_control", "feet_up", 100),
+            }
+        )
+    return Recipe(
+        Remote(control),
+        renew=(1200, 800),
+        loss_after_ms=135 if control == "7" else None,
+        extra=extra,
+        observe_after=diagnostics,
+    )
+
+
+def build(route: Route) -> Recipe | None:
+    services = route.layout.get("services", {})
+    channels = set(services.get(_SERVICE, ()))
+    props = route.layout.get("properties", {})
+    default = props.get("*", ())
+    data = route.entry_data
+    if route.variant not in (None, "auto"):
+        return None
+    if _RESPONSE in channels and "notify" not in props.get(_RESPONSE, ()):
+        return None
+    if route.bed_type == "lattoflex":
+        if (
+            {_CBI, _RESPONSE} <= channels
+            and "write-without-response" in props.get(_CBI, ())
+            and data.get("lattoflex_receiver")
+            and data["lattoflex_receiver"] == data.get("address")
+        ):
+            return _lattoflex()
+    elif route.bed_type == "vibradorm":
+        if (
+            {_MOTOR, _LIGHT, _CBI, _RESPONSE} <= channels
+            and data.get("motor_count", 2) == 2
+            and all(
+                {"write", "write-without-response"}.intersection(props.get(uuid, default))
+                for uuid in (_MOTOR, _LIGHT, _CBI)
+            )
+        ):
+            return Recipe(
+                Legacy(),
+                finite=FiniteProbe(cover("back", "open"), 650, 350),
+                extra={
+                    "position:raised": method("read_positions"),
+                    "memory:save": method("program_memory", 1),
+                    "memory:lower": method("move_back_down"),
+                    "position:lowered": method("read_positions"),
+                    "memory:restore": method("preset_memory", 1),
+                    "position:restored": method("read_positions"),
+                    "vibration:off": method("massage_toggle"),
+                },
+            )
+    elif route.bed_type == "vibradorm_app":
+        control = data.get("vibradorm_control_type")
+        profile = data.get("vibradorm_app_profile")
+        flags = tuple(
+            data.get(key, False)
+            for key in (
+                "vibradorm_restored",
+                "vibradorm_floor_light",
+                "vibradorm_light_extension",
+                "vibradorm_rgb",
+                "has_massage",
+            )
+        )
+        if not isinstance(control, str) or (profile, control, flags) not in (
+            ("caresse", "2", (False, False, False, False, False)),
+            ("caresse", "6", (True, True, True, True, True)),
+            ("werkmeister", "7", (False, True, False, False, False)),
+        ):
+            return None
+        tx = _MOTOR if control == "2" else _CBI
+        if (
+            tx in channels
+            and "write" in props.get(tx, ())
+            and (control == "2" or _RESPONSE in channels)
+            and _NAME in services.get("00001800" + _STANDARD, ())
+            and set(_READ_ORDER[1:]) <= set(services.get("0000180a" + _STANDARD, ()))
+            and all("read" in props.get(uuid, default) for uuid in _READS)
+        ):
+            return _remote(control)
+    return None
