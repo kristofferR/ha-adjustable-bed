@@ -3052,10 +3052,15 @@
       "symphony",
       "symphony:0:3",
       "symphony:10:6",
+      "symphony:10:6:right",
       "symphony:12:9",
+      "symphony:12:9:missing_status",
       "symphony:13:4",
+      "symphony:13:8",
       "symphony:15:4",
-      "symphony:20:7"
+      "symphony:15:4:right",
+      "symphony:20:7",
+      "symphony:unknown_selector"
     ],
     "taly": [
       "taly",
