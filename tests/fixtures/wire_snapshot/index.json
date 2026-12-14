@@ -992,7 +992,9 @@
     ],
     "goodvibe": [
       "bobpowerbase",
+      "bobpowerbase:elite:link_loss",
       "bobpowerbase:elite:n1",
+      "bobpowerbase:elite:no_light_reply",
       "bobpowerbase:elite:w1",
       "bobpowerbase:elite:w2",
       "bobpowerbase:elite:w3",
@@ -1034,12 +1036,14 @@
       "goodvibe:sleep_rm:goodvibe_sleep",
       "mlily",
       "mlily:6brm:mlily_nordic",
+      "mlily:6brm:no_light_reply",
       "mlily:brrm:mlily",
       "mlily:e3rm:mlily",
       "mlily:l3rm:mlily",
       "mlily:mdrn:mlily",
       "mlily:sleep_hj:mlily_sleep",
-      "mlily:sleep_rm:mlily_sleep"
+      "mlily:sleep_rm:mlily_sleep",
+      "mlily:sleep_rm:split_properties"
     ],
     "harlequin": [
       "harlequin",

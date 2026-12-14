@@ -204,6 +204,26 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
                 data[field] = tuple(data[field])
         request = Request(**data)
         return lambda ctrl: ctrl.async_execute_casper_base_request(request)
+    if name in ("goodvibe.request", "hjbed.request"):
+        if "local_time" in data:
+            hour, minute = data.pop("local_time")
+            when = datetime.time(hour, minute)
+            data["when"] = (
+                datetime.datetime.combine(start.date(), when, start.tzinfo)
+                if name == "goodvibe.request"
+                else when
+            )
+        if name == "hjbed.request":
+            from custom_components.adjustable_bed.beds.hjbed.requests import Request as HJBedRequest
+
+            hjbed = HJBedRequest(**data)
+            return lambda ctrl: ctrl.async_execute_hjbed_request(hjbed)
+        from custom_components.adjustable_bed.beds.goodvibe.services import (
+            Request as GoodVibeRequest,
+        )
+
+        goodvibe = GoodVibeRequest(**data)
+        return lambda ctrl: ctrl.async_execute_goodvibe_request(goodvibe.plan(ctrl))
     raise ValueError(f"unknown service operation {name!r}")
 
 

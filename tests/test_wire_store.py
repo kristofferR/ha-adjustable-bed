@@ -139,6 +139,23 @@ def test_full_requires_enabled_local_alarm_at_both_instants() -> None:
         store.require_full(case)
 
 
+@pytest.mark.parametrize("service", ["goodvibe.request", "hjbed.request"])
+def test_typed_alarm_requires_an_enabled_local_time_at_both_instants(service: str) -> None:
+    data = {"operation": "repeat", "enabled": True, "local_time": [7, 30]}
+    call = {"service": service, "data": data}
+    row = {"call": call, "status": "ok", "writes": [[0, "tx", True, "07", 1, 0]]}
+    second = {}
+    case = {
+        "info": {"time_controls": ["alarm"], "second": {"commands": second}},
+        "commands": {"alarm": row},
+    }
+    assert wire_contract.missing_time_controls(case) == set()
+    for change in ({"enabled": False}, {"operation": "delete"}, {"local_time": None},
+                   {"local_time": [24, 0]}, {"local_time": [7, 60]}):
+        second["alarm"] = {**row, "call": {**call, "data": {**data, **change}}}
+        assert wire_contract.missing_time_controls(case) == {"alarm"}
+
+
 def test_preparatory_write_cannot_count_for_the_setting_step() -> None:
     steps = [
         {"method": "prepare_alarm"},
