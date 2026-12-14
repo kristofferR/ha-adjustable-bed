@@ -939,7 +939,8 @@
       "ergomotion_4:custom"
     ],
     "ergomotion_app": [
-      "ergomotion_app"
+      "ergomotion_app",
+      "ergomotion_app:D1"
     ],
     "eshine": [
       "eshine",
@@ -1100,6 +1101,7 @@
     ],
     "innova": [
       "keeson:innova",
+      "keeson:innova:4M",
       "keeson:innova:props_write",
       "keeson:innova:props_wwr"
     ],
@@ -3061,7 +3063,8 @@
       "taly:stereo-v2"
     ],
     "tempur_au": [
-      "tempur_au"
+      "tempur_au",
+      "tempur_au:D1"
     ],
     "tempur_curve": [
       "tempur_curve"
