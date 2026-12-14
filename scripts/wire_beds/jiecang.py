@@ -1,0 +1,907 @@
+"""Jiecang BLE receivers built from the app command tables and parser vectors.
+
+ERGOBALANCE 1.0.8 (Dreamask), Dream Motion 1.0.5 and Dream Motion HD 1.0.4
+(F001 correction), Beyosa 1.0.0, Duroflex Wave 1.0.2, NeomotionF 1.0.1
+(light correction) and Progressive Sleep 1.4.8 (alarm correction). Dreamotion
+Smart 1.1.8 uses the corrected direct-control subset. Its later bed audio
+records come from the Jiecang guide and tests/test_dreamotion_smart.py only.
+The legacy remote has only that guide and the pre-v5 literals in
+tests/jiecang_vectors.py. No LOGICDATA app profiles are modeled.
+
+Characteristic properties, report values, reply timing and associations with
+requests, persistence, and link loss are synthetic. The apps parse individual
+callbacks. No route decodes moving positions. Drift's queried motor tokens
+remain opaque. A settings report does not imply an acknowledgment.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+
+from scripts.wire_calls import Description, method, press, set_value, steps
+
+from . import FiniteProbe, Notify, Recipe, Route
+
+BED_TYPES = (
+    "jiecang",
+    "jiecang_app",
+    "beyosa",
+    "duroflex_wave",
+    "neomotion",
+    "progressive_sleep",
+    "dreamotion_smart",
+)
+
+
+@dataclass(frozen=True)
+class Link:
+    service: str
+    tx: str
+    rx: str
+    name: str | None = None
+
+    def present(self, route: Route) -> bool:
+        members = route.layout.get("services", {}).get(self.service, ())
+        properties = route.layout.get("properties", {})
+        return (
+            self.tx in members
+            and self.rx in members
+            and (self.name is None or self.name in members)
+            and bool({"write", "write-without-response"}.intersection(properties.get(self.tx, ())))
+            and "notify" in properties.get(self.rx, ())
+        )
+
+
+_SUFFIX = "-0000-1000-8000-00805f9b34fb"
+G1 = Link("0000ff12" + _SUFFIX, "0000ff01" + _SUFFIX, "0000ff02" + _SUFFIX, "0000ff06" + _SUFFIX)
+G2 = Link(
+    "88121427-11e2-52a2-4615-ff00dec16800",
+    "88121427-11e2-52a2-4615-ff00dec16801",
+    "88121427-11e2-52a2-4615-ff00dec16801",
+)
+G3 = Link("0000fe60" + _SUFFIX, "0000fe61" + _SUFFIX, "0000fe62" + _SUFFIX, "0000fe63" + _SUFFIX)
+
+
+# Keys below are opcode + payload, after checking the envelope and payload length.
+SHORT = b"\x4e"
+LONG = b"\x4e\0\0"
+STANDARD = {
+    "standard_2": bytes.fromhex("01 02 03 04 05 06"),
+    "standard_3_neck": bytes.fromhex("01 02 03 04 19 1a"),
+    "standard_4_legacy": bytes.fromhex("01 02 03 04 19 1a 1b 1c"),
+    "standard_4_bilateral": bytes.fromhex("01 02 03 04 20 21 23 24 2a 2b 2c 2d"),
+}
+
+
+def axis_refusal(layout: str, name: str, error: str, detail: str) -> str | None:
+    axis, _, direction = name.rpartition("_")
+    if axis == "neck":
+        axis = "head"
+    if direction not in ("up", "down") or error != "ValueError":
+        return None
+    if (
+        axis not in {"head", "lumbar", "bed_height"}
+        or detail != f"{axis} is unavailable for {layout}"
+    ):
+        return None
+    if (axis == "head" and 0x19 in STANDARD[layout]) or (
+        axis == "lumbar" and 0x1B in STANDARD[layout]
+    ):
+        return None
+    return f"The {layout} layout has no {axis} control."
+
+
+class Receiver:
+    """Enforce the selected GATT roles and complete a press before the next action."""
+
+    def __init__(
+        self,
+        link: Link,
+        moves: bytes,
+        payload: bytes,
+        releases: tuple[bytes, ...],
+    ) -> None:
+        self.link = link
+        self.moves = {bytes([op]) + payload for op in moves}
+        self.releases = releases
+        self.subscribed = False
+        self.pressed: bytes | None = None
+        self.pending: tuple[bytes, ...] = ()
+        self.lost: bytes | None = None
+        self.startup: tuple[bytes, ...] = ()
+        self.remaining: tuple[bytes, ...] = ()
+        self.started_ms = 0
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before":
+            if self.remaining:
+                raise ValueError("Incomplete startup queries")
+            if self.pending:
+                raise ValueError("Incomplete release before next command")
+            self.started_ms = now_ms
+        elif action == "disconnect":
+            self.lost = self.pressed
+            self.subscribed = False
+            self.pressed = None
+            self.pending = ()
+        elif action == "subscribe" and uuid == self.link.rx and not self.subscribed:
+            self.subscribed = True
+            self.remaining = self.startup
+        elif action == "write" and self.subscribed:
+            if uuid == self.link.name and not self.pending and not self.remaining:
+                self.rename(data)
+            elif uuid == self.link.tx:
+                self._frame(data, now_ms, notify)
+            else:
+                raise ValueError("Wrong write characteristic or missing release")
+        else:
+            raise ValueError("Unexpected GATT operation or missing subscription")
+        return b""
+
+    def _frame(self, data: bytes, now_ms: int, notify: Notify) -> None:
+        if (
+            len(data) < 6
+            or data[:2] != b"\xf1\xf1"
+            or data[-1] != 0x7E
+            or data[3] != len(data) - 6
+            or data[-2] != sum(data[2:-2]) & 255
+        ):
+            raise ValueError("Invalid F1 length, checksum or framing")
+        key = data[2:3] + data[4:-2]
+        self.validate_next(key, now_ms)
+        if self.remaining:
+            if key != self.remaining[0] and not (self.remaining[0] == b"\x50" and key[0] == 0x50):
+                raise ValueError("Unexpected startup query")
+            self.remaining = self.remaining[1:]
+            self.command(key, now_ms, notify)
+        elif self.pending:
+            if key == self.pressed:
+                self.refresh(key)
+                return
+            if key != self.pending[0]:
+                raise ValueError("Wrong or missing release")
+            self.pending = self.pending[1:]
+            self.pressed = None
+        elif key in self.moves:
+            self.pressed = key
+            self.pending = self.releases
+        elif key == self.releases[0]:
+            self.pending = self.releases[1:]
+        else:
+            self.command(key, now_ms, notify)
+
+    def status(self, notify: Notify, tag: int, back: int, foot: int, light: bool) -> None:
+        # 05 and 06 are parsed by offset even under a non-F2 header.
+        notify(self.link.rx, bytes((0, 0, tag, 0, back, 0, foot, 0, 0x40 if light else 0)))
+
+    def rename(self, data: bytes) -> None:
+        raise ValueError("No name channel")
+
+    def validate_next(self, key: bytes, now_ms: int) -> None:
+        """A profile may require a second record after a settings write."""
+
+    def refresh(self, key: bytes) -> None:
+        """An identical held key keeps the press active."""
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        raise ValueError(f"Unexpected command for this receiver: {key.hex()}")
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        return None
+
+
+class Legacy(Receiver):
+    """Pre-v5 remote. Only the command channel is used."""
+
+    def __init__(self, link: Link) -> None:
+        super().__init__(link, b"\x01\x02\x03\x04", b"\x01", (SHORT,))
+        self.subscribed = True
+        self.levels = {0x12: 0, 0x14: 0}
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        if key in (b"\x0f", b"\x16\x0a"):
+            return
+        if key == (b"\x11\x08" if any(self.levels.values()) else b"\x10\x08"):
+            self.levels = {0x12: 0, 0x14: 0}
+            return
+        if key[0] in (*range(7, 14), 0x17, 0x18) and key[1:] == b"\x01":
+            return
+        if len(key) == 3 and key[:2] in (b"\x12\x08", b"\x14\x08") and key[2] <= 10:
+            if key[2] and abs(key[2] - self.levels[key[0]]) > 1:
+                raise ValueError("Legacy massage key skipped a level")
+            self.levels[key[0]] = key[2]
+            return
+        super().command(key, now_ms, notify)
+
+
+def _report(op: int, payload: bytes = b"") -> bytes:
+    body = bytes((op, len(payload))) + payload
+    return b"\xf2\xf2" + body + bytes((sum(body) & 255, 0x7E))
+
+
+def _clock(fields: bytes, *, iso: bool = False) -> None:
+    year, month, day, weekday, hour, minute, second = fields
+    when = datetime(1970 + year, month, day, hour, minute, second)
+    if weekday != (when.isoweekday() if iso else when.isoweekday() % 7):
+        raise ValueError("Wrong clock weekday")
+
+
+def _alarm(fields: bytes, *, slotted: bool = False, yoga: bool = False) -> None:
+    enabled, repeat, days, hour, minute, preset, back, foot = fields
+    if (
+        enabled > 1
+        or repeat != int(bool(days))
+        or days & (0x80 if slotted else 1)
+        or hour > 23
+        or minute > 59
+        or (preset > 4 and not (yoga and preset == 6))
+        or back > 3
+        or foot > 3
+    ):
+        raise ValueError("Invalid alarm fields")
+
+
+_PHONE = (
+    b"\x00\x40\x00",
+    b"\x00\x01\x00",
+    b"\x00\x50",
+    b"\x00\x40",
+    b"\x00\x08",
+    b"\x00\x10",
+    b"\x00\x40\x00",
+)
+_HD = (b"\x00", b"\x00\x01", b"\x00\x40", b"\x00\x08", b"\x00\x10", b"\x00\x40\x00")
+_WAVE = (b"\x00\x50", b"\x00\x40", b"\x00\x08", b"\x00\x10")
+_DREAM = ("dreamask", "dreamotion", "dreamhd")
+_RELEASE = {
+    "dreamask": (LONG, LONG),
+    "dreamotion": (SHORT, LONG),
+    "dreamhd": (SHORT,),
+    "beyosa": (LONG, LONG),
+    "duroflex_wave": (SHORT,),
+    "neomotion": (LONG, LONG),
+}
+_SPLIT = ("standard_3_split_upper", "split_after_bilateral")
+_BILATERAL = "standard_4_bilateral"
+_UNKNOWN_LIGHT = "No light state received; preserving unknown color and timer settings"
+_AUTO = ("set_automatic_light_on", "set_automatic_light_off")
+
+
+class DreamBed(Receiver):
+    """The P1 apps differ in startup, layout gates, released keys and callbacks."""
+
+    loss_deadline_ms = 450  # Failed fifth refresh plus the first release delay.
+
+    def __init__(self, route: Route, app: str, layout: str, link: Link) -> None:
+        if layout in _SPLIT:
+            moves = bytes.fromhex("01 02 03 04 20 21 23 24")
+        elif app == "duroflex_wave":
+            moves = bytes.fromhex("01 02 03 04")
+        else:
+            moves = STANDARD[layout]
+        super().__init__(link, moves, b"\0\0" if layout == _BILATERAL else b"\x01", _RELEASE[app])
+        self.app = app
+        self.layout = layout
+        self.divided = layout in (_BILATERAL, "split_after_bilateral")
+        self.short = app in ("dreamhd", "duroflex_wave")
+        self.can_rename = (
+            app != "duroflex_wave"
+            and link.name is not None
+            and bool(
+                {"write", "write-without-response"}.intersection(
+                    route.layout["properties"].get(link.name, ())
+                )
+            )
+        )
+        self.light = route.entry_data.get("has_light", app in _DREAM)
+        self.massage = route.entry_data.get("has_massage", app in _DREAM)
+        self.silent = route.receiver_options.get("silent_settings") is True
+        self.drop_motion = route.receiver_options.get("drop_motion") is True
+        self.time = app in _DREAM or route.receiver_options.get("clock_and_alarm") is True
+        self.software = b""
+        if app in _DREAM and not self.silent:
+            self.software = b"\x0a" if app == "dreamhd" else b"\x07"
+        elif app == "beyosa" and route.receiver_options.get("software") is True:
+            self.software = b"\xff\x24"
+        elif app == "neomotion" and link != G2:
+            self.software = b"\x0a" if self.light and not self.divided else b"\x06"
+        flags = self.software[0] if self.software else 0
+        self.yoga = bool(flags & 2)
+        # Beyosa uses bit 2. The Dream and NeomotionF flags use significant bit
+        # three from the left, including HD's corrected non-aligned case 0A.
+        rgb = flags & 4 if app == "beyosa" else f"{flags:b}"[2:3] == "1"
+        self.picker = self.light and not self.divided and bool(rgb)
+        self.lamp = True
+        self.rgb = bytes.fromhex("332211370258" if app == "beyosa" else "33221164012c")
+        self.automatic = False
+        self.levels = [2, 4]
+        self.alarm = bytes.fromhex("0000000700000000")
+        queries = {"dreamhd": _HD, "duroflex_wave": _WAVE}.get(app, _PHONE)
+        if link != G2:
+            self.startup = tuple(q for q in queries for _ in range(2))
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if (
+            action == "subscribe"
+            and self.link == G3
+            and uuid == G3.name
+            and self.subscribed
+            and not self.remaining
+        ):
+            return b""
+        result = super().respond(action, uuid, data, now_ms, notify)
+        if action == "subscribe" and self.link == G2:
+            # The shared NeomotionF channel has no query train. It still needs a layout.
+            notify(uuid, _report(0x0F, b"\0"))
+        return result
+
+    def rename(self, data: bytes) -> None:
+        if self.link == G3:
+            if len(data) < 4 or data[:3] != b"\x01\xfc\x07" or data[3] != len(data) - 4:
+                raise ValueError("Invalid wrapped name")
+            data = data[4:]
+        pattern = rb"[ -~]{1,20}" if self.app == "dreamhd" else rb"[0-9A-Za-z]{1,20}"
+        if (
+            not self.can_rename
+            or not re.fullmatch(pattern, data)
+            or (self.app == "neomotion" and self.link == G3 and 10 <= len(data) <= 15)
+        ):
+            raise ValueError("Invalid name or name channel")
+
+    def _settings(self, notify: Notify) -> None:
+        notify(self.link.rx, _report(0x52, self.rgb + bytes([self.lamp])))
+
+    def _automatic(self, notify: Notify) -> None:
+        enabled = self.automatic if self.app == "dreamhd" else not self.automatic
+        notify(self.link.rx, _report(0x53, bytes([enabled])))
+
+    def _query(self, key: bytes, notify: Notify) -> None:
+        rx = self.link.rx
+        if key == b"\x00\x40" and self.app in ("dreamhd", "neomotion", "duroflex_wave"):
+            notify(rx, _report(0x0F, b"\0"))
+        if key == b"\x00\x40\0" and self.software:
+            notify(rx, _report(0x0E, self.software))
+            if self.picker:
+                self._automatic(notify)
+        if key in (b"\x00\x01\x00", b"\x00") and self.light and not self.silent:
+            self._settings(notify)
+        if key == b"\x00\x08" and self.massage and not self.silent:
+            self._levels(notify)
+        if key == b"\x00\x10" and self.time:
+            notify(rx, _report(0x51, self.alarm))
+        if self.app in _DREAM and key == b"\x00\x10" and len(self.remaining) == 2:
+            # Give an automatic clock reply a full query interval before the next pair.
+            self.remaining = (b"\x50", *self.remaining)
+            notify(rx, _report(0x50))
+        elif (
+            self.app not in _DREAM and not self.remaining and key == self.startup[-1] and self.time
+        ):
+            notify(rx, _report(0x50))
+
+    def _levels(self, notify: Notify) -> None:
+        if self.app == "beyosa":
+            notify(self.link.rx, _report(6, bytes((self.levels[0], 0, self.levels[1], 0, 0))))
+        else:
+            self.status(notify, 6, self.levels[0], self.levels[1], self.lamp)
+
+    def _massage(self, key: bytes, notify: Notify) -> bool:
+        if key == (b"\x11\0\0" if self.divided else b"\x11\x08") or (
+            self.app in _DREAM and key == b"\x11\x08"
+        ):
+            self.levels = [0, 0]
+        elif key == (b"\x16\0\0" if self.divided else b"\x16\x0a"):
+            if not self.short:
+                self.pending = (LONG,)
+            return True
+        elif len(key) == 3 and key[2] in (0, 2, 3, 4):
+            op, prefix, value = key
+            other = 0x22 if self.divided or self.layout in _SPLIT else 0x14
+            if op not in (0x12, other):
+                return False
+            if self.divided and prefix == 0:
+                self.pending = (LONG,)
+            elif prefix != 8 or self.layout == _BILATERAL:
+                return False
+            self.levels[int(op == other)] = value
+        else:
+            return False
+        if not self.silent:
+            self._levels(notify)
+        return True
+
+    def refresh(self, key: bytes) -> None:
+        # The two phone wake routines repeat a preset and end it with two long releases.
+        if key not in self.moves and self.app in ("dreamask", "dreamotion"):
+            self.pending = (LONG, LONG)
+
+    def _preset(self, key: bytes) -> bool:
+        op, payload = key[0], key[1:]
+        if op in (7, 8, 9) and payload == (b"\0\0" if self.divided else b"\x01"):
+            if op != 8 and self.app == "beyosa" and not self.software:
+                return False
+        elif op in (10, 11, 12, 13, 0x34, 0x35) and payload == (b"\x01" if self.short else b"\0\0"):
+            if self.app == "beyosa" and not self.software or op >= 0x34 and self.app != "beyosa":
+                return False
+            if op % 2 == 0:
+                return True
+        elif not (
+            self.yoga and (key == b"\x28\0\0" or self.app == "beyosa" and key == b"\x18\0\0")
+        ):
+            return False
+        self.pressed = key
+        self.pending = (SHORT,) if self.short else (LONG,)
+        return True
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        if key in self.startup:
+            self._query(key, notify)
+        elif key[0] == 0x50 and self.time:
+            _clock(key[1:])
+        elif key[0] == 0x51 and self.time:
+            _alarm(key[1:], yoga=self.yoga)
+            self.alarm = key[1:]
+            notify(self.link.rx, _report(0x51, self.alarm))
+        elif self._preset(key) or self.massage and self._massage(key, notify):
+            return
+        elif self.light and key == (b"\x0f" if self.short else b"\x0f\0\0"):
+            self.pending = (SHORT,) if self.short else (SHORT, LONG)
+            if self.app == "duroflex_wave":
+                self.lamp = not self.lamp
+            if self.app != "beyosa" and not self.silent:
+                self.status(notify, 5, 0, 0, self.lamp)
+        elif (
+            key[0] == 0x52
+            and self.light
+            and self.app != "duroflex_wave"
+            and (not self.silent or self.app == "neomotion")
+        ):
+            if len(key) != 8 or key[4] > 100 or key[-1] > 1:
+                raise ValueError("Invalid RGB settings")
+            self.rgb = key[1:-1]
+            self.lamp = bool(key[-1])
+            if not self.silent:
+                self._settings(notify)
+        elif key == b"\x29\0\0" and self.picker:
+            self.automatic = not self.automatic
+            self._automatic(notify)
+            if self.app == "dreamhd":
+                self.pending = (SHORT,)
+        else:
+            super().command(key, now_ms, notify)
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            declared
+            and self.drop_motion
+            and self.app == "dreamask"
+            and self.link == G3
+            and self.lost == b"\x01\x01"
+            and (name, error, detail)
+            == ("fault:link_loss", "ConnectionError", "Not connected to bed")
+        ):
+            return "The G3 link dropped during back-up, before the next refresh and release."
+        if self.app in _DREAM:
+            if error != "ValueError":
+                return None
+            if (
+                self.silent
+                and name in ("lights_toggle", "lights_on", "lights_off")
+                and declared == (name == "lights_toggle")
+                and detail == _UNKNOWN_LIGHT
+            ):
+                return (
+                    "Without a 52 report an RGB write would overwrite the unknown color and timer."
+                )
+            if declared:
+                return None
+            if (
+                self.divided
+                and name in ("massage_foot_up", "massage_foot_down")
+                and detail == "This bed model has no such massage zone"
+            ):
+                return "On divided beds the second massage zone is the right back."
+            if (
+                not self.yoga
+                and name == "preset_yoga"
+                and detail
+                == "The bed has not reported that it offers yoga. Reconnect it and try again"
+            ):
+                return "The receiver did not advertise Yoga in a software report."
+            if not self.picker:
+                feature = {"light_color": "Color", **dict.fromkeys(_AUTO, "Automatic")}.get(name)
+                if (
+                    feature
+                    and detail == f"{feature} lighting requires the bed's reported capability"
+                ):
+                    return "The light picker needs a supported layout and software report."
+            return axis_refusal(self.layout, name, error, detail)
+        if declared or error != "ServiceValidationError":
+            return None
+        if self.app == "neomotion":
+            missing = dict.fromkeys(
+                ("head_up", "head_down"), "Select the motor layout shown in the NeomotionF app."
+            )
+            if not self.can_rename:
+                missing["rename_device"] = (
+                    "The selected bed does not support changing the Bluetooth name."
+                )
+            if not self.time:
+                missing["sync_clock"] = "Contract Test Bed has no clock to set."
+            if not self.yoga:
+                missing["preset_yoga"] = (
+                    "The receiver has not reported support for this preset, or the selected memory position is unavailable."
+                )
+            if not self.light:
+                missing.update(
+                    dict.fromkeys(
+                        ("lights_toggle", "lights_on", "lights_off"),
+                        "The selected bed does not support changing the under-bed light.",
+                    )
+                )
+            if not self.picker:
+                missing.update(
+                    dict.fromkeys(
+                        ("light_color", *_AUTO),
+                        "Wait for the bed to report its light settings before changing them.",
+                    )
+                )
+            if self.light and self.silent:
+                missing.update(
+                    dict.fromkeys(
+                        ("lights_on", "lights_off"),
+                        "Wait for the bed to report its light settings before changing them.",
+                    )
+                )
+            if missing.get(name) == detail:
+                return "NeomotionF does not offer this control on the selected layout, channel or reported features."
+            return None
+        unavailable: dict[str, str] = {}
+        if not self.massage:
+            unavailable.update(dict.fromkeys(("massage_mode_step", "massage_off"), "massage"))
+        if not self.time:
+            unavailable["sync_clock"] = "clock"
+        if self.app == "beyosa":
+            unavailable.update(head_up="head_up", head_down="head_down", head_stop="neck movement")
+            unavailable.update(
+                dict.fromkeys(("feet_up", "feet_down", "feet_stop"), "foot movement")
+            )
+            if not self.software:
+                for key in ("zero_g", "anti_snore", "tv", "yoga"):
+                    unavailable[f"preset_{key}"] = key
+                unavailable.update(memory_recall_1="memory slot", memory_program_1="memory slot")
+            if not self.light or self.picker:
+                unavailable["lights_toggle"] = "under-bed light toggle"
+            if not self.picker:
+                unavailable.update(
+                    lights_on="light settings",
+                    lights_off="light settings",
+                    light_color="light color",
+                )
+                unavailable.update(dict.fromkeys(_AUTO, "automatic light"))
+        elif not self.light:
+            unavailable["lights_toggle"] = "under-bed light"
+            unavailable.update(
+                dict.fromkeys(("lights_on", "lights_off"), "light on/off without receiver state")
+            )
+        if (
+            name in unavailable
+            and detail == f"Contract Test Bed does not support {unavailable[name]}."
+        ):
+            return f"The {self.app} layout and receiver reports do not enable {unavailable[name]}."
+        return None
+
+
+def _alarm_call(app: str) -> Description:
+    if app == "dreamhd":
+        return method(
+            "configure_clock_alarm", enabled=True, weekdays=[], hour=7, minute=0, preset="zero_g"
+        )
+    if app in _DREAM:
+        return method(
+            "configure_clock_alarm",
+            enabled=True,
+            weekdays=[0, 2, 4],
+            hour=6,
+            minute=30,
+            preset="memory_1",
+            head_level=2,
+            foot_level=3,
+        )
+    days, action, back, foot = {
+        "beyosa": ([0, 6], "memory_1", 2, 0),
+        "duroflex_wave": ([0, 2, 6], "memory_2", 2, 3),
+        "neomotion": ([0, 2, 6], "zero_g", 1, 3),
+    }[app]
+    return method(
+        "configure_alarm",
+        {
+            "alarm": {
+                "reference_time": "local_start",
+                "record_identity": None,
+                "enabled": True,
+                "weekdays": days,
+                "hour": 7,
+                "minute": 30,
+                "wake_action": action,
+                "head_massage_level": back,
+                "foot_massage_level": foot,
+            }
+        },
+    )
+
+
+def _dream_recipe(route: Route) -> Recipe | None:
+    data = route.entry_data
+    app = route.bed_type
+    if app == "jiecang_app":
+        app = data.get("jiecang_app_profile", "")
+        if app not in _DREAM:
+            return None
+        layout = data.get("jiecang_app_layout")
+        if layout not in STANDARD or (app == "dreamhd" and layout == _BILATERAL):
+            return None
+        link = {"g1": G1, "g3": G3}.get(data.get("jiecang_app_transport", ""))
+    elif app == "beyosa":
+        layout = data.get("jiecang_app_layout", "standard_2")
+        if layout not in ("standard_2", _BILATERAL):
+            return None
+        link = {"g1": G1, "g3": G3}.get(data.get("beyosa_receiver", ""))
+    elif app in ("duroflex_wave", "neomotion"):
+        layout = route.variant
+        if app == "duroflex_wave":
+            if layout not in ("standard_2", "standard_3_split_upper"):
+                return None
+            links = (G1, G3)
+        else:
+            if layout not in ("standard_2", "split_after_bilateral", _BILATERAL):
+                return None
+            links = (G1, G2, G3)
+        available = [item for item in links if item.present(route)]
+        if len(available) != 1:
+            return None
+        link = available[0]
+    else:
+        return None
+    if link is None or not link.present(route):
+        return None
+    bed = DreamBed(route, app, layout, link)
+    return Recipe(
+        bed,
+        renew=(1200, 800),
+        stop_ms=1350,
+        timed_lease=app in ("neomotion", "duroflex_wave"),
+        lease_control="back_up" if app == "beyosa" else None,
+        loss_after_ms=350 if bed.drop_motion else None,
+        extra={
+            **({"fault:link_loss": method("move_back_up")} if bed.drop_motion else {}),
+            **({"alarm:enabled": _alarm_call(app)} if bed.time else {}),
+        },
+        observe_after={"alarm:enabled": ("alarm",)} if bed.time and app not in _DREAM else {},
+    )
+
+
+def build(route: Route) -> Recipe | None:
+    if route.bed_type == "jiecang":
+        for link in (G3, G1):
+            if link.tx in route.layout.get("services", {}).get(link.service, ()):
+                return Recipe(
+                    Legacy(link),
+                    finite=FiniteProbe(method("move_back_up"), 260, 140),
+                    extra={
+                        "massage:limits": steps(
+                            method("massage_off"),
+                            *(
+                                method(f"massage_{zone}_up")
+                                for zone in ("head", "foot")
+                                for _ in range(11)
+                            ),
+                            method("massage_toggle"),
+                        ),
+                    },
+                )
+        return None
+    if route.bed_type == "progressive_sleep":
+        model = route.entry_data.get("product_type")
+        if model not in ("elite", "classic"):
+            return None
+        # The first matching service supplies both roles, independently of model.
+        links = {g.service: Link(g.service, g.tx, g.rx) for g in (G1, G3)}
+        services = route.layout.get("services", {})
+        link = next((links[uuid] for uuid in services if uuid in links), None)
+        if link is None or not link.present(route):
+            return None
+        return Recipe(
+            Progressive(link, elite=model == "elite"),
+            renew=(1200, 800),
+            stop_ms=1350,
+            observe_after_notify=("lamp_on", "motor_tokens", "massage_tokens"),
+        )
+    if route.bed_type == "dreamotion_smart" and _SMART.present(route):
+        return Recipe(
+            Smart(),
+            renew=(1200, 800),
+            stop_ms=1350,
+            loss_after_ms=150,
+            extra={
+                "audio:level": set_value("number", "dreamotion_smart_acoustic_volume", 3),
+                "audio:readback": press("dreamotion_smart_refresh"),
+                "fault:link_loss": method("move_back_up"),
+                "after_reconnect:light": method("lights_off"),
+            },
+        )
+    return _dream_recipe(route)
+
+
+class Progressive(Receiver):
+    """Drift Classic/Elite. Motor and massage tokens remain opaque diagnostics."""
+
+    def __init__(self, link: Link, *, elite: bool) -> None:
+        moves = b"\x01\x02\x03\x04" + (b"\x19\x1a" if elite else b"")
+        super().__init__(link, moves, b"\0\0", (b"\x27\0\0",))
+        self.elite = elite
+        self.lamp = True
+        self.clock_ms: int | None = None
+        self.startup = (b"\x00\x01\0", b"\x00\x08\0") if elite else (b"\x00\x01\0",)
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        op = key[0]
+        if key == b"\x00\x01\0":
+            notify(self.link.rx, _report(1, bytes((10, 20, 30, 40, 0x40 if self.lamp else 0))))
+        elif key == b"\x00\x08\0" and self.elite:
+            notify(self.link.rx, _report(6, b"\x02\0\x04\0"))
+        elif op == 0x50:
+            _clock(key[1:], iso=True)
+            self.clock_ms = now_ms
+        elif op == 0x51 and self.elite:
+            if self.clock_ms is None or now_ms - self.clock_ms < 1000:
+                raise ValueError("Missing clock before alarm or early alarm")
+            if len(key) != 11 or key[1] not in range(1, 6) or key[-1] > 1:
+                raise ValueError("Invalid Drift alarm slot or lamp")
+            _alarm(key[2:-1], slotted=True)
+            self.clock_ms = None
+        elif op in range(7, 14) and key[1:] == b"\0\0":
+            if op in (11, 13):
+                self.pending = (LONG,)
+        elif self.elite and key == b"\x0f\0\0":
+            self.lamp = not self.lamp
+        elif self.elite and (
+            key in (b"\x11\0\0", b"\x16\0\0")
+            or (len(key) == 3 and key[:2] in (b"\x12\0", b"\x14\0") and key[2] in (2, 3, 4))
+        ):
+            return
+        else:
+            super().command(key, now_ms, notify)
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if self.elite or declared or error != "ServiceValidationError":
+            return None
+        if (
+            name in ("head_up", "head_down")
+            and detail == "This Drift model does not have the requested motor."
+        ):
+            return "Classic has no head motor."
+        features = {
+            "lights_toggle": "toggling the light",
+            "lights_on": "switching the light",
+            "lights_off": "switching the light",
+            "massage_off": "stopping massage",
+            "massage_mode_step": "changing massage mode",
+        }
+        if name in features and detail == f"The selected bed does not support {features[name]}.":
+            return "Only the accessory models offer light and massage controls."
+        return None
+
+
+_SMART = Link(
+    "6e40fe60-b5a3-f393-e0a9-e50e24dcca9e",
+    "6e40fe61-b5a3-f393-e0a9-e50e24dcca9e",
+    "6e40fe62-b5a3-f393-e0a9-e50e24dcca9e",
+)
+
+
+class Smart(Receiver):
+    """Dreamotion Smart. A2 reads the current A1 settings, including bed audio."""
+
+    loss_deadline_ms = 307  # The next refresh after the first write.
+
+    def __init__(self) -> None:
+        super().__init__(_SMART, bytes.fromhex("01 02 03 04 19 1a 1b 1c"), b"\0\0", (LONG,))
+        self.follow_up: tuple[bytes, ...] = ()
+        self.records = {
+            0x43: b"\x01",
+            0x40: b"\x01",
+            0x80: b"\x32",
+            0x81: bytes.fromhex("01020103"),
+            0x82: b"\x05",
+            0x45: bytes.fromhex("64ff0080012c"),
+            0x44: bytes.fromhex("64ff00003200ff00190000ff"),
+            0x87: bytes.fromhex("0305001e"),
+            0x86: b"\x00\x05",
+        }
+        self.startup = (
+            b"\0\0\0",
+            *(bytes((op, 0xA2)) + bytes(len(value)) for op, value in self.records.items()),
+            b"\x58\xa2",
+        )
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before" and self.follow_up:
+            raise ValueError("Missing Smart follow-up")
+        if action == "disconnect":
+            self.follow_up = ()
+        return super().respond(action, uuid, data, now_ms, notify)
+
+    def validate_next(self, key: bytes, now_ms: int) -> None:
+        if self.follow_up:
+            if key not in self.follow_up:
+                raise ValueError("Expected saved preview or inherent massage reset")
+            self.follow_up = ()
+        elif key[0] == 0x4C:
+            raise ValueError("Preview before save")
+
+    def command(self, key: bytes, now_ms: int, notify: Notify) -> None:
+        op = key[0]
+        if key in self.startup:
+            if op == 0x58:
+                notify(self.link.rx, bytes.fromhex("f2f25801a101fd7e"))
+            elif op:
+                notify(self.link.rx, _report(op, b"\xa1" + self.records[op]))
+            return
+        if op == 0x4C or (7 <= op <= 13 or op == 0x28) and key[1:] == b"\0\0":
+            return
+        if key[1:2] != b"\xa1" or op not in self.records or len(key) != len(self.records[op]) + 2:
+            raise ValueError("Unexpected Smart record")
+        fields = key[2:]
+        if op in (0x40, 0x43):
+            valid = fields[0] in (0, 1)
+        elif op == 0x80:
+            valid = fields[0] in (0, 0x32)
+            if fields[0] == 0x32:
+                self.follow_up = (b"\x81\xa1\0\0" + self.records[0x81][2:],)
+        elif op == 0x81:
+            valid = max(fields) <= 3
+        elif op == 0x82:
+            valid = fields[0] <= 10
+        elif op == 0x87:
+            valid = fields[0] in (1, 2, 3, 4, 5, 0xA0) and fields[1] <= 10
+        elif op == 0x86:
+            valid = (
+                fields[0] in (0, 0xA1, self.records[0x87][0]) and fields[1] == self.records[0x87][1]
+            )
+        elif op == 0x45:
+            valid = fields[0] <= 100 and int.from_bytes(fields[-2:]) in (
+                0,
+                60,
+                120,
+                180,
+                240,
+                300,
+                600,
+                900,
+                1200,
+                1500,
+                1800,
+            )
+        else:  # 44 stores three colors, 4C previews one of those exact entries.
+            valid = max(fields[::4]) <= 100
+        if not valid:
+            raise ValueError("Invalid Smart settings")
+        if op == 0x44:
+            self.follow_up = tuple(b"\x4c\xa1" + fields[i : i + 4] for i in (0, 4, 8))
+        self.records[op] = fields
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            declared
+            and self.lost == b"\x01\0\0"
+            and name == "fault:link_loss"
+            and error == "BedNotConnectedError"
+            and detail
+            == "The bed disconnected or its Bluetooth session changed. Reconnect and try again."
+        ):
+            return (
+                "The old Smart session cannot release or refresh a press on the replacement link."
+            )
+        return None
