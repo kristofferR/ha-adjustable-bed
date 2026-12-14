@@ -1450,7 +1450,12 @@
       "dr_oz:p1",
       "dr_oz:p2",
       "dr_oz:p3",
+      "lucid_app:premium_legacy",
+      "lucid_app:richmat_single",
       "malouf_app",
+      "malouf_app:props_wwr",
+      "malouf_app:s750_custom",
+      "malouf_app:s755_secondary",
       "malouf_legacy_okin",
       "malouf_new_okin"
     ],
