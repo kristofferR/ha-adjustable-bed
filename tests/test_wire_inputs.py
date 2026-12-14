@@ -21,19 +21,26 @@ def test_each_scenario_has_one_owner_and_each_bed_has_its_default() -> None:
     }
 
 
-@pytest.mark.parametrize("sid", ["konfurt:2:no_response", "softide:1:care:no_response", "hjbed:props_wwr"])
-def test_helper_characteristic_roles_match_capture(sid: str) -> None:
+@pytest.mark.parametrize(
+    ("sid", "family", "default_writes"),
+    [
+        ("konfurt:2:no_response", "keeson", ["write"]),
+        ("softide:1:care:no_response", "sleep_assistant", ["write"]),
+        ("hjbed:props_wwr", "hjbed", ["write", "write-without-response"]),
+    ],
+)
+def test_helper_characteristic_roles_match_capture(
+    sid: str, family: str, default_writes: list[str]
+) -> None:
     scenario, layout = wire_inputs.case(sid)
-    assert scenario.properties
-    family = {"konfurt": "keeson", "softide": "sleep_assistant"}.get(scenario.bed_type, "hjbed")
+    assert scenario.properties and scenario.property_target
     case = wire_store.load(family=family)["scenarios"][sid]
     props = layout["properties"]
     assert props == case["info"]["setup"]["gatt"]["properties"]
-    if scenario.property_target:
-        assert ["notify"] in props.values()
-        assert props[scenario.property_target] == ["write-without-response"]
-        _, default = wire_inputs.case(scenario.bed_type)
-        assert default["properties"][scenario.property_target] == ["write"]
+    assert ["notify"] in props.values()
+    assert props[scenario.property_target] == ["write-without-response"]
+    _, default = wire_inputs.case(scenario.bed_type)
+    assert default["properties"][scenario.property_target] == default_writes
 
 
 def test_layouts_are_local_or_explicitly_shared(tmp_path) -> None:
