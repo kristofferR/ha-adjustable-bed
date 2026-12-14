@@ -398,14 +398,27 @@ class SolaceController(ProfileExecution[SolaceProfile], BedController, SolaceAud
     def _parse_notification(self, data: bytes) -> None:
         """Update selected preset flags from Q1/Q2 replies and command echoes."""
         updates: list[StateUpdate] = []
-        selectors = {
-            0x05: "tv",
-            0x09: "zero_g",
-            0x0A: "memory_1",
-            0x0B: "memory_2",
-            0x0F: "anti_snore",
-        }
-        prefix = bytes.fromhex("FF FF FF FF 03 06 00")
+        if self._query_family == "q1":
+            prefix = bytes.fromhex("FF FF FF FF 03 12 00")
+            selectors = {
+                0xA9: "zero_g",
+                0xAA: "memory_1",
+                0xAB: "memory_2",
+                0xAF: "anti_snore",
+            }
+            # HomeKobo K2 tests AB twice. Only a TV program echo can
+            # independently establish its TV state on that route.
+            if self.profile.key == "home_k1":
+                selectors[0xA5] = "tv"
+        else:
+            prefix = bytes.fromhex("FF FF FF FF 03 06 00")
+            selectors = {
+                0x05: "tv",
+                0x09: "zero_g",
+                0x0A: "memory_1",
+                0x0B: "memory_2",
+                0x0F: "anti_snore",
+            }
         for selector, key in selectors.items():
             if prefix + bytes([selector]) in data:
                 updates.append(preset_selected(key)(True))

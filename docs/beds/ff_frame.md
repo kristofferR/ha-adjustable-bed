@@ -479,7 +479,7 @@ Replies arrive as notifications in the same framing. No app checks their
 trailers. Each profile section names the replies it consumes:
 
 - **Solace routes** and **Woosa**: substring parsers in `beds/solace/controller.py` and
-  `beds/woosa.py` (preset state `FF FF FF FF 03 06 00 <selector>`, program echoes,
+  `beds/woosa.py` (preset state `03 06 00` or `03 12 00` after the header, program echoes,
   light, volume, alarm and Woosa massage replies).
 - **BedSense**: the ordered memory-indicator rules in `profiles/ff_frame.py`.
 - **Adjustable bed app (QMS / Tri-mix)**: the shared memory and accessory indicator parser with
@@ -580,10 +580,13 @@ See [Timing](#timing). Presets are single writes without STOP.
 
 #### Notifications
 
-- Preset state: `FF FF FF FF 03 06 00` followed by selector `0A`, `0B`, `05`,
-  `09` or `0F` marks Memory 1, Memory 2, TV, Zero-G or Anti-Snore selected.
-  Program frames echoed back ([Presets](#presets), [Memory](#memory)) set or
-  clear the same flags. These flags are not position feedback.
+- Q2 replies start with `FF FF FF FF 03 06 00`. Selectors `0A`, `0B`, `05`,
+  `09` and `0F` mark Memory 1, Memory 2, TV, Zero-G and Anti-Snore selected.
+- Q1 uses `FF FF FF FF 03 12 00` with `AA`, `AB`, `A5`, `A9` and `AF` on Home K1.
+  The Home K2 app checks `AB` for both Memory 2 and TV. On K2 with Q1 the
+  integration treats `AB` as Memory 2 and requires a TV program echo to
+  change TV selection. Program echoes ([Presets](#presets), [Memory](#memory))
+  set or clear individual flags on both query families.
 - MotionFlex: brightness (`FF FF FF FF 05 00 01`, level in the next byte),
   music volume (`FF FF FF FF 01 00 15 0B`, the low nibble of the next byte,
   read as the 1-5 level the app's slider sets; other values are unknown),
