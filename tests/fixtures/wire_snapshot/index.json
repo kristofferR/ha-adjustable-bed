@@ -2096,7 +2096,9 @@
     "motomotion": [
       "motomotion",
       "motomotion:SOFA000005S00FM",
-      "motomotion:SOFA000006AD00H"
+      "motomotion:SOFA000006AD00H",
+      "motomotion:ffe0_binding",
+      "motomotion:ffe0_other_owner"
     ],
     "motosleep": [
       "motosleep",
