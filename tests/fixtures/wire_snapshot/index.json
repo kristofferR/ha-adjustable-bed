@@ -1112,6 +1112,8 @@
     ],
     "jensen": [
       "jensen",
+      "jensen:config_timeout",
+      "jensen:hardware_memory",
       "jensen:props_write",
       "jensen:props_wwr",
       "svane:jensen_linon"
