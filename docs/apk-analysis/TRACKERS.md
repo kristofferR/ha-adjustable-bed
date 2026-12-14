@@ -11,7 +11,7 @@ one table row, without scrolling past run history.
 | [#443](https://github.com/kristofferR/ha-adjustable-bed/issues/443) | The audit method and gates, plus accepted evidence for scheduled queue rows |
 | [#447](https://github.com/kristofferR/ha-adjustable-bed/issues/447) | Early and post-cutoff analyses: intake, accepted exclusions and their records |
 
-#436 finished with 327 of its 396 units merged. Its 11 `PARTIAL` and 5
+#436 finished with 321 of its 396 units merged. Its 11 `PARTIAL` and 5
 `FOLLOW-UP` rows count as done: what they leave open is too niche to keep a
 queue for. Its 31 `BLOCKED` rows, mostly apps that can no longer be downloaded,
 continue in #1670 under the same order IDs. #436 takes no new rows.
@@ -62,7 +62,8 @@ paragraph, which is the only part edited by hand.
 
 ## Queue rows
 
-Each queue row is `| Order | Status | App | Version | Details |`:
+Each #1670 row is `| Order | Status | App | iPhone | Version | Details |`.
+#436 keeps its record's layout, without the iPhone column:
 
 - **Order** is the row's stable ID. Its position in the table is its place in
   the queue.
@@ -73,6 +74,12 @@ Each queue row is `| Order | Status | App | Version | Details |`:
   ``MotoSleep · `com.HHC.MotoSleep` ``. A formal cluster lists its member
   packages instead, for example
   `` `cluster-010` · `com.okin.bedding.glory`, `com.okin.bedding.tranquil` ``.
+  An app that only exists for iPhone has its name alone.
+- **iPhone** is the App Store version of the same app, often under another
+  name, as a link to its listing, for example
+  `[MotoSleep](https://apps.apple.com/app/id1147552446)`. Add `(delisted)` when
+  it is gone from the App Store and `(probable)` when the match is a guess.
+  Write `—` when no iPhone version was found.
 - **Version** is the analyzed or acquired build as name (code), for example
   `1.2.3 (45)`, with one entry per cluster package. It is empty until an APK
   is acquired.

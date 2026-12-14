@@ -19,17 +19,25 @@ QUEUE_ROW = (
     "| 066 | MERGED | `cluster-018` · `com.richmat.fortywinks`, `com.richmat.milemont` | "
     f"1.0.1 (2), 1.0.4 (5) | [PR #825]({guard.PR_URL}825) |"
 )
+# #1670's layout adds the iPhone version of the app.
+IPHONE_ROW = (
+    "| A191 | BLOCKED | Brooklyn Bedding Adjustables · `com.richmat.brooklynbedding` | "
+    "[Brooklyn Bedding Adjustables](https://apps.apple.com/app/id1490809359) | | Not available |"
+)
 
 
-def clean_body(number: int, queue_row: str = QUEUE_ROW) -> str:
+def clean_body(number: int, queue_row: str | None = None) -> str:
     """The smallest body that satisfies a tracker's rules."""
+    header = guard.TRACKERS[number].queue_header
+    if queue_row is None:
+        queue_row = IPHONE_ROW if header == guard.IPHONE_QUEUE_HEADER else QUEUE_ROW
     parts = [guard.marker(number), "Links and purpose.", ""]
     for title, _budget in guard.TRACKERS[number].sections:
         parts += [f"## {title}", "", "Durable content in plain words.", ""]
         if guard.TRACKERS[number].has_queue and title == "Status":
             parts += [*guard.count_table([]), ""]
         if title == "Queue":
-            parts += [guard.QUEUE_START, guard.QUEUE_HEADER, "|---:|---|---|---|---|"]
+            parts += [guard.QUEUE_START, header, "|---:" + "|---" * (header.count("|") - 2) + "|"]
             parts += [queue_row, guard.QUEUE_END, ""]
     return "\n".join(parts)
 
@@ -37,6 +45,25 @@ def clean_body(number: int, queue_row: str = QUEUE_ROW) -> str:
 @pytest.mark.parametrize("number", sorted(guard.TRACKERS))
 def test_clean_body_passes(number: int) -> None:
     assert guard.lint(number, clean_body(number)) == []
+
+
+def test_1670_names_the_iphone_app_and_436_keeps_its_layout() -> None:
+    assert guard.lint(1670, clean_body(1670, QUEUE_ROW.replace("| 066 |", "| A198 |"))) != []
+    assert any(
+        "header" in p
+        for p in guard.lint(1670, clean_body(436).replace(guard.marker(436), guard.marker(1670)))
+    )
+    assert any(
+        "header" in p
+        for p in guard.lint(436, clean_body(1670).replace(guard.marker(1670), guard.marker(436)))
+    )
+    long_iphone = IPHONE_ROW.replace("[Brooklyn Bedding Adjustables]", "[" + "x" * 170 + "]")
+    assert any("160 characters" in p for p in guard.lint(1670, clean_body(1670, long_iphone)))
+    # Both layouts come out of queue_rows as the same six cells.
+    (row,) = guard.queue_rows(clean_body(436).split("\n"))
+    assert row[2].startswith("`cluster-018`") and row[3] == "" and row[4] == "1.0.1 (2), 1.0.4 (5)"
+    (row,) = guard.queue_rows(clean_body(1670).split("\n"))
+    assert row[3].startswith("[Brooklyn Bedding Adjustables]") and row[5] == "Not available"
 
 
 def test_queue_can_grow_beyond_its_old_size_limits() -> None:
@@ -172,11 +199,20 @@ def test_queue_view_is_built_from_436_alone() -> None:
     # A cluster lists its packages with one version line each; its cluster ID stays in #436.
     assert (
         "<code>com.richmat.fortywinks</code><code>com.richmat.milemont</code></td>"
-        '<td class="version"><span>1.0.1 (2)</span><span>1.0.4 (5)</span></td>'
+        '<td class="iphone"></td><td class="version"><span>1.0.1 (2)</span><span>1.0.4 (5)</span></td>'
     ) in page
     assert "<code>cluster-018</code>" not in page
     assert '<span class="name">Aeroflex</span><code>com.aeroflex.aeroflex</code>' in page
     assert "<b>2</b>Total" in page and "<b>1</b>Merged" in page and "<b>1</b>Queued" in page
+
+
+def test_queue_view_shows_the_iphone_app() -> None:
+    page = view.render(clean_body(1670))
+    assert (
+        '<td class="iphone"><a href="https://apps.apple.com/app/id1490809359" target="_blank">'
+        "Brooklyn Bedding Adjustables</a></td>"
+    ) in page
+    assert "<th>iPhone</th>" in page
 
 
 def test_pages_show_the_current_queue_and_the_workflow_guards_every_tracker() -> None:

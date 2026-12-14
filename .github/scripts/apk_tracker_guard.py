@@ -20,7 +20,7 @@ import re
 import sys
 import urllib.request
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,7 @@ class Tracker:
     intro_max_bytes: int = 1200
     has_queue: bool = False
     allow_hashes: bool = True
+    queue_header: str = ""
 
 
 # Record tables grow with every accepted unit. A body limit stays under GitHub's
@@ -47,12 +48,14 @@ _QUEUE = Tracker(
     max_bytes=None,
     has_queue=True,
     allow_hashes=False,
+    queue_header="| Order | Status | App | Version | Details |",
 )
 
 TRACKERS: dict[int, Tracker] = {
     # The first queue, closed as finished on 2026-12-13, and the queue that continues it.
+    # #1670 also names each app's iPhone version, so a row can be found by either store's name.
     436: _QUEUE,
-    1670: _QUEUE,
+    1670: replace(_QUEUE, queue_header="| Order | Status | App | iPhone | Version | Details |"),
     443: Tracker(
         sections=(
             ("Operational audit method", 34000),
@@ -81,7 +84,10 @@ TRACKERS: dict[int, Tracker] = {
 
 QUEUE_START = "<!-- phase4-queue:start -->"
 QUEUE_END = "<!-- phase4-queue:end -->"
-QUEUE_HEADER = "| Order | Status | App | Version | Details |"
+QUEUE_HEADER = _QUEUE.queue_header
+IPHONE_QUEUE_HEADER = TRACKERS[1670].queue_header
+# Rows from either layout come out of queue_rows with these six cells.
+QUEUE_COLUMNS = ("Order", "Status", "App", "iPhone", "Version", "Details")
 # Every queue status and its label in the Status count table, in lifecycle order.
 STATUSES: dict[str, str] = {
     "MERGED": "Merged",
@@ -143,16 +149,34 @@ def _compacted(line: str) -> bool:
     return len(text) >= 100 and text.count(" ") / len(text) < 0.08
 
 
-def queue_rows(lines: list[str]) -> list[list[str]]:
-    """Cells of every queue row; raises ValueError when the table is malformed."""
+def _queue_table(lines: list[str]) -> tuple[str, list[list[str]]]:
+    """The queue table's header and the raw cells of its rows; raises ValueError when malformed."""
     try:
         start, end = lines.index(QUEUE_START), lines.index(QUEUE_END)
     except ValueError:
         raise ValueError(f"queue table must sit between {QUEUE_START} and {QUEUE_END}") from None
     rows = [line for line in lines[start + 1 : end] if line.strip()]
-    if len(rows) < 2 or rows[0] != QUEUE_HEADER:
-        raise ValueError(f"queue table must start with the header {QUEUE_HEADER}")
-    return [[cell.strip() for cell in row.strip().strip("|").split("|")] for row in rows[2:]]
+    if len(rows) < 2 or rows[0] not in (QUEUE_HEADER, IPHONE_QUEUE_HEADER):
+        raise ValueError(
+            f"queue table must start with the header {QUEUE_HEADER} or {IPHONE_QUEUE_HEADER}"
+        )
+    return rows[0], [
+        [cell.strip() for cell in row.strip().strip("|").split("|")] for row in rows[2:]
+    ]
+
+
+def _columns(header: str) -> list[str]:
+    return [cell.strip() for cell in header.strip("|").split("|")]
+
+
+def queue_rows(lines: list[str]) -> list[list[str]]:
+    """Every queue row as the six QUEUE_COLUMNS cells; a table without iPhone gets it empty."""
+    header, rows = _queue_table(lines)
+    columns = _columns(header)
+    return [
+        [dict(zip(columns, cells, strict=False)).get(name, "") for name in QUEUE_COLUMNS]
+        for cells in rows
+    ]
 
 
 def _visible(cell: str) -> str:
@@ -160,18 +184,25 @@ def _visible(cell: str) -> str:
     return _LINK.sub(r"\1", cell)
 
 
-def _lint_queue(lines: list[str]) -> list[str]:
+def _lint_queue(lines: list[str], header: str) -> list[str]:
     try:
-        rows = queue_rows(lines)
+        found, rows = _queue_table(lines)
     except ValueError as error:
         return [str(error)]
+    if found != header:
+        return [f"queue table must start with the header {header}"]
+    columns = _columns(header)
     problems: list[str] = []
     seen: set[str] = set()
     for cells in rows:
-        if len(cells) != 5 or not cells[0]:
-            problems.append(f"queue row needs five cells and an order ID: {'|'.join(cells)[:80]}")
+        if len(cells) != len(columns) or not cells[0]:
+            problems.append(
+                f"queue row needs {len(columns)} cells and an order ID: {'|'.join(cells)[:80]}"
+            )
             continue
-        order, status, app, version, details = cells
+        named = dict(zip(columns, cells, strict=True))
+        order, status, app = named["Order"], named["Status"], named["App"]
+        version, details = named["Version"], named["Details"]
         if order in seen:
             problems.append(f"queue row {order} appears twice")
         seen.add(order)
@@ -193,8 +224,8 @@ def _lint_queue(lines: list[str]) -> list[str]:
             problems.append(
                 f"queue row {order}: write a cluster as `cluster-NNN` · `package`, `package`"
             )
-        for index, cell in enumerate(cells):
-            limit = MAX_APP_CELL if index == 2 else MAX_QUEUE_CELL
+        for column, cell in named.items():
+            limit = MAX_APP_CELL if column == "App" else MAX_QUEUE_CELL
             if len(_visible(cell)) > limit:
                 problems.append(f"queue row {order}: cell over {limit} characters")
     return problems
@@ -246,7 +277,7 @@ def lint(number: int, body: str) -> list[str]:
         if budget is not None and _size(section) > budget:
             problems.append(f"section {title!r} is over its {budget} byte budget")
         if tracker.has_queue and title == "Queue":
-            problems.extend(_lint_queue(section))
+            problems.extend(_lint_queue(section, tracker.queue_header))
         if tracker.has_queue and title == "Status" and COUNTS_HEADER not in section:
             problems.append(f"the Status section holds the count table {COUNTS_HEADER}")
 

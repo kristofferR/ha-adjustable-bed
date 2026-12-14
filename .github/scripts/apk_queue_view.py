@@ -74,11 +74,13 @@ def version_html(version: str) -> str:
 
 
 def _row(cells: list[str], *, version: bool = True) -> str:
-    order, status, app, release, details = cells
+    """One queue row; the queue page also shows the iPhone and Version cells."""
+    order, status, app, iphone, release, details = cells
     columns = [
         f'<td class="order">{html.escape(order)}</td>',
         f'<td><span class="chip {status_class(status)}">{html.escape(status)}</span></td>',
         f'<td class="app">{app_html(app)}</td>',
+        f'<td class="iphone">{inline(iphone)}</td>' if version else "",
         f'<td class="version">{version_html(release)}</td>' if version else "",
         f'<td class="details">{inline(details)}</td>',
     ]
@@ -110,7 +112,7 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px 8px;
 vertical-align:top}th{color:var(--muted);font-weight:600;border-top:0}tbody tr:first-child td{border-top:0}
 .order{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 table.queue{table-layout:fixed}.queue col.order{width:52px}.queue col.status{width:128px}
-.queue col.app{width:36%}.queue col.version{width:150px}
+.queue col.app{width:30%}.queue col.iphone{width:18%}.queue col.version{width:150px}
 .app .name{display:block}.app code{display:block}.app .name~code{color:var(--muted)}
 .version{color:var(--muted);font-variant-numeric:tabular-nums}.version span{display:block;white-space:nowrap}
 .app code,.version span{line-height:20px}
@@ -128,7 +130,7 @@ input{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--lin
 color:var(--text);font:inherit;margin:0 0 12px}
 .hidden{display:none!important}
 @media (max-width:760px){.queue thead,.queue colgroup{display:none}table.queue{table-layout:auto}.queue tr{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;
-padding:8px 0;border-top:1px solid var(--line)}.queue td{border:0;padding:0}.queue .app,.queue .version,.queue .details{grid-column:1/-1}}
+padding:8px 0;border-top:1px solid var(--line)}.queue td{border:0;padding:0}.queue .app,.queue .iphone,.queue .version,.queue .details{grid-column:1/-1}}
 """
 
 # Shared by both pages: read the queue issue live and render its cells like the Python side does.
@@ -146,16 +148,20 @@ function appHtml(a){const name=a.replace(/`[^`]+`/g,'').replace(/^[\\s·,]+|[\\s
 const pk=[...a.matchAll(/`([^`]+)`/g)].map(m=>m[1]).filter(p=>!p.startsWith('cluster-')).map(p=>`<code>${esc(p)}</code>`);
 return (name?`<span class="name">${esc(name)}</span>`:'')+pk.join('');}
 const versionHtml=v=>v.split(', ').filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('');
-function rowHtml([o,s,a,v,d],version=true){return `<tr data-status="${cls(s)}"><td class="order">${esc(o)}</td>`+
+function rowHtml([o,s,a,i,v,d],version=true){return `<tr data-status="${cls(s)}"><td class="order">${esc(o)}</td>`+
 `<td><span class="chip ${cls(s)}">${esc(s)}</span></td><td class="app">${appHtml(a)}</td>`+
-(version?`<td class="version">${versionHtml(v)}</td>`:'')+`<td class="details">${inline(d)}</td></tr>`;}
+(version?`<td class="iphone">${inline(i)}</td><td class="version">${versionHtml(v)}</td>`:'')+`<td class="details">${inline(d)}</td></tr>`;}
 async function getJson(path){const url=path.startsWith('https:')?path:API+path;
 const r=await fetch(url,{headers:{Accept:'application/vnd.github+json'},cache:'no-store'});
 if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}
 async function readQueue(){const body=(await getJson('/issues/__ISSUE__')).body.replace(/\\r\\n/g,'\\n');
 const a=body.indexOf('<!-- phase4-queue:start -->'),b=body.indexOf('<!-- phase4-queue:end -->');
-return body.slice(a,b).split('\\n').filter(l=>l.startsWith('| ')&&!l.startsWith('| Order'))
-.map(l=>l.trim().replace(/^\\|\\s*|\\s*\\|$/g,'').split(/\\s*\\|\\s*/));}
+const lines=body.slice(a,b).split('\\n').filter(l=>l.startsWith('| '));
+const cols=lines[0].trim().replace(/^\\|\\s*|\\s*\\|$/g,'').split(/\\s*\\|\\s*/);
+// Same six cells as queue_rows: a table without an iPhone column gets it empty.
+return lines.filter(l=>!l.startsWith('| Order')).map(l=>{const c=l.trim().replace(/^\\|\\s*|\\s*\\|$/g,'').split(/\\s*\\|\\s*/);
+const named=Object.fromEntries(cols.map((k,j)=>[k,c[j]??'']));
+return ['Order','Status','App','iPhone','Version','Details'].map(k=>named[k]??'');});}
 document.querySelector('#freshness').textContent='Reading live data…';
 const stamp=()=>new Date().toISOString().slice(0,16).replace('T',' ')+' UTC';
 """
@@ -187,7 +193,7 @@ const held=rows.filter(([o,s])=>s==='BLOCKED');
 document.querySelector('#active').innerHTML=active.map(r=>rowHtml(r,false)).join('')||'<tr><td colspan="4">No unit is in progress.</td></tr>';
 document.querySelector('#followup').innerHTML=followup.map(r=>rowHtml(r,false)).join('')||'<tr><td colspan="4">No unit needs follow-up.</td></tr>';
 document.querySelector('#held').innerHTML=held.map(r=>rowHtml(r,false)).join('');
-const byPr=new Map();rows.forEach(row=>[...row[4].matchAll(/\\[PR #(\\d+)\\]/g)].forEach(m=>byPr.set(+m[1],row)));
+const byPr=new Map();rows.forEach(row=>[...row[5].matchAll(/\\[PR #(\\d+)\\]/g)].forEach(m=>byPr.set(+m[1],row)));
 const day=new Date(Date.now()-7*864e5).toISOString().slice(0,10);
 const q=encodeURIComponent(`repo:${REPO} is:pr is:merged base:main merged:>=${day}`);
 const searchAll=async()=>{let items=[];for(let page=1;page<=5;page++){
@@ -240,8 +246,8 @@ def render(body: str) -> str:
     content = f"""<p>{_links((LIVE_STATUS, "Live status"))}</p>
 {_freshness()}
 <div class="tiles" id="counts">{_counts(rows)}</div>
-<input id="search" type="search" placeholder="Filter by row, app, package, version or PR" aria-label="Filter the queue">
-<div class="panel"><table class="queue"><colgroup><col class="order"><col class="status"><col class="app"><col class="version"><col></colgroup><thead><tr><th>#</th><th>Status</th><th>App</th><th>Version</th><th>Details</th></tr></thead>
+<input id="search" type="search" placeholder="Filter by row, app, package, iPhone app, version or PR" aria-label="Filter the queue">
+<div class="panel"><table class="queue"><colgroup><col class="order"><col class="status"><col class="app"><col class="iphone"><col class="version"><col></colgroup><thead><tr><th>#</th><th>Status</th><th>App</th><th>iPhone</th><th>Version</th><th>Details</th></tr></thead>
 <tbody id="units">
 {units}
 </tbody></table></div>"""
