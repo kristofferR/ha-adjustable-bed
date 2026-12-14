@@ -209,6 +209,22 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
                 data[field] = tuple(data[field])
         request = Request(**data)
         return lambda ctrl: ctrl.async_execute_casper_base_request(request)
+    if name in ("richmat_classic.request", "richmat_classic.resource"):
+        if "local_time" in data:
+            data["when"] = datetime.time(*data.pop("local_time"))
+        if name == "richmat_classic.resource":
+            from custom_components.adjustable_bed.beds.richmat_classic.resource_protocol import (
+                Request as ResourceRequest,
+            )
+
+            resource = ResourceRequest(**data)
+            return lambda ctrl: ctrl.execute_request(resource)
+        from custom_components.adjustable_bed.beds.richmat_classic.requests import (
+            Request as ClassicRequest,
+        )
+
+        classic = ClassicRequest(**data)
+        return lambda ctrl: ctrl.async_execute_richmat_classic_request(classic)
     if name in ("goodvibe.request", "hjbed.request"):
         if "local_time" in data:
             hour, minute = data.pop("local_time")
