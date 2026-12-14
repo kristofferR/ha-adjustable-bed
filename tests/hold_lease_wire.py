@@ -95,7 +95,7 @@ async def run_lease(
     end: End,
     drain_s: float,
     leased: bool = True,
-    timed_move: bool = False,
+    pulse_ceiling_ms: int | None = None,
     lease_s: float = 1,
     renew_after_s: float = 0,
     require_active: bool = False,
@@ -128,11 +128,11 @@ async def run_lease(
     if leased:
         # The scheduler binds the initial deadline before the operation runs.
         context.hold_deadline = asyncio.get_running_loop().time() + lease_s
-    if timed_move:
+    if pulse_ceiling_ms is not None:
         _count, delay_ms = controller.motor_pulse_settings()
         context.pulse_delay_ms = delay_ms
         context.pulse_count = controller.timed_move_repeat_count(
-            HOLD_CEILING_MS, delay_ms
+            pulse_ceiling_ms, delay_ms
         )
         # The real coordinator reads these from the command context.
         coordinator.motor_pulse_count = context.pulse_count
@@ -254,7 +254,8 @@ async def leased_hold(
                 lease_s = end_after_s if end == "expire" and end_after_s else end_after_s + 1
                 ended, split = await run_lease(
                     controller, recorder, clock, move, end_after_s=end_after_s,
-                    end=end, leased=leased, timed_move=timed_move, lease_s=lease_s,
+                    end=end, leased=leased, lease_s=lease_s,
+                    pulse_ceiling_ms=HOLD_CEILING_MS if timed_move else None,
                     drain_s=tool.DRAIN_WINDOW_S,
                 )
                 coordinator = controller._coordinator

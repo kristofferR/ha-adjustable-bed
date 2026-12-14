@@ -84,6 +84,15 @@ def ordered(commands: dict, delta: dict) -> list[tuple[str, dict]]:
             _require(call == {"background": True} and row["status"] == "background", "bad background marker")
         elif name == "disconnect":
             _require(call == {"prepare_disconnect": True} and step == len(rows) - 1, "bad disconnect action")
+        if "pulse_lease" in call:
+            move = call.get("move", {})
+            _require(
+                call["pulse_lease"] is True and call.get("mode") == "stream"
+                and call.get("lease") in ("expire", "stop") and _ms(call.get("ceiling_ms")) > 0
+                and isinstance(move, dict)
+                and move.get("entity") == "cover" and move.get("action") in ("open", "close"),
+                "pulsed leases require a streaming cover",
+            )
         if "cancel_only" in call:
             _require(
                 call["cancel_only"] is True and call.get("mode") == "finite_probe"
