@@ -1163,6 +1163,7 @@
       "comfyds",
       "comfyds:type129",
       "comfyds:type130",
+      "comfyds:type130_right",
       "comfyds:type131",
       "kaidi",
       "kaidi:floyd",
@@ -1175,8 +1176,12 @@
       "komfyd",
       "komfyd:type129",
       "komfyd:type130",
+      "komfyd:type130_both",
       "komfyd:type131",
-      "rize"
+      "rize",
+      "rize:enrollment",
+      "rize:remedy_pro",
+      "rize:type132"
     ],
     "keeson": [
       "agingplace",
