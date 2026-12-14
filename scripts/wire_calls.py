@@ -180,6 +180,14 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
             await ctrl.execute_request(request, await ctrl.prepare_request(request))
 
         return send
+    if name == "sonicsleep.request":
+        from custom_components.adjustable_bed.beds.sonicsleep.controller import (
+            Request as SonicSleepRequest,
+        )
+
+        data["days"] = tuple(data.get("days", ()))
+        sonic = SonicSleepRequest(**data)
+        return lambda ctrl: ctrl.execute_request(sonic)
     if name == "bedgear.configure":
         from custom_components.adjustable_bed.beds.bedgear.controller import (
             Request as BedgearRequest,
@@ -210,7 +218,7 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         return lambda ctrl: ctrl.set_alarm(ctrl.prepare_alarm(settings))
     if name == "ultramatic.disable_alarm":
         return _disable_ultramatic_alarm
-    if name in ("hush_base.request", "luuna.request"):
+    if name in ("hush_base.request", "luuna.request", "mlily_remote.request"):
         from custom_components.adjustable_bed.beds.casper_base.protocol import Request
 
         for field in ("days", "rgb"):

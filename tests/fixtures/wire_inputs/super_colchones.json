@@ -1,6 +1,17 @@
 {
   "layouts": {
     "super_colchones:n1": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
+    "super_colchones:n1_w1": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e"],
+        "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write"],
+        "d44bc439-abfd-45a2-b575-925416129600": ["write", "write-without-response"],
+        "d44bc439-abfd-45a2-b575-925416129601": ["notify"]
+      }
+    },
     "super_colchones:w1": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}, "properties": {"d44bc439-abfd-45a2-b575-925416129600": ["write", "write-without-response"], "d44bc439-abfd-45a2-b575-925416129601": ["notify"]}},
     "super_colchones:w2": {"services": {"0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"]}, "properties": {"d44bc439-abfd-45a2-b575-925416129622": ["write", "write-without-response"], "d44bc439-abfd-45a2-b575-925416129611": ["notify"]}},
     "super_colchones:w3": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe2-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe1-0000-1000-8000-00805f9b34fb": ["notify"]}},
@@ -16,6 +27,7 @@
     "super_colchones:afeg302:w4": {"bed_type": "super_colchones", "protocol_variant": "afeg302", "entry_data": {"protocol_variant": "afeg302"}, "layout_id": "super_colchones:w4"},
     "super_colchones:afeg302:w5": {"bed_type": "super_colchones", "protocol_variant": "afeg302", "entry_data": {"protocol_variant": "afeg302"}, "layout_id": "super_colchones:w5"},
     "super_colchones:afeg350:n1": {"bed_type": "super_colchones", "protocol_variant": "afeg350", "entry_data": {"protocol_variant": "afeg350"}, "layout_id": "super_colchones:n1"},
+    "super_colchones:afeg350:n1_w1": {"bed_type": "super_colchones", "protocol_variant": "afeg350", "entry_data": {"protocol_variant": "afeg350"}, "layout_id": "super_colchones:n1_w1", "receiver_options": {"drop_during_head": true}},
     "super_colchones:afeg350:w1": {"bed_type": "super_colchones", "protocol_variant": "afeg350", "entry_data": {"protocol_variant": "afeg350"}, "layout_id": "super_colchones:w1"},
     "super_colchones:afeg350:w2": {"bed_type": "super_colchones", "protocol_variant": "afeg350", "entry_data": {"protocol_variant": "afeg350"}, "layout_id": "super_colchones:w2"},
     "super_colchones:afeg350:w3": {"bed_type": "super_colchones", "protocol_variant": "afeg350", "entry_data": {"protocol_variant": "afeg350"}, "layout_id": "super_colchones:w3"},
