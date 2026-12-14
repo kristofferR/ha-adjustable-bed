@@ -258,7 +258,8 @@ CASES = [
         'resident',
         {},
         [
-            [0, '62741525-52f9-8864-b1ab-3b3a8d65950b', True, 'e780017e0002030405', 1, 0],
+            # Resident reads the model one second into startup, before this explicit sync.
+            [0, '62741525-52f9-8864-b1ab-3b3a8d65950b', True, 'e780017e0002030406', 1, 0],
             [100, '62741525-52f9-8864-b1ab-3b3a8d65950b', True, '0802e18001', 1, 0],
         ],
         id='resident',

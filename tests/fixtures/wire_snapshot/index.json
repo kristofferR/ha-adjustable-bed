@@ -2308,7 +2308,8 @@
       "remacro:the_brick"
     ],
     "resident": [
-      "resident"
+      "resident",
+      "resident:missing_model"
     ],
     "restonic": [
       "restonic",
@@ -2635,7 +2636,8 @@
       "rondure:side_b"
     ],
     "row_control": [
-      "row_control"
+      "row_control",
+      "row_control:zero_g_box"
     ],
     "ruf_richmat": [
       "bailey_bed_control",
@@ -2699,7 +2701,8 @@
       "tranquil"
     ],
     "serta_mp_remote": [
-      "serta_mp_remote"
+      "serta_mp_remote",
+      "serta_mp_remote:split_wwr"
     ],
     "shuda": [
       "shuda"

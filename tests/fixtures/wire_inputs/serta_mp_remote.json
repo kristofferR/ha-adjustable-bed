@@ -1,8 +1,37 @@
 {
   "layouts": {
-    "serta_mp_remote": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}}
+    "serta_mp_remote": {
+      "services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]},
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"]
+      }
+    },
+    "serta_mp_remote:split_wwr": {
+      "service_scoped": true,
+      "services": {
+        "0000fff0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write-without-response"]
+      }
+    }
   },
   "scenarios": {
-    "serta_mp_remote": {"bed_type": "serta_mp_remote", "entry_data": {"product_type": "standard"}}
+    "serta_mp_remote": {"bed_type": "serta_mp_remote", "entry_data": {"product_type": "standard"}, "environment": {"disable_angle_sensing": false}},
+    "serta_mp_remote:split_wwr": {
+      "bed_type": "serta_mp_remote",
+      "entry_data": {
+        "product_type": "standard",
+        "serta_mp_memory_1_head": 0, "serta_mp_memory_1_foot": 0,
+        "serta_mp_memory_2_head": 1, "serta_mp_memory_2_foot": 1,
+        "serta_mp_memory_3_head": 59, "serta_mp_memory_3_foot": 44,
+        "serta_mp_memory_4_head": 60, "serta_mp_memory_4_foot": 45
+      },
+      "environment": {"disable_angle_sensing": false}
+    }
   }
 }

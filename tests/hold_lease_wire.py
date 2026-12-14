@@ -111,7 +111,7 @@ async def run_lease(
     context = CommandContext(
         scheduler_token=coordinator.command_scheduler.token,
         cancel_event=cancel,
-        admitted_stop_epoch=0,
+        admitted_stop_epoch=coordinator.command_scheduler.stop_epoch,
         intent_id="lease",
         kind=CommandKind.HOLD if leased else CommandKind.COMMAND,
         group_id=None,
@@ -164,6 +164,8 @@ async def run_lease(
             if not task.cancelled():
                 raise
     else:
+        if not cancel_only:
+            coordinator.command_scheduler.stop_epoch += 1
         context.cancel_reason = CommandOutcome.STOPPED
         cancel.set()
         task.cancel()
@@ -192,7 +194,7 @@ async def _admitted_stop(
     context = CommandContext(
         scheduler_token=owner.scheduler_token,
         cancel_event=asyncio.Event(),
-        admitted_stop_epoch=owner.admitted_stop_epoch + 1,
+        admitted_stop_epoch=controller._coordinator.command_scheduler.stop_epoch,
         intent_id="stop",
         kind=CommandKind.STOP,
         group_id=None,
