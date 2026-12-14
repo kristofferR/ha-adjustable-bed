@@ -2,7 +2,7 @@
 
 The command and parser vectors and REPAIR-NOTES (R163-A1 through A3)
 distinguish Remedy III and Contempo IV. Initial massage reports come from
-the parser examples. One relative change per press, level increments, timer
+the parser examples. One relative change per press, saturating mode and level steps, timer
 cycling, state retained over link loss, malformed startup notifications and
 replies at write completion are synthetic. There is no position, clock, alarm
 or command acknowledgement.
@@ -136,7 +136,7 @@ class _Receiver:
                 step = change if self.contempo else 2 * change
                 self.report[offset] = min(255, max(0, self.report[offset] + step))
         elif self.contempo and data == _MODE:
-            self.report[6] += 1
+            self.report[6] = min(255, self.report[6] + 1)
         elif data in (_ON, _OFF, _TOGGLE, _TIMER):
             seconds = int.from_bytes(self.report[4:6], "big")
             index = self.report[4] // 2 if self.contempo else (seconds + 599) // 600

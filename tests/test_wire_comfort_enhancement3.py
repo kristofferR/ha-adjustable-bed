@@ -362,6 +362,21 @@ def _check_manual(
     ]
 
 
+@pytest.mark.parametrize(
+    ("properties", "startup"),
+    [
+        ({}, [_CHANGED, _RX, _MODEL, _FIRMWARE]),
+        ({"*": ["write", "indicate"], _CHANGED: [], _FIRMWARE: ["read"]}, [_RX, _FIRMWARE]),
+    ],
+)
+async def test_startup_uses_inherited_properties(properties: dict, startup: list[str]) -> None:
+    scenario, layout = wire_inputs.case(_MANUAL)
+    layout["properties"] = properties
+    case = await wire_snapshot.capture_scenario(scenario, layout, family=_FAMILY)
+    assert case["receiver"] == "model"
+    assert [op[1] for op in case["commands"]["connect"]["writes"]] == startup
+
+
 @pytest.mark.parametrize("role", ("service", "write_without_response", "missing_notify"))
 async def test_wrong_transport_is_refused_before_traffic(role: str) -> None:
     scenario, layout = wire_inputs.case(_FAMILY)

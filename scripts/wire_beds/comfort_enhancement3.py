@@ -264,11 +264,17 @@ class _Receiver:
 def build(route: Route) -> Recipe | None:
     services = route.layout.get("services", {})
     props = route.layout.get("properties", {})
+
+    def allows(char: str, *roles: str) -> bool:
+        # FakeServices grants all roles only when neither property entry exists.
+        offered = props.get(char, props.get("*", roles))
+        return any(role in offered for role in roles)
+
     if (
         route.bed_type != "comfort_enhancement3"
         or not {_TX, _RX}.issubset(services.get(_SERVICE, ()))
-        or "write" not in props.get(_TX, ())
-        or not {"notify", "indicate"}.intersection(props.get(_RX, ()))
+        or not allows(_TX, "write")
+        or not allows(_RX, "notify", "indicate")
     ):
         return None
     variant = route.variant
@@ -285,12 +291,10 @@ def build(route: Route) -> Recipe | None:
         return None
 
     startup = [("subscribe", _RX)]
-    if _CHANGED in services.get(_GATT, ()) and {"notify", "indicate"}.intersection(
-        props.get(_CHANGED, ())
-    ):
+    if _CHANGED in services.get(_GATT, ()) and allows(_CHANGED, "notify", "indicate"):
         startup.insert(0, ("subscribe", _CHANGED))
     for char in (_MODEL, _FIRMWARE):
-        if char in services.get(_INFO, ()) and "read" in props.get(char, ()):
+        if char in services.get(_INFO, ()) and allows(char, "read"):
             startup.append(("read", char))
 
     index = remote["selector"]

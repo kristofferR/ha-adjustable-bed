@@ -279,6 +279,24 @@ async def test_wrong_uart_roles_refuse_without_traffic(role: str) -> None:
     assert not recorder.events
 
 
+def test_contempo_mode_step_stays_within_the_report_byte() -> None:
+    _, layout = wire_inputs.case(_CONTEMPO)
+    initial = "a50b0e000599fe0301"
+    recipe = build(Route("rize_home", "contempo_iv", "renamed", layout, {}, {"massage": initial}))
+    assert recipe is not None
+    replies: list[str] = []
+
+    def notify(uuid: str, data: bytes) -> None:
+        assert uuid == _RX
+        replies.append(data.hex())
+
+    recipe.bed.respond("subscribe", _RX, b"", 0, notify)
+    mode = "05021000000000"
+    for tick, frame in enumerate((_QUERY, mode, _QUERY, mode, _QUERY)):
+        recipe.bed.respond("write", _TX, bytes.fromhex(frame), tick * 200, notify)
+    assert replies == [initial, "a50b0e000599ff0301", "a50b0e000599ff0301"]
+
+
 def test_unreleased_movement_cannot_be_hidden_by_later_commands() -> None:
     _, layout = wire_inputs.case(_REMEDY)
     recipe = build(Route("rize_home", "remedy_iii", "renamed", layout, {}))
