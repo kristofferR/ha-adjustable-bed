@@ -180,6 +180,15 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
             await ctrl.execute_request(request, await ctrl.prepare_request(request))
 
         return send
+    if name == "bedgear.configure":
+        from custom_components.adjustable_bed.beds.bedgear.controller import (
+            Request as BedgearRequest,
+        )
+
+        if data.get("rgb") is not None:
+            data["rgb"] = tuple(data["rgb"])
+        bedgear = BedgearRequest(**data)
+        return lambda ctrl: ctrl.configure(bedgear)
     if name == "betterliving2.diagnostic":
         from custom_components.adjustable_bed.beds.keeson.betterliving2 import require
         from custom_components.adjustable_bed.beds.keeson.betterliving2_services import (
