@@ -979,14 +979,19 @@
       "dunlopillo_offline:props_write",
       "dunlopillo_offline:props_wwr",
       "furnimove",
+      "furnimove:83126",
       "furnimove:dot:90167",
       "furnimove:dot:91983",
       "furnimove:dot:93558",
       "furnimove:dot:97450",
       "furnimove:dot:97544",
       "furnimove:dot:98035",
+      "furnimove:dot:missing_status",
+      "furnimove:ordinary",
       "furnimove:props_write",
-      "furnimove:props_wwr"
+      "furnimove:props_wwr",
+      "furnimove:rf",
+      "furnimove:unknown_handset"
     ],
     "glideaway_motion": [
       "glideaway_motion",
