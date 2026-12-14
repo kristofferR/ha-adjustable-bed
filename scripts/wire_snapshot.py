@@ -806,6 +806,9 @@ def plan_commands(
             "mlily_classic": 0.1, "okimattmotion": 0.35, "sherwood": 0.05, "smartrest": 0.05, "titan_enso": 0.05,
             "zinus": 0.05,
         }.get(bed_type, STOP_AFTER_S)
+        if bed_type == "bedtech" and controller.supports_single_address_pairing:
+            # Preserve the app's synchronous head-down refusal before STOP.
+            scheduled = True
         if svenson:
             scheduled, after_s = True, 0.22
         if bed_type == "yuanfang_luna":
@@ -3152,6 +3155,7 @@ async def _capture(
                     raise ValueError("cannot omit a supported hold")
                 leases = {} if refusal or recipe.blocked_hold else wire_calls.leases(
                     controller, recipe.finite, timed=recipe.timed_lease, control=recipe.lease_control,
+                    up=recipe.lease_up,
                     pulse=recipe.pulse_lease,
                 )
                 if recipe.renew:
