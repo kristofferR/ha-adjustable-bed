@@ -1,0 +1,47 @@
+{
+  "layouts": {
+    "rmcontrol:w1": {
+      "services": {
+        "0000fee9-0000-1000-8000-00805f9b34fb": [
+          "d44bc439-abfd-45a2-b575-925416129600",
+          "d44bc439-abfd-45a2-b575-925416129601"
+        ]
+      },
+      "properties": {
+        "d44bc439-abfd-45a2-b575-925416129600": ["write"],
+        "d44bc439-abfd-45a2-b575-925416129601": ["notify"]
+      }
+    },
+    "rmcontrol:n1": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]
+      }
+    }
+  },
+  "scenarios": {
+    "rmcontrol:ADRM:right:w1": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "entry_data": {"rmcontrol_product": "ADRM", "rmcontrol_side": "right"}
+    },
+    "rmcontrol:HNRN:n1": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:n1",
+      "entry_data": {"rmcontrol_product": "HNRN"}
+    },
+    "rmcontrol:MXRN:w1": {
+      "bed_type": "richmat",
+      "layout_id": "rmcontrol:w1",
+      "properties": ["write", "write-without-response"],
+      "property_target": "d44bc439-abfd-45a2-b575-925416129600",
+      "entry_data": {"rmcontrol_product": "MXRN"}
+    }
+  }
+}

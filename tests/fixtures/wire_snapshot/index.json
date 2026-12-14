@@ -2598,6 +2598,11 @@
       "rize_home:contempo_iv",
       "rize_home:remedy_iii"
     ],
+    "rmcontrol": [
+      "rmcontrol:ADRM:right:w1",
+      "rmcontrol:HNRN:n1",
+      "rmcontrol:MXRN:w1"
+    ],
     "roewa": [
       "roewa",
       "roewa:remote2Drive",
