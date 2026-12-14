@@ -60,12 +60,25 @@ def _plain(text: str) -> str:
     return _CODE.sub(r"<code>\1</code>", text)
 
 
+def _with_links(text: str) -> str:
+    """Escaped text whose markdown links stay links, such as an app name linking its store page."""
+    parts: list[str] = []
+    last = 0
+    for match in _MD_LINK.finditer(text):
+        parts.append(html.escape(text[last : match.start()]))
+        label, url = html.escape(match[1]), html.escape(match[2])
+        parts.append(f'<a href="{url}" target="_blank">{label}</a>')
+        last = match.end()
+    parts.append(html.escape(text[last:]))
+    return "".join(parts)
+
+
 def app_html(app: str) -> str:
     """An app cell: its name, if any, over its package IDs. Cluster IDs stay in the issue."""
     name = _CODE.sub("", app).strip(" ·,")
     packages = [p for p in _CODE.findall(app) if not p.startswith("cluster-")]
     listed = "".join(f"<code>{html.escape(p)}</code>" for p in packages)
-    return (f'<span class="name">{html.escape(name)}</span>' if name else "") + listed
+    return (f'<span class="name">{_with_links(name)}</span>' if name else "") + listed
 
 
 def version_html(version: str) -> str:
@@ -144,9 +157,12 @@ const plain=t=>esc(t).replace(/(^|[^\\w\\/#])#(\\d+)\\b/g,(x,p,n)=>`${p}<a href=
 function inline(t){const re=/\\[([^\\]]+)\\]\\((https:\\/\\/[^)\\s]+)\\)/g;let out='',last=0,m;
 while((m=re.exec(t))){out+=plain(t.slice(last,m.index))+`<a href="${esc(m[2])}" target="_blank">${esc(m[1])}</a>`;last=re.lastIndex;}
 return out+plain(t.slice(last));}
+function withLinks(t){const re=/\\[([^\\]]+)\\]\\((https:\\/\\/[^)\\s]+)\\)/g;let out='',last=0,m;
+while((m=re.exec(t))){out+=esc(t.slice(last,m.index))+`<a href="${esc(m[2])}" target="_blank">${esc(m[1])}</a>`;last=re.lastIndex;}
+return out+esc(t.slice(last));}
 function appHtml(a){const name=a.replace(/`[^`]+`/g,'').replace(/^[\\s·,]+|[\\s·,]+$/g,'');
 const pk=[...a.matchAll(/`([^`]+)`/g)].map(m=>m[1]).filter(p=>!p.startsWith('cluster-')).map(p=>`<code>${esc(p)}</code>`);
-return (name?`<span class="name">${esc(name)}</span>`:'')+pk.join('');}
+return (name?`<span class="name">${withLinks(name)}</span>`:'')+pk.join('');}
 const versionHtml=v=>v.split(', ').filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('');
 function rowHtml([o,s,a,i,v,d],version=true){return `<tr data-status="${cls(s)}"><td class="order">${esc(o)}</td>`+
 `<td><span class="chip ${cls(s)}">${esc(s)}</span></td><td class="app">${appHtml(a)}</td>`+

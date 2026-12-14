@@ -74,7 +74,11 @@ Each #1670 row is `| Order | Status | App | iPhone | Version | Details |`.
   ``MotoSleep · `com.HHC.MotoSleep` ``. A formal cluster lists its member
   packages instead, for example
   `` `cluster-010` · `com.okin.bedding.glory`, `com.okin.bedding.tranquil` ``.
-  An app that only exists for iPhone has its name alone.
+  An app that only exists for iPhone has its name alone. In #1670 the name
+  links the app's Android store page: Google Play while the app is there,
+  otherwise the store or APK mirror that still has it, for example
+  ``[MotoSleep](https://play.google.com/store/apps/details?id=com.HHC.MotoSleep) · `com.HHC.MotoSleep` ``.
+  A name stays plain when no store has the app any more.
 - **iPhone** is the App Store version of the same app, often under another
   name, as a link to its listing, for example
   `[MotoSleep](https://apps.apple.com/app/id1147552446)`. Add `(delisted)` when

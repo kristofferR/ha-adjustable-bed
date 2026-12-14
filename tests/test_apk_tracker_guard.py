@@ -206,6 +206,19 @@ def test_queue_view_is_built_from_436_alone() -> None:
     assert "<b>2</b>Total" in page and "<b>1</b>Merged" in page and "<b>1</b>Queued" in page
 
 
+def test_app_name_links_its_android_store_page() -> None:
+    store = "https://apkpure.com/x/com.richmat.brooklynbedding"
+    row = IPHONE_ROW.replace(
+        "Brooklyn Bedding Adjustables · ", f"[Brooklyn Bedding Adjustables]({store}) · ", 1
+    )
+    body = clean_body(1670, row)
+    assert guard.lint(1670, body) == []
+    assert (
+        f'<span class="name"><a href="{store}" target="_blank">Brooklyn Bedding Adjustables</a>'
+        "</span><code>com.richmat.brooklynbedding</code>"
+    ) in view.render(body)
+
+
 def test_queue_view_shows_the_iphone_app() -> None:
     page = view.render(clean_body(1670))
     assert (
