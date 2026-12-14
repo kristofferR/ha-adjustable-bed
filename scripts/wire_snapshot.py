@@ -117,7 +117,10 @@ Schema 4 adds these replay inputs and outputs:
   Home Assistant zone, or ``local_wall`` for the same reading without a zone.
   A routine carries its fields under ``routine``. A live alarm binds the record
   identity from the controller after the previous check. A service names the
-  action with all its typed fields in ``data``. An overlap lists two motions
+  action with all its typed fields in ``data``. The alarm field ``local_time``
+  is [hour, minute] with seconds set to zero. ``hjbed.request`` uses that
+  wall time and ``goodvibe.request`` combines it with the local date and
+  time zone at the start of the capture. An overlap lists two motions
   (motor, action, offset and duration in milliseconds). A cover timed_move has
   an up flag and a duration in ms. A STOP wraps a move with a delay and scheduler
   flag. A lease wraps a move with its mode, ceiling, duration and end offset.
@@ -3094,6 +3097,10 @@ async def _capture(
                 controller.alarm_capability or scenario.bed_type == "sonicsleep"
                 or (hush_clock and controller.product[4])
                 or (type(controller) is GoodVibeController and controller.menu_available("alarm"))
+                or (
+                    scenario.bed_type == "hjbed" and controller.product.alarms
+                    and "alarm" in controller.protocol_diagnostics["features"]
+                )
             ):
                 time_controls.append("alarm")
         refusal = (recorded["connect"]["call"].get("refusal") if recorded is not None
