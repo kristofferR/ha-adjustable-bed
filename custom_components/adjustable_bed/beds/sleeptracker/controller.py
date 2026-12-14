@@ -690,9 +690,6 @@ class SleeptrackerController(BedController):
 
     @property
     def motor_control_specs(self) -> tuple[MotorControlSpec, ...]:
-        axes: tuple[p.Axis, ...] = (
-            ("head", "foot", "lumbar") if self._model.lumbar else ("head", "foot")
-        )
         return tuple(
             MotorControlSpec(
                 "back" if axis == "head" else "legs" if axis == "foot" else axis,
@@ -701,7 +698,7 @@ class SleeptrackerController(BedController):
                 _axis_command(axis, "down"),
                 _axis_command(axis, "stop"),
             )
-            for axis in axes
+            for axis in self._model.axes
         )
 
     async def move_head_up(self) -> None:
@@ -1246,6 +1243,15 @@ class SleeptrackerController(BedController):
                 entity_registry_enabled_default=False,
             )
             for key in keys
+        ) + tuple(
+            ControllerStateSensorSpec(
+                "sleeptracker_" + axis + "_pulse_count",
+                "sleeptracker_" + axis + "_pulse_count",
+                _field_key(axis + "_pulse_count"),
+                "mdi:counter",
+                native_unit_of_measurement="pulses",
+            )
+            for axis in self._model.axes
         )
 
     async def set_sound_massage(self, on: bool) -> None:
@@ -1283,6 +1289,12 @@ class SleeptrackerController(BedController):
                 "mdi:lightbulb",
                 entity_registry_enabled_default=True,
                 card=CARD_LIGHTING,
+            ),
+            ControllerStateBinarySensorSpec(
+                "sleeptracker_wireless_sync",
+                "sleeptracker_wireless_sync",
+                _field_key("wireless_sync"),
+                "mdi:link-variant",
             ),
         ) + (
             (

@@ -29,7 +29,8 @@ controls the bed directly over Bluetooth, as Tempur Sleeptracker-AI
 | Feature | Supported |
 |---------|-----------|
 | Motor Control | ✅ Back, legs, lumbar (layout-dependent; generic layout back and legs) |
-| Position Feedback | ❌ |
+| Position Feedback | ⚠️ Read-only motor positions in pulses on processors that report them |
+| Wireless sync | ✅ Read-only status when reported |
 | Presets | ✅ Flat, Zero G, Anti-Snore, TV, favorite 1 / favorite 2 (layout-dependent) |
 | Preset save | ✅ Zero G, Anti-Snore, TV and favorites; Flat cannot be saved; processor types 5, 6 and 7 disable saving |
 | Massage | ✅ Pattern on all layouts; head/foot steps on supported layouts; premium 28/40 Hz, wave, wind-down, strength and pattern selects |
@@ -112,8 +113,9 @@ its Tempur-specific massage and preset workarounds are removed.
 
 - These are app controls, not a measurement of physical motor count. Wire
   `head` is exposed as HA **Back**, and wire `foot` as **Legs**.
-- The bed reports no position, angle, percentage or height. Raw
-  motor/massager bitfields remain diagnostic metadata and never create
+- The generic layout has no lumbar position sensor. The processor does not
+  report bed height.
+- Raw motor and massager bitfields are diagnostic metadata. They never create
   additional axes.
 - Select the persisted app layout explicitly. Hello names `SLIM_GOOD`,
   `SLIM_BETTER` and `SLIM_BEST` alias 17, 18 and 19 in the app, while saved Slim
@@ -329,7 +331,25 @@ status snapshot, independent of the configured snapshot side.
 
 ## State
 
-Refresh reads motor status.
+### Motor positions and wireless sync
+
+On the device page, enable **Back motor position**, **Legs motor position**,
+**Lumbar motor position** (where available) and **Wireless sync** under
+diagnostics. These read-only sensors are disabled by default.
+
+A single status snapshot can report `motor.pulseCount` under `head`, `foot`
+and `lumbar`, plus a separate `wirelessSync` flag. The processor supplies no
+calibration for degrees or percentages, so Home Assistant shows pulses.
+Each sensor stays unknown until its first reading. Zero pulses and sync off
+are valid readings. Missing fields and two-snapshot replies leave these
+readings unchanged.
+
+Home Assistant reads motor status on connection and when you refresh.
+Command replies and incoming status notifications can also update the sensors.
+It is unconfirmed whether using the remote or app triggers a notification
+while Home Assistant stays connected.
+
+### Other reported state
 
 - One snapshot reports pattern, raw head/foot massage strength and safety light.
   Two snapshots report only the selected ordinal's pattern.
@@ -341,7 +361,6 @@ Refresh reads motor status.
 - Within a consumed snapshot, a missing field still takes the app's default.
 - Climate updates only from a single snapshot's nested fan object, clamps levels
   to 0–3 and retains absent fields.
-- There is no invented frequency, timer or axis feedback.
 - Disconnect clears authentication but keeps the last reported state, because
   the processor drops the link shortly after each command; the next connection's
   status replaces it.
@@ -399,3 +418,5 @@ Based on Sleeptracker 3.6.2 (`com.fullpower.applications.horizon`). An
 ActiveBreeze STS-60 user has confirmed setup, strength/climate readback, Wave
 Form One and lumbar movement in
 [issue #693](https://github.com/kristofferR/ha-adjustable-bed/issues/693).
+An ActiveBreeze small STS-60 snapshot shows motor pulse counts and wireless
+sync in [issue #1668](https://github.com/kristofferR/ha-adjustable-bed/issues/1668).

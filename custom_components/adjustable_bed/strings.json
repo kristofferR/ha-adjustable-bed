@@ -7825,6 +7825,15 @@
       "sleeptracker_layout": {
         "name": "Foundation layout"
       },
+      "sleeptracker_head_pulse_count": {
+        "name": "Back motor position"
+      },
+      "sleeptracker_foot_pulse_count": {
+        "name": "Legs motor position"
+      },
+      "sleeptracker_lumbar_pulse_count": {
+        "name": "Lumbar motor position"
+      },
       "sleeptracker_left_commanded_timer_seconds": {
         "name": "Left ActiveBreeze run time"
       },
@@ -9620,6 +9629,9 @@
       },
       "sleeptracker_light_on": {
         "name": "Safety light"
+      },
+      "sleeptracker_wireless_sync": {
+        "name": "Wireless sync"
       },
       "sleeptracker_wind_down_running": {
         "name": "Wind-down"

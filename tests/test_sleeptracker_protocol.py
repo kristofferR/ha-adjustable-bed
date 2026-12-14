@@ -258,6 +258,19 @@ def test_malformed_or_orphan_frames_are_rejected(frame) -> None:
         p.Reassembler().feed(frame)
 
 
+def test_motor_readings_survive_partial_invalid_and_split_replies() -> None:
+    snapshot = {"head": {"motor": {"pulseCount": 6448}}, "wirelessSync": True}
+    state = p.status({"body": {"snapshots": [snapshot]}}, 0, {})
+    for snapshots in (
+        [{"head": {"massage": {"strength": 4}}}],
+        [{"head": {"motor": {"pulseCount": True}}, "wirelessSync": "false"}],
+        [{"side": 0, "head": {"motor": {"pulseCount": 0}}, "wirelessSync": False}, {"side": 1}],
+    ):
+        state = p.status({"body": {"snapshots": snapshots}}, 0, state)
+        assert state["head_pulse_count"] == 6448
+        assert state["wireless_sync"] is True
+
+
 def test_remote_and_climate_parser_rules_stay_distinct() -> None:
     prior = {"left_heating": True, "left_level": 2, "right_level": 1}
     value = {
