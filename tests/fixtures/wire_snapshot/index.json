@@ -2680,9 +2680,12 @@
     "ruf_richmat": [
       "bailey_bed_control",
       "bailey_bed_control:model_2i",
+      "bailey_bed_control:model_2i:ver2",
       "bailey_bed_control:model_j2rm",
       "richmat_americanstar",
+      "richmat_americanstar:auto_karm:restored",
       "richmat_americanstar:model_2i",
+      "richmat_americanstar:model_2i:ver2",
       "richmat_americanstar:model_karm",
       "richmat_tx",
       "richmat_tx:model_3i",

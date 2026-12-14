@@ -1,34 +1,53 @@
 {
   "layouts": {
-    "bailey_bed_control": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "bailey_bed_control:model_2i": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "bailey_bed_control:model_j2rm": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "richmat_americanstar": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "richmat_americanstar:model_2i": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "richmat_americanstar:model_karm": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "richmat_tx": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "richmat_tx:model_3i": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "richmat_tx:model_ldrm": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "ruf_betten": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "ruf_betten:model_bqrm": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "wsilver_products": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "wsilver_products:model_6brm": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}},
-    "wsilver_products:model_l4rm": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}}
+    "ruf_richmat:multi": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"],
+        "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"],
+        "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"],
+        "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"],
+        "d44bc439-abfd-45a2-b575-925416129600": ["write", "write-without-response"],
+        "d44bc439-abfd-45a2-b575-925416129601": ["notify"],
+        "d44bc439-abfd-45a2-b575-925416129622": ["write", "write-without-response"],
+        "d44bc439-abfd-45a2-b575-925416129611": ["notify"],
+        "0000ffe2-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"],
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"],
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    },
+    "ruf_richmat:w1": {
+      "services": {
+        "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]
+      },
+      "properties": {
+        "d44bc439-abfd-45a2-b575-925416129600": ["write"],
+        "d44bc439-abfd-45a2-b575-925416129601": ["notify"]
+      }
+    }
   },
   "scenarios": {
-    "bailey_bed_control": {"bed_type": "bailey_bed_control"},
-    "bailey_bed_control:model_2i": {"bed_type": "bailey_bed_control", "protocol_variant": "model_2i"},
-    "bailey_bed_control:model_j2rm": {"bed_type": "bailey_bed_control", "protocol_variant": "model_j2rm"},
-    "richmat_americanstar": {"bed_type": "richmat_americanstar"},
-    "richmat_americanstar:model_2i": {"bed_type": "richmat_americanstar", "protocol_variant": "model_2i"},
-    "richmat_americanstar:model_karm": {"bed_type": "richmat_americanstar", "protocol_variant": "model_karm"},
-    "richmat_tx": {"bed_type": "richmat_tx"},
-    "richmat_tx:model_3i": {"bed_type": "richmat_tx", "protocol_variant": "model_3i"},
-    "richmat_tx:model_ldrm": {"bed_type": "richmat_tx", "protocol_variant": "model_ldrm"},
-    "ruf_betten": {"bed_type": "ruf_betten"},
-    "ruf_betten:model_bqrm": {"bed_type": "ruf_betten", "protocol_variant": "model_bqrm"},
-    "wsilver_products": {"bed_type": "wsilver_products"},
-    "wsilver_products:model_6brm": {"bed_type": "wsilver_products", "protocol_variant": "model_6brm"},
-    "wsilver_products:model_l4rm": {"bed_type": "wsilver_products", "protocol_variant": "model_l4rm"}
+    "bailey_bed_control": {"bed_type": "bailey_bed_control", "entry_data": {"ble_device_name": "STAR252201123456"}, "layout_id": "ruf_richmat:multi"},
+    "bailey_bed_control:model_2i": {"bed_type": "bailey_bed_control", "protocol_variant": "model_2i", "layout_id": "ruf_richmat:multi"},
+    "bailey_bed_control:model_2i:ver2": {"bed_type": "bailey_bed_control", "protocol_variant": "model_2i", "layout_id": "ruf_richmat:multi", "environment": {"disable_angle_sensing": false}, "receiver_options": {"ver2": true}},
+    "bailey_bed_control:model_j2rm": {"bed_type": "bailey_bed_control", "protocol_variant": "model_j2rm", "layout_id": "ruf_richmat:multi", "receiver_options": {"waist": true, "diagnostics": true}},
+    "richmat_americanstar": {"bed_type": "richmat_americanstar", "entry_data": {"ble_device_name": "STAR252201123456"}, "layout_id": "ruf_richmat:multi"},
+    "richmat_americanstar:auto_karm:restored": {"bed_type": "richmat_americanstar", "entry_data": {"ble_device_name": "KARM01234567"}, "layout_id": "ruf_richmat:w1", "restored_state": {"legacy_command_mode": "right"}, "receiver_options": {"drop_during_head": true}},
+    "richmat_americanstar:model_2i": {"bed_type": "richmat_americanstar", "protocol_variant": "model_2i", "layout_id": "ruf_richmat:multi", "receiver_options": {"countdown": true}},
+    "richmat_americanstar:model_2i:ver2": {"bed_type": "richmat_americanstar", "protocol_variant": "model_2i", "layout_id": "ruf_richmat:multi", "receiver_options": {"ver2": true}, "environment": {"disable_angle_sensing": false}},
+    "richmat_americanstar:model_karm": {"bed_type": "richmat_americanstar", "protocol_variant": "model_karm", "layout_id": "ruf_richmat:multi", "receiver_options": {"restoring_mode": true}},
+    "richmat_tx": {"bed_type": "richmat_tx", "entry_data": {"ble_device_name": "STAR252201123456"}, "layout_id": "ruf_richmat:multi"},
+    "richmat_tx:model_3i": {"bed_type": "richmat_tx", "protocol_variant": "model_3i", "layout_id": "ruf_richmat:multi", "receiver_options": {"countdown": true}},
+    "richmat_tx:model_ldrm": {"bed_type": "richmat_tx", "protocol_variant": "model_ldrm", "layout_id": "ruf_richmat:multi", "receiver_options": {"diagnostics": true}},
+    "ruf_betten": {"bed_type": "ruf_betten", "layout_id": "ruf_richmat:multi", "receiver_options": {"waist": true, "diagnostics": true}},
+    "ruf_betten:model_bqrm": {"bed_type": "ruf_betten", "protocol_variant": "model_bqrm", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products": {"bed_type": "wsilver_products", "entry_data": {"ble_device_name": "STAR252201123456"}, "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_6brm": {"bed_type": "wsilver_products", "protocol_variant": "model_6brm", "layout_id": "ruf_richmat:multi"},
+    "wsilver_products:model_l4rm": {"bed_type": "wsilver_products", "protocol_variant": "model_l4rm", "layout_id": "ruf_richmat:multi", "receiver_options": {"diagnostics": true}}
   }
 }
