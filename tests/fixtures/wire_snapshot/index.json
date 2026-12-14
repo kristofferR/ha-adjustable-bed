@@ -1062,7 +1062,8 @@
     "hjbed": [
       "hjbed",
       "hjbed:props_write",
-      "hjbed:props_wwr"
+      "hjbed:props_wwr",
+      "hjbed:restored_rfrn_nordic"
     ],
     "hush_base": [
       "hush_base",
