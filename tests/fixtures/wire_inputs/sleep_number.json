@@ -1,10 +1,12 @@
 {
   "layouts": {
-    "sleep_number": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["421e00f3-ae76-4c49-ab6e-39e4df4a5333", "8d4675a5-b5fa-42b2-b587-0ee71c46b709"]}},
-    "sleep_number_mcr": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["ffffd1fd-388d-938b-344a-939d1f6efee1", "ffffd1fd-388d-938b-344a-939d1f6efee2"]}}
+    "sleep_number": {"services": {"09d23fae-90e6-44c2-95b6-0b3d0f1abf25": ["8d4675a5-b5fa-42b2-b587-0ee71c46b709", "e8d06e2a-c987-48f8-93a8-4d18d56b4337", "0ec9a5a3-8ac3-4582-92f3-1666421f323d", "421e00f3-ae76-4c49-ab6e-39e4df4a5333"]}, "properties": {"8d4675a5-b5fa-42b2-b587-0ee71c46b709": ["read"], "e8d06e2a-c987-48f8-93a8-4d18d56b4337": ["read"], "0ec9a5a3-8ac3-4582-92f3-1666421f323d": ["read", "write-without-response", "notify"], "421e00f3-ae76-4c49-ab6e-39e4df4a5333": ["read", "write-without-response", "notify"]}},
+    "sleep_number_mcr": {"services": {"ffffd1fd-388d-938b-344a-939d1f6efee0": ["ffffd1fd-388d-938b-344a-939d1f6efee1", "ffffd1fd-388d-938b-344a-939d1f6efee2"]}, "properties": {"ffffd1fd-388d-938b-344a-939d1f6efee1": ["notify"], "ffffd1fd-388d-938b-344a-939d1f6efee2": ["write", "write-without-response"]}}
   },
   "scenarios": {
-    "sleep_number": {"bed_type": "sleep_number", "replies": {"read:8d4675a5-b5fa-42b2-b587-0ee71c46b709": "00112233445566778899aabbccddeeff"}, "startup": ["async_discover_capabilities", "start_notify", "query_config"]},
+    "sleep_number": {"bed_type": "sleep_number", "environment": {"disable_angle_sensing": false}, "startup": ["async_discover_capabilities", "start_notify", "query_config"]},
+    "sleep_number:footwarmer": {"environment": {"disable_angle_sensing": false}, "receiver_options": {"footwarmer": true}, "bed_type": "sleep_number", "layout_id": "sleep_number", "startup": ["async_discover_capabilities", "start_notify", "query_config"]},
+    "sleep_number:unbonded": {"receiver_options": {"bonded": false}, "bed_type": "sleep_number", "layout_id": "sleep_number", "startup": ["async_discover_capabilities", "start_notify", "query_config"]},
     "sleep_number_mcr": {"bed_type": "sleep_number_mcr", "startup": ["async_discover_capabilities", "start_notify", "query_config"]}
   }
 }
