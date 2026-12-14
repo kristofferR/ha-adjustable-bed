@@ -37,6 +37,12 @@ PRESETS = ("all_flat", "zero_g", "anti_snore", "user_favorite", "tv_pc", "favori
 # The premium remote draws reported strengths 4/6/8 as one to three bars and
 # any other value as none.
 STRENGTH_LEVELS = {4: "1", 6: "2", 8: "3"}
+# Upper bound for an absolute pulse-count target. The app only sends fixed
+# counts; an STS-60 raised fully reported about 13900 head and 13400 foot
+# pulses (#1668), and the motors stop at their own end limits.
+MAX_PULSE_COUNT = 20000
+# Axes an absolute target was field-verified on (#1668). Lumbar was not tested.
+SEEK_AXES: tuple[Axis, ...] = ("head", "foot")
 # Reported massagePattern 1-3 is Wave Form One/Two/Three; the app draws any
 # other value as off (split processors were seen idling at 4).
 PATTERNS = {1: "one", 2: "two", 3: "three"}
@@ -263,6 +269,29 @@ def animation(statements: list[Json], token: str | None) -> bytes:
     )
 
 
+def _pulse_counts(values: tuple[tuple[Axis, int], ...], side: int, delay: int) -> Json:
+    """The app's absolute target statement, as its video sequence sends it."""
+    return {
+        "type": "command",
+        "command": {
+            "pulseCounts": {
+                "position": {"side": side},
+                "pulseCountSettings": [
+                    {"location": axis, "pulseCount": count} for axis, count in values
+                ],
+            }
+        },
+        "startDelayMs": delay,
+    }
+
+
+def seek(axis: Axis, count: int, side: int, token: str | None) -> bytes:
+    """Move one axis to an absolute pulse count; the processor stops it there."""
+    if axis not in SEEK_AXES or type(count) is not int or not 0 <= count <= MAX_PULSE_COUNT:
+        raise ValueError(f"Choose a whole number of pulses from 0 to {MAX_PULSE_COUNT}")
+    return animation([_pulse_counts(((axis, count),), side, 0)], token)
+
+
 def wave(request: Request, side: int, token: str | None) -> bytes:
     strength = {28: 4, 40: 5, 52: 3, 68: 2, 88: 1}[request.frequency]
     return animation(
@@ -305,23 +334,10 @@ def local_animation(side: int, token: str | None) -> bytes:
     def action(feature: str, value: str, delay: int) -> Json:
         return statement({feature: {"position": position, "action": value}}, delay)
 
-    def counts(values: tuple[tuple[str, int], ...], delay: int) -> Json:
-        return statement(
-            {
-                "pulseCounts": {
-                    "position": position,
-                    "pulseCountSettings": [
-                        {"location": axis, "pulseCount": count} for axis, count in values
-                    ],
-                }
-            },
-            delay,
-        )
-
     return animation(
         [
             statement({"preset": {"position": position, "name": "all_flat"}}, 0),
-            counts((("head", 4000), ("foot", 5000)), 11000),
+            _pulse_counts((("head", 4000), ("foot", 5000)), side, 11000),
             action("speakerSync", "off", 15000),
             action("speakerSync", "on", 0),
             action("massage", "toggle", 0),
@@ -330,7 +346,7 @@ def local_animation(side: int, token: str | None) -> bytes:
             action("speakerSync", "on", 0),
             action("massage", "toggle", 0),
             action("speakerSync", "off", 38000),
-            counts((("head", 6000),), 7000),
+            _pulse_counts((("head", 6000),), side, 7000),
             statement({"preset": {"position": position, "name": "all_flat"}}, 34000),
         ],
         token,
