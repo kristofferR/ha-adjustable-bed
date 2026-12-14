@@ -4,10 +4,10 @@
   },
   "scenarios": {
     "ergomotion_4": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "H"}},
-    "ergomotion_4:4194RGB": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "4194RGB"}, "replies": {"0000ffe4-0000-1000-8000-00805f9b34fb": "f0000000000000000000000001000010203000"}, "layout_id": "ergomotion_4"},
+    "ergomotion_4:4194RGB": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "4194RGB"}, "layout_id": "ergomotion_4"},
     "ergomotion_4:M10": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "M10"}, "layout_id": "ergomotion_4"},
     "ergomotion_4:M14": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "M14", "ble_device_name": "KSBT03CP123"}, "layout_id": "ergomotion_4"},
-    "ergomotion_4:M19": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "M19"}, "replies": {"0000ffe4-0000-1000-8000-00805f9b34fb": "f0000000000000000000000001000010203000"}, "layout_id": "ergomotion_4"},
+    "ergomotion_4:M19": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "M19"}, "layout_id": "ergomotion_4"},
     "ergomotion_4:M22": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "M22"}, "layout_id": "ergomotion_4"},
     "ergomotion_4:M30": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "M30"}, "layout_id": "ergomotion_4"},
     "ergomotion_4:custom": {"bed_type": "ergomotion_4", "entry_data": {"product_type": "custom", "ergomotion4_product_name": "Custom", "ergomotion4_model_keys": ["o1", "o2", "o3", "o4"], "ergomotion4_massage_keys": ["m1", "m2", "m5", "m6"], "has_light": true}, "layout_id": "ergomotion_4"}
