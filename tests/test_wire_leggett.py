@@ -143,6 +143,34 @@ def test_comfort_heartbeat_state_and_split_bed_info(cases: dict[str, Trace]) -> 
     }
 
 
+async def test_comfort_bed_info_waits_for_the_connecting_command() -> None:
+    scenario, layout = wire_inputs.case("lp_comfort:10010")
+    clock = wire_snapshot.FakeClock()
+    with wire_snapshot.virtual_time(clock):
+        recorder = wire_snapshot.Recorder(clock)
+        scenario, client = wire_snapshot.capture_client(
+            scenario, recorder, layout, family="leggett"
+        )
+        controller = await wire_snapshot._build(scenario, client)
+        async with controller._coordinator._command_lock:
+            assert (await wire_snapshot._connect(controller, recorder, clock))["status"] == "ok"
+            assert b"ESP SERIAL" not in [event[3] for event in recorder.events]
+            (inspection,) = controller._info_tasks
+            assert not inspection.done()
+            start = len(recorder.events)
+
+        await inspection
+        assert [event[3] for event in recorder.events[start:]] == [
+            b"ESP SERIAL",
+            b"FLOOKUP",
+            b"FGET",
+            b"SYNC STATUS",
+            b"S ESP VER",
+            b"S STM VER",
+            b"S ESP SERIAL",
+        ]
+
+
 def test_comfort_catalog_and_motion_ack(cases: dict[str, Trace]) -> None:
     # December 5 catalog. In particular, profile 8 has two motors despite its label.
     axes = {
