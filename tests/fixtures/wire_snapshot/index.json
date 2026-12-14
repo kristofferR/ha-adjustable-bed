@@ -524,6 +524,7 @@
     ],
     "bf_cherish": [
       "bf",
+      "bf:duplicate_roles",
       "cherish"
     ],
     "calma": [
