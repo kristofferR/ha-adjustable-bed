@@ -318,7 +318,8 @@
     ],
     "baseremote": [
       "richmat_classic_apps:baseremote:6BRM",
-      "richmat_classic_apps:baseremote:6BRM:nordic"
+      "richmat_classic_apps:baseremote:6BRM:nordic",
+      "richmat_classic_apps:baseremote:BURM"
     ],
     "bedgear": [
       "adjustable_lift_bed",
@@ -1418,7 +1419,8 @@
       "luniosmart:S6"
     ],
     "luuna": [
-      "luuna"
+      "luuna",
+      "luuna:riseprolight:nordic"
     ],
     "m_firm_900": [
       "m_firm_900"
@@ -2418,6 +2420,7 @@
       "garvee:p1",
       "garvee:p2",
       "richmat_app",
+      "richmat_app:7IRM:v1",
       "richmat_app_sleep"
     ],
     "richmat_classic": [
