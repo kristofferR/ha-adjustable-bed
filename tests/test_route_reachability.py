@@ -303,13 +303,14 @@ def mlily_remote_cases() -> Iterator[Case]:
     from custom_components.adjustable_bed.profiles.mlily_remote import ACTIONS, PROFILES
 
     for scenario_id in sorted(scenario_ids("mlily_remote:")):
-        _, product, transport = scenario_id.split(":")
-        row = PROFILES[product].row
+        setup = scenario(scenario_id)
+        row = PROFILES[setup.protocol_variant].row
+        raw = setup.layout_id == "mlily_remote:n1"
         yield Case(
             "mlily_remote",
-            f"{product}:{transport}",
-            scenario(scenario_id),
-            _richmat_product_rows(ACTIONS, (*row[1], *row[2], *row[3]), raw=transport == "n1"),
+            scenario_id.removeprefix("mlily_remote:"),
+            setup,
+            _richmat_product_rows(ACTIONS, (*row[1], *row[2], *row[3]), raw=raw),
         )
 
 
