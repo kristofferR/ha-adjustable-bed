@@ -3080,7 +3080,12 @@ async def _capture(
             "connect": await _connect(controller, recorder, clock, hooks, scanner)
         }
         time_controls = []
-        if commands["connect"]["status"] not in {"error", "timeout"}:
+        # Dandy Home can move with only a writer. Both time actions first
+        # need the same live alarm reader as the status refresh button.
+        if commands["connect"]["status"] not in {"error", "timeout"} and (
+            scenario.bed_type != "dandy_home"
+            or controller.controller_button_available("dandy_home_alarm_status_refresh")
+        ):
             from custom_components.adjustable_bed.beds.goodvibe.controller import GoodVibeController
 
             # Hush exposes its time actions after a clock capability report.

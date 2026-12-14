@@ -654,7 +654,10 @@
       "customatic_demo"
     ],
     "dandy_home": [
-      "dandy_home"
+      "dandy_home",
+      "dandy_home:box_info",
+      "dandy_home:legacy",
+      "dandy_home:writer_only"
     ],
     "dauphin": [
       "dauphin",
