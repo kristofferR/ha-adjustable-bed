@@ -230,7 +230,8 @@
       "adjustable_bed:adjustable_bed_star_5a",
       "adjustable_lumbar",
       "adjustable_lumbar:adjustable_lumbar_okin",
-      "adjustable_lumbar:adjustable_lumbar_star"
+      "adjustable_lumbar:adjustable_lumbar_star",
+      "adjustable_lumbar:star_manufacturer"
     ],
     "adjustamattress": [
       "adjustamattress",
@@ -2229,7 +2230,8 @@
       "keeson:bedsense_bases",
       "keeson:dynasty_bases",
       "keeson:maxcoil_una",
-      "keeson:okin_comfort_bed"
+      "keeson:okin_comfort_bed",
+      "keeson:okin_comfort_bed:bedding4"
     ],
     "ore_ultramatic": [
       "keeson:leva_sleep",

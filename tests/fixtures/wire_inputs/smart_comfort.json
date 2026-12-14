@@ -1,10 +1,44 @@
 {
   "layouts": {
-    "smart_comfort_synargy": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"], "0000ff90-0000-1000-8000-00805f9b34fb": ["0000ff91-0000-1000-8000-00805f9b34fb"]}},
-    "smart_comfort_synergy": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"], "0000ff90-0000-1000-8000-00805f9b34fb": ["0000ff91-0000-1000-8000-00805f9b34fb"]}}
+    "smart_comfort_synargy": {
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"],
+        "0000ff90-0000-1000-8000-00805f9b34fb": ["0000ff91-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ff91-0000-1000-8000-00805f9b34fb": ["write"]
+      }
+    },
+    "smart_comfort_synergy": {
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"],
+        "0000ff90-0000-1000-8000-00805f9b34fb": ["0000ff91-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ff91-0000-1000-8000-00805f9b34fb": ["write"]
+      }
+    }
   },
   "scenarios": {
-    "smart_comfort_synargy": {"bed_type": "smart_comfort_synargy", "replies": {"write:a0b156": "a0b15689070707ba"}, "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "smart_comfort_synergy": {"bed_type": "smart_comfort_synergy", "replies": {"write:a0b156": "a0b15689070707ba"}, "startup": ["async_discover_capabilities", "async_on_connect"]}
+    "smart_comfort_synargy": {
+      "bed_type": "smart_comfort_synargy",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ]
+    },
+    "smart_comfort_synergy": {
+      "bed_type": "smart_comfort_synergy",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect"
+      ]
+    }
   }
 }

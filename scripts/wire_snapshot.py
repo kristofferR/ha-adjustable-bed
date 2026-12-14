@@ -3082,6 +3082,7 @@ async def _capture(
         commands: dict[str, dict[str, Any]] = {
             "connect": await _connect(controller, recorder, clock, hooks, scanner)
         }
+        initial_hold = controller.execution.hold
         time_controls = []
         # Dandy Home can move with only a writer. Both time actions first
         # need the same live alarm reader as the status refresh button.
@@ -3335,9 +3336,9 @@ async def _capture(
     if refusal:
         calls["connect"]["refusal"] = refusal
         info["no_lease"] = "Connection refused before any control was available"
-    elif calls.get("lease:expire", {}).get("mode") == "finite_probe" and controller.execution.hold:
+    elif calls.get("lease:expire", {}).get("mode") == "finite_probe" and initial_hold:
         info["no_lease"] = "This layout only has one-shot buttons"
-    elif controller.execution.hold is None:
+    elif initial_hold is None:
         info["no_lease"] = "Controller declares no renewable hold"
     declared = {key for key, c in indexed.items() if c.declared}
     rows = ((name, result) for name, result in commands.items() if visible(result))
