@@ -230,6 +230,14 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
         return self.supports_lights
 
     @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        # Earlier versions exposed both controls on remotes without a light command.
+        gate = type(self).supports_light_toggle_control
+        if gate is RichmatProfileController.supports_light_toggle_control and not self.supports_lights:
+            return frozenset({("button", "toggle_light"), ("light", "under_bed_lights_assumed")})
+        return super().retained_entity_keys
+
+    @property
     def has_pillow_support(self) -> bool:
         return "pillow_up" in (self.profile.codes or {})
 

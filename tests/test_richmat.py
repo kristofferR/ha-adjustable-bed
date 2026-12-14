@@ -244,6 +244,8 @@ def test_richmat_toggle_and_estimated_light_follow_the_selected_profile(
     toggle = next(d for d in BUTTON_DESCRIPTIONS if d.key == "toggle_light")
     assert _should_add_button(toggle, controller, has_massage=False) is has_toggle
     assert bool(_light_entities_for(MagicMock(), coordinator)) is has_toggle
+    for key in (("button", "toggle_light"), ("light", "under_bed_lights_assumed")):
+        assert (key in controller.retained_entity_keys) is not has_toggle
 
 
 class TestRichmatFeatureDetection:
