@@ -118,8 +118,8 @@ Schema 4 adds these replay inputs and outputs:
   A routine carries its fields under ``routine``. A live alarm binds the record
   identity from the controller after the previous check. A service names the
   action with all its typed fields in ``data``. The alarm field ``local_time``
-  is [hour, minute] with seconds set to zero. ``hjbed.request`` uses that
-  wall time and ``goodvibe.request`` combines it with the local date and
+  is [hour, minute] with seconds set to zero. HJBed and Richmat Classic use
+  that wall time and ``goodvibe.request`` combines it with the local date and
   time zone at the start of the capture. An overlap lists two motions
   (motor, action, offset and duration in milliseconds). A cover timed_move has
   an up flag and a duration in ms. A STOP wraps a move with a delay and scheduler
