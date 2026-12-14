@@ -13,6 +13,7 @@ from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.profiles import casper as library
 from custom_components.adjustable_bed.profiles.casper import ACTIONS, PROFILES, CasperProfile
+from scripts import wire_store
 from tests import casper_base_vectors, hush_vectors
 from tests.casper_base_vectors import FROZEN_FRAMES, SHARED_FRAMES
 from tests.casper_frames import rebuild
@@ -91,7 +92,7 @@ def test_the_librarys_fixed_commands_are_frozen_in_both_apps(vectors, opcode):
 
 def test_the_pro_snapshot_routes_send_only_their_products_frames():
     """Every write the wire snapshot records for the default PRO route is frozen."""
-    scenarios = json.loads((ROOT / "tests/fixtures/wire_snapshot.json").read_text())["scenarios"]
+    scenarios = wire_store.load(family="casper_base")["scenarios"]
     writes = {
         write[3]
         for sid, scenario in scenarios.items()

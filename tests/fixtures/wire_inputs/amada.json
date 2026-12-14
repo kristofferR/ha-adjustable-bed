@@ -1,0 +1,10 @@
+{
+  "layouts": {
+    "amada": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
+  },
+  "scenarios": {
+    "amada": {"bed_type": "amada", "entry_data": {"product_type": "ab"}, "layout_id": "amada", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "amada:a": {"bed_type": "amada", "entry_data": {"product_type": "a"}, "layout_id": "amada", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "amada:b": {"bed_type": "amada", "entry_data": {"product_type": "b"}, "layout_id": "amada", "startup": ["async_discover_capabilities", "async_on_connect"]}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "layouts": {
+    "hush_base": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e"], "0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600"], "0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb"], "0000e0ff-3c17-d293-8e48-14fe2e4da212": ["00000002-3c17-d293-8e48-14fe2e4da212"]}}
+  },
+  "scenarios": {
+    "hush_base": {"bed_type": "hush_base", "protocol_variant": "hushl400"},
+    "hush_base:props_write": {"bed_type": "hush_base", "protocol_variant": "hushl400", "layout_id": "hush_base", "properties": ["read", "write", "notify", "indicate"]},
+    "hush_base:props_wwr": {"bed_type": "hush_base", "protocol_variant": "hushl400", "layout_id": "hush_base", "properties": ["read", "write-without-response", "notify", "indicate"]}
+  }
+}

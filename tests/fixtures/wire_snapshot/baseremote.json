@@ -1,0 +1,76 @@
+{
+"schema": 4,
+"capture": {"address": "AA:BB:CC:DD:EE:FF", "budget_ms": 60000, "clock": {"loop": "elapsed_seconds", "monotonic": "unix_seconds", "precision": "binary64", "rounding": "half_even", "wall_resolution_us": 1}, "default_properties": ["read", "write", "write-without-response", "notify", "indicate"], "drain_ms": 2000, "entry_defaults": {"ble_device_name": "STAR252201123456", "furnimove_remote": "00000", "jiecang_app_layout": "standard_2", "jiecang_app_profile": "dreamask", "jiecang_app_transport": "g1", "logicdata_app_family": "p1", "logicdata_app_layout": "standard_2", "logicdata_app_profile": "phone", "logicdata_app_transport": "t1", "malouf_app_model": "L600", "malouf_app_profile": "malouf", "malouf_app_transport": "okin_new", "product_type": "bed", "remacro_model": 50, "starcode_abm5_4_command_selector": "none", "starcode_abm5_4_transport_selector": "BOX3633", "starcode_abm5_4_ui_selector": "none", "starcode_m1x12_profile": "cb25", "starcode_m5x5_profile": "cb25", "vibradorm_app_profile": "caresse", "vibradorm_control_type": "2", "vmatbasic_profile": "basic"}, "hold_cap_ms": 50000, "instants": [{"utc": "2026-01-02 03:04:05", "zone": "UTC"}, {"utc": "2026-07-15 20:34:56", "zone": "Asia/Kathmandu"}], "mtu": 185, "seed": 0, "settle_yields": [20, 200, 20000], "stop_after_ms": 300, "write_ms": 7},
+"chars": {"0000fff1": "0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2": "0000fff2-0000-1000-8000-00805f9b34fb", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
+"scenarios": {
+"richmat_classic_apps:baseremote:6BRM": {
+"info": {"bed_type":"richmat_classic_apps","controller":"BaseRemoteController","module":"baseremote.controller","plan_end_ms":17357,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["0000fff2-0000-1000-8000-00805f9b34fb","0000fff1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":"richmat_classic_apps","pair_primary":null,"properties":null,"protocol_variant":"baseremote","stop_during_timed_move":false},"time_controls":[],
+"device": [],
+"published": [
+[0,0,"state","baseremote_lamp_timeout",null],
+[0,0,"state","massage_timer",null],
+[0,0,"state","baseremote_aroma_on_time",null],
+[0,0,"state","baseremote_aroma_interval",null],
+[0,0,"state","baseremote_aroma_pause",null],
+[0,0,"state","under_bed_lights_on",null],
+[0,0,"state","under_bed_lights_rgb",null]
+]},
+"commands": {
+"connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"0000fff1","notify","",1,0],[300,"0000fff2",true,"6e02010071",1,0],[307,"0000fff2",true,"6e0a000179",1,0],[814,"0000fff2",true,"6e1a000088",1,0]]},
+"head_stop": {"at_ms":1321,"call":{"args":[],"kwargs":{},"method":"move_head_stop"},"status":"ok","step":1,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
+"back_stop": {"at_ms":1378,"call":{"args":[],"kwargs":{},"method":"move_back_stop"},"status":"ok","step":2,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
+"legs_stop": {"at_ms":1435,"call":{"args":[],"kwargs":{},"method":"move_legs_stop"},"status":"ok","step":3,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
+"feet_stop": {"at_ms":1492,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"ok","step":4,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
+"stop_all": {"at_ms":1549,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"ok","step":5,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]},
+"lights_toggle": {"at_ms":1606,"call":{"args":[],"kwargs":{},"method":"lights_toggle"},"detail":"Choose a control available on this bed layout and Bluetooth connection.","error":"ServiceValidationError","status":"error","step":6,"writes":[]},
+"light_color": {"at_ms":1606,"call":{"args":[{"tuple":[255,128,0]}],"kwargs":{},"method":"set_light_color"},"detail":"Choose a control available on this bed layout and Bluetooth connection.","error":"ServiceValidationError","status":"error","step":7,"writes":[]},
+"hold_baseremote_m0_n1_53": {"at_ms":1606,"call":{"args":["baseremote_m0_n1_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":8,"writes":[[0,"0000fff2",true,"6e01002493",7,157],[1051,"0000fff2",true,"6e01006edd",1,0]]},
+"hold_baseremote_m0_n2_53": {"at_ms":2664,"call":{"args":["baseremote_m0_n2_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":9,"writes":[[0,"0000fff2",true,"6e01002594",7,157],[1050,"0000fff2",true,"6e01006edd",1,0]]},
+"hold_baseremote_m0_n3_53": {"at_ms":3721,"call":{"args":["baseremote_m0_n3_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":10,"writes":[[0,"0000fff2",true,"6e01002695",7,157],[1051,"0000fff2",true,"6e01006edd",1,0]]},
+"hold_baseremote_m0_n4_53": {"at_ms":4779,"call":{"args":["baseremote_m0_n4_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":11,"writes":[[0,"0000fff2",true,"6e01002796",7,157],[1051,"0000fff2",true,"6e01006edd",1,0]]},
+"hold_baseremote_m0_n5_53": {"at_ms":5837,"call":{"args":["baseremote_m0_n5_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":12,"writes":[[0,"0000fff2",true,"6e01002998",7,157],[1051,"0000fff2",true,"6e01006edd",1,0]]},
+"hold_baseremote_m0_n6_53": {"at_ms":6895,"call":{"args":["baseremote_m0_n6_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":13,"writes":[[0,"0000fff2",true,"6e01002a99",7,157],[1051,"0000fff2",true,"6e01006edd",1,0]]},
+"button:baseremote_m0_n1_53": {"at_ms":7953,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n1_53"},"status":"ok","step":14,"writes":[[0,"0000fff2",true,"6e01002493",10,157],[1551,"0000fff2",true,"6e01006edd",1,0]]},
+"button:baseremote_m0_n2_53": {"at_ms":9511,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n2_53"},"status":"ok","step":15,"writes":[[0,"0000fff2",true,"6e01002594",10,157],[1551,"0000fff2",true,"6e01006edd",1,0]]},
+"button:baseremote_m0_n3_53": {"at_ms":11069,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n3_53"},"status":"ok","step":16,"writes":[[0,"0000fff2",true,"6e01002695",10,157],[1551,"0000fff2",true,"6e01006edd",1,0]]},
+"button:baseremote_m0_n4_53": {"at_ms":12627,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n4_53"},"status":"ok","step":17,"writes":[[0,"0000fff2",true,"6e01002796",10,157],[1551,"0000fff2",true,"6e01006edd",1,0]]},
+"button:baseremote_m0_n5_53": {"at_ms":14185,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n5_53"},"status":"ok","step":18,"writes":[[0,"0000fff2",true,"6e01002998",10,157],[1551,"0000fff2",true,"6e01006edd",1,0]]},
+"button:baseremote_m0_n6_53": {"at_ms":15743,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n6_53"},"status":"ok","step":19,"writes":[[0,"0000fff2",true,"6e01002a99",10,157],[1550,"0000fff2",true,"6e01006edd",1,0]]},
+"button:baseremote_release": {"at_ms":17300,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_release"},"status":"ok","step":20,"writes":[[50,"0000fff2",true,"6e01006edd",1,0]]}
+}},
+"richmat_classic_apps:baseremote:6BRM:nordic": {
+"info": {"bed_type":"richmat_classic_apps","controller":"BaseRemoteController","module":"baseremote.controller","plan_end_ms":18249,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"product_type":"6BRM"},"factory_kwargs":{"device_name":"6BRM-advertised"},"gatt":{"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"richmat_classic_apps_nordic","pair_primary":null,"properties":null,"protocol_variant":"baseremote","stop_during_timed_move":false},"time_controls":[],
+"device": [],
+"published": [
+[0,0,"state","baseremote_lamp_timeout",null],
+[0,0,"state","massage_timer",null],
+[0,0,"state","baseremote_aroma_on_time",null],
+[0,0,"state","baseremote_aroma_interval",null],
+[0,0,"state","baseremote_aroma_pause",null],
+[0,0,"state","under_bed_lights_on",null],
+[0,0,"state","under_bed_lights_rgb",null]
+]},
+"commands": {
+"connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"6e0a000179",1,0],[507,"6e400002",true,"6e1a000088",1,0]]},
+"head_stop": {"at_ms":1014,"call":{"args":[],"kwargs":{},"method":"move_head_stop"},"status":"ok","step":1,"writes":[[50,"6e400002",true,"6e",1,0]]},
+"back_stop": {"at_ms":1071,"call":{"args":[],"kwargs":{},"method":"move_back_stop"},"status":"ok","step":2,"writes":[[50,"6e400002",true,"6e",1,0]]},
+"legs_stop": {"at_ms":1128,"call":{"args":[],"kwargs":{},"method":"move_legs_stop"},"status":"ok","step":3,"writes":[[50,"6e400002",true,"6e",1,0]]},
+"feet_stop": {"at_ms":1185,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"status":"ok","step":4,"writes":[[50,"6e400002",true,"6e",1,0]]},
+"stop_all": {"at_ms":1242,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"ok","step":5,"writes":[[50,"6e400002",true,"6e",1,0]]},
+"lights_toggle": {"at_ms":1299,"call":{"args":[],"kwargs":{},"method":"lights_toggle"},"detail":"Choose a control available on this bed layout and Bluetooth connection.","error":"ServiceValidationError","status":"error","step":6,"writes":[]},
+"light_color": {"at_ms":1299,"call":{"args":[{"tuple":[255,128,0]}],"kwargs":{},"method":"set_light_color"},"detail":"Choose a control available on this bed layout and Bluetooth connection.","error":"ServiceValidationError","status":"error","step":7,"writes":[]},
+"hold_baseremote_m0_n1_53": {"at_ms":1299,"call":{"args":["baseremote_m0_n1_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":8,"writes":[[0,"6e400002",true,"34",6,177],[1051,"6e400002",true,"6e",1,0]]},
+"hold_baseremote_m0_n2_53": {"at_ms":2357,"call":{"args":["baseremote_m0_n2_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":9,"writes":[[0,"6e400002",true,"37",6,177],[1050,"6e400002",true,"6e",1,0]]},
+"hold_baseremote_m0_n3_53": {"at_ms":3414,"call":{"args":["baseremote_m0_n3_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":10,"writes":[[0,"6e400002",true,"36",6,177],[1051,"6e400002",true,"6e",1,0]]},
+"hold_baseremote_m0_n4_53": {"at_ms":4472,"call":{"args":["baseremote_m0_n4_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":11,"writes":[[0,"6e400002",true,"41",6,177],[1051,"6e400002",true,"6e",1,0]]},
+"hold_baseremote_m0_n5_53": {"at_ms":5530,"call":{"args":["baseremote_m0_n5_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":12,"writes":[[0,"6e400002",true,"38",6,177],[1051,"6e400002",true,"6e",1,0]]},
+"hold_baseremote_m0_n6_53": {"at_ms":6588,"call":{"args":["baseremote_m0_n6_53",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":13,"writes":[[0,"6e400002",true,"39",6,177],[1051,"6e400002",true,"6e",1,0]]},
+"button:baseremote_m0_n1_53": {"at_ms":7646,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n1_53"},"status":"ok","step":14,"writes":[[0,"6e400002",true,"34",10,177],[1751,"6e400002",true,"6e",1,0]]},
+"button:baseremote_m0_n2_53": {"at_ms":9404,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n2_53"},"status":"ok","step":15,"writes":[[0,"6e400002",true,"37",10,177],[1751,"6e400002",true,"6e",1,0]]},
+"button:baseremote_m0_n3_53": {"at_ms":11162,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n3_53"},"status":"ok","step":16,"writes":[[0,"6e400002",true,"36",10,177],[1751,"6e400002",true,"6e",1,0]]},
+"button:baseremote_m0_n4_53": {"at_ms":12920,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n4_53"},"status":"ok","step":17,"writes":[[0,"6e400002",true,"41",10,177],[1751,"6e400002",true,"6e",1,0]]},
+"button:baseremote_m0_n5_53": {"at_ms":14678,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n5_53"},"status":"ok","step":18,"writes":[[0,"6e400002",true,"38",10,177],[1750,"6e400002",true,"6e",1,0]]},
+"button:baseremote_m0_n6_53": {"at_ms":16435,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_m0_n6_53"},"status":"ok","step":19,"writes":[[0,"6e400002",true,"39",10,177],[1750,"6e400002",true,"6e",1,0]]},
+"button:baseremote_release": {"at_ms":18192,"call":{"action":"press","entity":"button","expect":"supported","key":"baseremote_release"},"status":"ok","step":20,"writes":[[50,"6e400002",true,"6e",1,0]]}
+}}
+}}

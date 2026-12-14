@@ -1,0 +1,26 @@
+{
+  "layouts": {
+    "customatic_zseries": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741625-52f9-8864-b1ab-3b3a8d65950b", "00002a29-0000-1000-8000-00805f9b34fb", "62741525-52f9-8864-b1ab-3b3a8d65950b"]}},
+    "jobs": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741625-52f9-8864-b1ab-3b3a8d65950b", "62741525-52f9-8864-b1ab-3b3a8d65950b"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a24-0000-1000-8000-00805f9b34fb"]}},
+    "jobs:mode1": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741625-52f9-8864-b1ab-3b3a8d65950b", "62741525-52f9-8864-b1ab-3b3a8d65950b"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a24-0000-1000-8000-00805f9b34fb"]}},
+    "jobs:mode2": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741625-52f9-8864-b1ab-3b3a8d65950b", "62741525-52f9-8864-b1ab-3b3a8d65950b"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a24-0000-1000-8000-00805f9b34fb"]}},
+    "restful": {"services": {"0000180a-0000-1000-8000-00805f9b34fb": ["00002a29-0000-1000-8000-00805f9b34fb"], "62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b"]}},
+    "rize_remedy_ii": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a24-0000-1000-8000-00805f9b34fb"]}, "properties": {"62741525-52f9-8864-b1ab-3b3a8d65950b": ["write"], "62741625-52f9-8864-b1ab-3b3a8d65950b": ["notify"], "00002a24-0000-1000-8000-00805f9b34fb": ["read"]}},
+    "serenity": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741625-52f9-8864-b1ab-3b3a8d65950b", "00002a29-0000-1000-8000-00805f9b34fb", "62741525-52f9-8864-b1ab-3b3a8d65950b"]}},
+    "tranquil": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741625-52f9-8864-b1ab-3b3a8d65950b", "00002a29-0000-1000-8000-00805f9b34fb", "62741525-52f9-8864-b1ab-3b3a8d65950b"]}}
+  },
+  "scenarios": {
+    "customatic_zseries": {"bed_type": "customatic_zseries", "protocol_variant": "z230"},
+    "jobs": {"bed_type": "jobs"},
+    "jobs:mode1": {"bed_type": "jobs", "protocol_variant": "mode1"},
+    "jobs:mode2": {"bed_type": "jobs", "protocol_variant": "mode2"},
+    "restful": {"bed_type": "restful"},
+    "restful:props_write": {"bed_type": "restful", "layout_id": "restful", "properties": ["read", "write", "notify", "indicate"]},
+    "restful:props_wwr": {"bed_type": "restful", "layout_id": "restful", "properties": ["read", "write-without-response", "notify", "indicate"]},
+    "rize_remedy_ii": {"bed_type": "rize_remedy_ii"},
+    "serenity": {"bed_type": "serenity"},
+    "serenity:props_write": {"bed_type": "serenity", "layout_id": "serenity", "properties": ["read", "write", "notify", "indicate"]},
+    "serenity:props_wwr": {"bed_type": "serenity", "layout_id": "serenity", "properties": ["read", "write-without-response", "notify", "indicate"]},
+    "tranquil": {"bed_type": "tranquil"}
+  }
+}

@@ -54,12 +54,12 @@ from custom_components.adjustable_bed.light import (
 from custom_components.adjustable_bed.profiles import zinus as app
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
-from scripts import wire_snapshot
+from scripts import wire_inputs, wire_snapshot
 
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 OTHER = "AA:BB:CC:DD:EE:01"
 VECTORS = json.loads((Path(__file__).parent / "fixtures/zinus_vectors.json").read_text())
-LAYOUTS = json.loads(wire_snapshot.LAYOUTS_PATH.read_text())
+LAYOUTS = wire_inputs.layouts()
 
 
 @pytest.mark.parametrize(("ident", "args", "expected"), VECTORS, ids=[row[0] for row in VECTORS])

@@ -1,0 +1,37 @@
+{
+  "layouts": {
+    "myside:n1": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
+    "myside:w1": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}, "properties": {"d44bc439-abfd-45a2-b575-925416129600": ["write"], "d44bc439-abfd-45a2-b575-925416129601": ["notify"]}},
+    "myside:w2": {"services": {"0000fee9-0000-1000-8000-00805f9b34bb": ["d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611"]}, "properties": {"d44bc439-abfd-45a2-b575-925416129622": ["write"], "d44bc439-abfd-45a2-b575-925416129611": ["notify"]}},
+    "myside:w3": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe2-0000-1000-8000-00805f9b34fb", "0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe2-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe1-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "myside:w4": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff2-0000-1000-8000-00805f9b34fb": ["write"], "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "myside:w5": {"services": {"0000e0ff-3c17-d293-8e48-14fe2e4da212": ["00000002-3c17-d293-8e48-14fe2e4da212", "00000003-3c17-d293-8e48-14fe2e4da212"]}, "properties": {"00000002-3c17-d293-8e48-14fe2e4da212": ["write"], "00000003-3c17-d293-8e48-14fe2e4da212": ["notify"]}}
+  },
+  "scenarios": {
+    "myside": {"bed_type": "myside", "protocol_variant": "76", "layout_id": "myside:w1"},
+    "myside:76:n1": {"bed_type": "myside", "protocol_variant": "76", "layout_id": "myside:n1"},
+    "myside:76:w1": {"bed_type": "myside", "protocol_variant": "76", "layout_id": "myside:w1"},
+    "myside:76:w2": {"bed_type": "myside", "protocol_variant": "76", "layout_id": "myside:w2"},
+    "myside:76:w3": {"bed_type": "myside", "protocol_variant": "76", "layout_id": "myside:w3"},
+    "myside:76:w4": {"bed_type": "myside", "protocol_variant": "76", "layout_id": "myside:w4"},
+    "myside:76:w5": {"bed_type": "myside", "protocol_variant": "76", "layout_id": "myside:w5"},
+    "myside:77:n1": {"bed_type": "myside", "protocol_variant": "77", "layout_id": "myside:n1"},
+    "myside:77:w1": {"bed_type": "myside", "protocol_variant": "77", "layout_id": "myside:w1"},
+    "myside:77:w2": {"bed_type": "myside", "protocol_variant": "77", "layout_id": "myside:w2"},
+    "myside:77:w3": {"bed_type": "myside", "protocol_variant": "77", "layout_id": "myside:w3"},
+    "myside:77:w4": {"bed_type": "myside", "protocol_variant": "77", "layout_id": "myside:w4"},
+    "myside:77:w5": {"bed_type": "myside", "protocol_variant": "77", "layout_id": "myside:w5"},
+    "myside:78:n1": {"bed_type": "myside", "protocol_variant": "78", "layout_id": "myside:n1"},
+    "myside:78:w1": {"bed_type": "myside", "protocol_variant": "78", "layout_id": "myside:w1"},
+    "myside:78:w2": {"bed_type": "myside", "protocol_variant": "78", "layout_id": "myside:w2"},
+    "myside:78:w3": {"bed_type": "myside", "protocol_variant": "78", "layout_id": "myside:w3"},
+    "myside:78:w4": {"bed_type": "myside", "protocol_variant": "78", "layout_id": "myside:w4"},
+    "myside:78:w5": {"bed_type": "myside", "protocol_variant": "78", "layout_id": "myside:w5"},
+    "myside:79:n1": {"bed_type": "myside", "protocol_variant": "79", "layout_id": "myside:n1"},
+    "myside:79:w1": {"bed_type": "myside", "protocol_variant": "79", "layout_id": "myside:w1"},
+    "myside:79:w2": {"bed_type": "myside", "protocol_variant": "79", "layout_id": "myside:w2"},
+    "myside:79:w3": {"bed_type": "myside", "protocol_variant": "79", "layout_id": "myside:w3"},
+    "myside:79:w4": {"bed_type": "myside", "protocol_variant": "79", "layout_id": "myside:w4"},
+    "myside:79:w5": {"bed_type": "myside", "protocol_variant": "79", "layout_id": "myside:w5"}
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "layouts": {
+    "remacro": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}},
+    "remacro:jeromes": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}},
+    "remacro:the_brick": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["6e403588-b5a3-f393-e0a9-e50e24dcca9e", "6e403589-b5a3-f393-e0a9-e50e24dcca9e"]}}
+  },
+  "scenarios": {
+    "remacro": {"bed_type": "remacro"},
+    "remacro:jeromes": {"bed_type": "remacro", "protocol_variant": "jeromes"},
+    "remacro:the_brick": {"bed_type": "remacro", "protocol_variant": "the_brick"}
+  }
+}

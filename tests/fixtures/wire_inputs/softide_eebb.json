@@ -1,0 +1,14 @@
+{
+  "layouts": {
+    "softide_eebb": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb", "0000fff6-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff2-0000-1000-8000-00805f9b34fb": ["notify"], "0000fff6-0000-1000-8000-00805f9b34fb": ["write"]}}
+  },
+  "scenarios": {
+    "luxury_20_remote": {"bed_type": "luxury_20_remote", "layout_id": "softide_eebb", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "softide_ble_h": {"bed_type": "softide_ble_h", "layout_id": "softide_eebb", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "softide_ble_h:both": {"bed_type": "softide_ble_h", "entry_data": {"softide_bed_side": "both"}, "layout_id": "softide_eebb", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "softide_ble_h:right": {"bed_type": "softide_ble_h", "entry_data": {"softide_bed_side": "right"}, "layout_id": "softide_eebb", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "softide_ble_m": {"bed_type": "softide_ble_m", "layout_id": "softide_eebb", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "softide_ble_m:both": {"bed_type": "softide_ble_m", "entry_data": {"softide_bed_side": "both"}, "layout_id": "softide_eebb", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "softide_ble_m:right": {"bed_type": "softide_ble_m", "entry_data": {"softide_bed_side": "right"}, "layout_id": "softide_eebb", "startup": ["async_discover_capabilities", "async_on_connect"]}
+  }
+}

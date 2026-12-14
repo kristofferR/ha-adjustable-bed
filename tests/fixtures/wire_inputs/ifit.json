@@ -1,0 +1,5 @@
+{
+  "scenarios": {
+    "ifit": {"bed_type": "ifit", "startup": ["async_discover_capabilities", "async_on_connect"]}
+  }
+}

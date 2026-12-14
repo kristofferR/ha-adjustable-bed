@@ -1,0 +1,23 @@
+{
+  "layouts": {
+    "alya": {"services": {"00001000-0000-1000-8000-00805f9b34fb": ["00001001-0000-1000-8000-00805f9b34fb", "00001002-0000-1000-8000-00805f9b34fb"]}},
+    "alya_nus": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}},
+    "alya_ore": {"services": {"00001000-0000-1000-8000-00805f9b34fb": ["00001001-0000-1000-8000-00805f9b34fb", "00001002-0000-1000-8000-00805f9b34fb"]}},
+    "alya_sino": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "alya": {"bed_type": "alya", "protocol_variant": "bluetooth_2"},
+    "alya:bluetooth_2": {"bed_type": "alya", "protocol_variant": "bluetooth_2", "layout_id": "alya_ore"},
+    "alya:bluetooth_3": {"bed_type": "alya", "protocol_variant": "bluetooth_3", "layout_id": "alya_ore"},
+    "alya:bluetooth_4": {"bed_type": "alya", "protocol_variant": "bluetooth_4", "layout_id": "alya_ore"},
+    "alya:cb1221_2": {"bed_type": "alya", "protocol_variant": "cb1221_2", "layout_id": "alya_nus"},
+    "alya:cb24_2": {"bed_type": "alya", "protocol_variant": "cb24_2", "layout_id": "alya_nus"},
+    "alya:cb24_4": {"bed_type": "alya", "protocol_variant": "cb24_4", "layout_id": "alya_nus"},
+    "alya:cb24_5": {"bed_type": "alya", "protocol_variant": "cb24_5", "layout_id": "alya_nus"},
+    "alya:cb_2": {"bed_type": "alya", "protocol_variant": "cb_2", "layout_id": "alya_sino"},
+    "alya:cb_3": {"bed_type": "alya", "protocol_variant": "cb_3", "layout_id": "alya_sino"},
+    "alya:cb_4": {"bed_type": "alya", "protocol_variant": "cb_4", "layout_id": "alya_sino"},
+    "alya:dacheng_2": {"bed_type": "alya", "protocol_variant": "dacheng_2", "layout_id": "alya_nus"},
+    "alya:dacheng_5": {"bed_type": "alya", "protocol_variant": "dacheng_5", "layout_id": "alya_nus"}
+  }
+}

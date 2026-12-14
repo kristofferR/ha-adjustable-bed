@@ -1,0 +1,14 @@
+{
+  "layouts": {
+    "aminach": {"properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}, "services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}}
+  },
+  "scenarios": {
+    "aminach": {"bed_type": "aminach"},
+    "aminach:motors:1": {"bed_type": "aminach", "entry_data": {"motor_count": 1}, "layout_id": "aminach", "environment": {"motor_count": 1}},
+    "aminach:motors:2": {"bed_type": "aminach", "entry_data": {"motor_count": 2}, "layout_id": "aminach"},
+    "aminach:motors:3": {"bed_type": "aminach", "entry_data": {"motor_count": 3}, "layout_id": "aminach", "environment": {"motor_count": 3}},
+    "aminach_basic": {"bed_type": "aminach_basic", "entry_data": {"motor_count": 3}, "layout_id": "aminach", "environment": {"motor_count": 3}},
+    "aminach_basic:motors:1": {"bed_type": "aminach_basic", "entry_data": {"motor_count": 1}, "layout_id": "aminach", "environment": {"motor_count": 1}},
+    "aminach_basic:motors:2": {"bed_type": "aminach_basic", "entry_data": {"motor_count": 2}, "layout_id": "aminach"}
+  }
+}

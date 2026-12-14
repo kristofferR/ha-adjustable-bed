@@ -1,0 +1,12 @@
+{
+  "layouts": {
+    "flexispot": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff2-0000-1000-8000-00805f9b34fb": ["write"], "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"]}}
+  },
+  "scenarios": {
+    "flexispot": {"bed_type": "flexispot", "entry_data": {"product_type": "eb632"}},
+    "flexispot:eb703": {"bed_type": "flexispot", "entry_data": {"product_type": "eb703"}, "layout_id": "flexispot"},
+    "flexispot:eb704": {"bed_type": "flexispot", "entry_data": {"product_type": "eb704"}, "layout_id": "flexispot"},
+    "flexispot:eb803": {"bed_type": "flexispot", "entry_data": {"product_type": "eb803"}, "layout_id": "flexispot"},
+    "ghostbed": {"bed_type": "ghostbed", "layout_id": "flexispot"}
+  }
+}

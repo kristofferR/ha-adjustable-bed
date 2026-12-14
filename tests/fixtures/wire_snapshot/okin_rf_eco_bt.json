@@ -1,0 +1,42 @@
+{
+"schema": 4,
+"capture": {"address": "AA:BB:CC:DD:EE:FF", "budget_ms": 60000, "clock": {"loop": "elapsed_seconds", "monotonic": "unix_seconds", "precision": "binary64", "rounding": "half_even", "wall_resolution_us": 1}, "default_properties": ["read", "write", "write-without-response", "notify", "indicate"], "drain_ms": 2000, "entry_defaults": {"ble_device_name": "STAR252201123456", "furnimove_remote": "00000", "jiecang_app_layout": "standard_2", "jiecang_app_profile": "dreamask", "jiecang_app_transport": "g1", "logicdata_app_family": "p1", "logicdata_app_layout": "standard_2", "logicdata_app_profile": "phone", "logicdata_app_transport": "t1", "malouf_app_model": "L600", "malouf_app_profile": "malouf", "malouf_app_transport": "okin_new", "product_type": "bed", "remacro_model": 50, "starcode_abm5_4_command_selector": "none", "starcode_abm5_4_transport_selector": "BOX3633", "starcode_abm5_4_ui_selector": "none", "starcode_m1x12_profile": "cb25", "starcode_m5x5_profile": "cb25", "vibradorm_app_profile": "caresse", "vibradorm_control_type": "2", "vmatbasic_profile": "basic"}, "hold_cap_ms": 50000, "instants": [{"utc": "2026-01-02 03:04:05", "zone": "UTC"}, {"utc": "2026-07-15 20:34:56", "zone": "Asia/Kathmandu"}], "mtu": 185, "seed": 0, "settle_yields": [20, 200, 20000], "stop_after_ms": 300, "write_ms": 7},
+"chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b"},
+"scenarios": {
+"okin_rf_eco_bt": {
+"info": {"bed_type":"okin_rf_eco_bt","controller":"OkinRfEcoBtController","module":"okin_rf_eco_bt","no_lease":"Controller declares no renewable hold","plan_end_ms":4543,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"device": [],
+"published": []},
+"commands": {
+"connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"no_writes","step":0},
+"back_up": {"at_ms":0,"call":{"args":[],"kwargs":{},"method":"move_back_up"},"status":"ok","step":1,"writes":[[0,"62741525",true,"040200000001",10,107]]},
+"back_down": {"at_ms":970,"call":{"args":[],"kwargs":{},"method":"move_back_down"},"status":"ok","step":2,"writes":[[0,"62741525",true,"040200000002",10,107]]},
+"back_stop": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"move_back_stop"},"status":"no_writes","step":3},
+"tilt_up": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"move_tilt_up"},"status":"no_writes","step":4},
+"tilt_down": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"move_tilt_down"},"status":"no_writes","step":5},
+"tilt_stop": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"move_tilt_stop"},"status":"no_writes","step":6},
+"stop_all": {"at_ms":1940,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":7},
+"preset_zero_g": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"preset_zero_g"},"detail":"Contract Test Bed does not support the Zero G preset.","error":"ServiceValidationError","status":"error","step":8,"writes":[]},
+"preset_anti_snore": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"preset_anti_snore"},"detail":"Contract Test Bed does not support the Anti-snore preset.","error":"ServiceValidationError","status":"error","step":9,"writes":[]},
+"lights_toggle": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"lights_toggle"},"status":"ok","step":10,"writes":[[0,"62741525",true,"040200020000",1,0]]},
+"lights_on": {"at_ms":1947,"call":{"args":[],"kwargs":{},"method":"lights_on"},"status":"ok","step":11,"writes":[[0,"62741525",true,"040200020000",1,0]]},
+"lights_off": {"at_ms":1954,"call":{"args":[],"kwargs":{},"method":"lights_off"},"status":"ok","step":12,"writes":[[0,"62741525",true,"040200020000",1,0]]},
+"massage_toggle": {"at_ms":1961,"call":{"args":[],"kwargs":{},"method":"massage_toggle"},"status":"no_writes","step":13},
+"massage_off": {"at_ms":1961,"call":{"args":[],"kwargs":{},"method":"massage_off"},"status":"no_writes","step":14},
+"cover:stair_open": {"at_ms":1961,"call":{"action":"open","entity":"cover","expect":"write","key":"stair"},"status":"ok","step":15,"writes":[[0,"62741525",true,"040200000001",10,107]]},
+"cover:stair_close": {"at_ms":2931,"call":{"action":"close","entity":"cover","expect":"write","key":"stair"},"status":"ok","step":16,"writes":[[0,"62741525",true,"040200000002",10,107]]},
+"cover:stair_stop": {"at_ms":3901,"call":{"action":"stop","entity":"cover","expect":"supported","key":"stair"},"status":"no_writes","step":17},
+"child_lock_toggle": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"child_lock_toggle"},"detail":"Contract Test Bed does not support the child lock.","error":"ServiceValidationError","status":"error","step":18,"writes":[]},
+"massage_foot_down": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_foot_down"},"status":"no_writes","step":19},
+"massage_foot_toggle": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_foot_toggle"},"status":"no_writes","step":20},
+"massage_foot_up": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_foot_up"},"status":"no_writes","step":21},
+"massage_head_down": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_head_down"},"status":"no_writes","step":22},
+"massage_head_toggle": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_head_toggle"},"status":"no_writes","step":23},
+"massage_head_up": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_head_up"},"status":"no_writes","step":24},
+"massage_mode_step": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_mode_step"},"status":"no_writes","step":25},
+"read_positions": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"read_positions"},"status":"no_writes","step":26},
+"sync_positions": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"sync_positions"},"detail":"Contract Test Bed does not support syncing both sides.","error":"ServiceValidationError","status":"error","step":27,"writes":[]},
+"stop:stair_open": {"at_ms":3901,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"stair"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":28,"writes":[[0,"62741525",true,"040200000001",3,107]]},
+"stop:stair_close": {"at_ms":4222,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"stair"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":29,"writes":[[0,"62741525",true,"040200000002",3,107]]}
+}}
+}}

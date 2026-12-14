@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "motosleep": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "motosleep": {"bed_type": "motosleep"}
+  }
+}

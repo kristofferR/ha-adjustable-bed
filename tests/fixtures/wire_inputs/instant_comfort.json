@@ -1,0 +1,5 @@
+{
+  "scenarios": {
+    "instant_comfort": {"bed_type": "instant_comfort", "protocol_variant": "malouf", "entry_data": {"product_type": "pf4"}, "layout_id": "personal_comfort"}
+  }
+}

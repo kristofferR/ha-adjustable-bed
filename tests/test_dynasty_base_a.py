@@ -17,6 +17,7 @@ from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.keeson import dynasty_base_a as bed
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.profiles import dynasty_base_a as app
+from scripts import wire_inputs, wire_store
 from tests.hold_lease_wire import virtual_clock
 from tests.test_dynasty_base_a_vectors import VECTORS
 
@@ -764,22 +765,19 @@ async def test_slow_post_write_status_preserves_every_hold_refresh(
 @pytest.mark.parametrize("route", ["p1", "p2"])
 @pytest.mark.parametrize("layout", ["20", "30", "31", "40"])
 async def test_wire_scenario_builds_its_actual_layout(route, layout):
-    import json
-
     from tests.test_wire_snapshot import _load_tool
 
     tool = _load_tool()
     sid = "dynasty_base_a" if (route, layout) == ("p1", "40") else f"dynasty_base_a:{route}:{layout}"
-    scenario = next(s for s in tool.build_scenarios() if s.id == sid)
-    layouts = json.loads(tool.LAYOUTS_PATH.read_text())
-    client = tool.FakeClient(tool.Recorder(tool.FakeClock()), layouts[scenario.layout_id], scenario.replies)
+    scenario, gatt = wire_inputs.case(sid)
+    client = tool.FakeClient(tool.Recorder(tool.FakeClock()), gatt, scenario.replies)
     ctrl = await tool._build(scenario, client)
     assert ctrl.layout == layout
     assert set(ctrl.held_control_options) & {"tilt_up", "lumbar_up"} == {
         f"{axis}_up" for axis in app.LAYOUTS[layout] if axis in ("tilt", "lumbar")
     }
     assert {s.key for s in ctrl.motor_control_specs} == set(app.LAYOUTS[layout])
-    snapshot = json.loads(tool.SNAPSHOT_PATH.read_text())["scenarios"][sid]["commands"]
+    snapshot = wire_store.load(family="keeson")["scenarios"][sid]["commands"]
     for axis in ("tilt", "lumbar"):
         command = snapshot[f"{axis}_up"]
         if axis in app.LAYOUTS[layout]:

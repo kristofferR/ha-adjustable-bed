@@ -1,0 +1,10 @@
+{
+  "layouts": {
+    "emons": {"services": {"518effe5-7e41-9710-0214-00adf8a7e5e8": ["518effe9-7e41-9710-0214-00adf8a7e5e8"]}, "properties": {"518effe9-7e41-9710-0214-00adf8a7e5e8": ["write-without-response"]}}
+  },
+  "scenarios": {
+    "emons": {"bed_type": "emons", "protocol_variant": "m0", "entry_data": {"emons_confirmed_address": "AA:BB:CC:DD:EE:FF", "motor_count": 3}, "layout_id": "emons", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -60, "connectable": true}, "startup": ["next_generation", "async_on_connect"], "advertisement_hex": "1107e8e5a7f8ad0014021097417ee5ff8e51"},
+    "emons:m1": {"bed_type": "emons", "protocol_variant": "m1", "entry_data": {"emons_confirmed_address": "AA:BB:CC:DD:EE:FF", "motor_count": 3}, "layout_id": "emons", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -60, "connectable": true}, "startup": ["next_generation", "async_on_connect"], "advertisement_hex": "1107e8e5a7f8ad0014021097417ee5ff8e51"},
+    "emons:m2": {"bed_type": "emons", "protocol_variant": "m2", "entry_data": {"emons_confirmed_address": "AA:BB:CC:DD:EE:FF", "motor_count": 2}, "layout_id": "emons", "scanner": {"backend": "service_info", "source": "wire-snapshot", "rssi": -60, "connectable": true}, "startup": ["next_generation", "async_on_connect"], "advertisement_hex": "1107e8e5a7f8ad0014021097417ee5ff8e51"}
+  }
+}

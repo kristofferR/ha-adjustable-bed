@@ -502,8 +502,12 @@ async def test_snapshot_property_routes_send_real_modes_without_changing_frames(
     for sid, expected in zip(ids, (True, False), strict=True):
         entry = deepcopy(captures[sid])
         assert not entry.get("build_error") and not entry.get("gaps")
+        mode = "write" if expected else "write-without-response"
+        setup = entry["setup"]
+        assert setup.pop("properties") == ("read", mode, "notify", "indicate")
+        assert setup["gatt"]["properties"].pop(app.WRITE) == [mode]
         flags = []
-        for command in entry["commands"].values():
+        for command in (*entry["commands"].values(), *entry["second"]["commands"].values()):
             for event in command.get("writes", ()):
                 if isinstance(event[2], bool):
                     flags.append(event[2])

@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 import pytest
 
 from custom_components.adjustable_bed import const
@@ -12,10 +9,10 @@ from custom_components.adjustable_bed.beds.jensen.controller import JensenContro
 from custom_components.adjustable_bed.beds.svane.state import svane_preferences
 from custom_components.adjustable_bed.codec import jmc
 from custom_components.adjustable_bed.profiles.jmc import JENSEN, PROFILES, SVANE_REMOTE, JmcProfile
+from scripts import wire_store
 from tests.jmc_vectors import FROZEN_FRAMES, FROZEN_REPORTS
 from tests.test_controller_contract import _create_controller_for_bed_type
 
-ROOT = Path(__file__).parents[1]
 COMFORT_LIGHT = bytes((0x00, 0x0A, 0x02))
 assert JENSEN.fan is not None
 JENSEN_FAN: bytes = JENSEN.fan
@@ -98,7 +95,7 @@ def test_each_profile_sends_only_frozen_fixed_frames(key: str) -> None:
 )
 def test_the_snapshot_routes_send_only_frozen_frames(bed_type: str, key: str, lamp: bool) -> None:
     """Every JMC400 write the wire snapshot records is a frozen frame of its profile."""
-    scenarios = json.loads((ROOT / "tests/fixtures/wire_snapshot.json").read_text())["scenarios"]
+    scenarios = wire_store.load(family=bed_type)["scenarios"]
     writes = {
         write[3]
         for sid, scenario in scenarios.items()

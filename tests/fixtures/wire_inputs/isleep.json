@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "isleep": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["9e5d1e47-5c13-43a0-8635-82adffc1386f", "9e5d1e47-5c13-43a0-8635-82adffc2386f"]}}
+  },
+  "scenarios": {
+    "isleep": {"bed_type": "isleep", "entry_data": {"product_type": 129, "kaidi_room_id": 10000}, "replies": {"write:0116011027": "021600,010a01000000", "write:03fffffffffe": "0300000000ffffeeddccbbaa04030201"}}
+  }
+}

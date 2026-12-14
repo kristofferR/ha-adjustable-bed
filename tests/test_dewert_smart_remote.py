@@ -32,6 +32,7 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from custom_components.adjustable_bed.errors import BedCommandFailedError, BedNotConnectedError
 from custom_components.adjustable_bed.profiles import dewert_smart_remote as app
 from custom_components.adjustable_bed.services import MIN_CAPTURE_DURATION, async_register_services
+from scripts import wire_inputs
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import virtual_clock
 from tests.test_config_flow import _fresh_gate
@@ -41,7 +42,7 @@ from tests.test_vibradorm_family_flow import bluetooth_patches
 
 _FIXTURES = Path(__file__).with_name("fixtures")
 VECTORS = json.loads((_FIXTURES / "dewert_smart_remote_vectors.json").read_bytes())
-TABLES = json.loads((_FIXTURES / "wire_snapshot_layouts.json").read_bytes())
+TABLES = wire_inputs.layouts()
 FULL_LAYOUT = "bed 4mot 10 buttons"
 MOTION = ("back", "legs", "combined", "bed_height", "chair")
 

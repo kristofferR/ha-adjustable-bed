@@ -1,0 +1,15 @@
+{
+  "layouts": {
+    "relax_motion": {"services": {"6e403587-b5a3-f393-e0a9-e50e24dcca9e": ["00001001-0000-1000-8000-00805f9b34fb", "00001002-0000-1000-8000-00805f9b34fb"]}, "properties": {"00001001-0000-1000-8000-00805f9b34fb": ["write"], "00001002-0000-1000-8000-00805f9b34fb": ["notify"]}}
+  },
+  "scenarios": {
+    "relax_motion": {"bed_type": "relax_motion", "protocol_variant": "relax", "entry_data": {"bed_type": "relax_motion", "product_type": "32"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "relax_motion:cheers_en:32": {"bed_type": "relax_motion", "protocol_variant": "cheers_en", "entry_data": {"bed_type": "relax_motion", "product_type": "32", "protocol_variant": "cheers_en"}, "layout_id": "relax_motion", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "relax_motion:cheers_zh:32": {"bed_type": "relax_motion", "protocol_variant": "cheers_zh", "entry_data": {"bed_type": "relax_motion", "product_type": "32", "protocol_variant": "cheers_zh"}, "layout_id": "relax_motion", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "relax_motion:legacy:500": {"bed_type": "relax_motion", "protocol_variant": "legacy", "entry_data": {"bed_type": "relax_motion", "product_type": "500", "protocol_variant": "legacy"}, "layout_id": "relax_motion", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "relax_motion:relax:14": {"bed_type": "relax_motion", "protocol_variant": "relax", "entry_data": {"bed_type": "relax_motion", "product_type": "14", "protocol_variant": "relax"}, "layout_id": "relax_motion", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "relax_motion:relax:31": {"bed_type": "relax_motion", "protocol_variant": "relax", "entry_data": {"bed_type": "relax_motion", "product_type": "31", "protocol_variant": "relax"}, "layout_id": "relax_motion", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "relax_motion:relax:500": {"bed_type": "relax_motion", "protocol_variant": "relax", "entry_data": {"bed_type": "relax_motion", "product_type": "500", "protocol_variant": "relax"}, "layout_id": "relax_motion", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "relax_motion:relax:725": {"bed_type": "relax_motion", "protocol_variant": "relax", "entry_data": {"bed_type": "relax_motion", "product_type": "725", "protocol_variant": "relax"}, "layout_id": "relax_motion", "startup": ["async_discover_capabilities", "async_on_connect:none"]}
+  }
+}

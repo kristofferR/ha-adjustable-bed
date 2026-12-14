@@ -1,0 +1,8 @@
+{
+  "scenarios": {
+    "jalon_bed": {"bed_type": "jalon_bed", "entry_data": {"product_type": "40"}},
+    "jalon_bed:layout_20": {"bed_type": "jalon_bed", "entry_data": {"product_type": "20"}, "layout_id": "jalon_bed"},
+    "jalon_bed:layout_30": {"bed_type": "jalon_bed", "entry_data": {"product_type": "30"}, "layout_id": "jalon_bed"},
+    "jalon_bed:layout_31": {"bed_type": "jalon_bed", "entry_data": {"product_type": "31"}, "layout_id": "jalon_bed"}
+  }
+}

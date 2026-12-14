@@ -1,0 +1,8 @@
+{
+  "scenarios": {
+    "ortho_falcon": {"bed_type": "ortho_falcon", "layout_id": "jalon_bed", "startup": ["async_discover_capabilities", "next_generation", "async_on_connect"]},
+    "ortho_falcon_102": {"bed_type": "ortho_falcon_102", "layout_id": "jalon_bed", "startup": ["async_discover_capabilities", "next_generation", "async_on_connect"]},
+    "ortho_titan": {"bed_type": "ortho_titan", "layout_id": "jalon_bed", "startup": ["async_discover_capabilities", "next_generation", "async_on_connect"]},
+    "ortho_titan_10": {"bed_type": "ortho_titan_10", "layout_id": "jalon_bed", "startup": ["async_discover_capabilities", "next_generation", "async_on_connect"]}
+  }
+}
