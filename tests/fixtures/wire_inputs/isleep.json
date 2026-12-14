@@ -1,8 +1,50 @@
 {
   "layouts": {
-    "isleep": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["9e5d1e47-5c13-43a0-8635-82adffc1386f", "9e5d1e47-5c13-43a0-8635-82adffc2386f"]}}
+    "isleep": {
+      "services": {
+        "0000ffff-0000-1000-8000-00805f9b34fb": [
+          "9e5d1e47-5c13-43a0-8635-82adffc1386f",
+          "9e5d1e47-5c13-43a0-8635-82adffc2386f"
+        ]
+      },
+      "properties": {
+        "9e5d1e47-5c13-43a0-8635-82adffc1386f": ["write"],
+        "9e5d1e47-5c13-43a0-8635-82adffc2386f": ["notify", "indicate"]
+      }
+    }
   },
   "scenarios": {
-    "isleep": {"bed_type": "isleep", "entry_data": {"product_type": 129, "kaidi_room_id": 10000}, "replies": {"write:0116011027": "021600,010a01000000", "write:03fffffffffe": "0300000000ffffeeddccbbaa04030201"}}
+    "isleep": {
+      "bed_type": "isleep",
+      "entry_data": {"product_type": 129, "kaidi_room_id": 10000},
+      "receiver_options": {"own": "01000000", "target": "04030201", "link_loss": true},
+      "environment": {"reconnect_on_disconnect": true}
+    },
+    "isleep:enrollment": {
+      "layout_id": "isleep",
+      "bed_type": "isleep",
+      "entry_data": {"product_type": 132, "kaidi_room_id": 10001},
+      "receiver_options": {"fresh_room": true},
+      "environment": {"reconnect_on_disconnect": true},
+      "scanner": {
+        "backend": "service_info",
+        "source": "adapter",
+        "connectable": true,
+        "rssi": -50,
+        "manufacturer_data": {"65535": "ffffc0ff09000000000000444b0000840002"}
+      }
+    },
+    "isleep:type143_split": {
+      "layout_id": "isleep",
+      "bed_type": "isleep",
+      "entry_data": {"product_type": 143, "kaidi_room_id": 10001, "kaidi_sofa_acu_no": 4},
+      "scanner": {
+        "backend": "service_info",
+        "source": "adapter",
+        "connectable": true,
+        "rssi": -50,
+        "manufacturer_data": {"65535": "ffffc0ff01112700008f0004000000000000"}
+      }
+    }
   }
 }

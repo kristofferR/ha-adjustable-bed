@@ -224,6 +224,13 @@ def test_first_binding_rebind_and_foreign_owner() -> None:
             == trace.rows[f"reconnect:{UNBIND}"]["at_ms"]
         )
         assert trace.stream.operations[close[1] - 1].command == UNBIND
+        # Unbind publishes the old heat level. Restoring the replacement controller
+        # clears that live reading before the new subscription supplies feedback.
+        assert [
+            value
+            for at, _, channel, key, value in trace.stream.published
+            if (at, channel, key) == (close[0], "state", "motomotion_heat")
+        ] == [1, None]
         assert trace.rows["lease:expire"]["step"] > trace.rows[f"reconnect:{UNBIND}"]["step"]
 
         denied = _Trace(DENIED, instant)

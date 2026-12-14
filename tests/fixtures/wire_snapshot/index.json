@@ -1113,7 +1113,9 @@
       "intellibed:remote_required"
     ],
     "isleep": [
-      "isleep"
+      "isleep",
+      "isleep:enrollment",
+      "isleep:type143_split"
     ],
     "jalon_bed": [
       "jalon_bed",

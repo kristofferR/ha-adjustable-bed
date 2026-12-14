@@ -2363,6 +2363,15 @@ class Coordinator:
     async def async_start_notify(self) -> None:
         return None
 
+    def save_app_state(self, controller: Any = None) -> None:
+        if not self.reconnect_on_disconnect:
+            return
+        current = self.controller if controller is None else controller
+        if current is not None and current is self.controller:
+            state = current.persisted_app_state
+            if state is not None:
+                self.client.saved_app_state = copy.deepcopy(dict(state))
+
     async def async_write_app_state(self, controller: Any, state: Mapping[str, Any]) -> None:
         if self.reconnect_on_disconnect and controller is self.controller:
             self.client.saved_app_state = copy.deepcopy(dict(state))
@@ -2405,7 +2414,7 @@ class Coordinator:
                 self.controller_state[update.key] = update.value
 
     record_command_trace = _ignore
-    save_app_state = clear_position_feedback = resume_disconnect_timer = _ignore
+    clear_position_feedback = resume_disconnect_timer = _ignore
     remember_limoss_remote_capabilities = remember_limoss_remote_features = _ignore
     remember_fsm_relax_capabilities = remember_limoss_keyboard_capabilities = _ignore
     remember_vibradorm_app_metadata = _ignore
@@ -2417,7 +2426,6 @@ class Coordinator:
 
     _ble_bond_established = False
     require_persistent_command_connection = _ignore
-    save_app_state = _ignore
     remember_vmatbasic_settings = _begin_internal_entry_update = _ignore
     _async_persist_config = _schedule_pending_capability_reload = _ignore
 
