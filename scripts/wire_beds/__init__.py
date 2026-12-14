@@ -44,6 +44,7 @@ class FiniteProbe:
     expire_ms: int
     stop_ms: int
     mode: str = "finite_probe"
+    cancel_only: bool = False  # No receiver STOP for an in-flight one-shot write.
 
 
 @dataclass(frozen=True)

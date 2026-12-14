@@ -56,6 +56,22 @@ def case() -> dict:
     }
 
 
+@pytest.mark.parametrize("override", [
+    {"mode": "stream"}, {"lease": "expire"}, {"stop": {"method": "stop_all"}},
+    {"renew_after_ms": 800}, {"ceiling_ms": 30000},
+])
+def test_only_finite_taps_can_cancel_without_a_stop_action(case, override) -> None:
+    call = {
+        "lease": "stop", "mode": "finite_probe", "move": {"method": "preset_flat"},
+        "cancel_only": True, "duration_ms": 5, "end_after_ms": 2, "ceiling_ms": None,
+    }
+    case["commands"]["move"]["call"] = call
+    contract.ordered(case["commands"], {})
+    call.update(override)
+    with pytest.raises(ValueError, match="only a finite STOP"):
+        contract.ordered(case["commands"], {})
+
+
 def test_notification_cannot_reach_a_retired_subscription(case) -> None:
     case["commands"]["background"]["writes"] = [[0, "12345678", "unnotify", "", 1, 0]]
     with pytest.raises(ValueError, match="retired subscription"):

@@ -364,6 +364,9 @@ async def test_betterliving2_shared_clock_uses_accepted_app_literal(
         ):
             await controller.sync_clock()
 
+    # The P2/P3 startup alarm reply triggers a STOP. It holds the write lock
+    # for one simulated ATT write before the explicit clock command can run.
+    offset_ms = 0 if protocol == "p1" else 7
     assert await capture(f"betterliving2:{protocol}:2", sync) == [
-        [0, characteristic, True, expected, 1, 0]
+        [offset_ms, characteristic, True, expected, 1, 0]
     ]
