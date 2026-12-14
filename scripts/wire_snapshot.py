@@ -144,6 +144,8 @@ Schema 4 adds these replay inputs and outputs:
   scanner.name is its optional BLE name, setup.advertisement_hex the raw packet.
   setup.environment can override device and coordinator names, motor count,
   entry state and queue occupancy. ``disable_angle_sensing`` defaults to true.
+  With ``serialize_commands: true``, background controller commands and queries
+  share one lock, including admission checks.
   With ``memory_store: true``, app memory starts empty at each instant. Saves
   replace a JSON value by storage key, surviving reconnects within that run.
   With ``reconnect_on_disconnect: true``, a coordinator disconnect closes
@@ -2283,6 +2285,7 @@ class Coordinator:
         self.has_massage = True
         self.is_shutting_down = False
         self.disable_angle_sensing = True
+        self.operation_lock: asyncio.Lock | contextlib.nullcontext = contextlib.nullcontext()
         self.reconnect_on_disconnect = False
         self.malouf_layout = MALOUF_LAYOUT_AUTO
         self.malouf_memory_slots = MALOUF_MEMORY_SLOTS_AUTO
@@ -2320,13 +2323,15 @@ class Coordinator:
         """No offline capability controller to keep here."""
 
     async def async_execute_controller_command(self, command_fn: Any, *_: Any, **__: Any) -> None:
-        await command_fn(self.controller)
+        async with self.operation_lock:
+            await command_fn(self.controller)
 
     async def async_execute_controller_query(self, query_fn: Any, **kwargs: Any) -> Any:
-        run_if = kwargs.get("run_if")
-        if run_if is not None and not run_if():
-            return None
-        return await query_fn(self.controller)
+        async with self.operation_lock:
+            run_if = kwargs.get("run_if")
+            if run_if is not None and not run_if():
+                return None
+            return await query_fn(self.controller)
 
     async def async_stop_command(self) -> None:
         self.cancel_command.set()
@@ -2587,6 +2592,8 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     coordinator.wire_startup = list(scenario.startup if scenario.startup is not None else wire_startup.DEFAULT_START)
     coordinator.wire_scanner = scenario.scanner
     env = scenario.environment
+    if env.get("serialize_commands", False):
+        coordinator.operation_lock = coordinator._command_lock
     coordinator.disable_angle_sensing = env.get("disable_angle_sensing", True)
     coordinator.reconnect_on_disconnect = env.get("reconnect_on_disconnect", False)
     if "entry_state" in env:
