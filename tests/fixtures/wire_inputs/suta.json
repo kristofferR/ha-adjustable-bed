@@ -1,7 +1,7 @@
 {
   "layouts": {
-    "suta": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"]}},
-    "suta:ffe0": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "notify"]}}
+    "suta": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff1-0000-1000-8000-00805f9b34fb": ["notify"], "0000fff2-0000-1000-8000-00805f9b34fb": ["write"]}},
+    "suta:ffe0": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "notify"], "0000ffe2-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
     "suta": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-unknown"}, "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
@@ -47,7 +47,7 @@
     "suta:SUTA-M511*": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-M511"}, "layout_id": "suta", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
     "suta:SUTA-MOON*": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-MOON"}, "layout_id": "suta:ffe0", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
     "suta:SUTA-N520*": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-N520"}, "layout_id": "suta", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
-    "suta:SUTA-RBHC*": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-RBHC"}, "layout_id": "suta:ffe0", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "suta:SUTA-RBHC*": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-RBHC"}, "layout_id": "suta:ffe0", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"], "receiver_options": {"drop_during_motion": true}},
     "suta:SUTA-ROLL*": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-ROLL"}, "layout_id": "suta", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
     "suta:SUTA-ROLLSOFA": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-ROLLSOFA"}, "layout_id": "suta:ffe0", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
     "suta:SUTA-S100*": {"bed_type": "suta", "entry_data": {"ble_device_name": "SUTA-S100"}, "layout_id": "suta", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
