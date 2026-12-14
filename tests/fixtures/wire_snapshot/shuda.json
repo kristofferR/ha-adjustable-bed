@@ -4,14 +4,19 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "shuda": {
-"info": {"bed_type":"shuda","controller":"ShudaController","module":"shuda.controller","plan_end_ms":39092,"pulse":[5,200],"receiver":"fixed","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dcca9e","notify","",1,0],[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"050207041a07100402133800",1,0],[7,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"00c0",1,0],[14,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"00d0",1,0]]},"sync_clock":{"at_ms":17731,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":26,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"050207041a07100402140d00",1,0]]}},"instant":1},"setup":{"cache_updates":false,"entry_data":{"ble_device_name":"Smartbed"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["clock","alarm"],
+"info": {"bed_type":"shuda","controller":"ShudaController","interrupted_writes":[[274,46488]],"module":"shuda.controller","plan_end_ms":46523,"pulse":[5,200],"receiver":"model","second":{"commands":{"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dcca9e","notify","",1,0],[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"050207041a07100402133800",1,0],[7,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"00c0",1,0],[14,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"00d0",1,0]]},"reconnect:fault:link_loss":{"at_ms":46488,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","async_on_connect"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"],[259,"6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":49,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dcca9e","notify","",1,0],[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"050207041a07100402142a00",1,0],[7,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"00c0",1,0],[14,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"00d0",1,0]]},"sync_clock":{"at_ms":17731,"call":{"args":[],"expect":"supported","kwargs":{},"method":"sync_clock"},"status":"ok","step":26,"writes":[[0,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"050207041a07100402140d00",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"Smartbed"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":["clock","alarm"],
 "device": [
 [14,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000000000000000",0],
 [21,4,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50d00ffbe0116050001",0],
 [39057,249,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000000000000000",0],
 [39064,250,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50d00ffbe0116050001",0],
-[39078,252,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000000000000000",0],
-[39092,254,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50d00ffbe0116050001",0]
+[39078,252,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000be05071e0001",0],
+[39092,254,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50d00ffbe0116050000",0],
+[46484,"before:fault:link_loss","disconnect","-","","link_loss"],
+[46502,277,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000be05071e0001",1],
+[46509,278,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50d00ffbe0116050000",1],
+[46516,279,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50c0000be05071e0001",1],
+[46523,280,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","a50d00ffbe0116050000",1]
 ],
 "published": [
 [14,1,"state","shuda_alarm_1","00:00"],
@@ -30,14 +35,30 @@
 [39064,4,"state","shuda_alarm_2_enabled",true],
 [39064,4,"state","shuda_alarm_2_week",190],
 [39064,4,"state","shuda_alarm_2_mode","zero_g"],
-[39078,5,"state","shuda_alarm_1","00:00"],
-[39078,5,"state","shuda_alarm_1_enabled",false],
-[39078,5,"state","shuda_alarm_1_week",0],
-[39078,5,"state","shuda_alarm_1_mode","flat"],
+[39078,5,"state","shuda_alarm_1","07:30"],
+[39078,5,"state","shuda_alarm_1_enabled",true],
+[39078,5,"state","shuda_alarm_1_week",190],
+[39078,5,"state","shuda_alarm_1_mode","memory_1"],
 [39092,6,"state","shuda_alarm_2","22:05"],
-[39092,6,"state","shuda_alarm_2_enabled",true],
+[39092,6,"state","shuda_alarm_2_enabled",false],
 [39092,6,"state","shuda_alarm_2_week",190],
-[39092,6,"state","shuda_alarm_2_mode","zero_g"]
+[39092,6,"state","shuda_alarm_2_mode","flat"],
+[46502,8,"state","shuda_alarm_1","07:30"],
+[46502,8,"state","shuda_alarm_1_enabled",true],
+[46502,8,"state","shuda_alarm_1_week",190],
+[46502,8,"state","shuda_alarm_1_mode","memory_1"],
+[46509,9,"state","shuda_alarm_2","22:05"],
+[46509,9,"state","shuda_alarm_2_enabled",false],
+[46509,9,"state","shuda_alarm_2_week",190],
+[46509,9,"state","shuda_alarm_2_mode","flat"],
+[46516,10,"state","shuda_alarm_1","07:30"],
+[46516,10,"state","shuda_alarm_1_enabled",true],
+[46516,10,"state","shuda_alarm_1_week",190],
+[46516,10,"state","shuda_alarm_1_mode","memory_1"],
+[46523,11,"state","shuda_alarm_2","22:05"],
+[46523,11,"state","shuda_alarm_2_enabled",false],
+[46523,11,"state","shuda_alarm_2_week",190],
+[46523,11,"state","shuda_alarm_2_mode","flat"]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"050207041a01020503040500",1,0],[7,"6e400002",true,"00c0",1,0],[14,"6e400002",true,"00d0",1,0]]},
@@ -85,6 +106,11 @@
 "button:shuda_release": {"at_ms":39043,"call":{"action":"press","entity":"button","expect":"supported","key":"shuda_release"},"status":"ok","step":42,"writes":[[0,"6e400002",true,"05020000000000",1,0]]},
 "button:shuda_refresh_alarms": {"at_ms":39050,"call":{"action":"press","entity":"button","expect":"supported","key":"shuda_refresh_alarms"},"status":"ok","step":43,"writes":[[0,"6e400002",true,"00c0",1,0],[7,"6e400002",true,"00d0",1,0]]},
 "shuda_alarm_weekdays": {"at_ms":39064,"call":{"args":[{"alarm":{"confirm_custom_position":true,"duration":null,"enabled":true,"foot_massage_level":0,"gentle_wake":false,"head_massage_level":0,"hour":7,"light":false,"light_duration":null,"light_effect":null,"massage":false,"massage_duration":null,"massage_intensity":1,"massage_zone":null,"mattress_side":null,"minute":30,"record_identity":null,"reference_time":"local_wall","sleep_timer":null,"slot":1,"slot_provided":true,"sound":"none","time_provided":true,"wake_action":"memory_1","weekdays":[0,1,2,3,4]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":44,"writes":[[0,"6e400002",true,"05020705be05071e00010000",1,0],[7,"6e400002",true,"00c0",1,0]]},
-"shuda_alarm_disable": {"at_ms":39078,"call":{"args":[{"alarm":{"confirm_custom_position":false,"duration":null,"enabled":false,"foot_massage_level":0,"gentle_wake":false,"head_massage_level":0,"hour":0,"light":false,"light_duration":null,"light_effect":null,"massage":false,"massage_duration":null,"massage_intensity":1,"massage_zone":null,"mattress_side":null,"minute":0,"record_identity":null,"reference_time":"local_wall","sleep_timer":null,"slot":2,"slot_provided":true,"sound":"none","time_provided":true,"wake_action":"none","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":45,"writes":[[0,"6e400002",true,"05020706be01160500000000",1,0],[7,"6e400002",true,"00d0",1,0]]}
+"shuda_alarm_disable": {"at_ms":39078,"call":{"args":[{"alarm":{"confirm_custom_position":false,"duration":null,"enabled":false,"foot_massage_level":0,"gentle_wake":false,"head_massage_level":0,"hour":0,"light":false,"light_duration":null,"light_effect":null,"massage":false,"massage_duration":null,"massage_intensity":1,"massage_zone":null,"mattress_side":null,"minute":0,"record_identity":null,"reference_time":"local_wall","sleep_timer":null,"slot":2,"slot_provided":true,"sound":"none","time_provided":true,"wake_action":"none","weekdays":[]}}],"expect":"supported","kwargs":{},"method":"configure_alarm"},"status":"ok","step":45,"writes":[[0,"6e400002",true,"05020706be01160500000000",1,0],[7,"6e400002",true,"00d0",1,0]]},
+"lease:expire": {"at_ms":39092,"before_release":10,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1250,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":750,"resource":"motion"},"ended_ms":2000,"status":"ok","step":46,"writes":[[0,"6e400002",true,"05020000000100",10,200],[2000,"6e400002",true,"05020000000000",1,0]]},
+"lease:stop": {"at_ms":43099,"before_release":7,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1250,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":750,"resource":"motion"},"ended_ms":1375,"status":"ok","step":47,"writes":[[0,"6e400002",true,"05020000000100",7,200],[1375,"6e400002",true,"05020000000000",1,0]]},
+"fault:link_loss": {"at_ms":46481,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_back_up"},"detail":"GATT link lost during write","elapsed_ms":7,"error":"ConnectionError","intended":"The synthetic link drops before the first ATT write reaches the receiver.","status":"error","step":48,"writes":[[0,"6e400002",true,"05020000000100",1,0]]},
+"reconnect:fault:link_loss": {"at_ms":46488,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","async_on_connect"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"],[259,"6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":49,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",true,"050207041a01020503043300",1,0],[7,"6e400002",true,"00c0",1,0],[14,"6e400002",true,"00d0",1,0]]},
+"after_reconnect:refresh": {"at_ms":46509,"call":{"args":[],"expect":"supported","kwargs":{},"method":"refresh_alarms"},"status":"ok","step":50,"writes":[[0,"6e400002",true,"00c0",1,0],[7,"6e400002",true,"00d0",1,0]]}
 }}
 }}
