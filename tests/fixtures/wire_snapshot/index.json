@@ -2773,6 +2773,7 @@
     ],
     "sleep_number": [
       "sleep_number",
+      "sleep_number:unbonded",
       "sleep_number_mcr"
     ],
     "sleepstar": [
