@@ -1,10 +1,43 @@
 {
   "layouts": {
-    "intellibed": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write", "notify"]}},
-    "intellibed:hhc": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write", "notify"]}}
+    "intellibed": {
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    },
+    "intellibed:hhc": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["write", "notify"]
+      }
+    }
   },
   "scenarios": {
-    "intellibed": {"bed_type": "intellibed", "protocol_variant": "old"},
-    "intellibed:hhc": {"bed_type": "intellibed", "protocol_variant": "hhc"}
+    "intellibed": {
+      "bed_type": "intellibed",
+      "protocol_variant": "old",
+      "entry_data": {"ble_device_name": "Test BASE-I4"}
+    },
+    "intellibed:hhc": {
+      "bed_type": "intellibed",
+      "protocol_variant": "hhc",
+      "entry_data": {"ble_device_name": "Test HHC"}
+    },
+    "intellibed:remote_required": {
+      "bed_type": "intellibed",
+      "layout_id": "intellibed:hhc",
+      "entry_data": {"ble_device_name": "Test HHC"},
+      "rejected_selection": {
+        "detail": "Choose the Intellibed OLD or HHC remote explicitly",
+        "reason": "Sleep Genius selects the brand before scanning. The saved brand chooses the driver, even when FFE0 exposes FFE1."
+      }
+    }
   }
 }

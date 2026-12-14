@@ -1108,7 +1108,8 @@
     ],
     "intellibed": [
       "intellibed",
-      "intellibed:hhc"
+      "intellibed:hhc",
+      "intellibed:remote_required"
     ],
     "isleep": [
       "isleep"
