@@ -1,16 +1,20 @@
 {
   "layouts": {
-    "adjustamattress": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "adjustamattress:P1_L0": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "adjustamattress:P1_L1": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "adjustamattress:P1_L2": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "adjustamattress:P4_L6": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+    "adjustamattress": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"], "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}, "service_scoped": true},
+    "adjustamattress:P1_L1": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "adjustamattress:P2_L0": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": [], "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "adjustamattress:P4_L6": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
   },
   "scenarios": {
-    "adjustamattress": {"bed_type": "adjustamattress"},
-    "adjustamattress:P1_L0": {"bed_type": "adjustamattress", "protocol_variant": "P1_L0"},
+    "adjustamattress": {"bed_type": "adjustamattress", "entry_data": {"ble_device_name": "okin test"}},
+    "adjustamattress:P1_L0": {"bed_type": "adjustamattress", "protocol_variant": "P1_L0", "layout_id": "adjustamattress:P1_L1"},
     "adjustamattress:P1_L1": {"bed_type": "adjustamattress", "protocol_variant": "P1_L1"},
-    "adjustamattress:P1_L2": {"bed_type": "adjustamattress", "protocol_variant": "P1_L2"},
-    "adjustamattress:P4_L6": {"bed_type": "adjustamattress", "protocol_variant": "P4_L6"}
+    "adjustamattress:P1_L2": {"bed_type": "adjustamattress", "protocol_variant": "P1_L2", "layout_id": "adjustamattress:P1_L1"},
+    "adjustamattress:P2_L0": {"bed_type": "adjustamattress", "protocol_variant": "P2_L0"},
+    "adjustamattress:P2_L4": {"bed_type": "adjustamattress", "protocol_variant": "P2_L4", "layout_id": "adjustamattress:P2_L0"},
+    "adjustamattress:P3_L5": {"bed_type": "adjustamattress", "protocol_variant": "P3_L5", "layout_id": "adjustamattress:P4_L6"},
+    "adjustamattress:P4_L3": {"bed_type": "adjustamattress", "protocol_variant": "P4_L3", "layout_id": "adjustamattress:P4_L6"},
+    "adjustamattress:P4_L6": {"bed_type": "adjustamattress", "protocol_variant": "P4_L6"},
+    "adjustamattress:props_wwr": {"bed_type": "adjustamattress", "protocol_variant": "P1_L1", "layout_id": "adjustamattress:P1_L1", "properties": ["write-without-response"], "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb"}
   }
 }

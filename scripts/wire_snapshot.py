@@ -2411,6 +2411,13 @@ class Coordinator:
             self.controller_state[key] = value
 
     def handle_controller_state_updates(self, *updates: Any) -> None:
+        # AdjustaMattress publishes the fields of one parsed status as a set.
+        # Keep separate callbacks, drafts and disconnect clears in delivery order.
+        if self.bed_type == "adjustamattress" and any(
+            u.value is not None and u.key in {"adjustamattress_alarm_on", "adjustamattress_massage_time"}
+            for u in updates
+        ):
+            updates = tuple(sorted(updates, key=lambda u: u.key))
         for update in updates:
             self.handle_controller_state_update(update.key, update.value)
             if self.cache_updates:
