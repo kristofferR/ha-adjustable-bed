@@ -2798,6 +2798,7 @@
     ],
     "sleep_assistant": [
       "sleep_assistant",
+      "sleep_assistant:identity",
       "sleep_assistant:palette",
       "sleep_assistant:selected",
       "sleep_assistant:series",
