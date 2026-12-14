@@ -3,6 +3,9 @@
     "okin_motionbed": {"services": {"12345678-1234-1234-1234-123456789abc": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
-    "okin_motionbed": {"bed_type": "okin_motionbed"}
+    "okin_motionbed": {
+      "bed_type": "okin_motionbed",
+      "startup": ["async_discover_capabilities", "start_notify", "settle_notifications"]
+    }
   }
 }
