@@ -3826,6 +3826,30 @@ class TestPinReauth:
         if action == "enroll":
             assert not ctrl._pin
 
+    async def test_queued_pin_ignores_rejection_before_submission(self) -> None:
+        client = MagicMock(is_connected=True, services=[], write_gatt_char=AsyncMock())
+        co = MagicMock(client=client, cancel_command=asyncio.Event())
+        co.entry.data = {}
+        ctrl = OctoController(co, pin="1234")
+        ctrl._session_ready = ctrl._pin_feature_active = ctrl._has_pin = ctrl._pin_locked = True
+
+        async def accept(*args, **kwargs):
+            assert not ctrl._pin_state_event.is_set()
+            assert ctrl._pin_state_accepted is None
+            asyncio.get_running_loop().call_soon(
+                ctrl._handle_pin_notification, octo_module.OCTO_SYSTEM_PIN_STATE, [1]
+            )
+
+        client.write_gatt_char.side_effect = accept
+        async with ctrl._ble_lock:
+            task = asyncio.create_task(ctrl.async_wait_for_pin_acceptance(co.cancel_command))
+            await asyncio.sleep(0)
+            assert not task.done()
+            ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_STATE, [0])
+        await task
+        client.write_gatt_char.assert_awaited_once()
+        assert ctrl.normal_controls_available
+
     async def test_pin_lock_schedules_resend(self, monkeypatch: pytest.MonkeyPatch):
         ctrl, coordinator, order = self._ctrl()
         monkeypatch.setattr(

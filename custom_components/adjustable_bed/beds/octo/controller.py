@@ -2283,6 +2283,15 @@ class OctoController(BedController, OctoPacketCodec):
 
     # PIN authentication and challenge retry methods
 
+    def _begin_pin_auth(self) -> None:
+        """Arm the reply wait only after acquiring the BLE lock."""
+        self._check_pin_required()
+        self._pin_state_accepted = None
+        self._pin_state_event.clear()
+        if self._pin_retry_pending:
+            self._pin_retry_authorized = False
+            self._pin_retry_auth_sent = True
+
     async def send_pin(self) -> None:
         """Send a validated four-digit PIN after the ordered session handshake."""
         if not self._pin:
@@ -2311,11 +2320,6 @@ class OctoController(BedController, OctoPacketCodec):
                 return
             pin_data = [int(c) for c in self._pin]
             _LOGGER.debug("Sending PIN authentication (%d digits)", len(pin_data))
-            self._pin_state_accepted = None
-            self._pin_state_event.clear()
-            if self._pin_retry_pending:
-                self._pin_retry_authorized = False
-                self._pin_retry_auth_sent = True
             auth_started_at = asyncio.get_running_loop().time()
             await self._write_octo_command(
                 command=[0x20, OCTO_SYSTEM_PIN_AUTH],
@@ -2323,7 +2327,7 @@ class OctoController(BedController, OctoPacketCodec):
                 # Authentication is not a cancellable movement. A pending STOP
                 # must not suppress the PIN write on reconnect.
                 cancel_event=asyncio.Event(),
-                before_write=self._check_pin_required,
+                before_write=self._begin_pin_auth,
             )
             if (
                 self.client is auth_client
