@@ -380,7 +380,8 @@ class KaidiAppController(BedController):
     ) -> None:
         """One GATT write, no retry or hold refresh in the artifact."""
         await self._write_gatt_with_retry(
-            codec.WRITE_CHAR_UUID, command, response=True, cancel_event=cancel_event
+            codec.WRITE_CHAR_UUID, command, response=True, cancel_event=cancel_event,
+            expected_client=self.client,
         )
 
     async def _wait(self, event: asyncio.Event, timeout: float, generation: int) -> None:
@@ -496,10 +497,32 @@ class KaidiAppController(BedController):
         if self._ready and self._own is not None and self._target is not None:
             await self._send_opcode(self._opcode(axis + "_stop"), cancel=asyncio.Event())
 
+    async def _stop_axes(self, axes: tuple[str, ...]) -> None:
+        """Release each axis on the original link and report the first failure."""
+        client = self.client
+        session = (self._generation, self._own, self._target)
+        failure: Exception | None = None
+        for index, axis in enumerate(axes):
+            if self.client is not client or (self._generation, self._own, self._target) != session:
+                if failure is None:
+                    raise ConnectionError("Kaidi app session changed during STOP")
+                break
+            try:
+                await self._stop(axis)
+            except Exception as err:
+                if failure is None:
+                    failure = err
+                if client is None or not client.is_connected or self.client is not client:
+                    break
+                if index + 1 < len(axes):
+                    # Failed writes also yield to the next app queue tick. Never retry a release.
+                    await asyncio.sleep(self.profile.write_spacing_s)
+        if failure is not None:
+            raise failure
+
     async def stop_all(self) -> None:
         # Flat 28/29/30 is never used as an emergency stop.
-        for axis in (*self.profile.axes, "all"):
-            await self._stop(axis)
+        await self._stop_axes((*self.profile.axes, "all"))
 
     async def move_head_up(self) -> None:
         await self._move("head", True)

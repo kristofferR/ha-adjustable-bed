@@ -614,8 +614,7 @@ class ComfyController(KaidiAppController):
         if self._consume_preempted_release():
             return
         # Protocol-specific fan-out only; no fabricated global/memory STOP.
-        for axis in self.profile.axes:
-            await self._stop(axis)
+        await self._stop_axes(self.profile.axes)
 
     def validate_control(self, action: str) -> None:
         if action not in COMFY_ACTIONS:

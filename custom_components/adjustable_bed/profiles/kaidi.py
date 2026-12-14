@@ -532,6 +532,7 @@ class IsleepProfile:
     """
 
     key: ClassVar[str] = "isleep"
+    write_spacing_s: ClassVar[float] = 0.05
     execution: ClassVar[ExecutionCapabilities] = NO_EXECUTION_CAPABILITIES
     """The controller declares its own (#483)."""
     commands: ClassVar[Mapping[str, tuple[int, int, int]]] = ISLEEP_COMMANDS

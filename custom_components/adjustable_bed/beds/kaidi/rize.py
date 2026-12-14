@@ -223,10 +223,10 @@ class RizeController(KaidiAppController):
         await super()._move(axis, up)
 
     async def stop_all(self) -> None:
-        for axis in self.profile.axes:
-            await self._stop(axis)
-        if self.profile.layout != 9:
-            await self._stop("all")
+        if self.profile.layout == 9:
+            await self._stop_axes(self.profile.axes)
+        else:
+            await super().stop_all()
 
     async def move_neck_up(self) -> None:
         await self._move("neck", True)
