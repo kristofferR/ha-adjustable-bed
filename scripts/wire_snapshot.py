@@ -151,6 +151,8 @@ Schema 4 adds these replay inputs and outputs:
   entry state and queue occupancy. ``disable_angle_sensing`` defaults to true.
   With ``serialize_commands: true``, background controller commands and queries
   share one lock, including admission checks.
+  With ``preserve_hass_data: true``, each instant has its own hass.data.
+  Process-local app sessions in it survive Bluetooth reconnects.
   With ``memory_store: true``, app memory starts empty at each instant. Saves
   replace a JSON value by storage key, surviving reconnects within that run.
   With ``reconnect_on_disconnect: true``, a coordinator disconnect closes
@@ -1893,6 +1895,7 @@ class WireClient:
         self.lost = False
         self.rebound = False
         self.link_lost: Callable[[], None] | None = None
+        self.hass_data: dict[Any, Any] = {}
         self.entry_u64: dict[str, str] = {}
         self.saved_app_state: dict[str, Any] | None = None
 
@@ -2617,6 +2620,8 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     coordinator.wire_startup = list(scenario.startup if scenario.startup is not None else wire_startup.DEFAULT_START)
     coordinator.wire_scanner = scenario.scanner
     env = scenario.environment
+    if env.get("preserve_hass_data", False):
+        coordinator.hass.data = client.hass_data
     if env.get("serialize_commands", False):
         coordinator.operation_lock = coordinator._command_lock
     coordinator.disable_angle_sensing = env.get("disable_angle_sensing", True)
