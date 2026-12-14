@@ -30,11 +30,6 @@ CATALOG = json.loads((FIXTURES / "variant-catalog.json").read_text())
 VECTORS = json.loads((FIXTURES / "vectors.json").read_text())
 
 
-@pytest.fixture(autouse=True)
-def monotonic_clock(monkeypatch):
-    monkeypatch.setattr(bed, "monotonic", lambda: asyncio.get_running_loop().time())
-
-
 def make(key=100):
     _, c = cheers_make(45)
     c.client.services[0].get_characteristic(carrier.WRITE).properties = [
@@ -181,6 +176,31 @@ async def test_model300_repaired_release_exact_serials_and_offsets(duration):
         "0501010000000000",
     ]
     assert times == [0, duration, duration + 20, duration + 40]
+
+
+@pytest.mark.parametrize(
+    ("model", "start", "duration", "presses"),
+    [(100, 0, 1000, list(range(0, 1000, 100))), (300, 0.015, 100, [0])],
+)
+async def test_motor_press_never_repeats_at_release(model, start, duration, presses):
+    ctrl, c = make(model)
+    await ctrl.start_notify()
+    writes = []
+    with virtual_clock() as clock:
+        # At this non-zero origin, a 7 ms write and the remaining sleep
+        # can finish one floating-point step before the latched deadline.
+        clock.advance_to(start)
+
+        async def write(_, data, **_kwargs):
+            at = round((clock.time() - start) * 1000)
+            writes.append((at, int.from_bytes(data[2:4], "little")))
+            await asyncio.sleep(0.007)
+
+        c.client.write_gatt_char.side_effect = write
+        await ctrl.move_axis("all", False, duration)
+    assert writes == [(ms, 0x111) for ms in presses] + [
+        (duration + offset, 1) for offset in (0, 20, 40)
+    ]
 
 
 @pytest.mark.parametrize("task_cancel", [False, True])
