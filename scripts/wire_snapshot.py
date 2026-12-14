@@ -3101,6 +3101,10 @@ async def _capture(
             if (
                 controller.alarm_capability or scenario.bed_type == "sonicsleep"
                 or (hush_clock and controller.product[4])
+                or (
+                    scenario.bed_type == "gmmotor" and controller.supports_clock_sync
+                    and "clock_capability" in controller._events
+                )
                 or (type(controller) is GoodVibeController and controller.menu_available("alarm"))
                 or (
                     scenario.bed_type == "hjbed" and controller.product.alarms

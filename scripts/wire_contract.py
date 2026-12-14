@@ -205,6 +205,12 @@ def _time_control(call: dict) -> str | None:
         request = call.get("kwargs")
         if not isinstance(request, dict) or not {"week", "mode"} <= request.keys():
             return None
+    elif call.get("service") == "gmmotor.request":
+        request = call.get("data")
+        if not isinstance(request, dict) or request.get("operation") not in ("alarm_at", "repeat_alarm"):
+            return None
+        if request["operation"] == "repeat_alarm" and request.get("status", 1) != 1:
+            return None
     elif call.get("service") == "ultramatic.set_alarm":
         request = call.get("data")
     elif call.get("service") in ("goodvibe.request", "hjbed.request"):
