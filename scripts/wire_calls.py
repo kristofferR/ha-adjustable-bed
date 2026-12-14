@@ -263,6 +263,16 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
             raise ValueError(f"invalid controller method {name!r}")
         args = [_decode(value, start) for value in call["args"]]
         kwargs = {key: _decode(value, start) for key, value in call["kwargs"].items()}
+        if "side" in call:
+            side = call["side"]
+            if side not in ("left", "right") or "bind" in call:
+                raise ValueError("invalid side-scoped method")
+
+            async def on_side(ctrl: Any) -> Any:
+                with ctrl.side_scope(side):
+                    return await getattr(ctrl, name)(*args, **kwargs)
+
+            return on_side
         if "bind" in call:
             if (
                 call["bind"] != "alarm_record_identity"
@@ -320,6 +330,7 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
 
 def leases(
     controller: Any, finite: FiniteProbe | None, *, timed: bool = False, control: str | None = None,
+    up: bool = False,
 ) -> dict[str, Description]:
     """Prefer renewable motion. Distinguish finite cancellation probes explicitly."""
     execution = controller.execution
@@ -374,18 +385,18 @@ def leases(
     else:
         # The motor plan often finishes near the upper limit. Leave travel
         # for both sampled leases on a position-reporting receiver.
-        action = "down"
+        action = "up" if up else "down"
         if not motors:
             raise ValueError("no renewable control or motor on this layout")
         motor = back or motors[0]
         if timed:
             if motor.timed_move_fn is None:
                 raise ValueError(f"{motor.key} has no native timed move")
-            move = timed_move(motor.key, False, execution.hold_ceiling_ms)
+            move = timed_move(motor.key, up, execution.hold_ceiling_ms)
             if not controller.supports_stop_all and controller.auto_stops_on_idle:
                 motor_stop = cover(motor.key, "stop")
         else:
-            move = cover(motor.key, "close")
+            move = cover(motor.key, "open" if up else "close")
         if motor.key != "back":
             extra["resource"] = motor.scheduler_resource or f"motor:{motor.key}"
     result: dict[str, Description] = {
