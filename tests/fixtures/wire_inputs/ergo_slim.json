@@ -1,8 +1,40 @@
 {
   "layouts": {
-    "ergo_slim": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}}
+    "ergo_slim": {
+      "services": {
+        "0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"]
+      }
+    },
+    "ergo_slim:B": {
+      "services": {
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"]
+      }
+    },
+    "ergo_slim:C": {
+      "service_scoped": true,
+      "services": {
+        "0000fff3-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write-without-response"]
+      }
+    }
   },
   "scenarios": {
-    "ergo_slim": {"bed_type": "ergo_slim", "entry_data": {"product_type": "A"}}
+    "ergo_slim": {"bed_type": "ergo_slim", "entry_data": {"product_type": "A"}},
+    "ergo_slim:B": {"bed_type": "ergo_slim", "entry_data": {"product_type": "B"}},
+    "ergo_slim:C": {"bed_type": "ergo_slim", "entry_data": {"product_type": "C"}}
   }
 }
