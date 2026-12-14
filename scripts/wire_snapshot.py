@@ -3534,6 +3534,9 @@ def route_scenarios() -> list[Scenario]:
         entry_data={const.CONF_PRODUCT_TYPE: "H"}))
     scenarios.append(Scenario(id="qplus_app:MX", bed_type="qplus_app", layout_id="qplus_app",
         entry_data={const.CONF_PRODUCT_TYPE: "MX"}))
+    # S4-N exposes the full sleep-adjustment page, including Head and Lumbar.
+    scenarios.append(Scenario(id="motion_bed:s4_n", bed_type=const.BED_TYPE_MOTION_BED,
+        layout_id=const.BED_TYPE_MOTION_BED, entry_data={const.CONF_BLE_DEVICE_NAME: "S4-N"}))
     from custom_components.adjustable_bed.profiles.cheers_smart_bed import STORAGE_101
 
     scenarios.append(dataclasses.replace(

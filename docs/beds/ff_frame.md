@@ -1147,8 +1147,8 @@ Select the explicit **Motion Bed app** route and the original case-sensitive Blu
 
 | Control | Up | Down |
 |---|---|---|
-| Head | `FF FF FF FF 05 00 00 02 03 96 61` | `FF FF FF FF 05 00 00 02 04 D7 A3` |
-| Back | `FF FF FF FF 05 00 00 02 01 17 A0` | `FF FF FF FF 05 00 00 02 02 57 A1` |
+| Head | `FF FF FF FF 05 00 00 02 01 17 A0` | `FF FF FF FF 05 00 00 02 02 57 A1` |
+| Back | `FF FF FF FF 05 00 00 02 03 96 61` | `FF FF FF FF 05 00 00 02 04 D7 A3` |
 | Legs | `FF FF FF FF 05 00 00 02 06 56 62` | `FF FF FF FF 05 00 00 02 07 97 A2` |
 | Lumbar | `FF FF FF FF 05 00 00 02 0D 17 A5` | `FF FF FF FF 05 00 00 02 0E 57 A4` |
 
@@ -1187,6 +1187,11 @@ Select the explicit **Motion Bed app** route and the original case-sensitive Blu
 | Calibration debug | Polls every 2 s, at most ten samples |
 | Thermal status | First poll after 2 s, then every 5 s while the thermal surface is active |
 | Pressure live edit | Waits 2.5 s |
+
+Sleep adjustment always offers Back and Legs. A saved name containing
+`QMS-I<digit>6`, `QMS-L<digit>4`, `QMS4` or `QMS3` adds Lumbar. Otherwise,
+`S4-N` in the name adds both Head and Lumbar. This selection is separate
+from the ordinary movement controls.
 
 Frames are in the table under Controls. Thermal polling holds the
 connection across its waits and stops when the module changes, polling is

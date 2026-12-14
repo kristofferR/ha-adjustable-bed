@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 
+from custom_components.adjustable_bed.beds.motion_bed.actions import ACTION_BY_KEY
 from custom_components.adjustable_bed.codec import ff_frame as ff_codec
 from custom_components.adjustable_bed.profiles import ff_frame as ff_profiles
 from custom_components.adjustable_bed.profiles.qms_trimix import (
@@ -525,9 +526,13 @@ def render_ff_frame_motion_bed() -> str:
             _hex(ff_codec.control(0x2C, group=5)),
         )
     )
+    def sleep_frame(axis: str, direction: str) -> str:
+        action = ACTION_BY_KEY[f"sleep_adjust_activity_adjust_{axis}_{direction}"]
+        return _hex(commands[action.packets[0].source_id])
+
     sleep = [
-        (label, _hex(ff_codec.control(up, arg=2)), _hex(ff_codec.control(up + 1, arg=2)))
-        for label, up in (("Head", 0x03), ("Back", 0x01), ("Legs", 0x06), ("Lumbar", 0x0D))
+        (axis.title(), sleep_frame(axis, "up"), sleep_frame(axis, "down"))
+        for axis in ("head", "back", "legs", "lumbar")
     ]
     return _block(
         "**Movement selectors**",

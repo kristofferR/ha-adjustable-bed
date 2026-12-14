@@ -13,10 +13,12 @@ MovementLayout = Literal[
     "W13", "W14", "W18", "modular",
 ]
 
+_NUMBERED_NAMES = (
+    *(f"QMS-I{i}6" for i in range(10)), *(f"QMS-L{i}4" for i in range(10)),
+)
 RAW_NAME_MARKERS = (
     "QMS-430", "QMS-443", "QMS-444", "QMS-DFQ", "QMS-DQ", "QMS-H02",
-    *(f"QMS-I{i}6" for i in range(10)), "QMS-IQ", "QMS-JQ-D", "QMS-KQ-H",
-    *(f"QMS-L{i}4" for i in range(10)), "QMS-LQ", "QMS-MQ", "QMS-NQ",
+    *_NUMBERED_NAMES, "QMS-IQ", "QMS-JQ-D", "QMS-KQ-H", "QMS-LQ", "QMS-MQ", "QMS-NQ",
     "QMS2", "QMS3", "QMS4", "S3-2", "S3-3", "S3-4", "S4-4", "S4-N",
     "S4-Y", "S5-Y", "S6-Y", "SealyMF", "TL-A", "TL-B", "TL-Q", "TL-W",
 )
@@ -47,6 +49,13 @@ class MotionBedSelection:
     saved_title: str
     alternate_identity: bool = False
     audio_excluded: bool = False
+
+    @property
+    def sleep_axes(self) -> Literal[2, 3, 4]:
+        """SleepAdjustActivity selects its own page independently of the movement layout."""
+        if any(marker in self.saved_title for marker in (*_NUMBERED_NAMES, "QMS4", "QMS3")):
+            return 3
+        return 4 if "S4-N" in self.saved_title else 2
 
     @property
     def route(self) -> MotionBedRoute:
@@ -87,7 +96,7 @@ def select_motion_bed(
     movement: MovementLayout = "W2"
     if surface != "home":
         preset, movement = "modular", "modular"
-    elif not title or any(marker in title for marker in ("QMS-IQ", "QMS-LQ", *(f"QMS-I{i}6" for i in range(10)), *(f"QMS-L{i}4" for i in range(10)))):
+    elif not title or any(marker in title for marker in ("QMS-IQ", "QMS-LQ", *_NUMBERED_NAMES)):
         preset, movement = "K1", "W1"
     elif any(marker in title for marker in ("QMS-JQ-D", "QMS4", "S4-N")):
         preset, movement = "K2M", "W2"
