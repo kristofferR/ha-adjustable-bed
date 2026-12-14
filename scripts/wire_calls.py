@@ -331,9 +331,12 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
 def leases(
     controller: Any, finite: FiniteProbe | None, *, timed: bool = False, control: str | None = None,
     up: bool = False,
+    pulse: bool = False,
 ) -> dict[str, Description]:
     """Prefer renewable motion. Distinguish finite cancellation probes explicitly."""
     execution = controller.execution
+    if pulse and (timed or control is not None or finite is not None or execution.hold_for() != "stream"):
+        raise ValueError("a pulsed lease requires a renewable cover stream")
     if timed and (finite is not None or execution.hold_for() is None):
         raise ValueError("timed leases require a renewable motor")
     if control is not None and (
@@ -365,7 +368,7 @@ def leases(
     motors = controller.motor_control_specs
     back = next((s for s in motors if s.key == "back"), None)
     # Prefer a named hold over a cover that may offer finite pulses only.
-    if not timed and (
+    if not timed and not pulse and (
         control is not None or "back_up" in options or execution.hold_controls is not None
         or (back is None and options)
     ):
@@ -397,6 +400,10 @@ def leases(
                 motor_stop = cover(motor.key, "stop")
         else:
             move = cover(motor.key, "open" if up else "close")
+        if pulse:
+            if motor.timed_move_fn is not None or motor.hold is not None:
+                raise ValueError("pulsed leases require a cover without a native or named hold")
+            extra["pulse_lease"] = True
         if motor.key != "back":
             extra["resource"] = motor.scheduler_resource or f"motor:{motor.key}"
     result: dict[str, Description] = {

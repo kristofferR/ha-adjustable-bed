@@ -89,6 +89,35 @@ def test_native_lease_keeps_the_motor_ceiling_distinct_from_the_lease_deadline()
         calls.leases(controller, None, timed=True)
 
 
+async def test_pulsed_cover_uses_the_recorded_ceiling_and_restores_tap_settings_on_failure() -> None:
+    from scripts import wire_snapshot
+    from tests.hold_lease_wire import virtual_clock
+
+    scheduler = SimpleNamespace(token=object(), stop_epoch=0)
+    coordinator = SimpleNamespace(
+        command_scheduler=scheduler, cancel_command=asyncio.Event(), motor_pulse_count=10, motor_pulse_delay_ms=100,
+    )
+
+    async def move(ctrl):
+        assert (coordinator.motor_pulse_count, coordinator.motor_pulse_delay_ms) == (61, 125)
+        raise RuntimeError("write failed")
+
+    motor = MotorControlSpec("back", "back", AsyncMock(), move, AsyncMock())
+    controller = SimpleNamespace(
+        _coordinator=coordinator, execution=ExecutionCapabilities(hold="stream", max_hold_ms=7500),
+        held_control_options=(), motor_control_specs=[motor], motor_pulse_settings=lambda: (10, 125),
+        timed_move_repeat_count=lambda duration, delay: duration // delay + 1,
+    )
+    call = calls.leases(controller, None, pulse=True)["lease:expire"]
+    assert call["pulse_lease"] and call["move"] == calls.cover("back", "close")
+    controller.execution = ExecutionCapabilities(hold="stream")
+    with virtual_clock() as clock:
+        run = wire_snapshot._operation(controller, wire_snapshot.Recorder(clock), clock, call)
+        with pytest.raises(RuntimeError, match="write failed"):
+            await run(controller)
+    assert (coordinator.motor_pulse_count, coordinator.motor_pulse_delay_ms) == (10, 100)
+
+
 async def test_initial_lease_deadline_is_visible_before_the_first_write() -> None:
     from custom_components.adjustable_bed.command_scheduler import current_command_context
     from tests.hold_lease_wire import run_lease, virtual_clock

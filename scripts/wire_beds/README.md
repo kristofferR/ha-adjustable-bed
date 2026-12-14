@@ -51,6 +51,8 @@ harness. Never patch the production controller to get a passing capture.
    actions reachable. Check the first and last frames of both lease endings.
    If a tap finishes early but the motor supports a renewable native timed
    move, use `timed_lease=True` to hold it up to the controller's ceiling.
+   If the scheduler extends a pulsed cover by raising its repeat count,
+   use `pulse_lease=True`. The original tap settings return after the hold.
    If the renewable control has a name, use `lease_control="head_up"`
    with the exact action the controller offers. Pick one of these paths.
    If the previous commands left a selector on a route that cannot hold,
@@ -61,9 +63,9 @@ harness. Never patch the production controller to get a passing capture.
    renewable hold. A STOP during a write can cancel it before delivery.
    Check `info.interrupted_writes` before assuming the receiver saw it.
    If necessary, use `stop_ms` between refreshes and add a separate case
-   for the interrupted write. The lease helper calls the stop method after
-   cleanup without a scheduler STOP context. Check scheduler deduplication
-   separately before drawing conclusions from duplicate releases.
+   for the interrupted write. The lease helper runs STOP in a fresh command
+   context that includes the interrupted operation. Check any additional
+   releases against the coordinator before treating them as defects.
    Check `info.time_controls` after discovery. Cover `clock` with a successful
    `sync_clock` write. For `alarm`, program an enabled alarm at an explicit
    local time and verify its encoded time and any readback. If a report and
