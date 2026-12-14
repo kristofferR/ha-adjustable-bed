@@ -1,19 +1,21 @@
 {
   "layouts": {
-    "keeson:avanti_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "keeson:bedsense_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "keeson:dynasty_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "keeson:maxcoil_una": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}},
-    "keeson:okin_comfort_bed": {"note": "Synthetic GATT fixture only. Artifact proves characteristic UUIDs across any service; actual hardware service/properties remain unverified.", "services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+    "keeson:avanti_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "keeson:bedsense_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "keeson:dynasty_bases": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "keeson:maxcoil_una": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "keeson:okin_comfort_bed": {"note": "Synthetic GATT fixture only. Artifact proves characteristic UUIDs across any service; actual hardware service/properties remain unverified.", "services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "keeson:okin_comfort_bed:bedding4": {"note": "Synthetic services. The last FFE9 wins even when FFE4 is on a different service.", "service_scoped": true, "services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}}
   },
   "scenarios": {
-    "keeson:americanstar": {"bed_type": "keeson", "protocol_variant": "americanstar"},
+    "keeson:americanstar": {"bed_type": "keeson", "protocol_variant": "americanstar", "properties": ["read", "write", "write-without-response", "notify", "indicate"]},
     "keeson:americanstar:props_write": {"bed_type": "keeson", "protocol_variant": "americanstar", "layout_id": "keeson:americanstar", "properties": ["read", "write", "notify", "indicate"]},
     "keeson:americanstar:props_wwr": {"bed_type": "keeson", "protocol_variant": "americanstar", "layout_id": "keeson:americanstar", "properties": ["read", "write-without-response", "notify", "indicate"]},
     "keeson:avanti_bases": {"bed_type": "keeson", "protocol_variant": "avanti_bases"},
     "keeson:bedsense_bases": {"bed_type": "keeson", "protocol_variant": "bedsense_bases"},
     "keeson:dynasty_bases": {"bed_type": "keeson", "protocol_variant": "dynasty_bases"},
     "keeson:maxcoil_una": {"bed_type": "keeson", "protocol_variant": "maxcoil_una"},
-    "keeson:okin_comfort_bed": {"bed_type": "keeson", "protocol_variant": "okin_comfort_bed"}
+    "keeson:okin_comfort_bed": {"bed_type": "keeson", "protocol_variant": "okin_comfort_bed"},
+    "keeson:okin_comfort_bed:bedding4": {"bed_type": "keeson", "protocol_variant": "okin_comfort_bed", "entry_data": {"motor_count": 4}, "environment": {"motor_count": 4}}
   }
 }
