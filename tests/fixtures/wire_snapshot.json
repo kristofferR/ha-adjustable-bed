@@ -1385,7 +1385,7 @@
 "preset_lounge": {"error":"ValueError","status":"error","writes":[]}
 }},
 "aeroflex": {
-"info": {"bed_type": "aeroflex", "controller": "AeroflexController", "gaps": ["lights_toggle", "massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.aeroflex_app", "pulse": [1, 70]},
+"info": {"bed_type": "aeroflex", "controller": "AeroflexController", "gaps": ["massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.aeroflex_app", "pulse": [1, 70]},
 "commands": {
 "connect": {"status":"no_writes"},
 "head_up": {"status":"ok","writes":[[0,"6e400002",false,"34",1,0]]},
@@ -142104,7 +142104,7 @@
 "preset_lounge": {"error":"ServiceValidationError","status":"error","writes":[]}
 }},
 "topcare": {
-"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["lights_toggle", "massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
+"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"6e02010071",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"6e400002",false,"6e01002493",10,100],[1007,"6e400002",false,"6e01006edd",1,0]]},
@@ -142159,7 +142159,7 @@
 "stop:tilt_close": {"status":"ok","writes":[[100,"6e400002",false,"6e01005ccb",2,100],[300,"6e400002",false,"6e01006edd",1,0]]}
 }},
 "topcare:w1": {
-"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["lights_toggle", "massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
+"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129601","notify","",1,0],[0,"d44bc439",false,"00",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439",false,"24",10,100],[1007,"d44bc439",false,"6e",1,0]]},
@@ -142214,7 +142214,7 @@
 "stop:tilt_close": {"status":"ok","writes":[[100,"d44bc439",false,"5c",2,100],[300,"d44bc439",false,"6e",1,0]]}
 }},
 "topcare:w2": {
-"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["lights_toggle", "massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
+"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"d44bc439-abfd-45a2-b575-925416129611","notify","",1,0],[0,"d44bc439-abfd-45a2-b575-925416129622",false,"00",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"d44bc439-abfd-45a2-b575-925416129622",false,"24",10,100],[1007,"d44bc439-abfd-45a2-b575-925416129622",false,"6e",1,0]]},
@@ -142269,7 +142269,7 @@
 "stop:tilt_close": {"status":"ok","writes":[[100,"d44bc439-abfd-45a2-b575-925416129622",false,"5c",2,100],[300,"d44bc439-abfd-45a2-b575-925416129622",false,"6e",1,0]]}
 }},
 "topcare:w3": {
-"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["lights_toggle", "massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
+"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"0000ffe1","notify","",1,0],[0,"0000ffe2",false,"00",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"0000ffe2",false,"24",10,100],[1007,"0000ffe2",false,"6e",1,0]]},
@@ -142324,7 +142324,7 @@
 "stop:tilt_close": {"status":"ok","writes":[[100,"0000ffe2",false,"5c",2,100],[300,"0000ffe2",false,"6e",1,0]]}
 }},
 "topcare:w4": {
-"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["lights_toggle", "massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
+"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"0000fff1","notify","",1,0],[0,"0000fff2",false,"00",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"0000fff2",false,"24",10,100],[1007,"0000fff2",false,"6e",1,0]]},
@@ -142379,7 +142379,7 @@
 "stop:tilt_close": {"status":"ok","writes":[[100,"0000fff2",false,"5c",2,100],[300,"0000fff2",false,"6e",1,0]]}
 }},
 "topcare:w5": {
-"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["lights_toggle", "massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
+"info": {"bed_type": "topcare", "controller": "TopcareController", "gaps": ["massage_toggle", "massage_foot_toggle", "massage_head_toggle", "massage_mode_step"], "module": "richmat.topcare", "pulse": [10, 100]},
 "commands": {
 "connect": {"status":"ok","writes":[[0,"00000003","notify","",1,0],[0,"00000002",false,"00",1,0]]},
 "head_up": {"status":"ok","writes":[[100,"00000002",false,"24",10,100],[1007,"00000002",false,"6e",1,0]]},

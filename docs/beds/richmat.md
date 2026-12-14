@@ -1573,7 +1573,8 @@ Device name hints:
 
 - Massage toggle (`5D`) is offered except on GGRM, which gets All Off (`5E`).
 - **Lights:** most Richmat beds have a simple white under-bed light controlled
-  via toggle. Some models (Casper, certain QRRM/I7RM remotes) have RGB light
+  via toggle. A remote without a light has no toggle button or estimated
+  light entity. Some models (Casper, certain QRRM/I7RM remotes) have RGB light
   strips with full color control. BT6500 uses the plain white toggle light
   command. RGB is available on WiLinke-variant beds when a specific remote code
   is configured (not "Auto").

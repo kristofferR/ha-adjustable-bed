@@ -10,11 +10,13 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant.common import MockConfigEntry
 
+from custom_components.adjustable_bed.beds.richmat.aeroflex_app import AeroflexController
 from custom_components.adjustable_bed.beds.richmat.controller import (
     RICHMAT_LEGACY_RGB_LIGHT_TIMER_OPTIONS,
     RichmatController,
 )
 from custom_components.adjustable_bed.beds.richmat.features import get_richmat_features
+from custom_components.adjustable_bed.beds.richmat.topcare import TopcareController
 from custom_components.adjustable_bed.button import BUTTON_DESCRIPTIONS, _should_add_button
 from custom_components.adjustable_bed.const import (
     BED_TYPE_RICHMAT,
@@ -34,6 +36,7 @@ from custom_components.adjustable_bed.const import (
     resolve_richmat_remote_code,
 )
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
+from custom_components.adjustable_bed.light import _light_entities_for
 
 
 @pytest.fixture
@@ -215,6 +218,32 @@ class TestRichmatMovement:
         await coordinator.async_connect()
 
         assert coordinator.controller.has_pillow_support is True
+
+
+@pytest.mark.parametrize(
+    ("model", "has_toggle"),
+    [
+        ("aeroflex", False),
+        ("topcare", False),
+        (RICHMAT_REMOTE_LP_QRRM, False),
+        ("BT6500", True),
+        ("auto", True),
+    ],
+)
+def test_richmat_toggle_and_estimated_light_follow_the_selected_profile(
+    model: str, has_toggle: bool,
+) -> None:
+    coordinator = MagicMock()
+    if model == "aeroflex":
+        controller = AeroflexController(coordinator)
+    elif model == "topcare":
+        controller = TopcareController(coordinator)
+    else:
+        controller = RichmatController(coordinator, is_wilinke=True, remote_code=model)
+    coordinator.capability_controller = controller
+    toggle = next(d for d in BUTTON_DESCRIPTIONS if d.key == "toggle_light")
+    assert _should_add_button(toggle, controller, has_massage=False) is has_toggle
+    assert bool(_light_entities_for(MagicMock(), coordinator)) is has_toggle
 
 
 class TestRichmatFeatureDetection:
