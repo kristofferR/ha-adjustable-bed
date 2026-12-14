@@ -84,6 +84,13 @@ def ordered(commands: dict, delta: dict) -> list[tuple[str, dict]]:
             _require(call == {"background": True} and row["status"] == "background", "bad background marker")
         elif name == "disconnect":
             _require(call == {"prepare_disconnect": True} and step == len(rows) - 1, "bad disconnect action")
+        if "cancel_only" in call:
+            _require(
+                call["cancel_only"] is True and call.get("mode") == "finite_probe"
+                and call.get("lease") == "stop" and "move" in call and "stop" not in call
+                and call.get("ceiling_ms") is None and not call.get("renew_after_ms"),
+                "only a finite STOP probe can cancel without a STOP action",
+            )
         if "stop" in call:
             move = call.get("move", {})
             _require(

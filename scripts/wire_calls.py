@@ -305,6 +305,8 @@ def leases(
     if execution.hold is None or finite is not None:
         probe = finite or FiniteProbe(cover("back", "open"), 90, 40)
         tap, expiry, stop = probe.move, probe.expire_ms, probe.stop_ms
+        if probe.cancel_only and probe.mode != "finite_probe":
+            raise ValueError("only finite taps support cancellation without a STOP action")
         return {
             f"lease:{end}": {
                 "lease": end,
@@ -314,6 +316,7 @@ def leases(
                 "move": tap,
                 "mode": probe.mode,
                 "ceiling_ms": None,
+                **({"cancel_only": True} if probe.cancel_only and end == "stop" else {}),
             }
             for end, ms in (("expire", expiry), ("stop", stop))
         }

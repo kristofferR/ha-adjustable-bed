@@ -154,7 +154,9 @@ Schema 4 adds these replay inputs and outputs:
   The hold_probe mode runs an explicit timed method under a
   test lease when the controller advertises no renewable execution mode.
   The ``finite_probe`` mode exercises the lease cancellation paths during a short
-  tap without claiming renewable movement. A tuple argument uses {"tuple": [...]}.
+  tap without claiming renewable movement. For one-shot writes with no STOP
+  action, ``cancel_only: true`` cancels the pending task without calling stop_all.
+  This does not establish that an actuator stopped. A tuple uses {"tuple": [...]}.
   ``intended`` explains a specific rejected probe. Its outcome still has to match.
 - ``info.second`` overlays instant 1 on the first capture. Run the same ordered
   plan on a fresh connection. Replace only the listed commands (full UUIDs)
@@ -2520,11 +2522,15 @@ def deterministic_process_state(
     from itertools import count
     from unittest.mock import patch
 
+    from homeassistant.util import dt as dt_util
+
     from custom_components.adjustable_bed.beds.fsm_relax import caresse
     from custom_components.adjustable_bed.beds.limoss.remote_protocol import APP_SEQUENCE
     from scripts.wire_entropy import draw_inputs
 
     with contextlib.ExitStack() as stack:
+        # HA's native partial holds datetime.now from before the clock was frozen.
+        stack.enter_context(patch.object(dt_util, "utcnow", lambda: dt_util.now(datetime.UTC)))
         if memory_store:
             from homeassistant.helpers.storage import Store
 
@@ -2726,6 +2732,7 @@ def _operation(
             resource=call.get("resource", "motor:back"),
             renew_after_s=call.get("renew_after_ms", 0) / 1000,
             stop=wire_calls.resolve(ctrl, call["stop"], clock.local_start) if "stop" in call else None,
+            cancel_only=call.get("cancel_only", False),
         )
         recorder.lease_end = round(ended * 1000), split
 
