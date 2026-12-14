@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "tempur_curve": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}}
+  },
+  "scenarios": {
+    "tempur_curve": {"bed_type": "tempur_curve", "entry_data": {"product_type": "standard"}}
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "scenarios": {
+    "truemotion": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-M510"}, "layout_id": "truemotion"},
+    "truemotion:B202": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B202"}, "layout_id": "truemotion"},
+    "truemotion:B205": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B205"}, "layout_id": "truemotion"},
+    "truemotion:B206A": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B206A"}, "layout_id": "truemotion"},
+    "truemotion:B207": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B207"}, "layout_id": "truemotion"},
+    "truemotion:B301": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B301"}, "layout_id": "truemotion"},
+    "truemotion:B402": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B402"}, "layout_id": "truemotion"},
+    "truemotion:B603": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B603"}, "layout_id": "truemotion"},
+    "truemotion:B903": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B903"}, "layout_id": "truemotion"},
+    "truemotion:split:B202D": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B202D-right"}, "layout_id": "truemotion", "pair_primary": "SUTA-B202D"},
+    "truemotion:split:B205": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B202D-right"}, "layout_id": "truemotion", "pair_primary": "SUTA-B205"},
+    "truemotion:split:B604": {"bed_type": "truemotion", "entry_data": {"ble_device_name": "SUTA-B202D-right"}, "layout_id": "truemotion", "pair_primary": "SUTA-B604"}
+  }
+}

@@ -1,2 +1,5 @@
 # Show the JSON inside gzipped catalogs; see docs/design/protocol-codecs.md#app-catalogs.
 *.json.gz diff=gzip
+
+# Keep generated wire captures collapsible in reviews. Inputs stay visible.
+tests/fixtures/wire_snapshot/*.json linguist-generated=true

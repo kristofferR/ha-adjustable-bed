@@ -1,0 +1,5 @@
+{
+  "scenarios": {
+    "suta_king_koil": {"bed_type": "suta_king_koil", "replies": {"write:41542b47440d0a": "2b4f4b3a47443d323631313237303930350d0a"}, "layout_id": "truemotion"}
+  }
+}

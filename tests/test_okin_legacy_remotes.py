@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -35,6 +33,7 @@ from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import okin_legacy_remotes as app
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.setup_questions import FlowContext, setup_profile_for
+from scripts import wire_inputs
 from scripts.wire_snapshot import FakeServices
 from tests.hold_lease_wire import leased_hold, virtual_clock
 from tests.test_controller_contract import _FactoryCoordinator
@@ -42,7 +41,7 @@ from tests.test_controller_contract import _FactoryCoordinator
 ADDRESS = "AA:BB:CC:DD:EE:FF"
 FROLI = const.BED_TYPE_FROLI_REMOTE
 ROEWA = const.BED_TYPE_ROEWA_LEGACY
-LAYOUTS = json.loads((Path(__file__).parent / "fixtures/wire_snapshot_layouts.json").read_text())
+LAYOUTS = wire_inputs.layouts()
 OK = SimpleNamespace(error_name=None, message_type=MessageType.METHOD_RETURN, body=[])
 BUSY = SimpleNamespace(error_name="org.bluez.Error.InProgress", message_type=MessageType.ERROR, body=[])
 FAILED = SimpleNamespace(

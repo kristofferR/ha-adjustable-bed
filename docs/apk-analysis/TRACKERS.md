@@ -154,12 +154,12 @@ To change the structure itself, for example to add a section, change the
 [#936](https://github.com/kristofferR/ha-adjustable-bed/issues/936) tracks how much of each bed family the wire snapshot
 pins. Its tracker block has one row per family, with the status `FULL`,
 `ONE-WAY`, `PARTIAL` or `MISSING` as the block defines them. The block is
-generated from `tests/fixtures/wire_snapshot.json`, so it is never edited by
+generated from `tests/fixtures/wire_snapshot/`, so it is never edited by
 hand:
 
 ```sh
 gh issue view 936 --json body --jq .body > 936.md
-python3 .github/scripts/wire_snapshot_tracker.py issue 936.md tests/fixtures/wire_snapshot.json "$(git rev-parse --short=8 HEAD)" > 936-new.md
+python3 .github/scripts/wire_snapshot_tracker.py issue 936.md tests/fixtures/wire_snapshot/ "$(git rev-parse --short=8 HEAD)" > 936-new.md
 gh issue edit 936 --body-file 936-new.md
 python3 .github/scripts/wire_snapshot_tracker.py page 936-new.md > tracker.html
 # then publish tracker.html with the html-communication skill's scripts/publish.sh

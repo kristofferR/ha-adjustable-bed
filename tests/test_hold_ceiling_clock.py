@@ -11,7 +11,6 @@ ceiling can end the hold.
 from __future__ import annotations
 
 import asyncio
-import json
 from collections.abc import AsyncIterator
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -40,6 +39,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.execution import HOLD_CEILING_MS, LATCHED_HOLD_CEILING_MS
 from custom_components.adjustable_bed.services import async_register_services
+from scripts import wire_inputs
 from tests.hold_lease_wire import _tool, virtual_clock
 
 # Added to the stub's own 7 ms: an acknowledged write through a proxy.
@@ -80,8 +80,7 @@ class Bed:
 @pytest.fixture
 async def bed(hass: HomeAssistant, request: pytest.FixtureRequest) -> AsyncIterator[Bed]:
     tool = _tool()
-    scenario = {s.id: s for s in tool.build_scenarios()}[request.param]
-    layout = json.loads(tool.LAYOUTS_PATH.read_text())[scenario.layout_id or scenario.id]
+    scenario, layout = wire_inputs.case(request.param)
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={

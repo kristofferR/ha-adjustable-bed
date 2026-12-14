@@ -2,7 +2,7 @@
 
 Each set holds every fixed frame a profile sends: commands whose bytes depend only
 on the profile, its layout and the alternating toggle. Every literal is one the
-pre-v5 controllers sent, in ``tests/fixtures/wire_snapshot.json`` or a
+pre-v5 controllers sent, in ``tests/fixtures/wire_snapshot/`` or a
 differential capture of every layout in both toggle phases. The V-MAT Basic sets
 are also its artifact vectors (``tests/fixtures/vmatbasic-vectors.json``
 T001-T007 and T081-T093). Light levels, timers, mood speeds, colors and massage

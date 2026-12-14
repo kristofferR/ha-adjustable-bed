@@ -1,0 +1,10 @@
+{
+  "layouts": {
+    "motomotion": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "motomotion": {"bed_type": "motomotion", "entry_data": {"ble_device_name": "SOFA000001MC00H"}, "factory_kwargs": {"device_name": "SOFA000001MC00H"}},
+    "motomotion:SOFA000005S00FM": {"bed_type": "motomotion", "entry_data": {"ble_device_name": "SOFA000005S00FM"}, "factory_kwargs": {"device_name": "SOFA000005S00FM"}, "layout_id": "motomotion"},
+    "motomotion:SOFA000006AD00H": {"bed_type": "motomotion", "entry_data": {"ble_device_name": "SOFA000006AD00H"}, "factory_kwargs": {"device_name": "SOFA000006AD00H"}, "layout_id": "motomotion"}
+  }
+}

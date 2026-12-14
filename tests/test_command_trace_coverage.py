@@ -9,13 +9,14 @@ Pairlink writes nothing before a join; its redacted traces are tested in
 from __future__ import annotations
 
 import importlib.util
-import json
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
 from freezegun import freeze_time
+
+from scripts import wire_inputs
 
 SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "wire_snapshot.py"
 
@@ -54,8 +55,7 @@ async def _capture(
     monkeypatch.setattr(
         tool.Coordinator, "record_command_trace", lambda _self, **trace: traces.append(trace)
     )
-    scenario = next(s for s in tool.build_scenarios() if s.id == scenario_id)
-    layout = json.loads(tool.LAYOUTS_PATH.read_text())[scenario.layout_id or scenario.id]
+    scenario, layout = wire_inputs.case(scenario_id)
     with freeze_time(tool.FROZEN_NOW, real_asyncio=True) as frozen:
         result = await tool.capture_scenario(scenario, layout, frozen)
     writes = [

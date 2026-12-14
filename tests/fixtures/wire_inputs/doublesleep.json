@@ -1,0 +1,14 @@
+{
+  "layouts": {
+    "doublesleep": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "00002a28-0000-1000-8000-00805f9b34fb"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a28-0000-1000-8000-00805f9b34fb"]}},
+    "doublesleep:p1": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "00002a28-0000-1000-8000-00805f9b34fb"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a28-0000-1000-8000-00805f9b34fb"]}},
+    "doublesleep:p2": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "00002a28-0000-1000-8000-00805f9b34fb"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a28-0000-1000-8000-00805f9b34fb"]}},
+    "doublesleep:p3": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "00002a28-0000-1000-8000-00805f9b34fb"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a28-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "doublesleep": {"bed_type": "doublesleep", "protocol_variant": "p1", "entry_data": {"product_type": "3"}},
+    "doublesleep:p1": {"bed_type": "doublesleep", "protocol_variant": "p1", "entry_data": {"product_type": "3"}},
+    "doublesleep:p2": {"bed_type": "doublesleep", "protocol_variant": "p2", "entry_data": {"product_type": "3"}},
+    "doublesleep:p3": {"bed_type": "doublesleep", "protocol_variant": "p3", "entry_data": {"product_type": "3"}}
+  }
+}

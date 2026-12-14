@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keep the wire snapshot tracker in #936 and its published page current.
 
-    wire_snapshot_tracker.py issue <936-body.md|-> <wire_snapshot.json> [revision] > body.md
+    wire_snapshot_tracker.py issue <936-body.md|-> <wire_snapshot/|export.json> [revision] > body.md
     wire_snapshot_tracker.py page  <936-body.md|->                                 > page.html
 
 `issue` rewrites the tracker block from the snapshot and keeps every family's
@@ -14,15 +14,18 @@ publish script. Standard library only, so the workflow needs no setup.
 from __future__ import annotations
 
 import html
-import json
 import re
 import sys
 from collections import Counter
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apk_queue_view import LIVE_STATUS as APK_STATUS  # noqa: E402
 from apk_queue_view import QUEUE_ISSUE, REPO, STYLE, inline  # noqa: E402
+
+from scripts.wire_contract import missing_time_controls, verified_selection_refusal  # noqa: E402
+from scripts.wire_store import families, load  # noqa: E402
 
 ISSUE = 936
 TRACKER_VIEW = "https://plans.kristofferr.com/d/0w26gdrvsp7l"
@@ -42,42 +45,111 @@ LEVELS: dict[str, str] = {
     "MISSING": "Missing",
 }
 LEGEND = """\
-- **Full**: the bed's side is recorded, no command fails unmarked, and the scenario has its leased hold and its second clock instant.
-- **One-way**: every declared command succeeds, but only the integration's writes are recorded.
-- **Partial**: some declared commands fail. Open counts them, as the snapshot's `gaps` do.
-- **Missing**: no command succeeds, so the session never gets going.
+- **Full**: a receiver model drives capture. Both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present. Advertised clock sync and alarm programming must issue writes at both instants. A deliberately invalid product selection must fail exactly as expected without traffic at both instants.
+- **One-way**: no declared gaps remain, but the scenario still lacks part of the Full contract.
+- **Partial**: some declared commands fail. Open counts distinct gaps across both clocks.
+- **Missing**: no command succeeds and the setup is not a verified refusal.
 
 A family is the package or module under `beds/` that builds the scenario's controller. It takes the status all its scenarios share, and is Partial otherwise."""
 
 
+def _complete(commands: dict, no_lease: bool) -> bool:
+    for row in commands.values():
+        if not row.get("call"):
+            return False
+        status = row.get("ok", row["status"])
+        if status not in {"ok", "no_writes", "background"} and not row.get("intended"):
+            return False
+    if no_lease and not any(key.startswith("lease:") for key in commands):
+        return True
+    for end in ("expire", "stop"):
+        row = commands.get(f"lease:{end}", {})
+        call = row.get("call", {})
+        if (
+            row.get("status") != "ok" or not row.get("writes")
+            or not row.get("before_release") or call.get("lease") != end
+            or not row.get("ended_ms") or row["ended_ms"] != call.get("end_after_ms")
+        ):
+            return False
+    return True
+
+
+def _refused(commands: dict, expected: dict, device: list) -> bool:
+    """Keep negative setup probes honest. No successful traffic on a refused session."""
+    connect = commands["connect"]
+    if expected.get("connect_only"):
+        attempts = expected.get("attempts", 0)
+        reads = connect.get("writes", [])
+        if not (
+            set(commands) == {"connect"} and attempts > 0
+            and len(reads) == 1 and len(reads[0]) == 6
+            and reads[0][2:] == ["read", "", attempts, 0]
+            and reads[0][1] and expected.get("read", "").startswith(reads[0][1])
+            and device == [
+                [reads[0][0], i + 1, "read_error", expected["read"], "", expected["detail"]]
+                for i in range(attempts)
+            ]
+        ):
+            return False
+    elif device or any(row.get("writes") for row in commands.values()):
+        return False
+    return (
+        bool(expected.get("error") and expected.get("detail"))
+        and connect.get("call", {}).get("refusal") == expected
+        and connect.get("error") == expected["error"] and connect.get("detail") == expected["detail"]
+        and connect["status"] == "error"
+        and all(
+            not key.startswith(("lease:", "reconnect:"))
+            and (row["status"] == "no_writes" or row["status"] == "error" and row.get("intended"))
+            for key, row in commands.items()
+        )
+    )
+
+
+def _gaps(info: dict) -> set[str]:
+    """Count a failed declaration once, even when it fails at both instants."""
+    return set(info.get("gaps", [])) | set(info.get("second", {}).get("gaps", []))
+
+
 def level(scenario: dict) -> str:
-    """One scenario's status. Schema 3 holds the integration's writes only, so none is Full yet.
-
-    The schema that records the bed's side (#936) extends this with its hold and clock captures.
-    """
-    if not any(command.get("status") == "ok" for command in scenario["commands"].values()):
+    """Require evidence in both passes. Old snapshots retain their previous levels."""
+    info, commands = scenario["info"], scenario["commands"]
+    second = info.get("second", {})
+    if "build_error" in info or "rejected_selection" in info.get("setup", {}):
+        return "FULL" if verified_selection_refusal(scenario) else "MISSING"
+    refusal = commands.get("connect", {}).get("call", {}).get("refusal")
+    if refusal:
+        if (
+            info.get("receiver") == "model"
+            and info.get("connect_error") == refusal.get("error") and info.get("no_lease")
+            and {"setup", "device", "published"} <= info.keys() and not _gaps(info)
+            and not (refusal.get("connect_only") and info["published"])
+            and not {"device", "device_changes", "published", "published_changes"} & second.keys()
+            and second.get("instant") == 1 and isinstance(second.get("commands"), dict)
+            and all(
+                _refused(run, refusal, info["device"]) and _complete(run, True)
+                for run in (commands, {**commands, **second["commands"]})
+            )
+        ):
+            return "FULL"
         return "MISSING"
-    return "PARTIAL" if scenario["info"].get("gaps") else "ONE-WAY"
-
-
-def _family(module: str | None) -> str | None:
-    return module.split(".")[0] if module else None
-
-
-def families(snapshot: dict) -> dict[str, dict[str, dict]]:
-    """Scenarios by family. One that failed to build joins the family of its bed type."""
-    scenarios: dict[str, dict] = snapshot["scenarios"]
-    by_bed_type = {
-        scenario["info"]["bed_type"]: family
-        for scenario in scenarios.values()
-        if (family := _family(scenario["info"].get("module")))
-    }
-    grouped: dict[str, dict[str, dict]] = {}
-    for key, scenario in scenarios.items():
-        info = scenario["info"]
-        family = _family(info.get("module")) or by_bed_type.get(info["bed_type"], info["bed_type"])
-        grouped.setdefault(family, {})[key] = scenario
-    return dict(sorted(grouped.items()))
+    if not any(command.get("status") == "ok" for command in commands.values()):
+        return "MISSING"
+    if _gaps(info):
+        return "PARTIAL"
+    if info.get("receiver") != "model":
+        return "ONE-WAY"
+    exempt = bool(info.get("no_lease"))
+    if (
+        {"setup", "device", "published", "time_controls"} <= info.keys()
+        and "connect" in commands and not info.get("connect_error")
+        and second.get("instant") == 1 and isinstance(second.get("commands"), dict)
+        and _complete(commands, exempt)
+        and _complete({**commands, **second["commands"]}, exempt)
+        and not missing_time_controls(scenario)
+    ):
+        return "FULL"
+    return "ONE-WAY"
 
 
 def family_level(levels: list[str]) -> str:
@@ -93,7 +165,7 @@ def _open(scenarios: dict[str, dict]) -> str:
     """What keeps a family from One-way, in a few words."""
     missing = [key for key, scenario in scenarios.items() if level(scenario) == "MISSING"]
     gapped = [key for key, scenario in scenarios.items() if level(scenario) == "PARTIAL"]
-    gaps = sum(len(scenarios[key]["info"]["gaps"]) for key in gapped)
+    gaps = sum(len(_gaps(scenarios[key]["info"])) for key in gapped)
     parts: list[str] = []
     if gapped:
         where = _named(gapped) if len(gapped) <= 3 else f"{len(gapped)} scenarios"
@@ -127,7 +199,7 @@ def block(snapshot: dict, notes: dict[str, str], revision: str = "") -> str:
         for scenario in snapshot["scenarios"].values()
         for command in scenario["commands"].values()
     )
-    gaps = sum(len(s["info"].get("gaps") or []) for s in snapshot["scenarios"].values())
+    gaps = sum(len(_gaps(s["info"])) for s in snapshot["scenarios"].values())
     scenario_counts = Counter(level(s) for s in snapshot["scenarios"].values())
     family_counts: Counter[str] = Counter()
     rows: list[str] = []
@@ -163,7 +235,7 @@ def block(snapshot: dict, notes: dict[str, str], revision: str = "") -> str:
         "",
         LEGEND,
         "",
-        "This block is generated from `tests/fixtures/wire_snapshot.json` by "
+        "This block is generated from `tests/fixtures/wire_snapshot/` by "
         "`.github/scripts/wire_snapshot_tracker.py` whenever the snapshot changes on `main`. "
         "Only the Notes column is written by hand: a PR link, or who has the family.",
         "",
@@ -333,7 +405,7 @@ def main(argv: list[str]) -> int:
     if argv[0] == "page":
         sys.stdout.write(render(body))
         return 0
-    snapshot = json.loads(Path(argv[2]).read_text(encoding="utf-8"))
+    snapshot = load(Path(argv[2]))
     sys.stdout.write(rewrite(body, snapshot, argv[3] if len(argv) == 4 else ""))
     return 0
 

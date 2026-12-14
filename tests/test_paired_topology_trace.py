@@ -67,6 +67,7 @@ from custom_components.adjustable_bed.paired_coordinator import (
     PairedSideError,
     SingleAddressPairedCoordinator,
 )
+from scripts import wire_inputs
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIXTURE = REPO_ROOT / "tests" / "fixtures" / "paired_topology_traces.json"
@@ -90,7 +91,7 @@ def _load_wire_tool() -> Any:
 
 
 WIRE = _load_wire_tool()
-LAYOUTS = json.loads(WIRE.LAYOUTS_PATH.read_text())
+LAYOUTS = wire_inputs.layouts()
 
 
 class Trace:

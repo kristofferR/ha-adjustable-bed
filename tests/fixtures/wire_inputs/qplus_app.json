@@ -1,0 +1,16 @@
+{
+  "layouts": {
+    "qplus_app": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}},
+    "qplus_app:both": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}},
+    "qplus_app:side_a": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}},
+    "qplus_app:side_b": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}}
+  },
+  "scenarios": {
+    "qplus_app": {"bed_type": "qplus_app", "entry_data": {"product_type": "M2"}},
+    "qplus_app:H": {"bed_type": "qplus_app", "entry_data": {"product_type": "H"}, "layout_id": "qplus_app"},
+    "qplus_app:MX": {"bed_type": "qplus_app", "entry_data": {"product_type": "MX"}, "layout_id": "qplus_app"},
+    "qplus_app:both": {"bed_type": "qplus_app", "protocol_variant": "both", "entry_data": {"product_type": "M2"}},
+    "qplus_app:side_a": {"bed_type": "qplus_app", "protocol_variant": "side_a", "entry_data": {"product_type": "M2"}},
+    "qplus_app:side_b": {"bed_type": "qplus_app", "protocol_variant": "side_b", "entry_data": {"product_type": "M2"}}
+  }
+}

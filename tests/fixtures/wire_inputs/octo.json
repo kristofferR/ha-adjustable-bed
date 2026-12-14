@@ -1,0 +1,17 @@
+{
+  "layouts": {
+    "cosyworld": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write-without-response", "notify"]}},
+    "octo": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write-without-response", "notify"]}},
+    "octo:standard": {"services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write-without-response", "notify"]}},
+    "octo:star2": {"services": {"0000aa5c-0000-1000-8000-00805f9b34fb": ["00005a55-0000-1000-8000-00805f9b34fb"]}, "properties": {"*": ["write"]}}
+  },
+  "scenarios": {
+    "cosyworld": {"bed_type": "cosyworld", "layout_id": "cosyworld", "properties": ["write-without-response", "notify"], "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin"]},
+    "cosyworld:1:notify": {"receiver_options": {"motors": 1}, "bed_type": "cosyworld", "layout_id": "cosyworld", "properties": ["write-without-response", "notify"], "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin"]},
+    "cosyworld:3:notify": {"receiver_options": {"motors": 3}, "bed_type": "cosyworld", "layout_id": "cosyworld", "properties": ["write-without-response", "notify"], "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin"]},
+    "cosyworld:4:indicate": {"receiver_options": {"motors": 4, "locked": true}, "bed_type": "cosyworld", "entry_data": {"octo_pin": "1234"}, "layout_id": "cosyworld", "properties": ["write-without-response", "indicate"], "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin"]},
+    "octo": {"receiver_options": {"locked": true}, "bed_type": "octo", "protocol_variant": "standard", "entry_data": {"octo_pin": "1234"}, "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin", "start_keepalive"]},
+    "octo:standard": {"bed_type": "octo", "protocol_variant": "standard", "entry_data": {"octo_pin": "1234"}, "startup": ["async_discover_capabilities", "start_notify", "discover_features", "send_pin", "start_keepalive"]},
+    "octo:star2": {"bed_type": "octo", "protocol_variant": "star2"}
+  }
+}

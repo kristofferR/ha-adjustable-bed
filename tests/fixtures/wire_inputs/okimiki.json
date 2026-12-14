@@ -1,0 +1,13 @@
+{
+  "layouts": {
+    "okimiki": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}},
+    "okimiki_nordic": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}}
+  },
+  "scenarios": {
+    "okimiki": {"bed_type": "okimiki", "protocol_variant": "HCRN", "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f", "write:01": "6e09010078,6e0e00037f"}},
+    "okimiki:HCRN:nordic": {"bed_type": "okimiki", "protocol_variant": "HCRN", "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f", "write:01": "6e09010078,6e0e00037f"}, "layout_id": "okimiki_nordic"},
+    "okimiki:IPRM:nordic": {"bed_type": "okimiki", "protocol_variant": "IPRM", "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f", "write:01": "6e09010078,6e0e00037f"}, "layout_id": "okimiki_nordic"},
+    "okimiki:IQRM:nordic": {"bed_type": "okimiki", "protocol_variant": "IQRM", "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f", "write:01": "6e09010078,6e0e00037f"}, "layout_id": "okimiki_nordic"},
+    "okimiki:KWRN:nordic": {"bed_type": "okimiki", "protocol_variant": "KWRN", "replies": {"write:6e08010178": "6e09010078", "write:6e0a000179": "6e0e00037f", "write:01": "6e09010078,6e0e00037f"}, "layout_id": "okimiki_nordic"}
+  }
+}

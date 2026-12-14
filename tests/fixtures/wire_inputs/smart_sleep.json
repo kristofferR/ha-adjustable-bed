@@ -1,0 +1,19 @@
+{
+  "layouts": {
+    "smart_sleep": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"], "00001800-0000-1000-8000-00805f9b34fb": ["00002a00-0000-1000-8000-00805f9b34fb"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a26-0000-1000-8000-00805f9b34fb", "00002a27-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "smart_sleep": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "0"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_11": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "11"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_2": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "2"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_3": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "3"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_4": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "4"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_5": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "5"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_6": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "6"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_67": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "67"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_7": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "7"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_8": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "8"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p1_80": {"bed_type": "smart_sleep", "protocol_variant": "p1", "entry_data": {"product_type": "80"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]},
+    "smart_sleep:p2": {"bed_type": "smart_sleep", "protocol_variant": "p2", "entry_data": {"product_type": "80"}, "replies": {"write:00b0": "a50b000058020203040000000000010103000100", "write:2a000002": "2a00000281070313580226", "write:2a000003": "2a0000038107017f0901061e00", "*": "2a0000048106020100000064"}, "layout_id": "smart_sleep", "startup": ["async_discover_capabilities", "async_on_connect:none"]}
+  }
+}

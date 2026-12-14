@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from custom_components.adjustable_bed.profiles import ultramatic as app
+from scripts import wire_inputs, wire_store
 from tests.card_placements import FIXTURE, controller_entities, placements
 from tests.entity_translation_reachability import entity_strings, missing_translations
 from tests.hold_lease_wire import virtual_clock
@@ -59,7 +60,7 @@ async def test_card_app_fixture_matches_actual_factory(runtime):  # noqa: F811 -
 
 
 def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
-    data = json.loads((ROOT / "tests/fixtures/wire_snapshot.json").read_text())
+    data = wire_store.load(family="ultramatic")
     app_scenarios = {key for key in data["scenarios"] if key == BED or key.startswith(BED + ":")}
     assert app_scenarios == {BED} | {
         f"{BED}:{side}:{notify}:{header}"
@@ -67,7 +68,7 @@ def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
         for notify in ("notify", "indicate")
         for header in ("ed", "a5")
     }
-    assert data["schema"] == 3
+    assert data["schema"] == 4
     assert data["chars"]["6e400002"] == app.WRITE_UUID
     assert data["chars"]["6e400003"] == app.NOTIFY_UUID
     for key in app_scenarios:
@@ -78,10 +79,10 @@ def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
         # The frozen replies hold unequal records (no AB permission) and an off B alarm,
         # so only A has an alarm to turn off.
         if key == BED or key.startswith((BED + ":AB:", BED + ":B:")):
-            assert disable == {"status": "no_writes"}
+            assert disable["status"] == "no_writes" and "writes" not in disable
         else:
             assert disable["status"] == "ok"
-    layouts = json.loads((ROOT / "tests/fixtures/wire_snapshot_layouts.json").read_text())
+    layouts = wire_inputs.layouts()
     for key, notify in ((BED, "notify"), (BED + ":indicate", "indicate")):
         assert layouts[key] == {
             "services": {app.SERVICE_UUID: [app.WRITE_UUID, app.NOTIFY_UUID]},
@@ -92,14 +93,15 @@ def test_wire_app_scenarios_schema_aliases_and_exact_gatt():
 async def test_app_wire_plan_records_unequal_combined_disable_as_safe_no_writes(
     runtime,  # noqa: F811 - pytest fixture
 ):
-    from scripts.wire_snapshot import plan_commands
+    from scripts.wire_calls import resolve
+    from scripts.wire_snapshot import FakeClock, plan_commands
 
     _, coordinator, client = runtime
     client.start_notify.await_args.args[1](None, bytearray(ALARM_REPORT))
     command = next(
         c for c in plan_commands(coordinator.controller) if c.name == "ultramatic_alarm_disable"
     )
-    await command.call(coordinator.controller)
+    await resolve(coordinator.controller, command.call, FakeClock().local_start)(coordinator.controller)
     assert command.declared and not command.is_gap("no_writes")
     assert writes(client) == []
 
@@ -107,7 +109,8 @@ async def test_app_wire_plan_records_unequal_combined_disable_as_safe_no_writes(
 async def test_app_wire_plan_does_not_mask_an_unsafe_combined_disable_regression(
     runtime,  # noqa: F811 - pytest fixture
 ):
-    from scripts.wire_snapshot import plan_commands
+    from scripts.wire_calls import resolve
+    from scripts.wire_snapshot import FakeClock, plan_commands
 
     _, coordinator, client = runtime
     command = next(
@@ -117,7 +120,7 @@ async def test_app_wire_plan_does_not_mask_an_unsafe_combined_disable_regression
         patch.object(coordinator.controller, "prepare_alarm", return_value=object()),
         pytest.raises(AssertionError, match="Unequal Ultramatic records"),
     ):
-        await command.call(coordinator.controller)
+        await resolve(coordinator.controller, command.call, FakeClock().local_start)(coordinator.controller)
     assert writes(client) == []
 
 

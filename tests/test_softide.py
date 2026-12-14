@@ -1076,29 +1076,18 @@ async def test_automatic_disable_rechecks_claim_after_waiting_for_ble_lock(
 
 
 @pytest.mark.parametrize("suffix,response", (("", True), (":no_response", False)))
-async def test_actual_wire_scenario_overrides_b002_without_changing_notify(
-    monkeypatch, suffix, response
-):
-    tool = _tool()
-    original = tool.capture_scenario
+async def test_actual_wire_scenario_overrides_b002_without_changing_notify(suffix, response):
     scenario_id = "softide" if response else "softide:3:primary" + suffix
-    observed = []
-
-    async def capture(scenario, layout, frozen):
-        client = tool.FakeClient(tool.Recorder(tool.FakeClock()), layout, scenario.replies)
-        link = bed.select_link(client, 0)
-        observed.append((link.write.properties, link.notify.properties, link.response))
-        return await original(scenario, layout, frozen)
-
-    monkeypatch.setattr(tool, "capture_scenario", capture)
-    snapshot = await tool.capture_all([scenario_id])
-    assert len(observed) == 1
-    write_properties, notify_properties, selected_response = observed[0]
-    assert write_properties == (["write"] if response else ["write-without-response"])
-    assert notify_properties == ["notify"]
-    assert selected_response is response
+    snapshot = await _tool().capture_all([scenario_id], family="sleep_assistant")
     row = snapshot["scenarios"][scenario_id]
     assert not row.get("gaps") and not row.get("connect_error")
+    properties = row["setup"]["gatt"]["properties"]
+    assert properties[app.WRITE] == (["write"] if response else ["write-without-response"])
+    assert properties[app.NOTIFY] == ["notify"]
+    assert any(
+        event[1] == app.NOTIFY and event[2] == "notify"
+        for event in row["commands"]["connect"]["writes"]
+    )
     frames = [
         write
         for command in row["commands"].values()

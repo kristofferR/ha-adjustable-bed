@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from contextlib import ExitStack
-from pathlib import Path
 from unittest.mock import MagicMock, Mock
 
 import pytest
@@ -22,6 +20,7 @@ from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinato
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.profiles import okin_gateway_apps as app
+from scripts import wire_inputs
 from scripts.wire_snapshot import FakeClock, FakeServices, virtual_time
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check
 from tests.test_okin_gateway_apps import load_receiver, session
@@ -29,7 +28,7 @@ from tests.test_okin_gateway_apps import make_client as make_gateway_client
 from tests.test_vibradorm_family_flow import bluetooth_patches
 
 BED_TYPE = const.BED_TYPE_BICOFLEX
-LAYOUTS = json.loads((Path(__file__).parent / "fixtures/wire_snapshot_layouts.json").read_text())
+LAYOUTS = wire_inputs.layouts()
 
 # A103 command literals in app control order, followed by the neutral mask.
 FRAMES = {

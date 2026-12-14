@@ -5,7 +5,8 @@ controller on its stored GATT layout with a recording client and a virtual
 clock. Here the hold runs inside a leased ``CommandContext``, as the scheduler
 binds it, and ends the way the coordinator ends one: lease expiry sets the
 cancel event and lets the operation finish; STOP also cancels the operation
-task and then sends ``stop_all``. Timing is exact, and no real timer is awaited.
+task and then runs the motor's stop callback or the global ``stop_all``.
+Timing is exact, and no real timer is awaited.
 """
 
 from __future__ import annotations
@@ -13,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import importlib.util
-import json
 import sys
 from collections.abc import Awaitable, Callable, Generator, Mapping
 from dataclasses import dataclass, replace
@@ -33,6 +33,7 @@ from custom_components.adjustable_bed.command_scheduler import (
     HoldLease,
 )
 from custom_components.adjustable_bed.execution import HOLD_CEILING_MS
+from scripts import wire_inputs
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "wire_snapshot.py"
 End = Literal["expire", "stop"]
@@ -82,6 +83,97 @@ class HeldWire:
     """The entry's configured pulse count, which a finite move would send."""
 
 
+async def run_lease(
+    controller: Any,
+    recorder: Any,
+    clock: Any,
+    move: Callable[[Any], Awaitable[None]],
+    *,
+    end_after_s: float,
+    end: End,
+    drain_s: float,
+    leased: bool = True,
+    timed_move: bool = False,
+    lease_s: float = 1,
+    renew_after_s: float = 0,
+    require_active: bool = False,
+    action: str = "up",
+    resource: str = "motor:back",
+    stop: Callable[[Any], Awaitable[None]] | None = None,
+) -> tuple[float, int]:
+    """Drive a lease on an open session. Return end time and the release boundary."""
+    coordinator = controller._coordinator
+    cancel = coordinator.cancel_command
+    cancel.clear()
+    context = CommandContext(
+        scheduler_token=coordinator.command_scheduler.token,
+        cancel_event=cancel,
+        admitted_stop_epoch=0,
+        intent_id="lease",
+        kind=CommandKind.HOLD if leased else CommandKind.COMMAND,
+        group_id=None,
+        resources=frozenset({resource}),
+        lease=HoldLease(owner="card", generation=1, action=action, duration_s=lease_s)
+        if leased
+        else None,
+    )
+    if renew_after_s:
+        if not leased or not 0 < renew_after_s < min(lease_s, end_after_s):
+            raise ValueError("lease must still be active when renewed")
+        if end == "expire" and abs(lease_s + renew_after_s - end_after_s) > 1e-6:
+            raise ValueError("expiry must follow the renewed deadline")
+    if leased:
+        # The scheduler binds the initial deadline before the operation runs.
+        context.hold_deadline = asyncio.get_running_loop().time() + lease_s
+    if timed_move:
+        _count, delay_ms = controller.motor_pulse_settings()
+        context.pulse_delay_ms = delay_ms
+        context.pulse_count = controller.timed_move_repeat_count(
+            HOLD_CEILING_MS, delay_ms
+        )
+        # The real coordinator reads these from the command context.
+        coordinator.motor_pulse_count = context.pulse_count
+        coordinator.motor_pulse_delay_ms = delay_ms
+    token = _CURRENT_COMMAND_CONTEXT.set(context)
+    try:
+        task = asyncio.ensure_future(move(controller))
+    finally:
+        _CURRENT_COMMAND_CONTEXT.reset(token)
+    if renew_after_s:
+        # The scheduler updates the same live command context on renewal.
+        await asyncio.sleep(renew_after_s)
+        context.hold_deadline = asyncio.get_running_loop().time() + lease_s
+    done, _ = await asyncio.wait({task}, timeout=end_after_s - renew_after_s)
+    if require_active and done:
+        await task
+        raise RuntimeError("held operation finished before the lease ended")
+    ended = clock.elapsed
+    split = len(recorder.events)
+    if end == "expire":
+        # The scheduler's expiry: the cancel event alone.
+        context.cancel_reason = CommandOutcome.EXPIRED
+        cancel.set()
+        try:
+            await asyncio.wait_for(task, 10)
+        except asyncio.CancelledError:
+            # A controller may raise on its cancel event, as the
+            # scheduler accepts; only a real cancellation propagates.
+            if not task.cancelled():
+                raise
+    else:
+        context.cancel_reason = CommandOutcome.STOPPED
+        cancel.set()
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        if stop is None:
+            await controller.stop_all()
+        else:
+            await stop(controller)
+    # Let delayed release frames go out.
+    await asyncio.sleep(drain_s)
+    return ended, split
+
+
 async def leased_hold(
     scenario_id: str,
     move: Callable[[Any], Awaitable[None]],
@@ -103,8 +195,7 @@ async def leased_hold(
     from freezegun import freeze_time
 
     tool = _tool()
-    scenarios = {scenario.id: scenario for scenario in tool.build_scenarios()}
-    scenario = scenarios[scenario_id]
+    scenario, layout = wire_inputs.case(scenario_id)
     if entry_data or variant:
         scenario = replace(
             scenario,
@@ -112,73 +203,27 @@ async def leased_hold(
             protocol_variant=variant or scenario.protocol_variant,
             layout_id=scenario.layout_id or scenario.id,
         )
-    layouts = json.loads(tool.LAYOUTS_PATH.read_text())
-    layout = layouts[scenario.layout_id or scenario.id]
-    if scenario.properties is not None:
-        layout = {**layout, "properties": {**layout.get("properties", {}), "*": list(scenario.properties)}}
     baseline = asyncio.all_tasks()
     try:
         with freeze_time(tool.FROZEN_NOW, real_asyncio=True) as frozen:
             clock = tool.FakeClock(frozen)
             recorder = tool.Recorder(clock)
-            with tool.deterministic_process_state(), tool.virtual_time(clock):
-                controller = await tool._build(
-                    scenario, tool.FakeClient(recorder, layout, scenario.replies)
-                )
+            with tool.deterministic_process_state(
+                scenario.bcrypt_salt, memory_store=scenario.environment.get("memory_store", False)
+            ), tool.virtual_time(clock):
+                scenario, client = tool.capture_client(scenario, recorder, layout)
+                controller = await tool._build(scenario, client)
                 await tool._connect(controller, recorder, clock)
-                coordinator = controller._coordinator
-                cancel = coordinator.cancel_command
-                cancel.clear()
-                context = CommandContext(
-                    scheduler_token=coordinator.command_scheduler.token,
-                    cancel_event=cancel,
-                    admitted_stop_epoch=0,
-                    intent_id="lease",
-                    kind=CommandKind.HOLD if leased else CommandKind.COMMAND,
-                    group_id=None,
-                    resources=frozenset({"motor:back"}),
-                    lease=HoldLease(owner="card", generation=1, action="up", duration_s=1)
-                    if leased
-                    else None,
-                )
-                if timed_move:
-                    _count, delay_ms = controller.motor_pulse_settings()
-                    context.pulse_delay_ms = delay_ms
-                    context.pulse_count = controller.timed_move_repeat_count(
-                        HOLD_CEILING_MS, delay_ms
-                    )
-                    # The real coordinator reads these from the command context.
-                    coordinator.motor_pulse_count = context.pulse_count
-                    coordinator.motor_pulse_delay_ms = delay_ms
                 recorder.events.clear()
                 clock.begin_phase()
-                token = _CURRENT_COMMAND_CONTEXT.set(context)
-                try:
-                    task = asyncio.ensure_future(move(controller))
-                finally:
-                    _CURRENT_COMMAND_CONTEXT.reset(token)
-                await asyncio.wait({task}, timeout=end_after_s)
-                ended = clock.elapsed
-                split = len(recorder.events)
-                if end == "expire":
-                    # The scheduler's expiry: the cancel event alone.
-                    context.cancel_reason = CommandOutcome.EXPIRED
-                    cancel.set()
-                    try:
-                        await asyncio.wait_for(task, 10)
-                    except asyncio.CancelledError:
-                        # A controller may raise on its cancel event, as the
-                        # scheduler accepts; only a real cancellation propagates.
-                        if not task.cancelled():
-                            raise
-                else:
-                    context.cancel_reason = CommandOutcome.STOPPED
-                    cancel.set()
-                    task.cancel()
-                    await asyncio.gather(task, return_exceptions=True)
-                    await controller.stop_all()
-                # Let delayed release frames go out.
-                await asyncio.sleep(tool.DRAIN_WINDOW_S)
+                # STOP interrupts a live lease. A zero-length probe only inspects setup.
+                lease_s = end_after_s if end == "expire" and end_after_s else end_after_s + 1
+                ended, split = await run_lease(
+                    controller, recorder, clock, move, end_after_s=end_after_s,
+                    end=end, leased=leased, timed_move=timed_move, lease_s=lease_s,
+                    drain_s=tool.DRAIN_WINDOW_S,
+                )
+                coordinator = controller._coordinator
                 pulse_count = coordinator.motor_pulse_count
                 profile_key = getattr(getattr(controller, "profile", None), "key", "")
                 events = [

@@ -1,0 +1,8 @@
+{
+  "scenarios": {
+    "dorsal": {"bed_type": "dorsal", "protocol_variant": "cprn", "replies": {"write:6e0a000179": "6e200903010200019e"}},
+    "dorsal:corn": {"bed_type": "dorsal", "protocol_variant": "corn", "replies": {"write:01": "6e200903010200019e"}, "layout_id": "dorsal:n1"},
+    "dorsal:restored": {"bed_type": "dorsal", "protocol_variant": "restored", "entry_data": {"product_type": "A3RM"}, "replies": {"write:01": "6e200903010200019e"}, "layout_id": "dorsal:n1"},
+    "dorsal:roomi": {"bed_type": "dorsal", "protocol_variant": "roomi", "entry_data": {"product_type": ""}, "factory_kwargs": {"device_name": "QRRM0001"}, "replies": {"write:01": "6e200903010200019e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e": "6e200903010200019e"}, "layout_id": "dorsal:n1"}
+  }
+}

@@ -6,7 +6,9 @@ on:
   push:
     branches: [main]
     paths:
-      - tests/fixtures/wire_snapshot.json
+      - tests/fixtures/wire_snapshot/*.json
+      - scripts/wire_store.py
+      - scripts/wire_contract.py
       - .github/scripts/wire_snapshot_tracker.py
 
 permissions:
@@ -28,7 +30,9 @@ jobs:
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             .github/scripts
-            tests/fixtures/wire_snapshot.json
+            tests/fixtures/wire_snapshot/
+            scripts/wire_store.py
+            scripts/wire_contract.py
       - name: Rewrite the tracker block
         # bash runs with pipefail, so a failed or empty read stops the step before it can write.
         shell: bash
@@ -38,5 +42,5 @@ jobs:
         run: |
           gh issue view 936 --json body | jq -ej '.body | strings | select(length > 0)' > body.md
           python3 .github/scripts/wire_snapshot_tracker.py issue body.md \
-            tests/fixtures/wire_snapshot.json "${GITHUB_SHA::8}" > new.md
+            tests/fixtures/wire_snapshot "${GITHUB_SHA::8}" > new.md
           cmp -s body.md new.md || gh issue edit 936 --body-file new.md
