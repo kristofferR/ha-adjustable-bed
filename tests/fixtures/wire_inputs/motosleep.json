@@ -1,8 +1,47 @@
 {
   "layouts": {
-    "motosleep": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}}
+    "motosleep": {
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"],
+        "0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe2-0000-1000-8000-00805f9b34fb": ["notify"],
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    },
+    "motosleep:power_bob": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write-without-response", "notify"]}
+    }
   },
   "scenarios": {
-    "motosleep": {"bed_type": "motosleep"}
+    "motosleep": {"bed_type": "motosleep"},
+    "motosleep:hhc_wr1140": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {"ble_device_name": "HHC0000000000000905000M00000"},
+      "factory_kwargs": {"device_name": "HHC0000000000000905000M00000"}
+    },
+    "motosleep:hhc_wr1140_raw": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep",
+      "entry_data": {"ble_device_name": "HHC0000000000000905000000000"},
+      "factory_kwargs": {"device_name": "HHC0000000000000905000000000"}
+    },
+    "motosleep:power_bob_wr1140": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep:power_bob",
+      "entry_data": {"ble_device_name": "HHC00000950E00"},
+      "factory_kwargs": {"device_name": "HHC00000950E00"}
+    },
+    "motosleep:power_bob_a15": {
+      "bed_type": "motosleep",
+      "layout_id": "motosleep:power_bob",
+      "entry_data": {"ble_device_name": "HHC0000015D000"},
+      "factory_kwargs": {"device_name": "HHC0000015D000"}
+    }
   }
 }
