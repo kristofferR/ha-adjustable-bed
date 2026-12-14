@@ -400,7 +400,6 @@ bound to one seat).
 
 - **Back** sends the back row on back products; otherwise back uses the head row.
 - **Waist** needs a waist product; Seat 3 always has it.
-- **Stop all**: Seat 3 sends each motor's stop instead.
 - **Head and leg settings** carry the 0-100 target in the parameter byte.
 - **Book** and **Leisure** need a Book or Leisure product, and **lights** a
   light product.

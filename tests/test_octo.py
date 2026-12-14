@@ -83,6 +83,7 @@ from custom_components.adjustable_bed.switch import (
     AdjustableBedSwitch,
     _switch_entities_for,
 )
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import published
 
 _REAL_OCTO_DISCOVER_FEATURES = OctoController.discover_features
@@ -1066,6 +1067,48 @@ class TestOctoPinAuth:
         with pytest.raises(asyncio.CancelledError):
             await task
         assert controller._keepalive_task is None
+
+    @pytest.mark.parametrize("early_reply", [False, True])
+    async def test_pin_refresh_resumes_after_enrollment_on_the_same_link(
+        self, early_reply: bool
+    ) -> None:
+        client = MagicMock(is_connected=True, services=[], write_gatt_char=AsyncMock())
+        co = MagicMock(client=client, cancel_command=asyncio.Event())
+        co.entry.data = {}
+        ctrl = OctoController(co, pin="" if early_reply else "1234")
+        ctrl._session_ready = ctrl._pin_feature_active = ctrl._has_pin = True
+
+        async def execute(command, **kwargs):
+            await command(ctrl)
+
+        def report(*args, **kwargs):
+            ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_SET, [])
+
+        co.async_execute_controller_command = AsyncMock(side_effect=execute)
+        with virtual_clock():
+            await ctrl.start_keepalive()
+            ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_CLEARED, [])
+            await asyncio.sleep(26)
+            client.write_gatt_char.assert_not_awaited()
+            assert ctrl._keepalive_task is None
+            try:
+                if early_reply:
+                    client.write_gatt_char.side_effect = report
+                await ctrl.enroll_pin("1234")
+                client.write_gatt_char.side_effect = None
+                if not early_reply:
+                    await asyncio.sleep(26)
+                    co.async_execute_controller_command.assert_not_awaited()
+                    report()
+                await asyncio.sleep(26)
+                co.async_execute_controller_command.assert_awaited_once()
+                assert client.write_gatt_char.await_args.args[1] == ctrl._build_packet(
+                    [0x20, octo_module.OCTO_SYSTEM_PIN_AUTH], [1, 2, 3, 4]
+                )
+            finally:
+                await ctrl.stop_keepalive()
+            report()
+            assert ctrl._keepalive_task is None
 
     async def test_periodic_pin_keepalive_does_not_start_without_configured_pin(self) -> None:
         coordinator = MagicMock()

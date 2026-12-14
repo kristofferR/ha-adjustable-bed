@@ -3598,6 +3598,10 @@ class AdjustableBedCoordinator(
                         if current_task is not None and current_task.cancelling():
                             raise
                     except Exception as error:
+                        # A submitted write can fail while settling after cancellation.
+                        current_task = asyncio.current_task()
+                        if current_task is not None and current_task.cancelling():
+                            raise asyncio.CancelledError from error
                         _LOGGER.debug("Background diagnostic refresh failed: %s", error)
                     finally:
                         if self._diagnostic_poll_query is query:

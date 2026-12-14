@@ -202,7 +202,7 @@ class OctoController(BedController, OctoPacketCodec):
         self._pin: str = pin
         self._keepalive_task: asyncio.Task[None] | None = None
         self._keepalive_generation = 0
-        self._keepalive_session_generation = 0
+        self._keepalive_session_generation: int | None = None
         self._pin_resend_task: asyncio.Task[None] | None = None
         self._notifications_started: bool = False  # Track if BLE notifications are active
         OctoPacketCodec.__init__(self)
@@ -783,6 +783,8 @@ class OctoController(BedController, OctoPacketCodec):
             self._schedule_pin_resend()
         else:
             return
+        if self._has_pin:
+            self._ensure_pin_keepalive()
         self._publish_pin_state()
 
     def _publish_pin_state(self) -> None:
@@ -1653,6 +1655,8 @@ class OctoController(BedController, OctoPacketCodec):
             before_write=self._check_pin_enrollment,
         )
         self._pin = pin
+        # The receiver can report SET before this write returns or afterwards.
+        self._ensure_pin_keepalive()
 
     async def reset_defaults(self) -> None:
         """Restore receiver defaults after explicit service confirmation."""
@@ -2347,28 +2351,32 @@ class OctoController(BedController, OctoPacketCodec):
 
     async def start_keepalive(self) -> None:
         """Start periodic PIN refresh for a configured, held OCTO link."""
-        if not self._pin_refresh_required:
-            return
         client = self.client
         if not self._session_ready or client is None or not client.is_connected:
             return
+        session = self._session_generation
+        if self._keepalive_session_generation != session:
+            await self.stop_periodic_keepalive()
+            self._keepalive_session_generation = session
+        self._ensure_pin_keepalive()
+
+    def _ensure_pin_keepalive(self) -> None:
+        """Resume only on a session that enabled periodic authentication."""
         if (
-            self._keepalive_task is not None
-            and not self._keepalive_task.done()
-            and self._keepalive_session_generation == self._session_generation
+            self._keepalive_session_generation != self._session_generation
+            or not self._session_ready
+            or not self._pin_refresh_required
+            or (self._keepalive_task is not None and not self._keepalive_task.done())
         ):
             return
-        await self.stop_periodic_keepalive()
         self._keepalive_generation += 1
-        generation = self._keepalive_generation
-        session_generation = self._session_generation
-        self._keepalive_session_generation = session_generation
         self._keepalive_task = asyncio.create_task(
-            self._keepalive_loop(generation, session_generation)
+            self._keepalive_loop(self._keepalive_generation, self._session_generation)
         )
 
     async def stop_periodic_keepalive(self) -> None:
         """Cancel only the periodic PIN refresh task."""
+        self._keepalive_session_generation = None
         self._keepalive_generation += 1
         task = self._keepalive_task
         self._keepalive_task = None

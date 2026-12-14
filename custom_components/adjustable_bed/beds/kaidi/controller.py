@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import TYPE_CHECKING
 
 from bleak.backends.characteristic import BleakGATTCharacteristic
@@ -597,7 +598,7 @@ class KaidiController(BedController):
             )
 
     async def _release_motors(self, *commands: int) -> None:
-        """Attempt each release on the same connection, then report the first failure."""
+        """Attempt each release on the same mesh route, then report the first failure."""
         cancel = asyncio.Event()
         if len(commands) == 1 and not self._dual_map:
             # Includes Floyd's session-specific writer.
@@ -606,21 +607,35 @@ class KaidiController(BedController):
 
         client = self.client
         await self._ensure_session_ready()
+        route = self._own_vaddr, self._target_vaddr
+
+        def release_frame(code: int) -> bytes:
+            # Validate under the BLE lock before tracing or submitting a release.
+            if (self._own_vaddr, self._target_vaddr) != route:
+                raise ConnectionError("Kaidi mesh route changed during STOP")
+            return self._build_control_packet(code)
+
         failure: Exception | None = None
         releases = (target for cmd in commands for target in self._seat_commands(cmd))
         for code in dict.fromkeys(releases):
             try:
                 await self._write_gatt_with_retry(
                     codec.WRITE_CHAR_UUID,
-                    self._build_control_packet(code),
+                    b"",
                     cancel_event=cancel,
                     response=self._write_with_response,
                     expected_client=client,
+                    command_factory=partial(release_frame, code),
                 )
             except Exception as exc:
                 if failure is None:
                     failure = exc
-                if client is None or client is not self.client or not client.is_connected:
+                if (
+                    client is None
+                    or client is not self.client
+                    or not client.is_connected
+                    or (self._own_vaddr, self._target_vaddr) != route
+                ):
                     break
         if failure is not None:
             raise failure

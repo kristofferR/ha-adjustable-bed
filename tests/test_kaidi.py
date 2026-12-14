@@ -742,6 +742,37 @@ async def test_split_seat_finishes_releases_after_write_failure(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("queued", [False, True])
+async def test_legacy_stop_aborts_if_the_mesh_route_changes(
+    mock_bleak_client: MagicMock, queued: bool
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    first = controller._build_control_packet(3)
+    trace = controller._coordinator.record_command_trace
+    assert isinstance(trace, MagicMock)
+    trace.reset_mock()
+
+    def change_target(*args, **kwargs) -> None:
+        controller._handle_notification(
+            MagicMock(), bytearray.fromhex("0300000000ffffeeddccbbaa78563412")
+        )
+
+    if queued:
+        async with controller.ble_lock:
+            task = asyncio.create_task(controller.stop_all(), eager_start=True)
+            controller._handle_notification(MagicMock(), bytearray.fromhex("010a01020304"))
+    else:
+        mock_bleak_client.write_gatt_char.side_effect = change_target
+        task = asyncio.create_task(controller.stop_all())
+    with pytest.raises(ConnectionError):
+        await task
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == (
+        [] if queued else [first]
+    )
+    assert trace.call_count == mock_bleak_client.write_gatt_char.await_count
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("operation", "swap_after"), [("stop_all", 1), ("move_head_up", 1), ("move_head_up", 2)]
 )
