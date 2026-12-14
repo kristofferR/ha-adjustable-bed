@@ -2320,6 +2320,7 @@
     "remacro": [
       "remacro",
       "remacro:jeromes",
+      "remacro:jeromes:52",
       "remacro:the_brick"
     ],
     "resident": [
@@ -2923,6 +2924,7 @@
       "star_elevate",
       "star_elevate:adjustable_comfort_m1x12",
       "starcode_abm5_4",
+      "starcode_abm5_4:box25",
       "starcode_m1x12",
       "starcode_m5x5"
     ],
@@ -3127,7 +3129,9 @@
       "vispring:plain"
     ],
     "vmatbasic": [
-      "vmatbasic"
+      "vmatbasic",
+      "vmatbasic:cbi",
+      "vmatbasic:xtbox"
     ],
     "woosa": [
       "solace:woosa"
