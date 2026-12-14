@@ -94,7 +94,7 @@ async def test_initial_lease_deadline_is_visible_before_the_first_write() -> Non
     from tests.hold_lease_wire import run_lease, virtual_clock
 
     cancel = asyncio.Event()
-    coordinator = SimpleNamespace(cancel_command=cancel, command_scheduler=SimpleNamespace(token=object()))
+    coordinator = SimpleNamespace(cancel_command=cancel, command_scheduler=SimpleNamespace(token=object(), stop_epoch=0))
     controller = SimpleNamespace(_coordinator=coordinator)
 
     async def move(_controller: object) -> None:
@@ -114,7 +114,8 @@ async def test_initial_lease_deadline_is_visible_before_the_first_write() -> Non
 async def test_failed_lease_cleanup_surfaces_before_returning(cancel_only: bool) -> None:
     from tests.hold_lease_wire import run_lease, virtual_clock
 
-    coordinator = SimpleNamespace(cancel_command=asyncio.Event(), command_scheduler=SimpleNamespace(token=object()))
+    scheduler = SimpleNamespace(token=object(), stop_epoch=0)
+    coordinator = SimpleNamespace(cancel_command=asyncio.Event(), command_scheduler=scheduler)
     controller = SimpleNamespace(_coordinator=coordinator, stop_all=AsyncMock())
 
     async def move(_controller: object) -> None:
@@ -129,6 +130,7 @@ async def test_failed_lease_cleanup_surfaces_before_returning(cancel_only: bool)
             end_after_s=0.002, end="stop", drain_s=0, leased=False, cancel_only=cancel_only,
         )
     assert controller.stop_all.await_count == (0 if cancel_only else 1)
+    assert scheduler.stop_epoch == (0 if cancel_only else 1)
 
 
 async def test_silent_motor_stop_is_recorded_and_runs_after_cancellation() -> None:
@@ -142,20 +144,24 @@ async def test_silent_motor_stop_is_recorded_and_runs_after_cancellation() -> No
     cancel = asyncio.Event()
     events = []
 
+    scheduler = SimpleNamespace(token=object(), stop_epoch=7)
     owner = None
 
     async def move(controller, up, duration_ms):
         nonlocal owner
         owner = current_command_context()
+        assert owner is not None and owner.admitted_stop_epoch == scheduler.stop_epoch == 7
         try:
             await cancel.wait()
         finally:
+            assert scheduler.stop_epoch == 8
             events.append("cancelled")
 
     async def release(controller):
         context = current_command_context()
         assert context is not None and context.kind is CommandKind.STOP
         assert owner is not None and context.preempted_contexts == (owner,)
+        assert context.admitted_stop_epoch == scheduler.stop_epoch == 8
         assert not context.cancel_event.is_set()
         assert cancel.is_set()
         events.append("released")
@@ -165,7 +171,7 @@ async def test_silent_motor_stop_is_recorded_and_runs_after_cancellation() -> No
         execution=ExecutionCapabilities(hold="stream", max_hold_ms=7500),
         held_control_options=(), motor_control_specs=[motor], supports_stop_all=False,
         auto_stops_on_idle=True, stop_all=AsyncMock(),
-        _coordinator=SimpleNamespace(cancel_command=cancel, command_scheduler=SimpleNamespace(token=object())),
+        _coordinator=SimpleNamespace(cancel_command=cancel, command_scheduler=scheduler),
     )
     expire, stop = calls.leases(controller, None, timed=True).values()
     assert "stop" not in expire and stop["stop"] == calls.cover("back", "stop")
