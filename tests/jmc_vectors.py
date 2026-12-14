@@ -33,6 +33,7 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
         " 108100000000 104000000000 108000000000 100433783075"
         # Synthetic wire scenarios. PIN 2048 and the poses saved in app memory.
         " 1e02000408 100430753075 100435768774 100437768574"
+        " 10043a76d773 10049d763075"
         # Half travel on one axis (head 30402 or foot 29684), retaining the other.
         " 1004c2763075 1004c2766874 1004c2766a74 1004c276cc74 1004c276d773"
         " 1004c276f473 10043576f473"

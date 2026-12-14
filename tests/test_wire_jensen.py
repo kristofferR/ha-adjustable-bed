@@ -166,6 +166,15 @@ def test_jmc_session_seek_and_saved_favourite(
         assert reports(reconnect) == ["1e01", "10ffa4763075", "0a00110001"]
         assert writes("after_reconnect:recall")[0] == (0, "100430753075")
         assert reports("after_reconnect:recall")[-2:] == ["10ff30753075"] * 2
+        for slot, pose in ((2, "3a76d773"), (3, "c2763075"), (4, "9d763075")):
+            save = f"memory:save_{slot}"
+            recall = f"after_reconnect:recall_{slot}"
+            assert commands[save]["call"]["args"] == commands[recall]["call"]["args"] == [slot]
+            assert reports(save) == ["10ff" + pose]
+            assert [frame for _, frame in writes(recall) if frame.startswith("1004")] == [
+                "1004" + pose
+            ]
+            assert reports(recall)[-2:] == ["10ff" + pose] * 2
         # 2.0.37 TV010, TV007 and TV011, after rebinding the characteristic.
         for name, frame in (
             ("motion:head_up_foot_down", "102100000000"),

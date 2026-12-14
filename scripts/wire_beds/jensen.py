@@ -302,13 +302,21 @@ def build(route: Route) -> Recipe | None:
     extra = {
         "motion:read_after_leases": method("read_positions"),
         "motion:read_at_rest": {**method("read_positions"), "before": {"wait_ms": 500}},
-        "memory:recall_saved_1": method("preset_memory", 1),
-        "memory:read_recalled_1": method("read_positions"),
-        "motion:prepare_interrupted_flat": method("set_motor_position", "back", 50),
     }
+    # Save three different poses before reconnecting so a slot mix-up changes the target.
+    app_rebind = loss and not device_memory
+    if app_rebind:
+        extra["memory:save_2"] = method("program_memory", 2)
+    extra["memory:recall_saved_1"] = method("preset_memory", 1)
+    extra["memory:read_recalled_1"] = method("read_positions")
+    extra["motion:prepare_interrupted_flat"] = method("set_motor_position", "back", 50)
+    if app_rebind:
+        extra["memory:save_3"] = method("program_memory", 3)
     if device_memory:
         extra["memory:replace_slot"] = method("program_memory", 1)
     extra["motion:interrupt_flat"] = stop(method("preset_flat"), scheduled=True, after_s=0.65)
+    if app_rebind:
+        extra["memory:save_4"] = method("program_memory", 4)
     if device_memory:
         extra["memory:recall_replaced"] = method("preset_memory", 1)
     extra["link:refresh_pin"] = method("async_refresh_auth")
@@ -316,6 +324,9 @@ def build(route: Route) -> Recipe | None:
         extra["fault:link_loss"] = method("move_head_up")
         extra["after_reconnect:recall"] = method("preset_memory", 1)
         extra.update(combined)
+        if app_rebind:
+            for slot in (2, 3, 4):
+                extra[f"after_reconnect:recall_{slot}"] = method("preset_memory", slot)
     extra["link:unsubscribe"] = method("stop_notify")
     return Recipe(
         _JmcBed(
