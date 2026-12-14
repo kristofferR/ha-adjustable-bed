@@ -5,7 +5,8 @@ controller on its stored GATT layout with a recording client and a virtual
 clock. Here the hold runs inside a leased ``CommandContext``, as the scheduler
 binds it, and ends the way the coordinator ends one: lease expiry sets the
 cancel event and lets the operation finish; STOP also cancels the operation
-task and then runs the motor's stop callback or the global ``stop_all``.
+task, then runs the requested STOP with the interrupted command's context.
+A cancellation-only probe omits that second step.
 Timing is exact, and no real timer is awaited.
 """
 
@@ -27,6 +28,7 @@ from typing import Any, Literal
 import custom_components.adjustable_bed.beds.vmatbasic.services  # noqa: F401
 from custom_components.adjustable_bed.command_scheduler import (
     _CURRENT_COMMAND_CONTEXT,
+    ALL_COMMAND_RESOURCES,
     CommandContext,
     CommandKind,
     CommandOutcome,
@@ -100,6 +102,7 @@ async def run_lease(
     action: str = "up",
     resource: str = "motor:back",
     stop: Callable[[Any], Awaitable[None]] | None = None,
+    cancel_only: bool = False,
 ) -> tuple[float, int]:
     """Drive a lease on an open session. Return end time and the release boundary."""
     coordinator = controller._coordinator
@@ -164,14 +167,43 @@ async def run_lease(
         context.cancel_reason = CommandOutcome.STOPPED
         cancel.set()
         task.cancel()
-        await asyncio.gather(task, return_exceptions=True)
-        if stop is None:
-            await controller.stop_all()
-        else:
-            await stop(controller)
+        # Only cancellation is expected. A failed write or cleanup must
+        # fail the probe, including when this route has no STOP callback.
+        try:
+            await asyncio.wait({task})
+            if not task.cancelled():
+                task.result()
+        finally:
+            if not cancel_only:
+                await _admitted_stop(controller, context, stop, preempted=not done)
     # Let delayed release frames go out.
     await asyncio.sleep(drain_s)
     return ended, split
+
+
+async def _admitted_stop(
+    controller: Any,
+    owner: CommandContext,
+    stop: Callable[[Any], Awaitable[None]] | None,
+    *,
+    preempted: bool,
+) -> None:
+    """Let STOP see any release proof recorded by the interrupted operation."""
+    context = CommandContext(
+        scheduler_token=owner.scheduler_token,
+        cancel_event=asyncio.Event(),
+        admitted_stop_epoch=owner.admitted_stop_epoch + 1,
+        intent_id="stop",
+        kind=CommandKind.STOP,
+        group_id=None,
+        resources=owner.resources if stop is not None else ALL_COMMAND_RESOURCES,
+        preempted_contexts=(owner,) if preempted else (),
+    )
+    with _CURRENT_COMMAND_CONTEXT.set(context):
+        if stop is not None:
+            await stop(controller)
+        else:
+            await controller.stop_all()
 
 
 async def leased_hold(

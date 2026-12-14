@@ -328,9 +328,7 @@ async def test_card_motor_hold_uses_source_refresh_and_end(end):
         "sven:bliss", lambda c: c.move_pillow_up(), end_after_s=0.18, end=end
     )
     assert [w.data for w in result.held] == [bytes.fromhex("6e010041b0")] * 4
-    assert [w.data for w in result.after] == [bytes.fromhex("6e01006edd")] * (
-        2 if end == "stop" else 1
-    )
+    assert [w.data for w in result.after] == [bytes.fromhex("6e01006edd")]
 
 
 async def test_native_massage_numbers_timer_and_commanded_preset_state(hass, runtime):
