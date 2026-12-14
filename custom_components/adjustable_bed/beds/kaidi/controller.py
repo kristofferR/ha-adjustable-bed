@@ -566,6 +566,13 @@ class KaidiController(BedController):
             response=self._write_with_response,
         )
 
+    def _seat_commands(self, command: int) -> tuple[int, ...]:
+        """Expand a command only when both seats are addressed."""
+        other = self._dual_map.get(command)
+        if other is not None and self.command_side in {None, SIDE_BOTH}:
+            return command, other
+        return (command,)
+
     async def _write_control_command(
         self,
         command_id: int,
@@ -575,34 +582,48 @@ class KaidiController(BedController):
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
     ) -> None:
-        """Build and send a Kaidi control command.
-
-        For dual-bed variants (seat_1_2), also sends the seat_2 equivalent so
-        both sides of a split bed move together.
-        """
+        """Send a command to the selected seat or seats, stopping on failure."""
+        client = self.client
         await self._ensure_session_ready()
-        await self._write_gatt_with_retry(
-            codec.WRITE_CHAR_UUID,
-            self._build_control_packet(command_id, param=param),
-            repeat_count=repeat_count,
-            repeat_delay_ms=repeat_delay_ms,
-            cancel_event=cancel_event,
-            response=self._write_with_response,
-        )
-        secondary_id = (
-            self._dual_map.get(command_id)
-            if self.command_side in {None, SIDE_BOTH}
-            else None
-        )
-        if secondary_id is not None:
+        for command in self._seat_commands(command_id):
             await self._write_gatt_with_retry(
                 codec.WRITE_CHAR_UUID,
-                self._build_control_packet(secondary_id, param=param),
+                self._build_control_packet(command, param=param),
                 repeat_count=repeat_count,
                 repeat_delay_ms=repeat_delay_ms,
                 cancel_event=cancel_event,
                 response=self._write_with_response,
+                expected_client=client,
             )
+
+    async def _release_motors(self, *commands: int) -> None:
+        """Attempt each release on the same connection, then report the first failure."""
+        cancel = asyncio.Event()
+        if len(commands) == 1 and not self._dual_map:
+            # Includes Floyd's session-specific writer.
+            await self._write_control_command(commands[0], cancel_event=cancel)
+            return
+
+        client = self.client
+        await self._ensure_session_ready()
+        failure: Exception | None = None
+        releases = (target for cmd in commands for target in self._seat_commands(cmd))
+        for code in dict.fromkeys(releases):
+            try:
+                await self._write_gatt_with_retry(
+                    codec.WRITE_CHAR_UUID,
+                    self._build_control_packet(code),
+                    cancel_event=cancel,
+                    response=self._write_with_response,
+                    expected_client=client,
+                )
+            except Exception as exc:
+                if failure is None:
+                    failure = exc
+                if client is None or client is not self.client or not client.is_connected:
+                    break
+        if failure is not None:
+            raise failure
 
     async def start_notify(
         self,
@@ -637,9 +658,15 @@ class KaidiController(BedController):
         if delay > 0:
             # A renewable hold (#483) repeats until its lease ends, within its ceiling.
             count = self.leased_hold_ms(count * delay) // delay
-        async with self.releasing(
-            lambda: self._write_control_command(stop_command, cancel_event=asyncio.Event())
-        ):
+
+        client = self.client
+
+        async def release() -> None:
+            if self.client is not client:
+                raise ConnectionError("Command belongs to a previous BLE connection")
+            await self._release_motors(stop_command)
+
+        async with self.releasing(release):
             await self._write_control_command(
                 move_command,
                 repeat_count=count,
@@ -682,10 +709,7 @@ class KaidiController(BedController):
         )
 
     async def move_head_stop(self) -> None:
-        await self._write_control_command(
-            self._command_profile.head_stop,
-            cancel_event=asyncio.Event(),
-        )
+        await self._release_motors(self._command_profile.head_stop)
 
     async def move_back_up(self) -> None:
         p = self._command_profile
@@ -704,7 +728,7 @@ class KaidiController(BedController):
     async def move_back_stop(self) -> None:
         p = self._command_profile
         if p.back_stop is not None and self._product_family.has_back:
-            await self._write_control_command(p.back_stop, cancel_event=asyncio.Event())
+            await self._release_motors(p.back_stop)
         else:
             await self.move_head_stop()
 
@@ -721,10 +745,7 @@ class KaidiController(BedController):
         )
 
     async def move_legs_stop(self) -> None:
-        await self._write_control_command(
-            self._command_profile.foot_stop,
-            cancel_event=asyncio.Event(),
-        )
+        await self._release_motors(self._command_profile.foot_stop)
 
     async def move_feet_up(self) -> None:
         await self.move_legs_up()
@@ -759,7 +780,7 @@ class KaidiController(BedController):
             raise NotImplementedError(
                 f"Kaidi variant {self._variant} does not support waist control"
             )
-        await self._write_control_command(waist_stop, cancel_event=asyncio.Event())
+        await self._release_motors(waist_stop)
 
     async def stop_all(self) -> None:
         profile = self._command_profile
@@ -778,8 +799,7 @@ class KaidiController(BedController):
         if self.has_lumbar_support and profile.waist_stop is not None:
             stop_commands.append(profile.waist_stop)
 
-        for command_id in dict.fromkeys(stop_commands):
-            await self._write_control_command(command_id, cancel_event=asyncio.Event())
+        await self._release_motors(*stop_commands)
 
     # ------------------------------------------------------------------
     # Presets

@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from bleak.exc import BleakError
 
 from custom_components.adjustable_bed.beds.kaidi.controller import KaidiController
 from custom_components.adjustable_bed.beds.kaidi.protocol import (
@@ -708,6 +709,58 @@ async def test_seat_1_2_stop_all_uses_only_releases_for_the_selected_lanes(
     assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
         controller._build_control_packet(code) for code in stops
     ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("operation", "failures", "attempts"),
+    [
+        ("stop_all", (0,), (3, 12, 6, 15)),
+        ("stop_all", (1, 2), (3, 12, 6, 15)),
+        ("move_head_stop", (0,), (3, 12)),
+        ("move_head_up", (2,), (1, 10, 3, 12)),
+        ("move_head_up", (0,), (1, 3, 12)),
+    ],
+)
+async def test_split_seat_finishes_releases_after_write_failure(
+    mock_bleak_client: MagicMock,
+    operation: str,
+    failures: tuple[int, ...],
+    attempts: tuple[int, ...],
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    controller._product_id = 130
+    results: list[BleakError | None] = [None] * len(attempts)
+    for index in failures:
+        results[index] = BleakError(f"failure {index}")
+    mock_bleak_client.write_gatt_char.side_effect = results
+    with pytest.raises(BleakError, match=f"failure {failures[0]}"):
+        await getattr(controller, operation)()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in attempts
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("operation", "swap_after"), [("stop_all", 1), ("move_head_up", 1), ("move_head_up", 2)]
+)
+async def test_split_seat_does_not_continue_on_a_replacement_link(
+    mock_bleak_client: MagicMock, operation: str, swap_after: int
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    replacement = MagicMock(is_connected=True)
+    replacement.write_gatt_char = AsyncMock()
+
+    async def replace_client(*args: object, **kwargs: object) -> None:
+        if mock_bleak_client.write_gatt_char.await_count == swap_after:
+            controller._coordinator.client = replacement
+
+    mock_bleak_client.write_gatt_char.side_effect = replace_client
+    with pytest.raises(ConnectionError, match="previous BLE connection"):
+        await getattr(controller, operation)()
+    assert mock_bleak_client.write_gatt_char.await_count == swap_after
+    replacement.write_gatt_char.assert_not_awaited()
 
 
 @pytest.mark.asyncio
