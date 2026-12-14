@@ -18,6 +18,8 @@
     "alya:cb_3": {"bed_type": "alya", "protocol_variant": "cb_3", "layout_id": "alya_sino"},
     "alya:cb_4": {"bed_type": "alya", "protocol_variant": "cb_4", "layout_id": "alya_sino"},
     "alya:dacheng_2": {"bed_type": "alya", "protocol_variant": "dacheng_2", "layout_id": "alya_nus"},
-    "alya:dacheng_5": {"bed_type": "alya", "protocol_variant": "dacheng_5", "layout_id": "alya_nus"}
+    "alya:dacheng_5": {"bed_type": "alya", "protocol_variant": "dacheng_5", "layout_id": "alya_nus"},
+    "alya:dacheng_5_both": {"bed_type": "alya", "protocol_variant": "dacheng_5", "layout_id": "alya_nus", "entry_data": {"cb24_bed_selection": 0}},
+    "alya:dacheng_5_right": {"bed_type": "alya", "protocol_variant": "dacheng_5", "layout_id": "alya_nus", "entry_data": {"cb24_bed_selection": 187}}
   }
 }
