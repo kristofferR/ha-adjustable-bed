@@ -4,8 +4,10 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"},
 "scenarios": {
 "m_firm_900": {
-"info": {"bed_type":"m_firm_900","controller":"MFirm900Controller","module":"m_firm_900","plan_end_ms":20087,"pulse":[3,200],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_updates":false,"entry_data":{"m_firm_900_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"ifit","pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
-"device": [],
+"info": {"bed_type":"m_firm_900","controller":"MFirm900Controller","interrupted_writes":[[163,27483]],"module":"m_firm_900","plan_end_ms":27990,"pulse":[3,200],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"advertisement_hex":"060969466c6578","cache_feedback":true,"entry_data":{"m_firm_900_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"device": [
+[27479,"before:fault:link_loss","disconnect","-","","link_loss"]
+],
 "published": []},
 "commands": {
 "connect": {"at_ms":0,"call":{"scanner":{"backend":"adapter","connectable":true,"rssi":-53,"source":"wire-snapshot"},"start":["async_discover_capabilities","async_on_connect"]},"status":"ok","step":0,"writes":[[0,"6e400002",true,"5a0b00a5",1,0]]},
@@ -76,6 +78,11 @@
 "switch:m_firm_900_massage=off": {"at_ms":20066,"call":{"entity":"switch","expect":"supported","key":"m_firm_900_massage","value":false},"status":"ok","step":65,"writes":[[0,"6e400002",true,"5a010310306fa5",1,0]]},
 "preset_incline": {"at_ms":20073,"call":{"args":[],"kwargs":{},"method":"preset_incline"},"status":"ok","step":66,"writes":[[0,"6e400002",true,"5a0103103018a5",1,0]]},
 "preset_lounge": {"at_ms":20080,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":67,"writes":[[0,"6e400002",true,"5a0103103017a5",1,0]]},
-"disconnect": {"at_ms":22087,"call":{"prepare_disconnect":true},"status":"ok","step":68,"writes":[[0,"6e400002",true,"5a0d00a5",1,0]]}
+"lease:expire": {"at_ms":20087,"before_release":11,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1250,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":750,"resource":"motion"},"ended_ms":2000,"status":"ok","step":68,"writes":[[0,"6e400002",true,"5a0103103000a5",11,200]]},
+"lease:stop": {"at_ms":24094,"before_release":7,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1250,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":750,"resource":"motion"},"ended_ms":1375,"status":"ok","step":69,"writes":[[0,"6e400002",true,"5a0103103000a5",7,200],[1375,"6e400002",true,"5a010310300fa5",1,0]]},
+"fault:link_loss": {"at_ms":27476,"call":{"args":["head_up",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"GATT link lost during write","elapsed_ms":7,"error":"ConnectionError","intended":"The injected disconnect interrupted the initial hold write before delivery.","status":"error","step":70,"writes":[[0,"6e400002",true,"5a0103103000a5",1,0]]},
+"reconnect:fault:link_loss": {"at_ms":27483,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","async_on_connect"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":71,"writes":[[0,"6e400002",true,"5a0b00a5",1,0]]},
+"after_reconnect:hold": {"at_ms":27490,"call":{"args":["head_up",500],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":72,"writes":[[0,"6e400002",true,"5a0103103000a5",3,200]]},
+"disconnect": {"at_ms":29990,"call":{"prepare_disconnect":true},"status":"ok","step":73,"writes":[[0,"6e400002",true,"5a0d00a5",1,0]]}
 }}
 }}
