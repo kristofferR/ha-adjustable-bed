@@ -32,7 +32,6 @@ from custom_components.adjustable_bed.const import (
 )
 from custom_components.adjustable_bed.controller_state import ControllerState
 from custom_components.adjustable_bed.profiles.kaidi import (
-    SEAT_1,
     SEAT_PROFILES,
     resolve_kaidi_variant,
 )
@@ -451,29 +450,27 @@ async def test_move_legs_down_uses_variant_specific_command_profile(
 
 
 @pytest.mark.asyncio
-async def test_stop_all_uses_dedicated_command_when_available(mock_bleak_client: MagicMock) -> None:
-    """Seat-1 should use its dedicated stop-all opcode."""
-    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1)
-
+@pytest.mark.parametrize(
+    ("variant", "product", "stops"),
+    [
+        (KAIDI_VARIANT_SEAT_1, 129, (0x03, 0x06)),
+        (KAIDI_VARIANT_SEAT_2, 130, (0x0C, 0x0F)),
+        (KAIDI_VARIANT_SEAT_3, 129, (0x15, 0x18, 0x1B)),
+        (KAIDI_VARIANT_SEAT_1, 131, (0x03, 0x06, 0x7C)),
+        (KAIDI_VARIANT_SEAT_2, 134, (0x0C, 0x0F, 0x7F, 0x88)),
+        (KAIDI_VARIANT_SEAT_1, 136, (0x03, 0x06, 0x7C, 0x85)),
+    ],
+)
+async def test_stop_all_releases_the_supported_seat_axes(
+    mock_bleak_client: MagicMock, variant: str, product: int, stops: tuple[int, ...]
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=variant)
+    controller._product_id = product
+    controller._coordinator.cancel_command.set()
     await controller.stop_all()
-
-    calls = mock_bleak_client.write_gatt_char.await_args_list
-    assert len(calls) == 1
-    assert calls[0].args[1] == controller._build_control_packet(SEAT_1.stop_all)
-
-
-@pytest.mark.asyncio
-async def test_stop_all_falls_back_to_per_motor_stops(mock_bleak_client: MagicMock) -> None:
-    """Seat-3 (no stop_all) should stop every supported actuator explicitly."""
-    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_3)
-
-    await controller.stop_all()
-
-    calls = mock_bleak_client.write_gatt_char.await_args_list
-    assert len(calls) == 3
-    assert calls[0].args[1] == controller._build_control_packet(0x15)  # seat_3 head_stop
-    assert calls[1].args[1] == controller._build_control_packet(0x18)  # seat_3 foot_stop
-    assert calls[2].args[1] == controller._build_control_packet(0x1B)  # seat_3 waist_stop
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in stops
+    ]
 
 
 @pytest.mark.asyncio
@@ -692,18 +689,25 @@ async def test_seat_1_2_sends_both_sides_for_head_up(mock_bleak_client: MagicMoc
 
 
 @pytest.mark.asyncio
-async def test_seat_1_2_stop_all_sends_both_sides(mock_bleak_client: MagicMock) -> None:
-    """seat_1_2 stop_all should send seat_1 STOP_ALL then seat_2 STOP_ALL."""
-    controller = await _prepare_controller(
-        mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2
-    )
-
-    await controller.stop_all()
-
-    calls = mock_bleak_client.write_gatt_char.await_args_list
-    assert len(calls) == 2
-    assert calls[0].args[1] == controller._build_control_packet(0x1C)  # SEAT_1_STOP_ALL
-    assert calls[1].args[1] == controller._build_control_packet(0x1D)  # SEAT_2_STOP_ALL
+@pytest.mark.parametrize(
+    ("side", "stops"),
+    [
+        (None, (3, 12, 6, 15, 124, 127, 133, 136)),
+        (SIDE_BOTH, (3, 12, 6, 15, 124, 127, 133, 136)),
+        (SIDE_LEFT, (3, 6, 124, 133)),
+        (SIDE_RIGHT, (12, 15, 127, 136)),
+    ],
+)
+async def test_seat_1_2_stop_all_uses_only_releases_for_the_selected_lanes(
+    mock_bleak_client: MagicMock, side: str | None, stops: tuple[int, ...]
+) -> None:
+    controller = await _prepare_controller(mock_bleak_client, variant=KAIDI_VARIANT_SEAT_1_2)
+    controller._product_id = 134
+    with controller.side_scope(side):
+        await controller.stop_all()
+    assert [call.args[1] for call in mock_bleak_client.write_gatt_char.await_args_list] == [
+        controller._build_control_packet(code) for code in stops
+    ]
 
 
 @pytest.mark.asyncio

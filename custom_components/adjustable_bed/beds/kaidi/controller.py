@@ -762,20 +762,21 @@ class KaidiController(BedController):
         await self._write_control_command(waist_stop, cancel_event=asyncio.Event())
 
     async def stop_all(self) -> None:
-        if self._command_profile.stop_all is not None:
+        profile = self._command_profile
+        if profile.stop_all is not None:
             await self._write_control_command(
-                self._command_profile.stop_all,
+                profile.stop_all,
                 cancel_event=asyncio.Event(),
             )
             return
 
-        stop_commands = [
-            self._command_profile.head_stop,
-            self._command_profile.foot_stop,
-        ]
-        waist_stop = self._command_profile.waist_stop
-        if self.has_lumbar_support and waist_stop is not None:
-            stop_commands.append(waist_stop)
+        # The apps use ALL_MOTOR_STOP (1C/1D) for Flat. Release only the
+        # axes this Seat layout can drive, respecting any bound side.
+        stop_commands = [profile.head_stop, profile.foot_stop]
+        if self._product_family.has_back and profile.back_stop is not None:
+            stop_commands.append(profile.back_stop)
+        if self.has_lumbar_support and profile.waist_stop is not None:
+            stop_commands.append(profile.waist_stop)
 
         for command_id in dict.fromkeys(stop_commands):
             await self._write_control_command(command_id, cancel_event=asyncio.Event())
