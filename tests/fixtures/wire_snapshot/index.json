@@ -238,7 +238,12 @@
       "adjustamattress:P1_L0",
       "adjustamattress:P1_L1",
       "adjustamattress:P1_L2",
-      "adjustamattress:P4_L6"
+      "adjustamattress:P2_L0",
+      "adjustamattress:P2_L4",
+      "adjustamattress:P3_L5",
+      "adjustamattress:P4_L3",
+      "adjustamattress:P4_L6",
+      "adjustamattress:props_wwr"
     ],
     "ai_bed": [
       "ai_bed",
@@ -993,8 +998,12 @@
     ],
     "glideaway_motion": [
       "glideaway_motion",
+      "glideaway_motion:motion_450",
+      "glideaway_motion:motion_500",
+      "glideaway_motion:motion_600",
       "glideaway_motion:props_write",
-      "glideaway_motion:props_wwr"
+      "glideaway_motion:props_wwr",
+      "glideaway_motion:unselected"
     ],
     "gmmotor": [
       "gmmotor",
