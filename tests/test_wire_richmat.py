@@ -1,0 +1,608 @@
+"""Independent examples for the Richmat receivers and legacy compatibility probes."""
+
+from dataclasses import replace
+from unittest.mock import Mock
+
+import pytest
+
+from scripts import wire_contract, wire_store
+from scripts.wire_beds import Route
+from scripts.wire_beds.richmat import Richmat, build
+from scripts.wire_inputs import case
+
+_SIG = "-0000-1000-8000-00805f9b34fb"
+_N1 = ("6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e")
+_W1 = ("d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601")
+_W2 = ("d44bc439-abfd-45a2-b575-925416129622", "d44bc439-abfd-45a2-b575-925416129611")
+_W3 = ("0000ffe2" + _SIG, "0000ffe1" + _SIG)
+_W4 = ("0000fff2" + _SIG, "0000fff1" + _SIG)
+_W5 = ("00000002-3c17-d293-8e48-14fe2e4da212", "00000003-3c17-d293-8e48-14fe2e4da212")
+_STOP = "6e01006edd"
+_F0 = "purely_sleep:F0RM:w1"
+_WAVE = "jerome_adjustable_base"
+
+
+def _route(sid: str) -> Route:
+    scenario, gatt = case(sid)
+    return Route(
+        scenario.bed_type,
+        scenario.protocol_variant,
+        "unrelated-label",
+        gatt,
+        scenario.entry_data,
+        scenario.receiver_options,
+    )
+
+
+def _bed(sid: str) -> Richmat:
+    recipe = build(_route(sid))
+    assert recipe is not None and isinstance(recipe.bed, Richmat)
+    return recipe.bed
+
+
+@pytest.fixture(scope="module")
+def snapshot() -> wire_store.Snapshot:
+    return wire_store.load(family="richmat")
+
+
+def _timeline(snapshot: wire_store.Snapshot, sid: str, instant: int) -> wire_contract.Timeline:
+    return wire_contract.timeline(snapshot["scenarios"][sid], snapshot["chars"], instant)
+
+
+def _frames(timeline: wire_contract.Timeline, command: str) -> list[str]:
+    return [
+        op.payload.hex()
+        for op in timeline.operations
+        if op.command == command and isinstance(op.kind, bool)
+    ]
+
+
+def _replies(timeline: wire_contract.Timeline, command: str) -> list[tuple[str, str]]:
+    """Pair each delivered report with its actual triggering write or subscription."""
+    result = []
+    for at, trigger, kind, uuid, reply, subscriber in timeline.device:
+        if kind != "notify":
+            continue
+        request = timeline.operations[trigger - 1]
+        if request.command != command:
+            continue
+        subscriptions = [op for op in timeline.operations[:trigger] if op.kind == "notify"]
+        assert uuid == subscriptions[subscriber].characteristic
+        assert at == request.at_ms + (0 if request.kind == "notify" else 7)
+        result.append((request.payload.hex(), reply))
+    return result
+
+
+def _published(timeline: wire_contract.Timeline, key: str) -> list[object]:
+    return [value for _, _, _, name, value in timeline.published if name == key]
+
+
+def test_family_ownership_requires_the_selected_app_and_endpoint() -> None:
+    route = _route("richmat:wilinke")
+    assert build(route)
+    assert build(replace(route, entry_data={"rmcontrol_product": "ADRM"})) is None
+    assert build(replace(route, layout=_route("richmat:nordic").layout)) is None
+    assert build(replace(route, entry_data={"richmat_remote": "unknown"})) is None
+    assert build(replace(_route("svenson:a8rm-w1"), variant="fortywinks")) is None
+    assert build(replace(_route("aeroflex_bed:6BRM:n1"), layout=route.layout)) is None
+    wrong = _route("smart_base:j7rm")
+    wrong.layout["services"] = {"not-the-service": list(_W1)}
+    assert build(wrong) is None
+
+
+def test_receiver_enforces_startup_checksum_and_matching_release() -> None:
+    bed, notify = _bed("smart_base:j7rm"), Mock()
+    tx, rx = _W1
+
+    def send(frame: str, when: int) -> None:
+        bed.respond("write", tx, bytes.fromhex(frame), when, notify)
+
+    with pytest.raises(ValueError, match="before the notification"):
+        send("6e02010071", 300)
+    bed.respond("subscribe", rx, b"", 0, notify)
+    with pytest.raises(ValueError, match="expected startup"):
+        send("6e01012494", 150)
+    send("6e02010071", 300)
+    with pytest.raises(ValueError, match="invalid .* frame"):
+        send("6e01012493", 450)
+    with pytest.raises(ValueError, match="invalid side"):
+        send("6e01022495", 450)
+    send("6e01012494", 450)
+    send("6e01012494", 600)
+    with pytest.raises(ValueError, match="wrong side"):
+        send(_STOP, 650)
+    with pytest.raises(ValueError, match="without releasing"):
+        send("6e010159c9", 650)
+    with pytest.raises(ValueError, match="unfinished"):
+        bed.respond("before", "-", b"", 655, notify)
+    send("6e01016ede", 660)
+    bed.respond("before", "-", b"", 667, notify)
+    notify.assert_not_called()
+
+
+def test_otrm_alarm_requires_current_capability_and_both_countdown_parts() -> None:
+    bed, notify = _bed("aeroflex_bed:OTRM:n1"), Mock()
+    tx, rx = _N1
+
+    def send(frame: str, when: int) -> None:
+        bed.respond("write", tx, bytes.fromhex(frame), when, notify)
+
+    bed.respond("subscribe", rx, b"", 0, notify)
+    with pytest.raises(ValueError, match="invalid .* frame"):
+        send("6e052c009f", 10)
+    send("6e08010178", 20)
+    notify.assert_called_once_with(rx, bytes.fromhex("6e09010078"))
+    notify.reset_mock()
+    # Aeroflex Bed V287. Both setting writes stay framed on Nordic.
+    send("6e052c009f", 527)
+    with pytest.raises(ValueError, match="unfinished"):
+        bed.respond("before", "-", b"", 600, notify)
+    notify.assert_not_called()
+    send("6e060145ba", 834)
+    assert bed.alarm == (300, 0x45)
+    notify.assert_called_once_with(rx, bytes.fromhex("6e07010177"))
+    bed.respond("disconnect", "-", b"", 900, notify)
+    bed.respond("subscribe", rx, b"", 1000, notify)
+    with pytest.raises(ValueError, match="invalid .* frame"):
+        send("6e05000073", 1010)
+
+
+def test_rejection_depends_on_the_error_and_actual_remote() -> None:
+    name = "button:svenson_gvrm_tv"
+    detail = "Contract Test Bed does not support TV on WI_LINKE (requires Nordic)."
+    framed = _bed("svenson:gvrm-w1")
+    assert framed.intended(name, "ServiceValidationError", detail, declared=True)
+    assert framed.intended(name, "ServiceValidationError", detail + "!", declared=True) is None
+    assert framed.intended(name, "ValueError", detail, declared=True) is None
+    assert framed.intended(name, "ServiceValidationError", detail, declared=False) is None
+    assert (
+        _bed("svenson:gvrm-raw").intended(name, "ServiceValidationError", detail, declared=True)
+        is None
+    )
+    assert _bed("sven:classic").intended("pillow_up", "unsupported", "", declared=False)
+    assert _bed("sven:harmony").intended("pillow_up", "unsupported", "", declared=False) is None
+    assert _bed("aeroflex").intended("head_up", "unsupported", "", declared=True) is None
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, instant: int) -> None:
+    """Both endings, including selectors left in a different mode by prior commands."""
+    seen: set[str] = set()
+
+    def check(
+        routes: str,
+        link: tuple[str, str],
+        response: bool,
+        move: str,
+        release: str,
+        timing: tuple[int, int, int, int, int, int],
+    ) -> None:
+        first, interval, expiry_count, stop_count, expired, stopped = timing
+        for sid in routes.split():
+            seen.add(sid)
+            scenario = snapshot["scenarios"][sid]
+            delta = scenario["info"]["second"]["commands"] if instant else {}
+            commands = scenario["commands"] | delta
+            timeline = _timeline(snapshot, sid, instant)
+            tx, rx = link
+            subscriptions = [op.characteristic for op in timeline.operations if op.kind == "notify"]
+            assert subscriptions == ([rx] * (2 if sid == _F0 else 1) if rx else []), sid
+            assert all(
+                op.kind is response and op.characteristic == tx
+                for op in timeline.operations
+                if isinstance(op.kind, bool)
+            ), sid
+            assert not scenario["info"].get("interrupted_writes")
+            for name, count, end in (
+                ("lease:expire", expiry_count, expired),
+                ("lease:stop", stop_count, stopped),
+            ):
+                row = commands[name]
+                explicit_stop = name == "lease:stop"
+                if sid == "smart_base:gvrm-nordic":
+                    assert row["call"]["mode"] == "finite_probe"
+                    assert row["ended_ms"] == (400 if explicit_stop else 1200)
+                else:
+                    assert row["call"]["duration_ms"] == 1200
+                    assert row["call"]["renew_after_ms"] == 800
+                    assert row["ended_ms"] == (1375 if explicit_stop else 2000)
+                assert row["before_release"] == count, sid
+                writes = [
+                    (op.at_ms - row["at_ms"], op.payload.hex())
+                    for op in timeline.operations
+                    if op.command == name
+                ]
+                expected = [(first + i * interval, move) for i in range(count)]
+                if release:
+                    expected.append((end, release))
+                    if explicit_stop and sid.split(":")[0] == "richmat":
+                        # The historical controller sends cleanup and an explicit STOP.
+                        expected.append((end + 7, release))
+                assert writes == expected, (sid, name)
+
+    # Aeroflex 1.1.0 ends refresh. Aeroflex Bed 1.0.7 uses a timed release.
+    check("aeroflex", (_N1[0], ""), False, "37", "", (70, 70, 28, 19, 0, 0))
+    aero = (0, 107, 19, 13, 2083, 1441)
+    check(
+        "aeroflex_bed aeroflex_bed:OTRM:w1 aeroflex_bed:U3RM:w1 aeroflex_bed:W3RM:w1",
+        _W1,
+        False,
+        "6e01002493",
+        _STOP,
+        aero,
+    )
+    check("aeroflex_bed:6BRM:w2", _W2, True, "6e01002493", _STOP, aero)
+    check("aeroflex_bed:6BRM:n1", _N1, False, "34", "6e", aero)
+    check("aeroflex_bed:A3RM:n1", _N1, False, "35", "6e", aero)
+    check("aeroflex_bed:OTRM:n1", _N1, False, "24", "6e", aero)
+    fixed = (100, 100, 20, 13, 2007, 1375)
+    check("aminach_control", _N1, False, "24", "6e", fixed)
+    check("aminach_control:w4", _W4, True, "6e01002493", _STOP, fixed)
+    check("atlas_lift", _N1, False, "25", "6e", fixed)
+    check("atlas_lift:w1", _W1, False, "6e01002594", _STOP, fixed)
+
+    classic = (150, 150, 13, 9, 2050, 1425)
+    check(
+        "bedtech_bed_control bedtech_bed_control:led richmat_easy_rest richmat_easy_rest:d1rm "
+        "richmat_easy_rest:led smart_base smart_base:alarm smart_base:d9rm smart_base:e3rm "
+        "smart_base:led smart_base:y6rm svenson:a8rm-w1 svenson:bnrm svenson:d7rm svenson:e3rm",
+        _W1,
+        True,
+        "6e01002594",
+        _STOP,
+        classic,
+    )
+    check(
+        "richmat_easy_rest:a9rm smart_base:a8rm-w2 svenson:a8rm-w2",
+        _W2,
+        True,
+        "6e01002594",
+        _STOP,
+        classic,
+    )
+    check("smart_base:a8rm-w4 svenson:a8rm-w4", _W4, True, "6e01002594", _STOP, classic)
+    check(
+        "richmat_easy_rest:bcrm richmat_easy_rest:d9rm smart_base:a8rm-nordic svenson:a8rm-raw",
+        _N1,
+        False,
+        "25",
+        "6e",
+        classic,
+    )
+    check(
+        "smart_base:6brm-nordic svenson:6brm-raw",
+        _N1,
+        False,
+        "37",
+        "6e",
+        (170, 170, 11, 8, 2050, 1425),
+    )
+    check("smart_base:gvrm-nordic", _N1, False, "38", "6e", (150, 150, 8, 2, 1257, 450))
+    check("smart_base:j7rm", _W1, True, "6e01012595", "6e01016ede", classic)
+    check("svenson:btrm", _W1, True, "6e01022596", "6e01026edf", classic)
+    check("svenson:gvrm-w1", _W1, True, "6e010032a1", _STOP, classic)
+    check("svenson:gvrm-raw", _N1, False, "32", "6e", classic)
+
+    queued = (100, 100, 19, 13, 2000, 1400)
+    check(_WAVE, _W1, True, "6e01012494", "6e01016ede", queued)
+    check("jerome_adjustable_base:nordic", _N1, False, "24", "6e", queued)
+    check(
+        "purely_sleep purely_sleep:F0RM:w1 purely_sleep:VJRM:w1",
+        _W1,
+        False,
+        "6e01002594",
+        _STOP,
+        queued,
+    )
+    check(
+        "purely_sleep:JLRN:n1 purely_sleep:VJRM:n1 purely_sleep:VERM:n1",
+        _N1,
+        False,
+        "25",
+        "6e",
+        queued,
+    )
+    check("purely_sleep:JNRN:w1", _W1, False, "6e01012595", "6e01016ede", queued)
+
+    generic = (0, 157, 13, 9, 2000, 1375)
+    legacy = (_W1[0], "")
+    check(
+        "richmat richmat:props_write richmat:props_wwr",
+        legacy,
+        True,
+        "6e01002594",
+        "6e01005ecd",
+        generic,
+    )
+    check("richmat:wilinke", legacy, True, "6e01002594", _STOP, generic)
+    check("richmat:prefix55", legacy, True, "550100257b", "5501006ec4", generic)
+    check("richmat:prefixaa", legacy, True, "aa010025d0", "aa01006e19", generic)
+    check("richmat:nordic", (_N1[0], ""), True, "25", "6e", generic)
+
+    check(
+        "sven sven:classic sven:harmony sven:bliss sven:platinum sven:unknown",
+        (_W1[0], _W4[1]),
+        False,
+        "6e01002594",
+        _STOP,
+        (0, 50, 40, 28, 2000, 1375),
+    )
+    # Top Care reverses the usual framing on all five WiLinke routes.
+    top = (100, 100, 19, 13, 2000, 1375)
+    check("topcare", _N1, False, "6e01002594", _STOP, top)
+    for i, link in enumerate((_W1, _W2, _W3, _W4, _W5), start=1):
+        check(f"topcare:w{i}", link, False, "25", "6e", top)
+    assert seen == snapshot["scenarios"].keys()
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_handset_labels_change_which_keys_reach_the_wire(
+    snapshot: wire_store.Snapshot, instant: int
+) -> None:
+    def frames(sid: str, key: str) -> list[str]:
+        return _frames(_timeline(snapshot, sid, instant), key)
+
+    def rejected(sid: str, key: str) -> None:
+        row = snapshot["scenarios"][sid]["commands"][key]
+        assert row["status"] in {"error", "unsupported"} and row["intended"]
+        assert not frames(sid, key)
+
+    # Nordic A3RM's 46 artwork is massage, not an anti-snore preset.
+    rejected("aeroflex_bed:A3RM:n1", "preset_anti_snore")
+    assert frames("aeroflex_bed:A3RM:n1", "button:aeroflex_massage_head_up") == ["46", "6e"]
+    rejected("aeroflex_bed:U3RM:w1", "preset_tv")
+    assert frames("aeroflex_bed:U3RM:w1", "button:aeroflex_tilt") == ["6e010058c7", _STOP]
+    assert frames("aeroflex_bed:W3RM:w1", "preset_tv") == ["6e010058c7", _STOP]
+    rejected("aminach_control", "legs_up")
+    assert frames("atlas_lift", "legs_up") == ["26"] * 10 + ["6e"]
+    rejected("sven:classic", "pillow_up")
+    rejected("sven:harmony", "lumbar_up")
+    assert frames("sven:harmony", "pillow_up") == ["6e010041b0", _STOP]
+    assert frames("sven:bliss", "lumbar_up") == ["6e01003fae", _STOP]
+
+    # GVRM artwork differs even between apps with the same legacy operands.
+    for code, name in enumerate(
+        ("tv", "lounge", "zero_gravity", "flat", "bed_light", "massage_off"), 0x42
+    ):
+        key = f"button:svenson_gvrm_{name}"
+        rejected("svenson:gvrm-w1", key)
+        assert frames("svenson:gvrm-raw", key) == [f"{code:02x}"] * 10 + ["6e"]
+    assert frames("smart_base:gvrm-nordic", "memory_recall_1") == ["42"] * 10 + ["6e"]
+    gv = _timeline(snapshot, "smart_base:gvrm-nordic", instant)
+    assert _published(gv, "smart_base_head_or_foot")[-2:] == ["foot", "head"]
+    assert not _frames(gv, "preset_lounge")  # No legacy long operand on Foot.
+    assert _frames(gv, "lease:stop") == ["38", "38", "6e"]
+    assert frames("smart_base:j7rm", "preset_lounge") == ["6e010159c9", "6e01016ede"]
+    rejected("svenson:bnrm", "memory_recall_2")
+    assert frames("svenson:bnrm", "preset_flat") == ["6e01002f9e", _STOP]
+    assert frames("svenson:bnrm", "memory_recall_3") == ["6e0100309f", _STOP]
+    for sid in ("smart_base:e3rm", "svenson:e3rm"):
+        assert frames(sid, "memory_recall_4") == ["6e0100b221"] * 10 + [_STOP]
+
+    # The direct timer is a framed one-shot even when remote keys are bare.
+    assert frames("richmat_easy_rest:d9rm", "preset_flat") == ["31", "6e"]
+    assert frames("richmat_easy_rest:d9rm", "select:richmat_easy_rest_timer=0") == ["6e01008bfa"]
+    assert frames("richmat_easy_rest:d1rm", "select:richmat_easy_rest_timer=0") == ["6e01005ecd"]
+    assert frames("richmat_easy_rest:d1rm", "button:smart_base_massage_off") == [
+        "6e01005ecd",
+        _STOP,
+    ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_casper_compatibility_and_requested_response_mode(
+    snapshot: wire_store.Snapshot, instant: int
+) -> None:
+    # Preserve the observed discrepancy. The fake records the OS request even
+    # when the only advertised property is write-without-response.
+    for sid, mode in (
+        ("richmat:props_write", "write"),
+        ("richmat:props_wwr", "write-without-response"),
+    ):
+        gatt = snapshot["scenarios"][sid]["info"]["setup"]["gatt"]
+        assert gatt["properties"][_W1[0]] == [mode]
+        timeline = _timeline(snapshot, sid, instant)
+        assert all(op.kind is True for op in timeline.operations)
+        assert _frames(timeline, "head_up") == ["6e01002493"] * 7 + ["6e01005ecd"]
+        assert _frames(timeline, "lights_on") == ["040904010002000014"]
+        assert _frames(timeline, "lights_off") == ["040904010000000012"]
+        assert _frames(timeline, "light_color") == ["040b010100ff8000000090"]
+        assert _frames(timeline, "light_timer_5 min") == ["040a0201000005000016"]
+        assert not timeline.device
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_live_accessory_reports_and_settings(snapshot: wire_store.Snapshot, instant: int) -> None:
+    colors = {
+        "bedtech_bed_control": "6e0cffff786e0d444403",
+        "richmat_easy_rest": "6e0cffff786e0d0080fb",
+        "smart_base": "6e0cffff786e0dffff79",
+    }
+    for app, color in colors.items():
+        absent = snapshot["scenarios"][app]["commands"]["light_color"]
+        assert absent.get("intended") and not absent.get("writes")
+        led = snapshot["scenarios"][f"{app}:led"]
+        delta = led["info"]["second"]["commands"] if instant else {}
+        commands = led["commands"] | delta
+        t = _timeline(snapshot, f"{app}:led", instant)
+        assert _replies(t, "connect") == [("", "6e0e00037f")]
+        for key, reply in (
+            ("lights_toggle", "6e0e00017d"),
+            ("lights_on", "6e0e00037f"),
+            ("lights_off", "6e0e00017d"),
+        ):
+            assert _frames(t, key) == ["6e01003cab", _STOP]
+            assert _replies(t, key) == [("6e01003cab", reply)]
+        assert _published(t, "under_bed_lights_on")[:5] == [None, True, False, True, False]
+        assert _frames(t, "light_color") == ["6e0cffff786e0d8000fb"]
+        assert _frames(t, "strip:color") == [color]
+        zero = "6e0bffff77" if app == "smart_base" else "6e0b000079"
+        assert _frames(t, "number:smart_base_lamp_seconds=0") == [zero]
+        assert _frames(t, "number:smart_base_lamp_seconds=300") == ["6e0b012ca6"]
+        assert _replies(t, "button:smart_base_query") == [("6e0a000179", "6e0e00037f")]
+        repeated = commands["light:already_on"]
+        assert repeated["step"] > commands["button:smart_base_query"]["step"]
+        assert repeated["call"]["method"] == "lights_on"
+        assert repeated["status"] == "no_writes"
+        assert not _frames(t, "light:already_on")
+
+    for sid in ("aeroflex_bed:OTRM:n1", "aeroflex_bed:OTRM:w1"):
+        t = _timeline(snapshot, sid, instant)
+        assert _replies(t, "button:aeroflex_refresh_settings") == [
+            ("6e08010178", "6e09010078"),
+            ("6e0a000179", "6e0e00017d"),
+            ("6e1a000088", "6e1a000189"),
+        ]
+        assert _published(t, "under_bed_lights_on") == [False, False]
+        assert _frames(t, "strip:color") == ["6e0cff017a6e0dddff57"]
+        assert _frames(t, "aroma:set") == ["6e1b003cc5", "6e1c003cc6", "6e1d000c97"]
+        assert _replies(t, "aroma:set") == [("6e1d000c97", "6e1a00028a")]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_enabled_local_time_alarms_and_acks(snapshot: wire_store.Snapshot, instant: int) -> None:
+    # 06:45 local. The longer Wave plan crosses a minute before programming.
+    low = ("6e05dd0050", "6e0509007c")[instant]
+    zero_g = ("6e060045b9", "6e060145ba")[instant]
+    commands = {
+        "aeroflex_bed:OTRM:n1": [low, zero_g],
+        "aeroflex_bed:OTRM:w1": [low, zero_g],
+        "smart_base:y6rm": [low, zero_g],
+        "richmat_easy_rest:bcrm": [low, zero_g],
+        "richmat_easy_rest:a9rm": [low, ("6e060046ba", "6e060146bb")[instant]],
+        "svenson:d7rm": ["6e08010178", low, ("6e06002ea2", "6e06012ea3")[instant]],
+        "jerome_adjustable_base:nordic": [
+            ("6e05dc004f", low)[instant],
+            ("6e060058cc", "6e060158cd")[instant],
+        ],
+        _F0: [low, zero_g],
+    }
+    assert {
+        sid for sid, v in snapshot["scenarios"].items() if "alarm" in v["info"]["time_controls"]
+    } == set(commands) | {_WAVE}
+    for sid, expected in commands.items():
+        t = _timeline(snapshot, sid, instant)
+        assert _frames(t, "alarm:set") == expected, sid
+        assert _frames(t, "alarm:cancel") == ["6e05000073", "6e06000074"]
+        if sid == _F0:
+            assert not _replies(t, "alarm:set") and not _replies(t, "alarm:cancel")
+            continue
+        assert _replies(t, "alarm:set")[-1] == (expected[-1], "6e07010177")
+        assert _replies(t, "alarm:cancel") == [("6e06000074", "6e07010278")]
+        if sid.startswith(("smart_base", "richmat_easy_rest")):
+            assert _published(t, "alarm_acknowledgement") == ["set", "cancelled"]
+        if sid == "svenson:d7rm":
+            assert _replies(t, "alarm:set")[0] == ("6e08010178", "6e09010078")
+            assert _published(t, "alarm_acknowledged") == [True, False]
+        if sid == "jerome_adjustable_base:nordic":
+            assert _published(t, "jerome_adjustable_base_clock") == [
+                None,
+                "available",
+                "saved",
+                "cancelled",
+            ]
+            assert snapshot["scenarios"][sid]["commands"]["light_timer_5 min"]["intended"]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_wave_sh_repeat_schedule_is_read_back_from_the_list(
+    snapshot: wire_store.Snapshot, instant: int
+) -> None:
+    t = _timeline(snapshot, _WAVE, instant)
+    assert _replies(t, "connect") == [("6e08010178", "6e09010078"), ("6e0a000179", "6e0e00037f")]
+    assert _frames(t, "light_timer_5 min") == ["6e0b012ca6"]
+    assert _frames(t, "sync_clock") == [
+        ("6e200d08030138010203041d06", "6e200d08030138071002141420")[instant]
+    ]
+    # Jerome's 1.0.3 vectors V125 and V127. The list record uses operation 02.
+    assert _frames(t, "alarm:set") == ["6e200d0501010100062d58a1cf", "6e2008050100009c"]
+    assert _replies(t, "alarm:set") == [("6e2008050100009c", "6e200d0501020100062d58a1d0")]
+    assert _frames(t, "alarm:cancel") == ["6e200d0501010100062d58a0ce"]
+    assert t.published[-1] == [
+        t.device[-1][0],
+        len(t.device),
+        "state",
+        "jerome_adjustable_base_records",
+        [
+            {
+                "action_code": 0x58,
+                "enabled": True,
+                "hour": 6,
+                "minute": 45,
+                "slot": 1,
+                "weekdays": ["monday", "wednesday"],
+            }
+        ],
+    ]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_purely_sleep_detection_motion_and_new_connection(
+    snapshot: wire_store.Snapshot, instant: int
+) -> None:
+    # The fifth Nordic probe, not every 00, requests detection capability.
+    nordic = _timeline(snapshot, "purely_sleep:JLRN:n1", instant)
+    assert _frames(nordic, "connect") == ["00", "01", "01", "00", "00", "00"]
+    assert nordic.device == [[407, 6, "notify", _N1[1], "6e90c101c0", 0]]
+    assert _frames(nordic, "switch:purely_sleep_detection=on") == ["10"]
+    assert _frames(nordic, "switch:purely_sleep_detection=off") == ["00"]
+    assert _published(nordic, "purely_sleep_detection_available") == [True]
+    assert snapshot["scenarios"]["purely_sleep:JLRN:n1"]["commands"]["sync_clock"]["intended"]
+
+    t = _timeline(snapshot, _F0, instant)
+    expected = [
+        ("6e08010178", "6e09010078"),
+        ("6e0a000179", "6e0e00037f"),
+        ("6e9ac000c8", "6e90c101c0"),
+    ]
+    assert _replies(t, "connect") == _replies(t, "reconnect:fault:link_loss") == expected
+    assert _frames(t, "switch:purely_sleep_detection=on") == ["6e88c210c8"]
+    assert _frames(t, "light_color") == ["6e0cffff78", "6e0d8000fb"]
+    assert _frames(t, "sync_clock") == [
+        ("6e200c080201695735b90053", "6e200c0802016a57ef04055e")[instant],
+        ("6e200d08030138010203041902", "6e200d0803013807100214101c")[instant],
+    ]
+    assert _replies(t, "head_up") == [(_STOP, "6e200a010302010034d3")]
+    assert _replies(t, "head_down") == [(_STOP, "6e200a01030201002ac9")]
+    angles = _published(t, "motor_angles")
+    assert angles[3:5] == [{"1": 52}, {"1": 42}]
+    assert angles[-8:] == [{"1": 32}, {"1": 23}, {"1": 13}, {"1": 10}, {}, {}, {}, {"1": 20}]
+    for name, moving, stopped in (("lease:expire", 32, 23), ("lease:stop", 13, 10)):
+        samples = []
+        for i, (at, trigger, kind, _, payload, *_rest) in enumerate(t.device, 1):
+            if kind != "notify" or not payload.startswith("6e200a0103"):
+                continue
+            op = t.operations[trigger - 1]
+            if op.command == name:
+                angle = bytes.fromhex(payload)[8]
+                assert [at, i, "diagnostic", "motor_angles", {"1": angle}] in t.published
+                samples.append((op.payload.hex(), angle))
+        assert samples == [("6e01002594", moving), (_STOP, stopped)]
+
+    commands = snapshot["scenarios"][_F0]["commands"]
+    fault = commands["fault:link_loss"]
+    assert _frames(t, "fault:link_loss") == ["6e01002493"]
+    assert (
+        fault["elapsed_ms"] == 200
+        and fault["error"] == "BedNotConnectedError"
+        and fault["intended"]
+    )
+    assert [e for e in t.device if e[2] == "disconnect"] == [
+        [fault["at_ms"] + 150, "before:fault:link_loss", "disconnect", "-", "", "link_loss"]
+    ]
+    assert commands["reconnect:fault:link_loss"]["handles"] == [[258, _W1[0]], [259, _W1[1]]]
+    assert _published(t, "purely_sleep_detection_available") == [True, None, True]
+    assert _frames(t, "after_reconnect:back_up") == ["6e01002493"] * 10 + [_STOP]
+    assert all(e[5] == 1 for e in t.device[-4:])
+
+
+async def test_replay_rejects_a_valid_but_disabled_wave_alarm_report() -> None:
+    from scripts import wire_snapshot
+
+    data = wire_store.load(family="richmat")
+    assert await wire_snapshot.replay(data, [_WAVE], require_full=True) == {}
+    record = data["scenarios"][_WAVE]["info"]["device"][-1]
+    assert record[4] == "6e200d0501020100062d58a1d0"
+    record[4] = "6e200d0501020100062d58a0cf"
+    failures = await wire_snapshot.replay(data, [_WAVE], require_full=True)
+    assert "jerome_adjustable_base_records" in failures[_WAVE]

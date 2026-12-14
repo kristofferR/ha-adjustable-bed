@@ -22,6 +22,7 @@ from custom_components.adjustable_bed.beds.motion_bed.models import select_motio
 from custom_components.adjustable_bed.beds.motion_bed.protocol import SOURCE_COMMANDS
 from custom_components.adjustable_bed.beds.motion_bed.requests import MotionBedWrite
 from custom_components.adjustable_bed.beds.motion_bed.state import MotionBedFollowup
+from tests.hold_lease_wire import virtual_clock
 
 
 def characteristic(handle: int, *, properties: tuple[str, ...] = ("write", "notify")) -> MagicMock:
@@ -509,25 +510,61 @@ async def test_removed_hub_thermal_cannot_receive_queued_startup() -> None:
 
 
 @pytest.mark.asyncio
-async def test_sleep_adjust_release_stops_then_queries_after_100ms(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.parametrize(
+    ("name", "axes"),
+    [
+        ("QMS-IQ", {"back", "legs"}),
+        ("QMS-I06", {"back", "legs", "lumbar"}),
+        ("QMS-L94", {"back", "legs", "lumbar"}),
+        ("QMS3-N93-327", {"back", "legs", "lumbar"}),
+        ("QMS4-S4-N", {"back", "legs", "lumbar"}),
+        ("S4-N", {"head", "back", "legs", "lumbar"}),
+    ],
+)
+async def test_sleep_adjust_buttons_and_actions_follow_the_saved_title(
+    name: str, axes: set[str],
 ) -> None:
-    rig = rig_for()
+    rig = rig_for(name)
+    ctrl = rig.controller
+    await ctrl.async_discover_capabilities()
+    buttons = {spec.key for spec in ctrl.controller_button_specs}
+    actions = {action.key for action in ctrl.actions}
+    retained = ctrl.retained_entity_keys
+    for axis in ("head", "back", "legs", "lumbar"):
+        for direction in ("up", "down"):
+            key = f"motion_bed_sleep_adjust_{axis}_{direction}"
+            action = f"sleep_adjust_activity_adjust_{axis}_{direction}"
+            assert (key in buttons) == (axis in axes)
+            assert (("button", key) in retained) == (axis not in axes)
+            assert ctrl.controller_button_available(key) == (axis in axes)
+            assert (action in actions) == (axis in axes)
+            if axis not in axes:
+                with pytest.raises(ValueError, match="does not offer"):
+                    await ctrl.async_execute_motion_bed_action(action)
+    assert rig.writes == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("name", "control", "frame"),
+    [
+        ("QMS-IQ", "back_up", "ffffffff05000002039661"),
+        ("QMS-IQ", "back_down", "ffffffff0500000204d7a3"),
+        ("S4-N", "head_up", "ffffffff050000020117a0"),
+        ("S4-N", "head_down", "ffffffff050000020257a1"),
+    ],
+)
+async def test_sleep_adjust_release_stops_then_queries_after_100ms(
+    name: str, control: str, frame: str,
+) -> None:
+    rig = rig_for(name)
     await rig.controller.async_discover_capabilities()
-    sleep = AsyncMock()
-    monkeypatch.setattr("custom_components.adjustable_bed.beds.motion_bed.controller.asyncio.sleep", sleep)
-    await rig.controller.async_execute_motion_bed_action(
-        "sleep_adjust_activity_adjust_back_up", duration=0.001
-    )
-    expected_start = ACTION_BY_KEY["sleep_adjust_activity_adjust_back_up"].select(
-        rig.controller._state, False
-    )[0]
-    assert rig.writes == [
-        SOURCE_COMMANDS[expected_start],
-        STOP,
-        SOURCE_COMMANDS["SleepAdjustActivity:255"],
-    ]
-    sleep.assert_awaited_once_with(0.1)
+    with virtual_clock() as clock:
+        await rig.controller.async_execute_motion_bed_action(
+            f"sleep_adjust_activity_adjust_{control}", duration=0.2,
+        )
+        assert clock.time() == pytest.approx(0.3)
+    assert rig.writes == [bytes.fromhex(frame), STOP, SOURCE_COMMANDS["SleepAdjustActivity:255"]]
 
 
 @pytest.mark.asyncio

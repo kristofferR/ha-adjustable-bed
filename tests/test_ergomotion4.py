@@ -391,8 +391,18 @@ async def test_rename_clock_and_alarm_vectors():
         for key in ("alarm-True", "alarm-False")
     ]
     assert [f.hex() for f in packets(coord)[-2:]] == expected
+
+
+async def test_wake_dismissal_repeats_like_the_app():
+    """C381: one-key shutdown is four writes, 200 ms apart; a cancel ends it."""
+    ctrl, coord = await ready()
     await ctrl.stop_wake_routine()
-    assert packets(coord)[-1].hex() == "e180049a"
+    assert packets(coord) == [bytes.fromhex("e180049a")] * 4
+    assert [c.args[0] for c in ctrl._wait.await_args_list] == [200] * 4
+    coord.client.write_gatt_char.reset_mock()
+    ctrl._wait.side_effect = [False, True]
+    await ctrl.stop_wake_routine()
+    assert packets(coord) == [bytes.fromhex("e180049a")] * 2
 
 
 @pytest.mark.parametrize(

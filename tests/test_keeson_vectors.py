@@ -30,6 +30,7 @@ from custom_components.adjustable_bed.profiles import keeson as profiles
 from custom_components.adjustable_bed.profiles.keeson import KeesonCommands as K
 from custom_components.adjustable_bed.profiles.keeson import KeesonProfile
 from custom_components.adjustable_bed.profiles.keeson import SinoCommands as S
+from scripts import wire_store
 from tests.keeson_vectors import ERGOMOTION_4_P1_SIDE_VECTORS, FROZEN_FRAMES
 from tests.test_controller_contract import _FactoryCoordinator, _make_connected_client
 
@@ -59,11 +60,15 @@ E6_CONTROLLERS = frozenset(
     }
 )
 # Their full command plans are captured by the wire snapshot.
-_SNAPSHOT_CENSUS = frozenset({
-    "bf", "cherish", "comfort_enhancements", "ortho_falcon", "ortho_falcon_102", "ortho_titan",
-    "ortho_titan_10",
-})
-_SNAPSHOT = Path(__file__).parent / "fixtures" / "wire_snapshot.json"
+_SNAPSHOT_CENSUS = {
+    "bf": "bf_cherish",
+    "cherish": "bf_cherish",
+    "comfort_enhancements": "comfort_enhancements",
+    "ortho_falcon": "ortho_falcon",
+    "ortho_falcon_102": "ortho_falcon",
+    "ortho_titan": "ortho_falcon",
+    "ortho_titan_10": "ortho_falcon",
+}
 APP_REPORTED = frozenset(
     {
         *E6_CONTROLLERS,
@@ -206,7 +211,7 @@ def _words_named(controller: type, table: type) -> set[int]:
 
 def _snapshot_frames(bed_type: str) -> set[bytes]:
     """K1 key frames the wire snapshot captures for every route of a bed type."""
-    scenarios = json.loads(_SNAPSHOT.read_text())["scenarios"]
+    scenarios = wire_store.load(family=_SNAPSHOT_CENSUS[bed_type])["scenarios"]
     return {
         bytes.fromhex(write[3])
         for entry in scenarios.values()

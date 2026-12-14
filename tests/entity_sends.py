@@ -16,7 +16,6 @@ import asyncio
 import contextlib
 import functools
 import importlib.util
-import json
 import sys
 from collections.abc import Awaitable, Callable, Generator, Iterable, Iterator, Sequence
 from dataclasses import dataclass, replace
@@ -28,6 +27,7 @@ from unittest.mock import MagicMock, patch
 from homeassistant.components.light.const import DATA_PROFILES
 from homeassistant.helpers.entity import Entity
 
+from scripts import wire_inputs
 from tests.state_helpers import state_writer
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -379,8 +379,9 @@ async def _drive(
     recorder = ws.Recorder(clock)
     sends: list[Send] = []
     failures: list[str] = []
-    with ws.deterministic_process_state(), ws.virtual_time(clock), _offline_registries():
-        controller = await ws._build(scenario, ws.FakeClient(recorder, layout, scenario.replies))
+    with ws.deterministic_process_state(scenario.bcrypt_salt), ws.virtual_time(clock), _offline_registries():
+        scenario, client = ws.capture_client(scenario, recorder, layout)
+        controller = await ws._build(scenario, client)
         await ws._connect(controller, recorder, clock)
         sends += _frames(recorder, "connect")
 
@@ -413,7 +414,7 @@ async def _drive(
                 report()
 
                 result = await ws._run_command(
-                    controller, recorder, clock, ws.Command(prefix + name, scoped)
+                    controller, recorder, clock, scoped, limits=ws.COMMAND_LIMITS.get(prefix + name)
                 )
                 if result["status"] in ("error", "timeout", "unsupported"):
                     failures.append(f"{prefix}{name}: {result.get('error', result['status'])}")
@@ -430,7 +431,7 @@ async def _drive(
 
 @functools.cache
 def layouts() -> dict[str, Any]:
-    return json.loads(wire_snapshot().LAYOUTS_PATH.read_text())
+    return wire_inputs.layouts()
 
 
 async def entity_sends(
@@ -450,7 +451,7 @@ async def entity_sends(
 
     ws = wire_snapshot()
     if layout is None:
-        layout = layouts()[scenario.layout_id or scenario.id]
+        layout = wire_inputs.effective_layout(scenario, layouts()[scenario.layout_id or scenario.id])
     baseline = asyncio.all_tasks()
     with freeze_time(ws.FROZEN_NOW, real_asyncio=True) as frozen:
         try:

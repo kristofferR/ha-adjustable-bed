@@ -1,0 +1,42 @@
+{
+  "layouts": {
+    "motomotion": {
+      "services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff1-0000-1000-8000-00805f9b34fb", "0000fff2-0000-1000-8000-00805f9b34fb"]},
+      "properties": {
+        "0000fff1-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000fff2-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    },
+    "motomotion:ffe0_binding": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"]},
+      "properties": {
+        "0000ffe1-0000-1000-8000-00805f9b34fb": ["notify", "write", "write-without-response"],
+        "0000ffe2-0000-1000-8000-00805f9b34fb": ["write"]
+      }
+    }
+  },
+  "scenarios": {
+    "motomotion": {
+      "bed_type": "motomotion",
+      "entry_data": {"ble_device_name": "SOFA000001MC00H"},
+      "factory_kwargs": {"device_name": "SOFA000001MC00H", "manufacturer_data": {"1465": "02000102037f80fdfe"}},
+      "restored_state": {"bind_code": "000102037f80fdfe"}
+    },
+    "motomotion:SOFA000005S00FM": {"bed_type": "motomotion", "entry_data": {"ble_device_name": "SOFA000005S00FM"}, "factory_kwargs": {"device_name": "SOFA000005S00FM"}, "layout_id": "motomotion"},
+    "motomotion:SOFA000006AD00H": {"bed_type": "motomotion", "entry_data": {"ble_device_name": "SOFA000006AD00H"}, "factory_kwargs": {"device_name": "SOFA000006AD00H"}, "layout_id": "motomotion"},
+    "motomotion:ffe0_binding": {
+      "bed_type": "motomotion",
+      "entry_data": {"ble_device_name": "MOTOA0000600000"},
+      "factory_kwargs": {"device_name": "MOTOA0000600000", "manufacturer_data": {"1465": "01"}},
+      "environment": {"reconnect_on_disconnect": true}
+    },
+    "motomotion:ffe0_other_owner": {
+      "bed_type": "motomotion",
+      "entry_data": {"ble_device_name": "MOTOA0000600000"},
+      "factory_kwargs": {"device_name": "MOTOA0000600000", "manufacturer_data": {"1465": "02000102037f80fdfe"}},
+      "restored_state": {"bind_code": "000102037f80fdfd"},
+      "layout_id": "motomotion:ffe0_binding",
+      "receiver_options": {"other_owner": true}
+    }
+  }
+}

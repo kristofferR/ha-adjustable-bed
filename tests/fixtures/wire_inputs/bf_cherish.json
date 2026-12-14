@@ -1,0 +1,12 @@
+{
+  "layouts": {
+    "bf": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "bf:duplicate_roles": {"note": "Synthetic services. Subscribe to both FFE4s, use the last FFE9 and filter alarm data by its service.", "service_scoped": true, "services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"], "0000fff0-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "cherish": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000ffe9-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]}}
+  },
+  "scenarios": {
+    "bf": {"bed_type": "bf"},
+    "bf:duplicate_roles": {"bed_type": "bf"},
+    "cherish": {"bed_type": "cherish"}
+  }
+}

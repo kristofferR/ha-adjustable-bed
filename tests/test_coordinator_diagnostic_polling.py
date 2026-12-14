@@ -10,6 +10,7 @@ from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.beds.base import BedController
+from custom_components.adjustable_bed.beds.paramount.controller import ParamountController
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from tests.test_vmatbasic import make_controller
 
@@ -75,6 +76,35 @@ async def test_initial_live_refresh_and_disconnect_invalidation(coordinator):
     await asyncio.gather(task, advertisement_task, return_exceptions=True)
     assert coordinator._diagnostic_poll_task is None
     assert all(value is None for value in coordinator._controller_state.values())
+
+
+async def test_cancelled_poll_ends_when_a_submitted_write_fails(coordinator):
+    controller = coordinator._controller = ParamountController(coordinator)
+    submitted = asyncio.Event()
+    settle = asyncio.Event()
+
+    async def write(*args, **kwargs):
+        submitted.set()
+        await settle.wait()
+        raise ConnectionError("link lost")
+
+    coordinator._client.write_gatt_char.side_effect = write
+    coordinator._refresh_diagnostic_polling_schedule()
+    poll = coordinator._diagnostic_poll_task
+    try:
+        async with asyncio.timeout(1):
+            await submitted.wait()
+            coordinator._cancel_diagnostic_polling()
+            settle.set()
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.shield(poll)
+            assert poll.cancelled()
+            assert coordinator._diagnostic_poll_query is None
+    finally:
+        settle.set()
+        poll.cancel()
+        await asyncio.gather(poll, return_exceptions=True)
+        controller.on_disconnect()
 
 
 async def test_poll_is_preempted_by_stop_without_later_reads(coordinator):

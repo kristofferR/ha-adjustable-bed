@@ -1,0 +1,14 @@
+{
+  "layouts": {
+    "rondure": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]}},
+    "rondure:both": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]}},
+    "rondure:side_a": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]}},
+    "rondure:side_b": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "rondure": {"bed_type": "rondure"},
+    "rondure:both": {"bed_type": "rondure", "protocol_variant": "both"},
+    "rondure:side_a": {"bed_type": "rondure", "protocol_variant": "side_a"},
+    "rondure:side_b": {"bed_type": "rondure", "protocol_variant": "side_b"}
+  }
+}

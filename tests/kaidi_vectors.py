@@ -5,8 +5,9 @@ A profile's vectors are the four-byte control payloads (``01 command parameter
 target, an ISleep strength or Floyd's retained parameter. Floyd's preset
 overwrite fixes its parameter, so both of its payloads are listed as sent.
 
-- Seat profiles: every value in the pre-v5 controller's SEAT tables, including
-  the Neck, All and New All rows no entity sends. ``seat_1_2`` sends the Seat 1
+- Seat profiles: the pre-v5 controller's SEAT tables, excluding the 1C/1D
+  Flat frames formerly used as STOP. Includes the Neck, All and New All
+  rows no entity sends. ``seat_1_2`` sends the Seat 1
   table; its Seat 2 equivalents are in ``SEAT_2``.
 - ``floyd``: the pre-v5 Floyd controller's tables, from the accepted Floyd app
   report (Floyd Home 1.0.7, product 139).
@@ -34,7 +35,6 @@ SEAT_1: frozenset[str] = frozenset(
         "01070000",
         "01080000",
         "01090000",
-        "011c0000",
         "01250000",
         "01260000",
         "01270000",
@@ -80,7 +80,6 @@ SEAT_2: frozenset[str] = frozenset(
         "010d0000",
         "010e0000",
         "010f0000",
-        "011d0000",
         "012d0000",
         "012e0000",
         "012f0000",

@@ -7825,6 +7825,15 @@
       "sleeptracker_layout": {
         "name": "Foundation layout"
       },
+      "sleeptracker_head_pulse_count": {
+        "name": "Back motor position"
+      },
+      "sleeptracker_foot_pulse_count": {
+        "name": "Legs motor position"
+      },
+      "sleeptracker_lumbar_pulse_count": {
+        "name": "Lumbar motor position"
+      },
       "sleeptracker_left_commanded_timer_seconds": {
         "name": "Left ActiveBreeze run time"
       },
@@ -9621,6 +9630,9 @@
       "sleeptracker_light_on": {
         "name": "Safety light"
       },
+      "sleeptracker_wireless_sync": {
+        "name": "Wireless sync"
+      },
       "sleeptracker_wind_down_running": {
         "name": "Wind-down"
       },
@@ -10240,6 +10252,12 @@
       },
       "sleeptracker_wave_minutes": {
         "name": "Relaxation duration"
+      },
+      "sleeptracker_back_position": {
+        "name": "Back position"
+      },
+      "sleeptracker_legs_position": {
+        "name": "Legs position"
       },
       "sleepstar_noise_volume": {
         "name": "White noise volume"
@@ -19283,6 +19301,9 @@
     },
     "setup_retry": {
       "message": "The bed's setup changed while it was starting. Home Assistant will try again."
+    },
+    "setup_waiting_for_startup": {
+      "message": "{name} connects once Home Assistant has finished starting."
     },
     "pairlink_source_required": {
       "message": "Choose the Bluetooth adapter on this Home Assistant machine that Pairlink uses, in the bed's settings. Each side of a combined bed needs its own adapter."

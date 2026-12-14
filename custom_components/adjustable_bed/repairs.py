@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 import voluptuous as vol
 from homeassistant.components import bluetooth
 from homeassistant.components.repairs import RepairsFlow, RepairsFlowResult, repairs_flow_manager
-from homeassistant.config_entries import SOURCE_USER, ConfigEntry
+from homeassistant.config_entries import SOURCE_USER, ConfigEntry, ConfigEntryState
 from homeassistant.const import CONF_ADDRESS, EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState, Event, HomeAssistant, callback
 from homeassistant.data_entry_flow import FlowResultType
@@ -116,7 +116,14 @@ def async_refresh_combine_beds_issue(hass: HomeAssistant) -> None:
     """Create or clear the Dual Bed suggestion from current entry state."""
     candidates = active_pairing_candidates(hass)
     if len(candidates) < 2:
-        async_delete_issue(hass, DOMAIN, COMBINE_BEDS_ISSUE_ID)
+        # A bed still setting up or retrying may load as a candidate. Deleting
+        # the issue now would drop a dismissal, and beds set up after startup.
+        if not any(
+            entry.disabled_by is None
+            and entry.state in (ConfigEntryState.SETUP_IN_PROGRESS, ConfigEntryState.SETUP_RETRY)
+            for entry in hass.config_entries.async_entries(DOMAIN)
+        ):
+            async_delete_issue(hass, DOMAIN, COMBINE_BEDS_ISSUE_ID)
         return
 
     addresses = [entry.data[CONF_ADDRESS] for entry in candidates]

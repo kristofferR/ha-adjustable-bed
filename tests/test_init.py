@@ -12,8 +12,8 @@ from unittest.mock import AsyncMock, MagicMock, PropertyMock, call, patch
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import CONF_ADDRESS, CONF_NAME
-from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_ADDRESS, CONF_NAME, EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -196,6 +196,32 @@ class TestIntegrationSetup:
         assert mock_config_entry.state == ConfigEntryState.LOADED
         assert DOMAIN in hass.data
         assert mock_config_entry.entry_id in hass.data[DOMAIN]
+
+    async def test_setup_waits_for_home_assistant_to_start(
+        self,
+        hass: HomeAssistant,
+        mock_config_entry,
+        mock_coordinator_connected,
+        mock_establish_connection: AsyncMock,
+        enable_custom_integrations,
+    ):
+        """Startup never waits on a bed's first connection (#1666)."""
+        hass.set_state(CoreState.not_running)
+        await hass.config_entries.async_setup(mock_config_entry.entry_id)
+        await hass.async_block_till_done()
+
+        assert mock_config_entry.state == ConfigEntryState.SETUP_RETRY
+        assert mock_config_entry.reason == "Test Bed connects once Home Assistant has finished starting."
+        mock_establish_connection.assert_not_awaited()
+        assert hass.services.has_service(DOMAIN, SERVICE_STOP_ALL)
+
+        hass.set_state(CoreState.running)
+        hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+        # Home Assistant runs the retried setup as a background task.
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+        assert mock_config_entry.state == ConfigEntryState.LOADED
+        mock_establish_connection.assert_awaited()
 
     async def test_setup_entry_registers_services(
         self,

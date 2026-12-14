@@ -28,11 +28,6 @@ from tests.test_config_flow import _patch_gate
 from tests.test_easyctrl import make
 
 
-@pytest.fixture(autouse=True)
-def monotonic_clock(monkeypatch):
-    monkeypatch.setattr(bed, "monotonic", lambda: asyncio.get_running_loop().time())
-
-
 @pytest.mark.parametrize("failed", [(0,), (1,), (0, 1, 2)])
 async def test_model300_stop_errors_do_not_abandon_remaining_schedule(failed):
     ctrl, c = make(300)
@@ -357,6 +352,37 @@ async def test_public_massage_timer_uses_selected_zone_and_per_zone_history(hass
         target.client.write_gatt_char.reset_mock()
         await select("head", 2)
         assert codes(target) == [(0x202, 1200), (0x211, 8)]
+
+
+async def test_renewed_hold_releases_instead_of_refreshing_at_expiry(hass, ha_beds):
+    target = await ha_beds(100)
+    data = {
+        "device_id": [target.device],
+        "control": "all_down",
+        "duration": 1.25,
+        "hold_owner": "card",
+        "hold_generation": 1,
+    }
+    writes = []
+    with virtual_clock() as clock:
+        clock.advance_to(100)
+        start = clock.time()
+
+        async def write(_, payload, **_kwargs):
+            at = round((clock.time() - start) * 1000)
+            writes.append((at, int.from_bytes(payload[2:4], "little")))
+            await asyncio.sleep(0.007)
+
+        target.client.write_gatt_char.side_effect = write
+        async with asyncio.TaskGroup() as group:
+            group.create_task(
+                hass.services.async_call(const.DOMAIN, "hold_control", data, blocking=True)
+            )
+            await asyncio.sleep(0.75)
+            await hass.services.async_call(const.DOMAIN, "hold_control", data, blocking=True)
+    assert writes == [(ms, 0x111) for ms in range(0, 2000, 100)] + [
+        (ms, 1) for ms in (2000, 2020, 2040)
+    ]
 
 
 async def test_public_hold_all_target_duration_preflight_has_zero_writes(

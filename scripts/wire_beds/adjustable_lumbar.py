@@ -1,0 +1,217 @@
+"""Adjustable bed (Lumbar) and Adjustable bed, from two independent reports.
+
+com.okin.bedding.adjustablelumbar 1.2.2 repair 002 and com.okin.bedding.adjustbed
+1.2.1 queue002 (including F1) agree on P1/P3 wire bytes and P2 head and foot.
+Only Lumbar has P2 touch lumbar keys. Adjustable bed uses the voice pair instead.
+Neither dispatches massage status or reports positions. Do not answer the raw query.
+
+Names, 2A29 inputs, loss and rebind timing, and tracking a held motor are synthetic.
+The explicit 5A override is a capture of manual selection even with an empty read.
+"""
+
+from __future__ import annotations
+
+from scripts.wire_calls import cover, method
+
+from . import FiniteProbe, Notify, Recipe, Route
+
+BED_TYPES = ("adjustable_lumbar", "adjustable_bed")
+_INFO = "0000180a-0000-1000-8000-00805f9b34fb"
+_MANUFACTURER = "00002a29-0000-1000-8000-00805f9b34fb"
+_STAR = (
+    "6e400001-b5a3-f393-e0a9-e50e24dcca9e",
+    "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+    "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+)
+_OKIN = (
+    "62741523-52f9-8864-b1ab-3b3a8d65950b",
+    "62741525-52f9-8864-b1ab-3b3a8d65950b",
+    "62741625-52f9-8864-b1ab-3b3a8d65950b",
+)
+
+_LONG_MOTORS = {
+    "08020000000100000000",
+    "08020000000200000000",
+    "08020000000400000000",
+    "08020000000800000000",
+    "08020000001000000000",
+    "08020000002000000000",
+}
+_LONG_CONTROLS = {
+    "08020800000000000000",
+    "08020000800000000000",
+    "08020000200000000000",
+    "08020000400000000000",
+    "08020000100000000000",
+    "08020800800000000000",
+    "08020800200000000000",
+    "08020800400000000000",
+    "08020800100000000000",
+    "08020002000000000000",
+    "08020000000000080000",
+    "08020000000000100000",
+    "08020000000000200000",
+    "08020200000000000000",
+    "080200000c0000000000",
+    "08020180000000000000",
+    "08020000010000000000",
+    "0204",
+}
+_SHORT_MOTORS = {"5a0103103000a5", "5a0103103001a5", "5a0103103002a5", "5a0103103003a5"}
+_TOUCH_LUMBAR = {"5a0103103006a5", "5a0103103007a5"}
+_VOICE_MOTORS = {
+    "5a0103104000a5",
+    "5a0103104001a5",
+    "5a0103104002a5",
+    "5a0103104003a5",
+    "5a0103104006a5",
+    "5a0103104007a5",
+}
+_SHORT_CONTROLS = {
+    "5a0103103010a5",
+    "5a0103103016a5",
+    "5a0103103012a5",
+    "5a0103103011a5",
+    "5a0103103013a5",
+    "5a0103103093a5",
+    "5a0103103091a5",
+    "5a0103103092a5",
+    "5a0103103090a5",
+    "5a0103103071a5",
+    "5a0103103052a5",
+    "5a0103103053a5",
+    "5a0103103054a5",
+    "5a010310306fa5",
+    "5a0103104060a5",
+    "5a0103104061a5",
+    "5ab000a5",
+}
+_VOICE_STOP = "5a010310301fa5"
+
+
+class Adjustable:
+    # Two 100 ms ticks and 300 ms between the unsuccessful cleanup attempts.
+    loss_deadline_ms = 500
+
+    def __init__(self, route: Route, *, star: bool) -> None:
+        self.lumbar_app = route.bed_type == "adjustable_lumbar"
+        self.star = star
+        _, self.writer, self.report = _STAR if star else _OKIN
+        self.fixed = route.variant == "adjustable_bed_star_5a"
+        self.manufacturer = route.receiver_options.get("manufacturer", "").encode("ascii")
+        self.rebind = route.receiver_options.get("after_reconnect")
+        self.has_reader = _MANUFACTURER in route.layout["services"][_INFO]
+        self.read = self.subscribed = False
+        self.interrupted: str | None = None
+        self.motor: str | None = None
+        self.last: str | None = None
+
+    @property
+    def short(self) -> bool:
+        return self.fixed or (self.star and self.has_reader and self.manufacturer == b"STAR")
+
+    def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
+        if action == "before":
+            if self.motor is not None:
+                raise ValueError("previous motor command ended without STOP")
+            self.last = None
+            return b""
+        if action == "disconnect":
+            self.read = self.subscribed = False
+            self.interrupted = self.motor
+            self.motor = self.last = None
+            if self.rebind is not None:
+                self.manufacturer = self.rebind.encode("ascii")
+        elif action == "read" and uuid == _MANUFACTURER and self.has_reader:
+            self.read = True
+            return self.manufacturer
+        elif action == "subscribe" and uuid == self.report:
+            if not self.read and (not self.star or self.has_reader):
+                raise ValueError("expected manufacturer read before subscription")
+            self.subscribed = True
+        elif action == "write" and uuid == self.writer and self.subscribed:
+            self._command(data.hex())
+        else:
+            raise ValueError(f"unexpected Adjustable bed operation {action} on {uuid}")
+        return b""
+
+    def _command(self, frame: str) -> None:
+        stops = {"5a010310300fa5", _VOICE_STOP} if self.short else {"08020000000000000000"}
+        if frame in stops:
+            self.motor = None
+        elif self.motor is not None and self.motor != frame:
+            raise ValueError("motor changed before STOP")
+        elif self.short and frame in _VOICE_MOTORS:
+            if self.last != _VOICE_STOP:
+                raise ValueError("P2 speech motor requires a voice pre-STOP")
+            self.motor = frame
+        elif frame in (_SHORT_MOTORS if self.short else _LONG_MOTORS) or (
+            self.short and self.lumbar_app and frame in _TOUCH_LUMBAR
+        ):
+            self.motor = frame
+        elif frame not in (_SHORT_CONTROLS if self.short else _LONG_CONTROLS):
+            raise ValueError(f"unexpected Adjustable bed command {frame}")
+        self.last = frame
+
+    def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            self.lumbar_app
+            and self.star
+            and self.interrupted == "5a0103103007a5"
+            and self.rebind is not None
+            and declared
+            and name == "fault:link_loss"
+            and error == "BedNotConnectedError"
+            and detail
+            == "The bed is not connected. Check that it is powered on and in range, then try again."
+        ):
+            return "The synthetic disconnect interrupts lumbar travel before its next refresh."
+        return None
+
+
+def build(route: Route) -> Recipe | None:
+    if route.bed_type not in BED_TYPES:
+        return None
+    if route.variant in (None, "auto"):
+        name = route.entry_data.get("ble_device_name", "").lower()
+        if not name.startswith(("star", "okin")):
+            return None
+        star = name.startswith("star")
+    elif route.variant in (f"{route.bed_type}_star", f"{route.bed_type}_okin"):
+        star = route.variant.endswith("_star")
+    elif route.bed_type == "adjustable_bed" and route.variant == "adjustable_bed_star_5a":
+        star = True
+    else:
+        return None
+    services = route.layout.get("services", {})
+    service, tx, rx = _STAR if star else _OKIN
+    properties = route.layout.get("properties", {})
+    if (
+        _INFO not in services
+        or (not star and _MANUFACTURER not in services[_INFO])
+        or not {tx, rx} <= set(services.get(service, ()))
+        or ("write-without-response" if star else "write") not in properties.get(tx, ())
+        or not {"notify", "indicate"}.intersection(properties.get(rx, ()))
+    ):
+        return None
+
+    bed = Adjustable(route, star=star)
+    diagnostics = (f"{route.bed_type}_table", f"{route.bed_type}_manufacturer")
+    observe = {"head_up": diagnostics}
+    extra = {}
+    if bed.rebind is not None:
+        extra["fault:link_loss"] = method("move_lumbar_down")
+        extra["after_reconnect:lumbar_up"] = method("move_lumbar_up")
+        observe["after_reconnect:lumbar_up"] = diagnostics
+    # Lumbar's 5A table has finite pulses only in HA. The other app declares a
+    # latched voice action on 5A. Both long tables stream.
+    finite = bed.lumbar_app and bed.short
+    return Recipe(
+        bed,
+        observe_after=observe,
+        extra=extra,
+        loss_after_ms=155 if extra else None,
+        finite=FiniteProbe(cover("lumbar", "open"), 450, 250) if finite else None,
+        lease_control=None if finite else "lumbar_up",
+        renew=None if finite else (1200, 800),
+    )

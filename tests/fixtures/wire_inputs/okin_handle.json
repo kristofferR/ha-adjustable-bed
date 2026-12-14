@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "okin_handle": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "okin_handle": {"bed_type": "okin_handle"}
+  }
+}

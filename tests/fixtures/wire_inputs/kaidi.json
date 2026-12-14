@@ -1,0 +1,46 @@
+{
+  "layouts": {
+    "kaidi": {
+      "services": {
+        "0000ffff-0000-1000-8000-00805f9b34fb": [
+          "9e5d1e47-5c13-43a0-8635-82adffc1386f",
+          "9e5d1e47-5c13-43a0-8635-82adffc2386f"
+        ]
+      },
+      "properties": {
+        "9e5d1e47-5c13-43a0-8635-82adffc1386f": [
+          "write",
+          "write-without-response"
+        ],
+        "9e5d1e47-5c13-43a0-8635-82adffc2386f": [
+          "notify",
+          "indicate"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "comfyds": {"bed_type": "comfyds", "entry_data": {"bed_type": "comfyds", "product_type": 130, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "comfyds:type129": {"bed_type": "comfyds", "entry_data": {"bed_type": "comfyds", "product_type": 129, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "comfyds:type130": {"bed_type": "comfyds", "entry_data": {"bed_type": "comfyds", "product_type": 130, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "comfyds:type130_right": {"bed_type": "comfyds", "entry_data": {"bed_type": "comfyds", "product_type": 130, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"], "receiver_options": {"delay_first_recall": true, "own": "11223344", "target": "78563412"}, "restored_state": {"profile": "comfyds", "room": 305419896, "raw_type": 130, "side": 2, "led": [false, false, false], "timer_minutes": [10, 10, 10], "timer_started": [0, 0, 0]}},
+    "comfyds:type131": {"bed_type": "comfyds", "entry_data": {"bed_type": "comfyds", "product_type": 131, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "kaidi": {"bed_type": "kaidi", "factory_kwargs": {"manufacturer_data": {"65535": "c0ff0278563412ffeeddccbbaa0000810100a004030201"}}, "layout_id": "kaidi", "receiver_options": {"room": 305419896}},
+    "kaidi:floyd": {"bed_type": "kaidi", "protocol_variant": "floyd", "factory_kwargs": {"manufacturer_data": {"65535": "c0ff0278563412ffeeddccbbaa00008b0100a004030201"}}, "layout_id": "kaidi", "receiver_options": {"room": 305419896, "link_loss": true}},
+    "kaidi:props_write": {"bed_type": "kaidi", "factory_kwargs": {"manufacturer_data": {"65535": "c0ff0278563412ffeeddccbbaa0000810100a004030201"}}, "layout_id": "kaidi", "properties": ["write"], "receiver_options": {"room": 305419896}, "property_target": "9e5d1e47-5c13-43a0-8635-82adffc1386f"},
+    "kaidi:props_wwr": {"bed_type": "kaidi", "factory_kwargs": {"manufacturer_data": {"65535": "c0ff0278563412ffeeddccbbaa0000810100a004030201"}}, "layout_id": "kaidi", "properties": ["write-without-response"], "receiver_options": {"room": 305419896}, "property_target": "9e5d1e47-5c13-43a0-8635-82adffc1386f"},
+    "kaidi:seat_1": {"bed_type": "kaidi", "protocol_variant": "seat_1", "factory_kwargs": {"manufacturer_data": {"65535": "c0ff0278563412ffeeddccbbaa0000810100a004030201"}}, "layout_id": "kaidi", "receiver_options": {"room": 305419896}},
+    "kaidi:seat_1_2": {"bed_type": "kaidi", "protocol_variant": "seat_1_2", "factory_kwargs": {"manufacturer_data": {"65535": "c0ff0278563412ffeeddccbbaa0000810100a004030201"}}, "layout_id": "kaidi", "receiver_options": {"room": 305419896}},
+    "kaidi:seat_2": {"bed_type": "kaidi", "protocol_variant": "seat_2", "factory_kwargs": {"manufacturer_data": {"65535": "c0ff0278563412ffeeddccbbaa0000810100a004030201"}}, "layout_id": "kaidi", "receiver_options": {"room": 305419896}},
+    "kaidi:seat_3": {"bed_type": "kaidi", "protocol_variant": "seat_3", "factory_kwargs": {"manufacturer_data": {"65535": "c0ff0278563412ffeeddccbbaa0000810100a004030201"}}, "layout_id": "kaidi", "receiver_options": {"room": 305419896}},
+    "komfyd": {"bed_type": "komfyd", "entry_data": {"bed_type": "komfyd", "product_type": 130, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "komfyd:type129": {"bed_type": "komfyd", "entry_data": {"bed_type": "komfyd", "product_type": 129, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "komfyd:type130": {"bed_type": "komfyd", "entry_data": {"bed_type": "komfyd", "product_type": 130, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "komfyd:type130_both": {"bed_type": "komfyd", "entry_data": {"bed_type": "komfyd", "product_type": 130, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"], "receiver_options": {"target": "78563412"}, "restored_state": {"profile": "komfyd", "room": 305419896, "raw_type": 130, "side": 1, "led": [false, false, false], "timer_minutes": [10, 10, 10], "timer_started": [0, 0, 0]}},
+    "komfyd:type131": {"bed_type": "komfyd", "entry_data": {"bed_type": "komfyd", "product_type": 131, "kaidi_room_id": 305419896, "kaidi_sofa_acu_no": 62242}, "layout_id": "kaidi", "startup": ["async_discover_capabilities", "start_notify", "async_after_connect:none"]},
+    "rize": {"bed_type": "rize", "entry_data": {"product_type": 129, "kaidi_room_id": 10000}, "layout_id": "kaidi"},
+    "rize:enrollment": {"bed_type": "rize", "entry_data": {"product_type": 140, "kaidi_room_id": 10000}, "layout_id": "kaidi", "receiver_options": {"fresh_room": true, "own": "d4c3b2a1", "target": "44332211"}, "environment": {"reconnect_on_disconnect": true}, "scanner": {"backend": "service_info", "source": "adapter", "connectable": true, "rssi": -50, "manufacturer_data": {"65535": "ffffc0ff09000000000000444b00008c0002"}}, "startup": ["async_discover_capabilities", "start_notify", "async_after_connect"]},
+    "rize:remedy_pro": {"bed_type": "rize", "entry_data": {"product_type": 140, "kaidi_room_id": 10000}, "layout_id": "kaidi", "receiver_options": {"battery_from_ms": 60000, "own": "d4c3b2a1", "target": "44332211"}, "startup": ["async_discover_capabilities", "start_notify", "async_after_connect"]},
+    "rize:type132": {"bed_type": "rize", "entry_data": {"product_type": 132, "kaidi_room_id": 10000}, "layout_id": "kaidi", "receiver_options": {"own": "04030201", "target": "44332211"}, "startup": ["async_discover_capabilities", "start_notify", "async_after_connect"]}
+  }
+}

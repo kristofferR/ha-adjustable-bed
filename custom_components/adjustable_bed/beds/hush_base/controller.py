@@ -15,7 +15,7 @@ from ...profiles.casper import MUSIC_BLUETOOTH
 from ...profiles.hush import ACTIONS, PROFILES
 from ..builder import BuildContext
 from ..casper_base.controller import CASPER_BASE_ERROR, CasperBaseController
-from ..casper_base.protocol import RGB_TIMERS, Request, alarm_countdown
+from ..casper_base.protocol import Request, alarm_countdown
 from .protocol import HushMainReceive, decode
 
 if TYPE_CHECKING:
@@ -155,19 +155,25 @@ class HushBaseController(CasperBaseController):
             self.forward_controller_state_update(CASPER_BASE_ERROR, str(err))
         self._publish()
 
+    @property
+    def _countdown_only(self) -> bool:
+        """The product has alarm positions but no repeating alarm page."""
+        return bool(self.product[4]) and not self.product[10]
+
+    async def _initialize(self) -> None:
+        await super()._initialize()
+        # The shared startup already sets the calendar on repeat-capable beds.
+        if self._countdown_only:
+            await self._send(codec.calendar(dt_util.now(), build=codec.record_20_len), cleanup=True)
+
     def validate_casper_base_request(self, request: Request) -> None:
         op = request.operation
-        if op in ("light_rgb", "light_seconds", "light_off") or op.startswith("rgb_"):
-            if "light_available" not in self.events:
-                raise ValueError("The bed has not reported its light settings yet. Reconnect it and try again")
-            if op.startswith("rgb_") != self.product[6]:
-                raise ValueError("This bed's light does not offer that operation")
-            if op == "rgb_timer" and request.value not in RGB_TIMERS:
-                raise ValueError("Choose a light timer this bed offers")
-            if op == "rgb_mode" and request.value not in (2, 3, 5):
-                raise ValueError("Choose a color mode this bed offers")
-            if op == "rgb_groove" and request.value not in (1, 2, 3, 4):
-                raise ValueError("Choose a light effect this bed offers")
+        light = op in ("light_rgb", "light_seconds", "light_off") or op.startswith("rgb_")
+        if light and self.product[6] and "light_available" not in self.events:
+            raise ValueError("The bed has not reported its light settings yet. Reconnect it and try again")
+        if op == "time_sync" and self._countdown_only:
+            if "clock_available" not in self.events:
+                raise ValueError("The bed has not reported its clock yet. Reconnect it and try again")
             return
         super().validate_casper_base_request(request)
 

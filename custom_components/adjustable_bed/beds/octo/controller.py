@@ -171,6 +171,11 @@ OCTO_FEATURE_TIMEOUT = 5.0
 # The card uses bounded hold_control calls and releases with STOP.
 OCTO_DEFAULT_PRESET_HOLD_MS = 30_000
 
+
+class _PinNotNeeded(Exception):
+    """The receiver no longer needs authentication after the BLE lock wait."""
+
+
 class OctoController(BedController, OctoPacketCodec):
     """Controller for Octo beds."""
 
@@ -197,7 +202,7 @@ class OctoController(BedController, OctoPacketCodec):
         self._pin: str = pin
         self._keepalive_task: asyncio.Task[None] | None = None
         self._keepalive_generation = 0
-        self._keepalive_session_generation = 0
+        self._keepalive_session_generation: int | None = None
         self._pin_resend_task: asyncio.Task[None] | None = None
         self._notifications_started: bool = False  # Track if BLE notifications are active
         OctoPacketCodec.__init__(self)
@@ -737,18 +742,9 @@ class OctoController(BedController, OctoPacketCodec):
             OCTO_SYSTEM_PIN_LOCK,
         }:
             self._pin_feature_active = True
-        if command_byte == OCTO_SYSTEM_PIN_NEED:
-            self._has_pin = False
-            self._pin_locked = False
-        elif command_byte == OCTO_SYSTEM_PIN_SET:
-            self._has_pin = True
-            if self._pin_locked is None:
-                self._pin_locked = False
-        elif command_byte == OCTO_SYSTEM_PIN_CLEARED:
-            self._has_pin = False
-            self._pin_locked = False
-        elif command_byte == OCTO_SYSTEM_PIN_STATE:
-            # A state response supersedes an older pending lock retry.
+        pinless = command_byte in (OCTO_SYSTEM_PIN_NEED, OCTO_SYSTEM_PIN_CLEARED)
+        if pinless or command_byte == OCTO_SYSTEM_PIN_STATE:
+            # A fresh report supersedes the delayed STOP and PIN retry.
             self._pin_lock_generation += 1
             retry_task = self._pin_resend_task
             retry_auth_in_flight = self._pin_retry_auth_sent
@@ -762,8 +758,19 @@ class OctoController(BedController, OctoPacketCodec):
                 and not retry_auth_in_flight
             ):
                 retry_task.cancel()
-            self._pin_state_accepted = bool(data) and data[0] == 1
             self._pin_state_event.set()
+        if pinless:
+            self._has_pin = False
+            self._pin_locked = False
+            self._pin_sent = False
+            self._pin_last_auth_at = None
+            self._pin_state_accepted = None
+        elif command_byte == OCTO_SYSTEM_PIN_SET:
+            self._has_pin = True
+            if self._pin_locked is None:
+                self._pin_locked = False
+        elif command_byte == OCTO_SYSTEM_PIN_STATE:
+            self._pin_state_accepted = bool(data) and data[0] == 1
             self._pin_locked = not self._pin_state_accepted
             if self._pin_state_accepted:
                 self._has_pin = True
@@ -776,6 +783,8 @@ class OctoController(BedController, OctoPacketCodec):
             self._schedule_pin_resend()
         else:
             return
+        if self._has_pin:
+            self._ensure_pin_keepalive()
         self._publish_pin_state()
 
     def _publish_pin_state(self) -> None:
@@ -856,6 +865,8 @@ class OctoController(BedController, OctoPacketCodec):
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        *,
+        before_write: Callable[[], None] | None = None,
     ) -> None:
         """Build and write an Octo command packet."""
         command_key = tuple(command[:2])
@@ -880,7 +891,29 @@ class OctoController(BedController, OctoPacketCodec):
         ):
             raise PermissionError("OCTO PIN must be unlocked before normal controls are used")
         packet = self._build_packet(command, data)
-        await self.write_command(packet, repeat_count, repeat_delay_ms, cancel_event)
+        if before_write is None:
+            await self.write_command(packet, repeat_count, repeat_delay_ms, cancel_event)
+            return
+
+        generation = self._session_generation
+
+        def checked_packet() -> bytes:
+            # Recheck after the BLE lock wait, before tracing or submitting a PIN packet.
+            if not self._session_ready or self._session_generation != generation:
+                raise ConnectionError("OCTO session changed while waiting to write")
+            before_write()
+            return packet
+
+        await self._write_gatt_with_retry(
+            self.control_characteristic_uuid,
+            packet,
+            repeat_count=repeat_count,
+            repeat_delay_ms=repeat_delay_ms,
+            cancel_event=cancel_event,
+            response=self._write_with_response,
+            expected_client=self.client,
+            command_factory=checked_packet,
+        )
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         """Start listening for notifications.
@@ -924,6 +957,15 @@ class OctoController(BedController, OctoPacketCodec):
         if self._has_pin is None and not self.controller_entity_discovery_complete:
             return bool(self._pin)
         return bool(self._pin_feature_active and self._has_pin and self._pin_locked)
+
+    @property
+    def _pin_refresh_required(self) -> bool:
+        """Refresh unlocked PIN receivers and the legacy undiscovered fallback."""
+        return bool(self._pin and (self._has_pin or self.requires_pin))
+
+    def _check_pin_required(self, *, refresh: bool = False) -> None:
+        if not (self._pin_refresh_required if refresh else self.requires_pin):
+            raise _PinNotNeeded
 
     @property
     def normal_controls_available(self) -> bool:
@@ -1401,6 +1443,10 @@ class OctoController(BedController, OctoPacketCodec):
                     break
                 if not self._held_session_is_current(client, session_generation):
                     raise ConnectionError("OCTO session changed during held operation")
+                # A clear can arrive while authentication waits for the BLE lock.
+                if not self._pin_refresh_required:
+                    next_refresh_at = float("inf")
+                    continue
                 if not refreshed:
                     raise ConnectionError(
                         "OCTO PIN refresh could not be sent during held operation"
@@ -1591,20 +1637,26 @@ class OctoController(BedController, OctoPacketCodec):
             [0x20, OCTO_SYSTEM_SET_CAPS], [0x00, 0x00, 0x10, 0x01, 0x01, 0x01, 0x01, 0x01]
         )
 
-    async def enroll_pin(self, pin: str) -> None:
-        """Set a four-digit PIN on an active receiver that does not have one."""
-        if len(pin) != 4 or not pin.isascii() or not pin.isdecimal():
-            raise ValueError("Enter a PIN of exactly four digits")
+    def _check_pin_enrollment(self) -> None:
         if not self._session_ready or not self._pin_feature_active:
             raise ValueError("OCTO PIN control is not available")
         if self._has_pin is not False or self._pin_locked is not False:
             raise ValueError("OCTO PIN enrollment requires an unlocked receiver without a PIN")
+
+    async def enroll_pin(self, pin: str) -> None:
+        """Set a four-digit PIN on an active receiver that does not have one."""
+        if len(pin) != 4 or not pin.isascii() or not pin.isdecimal():
+            raise ValueError("Enter a PIN of exactly four digits")
+        self._check_pin_enrollment()
         await self._write_octo_command(
             [0x20, OCTO_SYSTEM_PIN_SET],
             [int(digit) for digit in pin],
             cancel_event=asyncio.Event(),
+            before_write=self._check_pin_enrollment,
         )
         self._pin = pin
+        # The receiver can report SET before this write returns or afterwards.
+        self._ensure_pin_keepalive()
 
     async def reset_defaults(self) -> None:
         """Restore receiver defaults after explicit service confirmation."""
@@ -2235,6 +2287,15 @@ class OctoController(BedController, OctoPacketCodec):
 
     # PIN authentication and challenge retry methods
 
+    def _begin_pin_auth(self) -> None:
+        """Arm the reply wait only after acquiring the BLE lock."""
+        self._check_pin_required()
+        self._pin_state_accepted = None
+        self._pin_state_event.clear()
+        if self._pin_retry_pending:
+            self._pin_retry_authorized = False
+            self._pin_retry_auth_sent = True
+
     async def send_pin(self) -> None:
         """Send a validated four-digit PIN after the ordered session handshake."""
         if not self._pin:
@@ -2263,59 +2324,59 @@ class OctoController(BedController, OctoPacketCodec):
                 return
             pin_data = [int(c) for c in self._pin]
             _LOGGER.debug("Sending PIN authentication (%d digits)", len(pin_data))
-            self._pin_state_accepted = None
-            self._pin_state_event.clear()
-            if self._pin_retry_pending:
-                self._pin_retry_authorized = False
-                self._pin_retry_auth_sent = True
             auth_started_at = asyncio.get_running_loop().time()
             await self._write_octo_command(
-                command=[0x20, 0x43],
+                command=[0x20, OCTO_SYSTEM_PIN_AUTH],
                 data=pin_data,
                 # Authentication is not a cancellable movement. A pending STOP
                 # must not suppress the PIN write on reconnect.
                 cancel_event=asyncio.Event(),
+                before_write=self._begin_pin_auth,
             )
-            self._pin_sent = True
             if (
                 self.client is auth_client
                 and auth_client.is_connected
                 and self._session_ready
                 and self._session_generation == auth_session_generation
+                and self._pin_refresh_required
             ):
+                self._pin_sent = True
                 self._pin_last_auth_at = auth_started_at
             _LOGGER.debug("PIN authentication sent successfully")
+        except _PinNotNeeded:
+            self._pin_retry_auth_sent = False
         except (ValueError, BleakError) as err:
             self._pin_retry_auth_sent = False
             _LOGGER.warning("Failed to send PIN: %s", err)
 
     async def start_keepalive(self) -> None:
         """Start periodic PIN refresh for a configured, held OCTO link."""
-        if not self._pin:
-            return
-        # Only beds with a PIN, or that never reported one, drop unrefreshed links.
-        if not (self._has_pin or self.requires_pin):
-            return
         client = self.client
         if not self._session_ready or client is None or not client.is_connected:
             return
+        session = self._session_generation
+        if self._keepalive_session_generation != session:
+            await self.stop_periodic_keepalive()
+            self._keepalive_session_generation = session
+        self._ensure_pin_keepalive()
+
+    def _ensure_pin_keepalive(self) -> None:
+        """Resume only on a session that enabled periodic authentication."""
         if (
-            self._keepalive_task is not None
-            and not self._keepalive_task.done()
-            and self._keepalive_session_generation == self._session_generation
+            self._keepalive_session_generation != self._session_generation
+            or not self._session_ready
+            or not self._pin_refresh_required
+            or (self._keepalive_task is not None and not self._keepalive_task.done())
         ):
             return
-        await self.stop_periodic_keepalive()
         self._keepalive_generation += 1
-        generation = self._keepalive_generation
-        session_generation = self._session_generation
-        self._keepalive_session_generation = session_generation
         self._keepalive_task = asyncio.create_task(
-            self._keepalive_loop(generation, session_generation)
+            self._keepalive_loop(self._keepalive_generation, self._session_generation)
         )
 
     async def stop_periodic_keepalive(self) -> None:
         """Cancel only the periodic PIN refresh task."""
+        self._keepalive_session_generation = None
         self._keepalive_generation += 1
         task = self._keepalive_task
         self._keepalive_task = None
@@ -2331,7 +2392,7 @@ class OctoController(BedController, OctoPacketCodec):
                 generation == self._keepalive_generation
                 and session_generation == self._session_generation
                 and self._session_ready
-                and self._pin
+                and self._pin_refresh_required
             ):
                 await asyncio.sleep(OCTO_PIN_KEEPALIVE_INTERVAL)
                 client = self.client
@@ -2339,7 +2400,7 @@ class OctoController(BedController, OctoPacketCodec):
                     generation != self._keepalive_generation
                     or session_generation != self._session_generation
                     or not self._session_ready
-                    or not self._pin
+                    or not self._pin_refresh_required
                     or client is None
                     or not client.is_connected
                 ):
@@ -2370,7 +2431,7 @@ class OctoController(BedController, OctoPacketCodec):
         """Refresh configured PIN authentication without changing live lock state."""
         if cancel_event is not None and cancel_event.is_set():
             return False
-        if not self._pin or not self._session_ready:
+        if not self._pin_refresh_required or not self._session_ready:
             return False
         client = self.client
         if client is None or not client.is_connected:
@@ -2380,16 +2441,21 @@ class OctoController(BedController, OctoPacketCodec):
             _LOGGER.error("Invalid PIN: must contain exactly four ASCII digits")
             return False
         auth_started_at = asyncio.get_running_loop().time()
-        await self._write_octo_command(
-            [0x20, OCTO_SYSTEM_PIN_AUTH],
-            [int(character) for character in self._pin],
-            cancel_event=cancel_event if cancel_event is not None else asyncio.Event(),
-        )
+        try:
+            await self._write_octo_command(
+                [0x20, OCTO_SYSTEM_PIN_AUTH],
+                [int(character) for character in self._pin],
+                cancel_event=cancel_event if cancel_event is not None else asyncio.Event(),
+                before_write=lambda: self._check_pin_required(refresh=True),
+            )
+        except _PinNotNeeded:
+            return False
         if (
             self.client is not client
             or not client.is_connected
             or not self._session_ready
             or self._session_generation != session_generation
+            or not self._pin_refresh_required
         ):
             return False
         self._pin_last_auth_at = auth_started_at
@@ -2407,12 +2473,12 @@ class OctoController(BedController, OctoPacketCodec):
         if not self._pin_sent:
             if not self._pin_retry_pending or self._pin_retry_authorized:
                 await self.send_pin()
-            if not self._pin_sent:
-                if generation != self._session_generation or not self._session_ready:
-                    raise ConnectionError("OCTO session changed while sending the PIN")
-                raise ConnectionError("OCTO PIN authentication could not be sent")
+            if generation != self._session_generation or not self._session_ready:
+                raise ConnectionError("OCTO session changed while sending the PIN")
             if self.normal_controls_available:
                 return
+            if not self._pin_sent:
+                raise ConnectionError("OCTO PIN authentication could not be sent")
 
         state_wait = asyncio.create_task(self._pin_state_event.wait())
         cancel_wait = asyncio.create_task(cancel_event.wait())
@@ -2434,6 +2500,12 @@ class OctoController(BedController, OctoPacketCodec):
                 raise ConnectionError("OCTO session changed while waiting for PIN access")
             if state_wait not in done:
                 raise TimeoutError("Timed out waiting for OCTO PIN acceptance")
+            if (
+                self._pin_state_accepted is None
+                and self._has_pin is False
+                and self.normal_controls_available
+            ):
+                return
             if self._pin_state_accepted is not True or not self.normal_controls_available:
                 raise PermissionError("OCTO bed rejected the configured PIN")
         finally:

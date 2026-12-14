@@ -644,7 +644,8 @@ def test_hush_keeps_confirmed_light_capability_after_disconnect():
     ctrl = HushBaseController(c, product="hushl400")
     ctrl._consume(Event("light_available", {}))
     ctrl.on_disconnect()
-    ctrl.validate_casper_base_request(Request("rgb_timer", value=5))
+    # L400's light is the ordinary light page, not the RGB strip.
+    ctrl.validate_casper_base_request(Request("light_seconds", value=300))
 
 
 async def test_movement_cleanup_cannot_send_stop_on_a_replacement_link():

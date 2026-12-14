@@ -1091,6 +1091,7 @@ FROZEN_FRAMES: dict[str, frozenset[str]] = {
     "qplus_app": frozenset(
         {
             "00b0",
+            "040200001000",  # MX Zero gravity, E10. P2 header and big-endian mask 0x1000.
             "040200008000",
             "040200010000",
             "e180049a",

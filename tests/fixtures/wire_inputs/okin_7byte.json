@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "okin_7byte": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "62741525-52f9-8864-b1ab-3b3a8d65950b"]}}
+  },
+  "scenarios": {
+    "okin_7byte": {"bed_type": "okin_7byte"}
+  }
+}

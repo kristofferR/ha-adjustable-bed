@@ -22,3 +22,20 @@ def connection_reachability(hass: HomeAssistant, address: str) -> str | None:
     except Exception:  # A missing/unloading Bluetooth manager is valid here.
         _LOGGER.debug("Bluetooth reachability diagnostics unavailable", exc_info=True)
         return None
+
+
+def seen_by_connectable_scanner(hass: HomeAssistant, address: str) -> bool:
+    """Return whether any connectable scanner currently has this receiver.
+
+    Home Assistant raises the same "no backend with an available connection
+    slot" error when every path is out of slots and when no connectable scanner
+    sees the receiver at all. Only a receiver some scanner can see is slot
+    pressure. An unknown answer keeps the slot reading.
+    """
+    try:
+        return bool(
+            bluetooth.async_scanner_devices_by_address(hass, address.upper(), connectable=True)
+        )
+    except Exception:  # A missing/unloading Bluetooth manager is valid here.
+        _LOGGER.debug("Connectable scanner lookup unavailable", exc_info=True)
+        return True

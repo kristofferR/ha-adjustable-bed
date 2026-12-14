@@ -7,7 +7,6 @@ import sys
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from time import monotonic
 from typing import TYPE_CHECKING
 
 from bleak.exc import BleakError
@@ -17,7 +16,7 @@ from ...app_session import app_session
 from ...card import CARD_LIGHTING, CARD_MASSAGE
 from ...codec import cheerssleep as carrier
 from ...codec import easyctrl as codec
-from ...command_scheduler import Delivery, delivered, note_frame_skipped
+from ...command_scheduler import Delivery, current_command_context, delivered, note_frame_skipped
 from ...const import CONF_PRODUCT_TYPE
 from ...controller_state import StateKey, StateUpdate
 from ...errors import invalid
@@ -67,6 +66,10 @@ class LocalState:
     sleep_minutes: int = 1
     modes: dict[str, int] = field(default_factory=lambda: dict.fromkeys(MODES, 1))
     powers: dict[str, int] = field(default_factory=lambda: dict.fromkeys(MODES, 1))
+
+
+class _MotionWindowEnded(Exception):
+    """A queued movement expired before the link was available."""
 
 
 class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataController):
@@ -238,13 +241,20 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         link: Link | None = None,
         cached: bool = False,
         cleanup: bool = False,
+        expires: Callable[[], float] | None = None,
     ) -> None:
         captured = self._live(link)
-        frame = self.local.counters.control(code, value, cached=cached)
+
+        def frame() -> bytes:
+            if expires is not None and asyncio.get_running_loop().time() >= expires():
+                note_frame_skipped()
+                raise _MotionWindowEnded
+            return self.local.counters.control(code, value, cached=cached)
+
         if not cleanup and self._coordinator.cancel_command.is_set():
             note_frame_skipped()
             raise asyncio.CancelledError
-        await self._send(frame, captured, cleanup=cleanup)
+        await self._send(frame if expires is not None else frame(), captured, cleanup=cleanup)
         if not cleanup and self._coordinator.cancel_command.is_set():
             raise asyncio.CancelledError
 
@@ -257,10 +267,11 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         primary_error: BaseException | None = None,
     ) -> None:
         async def release() -> None:
-            start = monotonic()
+            loop = asyncio.get_running_loop()
+            start = loop.time()
             failures: list[Exception] = []
             for at in self.profile.release_ms:
-                await asyncio.sleep(max(0, start + at / 1000 - monotonic()))
+                await asyncio.sleep(max(0, start + at / 1000 - loop.time()))
                 if not self._current(link):
                     note_frame_skipped()
                     break
@@ -311,28 +322,38 @@ class EasyCtrlController(ProfileExecution[app.EasyCtrlProfile], SynDataControlle
         self.validate_timed_movement(key, "up" if up else "down", duration)
         link, cancel = self._live(), self._coordinator.cancel_command
         duration = self.leased_hold_ms(duration)
-        next_at = monotonic()
-        deadline, completed = next_at + duration / 1000, False
+        loop = asyncio.get_running_loop()
+        context = current_command_context()
+        start = loop.time()
+        deadline = start + duration / 1000
+        interval = self.profile.refresh_ms if self.profile.stream else duration
+
+        def expires() -> float:
+            # A renewal can move the deadline even while waiting for the BLE lock.
+            if (
+                context is not None
+                and context.cancel_event is cancel
+                and context.hold_deadline is not None
+            ):
+                return min(deadline, context.hold_deadline)
+            return deadline
+
+        completed = False
         try:
-            while not cancel.is_set():
+            # Only streaming models refresh. Integer offsets keep the release
+            # instant out of the press sequence even if a timer wakes early.
+            for offset in range(0, duration, interval):
+                if cancel.is_set() or max(loop.time(), start + offset / 1000) >= expires():
+                    break
                 await self._control(
-                    axis.up if up else axis.down, link=link, cached=self.profile.stream
+                    axis.up if up else axis.down, link=link, cached=self.profile.stream,
+                    expires=expires,
                 )
-                next_at += self.profile.refresh_ms / 1000
-                remaining = deadline - monotonic()
-                if remaining <= 0:
-                    break
-                await cancellable(
-                    asyncio.sleep(
-                        max(0, min(deadline, next_at) - monotonic())
-                        if self.profile.stream
-                        else remaining
-                    ),
-                    cancel,
-                )
-                if monotonic() >= deadline:
-                    break
+                next_at = min(deadline, start + (offset + interval) / 1000)
+                await cancellable(asyncio.sleep(max(0, next_at - loop.time())), cancel)
             completed = not cancel.is_set()
+        except _MotionWindowEnded:
+            return
         finally:
             if (
                 flat_tap

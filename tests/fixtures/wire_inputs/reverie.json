@@ -1,0 +1,18 @@
+{
+  "layouts": {
+    "mattress1st": {"services": {"1b1d9641-b942-4da8-89cc-98e6a58fbd93": ["6af87926-dc79-412e-a3e0-5f85c2d55de2"]}, "properties": {"6af87926-dc79-412e-a3e0-5f85c2d55de2": ["write"]}},
+    "mattress1st:without-response": {"services": {"1b1d9641-b942-4da8-89cc-98e6a58fbd93": ["6af87926-dc79-412e-a3e0-5f85c2d55de2"]}, "properties": {"6af87926-dc79-412e-a3e0-5f85c2d55de2": ["write-without-response"]}},
+    "reverie": {"services": {"1b1d9641-b942-4da8-89cc-98e6a58fbd93": ["6af87926-dc79-412e-a3e0-5f85c2d55de2"]}, "properties": {"6af87926-dc79-412e-a3e0-5f85c2d55de2": ["write", "notify"]}},
+    "reverie_nightstand": {"services": {"db801000-f324-29c3-38d1-85c0c2e86885": ["db801041-f324-29c3-38d1-85c0c2e86885", "db801042-f324-29c3-38d1-85c0c2e86885", "db801040-f324-29c3-38d1-85c0c2e86885", "db801021-f324-29c3-38d1-85c0c2e86885", "db801022-f324-29c3-38d1-85c0c2e86885", "db801020-f324-29c3-38d1-85c0c2e86885", "db801061-f324-29c3-38d1-85c0c2e86885", "db801060-f324-29c3-38d1-85c0c2e86885", "db801080-f324-29c3-38d1-85c0c2e86885", "db8010a0-f324-29c3-38d1-85c0c2e86885", "db8010a7-f324-29c3-38d1-85c0c2e86885", "db8010d0-f324-29c3-38d1-85c0c2e86885"]}},
+    "reverie_pairlink": {"services": {"9e5d1e47-5c13-43a0-8635-82adffc0386f": ["9e5d1e47-5c13-43a0-8635-82adffc2386f", "9e5d1e47-5c13-43a0-8635-82adffc1386f"]}, "properties": {"9e5d1e47-5c13-43a0-8635-82adffc2386f": ["notify"], "9e5d1e47-5c13-43a0-8635-82adffc1386f": ["write-without-response"]}},
+    "reverie_remote": {"services": {"1b1d9641-b942-4da8-89cc-98e6a58fbd93": ["6af87926-dc79-412e-a3e0-5f85c2d55de2"]}, "properties": {"6af87926-dc79-412e-a3e0-5f85c2d55de2": ["write-without-response", "notify"]}}
+  },
+  "scenarios": {
+    "mattress1st": {"bed_type": "mattress1st", "entry_data": {"mattress1st_confirmed_address": "AA:BB:CC:DD:EE:FF"}, "advertisement_hex": "080952657665726965", "scanner": {"backend": "esphome", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "mattress1st:without-response": {"bed_type": "mattress1st", "entry_data": {"mattress1st_confirmed_address": "AA:BB:CC:DD:EE:FF"}, "layout_id": "mattress1st:without-response", "advertisement_hex": "080952657665726965", "scanner": {"backend": "esphome", "source": "wire-snapshot", "rssi": -53, "connectable": true}, "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "reverie": {"bed_type": "reverie"},
+    "reverie_nightstand": {"bed_type": "reverie_nightstand"},
+    "reverie_pairlink": {"bed_type": "reverie_pairlink", "protocol_variant": "R510L", "environment": {"serialize_commands": true}},
+    "reverie_remote": {"bed_type": "reverie_remote", "startup": ["async_discover_capabilities", "async_on_connect"]}
+  }
+}

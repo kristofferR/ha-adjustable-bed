@@ -1,0 +1,11 @@
+{
+  "layouts": {
+    "okin_remote_bts:compact_css": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b", "00001721-0000-1000-8000-00805f9b34fb"], "90311623-25fa-3346-12ef-3cfb7a2556ac": ["90311625-25fa-3346-12ef-3cfb7a2556ac", "90311725-25fa-3346-12ef-3cfb7a2556ac"], "0000180a-0000-1000-8000-00805f9b34fb": ["00002a29-0000-1000-8000-00805f9b34fb", "00002a24-0000-1000-8000-00805f9b34fb", "00002a25-0000-1000-8000-00805f9b34fb", "00002a27-0000-1000-8000-00805f9b34fb", "00002a26-0000-1000-8000-00805f9b34fb", "00002a28-0000-1000-8000-00805f9b34fb"]}, "properties": {"62741525-52f9-8864-b1ab-3b3a8d65950b": ["write"], "62741625-52f9-8864-b1ab-3b3a8d65950b": ["notify"], "00001721-0000-1000-8000-00805f9b34fb": [], "90311625-25fa-3346-12ef-3cfb7a2556ac": ["write"], "90311725-25fa-3346-12ef-3cfb7a2556ac": ["notify"], "*": ["read"]}},
+    "okin_remote_bts:legacy": {"services": {"62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "62741625-52f9-8864-b1ab-3b3a8d65950b"]}, "properties": {"62741525-52f9-8864-b1ab-3b3a8d65950b": ["write-without-response"], "62741625-52f9-8864-b1ab-3b3a8d65950b": ["notify"]}}
+  },
+  "scenarios": {
+    "okin_remote_bts": {"bed_type": "okin_remote_bts", "protocol_variant": "bedding-all", "entry_data": {"okin_remote_bts_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "okin_remote_bts:compact_css", "startup": ["async_on_connect"]},
+    "okin_remote_bts:legacy": {"bed_type": "okin_remote_bts", "protocol_variant": "bedding-all", "entry_data": {"okin_remote_bts_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "okin_remote_bts:legacy", "startup": ["async_on_connect"]},
+    "okin_remote_bts:seating": {"bed_type": "okin_remote_bts", "protocol_variant": "84582", "entry_data": {"okin_remote_bts_receiver": "AA:BB:CC:DD:EE:FF"}, "layout_id": "okin_remote_bts:compact_css", "startup": ["async_on_connect"]}
+  }
+}

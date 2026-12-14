@@ -1,0 +1,17 @@
+{
+  "layouts": {
+    "scott_living": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"], "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "scott_living": {"bed_type": "scott_living", "entry_data": {"product_type": "A", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}},
+    "scott_living:A": {"bed_type": "scott_living", "entry_data": {"product_type": "A", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living"},
+    "scott_living:A:no_response": {"bed_type": "scott_living", "entry_data": {"product_type": "A", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living", "properties": ["read", "write-without-response", "notify", "indicate"]},
+    "scott_living:A:write": {"bed_type": "scott_living", "entry_data": {"product_type": "A", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living", "properties": ["read", "write", "notify", "indicate"]},
+    "scott_living:B": {"bed_type": "scott_living", "entry_data": {"product_type": "B", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living"},
+    "scott_living:B:no_response": {"bed_type": "scott_living", "entry_data": {"product_type": "B", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living", "properties": ["read", "write-without-response", "notify", "indicate"]},
+    "scott_living:B:write": {"bed_type": "scott_living", "entry_data": {"product_type": "B", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living", "properties": ["read", "write", "notify", "indicate"]},
+    "scott_living:C": {"bed_type": "scott_living", "entry_data": {"product_type": "C", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living"},
+    "scott_living:C:no_response": {"bed_type": "scott_living", "entry_data": {"product_type": "C", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living", "properties": ["read", "write-without-response", "notify", "indicate"]},
+    "scott_living:C:write": {"bed_type": "scott_living", "entry_data": {"product_type": "C", "ble_device_name": "base00000000"}, "factory_kwargs": {"device_name": "base00000000"}, "layout_id": "scott_living", "properties": ["read", "write", "notify", "indicate"]}
+  }
+}

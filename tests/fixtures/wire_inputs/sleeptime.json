@@ -1,0 +1,8 @@
+{
+  "scenarios": {
+    "sleeptime": {"bed_type": "sleeptime", "protocol_variant": "205", "replies": {"write:00b0": "a50b0e000259030306", "write:00c0": "a50c0e000408061e0001"}, "layout_id": "ultramatic_smart_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "sleeptime:402": {"bed_type": "sleeptime", "protocol_variant": "402", "replies": {"write:00b0": "a50b0e000259030306", "write:00c0": "a50c0e000408061e0001"}, "layout_id": "ultramatic_smart_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "sleeptime:404": {"bed_type": "sleeptime", "protocol_variant": "404", "replies": {"write:00b0": "a50b0e000259030306", "write:00c0": "a50c0e000408061e0001"}, "layout_id": "ultramatic_smart_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "sleeptime:405": {"bed_type": "sleeptime", "protocol_variant": "405", "replies": {"write:00b0": "a50b0e000259030306", "write:00c0": "a50c0e000408061e0001"}, "layout_id": "ultramatic_smart_bed", "startup": ["async_discover_capabilities", "async_on_connect"]}
+  }
+}

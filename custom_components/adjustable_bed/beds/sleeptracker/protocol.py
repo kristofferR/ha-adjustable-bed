@@ -37,6 +37,12 @@ PRESETS = ("all_flat", "zero_g", "anti_snore", "user_favorite", "tv_pc", "favori
 # The premium remote draws reported strengths 4/6/8 as one to three bars and
 # any other value as none.
 STRENGTH_LEVELS = {4: "1", 6: "2", 8: "3"}
+# Upper bound for an absolute pulse-count target. The app only sends fixed
+# counts; an STS-60 raised fully reported about 13900 head and 13400 foot
+# pulses (#1668), and the motors stop at their own end limits.
+MAX_PULSE_COUNT = 20000
+# Axes an absolute target was field-verified on (#1668). Lumbar was not tested.
+SEEK_AXES: tuple[Axis, ...] = ("head", "foot")
 # Reported massagePattern 1-3 is Wave Form One/Two/Three; the app draws any
 # other value as off (split processors were seen idling at 4).
 PATTERNS = {1: "one", 2: "two", 3: "three"}
@@ -54,6 +60,10 @@ class Model:
     zones: bool = True
     premium: bool = False
     breeze: bool = False
+
+    @property
+    def axes(self) -> tuple[Axis, ...]:
+        return ("head", "foot", "lumbar") if self.lumbar else ("head", "foot")
 
 
 MODELS = {
@@ -259,6 +269,29 @@ def animation(statements: list[Json], token: str | None) -> bytes:
     )
 
 
+def _pulse_counts(values: tuple[tuple[Axis, int], ...], side: int, delay: int) -> Json:
+    """The app's absolute target statement, as its video sequence sends it."""
+    return {
+        "type": "command",
+        "command": {
+            "pulseCounts": {
+                "position": {"side": side},
+                "pulseCountSettings": [
+                    {"location": axis, "pulseCount": count} for axis, count in values
+                ],
+            }
+        },
+        "startDelayMs": delay,
+    }
+
+
+def seek(axis: Axis, count: int, side: int, token: str | None) -> bytes:
+    """Move one axis to an absolute pulse count; the processor stops it there."""
+    if axis not in SEEK_AXES or type(count) is not int or not 0 <= count <= MAX_PULSE_COUNT:
+        raise ValueError(f"Choose a whole number of pulses from 0 to {MAX_PULSE_COUNT}")
+    return animation([_pulse_counts(((axis, count),), side, 0)], token)
+
+
 def wave(request: Request, side: int, token: str | None) -> bytes:
     strength = {28: 4, 40: 5, 52: 3, 68: 2, 88: 1}[request.frequency]
     return animation(
@@ -301,23 +334,10 @@ def local_animation(side: int, token: str | None) -> bytes:
     def action(feature: str, value: str, delay: int) -> Json:
         return statement({feature: {"position": position, "action": value}}, delay)
 
-    def counts(values: tuple[tuple[str, int], ...], delay: int) -> Json:
-        return statement(
-            {
-                "pulseCounts": {
-                    "position": position,
-                    "pulseCountSettings": [
-                        {"location": axis, "pulseCount": count} for axis, count in values
-                    ],
-                }
-            },
-            delay,
-        )
-
     return animation(
         [
             statement({"preset": {"position": position, "name": "all_flat"}}, 0),
-            counts((("head", 4000), ("foot", 5000)), 11000),
+            _pulse_counts((("head", 4000), ("foot", 5000)), side, 11000),
             action("speakerSync", "off", 15000),
             action("speakerSync", "on", 0),
             action("massage", "toggle", 0),
@@ -326,7 +346,7 @@ def local_animation(side: int, token: str | None) -> bytes:
             action("speakerSync", "on", 0),
             action("massage", "toggle", 0),
             action("speakerSync", "off", 38000),
-            counts((("head", 6000),), 7000),
+            _pulse_counts((("head", 6000),), side, 7000),
             statement({"preset": {"position": position, "name": "all_flat"}}, 34000),
         ],
         token,
@@ -521,12 +541,12 @@ class RemoteSnapshotError(ValueError):
 def status(
     value: dict[str, Json], selected_snapshot: int, previous: dict[str, Json]
 ) -> dict[str, Json]:
-    """Update only the remote and fan fields this reply actually carries.
+    """Update remote, motor and fan state from a processor reply.
 
     The app's remote screen draws zeros for fields a reply omits: no snapshot,
     an unmatched split ordinal, or the strengths and light of a split reply.
     Those are display defaults, not reports, so the last reported value stays.
-    Within a consumed snapshot, a missing field keeps the app's own default.
+    Massage and light fields within a consumed snapshot use the app's defaults.
     """
     snapshots = child(value, "body").get("snapshots", [])
     if not isinstance(snapshots, list):
@@ -547,6 +567,15 @@ def status(
             strength = integer(child(child(snapshot, axis), "massage").get("strength"))
             updates["massage_" + axis + "_strength"] = strength
             updates["massage_" + axis + "_level"] = STRENGTH_LEVELS.get(strength, "off")
+        # A missing or invalid reading is not a report of zero pulses or sync off.
+        for axis in ("head", "foot", "lumbar"):
+            section = snapshot.get(axis)
+            motor = section.get("motor") if isinstance(section, dict) else None
+            count = motor.get("pulseCount") if isinstance(motor, dict) else None
+            if type(count) is int and 0 <= count <= 2147483647:
+                updates[axis + "_pulse_count"] = count
+        if isinstance(sync := snapshot.get("wirelessSync"), bool):
+            updates["wireless_sync"] = sync
         fan_value = child(snapshot, "fan")
         for side in ("left", "right"):
             if (key := side + "IsHeating") in fan_value:

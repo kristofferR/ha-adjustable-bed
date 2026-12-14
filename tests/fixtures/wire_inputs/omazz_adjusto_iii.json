@@ -1,0 +1,8 @@
+{
+  "layouts": {
+    "omazz_adjusto_iii": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb", "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "6e400002-b5a3-f393-e0a9-e50e24dcca9e"]}}
+  },
+  "scenarios": {
+    "omazz_adjusto_iii": {"bed_type": "omazz_adjusto_iii", "entry_data": {"product_type": "RemoteB"}}
+  }
+}

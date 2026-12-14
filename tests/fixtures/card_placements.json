@@ -335,6 +335,9 @@
  "binary_sensor:sleeptracker_wind_down_running": {
   "card_section": "massage"
  },
+ "binary_sensor:sleeptracker_wireless_sync": {
+  "card_section": "hidden"
+ },
  "binary_sensor:smart_sleep_alarm_on": {
   "card_section": "hidden"
  },
@@ -6268,8 +6271,14 @@
  "number:sleepstar_noise_volume": {
   "card_section": "audio"
  },
+ "number:sleeptracker_back_position": {
+  "card_section": "utility"
+ },
  "number:sleeptracker_left_level": {
   "card_section": "climate"
+ },
+ "number:sleeptracker_legs_position": {
+  "card_section": "utility"
  },
  "number:sleeptracker_right_level": {
   "card_section": "climate"
@@ -8249,10 +8258,19 @@
  "sensor:sleeptime_massage_status": {
   "card_section": "massage"
  },
+ "sensor:sleeptracker_foot_pulse_count": {
+  "card_section": "hidden"
+ },
+ "sensor:sleeptracker_head_pulse_count": {
+  "card_section": "hidden"
+ },
  "sensor:sleeptracker_layout": {
   "card_section": "hidden"
  },
  "sensor:sleeptracker_left_commanded_timer_seconds": {
+  "card_section": "hidden"
+ },
+ "sensor:sleeptracker_lumbar_pulse_count": {
   "card_section": "hidden"
  },
  "sensor:sleeptracker_right_commanded_timer_seconds": {

@@ -1,0 +1,22 @@
+{
+  "layouts": {
+    "m_firm_900": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write", "write-without-response"]
+      }
+    }
+  },
+  "scenarios": {
+    "m_firm_900": {
+      "bed_type": "m_firm_900",
+      "entry_data": {"m_firm_900_receiver": "AA:BB:CC:DD:EE:FF"},
+      "scanner": {"backend": "adapter", "source": "wire-snapshot", "rssi": -53, "connectable": true},
+      "startup": ["async_discover_capabilities", "async_on_connect"],
+      "advertisement_hex": "060969466c6578",
+      "prepare_disconnect": true
+    }
+  }
+}

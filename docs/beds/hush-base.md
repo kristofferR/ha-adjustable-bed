@@ -25,7 +25,7 @@
 | Estimated positions | ✅ Back, legs and head tilt, as the product has them; not on products with an alarm (see [Estimated positions](../ESTIMATED_POSITIONS.md)) |
 | Memory Presets | ✅ Recall and save, as the product has them |
 | Massage | ✅ The product's zones, modes and timers |
-| Lights | ✅ RGB strip on products with one; otherwise color and timer |
+| Lights | ✅ Colour, timer and off on products with a light. Some restored profiles use RGB strip controls. |
 | Alarms | ✅ One alarm; repeating alarms on products that have them |
 | Fan and heating | ✅ On products that have them |
 | Music | ✅ On products that have it, once the bed reports music support; **Bluetooth music** is a switch showing the state the bed reports |
@@ -81,7 +81,7 @@ Use `adjustable_bed.hush_base` with a `device_id` and `operation`. All targets v
 | `alarm`, `alarm_cancel` | Single alarm at the next local `hour`:`minute`, recalling `mode`; or cancel it |
 | `repeat_alarm` | Repeating alarm `slot` with `hour`, `minute`, `mode`, `days` and `enabled` |
 | `repeat_delete`, `repeat_query` | Delete a repeating alarm `slot`, or request the list |
-| `time_sync` | Send Home Assistant's local calendar time |
+| `time_sync` | Send Home Assistant's local calendar time, on products with alarms |
 | `sleep_name` | Request the sleep module's advertised name |
 | `snore_detector` | Explicit external status source; five positive 3-second samples recall anti-snore on side 0; zero resets |
 

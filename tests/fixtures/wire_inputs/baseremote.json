@@ -1,0 +1,12 @@
+{
+  "layouts": {
+    "richmat_classic_apps:baseremote:6BRM": {"services": {"0000fff0-0000-1000-8000-00805f9b34fb": ["0000fff2-0000-1000-8000-00805f9b34fb", "0000fff1-0000-1000-8000-00805f9b34fb"]}, "properties": {"0000fff2-0000-1000-8000-00805f9b34fb": ["write"], "0000fff1-0000-1000-8000-00805f9b34fb": ["notify"]}},
+    "richmat_classic_apps:baseremote:6BRM:nordic": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
+    "richmat_classic_apps:baseremote:BURM": {"services": {"0000fee9-0000-1000-8000-00805f9b34fb": ["d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601"]}, "properties": {"d44bc439-abfd-45a2-b575-925416129600": ["write-without-response"], "d44bc439-abfd-45a2-b575-925416129601": ["notify"]}}
+  },
+  "scenarios": {
+    "richmat_classic_apps:baseremote:6BRM": {"bed_type": "richmat_classic_apps", "protocol_variant": "baseremote", "entry_data": {"product_type": "6BRM"}, "factory_kwargs": {"device_name": "6BRM-advertised"}},
+    "richmat_classic_apps:baseremote:6BRM:nordic": {"bed_type": "richmat_classic_apps", "protocol_variant": "baseremote", "entry_data": {"product_type": "6BRM"}, "factory_kwargs": {"device_name": "6BRM-advertised"}},
+    "richmat_classic_apps:baseremote:BURM": {"bed_type": "richmat_classic_apps", "protocol_variant": "baseremote", "entry_data": {"product_type": "BURM"}, "factory_kwargs": {"device_name": "BURM-advertised"}, "receiver_options": {"led": true}}
+  }
+}

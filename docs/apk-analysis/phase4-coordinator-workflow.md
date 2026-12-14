@@ -1,6 +1,7 @@
 # APK Protocol Audit coordinator workflow
 
-How coordinators run the #436 queue. The pinned [analyst prompt](phase4-analyst-prompt.md),
+How coordinators run the APK queue, #1670. The first queue, #436, finished on
+2026-12-13. The pinned [analyst prompt](phase4-analyst-prompt.md),
 [schema](analysis.schema.json), completion gates and clean-room boundary stay as
 they are. Everything around them exists to get merged implementation PRs out
 quickly. Where older wording in #436, #443, #447 or a run handoff is stricter
@@ -54,7 +55,7 @@ stalled for days without one.
 - `FOLLOW-UP` and `PARTIAL` rows with open implementation or static analysis
   come before new analysis. A deferral never ends a unit's work: it stays in
   the queue until it ships or is excluded.
-- Take units from the single ordered queue in #436. #443 holds the method and
+- Take units from the single ordered queue in #1670. #443 holds the method and
   accepted evidence for scheduled rows; #447 is the early-work registry, not
   another queue.
 - Target integration changes at `main`. Verify linked PR states before treating
@@ -65,6 +66,31 @@ stalled for days without one.
 - Untouched bulk ranges start only when the maintainer starts them.
 - Give each stage one owner, and state file ownership before parallel work. One
   coordinator owns tracker publication.
+
+## Permanent evidence library
+
+On Omarchy, use the main checkout's Git directory to locate the library from
+any linked worktree. Run this in the integration repository before staging a run.
+
+```sh
+common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+library="$(dirname "$common")/disassembly/output"
+test -d "$library/phase4-early" || exit 1
+```
+
+If the library is missing, locate the maintainer checkout before continuing.
+Only its ignored `disassembly/output/` tree is excluded from workstation sync.
+Store new acquisition sets in `$library/intake/`. Keep analyses, handoffs,
+ledgers, reconciliation and wire evidence under `$library`.
+Keep code and tests in the task checkout. Never upload
+raw evidence or link the whole library into an analyst's workspace.
+
+Coordinators check the handoff and `phase4-early/` for the exact artifact set
+before scheduling work. Historical copies under `evidence-recovery/` retain
+source paths and conflicting versions. Check actual input and report hashes
+before reuse. A recovered copy does not confer acceptance. Give a fresh attempt
+its own directory and keep accepted reports unchanged. Record paths relative
+to the library in handoffs so removing a worktree cannot break them.
 
 ## Keep the handoff small
 
@@ -131,11 +157,14 @@ cloud features, sleep data and marketing assets.
 Then:
 
 1. Archive every response body untouched under the maintainer checkout's
-   ignored `disassembly/runtime-catalogs/<package>/<date>/`, with a README and,
+   ignored `disassembly/output/runtime-catalogs/<package>/<date>/`, with a README and,
    per request, the URL, method, header names, body, timestamp, HTTP status,
    body SHA-256 and the app source that builds it. Never write a token or key
    value to disk or logs: redact one that appears in a URL, body or response
    and say so in the README. Never commit a raw response.
+   For catalogs stored here, pass `"$library/runtime-catalogs"` as the
+   `CATALOGS` argument to `tools/generate_sleep_assistant_series.py`.
+   Its default lookup only searches the historical location.
 2. When a report is waiting on the catalog, add the response under
    `input/runtime-catalog/` and give the analyst a scoped repair: check its
    provenance against the artifact and reconcile every catalog row without
@@ -224,20 +253,20 @@ Parallel PRs collide on shared tables and generated files. Never hand-merge a
 generated file or keep both sides of a conflict: rerun its generator
 (`scripts/generate_bluetooth_matchers.py`, `scripts/generate_codec_docs.py`,
 `python -m tests.card_placements`, `scripts/wire_snapshot.py`) and copy
-`strings.json` to `translations/en.json`. Then diff `tests/fixtures/wire_snapshot.json`
+`strings.json` to `translations/en.json`. Then diff `tests/fixtures/wire_snapshot/`
 against `origin/main`: every changed frame must be one the PR meant to change.
 
 ## Publish milestones
 
 After acceptance, reopening or implementation changes, update the trackers and
 the published queue in the same task, following [the tracker rules](TRACKERS.md):
-change the affected #436 queue row in place and add one evidence row
+change the affected #1670 queue row in place and add one evidence row
 to #443 or #447. Publish transitions only, never progress. Make one edit per
 transition and check it with `.github/scripts/apk_tracker_guard.py`; no readback
 receipts, delta files or verification scripts.
 
 The last step of every unit, and the one that matters most, is recording its
-implementation PR: link it in the #436 row and the evidence row when it opens
+implementation PR: link it in the #1670 row and the evidence row when it opens
 and again when it merges, regenerate the queue view with
 `.github/scripts/apk_queue_view.py`, and update the live status page. The unit
 is not finished until they all show the PR.

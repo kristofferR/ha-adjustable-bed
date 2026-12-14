@@ -258,7 +258,8 @@ CASES = [
         'resident',
         {},
         [
-            [0, '62741525-52f9-8864-b1ab-3b3a8d65950b', True, 'e780017e0002030405', 1, 0],
+            # Resident reads the model one second into startup, before this explicit sync.
+            [0, '62741525-52f9-8864-b1ab-3b3a8d65950b', True, 'e780017e0002030406', 1, 0],
             [100, '62741525-52f9-8864-b1ab-3b3a8d65950b', True, '0802e18001', 1, 0],
         ],
         id='resident',
@@ -364,6 +365,9 @@ async def test_betterliving2_shared_clock_uses_accepted_app_literal(
         ):
             await controller.sync_clock()
 
+    # The P2/P3 startup alarm reply triggers a STOP. It holds the write lock
+    # for one simulated ATT write before the explicit clock command can run.
+    offset_ms = 0 if protocol == "p1" else 7
     assert await capture(f"betterliving2:{protocol}:2", sync) == [
-        [0, characteristic, True, expected, 1, 0]
+        [offset_ms, characteristic, True, expected, 1, 0]
     ]

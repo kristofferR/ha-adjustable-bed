@@ -196,8 +196,11 @@ Other incoming routes have no bed-state consumer; raw diagnostics retain them.
 ### STOP and release behavior
 
 - **Seat:** movement repeats the move command at the configured pulse count and
-  delay, then sends that motor's stop command with a fresh cancel event. Stop
-  all sends `stop_all`, or each motor's stop on Seat 3.
+  delay, then sends that motor's stop command with a fresh cancel event.
+  Stop all sends each supported axis's release on the selected side or sides.
+  The ISleep, Floyd Home and Rize Beds 1.4.2 apps use the misleadingly named
+  `ALL_MOTOR_STOP` values for Flat. The legacy Seat routes avoid those values
+  on STOP. Hardware behavior on earlier models remains unverified.
 - **Floyd Home:** one start, a timed hold, then the matching release to the
   original node address; a cancellation never suppresses the release. Flat is
   never the emergency release.
@@ -378,7 +381,6 @@ bound to one seat).
 | Foot up / down / stop | `0x04` / `0x05` / `0x06` | `0x0D` / `0x0E` / `0x0F` | `0x16` / `0x17` / `0x18` |
 | Back up / down / stop | `0x7A` / `0x7B` / `0x7C` | `0x7D` / `0x7E` / `0x7F` | none |
 | Waist (lumbar) up / down / stop | `0x83` / `0x84` / `0x85` | `0x86` / `0x87` / `0x88` | `0x19` / `0x1A` / `0x1B` |
-| Stop all | `0x1C` | `0x1D` | none |
 | Head (back) setting | `0x4D` | `0x4E` | none |
 | Leg setting | `0x4F` | `0x50` | none |
 | Flat | `0x68` | `0x69` | none |
@@ -398,7 +400,6 @@ bound to one seat).
 
 - **Back** sends the back row on back products; otherwise back uses the head row.
 - **Waist** needs a waist product; Seat 3 always has it.
-- **Stop all**: Seat 3 sends each motor's stop instead.
 - **Head and leg settings** carry the 0-100 target in the parameter byte.
 - **Book** and **Leisure** need a Book or Leisure product, and **lights** a
   light product.

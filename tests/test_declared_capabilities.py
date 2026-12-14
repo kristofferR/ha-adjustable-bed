@@ -8,15 +8,13 @@ controller merely inherited, and the button it creates fails when pressed.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
+from scripts import wire_store
 
-_SNAPSHOT = Path(__file__).parent / "fixtures" / "wire_snapshot.json"
 _PROGRAMMING_ERRORS = frozenset({"AttributeError", "IndexError", "KeyError", "TypeError"})
 
 
 def test_no_declared_command_fails_with_a_programming_error() -> None:
-    scenarios = json.loads(_SNAPSHOT.read_text())["scenarios"]
+    scenarios = wire_store.load()["scenarios"]
     broken = {
         f"{name}:{command}": result["error"]
         for name, scenario in scenarios.items()

@@ -11,7 +11,6 @@ ceiling can end the hold.
 from __future__ import annotations
 
 import asyncio
-import json
 from collections.abc import AsyncIterator
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -40,6 +39,7 @@ from custom_components.adjustable_bed.controller_factory import create_controlle
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.execution import HOLD_CEILING_MS, LATCHED_HOLD_CEILING_MS
 from custom_components.adjustable_bed.services import async_register_services
+from scripts import wire_inputs
 from tests.hold_lease_wire import _tool, virtual_clock
 
 # Added to the stub's own 7 ms: an acknowledged write through a proxy.
@@ -80,8 +80,7 @@ class Bed:
 @pytest.fixture
 async def bed(hass: HomeAssistant, request: pytest.FixtureRequest) -> AsyncIterator[Bed]:
     tool = _tool()
-    scenario = {s.id: s for s in tool.build_scenarios()}[request.param]
-    layout = json.loads(tool.LAYOUTS_PATH.read_text())[scenario.layout_id or scenario.id]
+    scenario, layout = wire_inputs.case(request.param)
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
@@ -164,6 +163,34 @@ async def test_a_renewed_stream_hold_control_stops_at_30_s(bed: Bed) -> None:
     assert HOLD_CEILING_MS - 1000 < last_held <= HOLD_CEILING_MS
     # The controller's release still followed.
     assert frames[-1][1] != held
+    assert bed.coordinator._command_scheduler.recent_records[-1].outcome is CommandOutcome.EXPIRED
+
+
+@pytest.mark.parametrize(
+    ("bed", "refresh_ms"),
+    [("comfort_enhancements:mc2", 200), ("okimattmotion", 100)],
+    indirect=["bed"],
+)
+@pytest.mark.parametrize(("lease_ms", "release_ms"), [(610, 632), (650, 650)])
+async def test_lease_expiry_interrupts_repeat_delay_but_finishes_submitted_write(
+    bed: Bed, refresh_ms: int, lease_ms: int, release_ms: int
+) -> None:
+    await bed.controller.async_discover_capabilities()
+    # Both start their last 32 ms write at 600 ms. Expire during it or between ticks.
+    began = round(bed.clock.time() * 1000)
+    await bed.hass.services.async_call(
+        DOMAIN,
+        "timed_move",
+        {
+            "device_id": ["bed"], "motor": "back", "direction": "up",
+            "duration_ms": lease_ms, "hold_owner": "card", "hold_generation": 1,
+        },
+        blocking=True,
+    )
+    frames = bed.frames(began)
+    moves = list(range(0, 601, refresh_ms))
+    assert [at for at, data in frames if data == "e5fe160000000105"] == moves
+    assert frames[len(moves)] == (release_ms, "e5fe160000000006")
     assert bed.coordinator._command_scheduler.recent_records[-1].outcome is CommandOutcome.EXPIRED
 
 

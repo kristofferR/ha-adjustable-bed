@@ -411,6 +411,7 @@ async def test_acknowledged_toggle_does_not_require_a_followup_link():
 
 async def test_disconnect_during_okin_light_toggle_does_not_republish_stale_state():
     client = receiver("p3")
+    client._recorder = SimpleNamespace(publish=Mock())
     coordinator, controller = await connected(client, raw=OKIN_NAME)
     rx = client.services.get_characteristic(P3.notify_characteristic)
     _, notify = client.start_notify.await_args.args

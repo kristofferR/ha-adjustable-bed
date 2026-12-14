@@ -1,0 +1,18 @@
+{
+  "layouts": {
+    "paramount": {
+      "services": {
+        "32112022-0177-49cf-a554-254de334cae0": ["34670381-0ca7-47bc-abe3-e1e0dbf25240", "34670381-0ca7-47bc-abe3-e1e0dbf25241"],
+        "4a01231e-b9dd-469a-a33f-58ae392be7b0": ["4e87d8b0-a810-44da-bd51-e4f983ed88a0"]
+      },
+      "properties": {
+        "34670381-0ca7-47bc-abe3-e1e0dbf25240": ["write"],
+        "34670381-0ca7-47bc-abe3-e1e0dbf25241": ["indicate"],
+        "4e87d8b0-a810-44da-bd51-e4f983ed88a0": ["read"]
+      }
+    }
+  },
+  "scenarios": {
+    "paramount": {"bed_type": "paramount"}
+  }
+}

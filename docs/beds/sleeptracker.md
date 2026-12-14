@@ -29,7 +29,9 @@ controls the bed directly over Bluetooth, as Tempur Sleeptracker-AI
 | Feature | Supported |
 |---------|-----------|
 | Motor Control | ✅ Back, legs, lumbar (layout-dependent; generic layout back and legs) |
-| Position Feedback | ❌ |
+| Position Feedback | ⚠️ Motor positions in pulses on processors that report them |
+| Position Control | ⚠️ Back and legs targets in pulses on ProSmart, Slim ProSmart and ActiveBreeze layouts |
+| Wireless sync | ✅ Read-only status when reported |
 | Presets | ✅ Flat, Zero G, Anti-Snore, TV, favorite 1 / favorite 2 (layout-dependent) |
 | Preset save | ✅ Zero G, Anti-Snore, TV and favorites; Flat cannot be saved; processor types 5, 6 and 7 disable saving |
 | Massage | ✅ Pattern on all layouts; head/foot steps on supported layouts; premium 28/40 Hz, wave, wind-down, strength and pattern selects |
@@ -112,8 +114,9 @@ its Tempur-specific massage and preset workarounds are removed.
 
 - These are app controls, not a measurement of physical motor count. Wire
   `head` is exposed as HA **Back**, and wire `foot` as **Legs**.
-- The bed reports no position, angle, percentage or height. Raw
-  motor/massager bitfields remain diagnostic metadata and never create
+- The generic layout has no lumbar position sensor. The processor does not
+  report bed height.
+- Raw motor and massager bitfields are diagnostic metadata. They never create
   additional axes.
 - Select the persisted app layout explicitly. Hello names `SLIM_GOOD`,
   `SLIM_BETTER` and `SLIM_BEST` alias 17, 18 and 19 in the app, while saved Slim
@@ -151,6 +154,7 @@ number. The token is omitted when there is none.
 | Move up / down | `motor-command` | `{"movement": {"position": {"side": <unit>, "location": "head"\|"foot"\|"lumbar"}, "action": "up"\|"down", "ticks": 4, "waitForResponse": false}}` | One increment per reply |
 | Axis stop | `motor-command` | `{"movement": {"position": {"side": <unit>, "location": <axis>}, "action": "stop"}}` | Release cleanup for that axis |
 | Stop All | `motor-command` | `{"stop": {"action": "all", "position": {"side": <unit>}}}` | All features; also stops the local motor/massage animation |
+| Move to position | `motor-animation` | `{"statement": {"type": "sequence", "statements": [{"type": "command", "command": {"pulseCounts": {"position": {"side": <unit>}, "pulseCountSettings": [{"location": "head"\|"foot", "pulseCount": <count>}]}}, "startDelayMs": 0}]}}` | The local animation's pulse count statement alone; the processor stops the motor at the count |
 | Read motor status | `motor-status` | none | Status refresh |
 
 ### Presets
@@ -229,6 +233,24 @@ written to the authentication characteristic. See
 - Movement's local hold deadline ends a normal hold after the last increment's
   reply; an earlier ATT or reply timeout propagates after fresh axis cleanup and
   session closure.
+
+### Position targets
+
+- **Back position** and **Legs position** set a target from 0 to 20000 pulses
+  on the ProSmart, Slim ProSmart and ActiveBreeze layouts, the ones whose app
+  sends pulse counts. Each shows the last reported count.
+- The app sends pulse counts only inside its local animation. An ActiveBreeze
+  small STS-60 owner confirmed free targets for back and legs in
+  [issue #1668](https://github.com/kristofferR/ha-adjustable-bed/issues/1668):
+  the motor ends exactly on the count, a fully raised base reported about
+  13900 back and 13400 legs pulses, and a higher target stops at the motor's
+  own limit. Lumbar targets are untested, so lumbar has no target.
+- The processor reports positions only when asked. After the target, Home
+  Assistant reads motor status every 2 seconds until the count reaches the
+  target or stops changing, for at most 2 minutes.
+- A command sent during a target move ends the move and is itself ignored.
+  A new target therefore waits for the running one. Stop and other controls
+  end the move with Stop All first, so their own command still runs.
 
 ### Presets and memory
 
@@ -329,7 +351,28 @@ status snapshot, independent of the configured snapshot side.
 
 ## State
 
-Refresh reads motor status.
+### Motor positions and wireless sync
+
+On the device page, enable **Back motor position**, **Legs motor position**,
+**Lumbar motor position** (where available) and **Wireless sync** under
+diagnostics. These read-only sensors are disabled by default. Layouts with
+[position targets](#position-targets) show back and legs through their
+**Back position** and **Legs position** controls instead of sensors.
+
+A single status snapshot can report `motor.pulseCount` under `head`, `foot`
+and `lumbar`, plus a separate `wirelessSync` flag. The processor supplies no
+calibration for degrees or percentages, so Home Assistant shows pulses.
+Each sensor stays unknown until its first reading. Zero pulses and sync off
+are valid readings. Missing fields and two-snapshot replies leave these
+readings unchanged.
+
+Home Assistant reads motor status on connection, when you refresh and while
+a position target runs. Command replies can also update the readings. The
+processor does not report positions by itself during or after a move, not
+even after a remote press
+([issue #1668](https://github.com/kristofferR/ha-adjustable-bed/issues/1668)).
+
+### Other reported state
 
 - One snapshot reports pattern, raw head/foot massage strength and safety light.
   Two snapshots report only the selected ordinal's pattern.
@@ -341,7 +384,6 @@ Refresh reads motor status.
 - Within a consumed snapshot, a missing field still takes the app's default.
 - Climate updates only from a single snapshot's nested fan object, clamps levels
   to 0–3 and retains absent fields.
-- There is no invented frequency, timer or axis feedback.
 - Disconnect clears authentication but keeps the last reported state, because
   the processor drops the link shortly after each command; the next connection's
   status replaces it.
@@ -399,3 +441,6 @@ Based on Sleeptracker 3.6.2 (`com.fullpower.applications.horizon`). An
 ActiveBreeze STS-60 user has confirmed setup, strength/climate readback, Wave
 Form One and lumbar movement in
 [issue #693](https://github.com/kristofferR/ha-adjustable-bed/issues/693).
+An ActiveBreeze small STS-60 snapshot shows motor pulse counts and wireless
+sync in [issue #1668](https://github.com/kristofferR/ha-adjustable-bed/issues/1668),
+where the same owner also confirmed back and legs position targets.

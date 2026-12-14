@@ -473,16 +473,18 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
             break
         else:
             self._n = 10
-        # The artifact maps both head and foot patterns to the HEAD bar.
+        # BedSense routes both sets of tokens to the head bar. Adjustable
+        # bed 8.0 has a separate foot bar for the second set.
+        second_bar = self.profile.massage_02_bar
         bars = (
             ("01 00", "head", 0),
             ("01 1E", "head", 20),
             ("01 1F", "head", 40),
             ("01 20", "head", 60),
-            ("02 00", "head", 0),
-            ("02 21", "head", 20),
-            ("02 22", "head", 40),
-            ("02 23", "head", 60),
+            ("02 00", second_bar, 0),
+            ("02 21", second_bar, 20),
+            ("02 22", second_bar, 40),
+            ("02 23", second_bar, 60),
             ("03 24", "wave", 15),
             ("03 25", "wave", 30),
             ("03 26", "wave", 45),
@@ -494,7 +496,8 @@ class BedSenseController(ProfileExecution[BedSenseProfile], BedController):
                 break
         else:
             if "00 1C" in s:
-                self._state.update({self._key("head_bar"): 0, self._key("wave_bar"): 0})
+                for bar in ("head", second_bar, "wave"):
+                    self._state[self._key(f"{bar}_bar")] = 0
         # Independent tests in the artifact; a later match takes precedence.
         circulation = (
             ("FF FF FF FF 05 00 00 00 E7 97 4A ", "whole_body"),

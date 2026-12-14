@@ -1,0 +1,51 @@
+{
+  "layouts": {
+    "dandy_home": {
+      "services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]},
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response", "write"],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]
+      }
+    },
+    "dandy_home:writer_only": {
+      "services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e"]},
+      "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"]}
+    }
+  },
+  "scenarios": {
+    "dandy_home": {
+      "bed_type": "dandy_home",
+      "entry_data": {"dandy_home_confirmed_address": "AA:BB:CC:DD:EE:FF"},
+      "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect"],
+      "advertisement_hex": "04ff4f4b36",
+      "scanner": {"backend": "adapter", "source": "00:00:00:00:00:01", "name": "Offline demo", "connectable": true, "rssi": -50},
+      "environment": {"bluez_writers": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": null}},
+      "receiver_options": {"alarm_dialect": "version_6"}
+    },
+    "dandy_home:box_info": {
+      "bed_type": "dandy_home",
+      "entry_data": {"dandy_home_confirmed_address": "AA:BB:CC:DD:EE:FF"},
+      "layout_id": "dandy_home",
+      "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect"],
+      "advertisement_hex": "",
+      "scanner": {"backend": "adapter", "source": "00:00:00:00:00:01", "name": "smartbed0123456789", "connectable": true, "rssi": -50},
+      "environment": {"bluez_writers": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": null}},
+      "receiver_options": {"alarm_dialect": "box_info"}
+    },
+    "dandy_home:legacy": {
+      "bed_type": "dandy_home",
+      "entry_data": {"dandy_home_confirmed_address": "AA:BB:CC:DD:EE:FF"},
+      "layout_id": "dandy_home",
+      "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect"],
+      "advertisement_hex": "08ff5900444f540000",
+      "scanner": {"backend": "adapter", "source": "00:00:00:00:00:01", "name": "Receiver-12345678", "connectable": true, "rssi": -50},
+      "environment": {"bluez_writers": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": null}},
+      "receiver_options": {"alarm_dialect": "legacy"}
+    },
+    "dandy_home:writer_only": {
+      "bed_type": "dandy_home",
+      "entry_data": {"dandy_home_confirmed_address": "AA:BB:CC:DD:EE:FF"},
+      "startup": ["async_discover_capabilities", "async_on_connect:none"]
+    }
+  }
+}

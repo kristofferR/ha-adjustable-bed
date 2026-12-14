@@ -1,0 +1,9 @@
+{
+  "layouts": {
+    "instant_comfort:anm5:four": {"properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["write"], "0000ffe2-0000-1000-8000-00805f9b34fb": ["notify"]}, "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb", "0000ffe2-0000-1000-8000-00805f9b34fb"]}}
+  },
+  "scenarios": {
+    "instant_comfort": {"bed_type": "instant_comfort", "protocol_variant": "malouf", "entry_data": {"product_type": "pf4"}, "layout_id": "personal_comfort"},
+    "instant_comfort:anm5:four": {"bed_type": "instant_comfort", "protocol_variant": "anm5", "entry_data": {"product_type": "four"}, "receiver_options": {"two_channel_on_reconnect": true}}
+  }
+}

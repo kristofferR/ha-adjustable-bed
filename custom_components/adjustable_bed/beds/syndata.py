@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from bleak import BleakClient
@@ -38,7 +39,9 @@ class SynDataController(BedController):
             raise ConnectionError("Serial/PID physical session changed")
         return current
 
-    async def _send(self, frame: bytes, link: Link, *, cleanup: bool = False) -> None:
+    async def _send(
+        self, frame: bytes | Callable[[], bytes], link: Link, *, cleanup: bool = False
+    ) -> None:
         self._live(link)
 
         def verify() -> None:
@@ -46,7 +49,7 @@ class SynDataController(BedController):
 
         await self._write_gatt_with_retry(
             codec.WRITE,
-            frame,
+            frame if isinstance(frame, bytes) else b"",
             1,
             0,
             asyncio.Event() if cleanup else self._coordinator.cancel_command,
@@ -54,6 +57,7 @@ class SynDataController(BedController):
             characteristic=link.write,
             expected_client=link.client,
             before_write=verify,
+            command_factory=None if isinstance(frame, bytes) else frame,
             settle_write=self.settle_writes,
             track_command_write=True,
         )

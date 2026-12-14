@@ -1204,13 +1204,24 @@ async def test_c2rm_mode_keys_are_the_preset_gesture_select(clock):
     assert frames(c.client) == ["22", "6e", "21", "6e"]
 
 
-@pytest.mark.parametrize(("code", "press", "raw"), [
-    ("A3RM", lambda controller: controller.program_memory(1), "43"),
-    ("A3RM", lambda controller: controller.program_memory(2), "45"),
-    ("ONRM", lambda controller: controller.preset_flat(), "38"),
+@pytest.mark.parametrize(("code", "save_1", "save_2"), [
+    ("A3RM", "2b", "2c"),
+    ("MMRM", "43", "45"),
+    ("R2RM", "43", "45"),
 ])
-async def test_bare_link_uses_the_widgets_old_bytes(code, press, raw, clock):
+async def test_bare_memory_buttons_use_the_loaded_short_and_long_bindings(code, save_1, save_2, clock):
+    # A3RM saves on long press (P2-layout-042/050). MMRM and R2RM have
+    # separate short-press save buttons (P2-layout-383/385).
     controller, c = make(code)
     await controller.start_notify()
-    await press(controller)
-    assert frames(c.client) == [raw, "6e"]
+    for slot in (1, 2):
+        await controller.preset_memory(slot)
+        await controller.program_memory(slot)
+    assert frames(c.client) == ["42", "6e", save_1, "6e", "44", "6e", save_2, "6e"]
+
+
+async def test_onrm_bare_flat_uses_the_widgets_old_short_byte(clock):
+    controller, c = make("ONRM")
+    await controller.start_notify()
+    await controller.preset_flat()
+    assert frames(c.client) == ["38", "6e"]

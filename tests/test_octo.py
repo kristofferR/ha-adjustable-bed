@@ -83,6 +83,7 @@ from custom_components.adjustable_bed.switch import (
     AdjustableBedSwitch,
     _switch_entities_for,
 )
+from tests.hold_lease_wire import virtual_clock
 from tests.state_helpers import published
 
 _REAL_OCTO_DISCOVER_FEATURES = OctoController.discover_features
@@ -1067,6 +1068,48 @@ class TestOctoPinAuth:
             await task
         assert controller._keepalive_task is None
 
+    @pytest.mark.parametrize("early_reply", [False, True])
+    async def test_pin_refresh_resumes_after_enrollment_on_the_same_link(
+        self, early_reply: bool
+    ) -> None:
+        client = MagicMock(is_connected=True, services=[], write_gatt_char=AsyncMock())
+        co = MagicMock(client=client, cancel_command=asyncio.Event())
+        co.entry.data = {}
+        ctrl = OctoController(co, pin="" if early_reply else "1234")
+        ctrl._session_ready = ctrl._pin_feature_active = ctrl._has_pin = True
+
+        async def execute(command, **kwargs):
+            await command(ctrl)
+
+        def report(*args, **kwargs):
+            ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_SET, [])
+
+        co.async_execute_controller_command = AsyncMock(side_effect=execute)
+        with virtual_clock():
+            await ctrl.start_keepalive()
+            ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_CLEARED, [])
+            await asyncio.sleep(26)
+            client.write_gatt_char.assert_not_awaited()
+            assert ctrl._keepalive_task is None
+            try:
+                if early_reply:
+                    client.write_gatt_char.side_effect = report
+                await ctrl.enroll_pin("1234")
+                client.write_gatt_char.side_effect = None
+                if not early_reply:
+                    await asyncio.sleep(26)
+                    co.async_execute_controller_command.assert_not_awaited()
+                    report()
+                await asyncio.sleep(26)
+                co.async_execute_controller_command.assert_awaited_once()
+                assert client.write_gatt_char.await_args.args[1] == ctrl._build_packet(
+                    [0x20, octo_module.OCTO_SYSTEM_PIN_AUTH], [1, 2, 3, 4]
+                )
+            finally:
+                await ctrl.stop_keepalive()
+            report()
+            assert ctrl._keepalive_task is None
+
     async def test_periodic_pin_keepalive_does_not_start_without_configured_pin(self) -> None:
         coordinator = MagicMock()
         coordinator.entry.data = {}
@@ -1143,12 +1186,15 @@ class TestOctoPinAuth:
         hass: HomeAssistant,
         mock_octo_config_entry,
         mock_octo_ready_transport,
-        mock_coordinator_connected,
+        mock_bleak_client: MagicMock,
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """A reconnect may send PIN first, but cannot dispatch the waiting action."""
         coordinator = AdjustableBedCoordinator(hass, mock_octo_config_entry)
         await coordinator.async_connect()
+        expected_pin = cast(OctoController, coordinator.controller)._build_packet(
+            [0x20, octo_module.OCTO_SYSTEM_PIN_AUTH], [1, 2, 3, 4]
+        )
         await coordinator.async_disconnect()
 
         ready_discovery = OctoController.discover_features
@@ -1161,30 +1207,13 @@ class TestOctoPinAuth:
             return complete
 
         pin_sent = asyncio.Event()
-        original_write = OctoController._write_octo_command
 
-        async def capture_pin(
-            controller: OctoController,
-            command: list[int],
-            data: list[int] | None = None,
-            repeat_count: int = 1,
-            repeat_delay_ms: int = 100,
-            cancel_event: asyncio.Event | None = None,
-        ) -> None:
-            if command == [0x20, 0x43]:
+        async def capture_pin(uuid: str, packet: bytes, *, response: bool) -> None:
+            if uuid == OCTO_CHAR_UUID and packet == expected_pin and not response:
                 pin_sent.set()
-                return
-            await original_write(
-                controller,
-                command,
-                data,
-                repeat_count,
-                repeat_delay_ms,
-                cancel_event,
-            )
 
         monkeypatch.setattr(OctoController, "discover_features", locked_discovery)
-        monkeypatch.setattr(OctoController, "_write_octo_command", capture_pin)
+        mock_bleak_client.write_gatt_char.side_effect = capture_pin
         command_started = asyncio.Event()
 
         async def ordinary(_controller: BedController) -> None:
@@ -1197,7 +1226,7 @@ class TestOctoPinAuth:
                 read_positions_after_operation=False,
             )
         )
-        await pin_sent.wait()
+        await asyncio.wait_for(pin_sent.wait(), timeout=1)
         assert command_started.is_set() is False
 
         controller = cast(OctoController, coordinator.controller)
@@ -3759,6 +3788,111 @@ class TestPinReauth:
         controller.send_pin = AsyncMock(side_effect=_send_pin)
         return controller, coordinator, order
 
+    @pytest.mark.parametrize(
+        "notice", [octo_module.OCTO_SYSTEM_PIN_CLEARED, octo_module.OCTO_SYSTEM_PIN_NEED]
+    )
+    async def test_pinless_report_supersedes_delayed_lock_recovery(
+        self, monkeypatch: pytest.MonkeyPatch, notice: int
+    ) -> None:
+        ctrl, coordinator, order = self._ctrl()
+        monkeypatch.setattr(octo_module, "OCTO_PIN_LOCK_RETRY_DELAY_SECONDS", 0)
+        ctrl._handle_pin_notification(OCTO_SYSTEM_PIN_LOCK, [])
+        retry = ctrl._pin_resend_task
+        assert retry is not None
+        await asyncio.sleep(0)
+        ctrl._handle_pin_notification(notice, [])
+        with pytest.raises(asyncio.CancelledError):
+            await retry
+        assert ctrl._has_pin is False and ctrl._pin_locked is False
+        assert not ctrl._pin_retry_pending
+        assert not order
+        coordinator.async_stop_command.assert_not_awaited()
+
+    async def test_clear_ends_pending_pin_wait_without_recording_acceptance(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        ctrl, co, _ = self._ctrl()
+        monkeypatch.setattr(octo_module, "OCTO_PIN_ACCEPTANCE_TIMEOUT", 0.1)
+        ctrl._pin_sent = ctrl._pin_locked = True
+        waiter = asyncio.create_task(ctrl.async_wait_for_pin_acceptance(co.cancel_command))
+        await asyncio.sleep(0)
+        assert not waiter.done()
+        ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_CLEARED, [])
+        await waiter
+        assert ctrl.normal_controls_available
+        assert ctrl._pin_state_accepted is None
+        assert not ctrl._pin_sent
+
+    @pytest.mark.parametrize("action", ["authenticate", "refresh", "enroll"])
+    @pytest.mark.parametrize("change", ["client", "session", "notification"])
+    async def test_queued_pin_write_rechecks_receiver_before_sending(
+        self, action: str, change: str
+    ) -> None:
+        client = MagicMock(is_connected=True, services=[], write_gatt_char=AsyncMock())
+        co = MagicMock(client=client, cancel_command=asyncio.Event())
+        co.entry.data = {}
+        ctrl = OctoController(co, pin="" if action == "enroll" else "1234")
+        ctrl._session_ready = ctrl._pin_feature_active = True
+        ctrl._has_pin = action != "enroll"
+        ctrl._pin_locked = action == "authenticate"
+        async with ctrl._ble_lock:
+            if action == "enroll":
+                task = asyncio.create_task(ctrl.enroll_pin("0369"))
+            elif action == "refresh":
+                task = asyncio.create_task(ctrl._send_keepalive_pin())
+            else:
+                task = asyncio.create_task(ctrl.async_wait_for_pin_acceptance(co.cancel_command))
+            await asyncio.sleep(0)
+            assert not task.done()
+            if change == "client":
+                co.client = MagicMock(is_connected=True, services=[], write_gatt_char=AsyncMock())
+            elif change == "session":
+                ctrl.on_disconnect()
+                ctrl._session_ready = True
+            elif action == "enroll":
+                ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_SET, [])
+            else:
+                ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_CLEARED, [])
+
+        if change != "notification":
+            with pytest.raises(ConnectionError):
+                await task
+        elif action == "enroll":
+            with pytest.raises(ValueError, match="without a PIN"):
+                await task
+        else:
+            await task
+        client.write_gatt_char.assert_not_awaited()
+        co.client.write_gatt_char.assert_not_awaited()
+        assert not ctrl._pin_sent
+        assert ctrl._pin_last_auth_at is None
+        if action == "enroll":
+            assert not ctrl._pin
+
+    async def test_queued_pin_ignores_rejection_before_submission(self) -> None:
+        client = MagicMock(is_connected=True, services=[], write_gatt_char=AsyncMock())
+        co = MagicMock(client=client, cancel_command=asyncio.Event())
+        co.entry.data = {}
+        ctrl = OctoController(co, pin="1234")
+        ctrl._session_ready = ctrl._pin_feature_active = ctrl._has_pin = ctrl._pin_locked = True
+
+        async def accept(*args, **kwargs):
+            assert not ctrl._pin_state_event.is_set()
+            assert ctrl._pin_state_accepted is None
+            asyncio.get_running_loop().call_soon(
+                ctrl._handle_pin_notification, octo_module.OCTO_SYSTEM_PIN_STATE, [1]
+            )
+
+        client.write_gatt_char.side_effect = accept
+        async with ctrl._ble_lock:
+            task = asyncio.create_task(ctrl.async_wait_for_pin_acceptance(co.cancel_command))
+            await asyncio.sleep(0)
+            assert not task.done()
+            ctrl._handle_pin_notification(octo_module.OCTO_SYSTEM_PIN_STATE, [0])
+        await task
+        client.write_gatt_char.assert_awaited_once()
+        assert ctrl.normal_controls_available
+
     async def test_pin_lock_schedules_resend(self, monkeypatch: pytest.MonkeyPatch):
         ctrl, coordinator, order = self._ctrl()
         monkeypatch.setattr(
@@ -3813,23 +3947,16 @@ class TestPinReauth:
         stop = controller._build_packet([0x02, 0x73])
         pin = controller._build_packet([0x20, 0x43], [1, 2, 3, 4])
 
-        async def scheduled_write(
-            command: bytes,
-            repeat_count: int = 1,
-            repeat_delay_ms: int = 100,
-            cancel_event: asyncio.Event | None = None,
-        ) -> None:
-            del repeat_count, repeat_delay_ms
+        async def scheduled_write(uuid: str, command: bytes, *, response: bool) -> None:
+            assert uuid == OCTO_CHAR_UUID and not response
             packets.append(command)
             if command == move:
                 hold_write_started.set()
-                assert cancel_event is not None
-                await cancel_event.wait()
+                await coordinator.cancel_command.wait()
             elif command == pin:
                 controller._handle_pin_notification(OCTO_SYSTEM_PIN_STATE, [1])
 
-        monkeypatch.setattr(controller, "write_command", scheduled_write)
-        mock_bleak_client.write_gatt_char.reset_mock()
+        mock_bleak_client.write_gatt_char.side_effect = scheduled_write
         hold_task = asyncio.create_task(
             coordinator.async_execute_controller_command(
                 lambda active: cast(OctoController, active).hold_control("back_up", 60_000),
@@ -3837,7 +3964,7 @@ class TestPinReauth:
                 read_positions_after_operation=False,
             )
         )
-        await hold_write_started.wait()
+        await asyncio.wait_for(hold_write_started.wait(), timeout=1)
         controller._handle_pin_notification(OCTO_SYSTEM_PIN_LOCK, [])
         retry_task = controller._pin_resend_task
         assert retry_task is not None

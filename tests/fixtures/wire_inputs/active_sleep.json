@@ -1,0 +1,16 @@
+{
+  "layouts": {
+    "active_sleep": {
+      "services": {"bc2f4cc6-aaef-4351-9034-d66268e328f0": ["06d1e5e7-79ad-4a71-8faa-373789f7d93c"]},
+      "properties": {"06d1e5e7-79ad-4a71-8faa-373789f7d93c": ["write", "notify"]}
+    }
+  },
+  "scenarios": {
+    "active_sleep": {
+      "bed_type": "active_sleep",
+      "entry_data": {"active_sleep_auth_id": "0123456789ABCDEF"},
+      "layout_id": "active_sleep",
+      "startup": ["async_discover_capabilities", "async_on_connect"]
+    }
+  }
+}

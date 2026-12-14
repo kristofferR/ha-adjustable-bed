@@ -226,6 +226,18 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
         return "light_toggle" in (self.profile.codes or {})
 
     @property
+    def supports_light_toggle_control(self) -> bool:
+        return self.supports_lights
+
+    @property
+    def retained_entity_keys(self) -> frozenset[tuple[str, str]]:
+        # Earlier versions exposed both controls on remotes without a light command.
+        gate = type(self).supports_light_toggle_control
+        if gate is RichmatProfileController.supports_light_toggle_control and not self.supports_lights:
+            return frozenset({("button", "toggle_light"), ("light", "under_bed_lights_assumed")})
+        return super().retained_entity_keys
+
+    @property
     def has_pillow_support(self) -> bool:
         return "pillow_up" in (self.profile.codes or {})
 
@@ -323,7 +335,6 @@ class RichmatProfileController(ProfileExecution[RichmatProfile], BedController):
                 "Invalid memory number %d (valid: 1-%d)", memory_num, len(self.profile.memory)
             )
 
-    # Every fixed-table route has these buttons.
     async def lights_toggle(self) -> None:
         await self._send("light_toggle")
 

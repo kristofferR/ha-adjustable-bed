@@ -485,7 +485,7 @@ async def test_snapshot_property_routes_send_real_modes_without_changing_frames(
     from tests.hold_lease_wire import _tool
 
     tool = _tool()
-    original = tool.FakeClient.write_gatt_char
+    original = tool.WireClient.write_gatt_char
     observed = []
 
     async def record(client, char, data, response=None):
@@ -494,7 +494,7 @@ async def test_snapshot_property_routes_send_real_modes_without_changing_frames(
         observed.append((tuple(char.properties), response))
         await original(client, char, data, response=response)
 
-    monkeypatch.setattr(tool.FakeClient, "write_gatt_char", record)
+    monkeypatch.setattr(tool.WireClient, "write_gatt_char", record)
     ids = [f"konfurt:{variant}:{mode}" for mode in ("write", "no_response")]
     captures = (await tool.capture_all(ids))["scenarios"]
     assert set(captures) == set(ids)
@@ -502,8 +502,12 @@ async def test_snapshot_property_routes_send_real_modes_without_changing_frames(
     for sid, expected in zip(ids, (True, False), strict=True):
         entry = deepcopy(captures[sid])
         assert not entry.get("build_error") and not entry.get("gaps")
+        mode = "write" if expected else "write-without-response"
+        setup = entry["setup"]
+        assert setup.pop("properties") == ("read", mode, "notify", "indicate")
+        assert setup["gatt"]["properties"].pop(app.WRITE) == [mode]
         flags = []
-        for command in entry["commands"].values():
+        for command in (*entry["commands"].values(), *entry["second"]["commands"].values()):
             for event in command.get("writes", ()):
                 if isinstance(event[2], bool):
                     flags.append(event[2])
