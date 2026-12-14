@@ -210,7 +210,7 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         return lambda ctrl: ctrl.set_alarm(ctrl.prepare_alarm(settings))
     if name == "ultramatic.disable_alarm":
         return _disable_ultramatic_alarm
-    if name == "hush_base.request":
+    if name in ("hush_base.request", "luuna.request"):
         from custom_components.adjustable_bed.beds.casper_base.protocol import Request
 
         for field in ("days", "rgb"):
