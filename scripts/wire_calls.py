@@ -189,6 +189,11 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
         action = DiagnosticAction(data["action"])
         return lambda ctrl: execute_diagnostic_action(require(ctrl), action)
+    if name == "gmmotor.request":
+        from custom_components.adjustable_bed.beds.gmmotor.requests import Request as GMRequest
+
+        gm = GMRequest(**data)
+        return lambda ctrl: ctrl.async_execute_gmmotor_request(gm)
     if name == "ultramatic.set_alarm":
         from custom_components.adjustable_bed.beds.ultramatic.state import AlarmSettings
 

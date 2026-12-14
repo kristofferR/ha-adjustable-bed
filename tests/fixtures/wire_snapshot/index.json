@@ -990,6 +990,7 @@
     ],
     "gmmotor": [
       "gmmotor",
+      "gmmotor:KBRN:right",
       "gmmotor_sleep_mm",
       "gmmotor_sleep_sxb"
     ],
