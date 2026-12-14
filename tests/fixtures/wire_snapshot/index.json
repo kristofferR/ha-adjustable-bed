@@ -547,9 +547,14 @@
     "casper_base": [
       "casper_base",
       "casper_base:caspermax",
+      "casper_base:casperpro:w1",
       "casper_base:props_write",
       "casper_base:props_wwr",
-      "silksnow"
+      "silksnow",
+      "silksnow:saved_hushl400",
+      "silksnow:saved_nisconxc303",
+      "silksnow:slikcore",
+      "silksnow:slikenhanced"
     ],
     "casper_sleep": [
       "casper_remote",
