@@ -3208,6 +3208,8 @@ async def _capture(
         for row_id, command in indexed.items():
             previous_inputs = len(recorder.device), len(recorder.published), clock.now
             if before := calls[row_id].get("before"):
+                # Delayed work from the previous call can write while preparation waits.
+                clock.begin_phase()
                 await _prepare(controller, before)
             trigger = f"before:{row_id}"
             if isinstance(client, FakeClient):

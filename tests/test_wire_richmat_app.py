@@ -11,7 +11,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from scripts import wire_contract, wire_inputs, wire_snapshot, wire_store
+from scripts import wire_beds, wire_contract, wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.richmat_app import RichmatApp, build
 from scripts.wire_contract import Timeline
@@ -78,7 +78,7 @@ def _feedback(stream: Timeline, index: int, name: str, tx: str, reply: str) -> d
         tx,
         "notify",
         reply,
-        int(name == _AGAIN),
+        int(name in {_AGAIN, "background"}),
     )
     assert at == write.at_ms + 7
     return {
@@ -276,6 +276,30 @@ def test_garvee_baseline_buttons_and_alarm_observations(sid: str, instant: int) 
         assert _writes(stream, commands, name) == [(93, write)]
         state = _feedback(stream, index, name, write, reply)
         assert state["richmat_app_status"] == event
+
+
+def test_reconnect_queries_during_next_command_wait(monkeypatch: pytest.MonkeyPatch) -> None:
+    create = wire_beds.create
+
+    def defer_wait(*args, **kwargs) -> wire_beds.Recipe:
+        recipe = create(*args, **kwargs)
+        assert recipe is not None
+        # Let the seven version probes run between reconnect and the alarm request.
+        (wait,) = recipe.startup
+        recipe.extra["v1:alarm"]["before"] = wait
+        return replace(recipe, startup=())
+
+    monkeypatch.setattr(wire_beds, "create", defer_wait)
+    with asyncio.Runner(debug=False) as runner:
+        capture = runner.run(wire_snapshot.capture_all([_P2], family="richmat_app"))
+        snapshot = json.loads(wire_store.render(capture))
+        assert runner.run(wire_snapshot.replay(snapshot, require_full=True)) == {}
+    case = snapshot["scenarios"][_P2]
+    for instant in (0, 1):
+        stream = wire_contract.timeline(case, snapshot["chars"], instant, write_ms=7)
+        assert _frames(stream, "background") == _VERSION
+        state = _feedback(stream, 13, "background", "6e9a30023a", "6e90362a16")
+        assert state["richmat_app_motor_1"] == 42
 
 
 @pytest.mark.parametrize("instant", [0, 1])
