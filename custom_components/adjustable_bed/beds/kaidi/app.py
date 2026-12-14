@@ -27,6 +27,8 @@ from ..entity_specs import ControllerButtonSpec, MotorControlSpec
 if TYPE_CHECKING:
     from ...coordinator import AdjustableBedCoordinator
 
+type MeshRoute = tuple[int, int | None, int | None]
+
 
 class KaidiAppController(BedController):
     """Explicit app profile; live session addresses are never restored from disk."""
@@ -371,17 +373,28 @@ class KaidiAppController(BedController):
                 self._roster.set()
         # 20 has no telemetry; 2F is a phone alarm; library metadata has no control consumer.
 
+    @property
+    def _mesh_route(self) -> MeshRoute:
+        return self._generation, self._own, self._target
+
+    def _check_route(self, route: MeshRoute | None) -> None:
+        if route is not None and route != self._mesh_route:
+            raise ConnectionError("Kaidi app mesh route changed before submission")
+
     async def write_command(
         self,
         command: bytes,
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        *,
+        required_route: MeshRoute | None = None,
     ) -> None:
         """One GATT write, no retry or hold refresh in the artifact."""
         await self._write_gatt_with_retry(
             codec.WRITE_CHAR_UUID, command, response=True, cancel_event=cancel_event,
             expected_client=self.client,
+            before_write=lambda: self._check_route(required_route),
         )
 
     async def _wait(self, event: asyncio.Event, timeout: float, generation: int) -> None:
@@ -426,11 +439,15 @@ class KaidiAppController(BedController):
         self._pending_room = None
         await self._coordinator.async_write_app_state(self, self.persisted_app_state)
 
-    async def _send_opcode(self, opcode: int, *, cancel: asyncio.Event | None = None) -> None:
+    async def _send_opcode(
+        self, opcode: int, *, cancel: asyncio.Event | None = None, required_route: MeshRoute | None = None
+    ) -> None:
         if self._own is None or self._target is None:
             raise ConnectionError("Kaidi app has no live current-MAC roster mapping")
         await self.write_command(
-            codec.control(self._target, self._own, opcode, self._parameter), cancel_event=cancel
+            codec.control(self._target, self._own, opcode, self._parameter),
+            cancel_event=cancel,
+            required_route=required_route,
         )
 
     async def _action(self, action: str, *, parameter: int | None = None) -> None:
@@ -495,15 +512,18 @@ class KaidiAppController(BedController):
         axis = self._axis(axis)
         # STOP never reconnects or authenticates into a new session.
         if self._ready and self._own is not None and self._target is not None:
-            await self._send_opcode(self._opcode(axis + "_stop"), cancel=asyncio.Event())
+            # A new STOP needs a live route. Gesture cleanup releases its original target.
+            await self._send_opcode(
+                self._opcode(axis + "_stop"), cancel=asyncio.Event(), required_route=self._mesh_route
+            )
 
     async def _stop_axes(self, axes: tuple[str, ...]) -> None:
         """Release each axis on the original link and report the first failure."""
         client = self.client
-        session = (self._generation, self._own, self._target)
+        session = self._mesh_route
         failure: Exception | None = None
         for index, axis in enumerate(axes):
-            if self.client is not client or (self._generation, self._own, self._target) != session:
+            if self.client is not client or self._mesh_route != session:
                 if failure is None:
                     raise ConnectionError("Kaidi app session changed during STOP")
                 break
