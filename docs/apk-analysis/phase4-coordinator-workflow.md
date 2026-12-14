@@ -67,6 +67,31 @@ stalled for days without one.
 - Give each stage one owner, and state file ownership before parallel work. One
   coordinator owns tracker publication.
 
+## Permanent evidence library
+
+On Omarchy, use the main checkout's Git directory to locate the library from
+any linked worktree. Run this in the integration repository before staging a run.
+
+```sh
+common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+library="$(dirname "$common")/disassembly/output"
+test -d "$library/phase4-early" || exit 1
+```
+
+If the library is missing, locate the maintainer checkout before continuing.
+Only its ignored `disassembly/output/` tree is excluded from workstation sync.
+Store new acquisition sets in `$library/intake/`. Keep analyses, handoffs,
+ledgers, reconciliation and wire evidence under `$library`.
+Keep code and tests in the task checkout. Never upload
+raw evidence or link the whole library into an analyst's workspace.
+
+Coordinators check the handoff and `phase4-early/` for the exact artifact set
+before scheduling work. Historical copies under `evidence-recovery/` retain
+source paths and conflicting versions. Check actual input and report hashes
+before reuse. A recovered copy does not confer acceptance. Give a fresh attempt
+its own directory and keep accepted reports unchanged. Record paths relative
+to the library in handoffs so removing a worktree cannot break them.
+
 ## Keep the handoff small
 
 Keep one short handoff per unit: work-unit ID, owner, stage, workspace, input and
@@ -132,11 +157,14 @@ cloud features, sleep data and marketing assets.
 Then:
 
 1. Archive every response body untouched under the maintainer checkout's
-   ignored `disassembly/runtime-catalogs/<package>/<date>/`, with a README and,
+   ignored `disassembly/output/runtime-catalogs/<package>/<date>/`, with a README and,
    per request, the URL, method, header names, body, timestamp, HTTP status,
    body SHA-256 and the app source that builds it. Never write a token or key
    value to disk or logs: redact one that appears in a URL, body or response
    and say so in the README. Never commit a raw response.
+   For catalogs stored here, pass `"$library/runtime-catalogs"` as the
+   `CATALOGS` argument to `tools/generate_sleep_assistant_series.py`.
+   Its default lookup only searches the historical location.
 2. When a report is waiting on the catalog, add the response under
    `input/runtime-catalog/` and give the analyst a scoped repair: check its
    provenance against the artifact and reconcile every catalog row without
