@@ -1066,7 +1066,8 @@
     "hush_base": [
       "hush_base",
       "hush_base:props_write",
-      "hush_base:props_wwr"
+      "hush_base:props_wwr",
+      "hush_base:restored_nxz200"
     ],
     "hush_sleep": [
       "hush_remote",

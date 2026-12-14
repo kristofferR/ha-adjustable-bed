@@ -191,6 +191,15 @@ def _time_control(call: dict) -> str | None:
             return None
     elif call.get("service") == "ultramatic.set_alarm":
         request = call.get("data")
+    elif call.get("service") == "hush_base.request":
+        request = call.get("data")
+        if not isinstance(request, dict):
+            return None
+        operation = request.get("operation")
+        if operation == "time_sync":
+            return "clock"
+        if operation not in ("alarm", "repeat_alarm"):
+            return None
     else:
         return None
     if (

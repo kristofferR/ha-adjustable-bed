@@ -196,6 +196,14 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         return lambda ctrl: ctrl.set_alarm(ctrl.prepare_alarm(settings))
     if name == "ultramatic.disable_alarm":
         return _disable_ultramatic_alarm
+    if name == "hush_base.request":
+        from custom_components.adjustable_bed.beds.casper_base.protocol import Request
+
+        for field in ("days", "rgb"):
+            if field in data:
+                data[field] = tuple(data[field])
+        request = Request(**data)
+        return lambda ctrl: ctrl.async_execute_casper_base_request(request)
     raise ValueError(f"unknown service operation {name!r}")
 
 

@@ -3071,7 +3071,9 @@ async def _capture(
 
             # Hush exposes its time actions after a clock capability report.
             hush_clock = scenario.bed_type == "hush_base" and "clock_available" in controller.events
-            if controller.supports_clock_sync or (hush_clock and controller.product[10]):
+            if controller.supports_clock_sync or (
+                hush_clock and (controller.product[4] or controller.product[10])
+            ):
                 time_controls.append("clock")
             # Okimiki inherits GoodVibe but has a separate alarm service.
             if (
