@@ -972,6 +972,7 @@
       "caresse_limoss:bed_accessories",
       "caresse_limoss:chair",
       "fsm_relax",
+      "fsm_relax:chair",
       "fsm_relax:massage_light"
     ],
     "furnimove": [
@@ -1379,6 +1380,7 @@
       "limoss:props_write",
       "limoss:props_wwr",
       "limoss_remote",
+      "limoss_remote:chair_alpha",
       "limoss_remote:massage_light"
     ],
     "linak": [
