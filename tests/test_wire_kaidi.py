@@ -1,10 +1,12 @@
 """Independent literals and rejection paths from the Kaidi family audits."""
 
+import asyncio
 from collections import defaultdict
 
 import pytest
 
-from scripts import wire_snapshot, wire_store
+from custom_components.adjustable_bed.errors import BedNotConnectedError
+from scripts import wire_inputs, wire_snapshot, wire_store
 from scripts.wire_beds import Route
 from scripts.wire_beds.kaidi import Kaidi, build
 from scripts.wire_contract import Timeline, timeline
@@ -243,6 +245,45 @@ def test_comfy_side_lock_and_memory_ack(
     assert all(op.payload.hex() == header + "290000" for _, op in recalls)
     assert [(e[1], e[4]) for e in trace.device if e[1] in {i for i, _ in recalls}] == [
         (recalls[-1][0], reply + "290000")
+    ]
+
+
+async def test_floyd_loses_link_after_press_and_rejoins_without_a_stale_release() -> None:
+    scenario, layout = wire_inputs.case("kaidi:floyd")
+    clock = wire_snapshot.FakeClock()
+    with wire_snapshot.virtual_time(clock):
+        recorder = wire_snapshot.Recorder(clock)
+        scenario, client = wire_snapshot.capture_client(scenario, recorder, layout, family="kaidi")
+        assert isinstance(client, wire_snapshot.ModelClient) and isinstance(client.bed, Kaidi)
+        controller = await wire_snapshot._build(scenario, client)
+        assert (await wire_snapshot._connect(controller, recorder, clock))["status"] == "ok"
+        await controller.lights_on()  # Join and establish the first node address.
+        await asyncio.sleep(0.1)
+        recorder.events.clear()
+        moving_at_drop = []
+
+        def drop() -> None:
+            moving_at_drop.extend(client.bed.motion)
+            client.lose_link("before:hold")
+
+        asyncio.get_running_loop().call_later(0.1, drop)
+        with pytest.raises(BedNotConnectedError):
+            await controller.hold_control("head_up", 500)
+        assert moving_at_drop == [1]
+        assert [data.hex() for _, _, _, data in recorder.events] == ["0304030201200000000001010000"]
+
+        client.services = wire_snapshot.FakeServices({**layout, "first_handle": 257})
+        client.lost, client.is_connected, client.rebound = False, True, True
+        replacement = await wire_snapshot._build(scenario, client)
+        assert (await wire_snapshot._connect(replacement, recorder, clock))["status"] == "ok"
+        await replacement.hold_control("head_down", 500)
+        client.check_model()
+    assert [(uuid, data.hex()) for _, uuid, _, data in recorder.events] == [
+        (NOTIFY, ""),
+        (WRITE, "0116017856341231313232"),
+        (WRITE, "03fffffffffe04030201"),
+        (WRITE, "0378563412200403020101020000"),
+        (WRITE, "0378563412200403020101030000"),
     ]
 
 
