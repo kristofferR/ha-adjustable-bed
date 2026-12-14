@@ -242,13 +242,25 @@ def test_renewal_stop_and_local_child_gate(snapshot: dict, sid: str, instant: in
         ("symphony:0:3", "07050005071e000101", "a50c0e000005071e0001"),
     ],
 )
-def test_alarm_enable_is_independent_of_week_mask(sid: str, setting: str, expected: str) -> None:
-    bed = _bed(sid)
-    notify = Mock()
-    bed.respond("subscribe", _RX, b"", 0, notify)
-    bed.respond("write", _TX, bytes.fromhex(setting), 7, notify)
-    bed.respond("write", _TX, bytes.fromhex(_ALARMS[sid][0]), 14, notify)
-    notify.assert_called_once_with(_RX, bytes.fromhex(expected))
+async def test_alarm_enable_is_independent_of_week_mask(
+    sid: str, setting: str, expected: str
+) -> None:
+    scenario, layout = wire_inputs.case(sid)
+    clock = wire_snapshot.FakeClock()
+    with wire_snapshot.virtual_time(clock):
+        recorder = wire_snapshot.Recorder(clock)
+        scenario, client = wire_snapshot.capture_client(scenario, recorder, layout)
+        controller = await wire_snapshot._build(scenario, client)
+        await controller.start_notify()
+        try:
+            for frame in (setting, _ALARMS[sid][0]):
+                await client.write_gatt_char(_TX, bytes.fromhex(frame), response=True)
+            assert [event[2:5] for event in recorder.device] == [["notify", _RX, expected]]
+            fields = {key: value for _, index, _, key, value in recorder.published if index == 1}
+            assert fields["symphony_alarm_enabled"] is True
+            assert fields["symphony_alarm_week"] == 0
+        finally:
+            await controller.stop_notify()
 
 
 @pytest.mark.parametrize("sid", _ALARMS)
