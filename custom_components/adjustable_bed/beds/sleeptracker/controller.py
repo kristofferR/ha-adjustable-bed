@@ -700,20 +700,30 @@ class SleeptrackerController(BedController):
         loop = asyncio.get_running_loop()
         deadline = loop.time() + SEEK_TIMEOUT_SECONDS
         previous = None
-        while (remaining := deadline - loop.time()) > 0:
-            with suppress(TimeoutError):
-                await asyncio.wait_for(cancel.wait(), min(SEEK_POLL_SECONDS, remaining))
-            if cancel.is_set() or loop.time() >= deadline:
-                break
-            await self.read_positions()
-            current = self._state.get(axis + "_pulse_count")
-            # An unchanged reading means the motor stopped short, e.g. at its end limit.
-            if current in (count, previous):
-                return
-            previous = current
-        # STOP, another command or the deadline ended the wait while the motor
-        # may still travel. Stop it so the next command is not ignored.
-        await self._release()
+        settled = False
+        try:
+            while (remaining := deadline - loop.time()) > 0:
+                with suppress(TimeoutError):
+                    await asyncio.wait_for(cancel.wait(), min(SEEK_POLL_SECONDS, remaining))
+                if cancel.is_set() or (remaining := deadline - loop.time()) <= 0:
+                    break
+                try:
+                    async with asyncio.timeout(remaining):
+                        await self.read_positions()
+                except TimeoutError:
+                    break
+                current = self._state.get(axis + "_pulse_count")
+                # An unchanged reading means the motor stopped short, e.g. at its end limit.
+                if current in (count, previous):
+                    settled = True
+                    break
+                previous = current
+        finally:
+            # STOP, another command, cancellation or the deadline ended the wait
+            # while the motor may still travel. Stop it so the next command is
+            # not ignored.
+            if not settled:
+                await self._release()
 
     @property
     def position_number_specs(self) -> tuple[PositionNumberSpec, ...]:

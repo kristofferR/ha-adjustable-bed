@@ -1196,3 +1196,29 @@ def test_premium_layouts_set_back_and_legs_and_read_the_rest(model, numbers, sen
         for s in bed.controller_state_sensor_specs
         if s.key.endswith("_pulse_count")
     } == sensors
+
+
+@pytest.mark.parametrize("end", ["cancelled", "deadline"])
+async def test_an_unfinished_position_target_stops_the_motor(end) -> None:
+    target = Processor(model="activebreeze_small")
+    await target.bed.start_notify()
+    moving_processor(target, head=0, step=1)
+    target.requests.clear()
+    module = "custom_components.adjustable_bed.beds.sleeptracker.controller"
+    with (
+        patch(module + ".SEEK_POLL_SECONDS", 0),
+        patch(module + ".SEEK_TIMEOUT_SECONDS", 0.05 if end == "deadline" else 60),
+    ):
+        move = asyncio.create_task(position_number(target).set_fn(target.bed, 13000))
+        if end == "cancelled":
+            # Another command's scheduler cancels the move while it waits.
+            while "sleeptracker_head_pulse_count" not in target.states:
+                await asyncio.sleep(0)
+            move.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await move
+        else:
+            await move
+    last = target.requests[-1][1]
+    assert last["request"] == {"stop": {"action": "all", "position": {"side": 2}}}
+    assert target.states["sleeptracker_head_pulse_count"] < 13000
