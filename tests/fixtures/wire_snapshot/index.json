@@ -2823,7 +2823,8 @@
       "sleepys_box25",
       "sleepys_box25:box25_legacy",
       "sleepys_box25:box25_star",
-      "sleepys_elite_app"
+      "sleepys_elite_app",
+      "sleepys_elite_app:box25_star"
     ],
     "smart_comfort": [
       "smart_comfort_synargy",
