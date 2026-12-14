@@ -28,7 +28,6 @@ _MCR_PRESETS = {1: (32, 17), 2: (43, 12), 3: (51, 16), 4: (0, 0), 5: (33, 29), 6
 
 # P1-sycg-parser and ENUM_DOMAINS.json.
 _ANSWERS = {
-    "SYCG": "dual yes yes yes no heat_cool yes yes yes yes yes yes yes yes yes yes",
     "SYAG": "king-split c360 dual",
     "SYSA": "done SKUA",
     "FWPG": "1",
@@ -70,7 +69,8 @@ def _motor(side: str, location: str) -> int:
 class Fuzion:
     loss_deadline_ms = 7135
 
-    def __init__(self, *, bonded: bool = True) -> None:
+    def __init__(self, *, bonded: bool = True, footwarmer: bool = False) -> None:
+        self.footwarmer = footwarmer
         self.refusal = (
             None
             if bonded
@@ -160,7 +160,10 @@ class Fuzion:
         self.motion.advance(now_ms)
         words = args.split()
         value = "ACK"
-        if key in _ANSWERS:
+        if key == "SYCG":
+            modules = "yes none" if self.footwarmer else "no heat_cool"
+            value = f"dual yes yes yes {modules}" + " yes" * 10
+        elif key in _ANSWERS:
             value = _ANSWERS[key]
         elif key == "ACTG":
             value = str(self.motion.positions[_motor(words[0], words[1])])
@@ -249,12 +252,21 @@ class Fuzion:
         ):
             return "Auth reads require a bonded link"
         if (
-            not declared
+            not self.footwarmer
+            and not declared
             and name in {"turn_footwarming_off", "turn_footwarming_on"}
             and error == "ValueError"
             and detail == "The warming module is not present on the requested side"
         ):
             return "Heat/cool module selected instead of a standalone foot warmer"
+        if (
+            self.footwarmer
+            and not declared
+            and name == "turn_thermal_on"
+            and error == "ValueError"
+            and detail == "No thermal module present on this Sleep Number bed"
+        ):
+            return "Standalone foot warmers are fitted without a heat/cool module"
         return None
 
 
@@ -468,6 +480,13 @@ def build(route: Route) -> Recipe:
         # Let status and pinch preflight complete before interrupting the motor.
         move = cover("back_right", "open")
         return Recipe(MCR(), finite=FiniteProbe(move, 625, 475), extra=extra, loss_after_ms=50)
+    if route.receiver_options.get("footwarmer"):
+        # Interrupt after the move reply so the halt has its own acknowledgment.
+        return Recipe(
+            Fuzion(footwarmer=True),
+            finite=FiniteProbe(cover("back", "open"), 400, 300),
+            extra={"warming:readback": method("query_config")},
+        )
     # The early STOP races an outstanding acknowledgment. Let its final
     # notification arrive before starting the independent link-loss probe.
     extra = {"after_stop:read_positions": {**read, "before": {"wait_ms": 200}}, **reconnect}

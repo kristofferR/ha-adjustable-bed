@@ -57,14 +57,16 @@ def test_mcr_saved_preset_survives_travel_and_only_resets_on_the_addressed_side(
     from scripts.wire_beds.sleep_number import MCR
 
     bed = MCR()
-    bed._command(0x42, 0x16, 0, b"\x01", 0)
-    bed._command(0x42, 0x15, 0, b"\x05\x00", 100)
+    for side in (0, 1):
+        bed._command(0x42, 0x16, side, b"\x01", 0)
+        bed._command(0x42, 0x15, side, b"\x05\x00", 100)
     status = bed._command(0x42, 0x12, 0, b"", 2000)
-    assert status[1:5] == bytes([33, 31, 29, 19])
-    assert status[14] == 5
+    assert status[1:5] == bytes([33, 33, 29, 29])
+    assert status[14] == 0x55
     bed._command(0x52, 0x1B, 0, b"MFRL1", 2000)
-    bed._command(0x42, 0x15, 0, b"\x01\x00", 2100)
-    assert bed._command(0x42, 0x12, 0, b"", 4000)[1:5] == bytes([35, 31, 22, 19])
+    for side in (0, 1):
+        bed._command(0x42, 0x15, side, b"\x01\x00", 2100)
+    assert bed._command(0x42, 0x12, 0, b"", 4000)[1:5] == bytes([35, 32, 22, 17])
 
 
 async def test_mcr_reassembles_split_bind_and_requires_new_binding_after_disconnect() -> None:
@@ -92,9 +94,16 @@ async def test_mcr_reassembles_split_bind_and_requires_new_binding_after_disconn
             bed.respond("write", rx, unassigned, 130, notify)
         bed.respond("disconnect", "-", b"", 130, notify)
         bed.respond("subscribe", tx, b"", 140, notify)
+        addressed = bytes.fromhex("16164207085678420708150204000cfd")
+        with pytest.raises(ValueError, match="bind"):
+            bed.respond("write", rx, addressed, 145, notify)
         bed.respond("write", rx, bind, 150, notify)
         await asyncio.sleep(0.13)
         assert notify.call_count == 4
+        bed.respond("write", rx, addressed, 280, notify)
+        await asyncio.sleep(0.13)
+        ack = b"".join(call.args[1] for call in notify.call_args_list[4:])
+        assert ack[2:-2] == bytes.fromhex("41567807084156789500")
 
 
 @pytest.mark.parametrize(
@@ -155,6 +164,29 @@ def _publications(timeline: wire_contract.Timeline, name: str) -> dict:
         and isinstance(i := timeline.device[consumed - 1][1], int)
         and timeline.operations[i - 1].command == name
     }
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_fuzion_standalone_footwarmer_writes_and_reads_only_the_selected_side(instant):
+    snapshot = wire_store.load(family="sleep_number")
+    thermal = snapshot["scenarios"]["sleep_number"]
+    warmer = snapshot["scenarios"]["sleep_number:footwarmer"]
+    timeline = wire_contract.timeline(warmer, snapshot["chars"], instant)
+    for action, level in (("off", b"off"), ("on", b"low")):
+        name = f"turn_footwarming_{action}"
+        rejected = thermal["commands"][name]
+        assert rejected["intended"] and not rejected["writes"]
+        requests = [
+            op.payload[10:-4] for op in timeline.operations if op.command == name and op.payload
+        ]
+        assert requests == [b"FWTS left " + level + b" 120"]
+    status = _publications(timeline, "warming:readback")
+    assert status["footwarming_level_left"] == "low"
+    assert status["footwarming_remaining_time_minutes_left"] == 120
+    assert status["footwarming_level_right"] == "off"
+    assert status["footwarming_remaining_time_minutes_right"] == 0
+    for name in ("lease:expire", "lease:stop"):
+        assert "back" in _publications(timeline, name)
 
 
 @pytest.mark.parametrize("instant", [0, 1])
