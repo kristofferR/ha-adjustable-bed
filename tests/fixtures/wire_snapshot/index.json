@@ -2033,6 +2033,7 @@
     ],
     "motion_bed": [
       "motion_bed",
+      "motion_bed:qms_430",
       "motion_bed:s4_n"
     ],
     "motionflex": [

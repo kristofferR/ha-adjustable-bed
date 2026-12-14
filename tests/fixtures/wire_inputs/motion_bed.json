@@ -1,9 +1,30 @@
 {
   "layouts": {
-    "motion_bed": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}}
+    "motion_bed": {
+      "services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"*": ["write", "notify"]}
+    },
+    "motion_bed:qms_430": {
+      "services": {
+        "0000fffe-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"],
+        "0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]
+      },
+      "service_scoped": true,
+      "properties": {"*": ["write-without-response", "notify"]}
+    }
   },
   "scenarios": {
     "motion_bed": {"bed_type": "motion_bed", "entry_data": {"ble_device_name": "QMS-IQ"}},
-    "motion_bed:s4_n": {"bed_type": "motion_bed", "entry_data": {"ble_device_name": "S4-N"}, "layout_id": "motion_bed"}
+    "motion_bed:s4_n": {
+      "bed_type": "motion_bed",
+      "entry_data": {"ble_device_name": "S4-N"},
+      "layout_id": "motion_bed",
+      "receiver_options": {"speaker_after_reconnect": true}
+    },
+    "motion_bed:qms_430": {
+      "bed_type": "motion_bed",
+      "entry_data": {"ble_device_name": "QMS-430"},
+      "receiver_options": {"left_tv_saved": true}
+    }
   }
 }
