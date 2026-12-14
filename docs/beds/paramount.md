@@ -158,8 +158,10 @@ incoming checksum contract. A trailing byte is left uninterpreted.
 
 Neutral is the operation-zero control in the generated table. Every movement,
 including recall and concurrent push, sends it in `finally` with a fresh cancel
-event. A whole-side STOP also sends neutral. HA sends release immediately after
-cancellation or failure, including when no reply arrives.
+event. A whole-side STOP also sends neutral. A queued request can be cancelled
+without creating a pending reply. If a Bluetooth write is already in flight,
+HA lets that write finish within its 500 ms limit before sending neutral.
+Release does not wait for a device indication.
 
 Before sending another request, HA drains replies owed to cancelled requests and
 unawaited neutral releases. A missing old reply blocks new requests until it
