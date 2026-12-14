@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
-from unittest.mock import Mock
+from unittest.mock import ANY, Mock
 
 import pytest
 
@@ -191,7 +191,9 @@ async def test_lost_link_and_stale_characteristics_reject_writes() -> None:
     assert not recorder.events
 
 
-async def test_callbacks_and_inflight_writes_cannot_cross_links() -> None:
+async def test_callbacks_and_inflight_writes_cannot_cross_links(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from tests.hold_lease_wire import virtual_clock
 
     recorder = wire.Recorder(wire.FakeClock())
@@ -203,18 +205,19 @@ async def test_callbacks_and_inflight_writes_cannot_cross_links() -> None:
         await asyncio.sleep(0)
         client.publish(1, b"report")
         received.assert_not_called()
-        client.answer = Mock(return_value=None)
+        respond = Mock(wraps=client.respond)
+        monkeypatch.setattr(client, "respond", respond)
         data = bytearray(b"old")
         asyncio.get_running_loop().call_soon(data.extend, b"new")
         await client.write_gatt_char("control", data)
-        client.answer.assert_called_once_with(b"old")
+        respond.assert_called_once_with(ANY, "write", "control", b"old")
         asyncio.get_running_loop().call_soon(client.drop, 4)
         with pytest.raises(ConnectionError, match="during write"):
             await client.write_gatt_char("control", data)
         with pytest.raises(ConnectionError, match="lost"):
             await client.read_gatt_char("control")
         assert len(recorder.interrupted_writes) == 1
-        client.answer.assert_called_once()
+        respond.assert_called_once()
 
 
 async def test_readback_is_explicit_and_independent_of_capture() -> None:

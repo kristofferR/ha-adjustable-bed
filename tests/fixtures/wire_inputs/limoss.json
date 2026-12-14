@@ -5,9 +5,10 @@
   },
   "scenarios": {
     "limoss": {"bed_type": "limoss"},
-    "limoss:props_write": {"bed_type": "limoss", "layout_id": "limoss", "properties": ["read", "write", "notify", "indicate"]},
-    "limoss:props_wwr": {"bed_type": "limoss", "layout_id": "limoss", "properties": ["read", "write-without-response", "notify", "indicate"]},
+    "limoss:props_write": {"bed_type": "limoss", "layout_id": "limoss", "properties": ["read", "write", "notify", "indicate"], "receiver_options": {"four_motors": true}},
+    "limoss:props_wwr": {"bed_type": "limoss", "layout_id": "limoss", "properties": ["read", "write-without-response", "notify", "indicate"], "receiver_options": {"silent_link": true}},
     "limoss_remote": {"bed_type": "limoss_remote", "entry_data": {"limoss_remote_state": {"capabilities": {"key_count": 8, "system": 20, "vibration": 1, "configuration": 0, "memory_count": 2}}, "product_type": "bed"}},
-    "limoss_remote:massage_light": {"bed_type": "limoss_remote", "entry_data": {"limoss_remote_state": {"capabilities": {"key_count": 8, "system": 20, "vibration": 1, "configuration": 0, "memory_count": 2}}, "product_type": "bed", "has_massage": true, "has_light": true}, "layout_id": "limoss_remote"}
+    "limoss_remote:chair_alpha": {"bed_type": "limoss_remote", "entry_data": {"product_type": "chair", "reverse_motor_1": true, "reverse_motor_3": true}, "layout_id": "limoss_remote", "properties": ["write-without-response", "notify"], "receiver_options": {"chair_alpha": true}, "environment": {"reconnect_on_disconnect": true}},
+    "limoss_remote:massage_light": {"bed_type": "limoss_remote", "entry_data": {"limoss_remote_state": {"capabilities": {"key_count": 8, "system": 20, "vibration": 1, "configuration": 0, "memory_count": 2}}, "product_type": "bed", "has_massage": true, "has_light": true}, "layout_id": "limoss_remote", "receiver_options": {"miss_first_query": true}}
   }
 }

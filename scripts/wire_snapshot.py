@@ -2099,7 +2099,6 @@ class FakeClient(WireClient):
     def __init__(self, recorder: Recorder, layout: dict[str, Any], replies: dict[str, str]) -> None:
         super().__init__(recorder, layout)
         self._replies = replies
-        self.answer: Callable[[bytes], bytes | None] | None = None
 
     def publish(self, trigger: int | str, frame: bytes, uuid: str | None = None) -> None:
         for index in tuple(self.active.values()):
@@ -2112,8 +2111,6 @@ class FakeClient(WireClient):
                 if key.startswith("write:") and data.hex().startswith(key[6:]):
                     for frame in reply.split(","):
                         self.publish(trigger, bytes.fromhex(frame))
-            if self.answer is not None and (answer := self.answer(data)) is not None:
-                self.publish(trigger, answer)
         elif action == "subscribe":
             if (reply := self._replies.get(uuid, self._replies.get("*"))) is not None:
                 asyncio.get_running_loop().call_soon(
@@ -2649,8 +2646,6 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
         coordinator.motor_count = env["motor_count"]
     if "ble_device_name" in env:
         coordinator.ble_device_name = env["ble_device_name"]
-    if isinstance(client, FakeClient) and scenario.bed_type == "caresse_limoss":
-        _limoss_replies(client)
     if scenario.pair_primary is not None:
         from custom_components.adjustable_bed.const import CONF_BED_TYPE, CONF_BLE_DEVICE_NAME
         from custom_components.adjustable_bed.coordinator import ChildEntryView
@@ -2712,25 +2707,6 @@ async def _timed(
     if not recorder.events:
         return {"status": "no_writes"}
     return {"status": "ok", "writes": _collapse(recorder.events)}
-
-
-def _limoss_replies(client: FakeClient) -> None:
-    """Legacy synthesized replies, only used while capturing this unmodeled receiver."""
-    from custom_components.adjustable_bed.codec import limoss
-
-    answers = {
-        0x02: bytes.fromhex("02 08 01 00 02"), 0x00: bytes.fromhex("00 01 02 03 04"),
-        0x01: bytes.fromhex("01 02 03 04 05"), 0x05: limoss.body(0x05),
-        **{op: limoss.body(op, (op * 3).to_bytes(4, "big")) for op in limoss.POSITION_OPCODES},
-    }
-
-    def answer(frame: bytes) -> bytes | None:
-        body = limoss.decode(frame)
-        if body is not None and (payload := answers.get(body[0])) is not None:
-            return limoss.frame(payload, 0)
-        return None
-
-    client.answer = answer
 
 
 async def _connect(
