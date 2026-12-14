@@ -1124,7 +1124,12 @@ async def test_native_repeat_alarm_add_edit_disable_and_delete(hass, native_sess
     from custom_components.adjustable_bed.services import async_register_services
 
     coordinator, client = native_session
-    await async_register_services(hass)
+    # Service imports run on a real executor while the virtual idle clock advances.
+    coordinator.pause_disconnect_timer()
+    try:
+        await async_register_services(hass)
+    finally:
+        coordinator.resume_disconnect_timer()
     notify(coordinator, "6e09010078")
     query = "6e200501000094"
     adds = "dc200d0501010100061e45f973"

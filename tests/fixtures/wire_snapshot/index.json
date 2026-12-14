@@ -2315,6 +2315,8 @@
     "qplus_app": [
       "qplus_app",
       "qplus_app:H",
+      "qplus_app:M1",
+      "qplus_app:M3",
       "qplus_app:MX",
       "qplus_app:both",
       "qplus_app:side_a",
@@ -2756,6 +2758,8 @@
     ],
     "simmons": [
       "simmons",
+      "simmons:ffe",
+      "simmons:mixed",
       "simmons:simmons_inclined",
       "simmons:simmons_inclined_okin",
       "simmons:simmons_inclined_smartbed",
