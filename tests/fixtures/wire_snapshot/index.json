@@ -2726,6 +2726,7 @@
     ],
     "serenity": [
       "customatic_zseries",
+      "customatic_zseries:z280",
       "jobs",
       "jobs:mode1",
       "jobs:mode2",
