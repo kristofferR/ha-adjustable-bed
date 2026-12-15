@@ -9,15 +9,15 @@
     "nerum": {"bed_type": "nerum", "entry_data": {"product_type": "nerum"}, "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "nerum:p1:2": {"bed_type": "nerum", "protocol_variant": "p1", "entry_data": {"product_type": "2"}, "layout_id": "nerum:p1", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "nerum:p1:3": {"bed_type": "nerum", "protocol_variant": "p1", "entry_data": {"product_type": "3"}, "layout_id": "nerum:p1", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
-    "nerum:p1:4": {"bed_type": "nerum", "protocol_variant": "p1", "entry_data": {"product_type": "4"}, "layout_id": "nerum:p1", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "nerum:p1:4": {"bed_type": "nerum", "protocol_variant": "p1", "entry_data": {"product_type": "4"}, "layout_id": "nerum:p1", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"], "receiver_options": {"link_loss": true}},
     "nerum:p1:nerum": {"bed_type": "nerum", "protocol_variant": "p1", "entry_data": {"product_type": "nerum"}, "layout_id": "nerum:p1", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "nerum:p2:2": {"bed_type": "nerum", "protocol_variant": "p2", "entry_data": {"product_type": "2"}, "layout_id": "nerum:p2", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "nerum:p2:3": {"bed_type": "nerum", "protocol_variant": "p2", "entry_data": {"product_type": "3"}, "layout_id": "nerum:p2", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
-    "nerum:p2:4": {"bed_type": "nerum", "protocol_variant": "p2", "entry_data": {"product_type": "4"}, "layout_id": "nerum:p2", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "nerum:p2:4": {"bed_type": "nerum", "protocol_variant": "p2", "entry_data": {"product_type": "4"}, "layout_id": "nerum:p2", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"], "receiver_options": {"link_loss": true}},
     "nerum:p2:nerum": {"bed_type": "nerum", "protocol_variant": "p2", "entry_data": {"product_type": "nerum"}, "layout_id": "nerum:p2", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "nerum:p3:2": {"bed_type": "nerum", "protocol_variant": "p3", "entry_data": {"product_type": "2"}, "layout_id": "nerum:p3", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
     "nerum:p3:3": {"bed_type": "nerum", "protocol_variant": "p3", "entry_data": {"product_type": "3"}, "layout_id": "nerum:p3", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
-    "nerum:p3:4": {"bed_type": "nerum", "protocol_variant": "p3", "entry_data": {"product_type": "4"}, "layout_id": "nerum:p3", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]},
+    "nerum:p3:4": {"bed_type": "nerum", "protocol_variant": "p3", "entry_data": {"product_type": "4"}, "layout_id": "nerum:p3", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"], "receiver_options": {"link_loss": true}},
     "nerum:p3:nerum": {"bed_type": "nerum", "protocol_variant": "p3", "entry_data": {"product_type": "nerum"}, "layout_id": "nerum:p3", "startup": ["async_discover_capabilities", "async_on_connect:none", "async_after_connect:none"]}
   }
 }
