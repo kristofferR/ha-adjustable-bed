@@ -176,9 +176,10 @@ async def reserve(
             if address in occupied:
                 raise ValueError
         else:
-            if len(occupied) >= 254:
+            available = sorted(set(range(1, 255)) - occupied)
+            if not available:
                 raise ValueError
-            address = secrets.choice(sorted(set(range(1, 255)) - occupied))
+            address = secrets.choice(available)
     request = Request(app.Target(mac, source, address, key), did)
     reservations[flow_id] = request
     return request

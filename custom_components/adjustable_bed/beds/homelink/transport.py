@@ -32,7 +32,11 @@ class Advertiser(Protocol):
 
 
 def adapters(hass: HomeAssistant) -> dict[str, str]:
-    scanners = tuple(bluetooth.async_current_scanners(hass))
+    try:
+        scanners = tuple(bluetooth.async_current_scanners(hass))
+    except RuntimeError:
+        # Bluetooth may not have initialized when setup opens.
+        return {}
     return {
         scanner.source: scanner.adapter
         for scanner in scanners
@@ -53,7 +57,8 @@ class Slot:
         self.queries = asyncio.Lock()
         self.active: Advertiser | None = None
         self.moving: Advertiser | None = None
-        self.stop_until = 0.0
+        self.control_until = 0.0
+        self.stopping = False
 
 
 _SLOTS = DomainKey[dict[str, Slot]]("_homelink_slots")
@@ -134,10 +139,10 @@ class Session:
             self._unsubscribe = None
         self.end_hold()
         if self._advertiser is not None:
-            # A final Stop owns its bounded BlueZ expiry even after entry unload.
+            # Let BlueZ expire a final Stop or angle command even after entry unload.
             if (
                 self._slot.active is not self._advertiser
-                or self._slot.stop_until <= asyncio.get_running_loop().time()
+                or self._slot.control_until <= asyncio.get_running_loop().time()
             ):
                 self._advertiser.close()
             self._advertiser = None
@@ -146,14 +151,14 @@ class Session:
         slot = self._slot
         return (slot.moving is not None and slot.moving is not self._advertiser) or (
             slot.active is not self._advertiser
-            and slot.stop_until > asyncio.get_running_loop().time()
+            and slot.control_until > asyncio.get_running_loop().time()
         )
 
     @property
     def defer_poll(self) -> bool:
         return (
             self._slot.moving is not None
-            or self._slot.stop_until > asyncio.get_running_loop().time()
+            or self._slot.control_until > asyncio.get_running_loop().time()
         )
 
     def begin_hold(self) -> None:
@@ -171,18 +176,19 @@ class Session:
         seconds: float,
         cancel: asyncio.Event | None = None,
         *,
-        stop: bool = False,
+        command: bytes | None = None,
         query: bool = False,
     ) -> bool:
         slot = self._slot
         async with slot.lock:
-            # A Stop may have finished registering while this poll was queued.
+            # A control may have finished registering while this poll was queued.
             if query and self.defer_poll:
                 return False
-            if stop and slot.active is not self._advertiser:
+            stop = command == app.STOP
+            if stop and slot.stopping and slot.active is not self._advertiser:
                 # A competing Stop gets the same minimum interval as the
                 # app's two release requests, without waiting the full 3 s.
-                earliest = slot.stop_until - app.CONTROL_WINDOW_S + app.RELEASE_S
+                earliest = slot.control_until - app.CONTROL_WINDOW_S + app.RELEASE_S
                 if (delay := earliest - asyncio.get_running_loop().time()) > 0:
                     await asyncio.sleep(delay)
             advertiser = self._advertiser
@@ -191,14 +197,16 @@ class Session:
             if slot.active is not None and slot.active is not advertiser:
                 slot.active.close()
             slot.active = advertiser
-            slot.stop_until = 0
+            slot.control_until = 0
+            slot.stopping = False
             try:
                 await advertiser.send(frame, seconds, cancel)
             except Exception as err:
                 _LOGGER.debug("HomeLink advertisement failed (%s)", type(err).__name__)
                 raise BedNotConnectedError("homelink_unavailable") from None
-            if stop:
-                slot.stop_until = asyncio.get_running_loop().time() + seconds
+            if command is not None and command not in app.DIRECTIONS.values():
+                slot.stopping = stop
+                slot.control_until = asyncio.get_running_loop().time() + seconds
             return True
 
     async def control(self, command: bytes, cancel: asyncio.Event) -> None:
@@ -209,7 +217,7 @@ class Session:
                 self.sender.control(self.target.address, self.target.key, command),
                 app.CONTROL_WINDOW_S,
                 cancel,
-                stop=command == app.STOP,
+                command=command,
             )
 
     async def _exchange[T: Response](
@@ -267,7 +275,7 @@ class Session:
     async def query(self, *, setup: bool) -> codec.State | None:
         if self._busy():
             return None
-        if (delay := self._slot.stop_until - asyncio.get_running_loop().time()) > 0:
+        if (delay := self._slot.control_until - asyncio.get_running_loop().time()) > 0:
             await asyncio.sleep(delay)
         return await self._exchange(
             codec.State,

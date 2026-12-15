@@ -1758,6 +1758,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
 )
 # The step that asks a new bed's app: its family's question, else its declared questions.
 _APP_SETUP_STEPS: Final[dict[str, str]] = {
+    BED_TYPE_HOMELINK: "homelink",
     **dict.fromkeys(_DECLARED_QUESTION_ROUTES, "profile_questions"),
     **{bed_type: family.step for family in APP_FAMILIES for bed_type in family.asks},
 }
@@ -5661,9 +5662,6 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return await self.async_step_select_app(errors={"base": "svenson_probe_release"})
 
         self._reset_family_state()
-        if bed_type == BED_TYPE_HOMELINK:
-            self._manual_data = data
-            return await self.async_step_homelink()
         self._journey_set = set()
         self._final_settings_pending = True
         pairing_step: Literal["bluetooth_pairing", "manual_pairing"] = (

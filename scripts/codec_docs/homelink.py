@@ -51,7 +51,7 @@ def profile() -> str:
                 ),
             ],
         ),
-        f"Both queries wait {app.QUERY_FLUSH_S * 1000:g} ms before transmission. A new submission replaces the preceding advertisement. Closing the session ends advertising except for a final Stop.",
+        f"Both queries wait {app.QUERY_FLUSH_S * 1000:g} ms before transmission. Polls yield to angle commands and Stop. Closing the session lets those advertisements expire on schedule.",
     )
 
 

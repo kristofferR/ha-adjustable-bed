@@ -163,7 +163,7 @@ class HomeLinkController(BedController):
             self.session = None
 
     async def read_positions(self, motor_count: int = 2) -> None:
-        # Let a periodic tick refresh after Stop instead of holding the
+        # Let a periodic tick refresh after a Stop or recall without holding the
         # command lock for the rest of its advertising window.
         if self.session is not None and not self.session.defer_poll:
             await self.capture_angles()
@@ -196,7 +196,7 @@ class HomeLinkController(BedController):
             self._publish(None)
             raise
         if reply is None and session.defer_poll:
-            return None  # Skipping a query for Stop is not a missed reply.
+            return None  # A deferred query does not count as a missed reply.
         if not reply or not reply.data:
             self._misses += 1
             if self._misses % 4 == 0:

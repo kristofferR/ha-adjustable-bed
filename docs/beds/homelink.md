@@ -48,9 +48,8 @@ address before continuing. Other products in the same app use different controls
 | Control | Once per press | 3 s |
 | Release | Stop after 0.2 s and 0.4 s | 3 s |
 
-Both queries wait 50 ms before transmission. A new submission replaces the
-preceding advertisement. Closing the session ends advertising except for a final
-Stop.
+Both queries wait 50 ms before transmission. Polls yield to angle commands and
+Stop. Closing the session lets those advertisements expire on schedule.
 <!-- /generated -->
 
 ## Wire codec
@@ -182,9 +181,10 @@ Stop remains available if feedback is lost.
 See the [profile table](#choosing-a-profile) for advertising windows, polling
 and release times. The integration skips polling during held movement.
 Beds sharing a local adapter take turns. A hold reserves the adapter through
-release. A poll yields to Stop and waits for another poll's reply or advertising
-window. The last Stop can finish advertising after unload. A Stop for a different
-bed waits at least the interval between the two release requests before replacing it.
+release. Polls wait for another poll's reply or advertising window. A preset,
+saved position or angle command keeps its advertising window even after unload.
+Stop can interrupt it immediately. A Stop for another bed waits at least the
+interval between the two release requests before replacing a previous Stop.
 
 #### Notifications
 

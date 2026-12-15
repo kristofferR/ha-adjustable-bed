@@ -226,6 +226,16 @@ async def _save_and_recall(hass, entry, radio, registry):
     assert hass.states.get(scene.entity_id) is None
 
 
+async def test_registration_counts_only_allocatable_addresses(hass, monkeypatch):
+    monkeypatch.setattr(setup, "adapters", lambda _: {SOURCE: "hci0"})
+    used = ",".join(map(str, [*range(1, 254), 273]))
+    request = await setup.reserve(hass, "flow", MAC, {**NEW, "used_addresses": used})
+    assert request.target.address == 254
+    setup.release(hass, "flow")
+    with pytest.raises(ValueError):
+        await setup.reserve(hass, "flow", MAC, {**NEW, "used_addresses": used + ",254"})
+
+
 async def test_confirmation_and_ownership(hass, enable_custom_integrations, radio):
     configure = hass.config_entries.flow.async_configure
     flow = await _form(hass)
@@ -556,6 +566,37 @@ async def test_shared_windows_protect_queries_and_competing_stops(hass, monkeypa
         await sibling.control(app.STOP, asyncio.Event())
         assert timestamps[-1] - timestamps[-2] == pytest.approx(app.RELEASE_S)
         await asyncio.sleep(app.CONTROL_WINDOW_S + 0.01)
+        sibling.close()
+
+
+async def test_preset_survives_polls_but_stop_can_interrupt(hass, monkeypatch, mock_bus):
+    import asyncio
+
+    from custom_components.adjustable_bed.beds.homelink.controller import HomeLinkController
+
+    bus, _ = mock_bus
+    monkeypatch.setattr(transport, "bluetooth", MagicMock())
+    monkeypatch.setattr(transport, "adapters", lambda _: {SOURCE: "hci1"})
+    session = transport.Session(app.Target(MAC, SOURCE, 17, bytes(4)))
+    sibling = transport.Session(app.Target("11:22:33:44:55:77", SOURCE, 18, bytes(4)))
+    await session.open(hass)
+    await sibling.open(hass)
+    controller = HomeLinkController(MagicMock(cancel_command=asyncio.Event()))
+    controller.session = session
+    controller.latest = MagicMock()
+    with virtual_clock() as clock:
+        await controller.preset_reading()
+        start = clock.now
+        await controller.read_positions()
+        assert await sibling.query(setup=False) is None
+        assert bus.export.call_count == 1
+        assert session.defer_poll
+        await sibling.control(app.STOP, asyncio.Event())
+        assert clock.now == start
+        assert bus.export.call_count == 2
+        session.close()
+        await asyncio.sleep(app.CONTROL_WINDOW_S + 0.01)
+        assert not sibling.defer_poll
         sibling.close()
 
 
