@@ -242,7 +242,8 @@ class BryteController(BedController):
                 identifier = data[0] if starting else request.data[0]
                 expected = Playback(identifier, side, *playback)
                 if starting:
-                    previous = {target: self._ops.motion(target) for target in _sides(side)}
+                    # A one-sided start can receive a report covering both surfaces.
+                    previous = {target: self._ops.motion(target) for target in SURFACES}
                     self._ops.acknowledge_player(expected, seen.get(identifier))
                     for target, motion in previous.items():
                         if motion != self._ops.motion(target):

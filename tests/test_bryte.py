@@ -633,7 +633,8 @@ async def test_replacement_stop_tracks_the_new_ack_during_late_feedback(hass, fe
                 report = {
                     "old_ended": "08250500012c0000050001410142",
                     "new_ended": "07250500012c0000050001430142",
-                    "reused": "07250300012c0078050001430142",
+                    # The replacement reports both surfaces for a left-side request.
+                    "reused": "07250302012c0078050001430142",
                     "other_content": "07250500012c0000050001410142",
                     "other_device": "07250500012c0000050001430144",
                 }[feedback]
@@ -666,6 +667,9 @@ async def test_replacement_stop_tracks_the_new_ack_during_late_feedback(hass, fe
             assert state[surface.motion] == "timeline"
             if feedback == "reused":
                 assert state[surface.remaining] == 120 and state[surface.duration] == 300
+                other = SURFACES[Side.RIGHT]
+                assert state[other.motion] == "timeline"
+                assert state[other.remaining] == 120 and state[other.duration] == 300
         if feedback == "other_device":
             for frame in packets(20, 11, bytes.fromhex("07250500012c0000050001430144")):
                 ctrl._broadcast(frame)
