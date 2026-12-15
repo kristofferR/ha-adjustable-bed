@@ -260,13 +260,13 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
         classic = ClassicRequest(**data)
         return lambda ctrl: ctrl.async_execute_richmat_classic_request(classic)
-    if name in ("goodvibe.request", "hjbed.request"):
+    if name in ("goodvibe.request", "hjbed.request", "okimiki.request"):
         if "local_time" in data:
             hour, minute = data.pop("local_time")
             when = datetime.time(hour, minute)
             data["when"] = (
                 datetime.datetime.combine(start.date(), when, start.tzinfo)
-                if name == "goodvibe.request"
+                if name != "hjbed.request"
                 else when
             )
         if name == "hjbed.request":
@@ -274,6 +274,15 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
             hjbed = HJBedRequest(**data)
             return lambda ctrl: ctrl.async_execute_hjbed_request(hjbed)
+        if name == "okimiki.request":
+            from custom_components.adjustable_bed.beds.okimiki.services import (
+                Request as OkimikiRequest,
+            )
+
+            if "days" in data:
+                data["days"] = tuple(data["days"])
+            okimiki = OkimikiRequest(**data)
+            return lambda ctrl: ctrl.execute_request(okimiki.plan(ctrl))
         from custom_components.adjustable_bed.beds.goodvibe.services import (
             Request as GoodVibeRequest,
         )

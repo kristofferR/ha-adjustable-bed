@@ -119,7 +119,7 @@ Schema 4 adds these replay inputs and outputs:
   identity from the controller after the previous check. A service names the
   action with all its typed fields in ``data``. The alarm field ``local_time``
   is [hour, minute] with seconds set to zero. HJBed and Richmat Classic use
-  that wall time and ``goodvibe.request`` combines it with the local date and
+  that wall time. GoodVibe and Okimiki combine it with the local date and
   time zone at the start of the capture. An overlap lists two motions
   (motor, action, offset and duration in milliseconds). A cover timed_move has
   an up flag and a duration in ms. A STOP wraps a move with a delay and scheduler
@@ -1788,9 +1788,6 @@ class Recorder:
         self.published.append([self.now_ms, len(self.device), kind, str(key), _state_value(value)])
 
 
-ALL_PROPERTIES = ["read", "write", "write-without-response", "notify", "indicate"]
-
-
 def _normalize(specifier: Any) -> Any:
     return specifier.lower() if isinstance(specifier, str) else specifier
 
@@ -1832,9 +1829,7 @@ class FakeServices:
             uuid: list(layout["pool"])
             for uuid in layout["pool"]
         }
-        properties = layout.get("properties", {})
         descriptors = layout.get("descriptors", {})
-        default = properties.get("*", ALL_PROPERTIES)
         self._services: list[FakeService] = []
         self.characteristics: dict[int, FakeChar] = {}
         handle = layout.get("first_handle", 1)
@@ -1842,7 +1837,7 @@ class FakeServices:
             service = FakeService(service_uuid, handle)
             handle += 1
             for char_uuid in chars:
-                props = properties.get(char_uuid, default)
+                props = wire_beds.gatt_properties(layout, char_uuid)
                 char = FakeChar(char_uuid, handle, service, props)
                 char.descriptors = [SimpleNamespace(uuid=uuid) for uuid in descriptors.get(char_uuid, ())]
                 handle += 1
@@ -2474,7 +2469,7 @@ def capture_settings() -> dict[str, Any]:
         "seed": RANDOM_SEED,
         "address": WireClient.address,
         "mtu": WireClient.mtu_size,
-        "default_properties": ALL_PROPERTIES,
+        "default_properties": wire_beds.ALL_PROPERTIES,
     }
 
 
@@ -3096,7 +3091,6 @@ async def _capture(
                 time_controls.append("clock")
             # Linx can only clear slots. Fresh S&S profiles have no wake actions.
             alarm = None if scenario.bed_type == "linx" else controller.alarm_capability
-            # Okimiki inherits GoodVibe but has a separate alarm service.
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
                 or scenario.bed_type == "sonicsleep"
@@ -3113,7 +3107,10 @@ async def _capture(
                     scenario.bed_type == "mlily_remote" and controller.alarm_modes
                     and "deviceCharacteristicsSubscriptionClockEvent" in controller.events
                 )
-                or (type(controller) is GoodVibeController and controller.menu_available("alarm"))
+                or (
+                    (type(controller) is GoodVibeController or scenario.bed_type == "okimiki")
+                    and controller.menu_available("alarm")
+                )
                 or (
                     scenario.bed_type == "hjbed" and controller.product.alarms
                     and "alarm" in controller.protocol_diagnostics["features"]

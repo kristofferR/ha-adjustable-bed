@@ -1467,6 +1467,7 @@
     "luniosmart": [
       "luniosmart",
       "luniosmart:S1",
+      "luniosmart:S1_S2",
       "luniosmart:S3",
       "luniosmart:S4",
       "luniosmart:S5",
@@ -2230,7 +2231,8 @@
       "okimiki:HCRN:nordic",
       "okimiki:IPRM:nordic",
       "okimiki:IQRM:nordic",
-      "okimiki:KWRN:nordic"
+      "okimiki:KWRN:nordic",
+      "okimiki:KWRN:w1"
     ],
     "okin_64bit": [
       "okin_64bit",
