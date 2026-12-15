@@ -35,10 +35,12 @@ from custom_components.adjustable_bed.profiles import (
     morpheus,
     okin_gateway_apps,
     okin_remote_bts,
+    ormatek_smartbed,
     rize_home,
     shuda,
     simmons_blue,
     sleeptime,
+    sleeptone,
     ultramatic,
     vispring,
 )
@@ -53,6 +55,7 @@ from scripts.codec_docs._common import Block, _block, _hex, _table
 from scripts.codec_docs._mattresspoint import render as render_mattresspoint
 from scripts.codec_docs._roewa import render as render_roewa
 from scripts.codec_docs._sleeptime import render as render_sleeptime
+from scripts.codec_docs._sleeptone import render as render_sleeptone
 from scripts.codec_docs._ultramatic import render as render_ultramatic
 
 GUIDE = "docs/beds/okin-nframe.md"
@@ -150,6 +153,7 @@ _OKIN_KEY_LABELS = {
 }
 _OKIN_GROUPS = {
     "Comfort Enhancement 3": tuple(APEX_PROFILES.values()),
+    "OrmatekSmartBed": tuple(ormatek_smartbed.PROFILES.values()),
     "Okimat": (okin_profiles.OKIMAT,),
     "DewertOkin": (okin_profiles.DEWERTOKIN,),
     "RF ECO BT": (okin_profiles.RF_ECO_BT,),
@@ -173,6 +177,7 @@ _OKIN_GROUPS = {
     "Ultramatic Smart Bed": (ultramatic.PROFILE,),
     "MattressPoint": tuple(mattresspoint.PROFILES.values()),
     "Sleeptime": (sleeptime.PROFILE,),
+    "Sleeptone": tuple(sleeptone.PROFILES.values()),
     "Okin 64-Bit": tuple(okin_profiles.OKIN_64BIT_PROFILES.values()),
     "Adjustable bed (Lumbar)": tuple(okin_profiles.ADJUSTABLE_LUMBAR_PROFILES.values()),
 }
@@ -202,13 +207,18 @@ def _okin_hold(profile: okin_profiles.OkinNFrameProfile) -> tuple[str, str, str]
         repeats += "; until release with a renewable hold"
     if not hold.releases:
         release = "none (refresh ends)"
+    elif profile in ormatek_smartbed.PROFILES.values():
+        release = (
+            f"{hold.releases} STOP {hold.release_ms} ms apart, "
+            f"first {hold.release_after_ms} ms after the hold ends"
+        )
     else:
         release = f"{hold.releases} STOP"
         if hold.releases > 1:
             release += f" at {hold.release_ms} ms"
         if hold.release_after_ms:
             anchor = "the last write"
-            if profile is sleeptime.PROFILE or profile in mattresspoint.PROFILES.values():
+            if profile is sleeptime.PROFILE or profile in (*mattresspoint.PROFILES.values(), *sleeptone.PROFILES.values()):
                 anchor = "release or cancellation"
             elif profile is customatic_demo.PROFILE:
                 anchor = "release"
@@ -236,6 +246,24 @@ _OKIN_OWN_MOTION = frozenset({"starcode_abm5_4_box15", "starcode_abm5_4_box1220"
 _DEADLINE = "held to its deadline, 2 STOP"
 
 
+def _ormatek_one_shot(profile: okin_profiles.OkinNFrameProfile) -> tuple[str, ...]:
+    press = _okin_tap(profile.recall)
+    controls = []
+    if "light" in profile.keys:
+        controls.append(f"Light {press}")
+    if "massage_stop" in profile.keys:
+        controls.append("[massage sequence](#ormatek-smartbed-timing)")
+    return (
+        profile.name,
+        press,
+        press if profile.memory_slots else "n/a",
+        "40 arm, 3 slot writes" if profile.memory_slots else "n/a",
+        "n/a",
+        " / ".join(controls) or "n/a",
+        "n/a",
+    )
+
+
 def render_okin_nframe_profiles() -> str:
     profiles = _okin_profiles()
     summary = _table(
@@ -246,7 +274,7 @@ def render_okin_nframe_profiles() -> str:
                 f"`{profile.key}`",
                 ", ".join(f"`{bed_type}`" for bed_type in profile.bed_types),
                 f"{profile.width * 8}-bit",
-                _ENVELOPES[profile.envelope],
+                "Keeson E6 frame" if profile is sleeptone.PROFILES["box15"] else _ENVELOPES[profile.envelope],
                 _WRITES[profile.write],
                 "per selector" if profile is sleeptime.PROFILE else ", ".join(profile.axes) or "handset table",
                 str(profile.memory_slots) if profile.keys else "handset table",
@@ -274,7 +302,9 @@ def render_okin_nframe_profiles() -> str:
             "Control mode",
         ),
         (
-            (profile.name, *([_DEADLINE] * 3), "n/a", _DEADLINE, "n/a")
+            _ormatek_one_shot(profile)
+            if profile in ormatek_smartbed.PROFILES.values()
+            else (profile.name, *([_DEADLINE] * 3), "n/a", _DEADLINE, "n/a")
             if profile in (*okin_profiles.BEDDING_PROFILES.values(), *okin_profiles.JOBS_PROFILES.values())
             else (
                 profile.name,
@@ -286,6 +316,8 @@ def render_okin_nframe_profiles() -> str:
                 "n/a",
             )
             if profile in (ultramatic.PROFILE, sleeptime.PROFILE)
+            else (profile.name, "held preset", "n/a", "n/a", "n/a", "held key", "n/a")
+            if profile in sleeptone.PROFILES.values()
             else (
                 profile.name,
                 _okin_tap(profile.recall),
@@ -345,7 +377,7 @@ def render_okin_nframe_transports() -> str:
         (
             "Notify",
             NORDIC_UART_READ_CHAR_UUID,
-            "SIMMONS, Simmons Blue, SleepEase, Sleepy's, AdjustableM5X4, eShine, Shuda, Sleeptime",
+            "SIMMONS, Simmons Blue, SleepEase, Sleepy's, AdjustableM5X4, eShine, Shuda, Sleeptime, Sleeptone BOX24",
         ),
     )
     return _block(
@@ -775,6 +807,44 @@ def render_apex() -> str:
                ((str(i), ", ".join(codes(i)), ", ".join(g[1] for g in r.groups) or "none",
                  "M1/M2" if r.m2 else "M1", *("yes" if v else "no" for v in (r.zg, r.tv, r.qs, r.massage, r.wake_massage, r.flat, r.light, r.tilt))) for i, r in enumerate(REMOTES))),
         _okin_key_table(tuple(APEX_PROFILES.values()), envelope=False),
+    )
+
+
+def render_ormatek_smartbed() -> str:
+    yes = {False: "no", True: "yes"}
+    return _block(
+        _table(
+            ("Remote", "Exact codes", "Extra movement", "Immediate presets",
+             "Live massage", "System light", "Massage-page light", "Wake-up massage", "Wake-up positions"),
+            (
+                (str(index + 1), ", ".join(remote.codes),
+                 ", ".join(label for _, label, _, _ in remote.extra_controls) or "none",
+                 ", ".join(_OKIN_KEY_LABELS.get(key, key.replace("_", " ").capitalize())
+                           for key in remote.direct_presets) or "none",
+                 yes[remote.massage], yes[remote.light], yes[remote.massage_page_light],
+                 yes[remote.wake_massage],
+                 ", ".join(ormatek_smartbed.WAKE_PRESETS[key] for key in remote.wake_actions))
+                for index, remote in enumerate(ormatek_smartbed.REMOTES)
+            ),
+        ),
+        _okin_key_table(tuple(ormatek_smartbed.PROFILES.values()), envelope=False),
+    )
+
+
+def render_ormatek_timing() -> str:
+    return _block(
+        _table(
+            ("Operation", "Timing"),
+            (
+                ("Held control", f"Immediate, then every {ormatek_smartbed.REFRESH_MS} ms"),
+                ("Release or cancellation", "STOP 200 ms and 300 ms after the hold ends"),
+                ("Preset, recall or light tap", "One write, then STOP at +200 ms and +300 ms"),
+                ("Save position", "40 arm frames then three memory frames, all 100 ms apart"),
+                ("Live massage setup and steps", f"Zero and action frames {ormatek_smartbed.MASSAGE_INTERVAL * 1000:g} ms apart"),
+                ("Stop massage", "Direct off and scheduled off together, repeated after 100 ms"),
+                ("Wake-up frame", f"{ormatek_smartbed.WAKE_INTERVAL * 1000:g} ms between submissions"),
+            ),
+        ),
     )
 
 
@@ -1722,12 +1792,15 @@ BLOCKS: list[Block] = [
     (GUIDE, "morpheus-wire-reference", render_morpheus),
     (GUIDE, "mattresspoint-controls", render_mattresspoint),
     (GUIDE, "sleeptime-controls", render_sleeptime),
+    (GUIDE, "sleeptone-controls", render_sleeptone),
     (GUIDE, "rize-home", render_rize_home),
     (GUIDE, "superior-sleep", render_superior_sleep),
     (GUIDE, "okin-motionbed", render_okin_motionbed),
     (GUIDE, "customatic-demo-controls", render_customatic_demo_controls),
     (GUIDE, "rize-remedy-ii-controls", render_rize_remedy_ii_controls),
     (GUIDE, "apex-controls", render_apex),
+    (GUIDE, "ormatek-smartbed-controls", render_ormatek_smartbed),
+    (GUIDE, "ormatek-smartbed-timing", render_ormatek_timing),
     (GUIDE, "n32-session", render_n32_session),
     (GUIDE, "shuda-controls", render_shuda_controls),
     (GUIDE, "minamoto-controls", render_minamoto),

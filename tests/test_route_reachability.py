@@ -70,6 +70,27 @@ def homelink_cases() -> Iterator[Case]:
         yield Case("homelink", key, scenario(key), rows)
 
 
+def ictrl_x1_cases() -> Iterator[Case]:
+    """The entry reply picks the controls. Stored local slots supply the recall targets."""
+    from dataclasses import replace
+
+    from tests.ictrl_x1_vectors import DIRECTIONS, LAYOUTS, MEMORIES, QUERY, STOP
+
+    for number, (_, motors, home) in LAYOUTS.items():
+        setup = scenario(f"ictrl_x1:{number}" if number else "ictrl_x1")
+        rows = {"query": bytes.fromhex(QUERY), "stop": bytes.fromhex(STOP)}
+        rows.update({
+            key: bytes.fromhex(frame) for key, frame in DIRECTIONS.items()
+            if key.split("_")[0] in motors
+        })
+        if home:
+            rows["home"] = bytes.fromhex(home)
+        if number < 10:
+            setup = replace(setup, restored_state={str(n): v[0] for n, v in MEMORIES.items()})
+            rows.update({f"recall_{n}": bytes.fromhex(v[1]) for n, v in MEMORIES.items()})
+        yield Case("ictrl_x1", str(number), setup, rows)
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -258,6 +279,17 @@ def casper_hush_cases() -> Iterator[Case]:
             )
 
 
+def serta_motion_signature_cases() -> Iterator[Case]:
+    """The same commands reach each selected receiver in Normal and King mode."""
+    vectors = json.loads((FIXTURES / "serta_motion_signature.json").read_text())["vectors"]
+    rows = {
+        f"{site}:{index}": bytes.fromhex(frame)
+        for index, (site, _, frame) in enumerate(vectors, 1)
+    }
+    for sid in sorted(scenario_ids("serta_motion_signature")):
+        yield Case("serta_motion_signature", sid, scenario(sid), rows)
+
+
 def keeson_cases() -> Iterator[Case]:
     """Keeson receivers: each variant's preset, memory and held-control words.
 
@@ -311,6 +343,35 @@ def _keeson_rows(controller: Any, expected: str | None = None) -> dict[str, byte
     return {label: encode(profile, word) for label, word in words.items()}
 
 
+def sleeptone_cases() -> Iterator[Case]:
+    """All held controls, alarm effects and refresh commands on both transports."""
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+    from custom_components.adjustable_bed.profiles import sleeptone
+
+    def alarms(controller: Any) -> Iterator[Operation]:
+        for effect in ("memory_1", "memory_2", "massage", "none"):
+            alarm = AlarmRequest(
+                enabled=effect != "none", hour=6, minute=45,
+                wake_action=effect, reference_time=datetime(2026, 1, 2, tzinfo=UTC),
+                confirm_custom_position=effect in {"memory_1", "memory_2"},
+            )
+            yield f"action:set_alarm:{effect}", functools.partial(controller.configure_alarm, alarm)
+
+    literals = json.loads((FIXTURES / "sleeptone.json").read_text())
+    for sid in scenario_ids("sleeptone"):
+        setup = scenario(sid)
+        route = setup.protocol_variant
+        frames = literals[route]["frames"]
+        rows = {key: bytes.fromhex(frames[key]) for key in sleeptone.PROFILES[route].keys}
+        rows.update({
+            name: bytes.fromhex(frame) for name, frame in frames.items()
+            if name.startswith(("query_", "alarm_")) and name != "alarm_enable-alternate-time"
+        })
+        yield Case("sleeptone", route, setup, rows, family_actions=alarms)
+
+
 def mlily_remote_cases() -> Iterator[Case]:
     """MLILY Remote: each product's manual, massage and preset actions, on every transport.
 
@@ -327,6 +388,22 @@ def mlily_remote_cases() -> Iterator[Case]:
             scenario_id.removeprefix("mlily_remote:"),
             setup,
             _richmat_product_rows(ACTIONS, (*row[1], *row[2], *row[3]), raw=raw),
+        )
+
+
+def intex_cases() -> Iterator[Case]:
+    """Run every key pair for each screen, including the shared Stop route."""
+    from custom_components.adjustable_bed.profiles.intex import PROFILES
+
+    for sid in scenario_ids("intex"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.entry_data["product_type"]]
+        yield Case(
+            "intex", profile.screen.name, setup,
+            {
+                f"{control}:{'hold' if held else 'tap'}": profile.frame(control, held=held)
+                for control in profile.keys for held in (False, True)
+            },
         )
 
 
@@ -362,16 +439,67 @@ def stawett_cases() -> Iterator[Case]:
         )
 
 
+def ormatek_smartbed_cases() -> Iterator[Case]:
+    """Touch the immediate entity routes using the frozen layout's literal controls."""
+    from scripts.wire_beds.ormatek_smartbed import layouts, vectors
+
+    frames = vectors()
+    groups = {
+        "head": "head", "foot": "foot", "head_foot": "m1m2", "lumbar": "m3",
+        "flat_column": "m3m4", "midbody_combined": "m3m4", "midbody_solo": "m3",
+        "head_tilt_combined": "m3m4", "head_tilt_solo": "m4", "tflat": "m4",
+    }
+    for layout in layouts():
+        commands = {"release"}
+        for group in layout["system_top"]:
+            commands.update(f"{groups[group]}_{direction}" for direction in ("up", "down"))
+        commands.update("qs" if key == "zz" else key for key in layout["favorites_presets"])
+        commands.update(key for key in ("flat", "tilt") if key in layout["system_bottom"])
+        if layout["system_underbed"]:
+            commands.add("bed_light")
+        if layout["favorites_recall_and_save"]:
+            commands.add("memory_store")
+            commands.update(key.replace("memory_", "m") for key in layout["favorites_recall_and_save"])
+        if layout["massage_tab"]:
+            commands.update(("massage_timer_kick", "massage_head", "massage_foot",
+                             "massage_wave", "massage_off", "massage_off_sequence"))
+        model = f"ormatek_{layout['index']}"
+        yield Case(
+            "ormatek_smartbed", model, scenario(f"ormatek_smartbed:{model}"),
+            {key: frames[key][0] for key in sorted(commands)},
+            family_actions=_ormatek_massage_modes if layout["massage_tab"] else None,
+        )
+
+
+def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
+    select, = controller.controller_select_specs
+    switch, = controller.controller_switch_specs
+    assert set(select.options) == {"head", "feet", "both", "wave"}
+
+    for mode in select.options:
+        async def run(mode: str = mode) -> None:
+            await select.select_fn(controller, mode)
+            await switch.set_fn(controller, True)
+            await switch.set_fn(controller, False)
+
+        yield f"massage_mode:{mode}", run
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    ictrl_x1_cases,
     stawett_cases,
     bedtech_cases,
     homelink_cases,
     keeson_layout_app_cases,
     flexispot_cases,
+    intex_cases,
     alya_cases,
     axisdrive_cases,
+    sleeptone_cases,
     mlily_remote_cases,
+    ormatek_smartbed_cases,
     casper_hush_cases,
+    serta_motion_signature_cases,
     keeson_cases,
 )
 
@@ -409,6 +537,8 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
 @pytest.mark.parametrize("case", cases(), ids=lambda case: case.id)
 def test_every_table_row_reaches_the_wire(case: Case) -> None:
     missing, failures = asyncio.run(unreached(case))
+    mode_failures = [failure for failure in failures if failure.startswith("massage_mode:")]
+    assert not mode_failures, f"{case.id}: {', '.join(mode_failures)}"
     assert not missing, (
         f"{case.id}: no entity or action sends these rows the table gives this model: "
         f"{', '.join(missing)}. Operations that failed: {', '.join(failures) or 'none'}"

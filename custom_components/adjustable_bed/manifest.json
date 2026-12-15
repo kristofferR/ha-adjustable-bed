@@ -176,6 +176,17 @@
       ]
     },
     {
+      "manufacturer_id": 24576,
+      "manufacturer_data_start": [
+        66,
+        75,
+        45,
+        66,
+        76,
+        69
+      ]
+    },
+    {
       "manufacturer_id": 65520
     },
     {
@@ -394,6 +405,12 @@
     },
     {
       "local_name": "AHRM*"
+    },
+    {
+      "local_name": "AIRBED-01*"
+    },
+    {
+      "local_name": "AIRBED-10*"
     },
     {
       "local_name": "AIRM*"
@@ -2832,6 +2849,9 @@
       "local_name": "MDRN*"
     },
     {
+      "local_name": "MEDIUM*"
+    },
+    {
       "local_name": "MERM*"
     },
     {
@@ -4596,6 +4616,10 @@
     },
     {
       "local_name": "hhc*"
+    },
+    {
+      "local_name": "iCtrl-*",
+      "connectable": true
     },
     {
       "local_name": "iFL[eE][xX]*"

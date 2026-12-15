@@ -127,6 +127,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`octo_enroll_pin`](#octo_enroll_pin) | Receiver: set PIN | Set a new four-digit PIN on one unlocked OCTO or Cosyworld Smart Control receiver. Enter the same PIN twice. Home Assistant saves it for reconnects after sending the command. |
 | [`octo_reset_defaults`](#octo_reset_defaults) | Receiver: reset settings | Restore receiver defaults after explicit confirmation. The receiver disconnects five seconds after the reset command. |
 | [`okimiki`](#okimiki) | Okimiki: settings | Press or save a control, set the light, or read and set the alarms of the selected Okimiki product. Set the clock with Set bed clock. |
+| [`ormatek_smartbed_change_wake_up`](#ormatek_smartbed_change_wake_up) | OrmatekSmartBed: change saved wake-up | Enables, disables or deletes a previously programmed wake-up slot. |
 | [`bobpowerbase`](#bobpowerbase) | Power Bob Base: settings | Sets the repeating alarms and the light of a Power Bob Base, when the bed reports them. Set the clock with Set bed clock. |
 | [`rmcontrol_anti_snore`](#rmcontrol_anti_snore) | RMControl: anti-snore | Turns anti-snore on or off, or sets how it responds to snoring. |
 | [`reverie_pairlink_alarm_comfort`](#reverie_pairlink_alarm_comfort) | Reverie: set alarm comfort | Sets every comfort value the Pairlink alarm uses, including the ones that stay the same. |
@@ -147,6 +148,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
 | [`mlily_remote`](#mlily_remote) | MLILY Remote: settings | Sets the countdown alarm of an MLILY MS600 remote, or runs the anti-snore movement of an MS300-SH remote on the left side. Set the clock with Set bed clock. |
 | [`rize_program_preset`](#rize_program_preset) | Rize: set default preset | Store the current position as a default preset on one physical Rize bed. Select one side of a combined bed and explicitly confirm. |
+| [`serta_wake_up`](#serta_wake_up) | Serta Motion Signature wake-up | Run selected massage and lift steps, optionally flattening the bed and stopping massage afterwards. |
 | [`sleep_number_command`](#sleep_number_command) | Sleep Number: run control | Runs a Sleep Number control or reading. Readings return their results. See the actions guide for each command's options. |
 | [`sleep_assist_pro_timed_flat`](#sleep-assist-pro) | Schedule flat position | Lower a Sleep Assist Pro P3 bed after a delay or cancel its existing timer. |
 | [`sleep_assist_pro_anti_snore_hours`](#sleep-assist-pro) | Set anti-snore active hours | Set when the bed's automatic anti-snore intervention is active. |
@@ -463,6 +465,7 @@ entities, including the light colors, are separate.
 | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister) | Motor directions, `all_up`, `all_down`, `memory_1` to `memory_6`, Werkmeister `sync` | All down is a held direction, not a flat preset. Save memories with the Save buttons |
 | [V-MAT Basic](beds/vibradorm.md#v-mat-basic) | `all_up`, `all_down`, `back_up`, `back_down`, `legs_up`, `legs_down`, XT-only `floor_hold` | Both sides need two ready receivers. `floor_hold` acts on one receiver |
 | [OCTO Smart Control](beds/octo.md) | The bed's motor directions and `memory_1` up to its memory count | At most 60 seconds per call. The card starts another call only while you still hold the control |
+| [Sleeptone](beds/okin-nframe.md#sleeptone) | `back_up`, `back_down`, `legs_up`, `legs_down`, `neck_up`, `neck_down`, `flat`, `zero_g`, `anti_snore`, `tv`, `lounge`, `light_toggle`, `massage_head`, `massage_foot`, `massage_wave`, `massage_timer` | A motor or massage hold shorter than 200 ms sends only STOP. |
 | [Shuda](beds/okin-nframe.md#shuda) | `head_up`, `head_down`, `feet_up`, `feet_down`, `flat`, `light`, `zero_g`, `tv`, `memory_1` | Hold zero gravity, TV and memory 1 for less than five seconds. Use their Save buttons to store a position |
 | [Superior sleep](beds/okin-nframe.md#superior-sleep-ss350--ss650) | The SS350/SS650 button controls that can be held | Saves, reset and the five-second motion activation are separate buttons |
 | [Svane Remote](beds/svane.md) | `head_up`, `head_down`, `feet_up`, `feet_down`, the four `head_*_feet_*` combinations, `light_adjust` | See [Svane Remote held controls](#svane-remote-held-controls) |
@@ -545,6 +548,7 @@ receiver), Dream Sense Bed, Luuna +, [ErgoBed Control](beds/motomotion.md#ergobe
 [Leva Bed Remote on the Ascent route](beds/okin-nframe.md#leva-bed-remote) set
 their clock here too. On a Motion Bed it sets the clock of the motor or heating
 module; on a hub, select the module first.
+[Sleeptone](beds/okin-nframe.md#sleeptone) sets the local clock on request on either Bluetooth route.
 [Shuda](beds/okin-nframe.md#shuda) also sets the bed clock on connection.
 [SHUS](beds/shus.md) sets the guest clock when the connection opens and offers
 this action to resynchronize it.
@@ -601,7 +605,7 @@ refused with a message naming it. An empty `weekdays` list, `massage: false`
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
 | `gentle_wake` | Use gentle wake where the receiver supports it |
 | `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's |
-| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Jerome's power base and Dream Sense Bed |
+| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Sleeptone, Jerome's power base, Dream Sense Bed and OrmatekSmartBed |
 | `side` | Side of a combined bed |
 
 ```yaml
@@ -672,12 +676,14 @@ data:
 | [OkimattMotion](beds/keeson.md#okimattmotion) | `none`, `wake_mode_1` | One clock setting with optional `sleep_timer` of 10, 20 or 30 minutes |
 | OkinComfortBed II (bed) | `none`, `memory_1`, `memory_2`, `massage` | `weekdays` |
 | OkinComfortBed II (Jalon) | By app version | `weekdays` |
+| OrmatekSmartBed | Depends on the remote: `zero_g`, `tv`, `anti_snore`, `memory_1`, `memory_2`, `none`. Saved positions need `confirm_custom_position: true`. | `slot` 1–99, `light`, `massage` with zone, intensity and 10/20/30-minute duration. One wake-up, on a quarter-hour in the next 24 hours. |
 | OrmatekTechnoSmart | New: `massage`, `memory_1`, `flat`. Lite: `zero_g`, `tv` | Daily, one alarm |
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
 | Richmat app calendar models | From the model's alarm list | `slot` 1–7, `weekdays`; `mattress_side` for the vibrating mattress |
 | RMControl | From the product's alarm list; required to turn an alarm on | Repeating products: `slot` 1–7 with at least one weekday. Others: once, as a countdown |
+| [Sleeptone](beds/okin-nframe.md#sleeptone) | `memory_1`, `memory_2`, `massage` | Choose one when enabling the alarm. Both memory choices require `confirm_custom_position: true`. No weekday or slot choice. |
 | Shuda | `memory_1`, `flat`, `zero_g` (required to turn on) | Slots 1 and 2, optionally repeating on `weekdays`. Memory 1 needs `confirm_custom_position: true`. Turning off keeps the reported schedule |
 | SIMMONS | `custom_position`, `flat`, `anti_snore` (regular bed) | `slot` 1–2, `weekdays`, `confirm_custom_position`. Both alarms are read from the bed first |
 | Solace | `none`, `zero_g`, `memory_1` | `weekdays`, `massage`, `sound` |
@@ -2605,6 +2611,31 @@ data:
   date: "2026-11-03"
 ```
 
+## OrmatekSmartBed
+
+<a id="ormatek_smartbed_change_wake_up"></a>
+**`ormatek_smartbed_change_wake_up`** changes a saved wake-up for a bed and slot.
+The `enable` operation uses the saved position, light and massage settings at the
+next occurrence of the saved local time. `disable` clears the bed slot and keeps
+the configuration. `delete` clears the slot and removes the saved configuration.
+Set `confirmed: true` to delete a wake-up or to enable one that moves the bed
+to Memory 1 or Memory 2. Check the saved position before enabling it.
+Use [Set alarm](#set_alarm) to add or edit a wake-up.
+
+For Wave, all three levels schedule a single Wave command. After the wake-up,
+**Step massage intensity** starts from the selected `massage_intensity`
+(default 3). Each press lowers the level by one. At level 1, the next press
+turns massage off.
+
+```yaml
+action: adjustable_bed.ormatek_smartbed_change_wake_up
+data:
+  device_id: YOUR_BED_DEVICE_ID
+  slot: 2
+  operation: enable
+```
+
+
 ## Personal Comfort
 
 <a id="personal_comfort_sequence"></a>
@@ -2888,6 +2919,42 @@ Use `adjustable_bed.set_alarm` with a Ronco Motion `device_id` and optional pair
 `anti_snore` or `memory_1`. Equal local times schedule tomorrow. Set
 `enabled: false` to delete the once alarm. The last alarm result records a
 received acknowledgement. See [Ronco Motion](beds/richmat.md#ronco-motion).
+
+## Serta Motion Signature
+
+<a id="serta_wake_up"></a>
+**`serta_wake_up`** runs a wake-up sequence now. Use a Home Assistant
+automation to choose the start time. Target one bed by `device_id` and optionally
+choose `side`. To run on both King receivers together, use a combined bed
+that can keep both connections open.
+
+| Optional field | What it does |
+|---|---|
+| `head_massage`, `foot_massage` | Set each selected massage level from 1 to 10, head first. |
+| `head_target`, `foot_target` | Move to each selected target from 0 to 100 on the app's scale. Zero is a movement request. |
+| `auto_off_seconds` | Wait 0 to 1439 seconds after the last selected step, then flatten and stop massage. Omit to leave the bed as it is. |
+
+Leave a field out to skip that step. Auto-off alone does nothing.
+The first lift follows massage by two seconds. If both lifts are selected,
+the foot follows the back by 30 seconds. A new combined wake-up cancels
+the previous sequence, including its pending auto-off, before checking both
+connections for the next lift or massage. Stop cancels the remaining steps.
+Stopping one King side leaves the other running.
+If either receiver disconnects during a wait, the combined action cancels
+the remaining steps on both halves.
+
+```yaml
+action: adjustable_bed.serta_wake_up
+data:
+  device_id: your_bed_device_id
+  head_massage: 5
+  head_target: 25
+  foot_target: 10
+  auto_off_seconds: 300
+```
+
+See [Serta Motion Signature](beds/reverie.md#serta-motion-signature) for setup
+and individual controls.
 
 ## SHUS
 

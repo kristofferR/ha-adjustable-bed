@@ -1,0 +1,654 @@
+[
+  {
+    "id": "head_up",
+    "inputs": {
+      "kind": "control",
+      "mask": 1,
+      "literal_va": "0x5d6d04"
+    },
+    "expected_bytes": "04 02 00 00 00 01"
+  },
+  {
+    "id": "head_down",
+    "inputs": {
+      "kind": "control",
+      "mask": 2,
+      "literal_va": "0x5d6b28"
+    },
+    "expected_bytes": "04 02 00 00 00 02"
+  },
+  {
+    "id": "foot_up",
+    "inputs": {
+      "kind": "control",
+      "mask": 4,
+      "literal_va": "0x5d67b4"
+    },
+    "expected_bytes": "04 02 00 00 00 04"
+  },
+  {
+    "id": "foot_down",
+    "inputs": {
+      "kind": "control",
+      "mask": 8,
+      "literal_va": "0x5d65d8"
+    },
+    "expected_bytes": "04 02 00 00 00 08"
+  },
+  {
+    "id": "m1m2_up",
+    "inputs": {
+      "kind": "control",
+      "mask": 5,
+      "literal_va": "0x5d559c"
+    },
+    "expected_bytes": "04 02 00 00 00 05"
+  },
+  {
+    "id": "m1m2_down",
+    "inputs": {
+      "kind": "control",
+      "mask": 10,
+      "literal_va": "0x5d5388"
+    },
+    "expected_bytes": "04 02 00 00 00 0a"
+  },
+  {
+    "id": "m3_up",
+    "inputs": {
+      "kind": "control",
+      "mask": 16,
+      "literal_va": "0x5d4fdc"
+    },
+    "expected_bytes": "04 02 00 00 00 10"
+  },
+  {
+    "id": "m3_down",
+    "inputs": {
+      "kind": "control",
+      "mask": 32,
+      "literal_va": "0x5d4d7c"
+    },
+    "expected_bytes": "04 02 00 00 00 20"
+  },
+  {
+    "id": "m4_up",
+    "inputs": {
+      "kind": "control",
+      "mask": 64,
+      "literal_va": "0x5d4268"
+    },
+    "expected_bytes": "04 02 00 00 00 40"
+  },
+  {
+    "id": "m4_down",
+    "inputs": {
+      "kind": "control",
+      "mask": 128,
+      "literal_va": "0x5d3f30"
+    },
+    "expected_bytes": "04 02 00 00 00 80"
+  },
+  {
+    "id": "m3m4_up",
+    "inputs": {
+      "kind": "control",
+      "mask": 80,
+      "literal_va": "0x5d4340"
+    },
+    "expected_bytes": "04 02 00 00 00 50"
+  },
+  {
+    "id": "m3m4_down",
+    "inputs": {
+      "kind": "control",
+      "mask": 160,
+      "literal_va": "0x5d4008"
+    },
+    "expected_bytes": "04 02 00 00 00 a0"
+  },
+  {
+    "id": "flat",
+    "inputs": {
+      "kind": "control",
+      "mask": 268435456,
+      "literal_va": "0x5d3024"
+    },
+    "expected_bytes": "04 02 10 00 00 00"
+  },
+  {
+    "id": "tilt",
+    "inputs": {
+      "kind": "control",
+      "mask": 144,
+      "literal_va": "0x5d2c18"
+    },
+    "expected_bytes": "04 02 00 00 00 90"
+  },
+  {
+    "id": "m1",
+    "inputs": {
+      "kind": "control",
+      "mask": 4096,
+      "literal_va": "0x58de6c"
+    },
+    "expected_bytes": "04 02 00 00 10 00"
+  },
+  {
+    "id": "m2",
+    "inputs": {
+      "kind": "control",
+      "mask": 8192,
+      "literal_va": "0x5bd7d0"
+    },
+    "expected_bytes": "04 02 00 00 20 00"
+  },
+  {
+    "id": "qs",
+    "inputs": {
+      "kind": "control",
+      "mask": 32768,
+      "literal_va": "0x582614"
+    },
+    "expected_bytes": "04 02 00 00 80 00"
+  },
+  {
+    "id": "tv",
+    "inputs": {
+      "kind": "control",
+      "mask": 12288,
+      "literal_va": "0x5bfc94"
+    },
+    "expected_bytes": "04 02 00 00 30 00"
+  },
+  {
+    "id": "zero_gravity",
+    "inputs": {
+      "kind": "control",
+      "mask": 16384,
+      "literal_va": "0x5c0614"
+    },
+    "expected_bytes": "04 02 00 00 40 00"
+  },
+  {
+    "id": "bed_light",
+    "inputs": {
+      "kind": "control",
+      "mask": 131072,
+      "literal_va": "0x5cd1fc"
+    },
+    "expected_bytes": "04 02 00 02 00 00"
+  },
+  {
+    "id": "release",
+    "inputs": {
+      "kind": "control",
+      "mask": 0,
+      "literal_va": "0x5810c8"
+    },
+    "expected_bytes": "04 02 00 00 00 00"
+  },
+  {
+    "id": "memory_store",
+    "inputs": {
+      "kind": "control",
+      "mask": 65536,
+      "literal_va": "0x5bd8f0"
+    },
+    "expected_bytes": "04 02 00 01 00 00"
+  },
+  {
+    "id": "memory_store_m1",
+    "inputs": {
+      "kind": "control",
+      "mask": 4096,
+      "literal_va": "0x58de6c"
+    },
+    "expected_bytes": "04 02 00 00 10 00"
+  },
+  {
+    "id": "memory_store_m2",
+    "inputs": {
+      "kind": "control",
+      "mask": 8192,
+      "literal_va": "0x5bd7d0"
+    },
+    "expected_bytes": "04 02 00 00 20 00"
+  },
+  {
+    "id": "massage_zero",
+    "inputs": {
+      "kind": "control",
+      "mask": 0,
+      "literal_va": "0x5ce468"
+    },
+    "expected_bytes": "04 02 00 00 00 00"
+  },
+  {
+    "id": "massage_timer_kick",
+    "inputs": {
+      "kind": "control",
+      "mask": 33554432,
+      "literal_va": "0x5cd668"
+    },
+    "expected_bytes": "04 02 02 00 00 00"
+  },
+  {
+    "id": "massage_head",
+    "inputs": {
+      "kind": "control",
+      "mask": 2048,
+      "literal_va": "0x5ce26c"
+    },
+    "expected_bytes": "04 02 00 00 08 00"
+  },
+  {
+    "id": "massage_foot",
+    "inputs": {
+      "kind": "control",
+      "mask": 4194304,
+      "literal_va": "0x5ce18c"
+    },
+    "expected_bytes": "04 02 00 40 00 00"
+  },
+  {
+    "id": "massage_wave",
+    "inputs": {
+      "kind": "control",
+      "mask": 2147483648,
+      "literal_va": "0x5ce344"
+    },
+    "expected_bytes": "04 02 80 00 00 00"
+  },
+  {
+    "id": "massage_off",
+    "inputs": {
+      "kind": "control",
+      "mask": 1024,
+      "literal_va": "0x5b93c8"
+    },
+    "expected_bytes": "04 02 00 00 04 00"
+  },
+  {
+    "id": "massage_off_sequence",
+    "inputs": {
+      "kind": "alarm",
+      "slot": 0,
+      "step": 0,
+      "delay_ticks": 0,
+      "payload": "00000400",
+      "hold": "05",
+      "literal_va": "0x5b9464"
+    },
+    "expected_bytes": "0b 0d 00 00 00 00 00 00 00 00 04 00 05"
+  },
+  {
+    "id": "notify_short",
+    "inputs": {
+      "kind": "notify",
+      "classification": "ignored short value"
+    },
+    "expected_bytes": "a5 0b"
+  },
+  {
+    "id": "notify_other",
+    "inputs": {
+      "kind": "notify",
+      "classification": "log only"
+    },
+    "expected_bytes": "a5 0b 0f"
+  },
+  {
+    "id": "notify_match",
+    "inputs": {
+      "kind": "notify",
+      "classification": "log and dispatch to massage logger"
+    },
+    "expected_bytes": "a5 0b 0e 00"
+  },
+  {
+    "id": "notify-unselected",
+    "inputs": {
+      "kind": "notify",
+      "classification": "ignored without selected model",
+      "selected": false
+    },
+    "expected_bytes": "a5 0b 0e 00"
+  },
+  {
+    "id": "same-day-light-and-M1",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-15T07:12:34.123456+01:00",
+      "hour": 7,
+      "minute": 15,
+      "tomorrow": false,
+      "slot": 1,
+      "light": true,
+      "position": "M1",
+      "ticks": 1450
+    },
+    "expected_bytes": "0b 0d 01 00 00 00 05 aa 00 00 00 00 05\n0b 0d 01 01 00 00 00 00 00 00 00 00 05\n0b 0d 01 02 00 00 00 00 00 02 00 00 00\n0b 0d 01 03 00 00 00 00 00 00 00 00 05\n0b 0d 01 04 00 00 00 00 00 00 10 00 05"
+  },
+  {
+    "id": "edit-slot-12-year-rollover-head-and-feet",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-31T23:59:30.250000+01:00",
+      "hour": 0,
+      "minute": 0,
+      "tomorrow": true,
+      "slot": 12,
+      "clear_first": true,
+      "massage": {
+        "duration": 1,
+        "mode": 2,
+        "intensity": 0
+      },
+      "light": true,
+      "position": "TV",
+      "ticks": 290
+    },
+    "expected_bytes": "0b 0d 12 00 00 00 00 00 00 00 00 00 00\n0b 0d 12 00 00 00 01 22 00 00 00 00 05\n0b 0d 12 01 00 00 00 00 00 00 00 00 05\n0b 0d 12 02 00 00 00 00 02 00 00 00 00\n0b 0d 12 03 00 00 00 00 00 00 00 00 05\n0b 0d 12 04 00 00 00 00 02 00 00 00 00\n0b 0d 12 05 00 00 00 00 00 00 00 00 05\n0b 0d 12 06 00 00 00 00 00 00 08 00 00\n0b 0d 12 07 00 00 00 00 00 00 00 00 05\n0b 0d 12 08 00 00 00 00 00 40 00 00 00\n0b 0d 12 09 00 00 00 00 00 00 00 00 05\n0b 0d 12 10 00 00 00 00 00 02 00 00 00\n0b 0d 12 11 00 00 00 00 00 00 00 00 05\n0b 0d 12 12 00 00 00 00 00 00 30 00 05"
+  },
+  {
+    "id": "wave-with-maximum-duration",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-15T14:00:00+03:00",
+      "hour": 14,
+      "minute": 15,
+      "tomorrow": false,
+      "slot": 4,
+      "massage": {
+        "duration": 2,
+        "mode": 3,
+        "intensity": 2
+      },
+      "ticks": 9000
+    },
+    "expected_bytes": "0b 0d 04 00 00 00 23 28 00 00 00 00 05\n0b 0d 04 01 00 00 00 00 00 00 00 00 05\n0b 0d 04 02 00 00 00 00 02 00 00 00 00\n0b 0d 04 03 00 00 00 00 00 00 00 00 05\n0b 0d 04 04 00 00 00 00 02 00 00 00 00\n0b 0d 04 05 00 00 00 00 00 00 00 00 05\n0b 0d 04 06 00 00 00 00 02 00 00 00 00\n0b 0d 04 07 00 00 00 00 00 00 00 00 05\n0b 0d 04 08 00 00 00 00 80 00 00 00 00"
+  },
+  {
+    "id": "tomorrow-across-ordinary-DST-change",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-03-28T23:45:00+01:00",
+      "hour": 7,
+      "minute": 0,
+      "tomorrow": true,
+      "target_offset_minutes": 120,
+      "slot": 99,
+      "ticks": 225000
+    },
+    "expected_bytes": "0b 0d 99 00 00 03 6e e8 00 00 00 00 05"
+  },
+  {
+    "id": "subsecond-past-emits-step-zero",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-15T09:30:00.999999+01:00",
+      "hour": 9,
+      "minute": 30,
+      "tomorrow": false,
+      "slot": 2,
+      "ticks": 0
+    },
+    "expected_bytes": "0b 0d 02 00 00 00 00 00 00 00 00 00 05"
+  },
+  {
+    "id": "whole-second-past-edit-deletes-before-rejection",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-15T09:30:01+01:00",
+      "hour": 9,
+      "minute": 30,
+      "tomorrow": false,
+      "slot": 12,
+      "clear_first": true,
+      "light": true,
+      "ticks": -10
+    },
+    "expected_bytes": "0b 0d 12 00 00 00 00 00 00 00 00 00 00"
+  },
+  {
+    "id": "calendar-midnight-between-clock-samples",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-15T23:59:59.999999+01:00",
+      "calendar_parts": [
+        2026,
+        12,
+        16
+      ],
+      "hour": 0,
+      "minute": 15,
+      "tomorrow": false,
+      "slot": 1,
+      "ticks": 9000
+    },
+    "expected_bytes": "0b 0d 01 00 00 00 23 28 00 00 00 00 05"
+  },
+  {
+    "id": "layout-1-wake-M2",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-15T07:59:50+01:00",
+      "hour": 8,
+      "minute": 0,
+      "tomorrow": false,
+      "slot": 3,
+      "position": "M2",
+      "layout": 1,
+      "ticks": 100
+    },
+    "expected_bytes": "0b 0d 03 00 00 00 00 64 00 00 00 00 05\n0b 0d 03 01 00 00 00 00 00 00 00 00 05\n0b 0d 03 02 00 00 00 00 00 00 20 00 05"
+  },
+  {
+    "id": "layout-4-wake-QS",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-15T07:59:50+01:00",
+      "hour": 8,
+      "minute": 0,
+      "tomorrow": false,
+      "slot": 4,
+      "position": "QS",
+      "layout": 4,
+      "ticks": 100
+    },
+    "expected_bytes": "0b 0d 04 00 00 00 00 64 00 00 00 00 05\n0b 0d 04 01 00 00 00 00 00 00 00 00 05\n0b 0d 04 02 00 00 00 00 00 00 80 00 05"
+  },
+  {
+    "id": "maximum-visible-program",
+    "inputs": {
+      "kind": "wake_program",
+      "now": "2026-12-15T07:59:59+01:00",
+      "hour": 8,
+      "minute": 0,
+      "tomorrow": false,
+      "layout": 3,
+      "slot": 99,
+      "massage": {
+        "duration": 2,
+        "mode": 2,
+        "intensity": 2
+      },
+      "light": true,
+      "position": "Zero Gravity",
+      "ticks": 10
+    },
+    "expected_bytes": "0b 0d 99 00 00 00 00 0a 00 00 00 00 05\n0b 0d 99 01 00 00 00 00 00 00 00 00 05\n0b 0d 99 02 00 00 00 00 02 00 00 00 00\n0b 0d 99 03 00 00 00 00 00 00 00 00 05\n0b 0d 99 04 00 00 00 00 02 00 00 00 00\n0b 0d 99 05 00 00 00 00 00 00 00 00 05\n0b 0d 99 06 00 00 00 00 02 00 00 00 00\n0b 0d 99 07 00 00 00 00 00 00 00 00 05\n0b 0d 99 08 00 00 00 00 00 00 08 00 00\n0b 0d 99 09 00 00 00 00 00 00 00 00 05\n0b 0d 99 10 00 00 00 00 00 00 08 00 00\n0b 0d 99 11 00 00 00 00 00 00 00 00 05\n0b 0d 99 12 00 00 00 00 00 00 08 00 00\n0b 0d 99 13 00 00 00 00 00 00 00 00 05\n0b 0d 99 14 00 00 00 00 00 40 00 00 00\n0b 0d 99 15 00 00 00 00 00 00 00 00 05\n0b 0d 99 16 00 00 00 00 00 40 00 00 00\n0b 0d 99 17 00 00 00 00 00 00 00 00 05\n0b 0d 99 18 00 00 00 00 00 40 00 00 00\n0b 0d 99 19 00 00 00 00 00 00 00 00 05\n0b 0d 99 20 00 00 00 00 00 02 00 00 00\n0b 0d 99 21 00 00 00 00 00 00 00 00 05\n0b 0d 99 22 00 00 00 00 00 00 40 00 05"
+  },
+  {
+    "id": "head-tap",
+    "inputs": {
+      "kind": "gesture",
+      "control": "head_up",
+      "held_until_ms": 60,
+      "event": "up",
+      "nominal_ms": [
+        0,
+        260,
+        360
+      ]
+    },
+    "expected_bytes": "040200000001\n040200000000\n040200000000"
+  },
+  {
+    "id": "head-cancel",
+    "inputs": {
+      "kind": "gesture",
+      "control": "head_up",
+      "held_until_ms": 275,
+      "event": "cancel",
+      "nominal_ms": [
+        0,
+        100,
+        200,
+        475,
+        575
+      ]
+    },
+    "expected_bytes": "040200000001\n040200000001\n040200000001\n040200000000\n040200000000"
+  },
+  {
+    "id": "underbed-hold",
+    "inputs": {
+      "kind": "gesture",
+      "control": "underbed_toggle",
+      "held_until_ms": 225,
+      "event": "up",
+      "nominal_ms": [
+        0,
+        100,
+        200,
+        425,
+        525
+      ]
+    },
+    "expected_bytes": "040200020000\n040200020000\n040200020000\n040200000000\n040200000000"
+  },
+  {
+    "id": "stop-overwrites-or-samples",
+    "inputs": {
+      "kind": "stop_race",
+      "control": "foot_up",
+      "press_ms": 240,
+      "nominal_ms": [
+        200,
+        240,
+        300
+      ]
+    },
+    "expected_bytes": "04 02 00 00 00 00\n04 02 00 00 00 04\n04 02 00 00 00 04"
+  },
+  {
+    "id": "save-m1",
+    "inputs": {
+      "kind": "memory_save",
+      "slot": 1,
+      "nominal_ms": [
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900,
+        1000,
+        1100,
+        1200,
+        1300,
+        1400,
+        1500,
+        1600,
+        1700,
+        1800,
+        1900,
+        2000,
+        2100,
+        2200,
+        2300,
+        2400,
+        2500,
+        2600,
+        2700,
+        2800,
+        2900,
+        3000,
+        3100,
+        3200,
+        3300,
+        3400,
+        3500,
+        3600,
+        3700,
+        3800,
+        3900,
+        4000,
+        4100,
+        4200,
+        4300
+      ],
+      "completion_ms": 5000
+    },
+    "expected_bytes": "040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200001000\n040200001000\n040200001000"
+  },
+  {
+    "id": "save-m2",
+    "inputs": {
+      "kind": "memory_save",
+      "slot": 2,
+      "nominal_ms": [
+        100,
+        200,
+        300,
+        400,
+        500,
+        600,
+        700,
+        800,
+        900,
+        1000,
+        1100,
+        1200,
+        1300,
+        1400,
+        1500,
+        1600,
+        1700,
+        1800,
+        1900,
+        2000,
+        2100,
+        2200,
+        2300,
+        2400,
+        2500,
+        2600,
+        2700,
+        2800,
+        2900,
+        3000,
+        3100,
+        3200,
+        3300,
+        3400,
+        3500,
+        3600,
+        3700,
+        3800,
+        3900,
+        4000,
+        4100,
+        4200,
+        4300
+      ],
+      "completion_ms": 5000
+    },
+    "expected_bytes": "040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200010000\n040200002000\n040200002000\n040200002000"
+  }
+]

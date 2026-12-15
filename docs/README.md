@@ -53,6 +53,8 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [GM Control](beds/gmmotor.md) | The GM Control app and sleep modules | |
 | [HomeLink](beds/homelink.md) | LinkJapan electric bed over Bluetooth advertising | |
 | [Hush Base](beds/hush-base.md) | The Hush Base app, sleep sensors and remote finder | |
+| [iCtrl X1](beds/ictrl-x1.md) | Reclining, headrest and lumbar controls, Home and local memory positions | |
+| [INTEX Air Mattress Remote](beds/intex.md) | Simple, two-sided and Medium air mattresses | Shared |
 | [Jensen](beds/jensen.md) | The Jensen Adjustable Sleep app | |
 | [Jiecang](beds/jiecang.md) | Jiecang remotes, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, and NeomotionF | Shared |
 | [JMC400](beds/jmc.md) | Jensen JMC400 beds, from the Jensen and Svane Remote apps | Shared |
@@ -83,7 +85,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Relax Motion](beds/relax-motion.md) | Relax Motion numeric models and app-page routes | |
 | [Remacro](beds/remacro.md) | The Slumberland, The Brick and Jerome's apps | |
 | [Restonic](beds/restonic.md) | The Restonic app, Prime, Lombar and Infinity layouts | |
-| [Reverie](beds/reverie.md) | Reverie Nightstand, Reverie Remote and Mattress1st Remote | |
+| [Reverie](beds/reverie.md) | Reverie Nightstand, Reverie Remote, Mattress1st Remote and Serta Motion Signature | Shared |
 | [Reverie Pairlink](beds/reverie-pairlink-sdk.md) | Reverie Pairlink (R510L / Harmoniq) | |
 | [Richmat](beds/richmat.md) | Sven & Son (Classic, Harmony, Bliss, Platinum), Richmat remotes, RMControl, Smart Base and Bedtech Bed Control (200IV2 / A8RM), Richmat Easy Rest (A8RM), Maxprime, BedTech and Bed Tech, BedSmart / X-Series, L&P MlRM and both L&P Adjustable Base apps, the Richmat MH apps, Thomas Cole Sleep, ENSO Sleep Control, HJBed, eShine E6000, Good Vibe Sleep, Lunio, Luuna, Majestic Home, MLILY, Saatva, Dream Sense Bed, Dreamlab Control, TSS Remote, Super Colchones, SleepEvolution, S&S Base (Silk & Snow), Likimio, FLEXX LINK, Nordic-Ergo, Dorsal / Roomi and other Richmat-based apps | Shared |
 | [RUF and related apps](beds/ruf-richmat-apps.md) | RUF Betten, W.Silver Products, AMERICANSTAR, Bailey's Bed Control and TX | |

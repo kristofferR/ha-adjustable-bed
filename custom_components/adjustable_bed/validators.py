@@ -74,6 +74,7 @@ from .const import (
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_QPLUS_APP,
@@ -90,6 +91,7 @@ from .const import (
     BED_TYPE_SIMMONS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPYS_BOX25,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
@@ -182,6 +184,7 @@ from .profiles.okin_gateway_apps import LAYOUT_CHOICES as OKIN_GATEWAY_LAYOUT_CH
 from .profiles.okin_legacy_remotes import PROFILES as OKIN_LEGACY_REMOTE_PROFILES
 from .profiles.okin_nframe import HASTENS_LAYOUTS
 from .profiles.okin_remote_bts import LAYOUT_CHOICES as OKIN_SMART_REMOTE_LAYOUTS
+from .profiles.ormatek_smartbed import CHOICES as ORMATEK_SMARTBED_CHOICES
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
 from .profiles.qms_trimix import MODEL_CHOICES as QMS_TRIMIX_VARIANTS
@@ -196,6 +199,7 @@ from .profiles.saatva import CHOICES as SAATVA_CHOICES
 from .profiles.silksnow import CHOICES as SILKSNOW_CHOICES
 from .profiles.sinca_comfort import PROTOCOL_LABELS as SINCA_RECEIVERS
 from .profiles.sleeptime import SELECTORS as SLEEPTIME_SELECTORS
+from .profiles.sleeptone import CHOICES as SLEEPTONE_CHOICES
 from .profiles.softide import MODELS as SOFTIDE_CHOICES
 from .profiles.softide_335 import CHOICES as SOFTIDE_335_CHOICES
 from .profiles.somos import CHOICES as SOMOS_CHOICES
@@ -264,6 +268,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_AMBIENT: AMBIENT_LAYOUTS,
     "berun": {key: f"Version {profile.version}" for key, profile in BERUN_PROFILES.items()},
     BED_TYPE_SLEEPTIME: dict(SLEEPTIME_SELECTORS),
+    BED_TYPE_SLEEPTONE: dict(SLEEPTONE_CHOICES),
     "mattresspoint": {"BOX2422": "BOX2422", "BOX2442": "BOX2442"},
     BED_TYPE_PURELY_SLEEP: dict(PURELY_SLEEP_PRODUCTS),
     "ormatek": {"okin15": "Bluetooth name starts with Okin", "okin24": "Bluetooth name starts with SmartBed"},
@@ -275,6 +280,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     **{app: legacy_choices(app) for app in LEGACY_APPS},
     "smart_sleep": SMART_SLEEP_CONTROLS,
     "comfort_enhancement3": APEX_CHOICES,
+    BED_TYPE_ORMATEK_SMARTBED: ORMATEK_SMARTBED_CHOICES,
     "symphony_sleep": {"box1": "Box 1 (P1)", "box2": "Box 2 (P2)", "fallback": "Box 1, without position readings"},
     "bedtech": BEDTECH_VARIANTS,
     BED_TYPE_GALAXY: GALAXY_PROFILES,

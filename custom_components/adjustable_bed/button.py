@@ -1450,6 +1450,8 @@ class AdjustableBedButton(AdjustableBedEntity, ButtonEntity):
                 hold_release_delay_ms=hold.release_delay_ms,
             )
             attributes.update(hold_lease_attributes([controller], control=hold.control))
+            if hold.tap_before_hold:
+                attributes["tap_before_hold"] = True
             if hold.release_button_key is not None:
                 attributes["hold_release_button_key"] = hold.release_button_key
         return attributes

@@ -77,9 +77,11 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | HJBed | [HJBed](beds/richmat.md#hjbed) |
 | HomeLink | [LinkJapan electric bed](beds/homelink.md) |
 | Hush | [Hush Base](beds/hush-base.md) (L200 to L500, S175 to S575 and SH split-head models) |
+| iCtrl X1 | [iCtrl X1](beds/ictrl-x1.md) |
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
+| INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
 | Jensen | [Jensen / Svane](beds/jensen.md) (JMC400, LinON Entry, LinOn), [Linak](beds/linak.md) |
 | Jerome's | [Customatic](beds/okin-nframe.md#customatic-family), [Remacro](beds/remacro.md), [Richmat](beds/richmat.md) |
 | Jiecang | [Jiecang](beds/jiecang.md) |
@@ -145,7 +147,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Sealy | [Solace](beds/ff_frame.md) (Sealy MotionFlex and [Sealy FlexiRest](beds/ff_frame.md#sealy-flexirest)), [Sealy Posturematic](beds/okin-5a.md#sealy-posturematic-cb35), [Sealy Smart Life China](beds/sealy-smart-life.md), [Taly Sleep](beds/taly.md) (Sealy Trial A12) |
 | Sealy Posturematic | [Sealy Posturematic (CB35)](beds/okin-5a.md#sealy-posturematic-cb35), [Sealy Posturematic app](beds/okin-5a.md#sealy-posturematic-app) |
 | SealyMF | [Solace](beds/ff_frame.md) |
-| Serta | [Keeson](beds/keeson.md) |
+| Serta | [Keeson](beds/keeson.md), [Reverie for Motion Signature](beds/reverie.md#serta-motion-signature) |
 | Sherwood Bedding | [Keeson](beds/keeson.md#sherwood-bedding) (select the app and address manually) |
 | SHUS | [SHUS](beds/shus.md) |
 | SilentNight | [AW MOTION](beds/richmat.md#aw-motion) |
@@ -295,6 +297,7 @@ Community contributors who helped reverse-engineer specific protocols:
 | Okin 64-bit | [kristofferR](https://github.com/kristofferR) |
 | Sleepy's Elite | [kristofferR](https://github.com/kristofferR) |
 | SleepSpa S9000AI | [kristofferR](https://github.com/kristofferR) |
+| INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
 | Jensen | [kristofferR](https://github.com/kristofferR) |
 | Svane | [kristofferR](https://github.com/kristofferR) |
 | Vibradorm | [kristofferR](https://github.com/kristofferR) |

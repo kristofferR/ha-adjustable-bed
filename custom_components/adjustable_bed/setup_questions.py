@@ -116,6 +116,8 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_ICTRL_X1,
+    BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -172,6 +174,7 @@ from .const import (
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
@@ -198,6 +201,7 @@ from .const import (
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
+    BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
     BED_TYPE_SHUS,
@@ -208,6 +212,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
@@ -432,8 +437,10 @@ from .profiles import (
     moteck_tba5,
     okin_gateway_apps,
     okin_remote_bts,
+    ormatek_smartbed,
     sealy_smart_life,
     secret_motionbed,
+    sleeptone,
     smart_life_base,
     softide_335,
     softide_eebb,
@@ -655,6 +662,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_HJBED: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_JALON: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ENSO2: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
+    BED_TYPE_ICTRL_X1: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_AMINACH_CONTROL: _APP_DEFINED,
     BED_TYPE_JEROME_ADJUSTABLE_BASE: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_RICHMAT_APP: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
@@ -944,6 +952,25 @@ def _apex_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     return {CONF_HAS_MASSAGE: REMOTES[index].massage, CONF_PROTOCOL_VARIANT: f"apex_{index}"}
 
 
+def _ormatek_smartbed_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    if variant not in ormatek_smartbed.CHOICES_WITH_CODE:
+        return {CONF_PROTOCOL_VARIANT: "apex_remote_required"}
+    try:
+        ormatek_smartbed.resolve(variant, data.get(ormatek_smartbed.REMOTE_CODE, ""))
+    except ValueError:
+        return {ormatek_smartbed.REMOTE_CODE: "apex_remote_code"}
+    return {}
+
+
+def _ormatek_smartbed_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    index = ormatek_smartbed.resolve(
+        data.get(CONF_PROTOCOL_VARIANT), data.get(ormatek_smartbed.REMOTE_CODE, "")
+    )
+    return {CONF_HAS_MASSAGE: ormatek_smartbed.REMOTES[index].massage,
+            CONF_PROTOCOL_VARIANT: f"ormatek_{index}"}
+
+
 def _jiecang_profile(data: Mapping[str, Any]) -> jiecang_profiles.JiecangProfile | None:
     return jiecang_profiles.APP_PROFILES.get(data.get(CONF_JIECANG_APP_PROFILE, ""))
 
@@ -1157,6 +1184,11 @@ _DECLARED: Final[dict[str, SetupProfile]] = {
         ),
         title=lambda data: "SILVERmotion Android",
     ),
+    BED_TYPE_ICTRL_X1: SetupProfile(owns={
+        CONF_MOTOR_COUNT: 3,  # The entry reply selects the actual subset.
+        CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+        CONF_MOTOR_PULSE_DELAY_MS: 50, CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
+    }),
     **dict.fromkeys(("smart_comfort_synargy", "smart_comfort_synergy"), SetupProfile(owns={
         CONF_MOTOR_COUNT: 3, CONF_HAS_MASSAGE: False, CONF_MOTOR_PULSE_COUNT: 10,
         CONF_MOTOR_PULSE_DELAY_MS: 100, CONF_PROTOCOL_VARIANT: VARIANT_AUTO,
@@ -2634,6 +2666,15 @@ def _wellness_retreat_validate(data: Mapping[str, Any]) -> dict[str, str]:
     return {}
 
 
+def _sleeptone_seed(
+    _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
+) -> dict[str, Any]:
+    if discovered is not None and data.get(CONF_PROTOCOL_VARIANT) in (None, VARIANT_AUTO):
+        if route := sleeptone.route_for_name(discovered.device.name):
+            return {**data, CONF_PROTOCOL_VARIANT: route}
+    return dict(data)
+
+
 def _sleeptime_seed(
     _hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None
 ) -> dict[str, Any]:
@@ -3920,6 +3961,35 @@ def _aeroflex_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+def _intex_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .profiles.intex import identify
+
+    address = data[CONF_ADDRESS]
+    token = (
+        identify(discovered)
+        if discovered is not None and discovered.address.casefold() == address.casefold()
+        else None
+    )
+    if token is None:
+        latest = bluetooth.async_last_service_info(hass, address, connectable=True)
+        token = identify(latest) if latest is not None else None
+    return {**data, CONF_BLE_DEVICE_NAME: token or "", CONF_PRODUCT_TYPE: token}
+
+
+def _intex_models(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.intex import PROFILES
+
+    detected = data.get(CONF_BLE_DEVICE_NAME)
+    return {
+        token: f"{token} ({profile.screen.name.title()})"
+        for token, profile in PROFILES.items() if not detected or detected == token
+    }
+
+
 def _smart_zone_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.smart_zone_bed import MODELS
 
@@ -4115,14 +4185,14 @@ _MPE_COMFORT: Final[FieldCondition] = {
 
 
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
-    BED_TYPE_REVERIE_REMOTE: SetupProfile(
+    **dict.fromkeys((BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE), SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: True,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
         },
-    ),
+    )),
     "active_sleep": SetupProfile(
         questions=(Question("active_sleep_auth_id", default="",
             validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),),
@@ -5259,6 +5329,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_zinus_errors,
         derive=_zinus_settings,
         imports=("profiles.zinus",),
+    ),
+    BED_TYPE_INTEX: _asking(
+        BED_TYPE_INTEX,
+        questions=(Question(CONF_PRODUCT_TYPE, _intex_models),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        seed=_intex_seed,
+        validate=lambda data: {} if (
+            data.get(CONF_PRODUCT_TYPE) in _intex_models(data)
+            and data.get(CONF_PRODUCT_TYPE) == data.get(CONF_BLE_DEVICE_NAME)
+        ) else {CONF_PRODUCT_TYPE: "intex_receiver"},
+        imports=("profiles.intex",),
     ),
     BED_TYPE_SMART_ZONE_BED: _asking(
         BED_TYPE_SMART_ZONE_BED,
@@ -6504,6 +6585,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_apex_errors, derive=_apex_derive,
         title=lambda _data: "Comfort Enhancement 3 / Comfort Plus3",
     ),
+    BED_TYPE_ORMATEK_SMARTBED: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, ormatek_smartbed.CHOICES_WITH_CODE, REQUIRED),
+            Question(ormatek_smartbed.REMOTE_CODE, default="", text=True,
+                     when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.EQ,
+                           "value": ormatek_smartbed.CODE_ENTRY}),
+        ),
+        validate=_ormatek_smartbed_errors, derive=_ormatek_smartbed_derive,
+        title=lambda _data: "OrmatekSmartBed",
+    ),
     BED_TYPE_RESIDENT: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
@@ -6612,6 +6705,21 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             lambda _data: get_variants_for_bed_type(BED_TYPE_HARLEQUIN) or {},
             REQUIRED,
         ),),
+    ),
+    BED_TYPE_SLEEPTONE: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: sleeptone.TICK_MS,
+        },
+        questions=(Question(
+            CONF_PROTOCOL_VARIANT, sleeptone.CHOICES,
+            lambda data: sleeptone.route_for_name(data.get(CONF_BLE_DEVICE_NAME)) or REQUIRED,
+        ),),
+        derive=lambda _data: {CONF_HAS_LIGHT: True},
+        seed=_sleeptone_seed,
+        title=lambda _data: "Sleeptone S5000",
     ),
     BED_TYPE_SLEEPTIME: SetupProfile(
         owns={

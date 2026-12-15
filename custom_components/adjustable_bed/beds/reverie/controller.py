@@ -131,7 +131,11 @@ class ReverieController(BedController, ReverieComfortActions):
     """Controller for Reverie beds."""
 
     def __init__(
-        self, coordinator: AdjustableBedCoordinator, *, model: str | None = None
+        self,
+        coordinator: AdjustableBedCoordinator,
+        *,
+        model: str | None = None,
+        assume_massage_off: bool = True,
     ) -> None:
         """Initialize the Protocol 108 controller with its model profile."""
         super().__init__(coordinator)
@@ -142,9 +146,10 @@ class ReverieController(BedController, ReverieComfortActions):
         self._massage_head_level = 0
         self._massage_foot_level = 0
         self._massage_wave_level = 0
-        self.forward_controller_state_updates(
-            MASSAGE_HEAD_INTENSITY(0), MASSAGE_FOOT_INTENSITY(0), WAVE_PATTERN("off")
-        )
+        if assume_massage_off:
+            self.forward_controller_state_updates(
+                MASSAGE_HEAD_INTENSITY(0), MASSAGE_FOOT_INTENSITY(0), WAVE_PATTERN("off")
+            )
         self._last_notification_hex: str | None = None
         self._comfort_request: ReverieComfortRequest | None = None
         self._comfort_writes: deque[tuple[list[int], int]] = deque()

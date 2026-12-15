@@ -79,6 +79,16 @@ The standalone `svane` bed type builds its JMC400 route and both of its routes'
 lamp frames through `codec/jmc.py`, from the Svane Remote profile; its default
 route writes LinonPI frames, so its controller is not a profile over the codec.
 
+## iCtrl X1
+
+The [iCtrl X1](../beds/ictrl-x1.md) profile uses `codec/ictrl_x1.py`.
+Its query, key and target frames start with a single FF and a count of
+remaining bytes. Only the payload contributes to the one-byte sum.
+The FFFF frame encoder adds a different header and length, and Richmat's
+sum includes the header. Neither reproduces the X1 literals in
+`tests/ictrl_x1_vectors.py`. The profile owns the entry selectors and
+Home values, including the distinct layout 20 selector and target.
+
 ## Customatic LowRider
 
 [LowRider](../beds/lowrider.md) uses five binary bytes with an `AB 01 01`
@@ -546,6 +556,13 @@ profile owns its exact key selection, latched gestures and live-link release.
 All 55 accepted frame literals run through production encoders.
 See [Reverie Remote 1.2](../beds/reverie.md#reverie-remote-12).
 
+[Serta Motion Signature 1.8](../beds/reverie.md#serta-motion-signature) also
+uses this codec. Its 277 vectors cover the empty XOR payload, the two
+big-endian light fields and every lift and massage target. Both apps use the
+same Remote controller. The Serta profile has unitless targets, applies the
+timer after every brightness change and runs the bed stages of a wake-up
+sequence on demand.
+
 ORE Ultramatic 1.0.5 selects the existing Keeson codec only after
 all 81 frozen transmit literals reproduce through its production encoders.
 Both the big-endian P1 and reserved-byte little-endian P2 builders are proven;
@@ -863,3 +880,11 @@ independent layout fixture matches every key and empty cell in the Caresse
 tables. The two apps share the keyboard and memory workflows. Each keeps
 its own counter, stored positions and control names. [stawett Remote](../beds/limoss.md#stawett-remote)
 selects FFE1 directly and requests writes without response.
+
+## INTEX Air Mattress Remote
+
+No existing codec reproduces the INTEX length-counted key, side-pressure and
+packed clock frames with a modulo-255 complement over the entire message.
+`codec/intex.py` covers those frames and the notification stream.
+`profiles/intex.py` keeps the three name-selected key maps and timing.
+See [INTEX Air Mattress Remote](../beds/intex.md) and `tests/intex_vectors.py`.

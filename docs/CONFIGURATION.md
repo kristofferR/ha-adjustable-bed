@@ -473,6 +473,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Gardaflex app | `gardaflex` | 1 | 100 ms |
 | GhostBed app | `ghostbed` | 5 | 200 ms |
 | Hugel / Motion Plus | `hugel` | 1 | 300 ms |
+| iCtrl X1 app | `ictrl_x1` | 20 | 50 ms |
 | iFit app | `ifit` | 10 | 220 ms |
 | Jensen Adjustable Sleep app, JMC400 bed | `jensen` | 4 | 300 ms |
 | Jerome's C3 app | `jerome_c3` | 3 | 200 ms |
@@ -505,6 +506,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | OKIN Motion Bed app | `okin_motionbed` | 5 | 200 ms |
 | OKIN smart remote app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
 | Older ORE remote | `okin_ore` | 1 | 300 ms |
+| OrmatekSmartBed app | `ormatek_smartbed` | 1 | 100 ms |
 | Power Bob Ultra app | `power_bob_ultra` | 3 | 200 ms |
 | Progressive Sleep app | `progressive_sleep` | 4 | 200 ms |
 | Resident Adjustable Base app | `resident` | 4 | 300 ms |
@@ -526,6 +528,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |
 | Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
 | Sleeptime Australia app | `sleeptime` | 4 | 300 ms |
+| Sleeptone app (S5000) | `sleeptone` | 3 | 200 ms |
 | Smartrest Motion Bed app | `smartrest` | 1 | 100 ms |
 | Soflier app | `soflier` | 1 | 100 ms |
 | Softide (舒福德) app | `softide_335` | 3 | 300 ms |
@@ -759,8 +762,10 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | HJBed | [The exact app product](beds/richmat.md#hjbed). |
 | Home Zone Adjustable | Choose the app and an explicit four-character bed layout (layout picker destinations are in the same field). Its exact Bluetooth name controls the refresh interval. See [Home Zone Adjustable](beds/richmat.md#home-zone-adjustable). |
 | HomeLink | [Select the electric bed](beds/homelink.md#setup), a local BlueZ adapter, the source family and an existing network address or a new device ID. Registration requires separate confirmation. |
+| iCtrl X1 | Choose [iCtrl X1 app](beds/ictrl-x1.md#ictrl-x1-app). The bed reports its layout when it connects. |
 | Innova Control | Choose **Innova Control app**, then the remote layout or concrete model-picker choice. It is a different app from INNOVA. Mode tabs remain logical modes, not paired bed sides. Optional light and aroma entities require capability replies on the current connection. See [Innova Control](beds/richmat.md#innova-control). |
 | Instant Comfort | Select **Instant Comfort app** and the [air-unit or base route](beds/personal-comfort.md#instant-comfort). Air units and bases are separate devices. Base setup asks for its model; ANM V5 asks for its two- or four-channel pressure layout. Combine only two Instant Comfort base entries, each with its own model and route; the air unit stays separate. |
+| INTEX Air Mattress Remote | Confirm the [model detected from the Bluetooth device](beds/intex.md). Both sides of AIRBED-10 share one pump connection. |
 | JD Jingzao | [JD Jingzao](beds/keeson.md#jd-jingzao): Confirm the selected stock app Bluetooth receiver and choose the Normal or Plus layout shown in the app. Change the selection in **Reconfigure**. |
 | Jensen / Svane | Answer the [Jensen / Svane question](beds/jensen.md#home-assistant-setup) with your app and bed: the Jensen Adjustable Sleep app with a [JMC400](beds/jensen.md) bed (then its PIN) or a [LinOn](beds/jensen.md#linon) bed, or the [Svane Remote](beds/svane.md) app with a Svane Bed or a JMC400 bed. Change an existing bed's app or bed with **Reconfigure**. |
 | Jerome's C3 | [Jerome's C3](beds/okin-5a.md#jerome-c3): Choose the iFlex app manually and confirm the Bluetooth address you control with it. Setup checks the live receiver. |
@@ -796,6 +801,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | OKIN SleepEase / DoubleSleep | [SleepEase setup](beds/okin-nframe.md#okin-sleepease): choose the model the app shows; the bed's advertisement decides the control box type. Each bed of a combined pair keeps its own settings. |
 | OKIN Smart Sleep | See the [setup steps](beds/smart-sleep.md#setup). |
 | ORE Ultramatic | See the [setup steps](beds/keeson.md#ore-ultramatic). |
+| OrmatekSmartBed | Choose one of 15 remotes or type its exact code. See the [setup steps](beds/okin-nframe.md#ormateksmartbed). |
 | OrmatekTechnoSmart | [Techno Smart setup](beds/keeson.md#ormatek-technosmart): choose New or Lite, and the Okin or SmartBed remote. Each bed of a combined pair keeps its own. Use **Reconfigure** to change the app or model. |
 | Power Bob Base | Choose Elite, Elite SH, Ultra or Ultra SH, then Standard, Split head or Split installation. Each bed of a combined pair keeps its own product and layout. SH products can control one side, except over the Nordic connection. See [Power Bob Base](beds/richmat.md#power-bob-base). |
 | PowersBedding | Choose **PowersBedding app** for its fixed two-motor screen. The Bluetooth name and manufacturer query select the receiver route automatically; each receiver in a pair keeps its own name and massage levels. See [PowersBedding](beds/keeson.md#powersbedding). |
@@ -815,6 +821,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | RÖWA Fernbedienung | Select the two-, three- or four-motor remote during setup or **Reconfigure**. The layout controls which motor rows appear independently of generic motor count. See [RÖWA Fernbedienung](beds/okin-nframe.md#röwa-fernbedienung). |
 | Scott Living | [A (8 buttons), B (13 buttons), or C (17 buttons)](beds/keeson.md#scott-living). Existing entries default to A. The layout sets the motors and utility controls. |
 | Sealy Posturematic | [Element, Ascent or Apex](beds/okin-5a.md#sealy-posturematic-app), stored per physical side. |
+| Serta Motion Signature | Select [Serta Motion Signature Remote](beds/reverie.md#serta-motion-signature) for each receiver. For King, combine the two entries. |
 | Shuda | Choose the [Shuda app](beds/okin-nframe.md#shuda). The profile sets the fixed head and foot layout. |
 | SILVERmotion Android | Choose the LOGICDATA row, then **SILVERmotion app: SimplicityFrame bed with zero gravity and anti-snore presets**, then product type (Queen, King, Twin XL; default Queen) and **Massage controls** (default enabled). Each physical entry retains its own size and massage setting in a pair. See [SILVERmotion Android](beds/silvermotion.md). |
 | SIMMONS | [Regular/inclined bed and packet format](beds/okin-nframe.md#simmons). |
@@ -822,6 +829,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Sleep Number | [Setup confirms the transport](beds/sleep_number.md#detection) from its advertised service (Fuzion or BAM/MCR), then a Fuzion entry asks its side. Reconfigure lists both transports. |
 | Sleep Sophie | Keep the exact Bluetooth name to select the [startup queries](beds/ff_frame.md#sleep-sophie). |
 | SleepEvolution / W.Silver Products 3.x | See the [setup steps](beds/richmat.md#sleepevolution--wsilver-products-3x). |
+| Sleeptone app (S5000) | [Confirm the connection](beds/okin-nframe.md#sleeptone) by checking whether the Bluetooth device name begins with `Smartbed`, including the exact capitalization. Each side can use its own connection. |
 | Sleepy's Elite | [One question](beds/sleepys.md#home-assistant-setup) for the MFRM Sleepy's Elite app or the BOX15, BOX24 or BOX25 receiver. The [app profile](beds/sleepys.md#explicit-sleepys-elite-app-profile) asks the control box the app lists, for each physical receiver. Change an existing bed's app, control box or BOX25 dialect with **Reconfigure**. |
 | Smart Base | Choose the layout shown in the app. Refresh bed settings to check for optional light, alarm and aroma controls on the current connection. See the [Smart Base guide](beds/richmat.md#smart-base). |
 | SmartBed app | The receiver, the motor count and the bed's Bluetooth name. A CB24AB receiver also asks which side of a split bed the entry controls. See [choosing a profile](beds/smartbed.md#choosing-a-profile). |

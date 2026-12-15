@@ -1148,6 +1148,16 @@ def plan_commands(
                 enabled=False, slot=2, reference_time=wall,
             )), True),
         ))
+    if controller._coordinator.bed_type == "sleeptone":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for effect in ("memory_1", "memory_2", "massage", "off"):
+            alarm = AlarmRequest(
+                enabled=effect != "off", hour=6, minute=45,
+                wake_action=effect if effect != "off" else "none", reference_time=wall,
+                confirm_custom_position=effect in {"memory_1", "memory_2"},
+            )
+            plan.append(Command(f"set_alarm:{effect}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "sleeptime":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -1336,7 +1346,7 @@ def _argument_commands(controller: Any, wall: datetime.datetime) -> list[Command
         # The picker admits every minute. Bound the wire fixture to off, on and
         # both edges; artifact vectors and HA tests cover its parameter domain.
         timer_options = [option for option in ("Off", "1 min", "10 min", "1439 min") if option in timer_options]
-    elif c._coordinator.bed_type in {"mattress1st", "reverie_remote"}:
+    elif c._coordinator.bed_type in {"mattress1st", "reverie_remote", "serta_motion_signature"}:
         timer_options = [option for option in ("Off", "5 min", "1093 min") if option in timer_options]
     elif c._coordinator.bed_type == "cheers_smart_butler":
         # The picker covers every 10-second step. Capture the two ends and a midpoint.
@@ -1348,7 +1358,7 @@ def _argument_commands(controller: Any, wall: datetime.datetime) -> list[Command
         for zone in _value(c, "massage_intensity_zones", []):
             bottom = (
                 c.massage_intensity_min(zone)
-                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep", "reverie_remote"}
+                if c._coordinator.bed_type in {"mattress1st", "okimattmotion", "progressive_sleep", "reverie_remote", "serta_motion_signature"}
                 else 0
             )
             for level in range(bottom, top + 1):

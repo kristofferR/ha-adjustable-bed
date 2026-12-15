@@ -104,6 +104,7 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
+    BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
@@ -176,6 +177,7 @@ from .const import (
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
     BED_TYPE_ORMATEK,
+    BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_ORTHO_FALCON,
     BED_TYPE_ORTHO_FALCON_102,
     BED_TYPE_ORTHO_TITAN,
@@ -209,6 +211,7 @@ from .const import (
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
+    BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
     BED_TYPE_SHUS,
@@ -220,6 +223,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
@@ -279,6 +283,7 @@ from .const import (
     SLEEPYS_BOX24_WRITE_CHAR_UUID,
     SOFTIDE_EEBB_BED_TYPES,
 )
+from .profiles.reverie_remote import SERTA
 
 if TYPE_CHECKING:
     from bleak import BleakClient
@@ -383,6 +388,9 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
+    BED_TYPE_SERTA_MOTION_SIGNATURE: _ControllerSpec(
+        "reverie.remote", "ReverieRemoteController", {"profile": SERTA}
+    ),
     BED_TYPE_DUNLOPILLO_OFFLINE: _ControllerSpec(
         "furnimove.dunlopillo", "DunlopilloOfflineController"
     ),
@@ -438,6 +446,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_RIZE: _ControllerSpec("kaidi.rize", "RizeController"),
     BED_TYPE_KOMFYD: _ControllerSpec("kaidi.comfy", "ComfyController"),
     BED_TYPE_COMFYDS: _ControllerSpec("kaidi.comfy", "ComfyController"),
+    BED_TYPE_ICTRL_X1: _ControllerSpec("ictrl_x1", "ICtrlX1Controller"),
     BED_TYPE_AMINACH: _ControllerSpec("aminach", "AminachController"),
     BED_TYPE_AMINACH_BASIC: _ControllerSpec("aminach", "AminachController", {"basic": True}),
     BED_TYPE_AMINACH_CONTROL: _ControllerSpec("richmat.aminach_control", "AminachControlController"),
@@ -550,6 +559,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_SLEEP_ASSIST_PRO: _BuilderSpec("keeson.sleep_assist_pro"),
     "onlysnore": _BuilderSpec("onlysnore.controller"),
     "aeroflex": _BuilderSpec("richmat.aeroflex_app"),
+    "intex": _BuilderSpec("intex"),
     "smart_zone_bed": _BuilderSpec("smart_zone_bed"),
     BED_TYPE_TALY: _BuilderSpec("taly.controller"),
     "tsi_rfp": _BuilderSpec("tsi_rfp"),
@@ -557,10 +567,12 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_BEYOND_SLEEP: _BuilderSpec("beyond_sleep"),
     BED_TYPE_VIBRA_SONIC: _BuilderSpec("beyond_sleep"),
     BED_TYPE_COMFORT_ENHANCEMENT3: _BuilderSpec("comfort_enhancement3.controller"),
+    BED_TYPE_ORMATEK_SMARTBED: _BuilderSpec("ormatek_smartbed.controller"),
     BED_TYPE_AMADA: _BuilderSpec("amada.controller"),
     BED_TYPE_N32_MOTION_BED: _BuilderSpec("n32_motion_bed.controller"),
     "mattresspoint": _BuilderSpec("mattresspoint.controller"),
     BED_TYPE_SLEEPTIME: _BuilderSpec("sleeptime.controller"),
+    BED_TYPE_SLEEPTONE: _BuilderSpec("sleeptone"),
     BED_TYPE_MORPHEUS: _BuilderSpec("morpheus"),
     BED_TYPE_ULTRAMATIC_SMART_BED: _BuilderSpec("ultramatic.controller"),
     "active_sleep": _BuilderSpec("active_sleep.controller"),

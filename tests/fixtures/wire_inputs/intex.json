@@ -1,0 +1,17 @@
+{
+  "layouts": {
+    "intex": {
+      "services": {"0000fee0-0000-1000-8000-00805f9b34fb": ["0000fee2-0000-1000-8000-00805f9b34fb", "0000fee4-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000fee2-0000-1000-8000-00805f9b34fb": ["write-without-response", "write"], "0000fee4-0000-1000-8000-00805f9b34fb": ["notify"]}
+    },
+    "intex:bed": {
+      "services": {"0000fee0-0000-1000-8000-00805f9b34fb": ["0000fee2-0000-1000-8000-00805f9b34fb", "0000fee4-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000fee2-0000-1000-8000-00805f9b34fb": ["write"], "0000fee4-0000-1000-8000-00805f9b34fb": ["notify"]}
+    }
+  },
+  "scenarios": {
+    "intex": {"bed_type": "intex", "entry_data": {"product_type": "AIRBED-01", "ble_device_name": "AIRBED-01"}, "factory_kwargs": {"device_name": "X-AIRBED-01-MEDIUM"}},
+    "intex:bed": {"bed_type": "intex", "entry_data": {"product_type": "AIRBED-10", "ble_device_name": "AIRBED-10"}, "factory_kwargs": {"device_name": "AIRBED-10-MEDIUM"}},
+    "intex:medium": {"bed_type": "intex", "layout_id": "intex", "entry_data": {"product_type": "MEDIUM", "ble_device_name": "MEDIUM"}, "factory_kwargs": {"device_name": "X-MEDIUM"}}
+  }
+}

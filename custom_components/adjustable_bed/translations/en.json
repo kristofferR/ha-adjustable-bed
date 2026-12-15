@@ -723,6 +723,7 @@
           "starcode_m1x12_profile": "M1X12 app profile",
           "starcode_lift_entries": "Independently addressed lifts",
           "comfort_enhancement3_remote_code": "Exact remote code",
+          "ormatek_smartbed_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
           "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
@@ -833,6 +834,7 @@
           "starcode_m1x12_profile": "The profile that matches the bed's Bluetooth name.",
           "starcode_lift_entries": "Lifts this bed controls, from the beds already set up here: up to three AdjustableM5X5 or DewertOkin ELEVATE lifts when this bed runs the AdjustableM5X5 app, or up to two ELEVATE lifts set to Adjustable Comfort M1X12 when it runs that app. Each lift keeps its own Bluetooth address and controls.",
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
+          "ormatek_smartbed_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "symphony_side": "For a standalone ES500 split-head product, choose the side this entry operates. Paired child controls use their own Left/Right target.",
           "softide_bed_side": "The side this receiver controls. Choose the same setting as in the app.",
           "soflier_receiver_confirmed": "Turn on after verifying that the Soflier app moves the bed at this exact address.",
@@ -1267,6 +1269,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "setup_connection_still_connected": "Home Assistant could not close the previous Bluetooth connection to the bed. Close the connection and try setup again.",
       "cheers_smart_butler_gatt": "Home Assistant could not verify the Bluetooth command channels for the selected CHEERS Smart Butler receiver.",
       "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
       "stareep_verification_required": "Home Assistant could not verify the Bluetooth connection for the selected Stareep model and address.",
@@ -1322,6 +1325,7 @@
       "homelink_new_entry": "To change the local adapter, remove this entry and set up the same bed again with its family and network address."
     },
     "error": {
+      "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
       "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
       "bedtech_a8rm_product": "Choose the 200IV2 / A8RM receiver.",
@@ -1480,6 +1484,7 @@
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "calma_gatt": "The Bluetooth device lacks the write and notification channels Calma needs. Check the device and selected app.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
+      "sleeptone_gatt": "The selected Sleeptone connection needs a writable control channel and a status channel. Check the Bluetooth name in setup.",
       "sleeptime_gatt": "The Bluetooth device lacks the write and status channels Sleeptime needs. Check the device and selected app.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
@@ -1663,6 +1668,7 @@
           "serta_mp_memory_4_head": "Memory 4 head angle",
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
+          "ormatek_smartbed_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
           "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
@@ -1755,6 +1761,7 @@
           "octo_motor_count_override": "Automatic uses the number of motors the bed reports.",
           "starcode_m1x12_profile": "The profile that matches the bed's Bluetooth name.",
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
+          "ormatek_smartbed_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "read_positions": "Show the bed's position and allow moving to a set position. Turn off if reading the position stops the physical remote from working.",
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
@@ -2015,6 +2022,7 @@
           "serta_mp_memory_4_head": "Memory 4 head angle",
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
+          "ormatek_smartbed_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
           "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
@@ -2090,6 +2098,7 @@
           "octo_motor_count_override": "Automatic uses the number of motors the bed reports.",
           "cb24_bed_selection": "Which side of a split bed this entry controls. Both moves both sides.",
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
+          "ormatek_smartbed_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "motor_pulse_count": "How many times a tap repeats its command. Higher numbers move further per tap.",
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
@@ -2313,6 +2322,7 @@
           "serta_mp_memory_4_head": "Memory 4 head angle",
           "serta_mp_memory_4_foot": "Memory 4 foot angle",
           "comfort_enhancement3_remote_code": "Exact remote code",
+          "ormatek_smartbed_remote_code": "Exact remote code",
           "symphony_side": "Side for a standalone split-head bed",
           "softide_bed_side": "Bed side",
           "mline_child_mode": "Child mode",
@@ -2388,6 +2398,7 @@
           "octo_motor_count_override": "Automatic uses the number of motors the bed reports.",
           "cb24_bed_selection": "Which side of a split bed this entry controls. Both moves both sides.",
           "comfort_enhancement3_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
+          "ormatek_smartbed_remote_code": "Use the printed code exactly, including capitalization. No spaces are added or removed.",
           "connection_mode": "How long Home Assistant keeps the Bluetooth link after a command. Most beds accept one connection at a time, so releasing it lets the remote and the bed's app connect again.",
           "motor_pulse_count": "How many times a tap repeats its command. Higher numbers move further per tap.",
           "agingplace_bed_mode": "With two sensors, only the sensor side is shown; the other modes show every reading. Automatic shows every reading until the bed reports how many sensors it has, so choose Two sensors when you know it has two.",
@@ -2592,6 +2603,7 @@
       }
     },
     "error": {
+      "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
       "invalid_pairlink_role": "Choose how Home Assistant joins the Pairlink network.",
       "pairlink_local_source_unavailable": "Choose a Bluetooth adapter on this Home Assistant host that is turned on. A Bluetooth proxy cannot join the Pairlink network.",
@@ -3627,6 +3639,12 @@
       },
       "sleeptime_massage_mode_previous": {
         "name": "Previous massage mode"
+      },
+      "sleeptone_query_massage": {
+        "name": "Refresh massage"
+      },
+      "sleeptone_query_alarm": {
+        "name": "Refresh alarm"
       },
       "sleeptime_query_massage": {
         "name": "Refresh massage"
@@ -4875,6 +4893,24 @@
       },
       "adjustable_bed_speech": {
         "name": "{action}"
+      },
+      "ictrl_reclining_up": {
+        "name": "Recline"
+      },
+      "ictrl_reclining_down": {
+        "name": "Sit upright"
+      },
+      "ictrl_headrest_up": {
+        "name": "Raise headrest"
+      },
+      "ictrl_headrest_down": {
+        "name": "Lower headrest"
+      },
+      "ictrl_home": {
+        "name": "Home"
+      },
+      "ictrl_snapshot": {
+        "name": "Stop and refresh position"
       },
       "smart_comfort_home": {
         "name": "Home"
@@ -6210,6 +6246,15 @@
       },
       "lumbar_lower_down": {
         "name": "Lower lower lumbar"
+      },
+      "ormatek_smartbed_qs": {
+        "name": "Quiet sleep"
+      },
+      "ormatek_smartbed_tilt": {
+        "name": "Tilt"
+      },
+      "ormatek_smartbed_step_intensity": {
+        "name": "Step massage intensity"
       }
     },
     "cover": {
@@ -6615,6 +6660,12 @@
       "paramount_gearing": {
         "name": "Linked motion"
       },
+      "ictrl_reclining": {
+        "name": "Reclining"
+      },
+      "ictrl_headrest": {
+        "name": "Headrest"
+      },
       "smart_comfort_reclining": {
         "name": "Reclining"
       },
@@ -6881,6 +6932,30 @@
       }
     },
     "sensor": {
+      "ictrl_position_received": {
+        "name": "Last position received"
+      },
+      "intex_activity": {
+        "name": "Pump activity"
+      },
+      "intex_pressure_side": {
+        "name": "Selected side"
+      },
+      "intex_left_pressure": {
+        "name": "Left pressure"
+      },
+      "intex_right_pressure": {
+        "name": "Right pressure"
+      },
+      "intex_left_target": {
+        "name": "Left target pressure"
+      },
+      "intex_right_target": {
+        "name": "Right target pressure"
+      },
+      "intex_pressure": {
+        "name": "Mattress pressure"
+      },
       "shus_left_current_firmness": {
         "name": "Left current firmness"
       },
@@ -8959,6 +9034,15 @@
       },
       "homelink_ota_version": {
         "name": "Firmware version"
+      },
+      "ormatek_smartbed_wake_count": {
+        "name": "Enabled wake-ups"
+      },
+      "ormatek_smartbed_massage_end": {
+        "name": "Massage end time"
+      },
+      "ormatek_smartbed_massage_level": {
+        "name": "Massage intensity"
       }
     },
     "light": {
@@ -9481,6 +9565,9 @@
       },
       "langjue_massage_power": {
         "name": "Massage"
+      },
+      "ormatek_smartbed_massage_active": {
+        "name": "Massage"
       }
     },
     "binary_sensor": {
@@ -9555,6 +9642,9 @@
       },
       "lp_control_audio_playing": {
         "name": "Music playing"
+      },
+      "sleeptone_alarm": {
+        "name": "Alarm enabled"
       },
       "morpheus_alarm_enabled": {
         "name": "Alarm enabled"
@@ -9886,6 +9976,9 @@
       "ergobq_fault_foot_motor": {
         "name": "Foot motor fault"
       },
+      "ictrl_preset_pending": {
+        "name": "Preset in progress"
+      },
       "ergobq_fault_headrest_motor": {
         "name": "Headrest motor fault"
       },
@@ -9939,6 +10032,9 @@
       }
     },
     "number": {
+      "intex_target_pressure": {
+        "name": "Target pressure"
+      },
       "symphony_prompt_volume": {
         "name": "Prompt sound volume"
       },
@@ -12378,6 +12474,15 @@
           "2": "Mode 2",
           "3": "Mode 3",
           "4": "Mode 4"
+        }
+      },
+      "ormatek_smartbed_massage_mode": {
+        "name": "Massage mode",
+        "state": {
+          "head": "Head",
+          "feet": "Feet",
+          "both": "Head and feet",
+          "wave": "Wave"
         }
       }
     },
@@ -15437,6 +15542,40 @@
         }
       }
     },
+    "serta_wake_up": {
+      "name": "Serta Motion Signature wake-up",
+      "description": "Run the selected massage and lift steps now. Use an automation to choose the start time. Stop cancels the remaining steps.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The Serta Motion Signature bed or combined bed."
+        },
+        "side": {
+          "name": "Side",
+          "description": "Which side of a combined bed to target."
+        },
+        "head_massage": {
+          "name": "Head massage",
+          "description": "Set the head massage level from 1 to 10. Leave blank to skip."
+        },
+        "foot_massage": {
+          "name": "Foot massage",
+          "description": "Set the foot massage level from 1 to 10. Leave blank to skip."
+        },
+        "head_target": {
+          "name": "Back position target",
+          "description": "Move the back to a target from 0 to 100 on the app’s scale. Leave blank to skip."
+        },
+        "foot_target": {
+          "name": "Foot position target",
+          "description": "Move the foot to a target from 0 to 100 on the app’s scale. Leave blank to skip."
+        },
+        "auto_off_seconds": {
+          "name": "Flatten and stop massage after",
+          "description": "Seconds after the last selected step. Zero flattens immediately. Leave blank to skip."
+        }
+      }
+    },
     "reverie_pairlink_alarm_comfort": {
       "name": "Reverie: set alarm comfort",
       "description": "Sets every comfort value the Pairlink alarm uses, including the ones that stay the same.",
@@ -17440,6 +17579,28 @@
           "name": "End time"
         }
       }
+    },
+    "ormatek_smartbed_change_wake_up": {
+      "name": "Change saved wake-up",
+      "description": "Enable, disable or delete an OrmatekSmartBed wake-up saved through Set alarm.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "Choose the bed that owns this wake-up."
+        },
+        "slot": {
+          "name": "Slot",
+          "description": "Choose the same slot used to set the wake-up."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Enable using the saved settings, disable, or delete the wake-up."
+        },
+        "confirmed": {
+          "name": "Confirm deletion or movement to a saved position",
+          "description": "Required to delete a wake-up or enable one that moves the bed to Memory 1 or Memory 2. Check that the saved position is safe before enabling it."
+        }
+      }
     }
   },
   "exceptions": {
@@ -17664,6 +17825,9 @@
     },
     "smart_zone_bed_receiver": {
       "message": "Choose the receiver used by Smart Zone Bed and the same model as in the app."
+    },
+    "intex_gatt": {
+      "message": "Check the selected INTEX model and its Bluetooth write and notification characteristics."
     },
     "smart_zone_bed_gatt": {
       "message": "The receiver did not provide the write and notification characteristics used by Smart Zone Bed."
@@ -18426,6 +18590,15 @@
     },
     "memory_programming_not_supported": {
       "message": "{device_name} cannot save memory presets."
+    },
+    "ictrl_gatt_missing": {
+      "message": "The selected device lacks the Bluetooth controls required by iCtrl X1."
+    },
+    "ictrl_no_reply": {
+      "message": "The bed did not send a position report. Reconnect the bed and try again."
+    },
+    "ictrl_save_failed": {
+      "message": "Home Assistant could not save memory {preset}. Check the available storage and try again."
     },
     "memory_slot_empty": {
       "message": "Memory {preset} on {device_name} is empty. Save a position to it first."
@@ -20053,6 +20226,12 @@
     "harlequin_alarm_conflict": {
       "message": "The other side already has an alarm at that time. Choose a different time."
     },
+    "setup_connection_still_connected": {
+      "message": "Home Assistant could not close the Bluetooth connection after checking the bed. Try again to close it and repeat the check."
+    },
+    "sleeptone_gatt": {
+      "message": "The selected Sleeptone connection needs a writable control channel and a status channel. Check the Bluetooth name in setup."
+    },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."
     },
@@ -20268,6 +20447,18 @@
     },
     "homelink_hold": {
       "message": "Choose a HomeLink direction and a hold of at most {limit} ms."
+    },
+    "ormatek_smartbed_wake_unavailable": {
+      "message": "Choose a wake-up slot and effects available for this remote."
+    },
+    "ormatek_smartbed_wake_passed": {
+      "message": "The selected wake-up time has passed or is too close to change."
+    },
+    "ormatek_smartbed_wake_interrupted": {
+      "message": "Wake-up programming was interrupted. Check the saved slot before trying again."
+    },
+    "ormatek_smartbed_wake_time": {
+      "message": "Choose a quarter-hour within the next 24 hours."
     }
   },
   "issues": {
@@ -22087,10 +22278,18 @@
       }
     },
     "ergosportive_bed_layout": {
-      "options": {"single": "Single bed", "double": "Double bed"}
+      "options": {
+        "single": "Single bed",
+        "double": "Double bed"
+      }
     },
     "ergosportive_anti_snore_level": {
-      "options": {"off": "Off", "low": "Low", "medium": "Medium", "high": "High"}
+      "options": {
+        "off": "Off",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High"
+      }
     },
     "ergosportive_massage_zone": {
       "options": {
@@ -22606,6 +22805,13 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      }
+    },
+    "ormatek_smartbed_wake_operation": {
+      "options": {
+        "enable": "Enable",
+        "disable": "Disable",
+        "delete": "Delete"
       }
     }
   }
