@@ -574,16 +574,20 @@ async def test_started_native_motion_finishes_its_buffer_then_halts_on_repeated_
             controller._handle_bamkey_notification(None, bytearray(SESSION))
 
     client.write_gatt_char.side_effect = write
-    task = asyncio.create_task(controller.move_back_up())
-    await started.wait()
-    task.cancel()
-    await asyncio.sleep(0)
-    task.cancel()
-    await asyncio.sleep(0)
-    assert not task.done()
-    release.set()
-    with pytest.raises(asyncio.CancelledError):
-        await task
+    # Only ACHA replies. Advance the unresolved ACK deadline on virtual time.
+    from tests.hold_lease_wire import virtual_clock
+
+    with virtual_clock():
+        task = asyncio.create_task(controller.move_back_up())
+        await started.wait()
+        task.cancel()
+        await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.sleep(0)
+        assert not task.done()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
     assert b"".join(chunks) == FUZION.command("ACTS", "left", "head", "100") + FUZION.command(
         "ACHA"
     )
