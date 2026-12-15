@@ -2287,6 +2287,7 @@
     ],
     "okin_gateway_apps": [
       "bicoflex",
+      "bicoflex:62211",
       "bicoflex:p2",
       "rummel_remote",
       "rummel_remote:typ3",
@@ -2320,6 +2321,7 @@
     ],
     "okin_remote_bts": [
       "okin_remote_bts",
+      "okin_remote_bts:76691",
       "okin_remote_bts:legacy",
       "okin_remote_bts:seating"
     ],
