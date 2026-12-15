@@ -119,7 +119,7 @@ Schema 4 adds these replay inputs and outputs:
   identity from the controller after the previous check. A service names the
   action with all its typed fields in ``data``. The alarm field ``local_time``
   is [hour, minute] with seconds set to zero. HJBed and Richmat Classic use
-  that wall time and ``goodvibe.request`` combines it with the local date and
+  that wall time. GoodVibe and Okimiki combine it with the local date and
   time zone at the start of the capture. An overlap lists two motions
   (motor, action, offset and duration in milliseconds). A cover timed_move has
   an up flag and a duration in ms. A STOP wraps a move with a delay and scheduler
@@ -3090,7 +3090,6 @@ async def _capture(
                 time_controls.append("clock")
             # Fresh S&S profiles can cancel an alarm but have no wake action to set one.
             alarm = controller.alarm_capability
-            # Okimiki inherits GoodVibe but has a separate alarm service.
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
                 or scenario.bed_type == "sonicsleep"
@@ -3103,7 +3102,10 @@ async def _capture(
                     scenario.bed_type == "mlily_remote" and controller.alarm_modes
                     and "deviceCharacteristicsSubscriptionClockEvent" in controller.events
                 )
-                or (type(controller) is GoodVibeController and controller.menu_available("alarm"))
+                or (
+                    (type(controller) is GoodVibeController or scenario.bed_type == "okimiki")
+                    and controller.menu_available("alarm")
+                )
                 or (
                     scenario.bed_type == "hjbed" and controller.product.alarms
                     and "alarm" in controller.protocol_diagnostics["features"]
