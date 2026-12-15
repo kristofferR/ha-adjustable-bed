@@ -1,11 +1,15 @@
 """Eshine E6000 from com.richmat.eshinesleep-1.0.1-2026-11-03-bulk101-188-001.
 
+Source: report and accepted work/report-continuation-001, audit/round002.
 E-GATT/E-SESSION/E-WRITE define T0 (compact) and T1 (framed) endpoints,
 ExitLimit, and the WRITE/WWR distinction. E-COMMAND/E-GESTURE define opcodes,
 refresh and STOP. GATT decoys and virtual timing are synthetic. The report's
 generic parser vectors do not establish when an E6000 emits a notification or
-how its motor numbers map to physical axes.
+how its motor numbers map to physical axes. The injected disconnect retires
+the synthetic gesture without establishing physical STOP behavior.
 """
+
+from scripts.wire_calls import method
 
 from . import Notify, Recipe, Route
 
@@ -56,6 +60,9 @@ _ACTIONS = {
 
 
 class EshineBed:
+    loss_deadline_ms = 107  # The second 100 ms refresh fails at write completion.
+    loss_write_count = 2
+
     def __init__(self, writer: str | None, notifier: str, *, compact: bool) -> None:
         self.writer = writer
         self.notifier = notifier
@@ -65,6 +72,7 @@ class EshineBed:
         self.subscribed = False
         self.ready = False
         self.motion: tuple[int, int] | None = None
+        self.lost_moving = False
         self.frames: dict[bytes, int] = {}
         for code in _MOTION | _TAPS | {_STOP, 0}:
             if compact:
@@ -88,6 +96,7 @@ class EshineBed:
             self.subscribed = True
         elif action == "disconnect":
             self.ready = self.subscribed = False
+            self.lost_moving = self.motion is not None and self.motion[0] == 0x24
             self.motion = None
         elif action == "write" and uuid == self.writer and self.subscribed:
             if data not in self.frames:
@@ -114,6 +123,15 @@ class EshineBed:
             raise ValueError("Eshine sent ExitLimit twice")
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            declared
+            and self.lost_moving
+            and name == "fault:link_loss"
+            and error == "BedNotConnectedError"
+            and detail
+            == "The bed is not connected. Check that it is powered on and in range, then try again."
+        ):
+            return "The link dropped during head-up refresh. Cleanup could not send STOP."
         if self.refusal is None:
             return None
         if name == "connect" and error == "ValueError" and detail == _REFUSAL_DETAIL:
@@ -148,4 +166,15 @@ def build(route: Route) -> Recipe | None:
     ):
         return None
     selected_writer = writer if "write" in writer_properties else None
-    return Recipe(EshineBed(selected_writer, notifier, compact=compact), renew=(1200, 800))
+    bed = EshineBed(selected_writer, notifier, compact=compact)
+    if route.receiver_options.get("link_loss") is True:
+        return Recipe(
+            bed,
+            renew=(1200, 800),
+            loss_after_ms=103,
+            extra={
+                "fault:link_loss": method("hold_control", "head_up", 1000),
+                "after_reconnect:head_down": method("hold_control", "head_down", 250),
+            },
+        )
+    return Recipe(bed, renew=(1200, 800))

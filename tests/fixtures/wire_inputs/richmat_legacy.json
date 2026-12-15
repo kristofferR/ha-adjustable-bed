@@ -1,12 +1,16 @@
 {
+  "layouts": {
+    "richmat_legacy:n1:wwr": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
+  },
   "scenarios": {
     "sleep_evolution": {"bed_type": "sleep_evolution", "protocol_variant": "A1", "entry_data": {"protocol_variant": "A1"}, "layout_id": "sonicsleep:Nordic"},
     "sleep_evolution:6B": {"bed_type": "sleep_evolution", "protocol_variant": "6B", "entry_data": {"protocol_variant": "6B"}, "layout_id": "sonicsleep:Nordic"},
+    "sleep_evolution:A6": {"bed_type": "sleep_evolution", "protocol_variant": "A6", "entry_data": {"protocol_variant": "A6"}, "layout_id": "richmat_legacy:n1:wwr"},
     "sleep_evolution:B6": {"bed_type": "sleep_evolution", "protocol_variant": "B6", "entry_data": {"protocol_variant": "B6"}, "layout_id": "sonicsleep:Nordic"},
     "sleep_evolution:BE": {"bed_type": "sleep_evolution", "protocol_variant": "BE", "entry_data": {"protocol_variant": "BE"}, "layout_id": "sonicsleep:Nordic"},
     "sleep_evolution:GV": {"bed_type": "sleep_evolution", "protocol_variant": "GV", "entry_data": {"protocol_variant": "GV"}, "layout_id": "sonicsleep:Nordic"},
     "sleep_evolution:U3": {"bed_type": "sleep_evolution", "protocol_variant": "U3", "entry_data": {"protocol_variant": "U3"}, "layout_id": "sonicsleep:Nordic"},
-    "sleep_evolution:U5": {"bed_type": "sleep_evolution", "protocol_variant": "U5", "entry_data": {"protocol_variant": "U5"}, "layout_id": "sonicsleep:Nordic"},
+    "sleep_evolution:U5": {"bed_type": "sleep_evolution", "protocol_variant": "U5", "entry_data": {"protocol_variant": "U5"}, "layout_id": "sonicsleep:Nordic", "receiver_options": {"drop_during_hold": true}},
     "sleep_evolution:X1": {"bed_type": "sleep_evolution", "protocol_variant": "X1", "entry_data": {"protocol_variant": "X1"}, "layout_id": "sonicsleep:Nordic"},
     "wsilver_legacy": {"bed_type": "wsilver_legacy", "protocol_variant": "A1", "entry_data": {"protocol_variant": "A1"}, "layout_id": "sonicsleep:Nordic"},
     "wsilver_legacy:GV": {"bed_type": "wsilver_legacy", "protocol_variant": "GV", "entry_data": {"protocol_variant": "GV"}, "layout_id": "sonicsleep:Nordic"},

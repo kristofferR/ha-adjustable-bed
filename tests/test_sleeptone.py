@@ -392,6 +392,59 @@ async def test_probe_must_release_the_link_before_setup(
     assert not replacement.is_connected
 
 
+async def test_fresh_offline_setup_respects_previous_flows_link(hass, monkeypatch):
+    from custom_components.adjustable_bed.address_lock import async_get_connect_lock
+
+    route = "box15"
+    data = _entry(route)
+    previous = MagicMock(is_connected=True)
+    previous.disconnect = AsyncMock()
+    lock = async_get_connect_lock(hass, data["address"])
+    lock.retain_setup_client(previous)
+    for live in (True, False):
+        previous.is_connected = live
+        flow, _, connect = _probe_flow(hass, monkeypatch, route, False, "no_scanner")
+        result = await flow._finish_with_verify(data.copy(), "Sleeptone")
+        assert result["type"] == ("abort" if live else "create_entry")
+        if live:
+            assert result["reason"] == "setup_connection_still_connected"
+        connect.assert_not_awaited()
+        previous.disconnect.assert_not_awaited()
+
+
+@pytest.mark.parametrize("change_app", [False, True])
+@pytest.mark.parametrize("releases", [False, True])
+async def test_lost_scanner_does_not_bypass_probe_release(hass, monkeypatch, change_app, releases):
+    from custom_components.adjustable_bed.address_lock import async_get_connect_lock
+    from tests.test_config_flow import _patch_gate
+
+    route = "box15"
+    flow, _, connect = _probe_flow(hass, monkeypatch, route, False)
+    client = connect.return_value
+    client.disconnect.side_effect = None
+    lock = async_get_connect_lock(hass, _entry(route)["address"])
+    with _patch_gate("hci0", -55):
+        await _probe_result(flow, await flow._finish_with_verify(_entry(route), "Sleeptone"))
+        assert lock.retained_setup_client is client
+        monkeypatch.setattr(flow, "_verification_possible", lambda: False)
+        if releases:
+            client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
+        if change_app:
+            choice = await flow.async_step_verify_connection({"action": "change_app"})
+            assert choice["step_id"] == "select_app"
+            result = await flow.async_step_select_app({CONF_BED_TYPE: BED_TYPE_SLEEPTONE})
+            assert result["step_id"] == ("profile_questions" if releases else "select_app")
+            if not releases:
+                assert result["errors"] == {"base": "svenson_probe_release"}
+        else:
+            result = await flow._finish_with_verify(_entry(route), "Sleeptone")
+            assert result["type"] == ("create_entry" if releases else "abort")
+            if not releases:
+                assert result["reason"] == "setup_connection_still_connected"
+        assert lock.retained_setup_client is (None if releases else client)
+        connect.assert_awaited_once()
+
+
 @pytest.mark.parametrize("route", VECTORS)
 @pytest.mark.parametrize("receiver", ["matching", "other", "empty", "interrupted", "no_scanner"])
 @pytest.mark.parametrize("reconfigure", [False, True])

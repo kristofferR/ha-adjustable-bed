@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final
 
 from ..codec import ascii_io as codec
-from ..command_scheduler import current_command_context, note_frame_skipped
+from ..command_scheduler import current_command_context, note_frame_skipped, note_write_not_counted
 from ..const import CONF_PRODUCT_TYPE
 from ..errors import BedNotConnectedError, failed, invalid
 from ..execution import ExecutionCapabilities
@@ -51,6 +51,19 @@ def resolve_writer(client: BleakClient, address: str) -> BleakGATTCharacteristic
     ):
         raise BedNotConnectedError("cheers_smart_bed_writer")
     return writers[0]
+
+
+async def initialize_selection(client: BleakClient, address: str, *, delay_ms: int) -> None:
+    """Initialize 5-Star Mattress during setup without moving the lift."""
+    await asyncio.sleep(delay_ms / 1000)
+    if not client.is_connected:
+        raise BedNotConnectedError
+    writer = resolve_writer(client, address)
+    async with asyncio.timeout(_WRITE_TIMEOUT):
+        await client.write_gatt_char(
+            writer, codec.initialize(), response="write-without-response" not in writer.properties
+        )
+        note_write_not_counted()
 
 
 class CheersSmartBedController(BedController):
@@ -288,6 +301,8 @@ class CheersSmartBedController(BedController):
 
 
 async def build_controller(ctx: BuildContext) -> CheersSmartBedController:
+    if ctx.variant == app.FIVE_STAR:
+        return CheersSmartBedController(ctx.coordinator, app.STORAGE_PLATFORM, app.FIVE_STAR_STORAGE)
     if ctx.variant == app.STORAGE_101:
         return CheersSmartBedController(
             ctx.coordinator, app.STORAGE_PLATFORM, app.AUTHENTICATED_STORAGE

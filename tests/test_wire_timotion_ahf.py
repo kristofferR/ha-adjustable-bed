@@ -1,5 +1,6 @@
 """AHF Remote 1.0.4, repaired key, status and lock vectors V001–V017."""
 
+import json
 from collections import defaultdict
 from dataclasses import replace
 from unittest.mock import Mock
@@ -7,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from scripts import wire_contract, wire_snapshot, wire_store
-from scripts.wire_beds import Route
+from scripts.wire_beds import Notify, Route
 from scripts.wire_beds.timotion_ahf import Ahf, build
 
 _SERVICE = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
@@ -185,6 +186,35 @@ def test_status_held_keys_and_new_session(sid: str, instant: int) -> None:
     ) + ["after_reconnect:light"]
     codes = [bytes.fromhex(d[4])[3] for d in trace.device if d[2] != "disconnect"]
     assert codes == ([0, 1, 0, 1, 3, 0] if early else [0, 3, 0])
+
+
+async def test_lamp_report_at_final_neutral_cannot_cancel_the_next_move(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sid = "timotion_ahf:props_write"
+    write = Ahf._write
+
+    def late_lamp(bed: Ahf, data: bytes, notify: Notify) -> None:
+        last_neutral = bed.held == (0, 0x20) and bed.neutrals == 2 and not bed.lamp_during_press
+        write(bed, data, notify)
+        if last_neutral:
+            bed._lamp_changed(notify)
+
+    with monkeypatch.context() as capture:
+        capture.setattr(Ahf, "_write", late_lamp)
+        raw = await wire_snapshot.capture_all([sid], family="timotion_ahf")
+    saved = json.loads(wire_store.render(raw, isolated=True))
+    # The unsupported probes between these actions are absent from file replay.
+    case = saved["scenarios"][sid]
+    rows = case["commands"]
+    assert "lights_on" not in rows
+    assert rows["cover:back_open"]["as"] == "back_up"
+    trace = wire_contract.timeline(case, saved["chars"], 0)
+    at, trigger, kind, uuid, *_ = trace.device[1]
+    assert (at, kind, uuid) == (rows["cover:back_open"]["at_ms"], "notify", _RX)
+    assert trace.operations[trigger - 1].payload.hex() == _STOP
+    assert trace.operations[trigger].command == "cover:back_open"
+    assert await wire_snapshot.replay(saved, [sid], require_full=True) == {}
 
 
 async def test_replay_rejects_previous_sessions_lock_mask() -> None:

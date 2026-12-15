@@ -13,15 +13,19 @@ from scripts.wire_inputs import case
 _CHANNEL = "06d1e5e7-79ad-4a71-8faa-373789f7d93c"
 _START = ["810081", "820082", "84103031323334353637383941424344454692"]
 _HEAD_UP = "b405027f7f7f7fb3"
+_HEAD_DOWN = "b405037f7f7f7fb2"
 _HEIGHT_DOWN = "b405077f7f7f7fb6"
 _STOP = "b405007f7f7f7fb1"
+_FAULT = "fault:link_loss"
+_RECONNECT = "reconnect:fault:link_loss"
+_RECOVERED = "after_reconnect:head"
 _A96_CAPTURED_VECTORS = {
     *_START,
     _HEAD_UP,
     _HEIGHT_DOWN,
     _STOP,
     "b405017f7f7f7fb0",
-    "b405037f7f7f7fb2",
+    _HEAD_DOWN,
     "b405047f7f7f7fb5",
     "b405057f7f7f7fb4",
     "b405067f7f7f7fb7",
@@ -162,7 +166,11 @@ def test_capture_records_renewed_motion_and_confirmed_controls(instant: int) -> 
     assert capture["info"]["time_controls"] == []
     assert not capture["info"].get("gaps")
     assert stream.operations[0] == (0, "connect", _CHANNEL, "notify", b"")
-    assert all(op.kind is True and op.characteristic == _CHANNEL for op in stream.operations[1:])
+    assert all(op.characteristic == _CHANNEL for op in stream.operations)
+    assert [op.command for op in stream.operations if op.kind is not True] == [
+        "connect",
+        _RECONNECT,
+    ]
     assert _A96_CAPTURED_VECTORS.issubset(op.payload.hex() for op in stream.operations[1:])
     assert writes("connect") == list(
         zip(
@@ -210,6 +218,70 @@ def test_capture_records_renewed_motion_and_confirmed_controls(instant: int) -> 
     ] == [True, False]
 
 
+@pytest.mark.parametrize("instant", [0, 1])
+def test_active_sleep_reauthenticates_after_interrupted_motion(instant: int) -> None:
+    data = wire_store.load(family="active_sleep")
+    case = data["scenarios"]["active_sleep"]
+    delta = case["info"]["second"]["commands"] if instant else {}
+    ordered = wire_contract.ordered(case["commands"], delta)
+    assert [name for name, _ in ordered][-3:] == [_FAULT, _RECONNECT, _RECOVERED]
+    rows = dict(ordered)
+    stream = wire_contract.timeline(case, data["chars"], instant)
+    fault, reconnect = rows[_FAULT], rows[_RECONNECT]
+    start = fault["at_ms"]
+    assert fault["intended"]
+    assert (fault["status"], fault["error"], fault["detail"], fault["elapsed_ms"]) == (
+        "error",
+        "BedNotConnectedError",
+        "The bed connection changed. Reconnect before trying again.",
+        464,
+    )
+    assert reconnect["at_ms"] == start + 464
+    assert reconnect["call"] == {
+        "after": _FAULT,
+        "first_handle": 257,
+        "reconnect": rows["connect"]["call"]["start"],
+    }
+    assert reconnect["handles"] == [[258, _CHANNEL]]
+    assert reconnect["status"] == rows[_RECOVERED]["status"] == "ok"
+
+    def writes(name: str) -> list[tuple[int, str]]:
+        return [
+            (op.at_ms - rows[name]["at_ms"], op.payload.hex())
+            for op in stream.operations
+            if op.command == name and op.kind is True
+        ]
+
+    assert writes(_FAULT) == [(50, _HEAD_DOWN), (257, _HEAD_DOWN)]
+    assert writes(_RECONNECT) == list(
+        zip(range(0, 42, 7), [*_START, "b100b1", "b200b2", "c100c1"], strict=True)
+    )
+    assert writes(_RECOVERED) == [(50, _HEAD_UP), (257, _HEAD_UP), (664, _STOP)]
+    fault_events = [event for event in stream.device if event[0] > start]
+    assert [(event[0] - start, *event[2:]) for event in fault_events[:3]] == [
+        (57, "notify", _CHANNEL, "3406034600140000", 0),
+        (264, "notify", _CHANNEL, "3406034100140000", 0),
+        (325, "disconnect", "-", "", "link_loss"),
+    ]
+    assert all(kind == "notify" and link == 1 for _, _, kind, _, _, link in fault_events[3:])
+    assert [event[4] for event in fault_events[3:]] == [
+        "01085445535430303031",
+        "0209310000130000210000",
+        "040100",
+        "31090046001e1432000a1f",
+        "32083f00140000000100",
+        "4110aaaaaa8f000000000000000000000000",
+        "3406023f00140000",
+        "3406024400140000",
+        "3406004600140000",
+    ]
+    assert [
+        (at - start, value)
+        for at, _, _, field, value in stream.published
+        if at > start and field == "head"
+    ] == [(57, 70), (264, 65), (499, 63), (563, 63), (770, 68), (1177, 70)]
+
+
 async def test_replay_rejects_a_movement_echo_in_place_of_stop() -> None:
     data = wire_store.load(family="active_sleep")
     scenario = data["scenarios"]["active_sleep"]
@@ -217,10 +289,10 @@ async def test_replay_rejects_a_movement_echo_in_place_of_stop() -> None:
     (release,) = (
         index
         for index, op in enumerate(stream.operations, 1)
-        if op.command == "lease:expire" and op.payload.hex() == _STOP
+        if op.command == _RECOVERED and op.payload.hex() == _STOP
     )
     (reply,) = (event for event in scenario["info"]["device"] if event[1] == release)
     assert reply[4].startswith("340600")
     reply[4] = "340602" + reply[4][6:]
     failures = await wire_snapshot.replay(data, ["active_sleep"], require_full=True)
-    assert "lease:expire" in failures["active_sleep"]
+    assert _RECOVERED in failures["active_sleep"]

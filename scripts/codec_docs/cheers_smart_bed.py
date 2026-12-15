@@ -19,33 +19,47 @@ def transport() -> list[str]:
 
 
 def movement() -> list[str]:
+    def delay(profile: app.Profile, direction: codec.Direction, pressed: bool) -> str:
+        ms = profile.press_delay_ms[direction] if pressed else app.RELEASE_DELAY_MS
+        return f"{ms} ms" if ms is not None else "Omitted (queued)"
+
     rows = []
     for direction in codec.DIRECTIONS:
         for pressed in (True, False):
             frame = codec.output(direction, active=pressed)
-            default = app.DEFAULT.press_delay_ms[direction] if pressed else app.RELEASE_DELAY_MS
-            storage = (
-                app.AUTHENTICATED_STORAGE.press_delay_ms[direction]
-                if pressed
-                else app.RELEASE_DELAY_MS
-            )
             rows.append(
                 (
                     f"{direction.title()} {'press' if pressed else 'release'}",
                     f"`{frame.decode('ascii')}`",
                     _hex(frame),
-                    f"{default} ms" if default is not None else "Omitted",
-                    f"{storage} ms",
+                    delay(app.DEFAULT, direction, pressed),
+                    delay(app.AUTHENTICATED_STORAGE, direction, pressed),
+                    delay(app.FIVE_STAR_STORAGE, direction, pressed),
                 )
             )
-    return _table(("Touch edge", "ASCII", "Frame", "1.3.0 delay", "1.0.1 delay"), rows)
+    return _table(
+        ("Touch edge", "ASCII", "Frame", "Smart Bed 1.3.0", "Smart Bed 1.0.1", "5-Star Mattress"),
+        rows,
+    )
 
 
 def startup() -> list[str]:
-    frame = codec.initialize()
+    frame = _hex(codec.initialize())
+    add = f"{app.ADD_CONNECT_MS} ms"
+    first = app.ADD_INITIALIZE_MS + app.MISSING_HISTORY_MS
     return _table(
-        ("App", "Startup frame", "Delay"),
-        [("1.0.1", _hex(frame), f"{app.AUTHENTICATED_STORAGE.initialize_delay_ms} ms")],
+        ("App and route", "Before connecting", "Before writing", "Startup frame"),
+        [
+            ("Smart Bed 1.0.1", "–", f"{app.AUTHENTICATED_STORAGE.initialize_delay_ms} ms", frame),
+            ("5-Star Mattress, first Add", add, f"{first} ms", frame),
+            ("5-Star Mattress, Add with saved beds", add, f"{app.ADD_INITIALIZE_MS} ms", frame),
+            (
+                "5-Star Mattress, History or Paired devices",
+                "–",
+                f"{app.FIVE_STAR_STORAGE.initialize_delay_ms} ms",
+                frame,
+            ),
+        ],
     )
 
 

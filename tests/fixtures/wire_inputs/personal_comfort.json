@@ -10,7 +10,7 @@
     "personal_comfort": {"bed_type": "personal_comfort", "protocol_variant": "malouf", "entry_data": {"product_type": "pf4"}},
     "personal_comfort:anm3": {"bed_type": "personal_comfort", "protocol_variant": "anm3", "entry_data": {"product_type": "pf4"}, "receiver_options": {"busy_first": true}, "layout_id": "personal_comfort:anm3"},
     "personal_comfort:anm5": {"bed_type": "personal_comfort", "protocol_variant": "anm5", "entry_data": {"product_type": "pf4"}, "layout_id": "personal_comfort:anm5"},
-    "personal_comfort:ra": {"bed_type": "personal_comfort", "protocol_variant": "ra", "entry_data": {"product_type": "pf4"}, "receiver_options": {"retry_readback": true}, "layout_id": "personal_comfort:ra"},
+    "personal_comfort:ra": {"bed_type": "personal_comfort", "protocol_variant": "ra", "entry_data": {"product_type": "pf4"}, "environment": {"defer_first_read": true}, "receiver_options": {"retry_readback": true}, "layout_id": "personal_comfort:ra"},
     "personal_comfort:reverie_v1": {"bed_type": "personal_comfort", "protocol_variant": "reverie_v1", "entry_data": {"product_type": "pf4"}, "layout_id": "personal_comfort:reverie_v1"},
     "personal_comfort:reverie_v2": {"bed_type": "personal_comfort", "protocol_variant": "reverie_v2", "entry_data": {"product_type": "pf4"}, "layout_id": "personal_comfort:reverie_v2"}
   }

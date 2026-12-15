@@ -502,7 +502,11 @@
 ],
 "published": [
 [2207,1,"state","logicdata_app_family_match",true],
+[2207,2,"state","logicdata_app_alarm",true],
+[2207,2,"state","logicdata_app_alarm_config",{"back_level":2,"enabled":true,"hour":6,"leg_level":4,"minute":30,"wake":"memory_1","weekdays":[true,true,true,true,true,true,false]}],
 [2307,3,"state","logicdata_app_family_match",true],
+[2307,4,"state","logicdata_app_alarm",true],
+[2307,4,"state","logicdata_app_alarm_config",{"back_level":2,"enabled":true,"hour":6,"leg_level":4,"minute":30,"wake":"memory_1","weekdays":[true,true,true,true,true,true,false]}],
 [2407,5,"state","under_bed_lights_on",true],
 [2507,6,"state","under_bed_lights_on",true],
 [9086,7,"state","under_bed_lights_on",false],

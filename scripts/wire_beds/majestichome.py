@@ -34,10 +34,10 @@ _MOTORS = {
     0x3F: (3,),
     0x40: (-3,),
 }
-_NO_LINK = ("ConnectionError", "Good Vibe Sleep session changed")
+_NO_LINK = ("ConnectionError", "Majestic Home session changed")
 _REFUSAL = {
     "error": "ValueError",
-    "detail": "Good Vibe Sleep requires its selected write and notify characteristics",
+    "detail": "Majestic Home requires its selected write and notify characteristics",
 }
 _HEAD = {"head_up", "head_down", "back_up", "back_down"}
 _FEET = {"feet_up", "feet_down", "legs_up", "legs_down"}

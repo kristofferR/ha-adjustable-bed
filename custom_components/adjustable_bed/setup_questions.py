@@ -139,6 +139,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LOWRIDER,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
@@ -223,6 +224,7 @@ from .const import (
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_STAREEP,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SVANE,
     BED_TYPE_SYMPHONY,
@@ -423,6 +425,7 @@ from .profiles import (
     dauphin,
     dewert_smart_remote,
     emons,
+    lowrider,
     lp_control,
     luna,
     moteck_tba3,
@@ -693,6 +696,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     # The app step asks for massage; the pulse count bounds a held control.
     BED_TYPE_FSM_RELAX: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_CARESSE_LIMOSS: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_STAWETT_REMOTE: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_LIMOSS_REMOTE: _APP_DEFINED,
     BED_TYPE_VIBRADORM_APP: _APP_DEFINED,
     BED_TYPE_VMATBASIC: _APP_DEFINED,
@@ -2796,6 +2800,26 @@ def _m1x12_errors(data: Mapping[str, Any]) -> dict[str, str]:
     ):
         return {CONF_STARCODE_M1X12_PROFILE: "starcode_m1x12_profile_mismatch"}
     return {}
+
+
+def _limoss_keyboard(title: str, reversals: tuple[str, ...]) -> SetupProfile:
+    return SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: 60,
+        },
+        questions=(
+            Question(CONF_PRODUCT_TYPE, {"bed": "Bed", "chair": "Chair"}),
+            Question(CONF_HAS_LIGHT, default=False, when={"field": CONF_PRODUCT_TYPE, "value": "bed"}),
+            Question(CONF_HAS_MASSAGE, default=False, when={"field": CONF_PRODUCT_TYPE, "value": "bed"}),
+            *(Question(key, default=False) for key in reversals),
+            Question(CONF_FSM_RELAX_MEMORY_NAMES, default=[""] * 8, text=True, multiple=True),
+        ),
+        validate=partial(_limoss_keyboard_errors, error_key="caresse_limoss_invalid"),
+        title=lambda _data: title,
+        imports=("beds.fsm_relax.controller",),
+    )
 
 
 def _limoss_keyboard_errors(data: Mapping[str, Any], *, error_key: str) -> dict[str, str]:
@@ -5521,17 +5545,20 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         validate=_galaxy_errors,
         seed=_galaxy_seed,
     ),
-    f"{BED_TYPE_CHEERS_SMART_BED}:{cheers_smart_bed_app.STORAGE_101}": _asking(
-        BED_TYPE_CHEERS_SMART_BED,
-        owns={
-            **_BASE[BED_TYPE_CHEERS_SMART_BED].owns,
-            CONF_MOTOR_COUNT: 1,
-            CONF_HAS_MASSAGE: False,
-            CONF_DISABLE_ANGLE_SENSING: True,
-        },
-        derive=lambda _data: {CONF_PRODUCT_TYPE: cheers_smart_bed_app.STORAGE_PLATFORM},
-        title=lambda _data: cheers_smart_bed_app.APP_NAME_101,
-    ),
+    **{
+        f"{BED_TYPE_CHEERS_SMART_BED}:{variant}": _asking(
+            BED_TYPE_CHEERS_SMART_BED,
+            owns={
+                **_BASE[BED_TYPE_CHEERS_SMART_BED].owns,
+                CONF_MOTOR_COUNT: 1,
+                CONF_HAS_MASSAGE: False,
+                CONF_DISABLE_ANGLE_SENSING: True,
+            },
+            derive=lambda _data: {CONF_PRODUCT_TYPE: cheers_smart_bed_app.STORAGE_PLATFORM},
+            title=lambda _data, label=label: label,
+        )
+        for variant, label in cheers_smart_bed_app.STORAGE_APPS.items()
+    },
     BED_TYPE_CHEERS_SMART_BED: _asking(
         BED_TYPE_CHEERS_SMART_BED,
         owns={
@@ -6334,6 +6361,16 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         )
         for bed_type, app in okin_gateway_apps.PROFILES.items()
     },
+    BED_TYPE_LOWRIDER: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 2,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: 1,
+            CONF_MOTOR_PULSE_DELAY_MS: lowrider.TAP_MS,
+            CONF_PROTOCOL_VARIANT: "auto",
+        },
+    ),
     BED_TYPE_LUNA: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
@@ -6701,23 +6738,8 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     },
     # The app's bed or chair, its optional controls, reversals and the eight
     # memory names. Shared advertisements do not identify the app.
-    BED_TYPE_CARESSE_LIMOSS: SetupProfile(
-        owns={
-            CONF_MOTOR_COUNT: 2,
-            CONF_DISABLE_ANGLE_SENSING: True,
-            CONF_MOTOR_PULSE_DELAY_MS: 60,
-        },
-        questions=(
-            Question(CONF_PRODUCT_TYPE, {"bed": "Bed", "chair": "Chair"}),
-            Question(CONF_HAS_LIGHT, default=False, when={"field": CONF_PRODUCT_TYPE, "value": "bed"}),
-            Question(CONF_HAS_MASSAGE, default=False, when={"field": CONF_PRODUCT_TYPE, "value": "bed"}),
-            *(Question(key, default=False) for key in CONF_REVERSE_MOTORS[:2]),
-            Question(CONF_FSM_RELAX_MEMORY_NAMES, default=[""] * 8, text=True, multiple=True),
-        ),
-        validate=partial(_limoss_keyboard_errors, error_key="caresse_limoss_invalid"),
-        title=lambda _data: "Caresse (Limoss)",
-        imports=("beds.fsm_relax.controller",),
-    ),
+    BED_TYPE_CARESSE_LIMOSS: _limoss_keyboard("Caresse (Limoss)", CONF_REVERSE_MOTORS[:2]),
+    BED_TYPE_STAWETT_REMOTE: _limoss_keyboard("stawett Remote", CONF_REVERSE_MOTORS),
     BED_TYPE_FSM_RELAX: SetupProfile(
         owns={
             CONF_MOTOR_COUNT: SET_BY_PROFILE,

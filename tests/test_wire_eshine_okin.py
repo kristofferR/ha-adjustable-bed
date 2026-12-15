@@ -98,13 +98,22 @@ def test_selected_product_traffic(product: str, instant: int) -> None:
     case = reference["scenarios"][f"eshine_okin:{product}"]
     wire_store.require_full(case)
     operations, device, published = wire_contract.timeline(case, reference["chars"], instant)
-    assert operations[0].kind == "notify" and operations[0].characteristic == RX
-    assert all(op.kind is False and op.characteristic == TX for op in operations[1:])
+    subscriptions = [("connect", RX)]
+    if product == "eshine_e5000":
+        subscriptions.append(("reconnect:fault:link_loss", RX))
+    assert [
+        (op.command, op.characteristic) for op in operations if op.kind == "notify"
+    ] == subscriptions
+    assert all(
+        op.kind is False and op.characteristic == TX for op in operations[1:] if op.kind != "notify"
+    )
     assert [(op.at_ms, op.payload.hex()) for op in operations[1:3]] == [(0, "00b0"), (207, "00c0")]
 
     commands: dict[str, list[tuple[int, str]]] = defaultdict(list)
     delta = case["info"]["second"]["commands"] if instant else {}
     for op in operations[1:]:
+        if op.kind == "notify":
+            continue
         start = delta.get(op.command, case["commands"][op.command])["at_ms"]
         commands[op.command].append((op.at_ms - start, op.payload.hex()))
 
@@ -152,8 +161,15 @@ def test_selected_product_traffic(product: str, instant: int) -> None:
     assert alarm_data[-1]["enabled"] is False and alarm_data[-1]["raw_enabled"] == 0
 
     for at_ms, ordinal, kind, uuid, value, subscription in device:
+        if kind == "disconnect" and tilt:
+            continue  # The fault boundary and its subscription are checked below.
         query = operations[ordinal - 1]
-        assert (kind, uuid, subscription, at_ms - query.at_ms) == ("notify", RX, 0, 7)
+        assert (kind, uuid, subscription, at_ms - query.at_ms) == (
+            "notify",
+            RX,
+            int(query.command == "reconnect:fault:link_loss"),
+            7,
+        )
         header, size = {b"\x00\xb0": ("a50b0e", 14), b"\x00\xc0": ("a50c0e", 10)}[query.payload]
         assert value.startswith(header) and len(bytes.fromhex(value)) == size
     assert all(row[2] != "position" for row in published)
@@ -178,6 +194,68 @@ def test_selected_product_traffic(product: str, instant: int) -> None:
             case["commands"][name]["intended"] and name not in commands
             for name in ("pillow_up", "pillow_down")
         )
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_e5000_head_refresh_loss_invalidates_feedback_and_renews_uart(instant: int) -> None:
+    snapshot = wire_store.load(family="eshine_okin")
+    case = snapshot["scenarios"]["eshine_okin:eshine_e5000"]
+    info = case["info"]
+    delta = info["second"] if instant else {}
+    rows = dict(wire_contract.ordered(case["commands"], delta.get("commands", {})))
+    operations, device, published = wire_contract.timeline(case, snapshot["chars"], instant)
+    loss, reopen, recovered = (
+        "fault:link_loss",
+        "reconnect:fault:link_loss",
+        "after_reconnect:head_down",
+    )
+    fault = rows[loss]
+    assert rows["lease:stop"]["step"] < fault["step"]
+    assert (fault["status"], fault["error"], fault["detail"], fault["elapsed_ms"]) == (
+        "error",
+        "ConnectionError",
+        "The eShine BLE session changed or disconnected",
+        514,
+    )
+    assert fault["intended"]
+    start = fault["at_ms"]
+    [(interrupted, completed_at)] = delta.get("interrupted_writes", info["interrupted_writes"])
+    up = bytes.fromhex("05020000000100")
+    assert operations[interrupted - 2] == (start, loss, TX, False, up)
+    assert operations[interrupted - 1] == (start + 307, loss, TX, False, up)
+    assert completed_at == start + 314
+
+    link = rows[reopen]
+    assert (link["status"], link["at_ms"], link["call"]["first_handle"]) == ("ok", start + 514, 257)
+    assert link["handles"] == [[258, TX], [259, RX]]
+    assert rows[recovered]["status"] == "ok"
+    down = bytes.fromhex("05020000000200")
+    assert operations[interrupted:] == [
+        (start + 514, reopen, RX, "notify", b""),
+        (start + 514, reopen, TX, False, b"\x00\xb0"),
+        (start + 721, reopen, TX, False, b"\x00\xc0"),
+        *((start + t, recovered, TX, False, down) for t in (728, 1035, 1342)),
+        (start + 1578, recovered, TX, False, bytes.fromhex("05020000000000")),
+    ]
+    assert [event for event in device if event[0] >= start + 310] == [
+        [start + 310, f"before:{loss}", "disconnect", "-", "", "link_loss"],
+        [start + 521, interrupted + 2, "notify", RX, "a50b0e0004a60300020000000001", 1],
+        [start + 728, interrupted + 3, "notify", RX, "a50c0e00000000000000", 1],
+    ]
+    retired = [(key, value) for at, _, _, key, value in published if at == start + 310]
+    assert retired == [
+        ("eshine_okin_massage", None),
+        ("eshine_okin_massage_data", None),
+        ("eshine_okin_alarm", None),
+        ("eshine_okin_alarm_data", None),
+        ("under_bed_lights_on", None),
+    ]
+    assert all(value is None for at, _, _, _, value in published if start + 310 < at < start + 521)
+    restored = {(at - start, key): value for at, _, _, key, value in published if at >= start + 521}
+    assert restored[(521, "under_bed_lights_on")] is True
+    assert restored[(521, "eshine_okin_massage_data")]["seconds"] == 1190
+    assert restored[(728, "eshine_okin_alarm_data")]["enabled"] is False
+    assert {at for at, _ in restored} == {521, 728}
 
 
 def test_replay_detects_changed_reports_operations_and_refusals(
@@ -229,9 +307,12 @@ def _validate_mutations(runner: asyncio.Runner, reference: wire_store.Snapshot) 
     assert "second clock capture differs" in replay_failure()
     second_clock[3] = original
 
-    props = info["setup"]["gatt"]["properties"]
+    # A startup refusal prevents the E5000 fault probe from reaching the link.
+    # Exercise the same UART property rule on the ordinary E3000/E3100 route.
+    ordinary = "eshine_okin:eshine_e30003100"
+    props = reference["scenarios"][ordinary]["info"]["setup"]["gatt"]["properties"]
     props[TX] = ["write"]
-    assert replay_failure().startswith("gaps:")
+    assert replay_failure(ordinary).startswith("gaps:")
     props[TX] = ["write-without-response"]
 
     # Replace every status response with MASSAGE-SHORT-3. The supported

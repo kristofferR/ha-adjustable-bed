@@ -5,7 +5,7 @@
 **Credit:** Reverse engineering by [kristofferR](https://github.com/kristofferR/ha-adjustable-bed)
 
 One wire codec (TEA-encrypted ten-byte `DD` frames on FFE0/FFE1) serves a legacy
-route and two app profiles. This guide covers the codec first, then one
+route and four app profiles. This guide covers the codec first, then one
 section per profile. See [Protocol codecs and app profiles](../design/protocol-codecs.md)
 for the architecture.
 
@@ -15,7 +15,7 @@ for the architecture.
 - Stawett-branded controllers using the same protocol
 - Limoss bed and chair receivers operated by the Limoss Remote app: bed layouts
   with 2, 4, 6, 8, 10 or 12 keys, chair layouts with 2, 4, 6 or 8 keys
-- Chairs and beds operated by FSM Relax or Caresse on Limoss-style FFE0 receivers
+- Chairs and beds operated by FSM Relax, Caresse or stawett Remote on FFE0 receivers
 
 Setup cannot tell which app's layout a bed uses, so pick the app you use.
 
@@ -24,23 +24,24 @@ Setup cannot tell which app's layout a bed uses, so pick the app you use.
 | Analyzed | App | Package ID | Profile |
 |----------|-----|------------|---------|
 | ✅ | [Limoss Remote](https://play.google.com/store/apps/details?id=com.limoss.limossremote) 7.1.8 (44) | `com.limoss.limossremote` | [Limoss Remote](#limoss-remote); the [legacy route](#legacy-route) is the older route |
+| ✅ | [stawett Remote](https://play.google.com/store/apps/details?id=com.limoss.stawett) 1.3 (10) | `com.limoss.stawett` | [stawett Remote](#stawett-remote) |
 | ✅ | Stawett | `com.stawett` | [Legacy route](#legacy-route) |
 | ✅ | [FSM Relax](https://play.google.com/store/apps/details?id=com.limoss.fsmrelax) 1.9 (20) | `com.limoss.fsmrelax` | [FSM Relax](#fsm-relax) |
 | ✅ | [Caresse](https://play.google.com/store/apps/details?id=com.limoss.caresse) 1.3 (13) | `com.limoss.caresse` | [Caresse (Limoss)](#caresse-limoss) |
 
 ## Features
 
-| Feature | Legacy route | Limoss Remote | FSM Relax |
-|---------|--------------|---------------|-----------|
-| Motor Control | ✅ (head/back and legs; 3/4 motors from the capability reply) | ✅ (motors 1–4, combined, lift and shift, as your layout has them) | ✅ (the app's hold-to-move buttons) |
-| Position Feedback | ✅ (estimated angles from raw positions) | ⚠️ (raw values only; no angles or sliders) | ⚠️ (raw values only; no angles or sliders) |
-| Presets | ✅ Flat (both down, held) | ❌ | ❌ |
-| Memory Presets | ✅ (software: saves raw positions, recalls by set-position) | ✅ (up to 8 slots, as many as the receiver reports; positions kept in Home Assistant) | ✅ (up to 8 slots; positions kept in Home Assistant) |
-| Massage | ✅ (vibration zones 1–6 toggles) | ✅ (hold-to-adjust plus/minus when chosen in setup; intensity not shown) | ⚠️ (hold-to-adjust plus/minus in the bed layout; no zone toggles; state not shown) |
-| Lights | ✅ (toggle) | ✅ (hold-to-use under-bed light when chosen in setup; on/off state not shown) | ⚠️ (hold-to-use control in the bed layout; no on/off state, color, brightness or timer) |
-| Calibration | ❌ | ✅ (asks for confirmation; receivers with memory only) | ✅ (`fsm_relax_calibrate`, confirmation required) |
-| Hold until release | ❌ (finite pulses at the entry's pulse settings) | ✅ (renewable `hold_control`) | ✅ (renewable `hold_control`) |
-| Pairing or PIN | Not needed | Not needed | Not needed |
+| Feature | Legacy route | Limoss Remote | FSM Relax | Caresse (Limoss) | stawett Remote |
+|---------|--------------|---------------|-----------| --- | --- |
+| Motor Control | ✅ (head/back and legs; 3/4 motors from the capability reply) | ✅ (motors 1–4, combined, lift and shift, as your layout has them) | ✅ (the app's hold-to-move buttons) | ✅ (bed or chair buttons) | ✅ (bed or chair buttons) |
+| Position Feedback | ✅ (estimated angles from raw positions) | ⚠️ (raw values only; no angles or sliders) | ⚠️ (raw values only; no angles or sliders) | ⚠️ (raw memory values only) | ⚠️ (raw memory values only) |
+| Presets | ✅ Flat (both down, held) | ❌ | ❌ | ❌ | ❌ |
+| Memory Presets | ✅ (software: saves raw positions, recalls by set-position) | ✅ (up to 8 slots, as many as the receiver reports; positions kept in Home Assistant) | ✅ (up to 8 slots; positions kept in Home Assistant) | ✅ (up to 8 local slots) | ✅ (up to 8 local slots) |
+| Massage | ✅ (vibration zones 1–6 toggles) | ✅ (hold-to-adjust plus/minus when chosen in setup; intensity not shown) | ⚠️ (hold-to-adjust plus/minus in the bed layout; no zone toggles; state not shown) | ✅ (optional bed controls) | ✅ (optional bed controls) |
+| Lights | ✅ (toggle) | ✅ (hold-to-use under-bed light when chosen in setup; on/off state not shown) | ⚠️ (hold-to-use control in the bed layout; no on/off state, color, brightness or timer) | ✅ (optional bed control) | ✅ (optional bed control) |
+| Calibration | ❌ | ✅ (asks for confirmation; receivers with memory only) | ✅ (`fsm_relax_calibrate`, confirmation required) | ✅ (confirmation required with memory) | ✅ (confirmation required with memory) |
+| Hold until release | ❌ (finite pulses at the entry's pulse settings) | ✅ (renewable `hold_control`) | ✅ (renewable `hold_control`) | ✅ (renewable `hold_control`) | ✅ (renewable `hold_control`) |
+| Pairing or PIN | Not needed | Not needed | Not needed | Not needed | Not needed |
 
 ## Choosing a profile
 
@@ -61,6 +62,7 @@ The tables below come from the profile data.
 | Limoss Remote | `limoss_remote` | one process-wide app counter; one value per frame | with response when the characteristic has `write` | 29 |
 | FSM Relax | `fsm_relax` | per bed, kept across reconnects; one value per frame | always without response | 20 |
 | Caresse | `caresse_limoss` | one process-wide app counter; one value per frame | always without response | 20 |
+| stawett Remote | `stawett_remote` | one process-wide app counter; one value per frame | always without response | 20 |
 
 ### Timing
 
@@ -74,6 +76,7 @@ frames as the end of a hold. The recall interval separates set-position writes
 | Limoss Remote | every 80 ms, first after 80 ms | STOP `FF 00 00 00 00`, 5 × 80 ms | 300 ms, then STOP `FF 00 00 00 00`, 5 × 80 ms | held, every 100 ms, then recall release `03 00 00 00 00`, 5 × 80 ms | 10 × 80 ms |
 | FSM Relax | every 60 ms, first after 60 ms | STOP `FF 00 00 00 00`, 5 × 60 ms | 60 ms, then recall release `03 00 00 00 00`, 5 × 60 ms | one frame | none |
 | Caresse | every 60 ms, first after 60 ms | keyboard release `80 00 00 00 00`, 5 × 60 ms | 60 ms, then recall release `03 00 00 00 00`, 5 × 60 ms | one frame | 10 × 60 ms |
+| stawett Remote | every 60 ms, first after 60 ms | keyboard release `80 00 00 00 00`, 5 × 60 ms | 60 ms, then recall release `03 00 00 00 00`, 5 × 60 ms | one frame | 10 × 60 ms |
 
 ### Limoss Remote key tables
 
@@ -142,6 +145,9 @@ is 0 none, 1 light, 2 massage, 3 both.
 
 ### Caresse key tables
 
+Caresse and stawett Remote use the same key tables. The last number on bed rows
+selects neither accessory (0), light (1), massage (2) or both (3).
+
 | Key table | Opcodes in key order (`·` is an empty key) |
 |---|---|
 | `chair/02` | `50` `51` |
@@ -164,6 +170,43 @@ is 0 none, 1 light, 2 massage, 3 both.
 | `keyboard/08/1` | `12` `13` `70` `22` `23` · `50` `51` · `52` `53` · |
 | `keyboard/08/2` | `12` `13` `60` `22` `23` `61` `50` `51` `62` `52` `53` `63` |
 | `keyboard/08/3` | `12` `13` `64` `22` `23` `65` `50` `51` `70` `52` `53` · |
+
+### stawett Remote controls
+
+Use the keys below with `hold_control`. On two-key beds, the bed up and down keys
+replace the back keys. Accessory keys keep their usual names.
+
+| Layout | Opcode | Button | Held control |
+|---|---|---|---|
+| Bed | `12` | Back up | `back_up` |
+| Bed | `13` | Back down | `back_down` |
+| Bed | `22` | Legs up | `legs_up` |
+| Bed | `23` | Legs down | `legs_down` |
+| Bed | `32` | Incline up | `incline_up` |
+| Bed | `33` | Incline down | `incline_down` |
+| Bed | `50` | Back and legs up | `combined_up` |
+| Bed | `51` | Back and legs down | `combined_down` |
+| Bed | `52` | Platform up | `platform_up` |
+| Bed | `53` | Platform down | `platform_down` |
+| Bed | `54` | Back, legs and incline up | `all_up` |
+| Bed | `55` | Back, legs and incline down | `all_down` |
+| Bed | `60` | Back massage increase | `back_massage_up` |
+| Bed | `61` | Back massage decrease | `back_massage_down` |
+| Bed | `62` | Leg massage increase | `leg_massage_up` |
+| Bed | `63` | Leg massage decrease | `leg_massage_down` |
+| Bed | `64` | Both massage zones increase | `both_massage_up` |
+| Bed | `65` | Both massage zones decrease | `both_massage_down` |
+| Bed | `70` | Under-bed light | `under_bed_light` |
+| Two-key bed | `12` | Bed up | `bed_up` |
+| Two-key bed | `13` | Bed down | `bed_down` |
+| Chair | `12` | Footrest up | `footrest_up` |
+| Chair | `13` | Footrest down | `footrest_down` |
+| Chair | `22` | Recline chair back | `chair_back_down` |
+| Chair | `23` | Raise chair back | `chair_back_up` |
+| Chair | `32` | Tilt headrest | `headrest_tilt` |
+| Chair | `33` | Straighten headrest | `headrest_upright` |
+| Chair | `50` | Recline chair | `recline` |
+| Chair | `51` | Sit upright | `upright` |
 <!-- /generated -->
 
 ### Home Assistant setup
@@ -176,6 +219,7 @@ app you use because the receiver's name and service can be shared.
 | Limoss Remote app | [Limoss Remote](#limoss-remote): bed or chair, light, massage and reversals |
 | FSM Relax app | [FSM Relax](#fsm-relax): bed or chair, light, massage, reversals and the eight memory names |
 | Caresse app (Limoss) | [Caresse (Limoss)](#caresse-limoss): bed or chair with local memory positions |
+| stawett Remote app for beds and chairs | [stawett Remote](#stawett-remote) with four direction settings |
 | No app: Stawett or older Limoss controls | The [legacy route](#legacy-route) |
 
 Each route keeps its own controls, feedback and memory format; none is
@@ -183,8 +227,10 @@ translated into another. For an existing bed, open the entry's three-dot menu
 and **Reconfigure** (see
 [Changing the app or layout](../CONFIGURATION.md#changing-the-bed-type-app-or-layout-of-an-existing-bed));
 **Keep the detected or saved controls** leaves the entry as it is. A change to Limoss Remote first checks for
-the app's FFE0 service and its notifying FFE1 characteristic. Leaving Limoss Remote or Caresse with light or massage enabled sends the app's OFF commands before
-saving, as Configure does; if they fail or are cancelled, the saved setup stays.
+the app's FFE0 service and its notifying FFE1 characteristic. Leaving Limoss Remote,
+Caresse or stawett Remote with light or massage enabled sends the app's OFF
+commands before saving, as Configure does. If they fail or are cancelled, the
+saved setup stays.
 A change also drops the old app's own settings. **Configure** keeps routine
 settings, including Limoss Remote's light, massage and reversals; the app
 changes only through **Reconfigure**.
@@ -242,38 +288,38 @@ bytes on the app profiles; the legacy route sends them clear.
 
 | Opcode | Body (flags clear) | Legacy route | Limoss Remote channel | FSM Relax label | Caresse label | Profiles |
 |---|---|---|---|---|---|---|
-| `12` | `12 00 00 00 00` | Motor 1 up | `motor_1_up` | Back up | Back up | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `13` | `13 00 00 00 00` | Motor 1 down | `motor_1_down` | Back down | Back down | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `22` | `22 00 00 00 00` | Motor 2 up | `motor_2_up` | Legs up | Legs up | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `23` | `23 00 00 00 00` | Motor 2 down | `motor_2_down` | Legs down | Legs down | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `32` | `32 00 00 00 00` | Motor 3 up | `motor_3_up` | Tilt up | Extra section up | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `33` | `33 00 00 00 00` | Motor 3 down | `motor_3_down` | Tilt down | Extra section down | Legacy route, Limoss Remote, FSM Relax, Caresse |
+| `12` | `12 00 00 00 00` | Motor 1 up | `motor_1_up` | Back up | Back up | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `13` | `13 00 00 00 00` | Motor 1 down | `motor_1_down` | Back down | Back down | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `22` | `22 00 00 00 00` | Motor 2 up | `motor_2_up` | Legs up | Legs up | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `23` | `23 00 00 00 00` | Motor 2 down | `motor_2_down` | Legs down | Legs down | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `32` | `32 00 00 00 00` | Motor 3 up | `motor_3_up` | Tilt up | Extra section up | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `33` | `33 00 00 00 00` | Motor 3 down | `motor_3_down` | Tilt down | Extra section down | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
 | `42` | `42 00 00 00 00` | Motor 4 up | `motor_4_up` |  |  | Legacy route, Limoss Remote |
 | `43` | `43 00 00 00 00` | Motor 4 down | `motor_4_down` |  |  | Legacy route, Limoss Remote |
-| `50` | `50 00 00 00 00` |  | `combined_up` | Combined up | Combined up | Limoss Remote, FSM Relax, Caresse |
-| `51` | `51 00 00 00 00` | Flat (held) | `combined_down` | Combined down | Combined down | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `52` | `52 00 00 00 00` |  | `lift_up` | Elevation up | Additional movement up | Limoss Remote, FSM Relax, Caresse |
-| `53` | `53 00 00 00 00` |  | `lift_down` | Elevation down | Additional movement down | Limoss Remote, FSM Relax, Caresse |
-| `54` | `54 00 00 00 00` |  | `shift_up` | All regions up | All motors up | Limoss Remote, FSM Relax, Caresse |
-| `55` | `55 00 00 00 00` |  | `shift_down` | All regions down | All motors down | Limoss Remote, FSM Relax, Caresse |
-| `60` | `60 00 00 00 00` | Vibration zone 1 | `massage_back_plus` | Back massage plus | Back massage increase | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `61` | `61 00 00 00 00` | Vibration zone 2 | `massage_back_minus` | Back massage minus | Back massage decrease | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `62` | `62 00 00 00 00` | Vibration zone 3 | `massage_foot_plus` | Legs massage plus | Foot massage increase | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `63` | `63 00 00 00 00` | Vibration zone 4 | `massage_foot_minus` | Legs massage minus | Foot massage decrease | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `64` | `64 00 00 00 00` | Vibration zone 5 | `massage_both_plus` | Both massage plus | Both massage zones increase | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `65` | `65 00 00 00 00` | Vibration zone 6 | `massage_both_minus` | Both massage minus | Both massage zones decrease | Legacy route, Limoss Remote, FSM Relax, Caresse |
-| `70` | `70 00 00 00 00` | Light toggle | `light` | Toggle under-bed light | Toggle under-bed light | Legacy route, Limoss Remote, FSM Relax, Caresse |
+| `50` | `50 00 00 00 00` |  | `combined_up` | Combined up | Combined up | Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `51` | `51 00 00 00 00` | Flat (held) | `combined_down` | Combined down | Combined down | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `52` | `52 00 00 00 00` |  | `lift_up` | Elevation up | Additional movement up | Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `53` | `53 00 00 00 00` |  | `lift_down` | Elevation down | Additional movement down | Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `54` | `54 00 00 00 00` |  | `shift_up` | All regions up | All motors up | Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `55` | `55 00 00 00 00` |  | `shift_down` | All regions down | All motors down | Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `60` | `60 00 00 00 00` | Vibration zone 1 | `massage_back_plus` | Back massage plus | Back massage increase | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `61` | `61 00 00 00 00` | Vibration zone 2 | `massage_back_minus` | Back massage minus | Back massage decrease | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `62` | `62 00 00 00 00` | Vibration zone 3 | `massage_foot_plus` | Legs massage plus | Foot massage increase | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `63` | `63 00 00 00 00` | Vibration zone 4 | `massage_foot_minus` | Legs massage minus | Foot massage decrease | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `64` | `64 00 00 00 00` | Vibration zone 5 | `massage_both_plus` | Both massage plus | Both massage zones increase | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `65` | `65 00 00 00 00` | Vibration zone 6 | `massage_both_minus` | Both massage minus | Both massage zones decrease | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| `70` | `70 00 00 00 00` | Light toggle | `light` | Toggle under-bed light | Toggle under-bed light | Legacy route, Limoss Remote, FSM Relax, Caresse, stawett Remote |
 
 #### Stop, release and features
 
 | Command | Body | Profiles |
 |---|---|---|
 | STOP | `FF 00 00 00 00` | Legacy route, Limoss Remote, FSM Relax |
-| Keyboard release | `80 00 00 00 00` | Caresse |
-| Release (recall or calibration) | `03 00 00 00 00` | Limoss Remote, FSM Relax, Caresse |
-| Calibrate | `05 00 00 00 00` | Limoss Remote, FSM Relax, Caresse |
-| Light off | `71 00 00 00 00` | Limoss Remote, Caresse |
-| Massage off | `66 00 00 00 00` | Limoss Remote, Caresse |
+| Keyboard release | `80 00 00 00 00` | Caresse, stawett Remote |
+| Release (recall or calibration) | `03 00 00 00 00` | Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| Calibrate | `05 00 00 00 00` | Limoss Remote, FSM Relax, Caresse, stawett Remote |
+| Light off | `71 00 00 00 00` | Limoss Remote, Caresse, stawett Remote |
+| Massage off | `66 00 00 00 00` | Limoss Remote, Caresse, stawett Remote |
 
 #### Queries
 
@@ -307,7 +353,7 @@ Each profile reassembles them differently:
 | Profile | Parser |
 |---------|--------|
 | Legacy route | The first ten bytes of each notification, validated: header, both checksums and the `AA` marker |
-| Limoss Remote | Stream reassembly from each `DD`; any ten bytes are decrypted unchecked, as the app does |
+| Limoss Remote, Caresse and stawett Remote | Stream reassembly from each `DD`; any ten bytes are decrypted unchecked, as the app does |
 | FSM Relax | Stream reassembly, validated; an invalid frame resynchronizes one byte later |
 
 The stream parsers keep at most one partial frame. Reply contents per profile are
@@ -315,10 +361,11 @@ under each profile's Notifications.
 
 ### STOP and release behavior
 
-- STOP (`FF`) ends held movement. The app profiles send it with the reversal
-  flags; the legacy route sends it clear.
-- The recall release (`03`, always clear) ends an FSM Relax memory recall and a
-  Limoss Remote calibration.
+- STOP (`FF`) ends held movement on Limoss Remote and FSM Relax with the
+  reversal flags and on the legacy route with the flags clear.
+- Caresse and stawett Remote release a keyboard hold with `80` and the flags.
+- The recall release (`03`, always clear) ends memory recall on FSM Relax,
+  Caresse and stawett Remote, and calibration on Limoss Remote.
 - Release and STOP frames always use a fresh cancellation event, so a stop or a
   cancelled action still releases. The app profiles shield their release burst
   against repeated cancellation and attempt every frame even after a failed one.
@@ -331,7 +378,7 @@ frame) and its command bodies. The app profiles take them from their accepted
 reports' test vectors; the legacy route takes the frames the pre-v5 controller
 built. `tests/test_limoss_vectors.py` proves every frame round-trips through the
 codec and both parsers, that each profile sends only its frozen bodies, and that
-the Limoss Remote key tables match an independent fixture.
+the Limoss Remote and stawett Remote key tables match independent fixtures.
 
 ## Profiles
 
@@ -676,8 +723,7 @@ controls immediately; optional version queries cannot revoke them on timeout.
 
 ##### Home Assistant setup
 
-Choose the **Limoss Remote and FSM Relax apps, Stawett and older Limoss controls
-· Limoss / Stawett** row and answer **FSM Relax app: bed or chair profile with
+Choose the **Limoss / Stawett** row and answer **FSM Relax app: bed or chair profile with
 app-labelled controls** in the
 [Limoss question](#home-assistant-setup); FSM Relax is not a row of its own.
 Then choose the chair/bed layout, optional light/massage controls and four
@@ -870,6 +916,70 @@ layout. Use the confirmed Calibration button for calibration.
 
 Based on Caresse 1.3.
 
+### stawett Remote
+
+**App:** [stawett Remote](https://play.google.com/store/apps/details?id=com.limoss.stawett) 1.3 (10), `com.limoss.stawett`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **Limoss / Stawett** and then **stawett Remote app for beds and chairs**.
+The older Stawett controls use the [legacy route](#legacy-route). A device
+name containing lowercase `limoss` suggests this app. A named receiver can
+also match if the raw advertisement contains `limoss` after the first byte.
+The name alone cannot distinguish the apps. No pairing or PIN is required.
+
+Choose **Bed** or **Chair**, set the four motor directions and, for beds,
+choose whether to show light and massage controls. These options default
+to off. Disabling either accessory sends its off command before the change
+is saved. Configure also lets you name your local memories.
+
+#### Controls
+
+Find your receiver's row in the [shared key tables](#caresse-key-tables)
+and look up the [button and action names](#stawett-remote-controls).
+The receiver reports 2, 4, 6 or 8 keys. Other values select the 8-key layout.
+The reported vibration count does not change the layout. Light and massage
+keys give no feedback about power, intensity or color.
+
+A receiver reporting memories offers up to eight local slots and a
+**Calibrate the bed** button. Both saving and calibrating require confirmation.
+Saving reads one raw position per pair of reported keys in order, waiting for
+each reply. Home Assistant stores the complete set for this receiver.
+Recall sends each saved target once. The slot number stays in Home Assistant.
+
+#### Timing
+
+See the [timing table](#timing). Each outgoing frame advances the app's
+counter. One key can be held at a time. Movement, accessory keys, keyboard
+release and the single calibration write carry the four direction flags.
+Memory release and accessory-off writes always have clear parameters.
+
+#### Notifications
+
+Home Assistant subscribes to FFE1 on FFE0 and immediately asks for capabilities.
+The capability reply enables the controls. Hardware and software queries each
+follow the preceding reply by 120 ms. A missing reply gets a retry every
+second, up to four attempts per stage. Missing version replies leave the
+controls available.
+
+Version and serial values are available as diagnostic sensors. The receiver
+can send a serial number unsolicited. Position replies and the recall reply
+(`04`) carry signed big-endian values. The units and physical arrival are
+unknown. A calibration reply (`05`) clears the pending calibration.
+
+#### Services
+
+Use [`hold_control`](../SERVICES.md#hold_control) with a key from your layout.
+Use `save_preset` and `goto_preset` for local memories. The optional recall
+duration sets the hold time from the start of recall. Release follows the last
+target or the end of that time, whichever is later.
+
+#### Evidence
+
+Based on stawett Remote 1.3 (10).
+
 ## Notes
 
 - Limoss frames are not compatible with Okin, Solace or Octo packets, even though
@@ -885,7 +995,7 @@ are settings of that profile, not separate routes.
 
 ### Analysis provenance
 
-- Based on Limoss Remote 7.1.8, FSM Relax 1.9 and Caresse 1.3.
+- Based on Limoss Remote 7.1.8, FSM Relax 1.9, Caresse 1.3 and stawett Remote 1.3.
 - The legacy route came from earlier `com.limoss.limossremote` and `com.stawett`
   analyses.
 

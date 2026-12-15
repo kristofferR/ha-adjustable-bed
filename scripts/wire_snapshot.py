@@ -29,6 +29,9 @@ Schema 4 adds these replay inputs and outputs:
   GATT service pairs retain handle order. A pool expands to one service per UUID,
   each with the whole pool as characteristics. Properties use the UUID override,
   then "*", then the capture default. ``pulse`` is [count, delay_ms].
+  Tasks created through HA start eagerly by default. With
+  ``setup.environment.defer_first_read``, yield one event-loop turn before
+  the first read on each connection, without advancing virtual time.
   With ``setup.cache_feedback``, retain the latest position and state per
   key for the controller to read back, including single-key publications.
   Older plans have only ``cache_updates``, which retains batched state when
@@ -137,6 +140,9 @@ Schema 4 adds these replay inputs and outputs:
   may retain downstream probes without traffic. ``detach_client`` clears the
   coordinator link after the exact setup failure. A connect_only refusal
   records exactly the stated number of rejected reads at the given UUID.
+  An explicit ``setup.rejected_writer`` instead requires successful subscription
+  and the exact write-property refusal on all controls, including both lease
+  attempts. No command frame can reach that layout.
   ``call.start`` lists ordered startup actions. Session hooks use the active
   link, :none passes no session, and :subscribed acknowledges a preexisting
   subscription. next_generation increments the connection generation.
@@ -251,7 +257,7 @@ import os
 import subprocess
 import sys
 import time
-from collections.abc import Awaitable, Callable, Generator, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Generator, Mapping
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace, coroutine
@@ -1909,8 +1915,11 @@ class WireClient:
         self.rebound = False
         self.link_lost: Callable[[], None] | None = None
         self.hass_data: dict[Any, Any] = {}
+        self.defer_first_read = False
         self.entry_u64: dict[str, str] = {}
         self.saved_app_state: dict[str, Any] | None = None
+        # The harness rebuilds its coordinator on reconnect. The release still owns its original link.
+        self.failed_hold_release: Callable[[], Awaitable[None]] | None = None
 
     def _live(self, char: Any) -> Any:
         if not self.is_connected or self.lost:
@@ -1974,6 +1983,9 @@ class WireClient:
         self.active.pop(self._subscription(char), None)
 
     async def read_gatt_char(self, char: Any, **_: Any) -> bytearray:
+        if self.defer_first_read:
+            self.defer_first_read = False
+            await _yield_loop()
         char = self._live(char)
         trigger = self._recorder.add(char, "read")
         uuid = _uuid(char)
@@ -2174,36 +2186,6 @@ def capture_client(
     return scenario, ModelClient(recorder, layout, recipe)
 
 
-class ShusFeedback:
-    """Synthetic SHUS reports for recording independent comfort writes."""
-
-    def __init__(self) -> None:
-        self.points = bytearray((40, 60, 20, 15))
-        self.positions = bytes((3, 7, 9, 10))
-        self.mode = 1
-        self.inflation = b"\x08\x0f\x01"
-
-    def publish(self, client: FakeClient, trigger: str) -> None:
-        body = b"\xbb\x12\x31\x01\x03" + self.points[:2] + bytes.fromhex("19 23 13 1d 00 00 00 00 00 00 ff")
-        waist = b"\xbb\x0b\x31\x06" + self.points[2:] + bytes.fromhex("14 19 15 16 7e")
-        settings = bytes.fromhex("bb 12 31 05") + self.positions + bytes((self.mode,)) + self.inflation + bytes.fromhex("00 77 06 1e 1f aa")
-        client.publish(trigger, body + waist + settings)
-
-    def accept(self, events: list[Event]) -> None:
-        for _, _, kind, frame in events:
-            if kind is not False or len(frame) < 3:
-                continue
-            if frame[2] == 0xC5:
-                self.points[:len(frame) - 3] = frame[3:]
-            elif frame[2] == 0xC7:
-                head, foot, right, shared = frame[3:7]
-                self.positions = bytes((head, right, foot, shared))
-            elif frame[2] == 0xD8:
-                self.mode = frame[3]
-            elif frame[2] == 0xC8:
-                self.inflation = frame[3:6]
-
-
 def _collapse(events: list[Event]) -> list[list[Any]]:
     """Collapse constant-interval repeats of one event into ``[t, char, kind, hex, n, dt]``."""
     runs: list[list[Any]] = []
@@ -2232,8 +2214,11 @@ async def _run_inline(func: Callable[..., Any], *args: Any) -> Any:
     return func(*args)
 
 
-def _spawn(coro: Any, *_: Any, **__: Any) -> asyncio.Task[Any]:
-    return asyncio.ensure_future(coro)
+def _spawn[T](
+    coro: Coroutine[Any, Any, T], name: str | None = None, eager_start: bool = True,
+) -> asyncio.Task[T]:
+    # Match HA. A queued STOP from the final notification belongs to this command.
+    return asyncio.create_task(coro, name=name, eager_start=eager_start)
 
 
 class Coordinator:
@@ -2262,7 +2247,7 @@ class Coordinator:
             title="Wire Snapshot Bed",
             async_on_unload=lambda callback: None,
             unique_id="AA:BB:CC:DD:EE:FF",
-            async_create_background_task=lambda _hass, coro, *_, **__: _spawn(coro),
+            async_create_background_task=lambda _hass, coro, *args, **kwargs: _spawn(coro, *args, **kwargs),
         )
         self.hass = SimpleNamespace(
             data={},
@@ -2293,7 +2278,6 @@ class Coordinator:
         self.stop_epoch = 0
         self.cancel_counter = 0
         self.connection_generation = 0
-        self.has_failed_hold_release = False
         # A queued command ends a followed move unless the scenario requests an empty queue.
         self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True, active=None)
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
@@ -2338,6 +2322,14 @@ class Coordinator:
         if options is not None:
             entry.options = dict(options)
         return True
+
+    @property
+    def has_failed_hold_release(self) -> bool:
+        return self.client is not None and self.client.failed_hold_release is not None
+
+    def retain_failed_hold_release(self, retry: Callable[[], Awaitable[None]]) -> None:
+        if self.client.failed_hold_release is None:
+            self.client.failed_hold_release = retry
 
     def get_max_angle(self, position_key: str) -> float:
         return 45.0 if position_key in {"legs", "feet"} else 68.0
@@ -2513,6 +2505,7 @@ def _setup(scenario: Scenario, layout: dict[str, Any]) -> dict[str, Any]:
         "factory_kwargs": kwargs,
         **({"rejected_selection": scenario.rejected_selection}
            if scenario.rejected_selection is not None else {}),
+        **({"rejected_writer": scenario.rejected_writer} if scenario.rejected_writer is not None else {}),
         "gatt": gatt,
         **({"environment": scenario.environment} if scenario.environment else {}),
         "layout_id": scenario.layout_id,
@@ -2620,6 +2613,7 @@ def deterministic_process_state(
         ))
         stack.enter_context(patch.object(APP_SEQUENCE, "value", 0))
         stack.enter_context(patch.object(caresse, "_COUNTER", count()))
+        stack.enter_context(patch.object(caresse, "_STAWETT_COUNTER", count()))
         # Start with an empty Bluetooth view. Scenarios can register their
         # simulated scanner for the lifetime of a connected receiver.
         from homeassistant.components import bluetooth
@@ -2654,6 +2648,7 @@ async def _build(scenario: Scenario, client: Any, *, zone: str = "UTC") -> Any:
     coordinator.wire_startup = list(scenario.startup if scenario.startup is not None else wire_startup.DEFAULT_START)
     coordinator.wire_scanner = scenario.scanner
     env = scenario.environment
+    client.defer_first_read = env.get("defer_first_read", False)
     if env.get("preserve_hass_data", False):
         coordinator.hass.data = client.hass_data
     if env.get("serialize_commands", False):
@@ -2843,10 +2838,7 @@ async def _cancel_strays(baseline: set[asyncio.Task[Any]]) -> None:
     await asyncio.gather(*strays, return_exceptions=True)
 
 
-def _before(
-    client: FakeClient, scenario: Scenario, command: Command, trigger: str,
-    shus_feedback: ShusFeedback | None,
-) -> None:
+def _before(client: FakeClient, scenario: Scenario, command: Command, trigger: str) -> None:
     """Unsolicited inputs for legacy scenarios, always delivered via subscriptions."""
     if command.name.startswith((
         "select:moodbase_sync_mode=", "switch:moodbase_sync_enabled=", "switch:vivasleep_sync_enabled=",
@@ -2859,8 +2851,6 @@ def _before(
     if replies := scenario.replies.get(f"before:{command.name}"):
         for frame in replies.split(","):
             client.publish(trigger, bytes.fromhex(frame))
-    if shus_feedback is not None:
-        shus_feedback.publish(client, trigger)
     if scenario.bed_type == "axis" and command.name in {"lights_on", "lights_off"}:
         packet = bytes(12) + bytes((int(command.name == "lights_off"),))
         client.publish(trigger, packet)
@@ -3108,7 +3098,7 @@ async def _capture(
             alarm = None if scenario.bed_type == "linx" else controller.alarm_capability
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
-                or scenario.bed_type == "sonicsleep"
+                or scenario.bed_type in ("sonicsleep", "onlysnore")
                 or (
                     scenario.bed_type == "majestichome" and controller.supports_clock_sync
                     and controller.observations.get("clock_available")
@@ -3221,9 +3211,6 @@ async def _capture(
                 raise ValueError("unexpected setup outcome before detaching the BLE client")
             controller._coordinator.client = None
         reconnects = {call["after"]: name for name, call in calls.items() if "reconnect" in call}
-        shus_feedback = None
-        if saved is None and scenario.bed_type == "shus":
-            shus_feedback = ShusFeedback()
         for row_id, command in indexed.items():
             previous_inputs = len(recorder.device), len(recorder.published), clock.now
             if before := calls[row_id].get("before"):
@@ -3232,7 +3219,7 @@ async def _capture(
                 await _prepare(controller, before)
             trigger = f"before:{row_id}"
             if isinstance(client, FakeClient):
-                _before(client, scenario, command, trigger, shus_feedback)
+                _before(client, scenario, command, trigger)
             else:
                 client.respond(trigger, "before", "-")
             if row_id == "fault:link_loss" and recipe and recipe.loss_after_ms:
@@ -3253,8 +3240,6 @@ async def _capture(
                 before or (len(recorder.device), len(recorder.published), clock.now) != previous_inputs
             ):
                 result["inputs"] = True
-            if shus_feedback is not None:
-                shus_feedback.accept(recorder.events)
             # Capture compresses matching cover and move output. On replay the
             # file supplies the reference. Execute both actions independently.
             twin = None
@@ -3380,10 +3365,9 @@ async def _capture(
     elif initial_hold is None:
         info["no_lease"] = "Controller declares no renewable hold"
     declared = {key for key, c in indexed.items() if c.declared}
-    rows = ((name, result) for name, result in commands.items() if visible(result))
-    for step, (name, result) in enumerate(rows):
-        result["step"] = step
-        result["call"] = calls[name]
+    # An explicit negative probe remains part of the plan even when an eager
+    # callback publishes its last report before the probe begins.
+    for name, result in commands.items():
         if model is not None and result["status"] in {"error", "timeout", "unsupported", "not_implemented"}:
             reason = model.intended(
                 name, result.get("error", result["status"]), result.get("detail", ""), declared=name in declared
@@ -3401,6 +3385,10 @@ async def _capture(
                 result["intended"] = reason
         if recorded is not None and name in recorded and "intended" in recorded[name]:
             result["intended"] = recorded[name]["intended"]
+    rows = ((name, result) for name, result in commands.items() if visible(result))
+    for step, (name, result) in enumerate(rows):
+        result["step"] = step
+        result["call"] = calls[name]
     gaps = [name for name in gaps if not commands[name].get("intended")]
     if commands["connect"]["status"] in {"error", "timeout"}:
         info["connect_error"] = commands["connect"].get("error", "timeout")
@@ -3540,7 +3528,7 @@ async def replay(
                 entry = snapshot["scenarios"][sid]
                 info = entry["info"]
                 if require_full:
-                    wire_store.require_full(entry)
+                    wire_store.require_full(entry, snapshot)
                 for instant in (0, 1):
                     wire_contract.timeline(entry, snapshot["chars"], instant, write_ms=settings["write_ms"])
                 scenario, layout = _restore(sid, info)

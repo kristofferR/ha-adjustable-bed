@@ -312,7 +312,7 @@ class OkimikiController(GoodVibeController):
             await self.stop_notify()
         self.on_disconnect()
         # Same first-write/first-notify and last-service framing policy, proven independently.
-        link = select_link(client, 1, self.profile)
+        link = select_link(client, 1, self.profile, app_name=self.catalog.name)
         self._link = link
         try:
             await client.start_notify(link.rx, partial(self._notification, link))

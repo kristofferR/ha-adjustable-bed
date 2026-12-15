@@ -156,6 +156,7 @@ from .const import (
     BED_TYPE_LOGICDATA,
     BED_TYPE_LOGICDATA_AIR_PUMP,
     BED_TYPE_LOGICDATA_APP,
+    BED_TYPE_LOWRIDER,
     BED_TYPE_LP_COMFORT,
     BED_TYPE_LUFFABENZPRO3,
     BED_TYPE_LUNA,
@@ -276,6 +277,7 @@ from .const import (
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_STAREEP,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_KING_KOIL,
@@ -888,6 +890,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "casper_sleep_sxb": "Casper Base sleep sensor (name starts with HJ-)",
 
     BED_TYPE_CARESSE_LIMOSS: "Caresse app (Limoss)",
+    BED_TYPE_STAWETT_REMOTE: "stawett Remote",
     BED_TYPE_FSM_RELAX: "FSM Relax app",
 
     BED_TYPE_STARCODE_M5X5: "AdjustableM5X5 app",
@@ -1075,6 +1078,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_KOMFYD: "KomfyD app",
     BED_TYPE_COMFYDS: "ComfyDS app",
     BED_TYPE_KAIDI: "Rize app (older)",
+    BED_TYPE_LOWRIDER: "LowRider app (Customatic)",
     BED_TYPE_LUNA: "智眠Luna app",
     BED_TYPE_LINAK: "Linak (Bed Control, Bed Connect and Performance Series apps)",
     BED_TYPE_AMBIENT: "M3 Ambient app",
@@ -1168,7 +1172,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
-    (BED_TYPE_CHEERS_SMART_BED, cheers_smart_bed_app.STORAGE_101): cheers_smart_bed_app.APP_NAME_101,
+    **{(BED_TYPE_CHEERS_SMART_BED, key): label for key, label in cheers_smart_bed_app.STORAGE_APPS.items()},
     **{(BED_TYPE_LUNA, variant): f"智眠Luna ({label})" for variant, label in LUNA_CHOICES.items()},
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
     (BED_TYPE_LANGJUE, REST_ASSIST_VARIANT): REST_ASSIST_LABEL,
@@ -2523,20 +2527,17 @@ def _detect_shared_app_candidates(
                 result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), bed_type]))
                 result.signals.append(signal)
     raw = getattr(getattr(service_info, "advertisement", None), "raw", None)
-    if (
-        (first.name(BED_TYPE_CARESSE_LIMOSS) or (
-            isinstance(raw, bytes) and matches_fsm_relax_candidate(service_info.name, raw)
-        ))
-        and not any(signal.startswith("excluded:") for signal in result.signals)
-    ):
-        signal = "name:caresse_limoss_app_candidate"
-        if result.bed_type is None:
-            result = DetectionResult(BED_TYPE_CARESSE_LIMOSS, 0.3, [*result.signals, signal])
-        elif result.bed_type != BED_TYPE_CARESSE_LIMOSS:
-            result.ambiguous_types = list(dict.fromkeys([
-                *(result.ambiguous_types or ()), BED_TYPE_CARESSE_LIMOSS,
-            ]))
-            result.signals.append(signal)
+    if not any(signal.startswith("excluded:") for signal in result.signals):
+        raw_match = isinstance(raw, bytes) and matches_fsm_relax_candidate(service_info.name, raw)
+        for bed_type in (BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE):
+            if not (first.name(bed_type) or raw_match):
+                continue
+            signal = f"name:{bed_type}_app_candidate"
+            if result.bed_type is None:
+                result = DetectionResult(bed_type, 0.3, [*result.signals, signal])
+            elif result.bed_type != bed_type:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), bed_type]))
+                result.signals.append(signal)
     if first.name("kingkoil") and not any(signal.startswith("excluded:") for signal in result.signals):
         if result.bed_type is None:
             result = DetectionResult("kingkoil", 0.3, [*result.signals, "name:kingkoil_app_candidate"])
@@ -3204,7 +3205,10 @@ def _detect_bed_type_with_app_candidates(
             ]))
             result.signals.append(signal)
     if (
-        cheers_smart_bed_app.picker_name(service_info.name or "")
+        (
+            cheers_smart_bed_app.picker_name(service_info.name or "")
+            or cheers_smart_bed_app.five_star_name(getattr(getattr(service_info, "device", None), "name", None))
+        )
         and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         signal = "app_hint:cheers_smart_bed"

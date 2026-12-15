@@ -1,7 +1,7 @@
 """Comfort Enhancements 1.0.3 (4), from the frozen com.okin.enhancements report.
 
 Source: com.okin.enhancements-1.0.3-2026-11-03-bulk101-188-001/report,
-with the accepted work/report-continuation-001 alarm correction. MyService's
+with the work/report-continuation-001 alarm correction accepted by audit/round002. MyService's
 FFE4 callback rejects every payload and the app proves no receiver reply
 format. Model settled alarm inputs; the app's phone UI callback race does
 not change their encoding.
@@ -9,6 +9,7 @@ not change their encoding.
 The GATT service and properties, initial receiver state and accumulated
 stroke time used for saved memories are synthetic. The parser tracks manual
 and preset commands separately without asserting physical movement or latency.
+A synthetic disconnect discards the unfinished gesture without saving a stroke.
 """
 
 from __future__ import annotations
@@ -64,6 +65,9 @@ _MC2_WRITES = {
 
 
 class ComfortEnhancements:
+    loss_deadline_ms = 307  # The second write fails at 207 ms, then release waits 100 ms.
+    loss_write_count = 2
+
     def __init__(self, variant: str, *, refuses_wwr: bool) -> None:
         self.variant = variant
         self.refusal = (
@@ -71,6 +75,7 @@ class ComfortEnhancements:
         )
         self.slots = (8, 9) if variant in ("mc2", "mc3") else (3,)
         self.motion: tuple[int, int] | None = None
+        self.lost_moving = False
         self.last_stroke: tuple[int, int] | None = None
         self.motion_ms: dict[int, int] = {}
         self.preset: int | None = None
@@ -86,6 +91,10 @@ class ComfortEnhancements:
             return b""
         if self.refusal:
             raise ValueError("GATT traffic on a refused Comfort Enhancements layout")
+        if action == "disconnect":
+            self.lost_moving = self.motion is not None and self.motion[0] == 1
+            self.motion = None
+            return b""
         if action == "subscribe" and uuid == _NOTIFY:
             return b""
         if action != "write" or uuid != _WRITER:
@@ -155,6 +164,13 @@ class ComfortEnhancements:
         self.clock = (hour, minute, second, day)
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            declared
+            and self.lost_moving
+            and (name, error, detail)
+            == ("fault:link_loss", "ConnectionError", "Not connected to bed")
+        ):
+            return "The link dropped during back-up refresh, before the delayed manual STOP."
         if (
             self.refusal
             and self.variant == "mc2"
@@ -253,4 +269,8 @@ def build(route: Route) -> Recipe | None:
             press(f"{_BUTTON_PREFIX}head_cycle"), press(f"{_BUTTON_PREFIX}foot_cycle")
         )
         extra["massage:wave_cycle"] = steps(*(method("massage_mode_step") for _ in range(3)))
-    return Recipe(bed, extra=extra, renew=(1300, 700))
+    loss = route.receiver_options.get("link_loss") is True
+    if loss:
+        extra["fault:link_loss"] = method("move_back_up")
+        extra["after_reconnect:back_down"] = method("move_back_down")
+    return Recipe(bed, extra=extra, renew=(1300, 700), loss_after_ms=203 if loss else None)
