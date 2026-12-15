@@ -24,7 +24,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from apk_queue_view import LIVE_STATUS as APK_STATUS  # noqa: E402
 from apk_queue_view import QUEUE_ISSUE, REPO, STYLE, inline  # noqa: E402
 
-from scripts.wire_contract import missing_time_controls, verified_selection_refusal  # noqa: E402
+from scripts.wire_contract import (  # noqa: E402
+    has_working_writer,
+    missing_time_controls,
+    verified_selection_refusal,
+    verified_writer_refusal,
+)
 from scripts.wire_store import families, load  # noqa: E402
 
 ISSUE = 936
@@ -45,7 +50,7 @@ LEVELS: dict[str, str] = {
     "MISSING": "Missing",
 }
 LEGEND = """\
-- **Full**: a receiver model drives capture. Both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present. Advertised clock sync and alarm programming must issue writes at both instants. A deliberately invalid product selection must fail exactly as expected without traffic at both instants.
+- **Full**: a receiver model drives capture. Both directions, publications and calls are recorded. No command fails unmarked. Both lease endings (when supported) and a second clock capture are present. Advertised clock sync and alarm programming must issue writes at both instants. A deliberately invalid product selection must fail exactly as expected without traffic at both instants. On an incompatible writer, only subscriptions may succeed. Every control, including both lease attempts, must encounter the exact write-property refusal and deliver a write on the compatible layout at both clocks.
 - **One-way**: no declared gaps remain, but the scenario still lacks part of the Full contract.
 - **Partial**: some declared commands fail. Open counts distinct gaps across both clocks.
 - **Missing**: no command succeeds and the setup is not a verified refusal.
@@ -111,12 +116,16 @@ def _gaps(info: dict) -> set[str]:
     return set(info.get("gaps", [])) | set(info.get("second", {}).get("gaps", []))
 
 
-def level(scenario: dict) -> str:
+def level(scenario: dict, snapshot: dict | None = None) -> str:
     """Require evidence in both passes. Old snapshots retain their previous levels."""
     info, commands = scenario["info"], scenario["commands"]
     second = info.get("second", {})
     if "build_error" in info or "rejected_selection" in info.get("setup", {}):
         return "FULL" if verified_selection_refusal(scenario) else "MISSING"
+    if "rejected_writer" in info.get("setup", {}):
+        if snapshot is None or not verified_writer_refusal(scenario, snapshot["chars"]):
+            return "MISSING"
+        return "FULL" if has_working_writer(scenario, snapshot) else "ONE-WAY"
     refusal = commands.get("connect", {}).get("call", {}).get("refusal")
     if refusal:
         if (
@@ -161,10 +170,10 @@ def _named(keys: list[str]) -> str:
     return shown + (f" and {len(keys) - 3} more" if len(keys) > 3 else "")
 
 
-def _open(scenarios: dict[str, dict]) -> str:
+def _open(scenarios: dict[str, dict], levels: dict[str, str]) -> str:
     """What keeps a family from One-way, in a few words."""
-    missing = [key for key, scenario in scenarios.items() if level(scenario) == "MISSING"]
-    gapped = [key for key, scenario in scenarios.items() if level(scenario) == "PARTIAL"]
+    missing = [key for key in scenarios if levels[key] == "MISSING"]
+    gapped = [key for key in scenarios if levels[key] == "PARTIAL"]
     gaps = sum(len(_gaps(scenarios[key]["info"])) for key in gapped)
     parts: list[str] = []
     if gapped:
@@ -200,17 +209,18 @@ def block(snapshot: dict, notes: dict[str, str], revision: str = "") -> str:
         for command in scenario["commands"].values()
     )
     gaps = sum(len(_gaps(s["info"])) for s in snapshot["scenarios"].values())
-    scenario_counts = Counter(level(s) for s in snapshot["scenarios"].values())
+    levels = {sid: level(s, snapshot) for sid, s in snapshot["scenarios"].items()}
+    scenario_counts = Counter(levels.values())
     family_counts: Counter[str] = Counter()
     rows: list[str] = []
     for family, scenarios in grouped.items():
-        status = family_level([level(scenario) for scenario in scenarios.values()])
+        status = family_level([levels[key] for key in scenarios])
         family_counts[status] += 1
         cells = [
             f"`{family}`",
             status,
             str(len(scenarios)),
-            _open(scenarios),
+            _open(scenarios, levels),
             notes.get(family, ""),
         ]
         rows.append("| " + " | ".join(cells) + " |")
