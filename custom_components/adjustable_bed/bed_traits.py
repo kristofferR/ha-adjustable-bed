@@ -26,6 +26,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
@@ -367,6 +368,8 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "avek": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
     "active_sleep": BedTraits(position_feedback=True, connection_scoped_state=True, persistent_connection=True, owns_device_info_reads=True),
     "paramount": BedTraits(position_feedback=True, connection_scoped_state=True, max_angles={"head": 75, "back": 75, "legs": 30, "feet": 30}),
+    "myisense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=15, cancellation_only_stop=True),
+    "myisense_pump": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=10),
     "ormatek": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dorsal": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5.0),
     "berun": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
@@ -793,6 +796,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_LIMOSS: BedTraits(position_feedback=True, connection_scoped_state=True),
     BED_TYPE_LIMOSS_REMOTE: _NO_ANGLES,
     BED_TYPE_AMBIENT: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
+    BED_TYPE_AVANTI_MOTION: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        cancellation_only_stop=True, single_command_target=True,
+    ),
     BED_TYPE_NEOMOTION: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         cancellation_only_stop=True, single_command_target=True,
@@ -1141,6 +1148,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "awmotion", "dreamsense", BED_TYPE_NORDIC_ERGO, "dreamotion_smart", "smart_comfort_synergy", "solace", "saatva", "sonicsleep", "star_elevate", "starcode_abm5_4",
      "starcode_m1x12", "starcode_m5x5", "svane", "symphony", "symphony_sleep",
      "tempur_au", "tempur_curve", "timotion_ahf", "tranquil", "vmatbasic",
+     "myisense", "myisense_pump",
      "wsilver_products", "yamada", "ormatek", "konfurt", "softide", "powersbedding", "intellibed",
      *SOFTIDE_EEBB_BED_TYPES,
     }

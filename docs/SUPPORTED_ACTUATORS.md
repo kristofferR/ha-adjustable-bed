@@ -22,6 +22,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
 | Ativitá | [Ativitá](beds/ativita.md#ativitá) |
+| Avanti | [Avanti Motion](beds/jiecang.md#avanti-motion), [Avanti Bases](beds/keeson.md#ore-comfort-bed-profiles) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
 | Avocado | [Richmat](beds/richmat.md) |
 | Axis / Corsicana Mancini | [Axis Adjustable Base](beds/keeson.md#axis-adjustable-base) (Rio 5.0 and Rio 6.0) |
@@ -82,6 +83,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
 | INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
+| iSense | [myisense base](beds/keeson.md#myisense-base), [myisense mattress pump](beds/myisense.md) |
 | Jensen | [Jensen / Svane](beds/jensen.md) (JMC400, LinON Entry, LinOn), [Linak](beds/linak.md) |
 | Jerome's | [Customatic](beds/okin-nframe.md#customatic-family), [Remacro](beds/remacro.md), [Richmat](beds/richmat.md) |
 | Jiecang | [Jiecang](beds/jiecang.md) |

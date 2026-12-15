@@ -240,6 +240,46 @@ def alya_cases() -> Iterator[Case]:
         )
 
 
+def avanti_cases() -> Iterator[Case]:
+    """Avanti Motion 1.2.9 controls by picker selection, including direct entry."""
+    from tests.jiecang_vectors import AVANTI_VECTORS
+
+    literals = {label: bytes.fromhex(value) for label, _, value in AVANTI_VECTORS}
+    tokens = {
+        "livposition": (1, 3),
+        "livlt": (1, 3),
+        "livwell": (7, 8, 9, 10),
+        "livposition_head_split": (11, 12, 13, 14),
+        "livlt_head_split": (11, 12, 13, 14),
+        "livposition_split": (40, 41, 42, 43, 44, 45),
+        "livlt_split": (40, 41, 42, 43, 45),
+        "direct": (7, 8, 9, 10),
+    }
+    for model, selectors in tokens.items():
+        sid = "avanti_motion" if model == "livwell" else f"avanti_motion:{model}"
+        divided = 40 in selectors
+        labels = [
+            "release", "recallA", "recallB", "saveA", "saveB", "yoga",
+            *(f"{preset}{5 if divided else 0}" for preset in ("zg", "flat", "snore")),
+            *(f"move{token}{direction}" for token in selectors for direction in ("up", "down")),
+        ]
+        if not model.startswith("livposition"):
+            pair = ("standardhead", "standardfoot")
+            if model == "livlt_head_split":
+                pair = ("topleft", "topright")
+            elif divided:
+                pair = ("splitleft", "splitright")
+            labels += [
+                "Stop6" if divided else "Stop1", "Chan6" if divided else "Chan1",
+                *(zone + step for zone in pair for step in ("increase0", "increase2", "increase3", "decrease2", "decrease3", "decrease4")),
+            ]
+            if model != "direct":
+                labels.append("toggle2")
+            if model == "livwell":
+                labels.append("human")
+        yield Case("avanti_motion", model, scenario(sid), {key: literals[key] for key in labels})
+
+
 def axisdrive_cases() -> Iterator[Case]:
     """AxisDrive: each remote layout's qualified catalog operands, raw or framed by route."""
     from tests.richmat_axisdrive_vectors import CATALOG
@@ -518,10 +558,20 @@ def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
         yield f"massage_mode:{mode}", run
 
 
+def myisense_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.codec.keeson import frame
+    from custom_components.adjustable_bed.profiles.myisense import LAYOUTS, WORDS
+
+    for layout in LAYOUTS:
+        yield Case("myisense", layout, scenario(f"myisense:{layout}"),
+                   {name: frame(word) for name, word in WORDS.items()})
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ictrl_x1_cases,
     stawett_cases,
     ativita_cases,
+    myisense_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
@@ -530,6 +580,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     axisdrive_cases,
     sleeptone_cases,
     mlily_remote_cases,
+    avanti_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
     serta_motion_signature_cases,

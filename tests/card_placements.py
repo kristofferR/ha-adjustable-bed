@@ -247,6 +247,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxSetup
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
     from custom_components.adjustable_bed.beds.ictrl_x1 import ICtrlX1Controller
+    from custom_components.adjustable_bed.beds.jiecang.avanti import AvantiController
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
     from custom_components.adjustable_bed.beds.keeson.ergosportive import ErgoSportiveController
     from custom_components.adjustable_bed.beds.langjue import LangjueController
@@ -340,6 +341,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             for frame in (b"MECC0CB0PC0PB0", b"V2", b"#P1"):
                 status.receive(frame)
             yield variant(controller, status=status)
+        if isinstance(controller, AvantiController):
+            yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
         if isinstance(controller, ICtrlX1Controller):
             yield variant(controller, session=replace(controller.session, layout=X1_LAYOUTS[4]))
         if isinstance(controller, ErgoSportiveController):

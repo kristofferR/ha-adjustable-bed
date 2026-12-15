@@ -1698,6 +1698,11 @@ data:
 
 ## Jiecang
 
+[Avanti Motion](beds/jiecang.md#avanti-motion) supports the immediate wake
+actions below. For its stored alarm, use [set_alarm](#set_alarm). On a split
+Livlt, the stored alarm’s head level controls the right side and its foot
+level controls the left side.
+
 <a id="jiecang_stop_wake"></a>
 **`jiecang_stop_wake`**: Stop active wake massage without disabling the stored weekly clock alarm.
 
