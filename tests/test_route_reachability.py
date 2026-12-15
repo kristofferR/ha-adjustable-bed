@@ -288,6 +288,18 @@ def _richmat_product_rows(
     return rows
 
 
+def avocado_plus_cases() -> Iterator[Case]:
+    """Every Plus function key, including the alternative long gestures."""
+    frozen = json.loads((FIXTURES / "avocado_plus.json").read_text())
+    for sid, column in (("avocado_plus", 2), ("avocado_plus:w1", 3)):
+        yield Case(
+            "avocado_plus", sid, scenario(sid),
+            {row[0]: bytes.fromhex(row[column]) for row in frozen["commands"]
+             if row[1]["kind"] == "function"},
+            before=(bytes.fromhex("6e09010078"),),
+        )
+
+
 def casper_hush_cases() -> Iterator[Case]:
     """Casper Base and Hush Base: each product's motor, massage, preset and fan actions.
 
@@ -577,6 +589,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     sleeptone_cases,
     mlily_remote_cases,
     avanti_cases,
+    avocado_plus_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
     serta_motion_signature_cases,
