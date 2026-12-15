@@ -2283,9 +2283,9 @@ class Coordinator:
         self.cancel_counter = 0
         self.connection_generation = 0
         self.has_failed_hold_release = False
-        # A scripted bed never moves: a queued command ends a followed move at once.
+        # A queued command ends a followed move unless the scenario requests an empty queue.
         self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True, active=None)
-        self.register_position_callback = lambda _callback: lambda: None
+        self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
         self._command_lock = asyncio.Lock()
         self.address = "AA:BB:CC:DD:EE:FF"
         # Some protocols embed the device name; kept from the first capture.
@@ -2399,10 +2399,25 @@ class Coordinator:
     def _ignore(self, *_: Any, **__: Any) -> None:
         return None
 
+    @property
+    def is_connected(self) -> bool:
+        return self.client is not None and self.client.is_connected
+
+    def register_position_callback(
+        self, callback: Callable[[dict[str, float]], None],
+    ) -> Callable[[], None]:
+        self._position_callbacks.add(callback)
+        if self.position_data:
+            callback(self.position_data)
+        return lambda: self._position_callbacks.discard(callback)
+
     def position(self, key: str, angle: float) -> None:
         self.client._recorder.publish("position", key, angle)
         if self.cache_feedback:
             self.position_data[key] = angle
+            # A repeated value still confirms a read while following a preset.
+            for callback in tuple(self._position_callbacks):
+                callback(self.position_data)
 
     def handle_controller_state_update(self, key: str, value: object) -> None:
         self.client._recorder.publish("state", key, value)

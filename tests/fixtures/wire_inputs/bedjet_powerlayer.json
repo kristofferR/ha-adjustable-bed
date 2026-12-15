@@ -1,8 +1,15 @@
 {
   "layouts": {
-    "bedjet_powerlayer": {"services": {"00001001-bed0-0080-aa55-4265644a6574": ["00002001-bed0-0080-aa55-4265644a6574", "00002006-bed0-0080-aa55-4265644a6574", "00002007-bed0-0080-aa55-4265644a6574"]}}
+    "bedjet_powerlayer": {
+      "services": {"00001001-bed0-0080-aa55-4265644a6574": ["00002001-bed0-0080-aa55-4265644a6574", "00002006-bed0-0080-aa55-4265644a6574", "00002007-bed0-0080-aa55-4265644a6574"]},
+      "properties": {
+        "00002001-bed0-0080-aa55-4265644a6574": ["read", "write"],
+        "00002006-bed0-0080-aa55-4265644a6574": ["read", "notify"],
+        "00002007-bed0-0080-aa55-4265644a6574": ["write-without-response"]
+      }
+    }
   },
   "scenarios": {
-    "bedjet_powerlayer": {"bed_type": "bedjet_powerlayer"}
+    "bedjet_powerlayer": {"bed_type": "bedjet_powerlayer", "cache_feedback": true, "environment": {"disable_angle_sensing": false, "queue_empty": true}}
   }
 }

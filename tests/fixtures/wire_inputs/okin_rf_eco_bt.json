@@ -1,8 +1,14 @@
 {
   "layouts": {
-    "okin_rf_eco_bt": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["62741525-52f9-8864-b1ab-3b3a8d65950b", "0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+    "okin_rf_eco_bt": {
+      "services": {
+        "62741523-52f9-8864-b1ab-3b3a8d65950b": ["62741525-52f9-8864-b1ab-3b3a8d65950b"],
+        "90311623-25fa-3346-12ef-3cfb7a2556ac": ["90311625-25fa-3346-12ef-3cfb7a2556ac"]
+      },
+      "properties": {"*": ["write"]}
+    }
   },
   "scenarios": {
-    "okin_rf_eco_bt": {"bed_type": "okin_rf_eco_bt"}
+    "okin_rf_eco_bt": {"bed_type": "okin_rf_eco_bt", "environment": {"motor_count": 1}}
   }
 }
