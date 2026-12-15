@@ -24,6 +24,10 @@ if TYPE_CHECKING:
 
 
 BASE = keeson.TRANSPORTS["base"]
+BASE_ROLES = (
+    (BASE.service_uuid, BASE.write_uuid, "write"),
+    (KEESON_BASE_NOTIFY_SERVICE_UUID, BASE.notify_uuid, "notify"),
+)
 
 
 def role(client: BleakClient, service: str, uuid: str, prop: str) -> BleakGATTCharacteristic:
@@ -42,8 +46,8 @@ def validate_roles(client: BleakClient, *, pump: bool) -> None:
         for uuid in (*wire.READ.values(), wire.PUMP_STATUS):
             role(client, wire.PUMP_SERVICE, uuid, "read")
     else:
-        role(client, BASE.service_uuid, BASE.write_uuid, "write")
-        role(client, KEESON_BASE_NOTIFY_SERVICE_UUID, BASE.notify_uuid, "notify")
+        for service, uuid, prop in BASE_ROLES:
+            role(client, service, uuid, prop)
 
 
 class Session(BedController):

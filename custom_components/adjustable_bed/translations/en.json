@@ -17412,6 +17412,9 @@
     "myisense_layout": {
       "message": "Choose the layout of your myisense base."
     },
+    "myisense_disconnect": {
+      "message": "Flat was sent, but Home Assistant couldn't release the original Bluetooth connection. Check the connection before combining the bases."
+    },
     "myisense_roles": {
       "message": "This device lacks the Bluetooth controls for the selected myisense product."
     },

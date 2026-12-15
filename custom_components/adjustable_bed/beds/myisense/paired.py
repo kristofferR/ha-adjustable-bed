@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Generator, Iterable
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from ...errors import BedNotConnectedError
 from ..cancellation import cancellable
@@ -17,7 +17,9 @@ if TYPE_CHECKING:
     from ..base import BedController
     from .controller import Base
 
-type Writer = Callable[[bytes], Awaitable[None]]
+
+class Writer(Protocol):
+    def __call__(self, frame: bytes, /, *, deadline: float) -> Awaitable[None]: ...
 
 
 class Pair:
@@ -26,7 +28,7 @@ class Pair:
     def __init__(self, *, pending: bool) -> None:
         self._links: list[tuple[Base, BleakClient, asyncio.Event]] = []
         self.opened = asyncio.get_running_loop().time() if pending else None
-        self._frames: asyncio.Queue[bytes | None] = asyncio.Queue()
+        self._frames: asyncio.Queue[tuple[bytes, float] | None] = asyncio.Queue()
         self.peer_reported = asyncio.Event()
         self._ack = asyncio.Event()
         self._ended = False
@@ -79,21 +81,25 @@ class Pair:
             self._ack.set()
             self._frames.put_nowait(None)
 
-    async def send(self, frame: bytes, write: Writer, cancel: asyncio.Event) -> None:
+    async def send(
+        self, frame: bytes, deadline: float, write: Writer, cancel: asyncio.Event
+    ) -> None:
         if self._ended or cancel.is_set():
             raise BedNotConnectedError
         self._ack.clear()
-        self._frames.put_nowait(frame)
-        await write(frame)
+        self._frames.put_nowait((frame, deadline))
+        await write(frame, deadline=deadline)
         await cancellable(self._ack.wait(), cancel)
         if self._ended:
             raise BedNotConnectedError
 
     async def follow(self, write: Writer, cancel: asyncio.Event) -> None:
-        while (frame := await cancellable(self._frames.get(), cancel)) is not None:
+        while (pulse := await cancellable(self._frames.get(), cancel)) is not None:
             if self._ended:
                 return
-            await write(frame)
+            frame, deadline = pulse
+            async with asyncio.timeout_at(deadline):
+                await write(frame, deadline=deadline)
             self._ack.set()
 
 

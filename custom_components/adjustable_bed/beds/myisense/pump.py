@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
 PRESSURES: Final = {side: StateKey[int | None](f"myisense_{side}_firmness") for side in wire.READ}
 ACTIVE: Final = StateKey[bool | None]("myisense_adjusting")
+WRITE_TIMEOUT: Final = 10
 
 
 async def _set(ctrl: BedController, value: float, *, side: Chamber, shortcut: bool) -> None:
@@ -40,9 +41,9 @@ async def _set(ctrl: BedController, value: float, *, side: Chamber, shortcut: bo
     if not value.is_integer() or shortcut and value % 5:
         raise invalid("myisense_pressure")
     if shortcut:
-        async with asyncio.timeout(8):
+        async with asyncio.timeout(8) as limit:
             await pump.pause(2)
-            await pump.set_pressure(side, int(value), shortcut=True)
+            await pump.set_pressure(side, int(value), shortcut_deadline=limit.when())
     else:
         await pump.set_pressure(side, int(value))
 
@@ -142,7 +143,6 @@ class Pump(Session):
                             translation_placeholders={"action": name},
                             requires_confirmation=action == "save",
                             enforce_confirmation=action == "save",
-                            card=CARD_FIRMNESS,
                         )
                     )
         return tuple(specs)
@@ -243,7 +243,9 @@ class Pump(Session):
             self._adjustment = None
             await self.set_pressure(side, target)
 
-    async def set_pressure(self, side: Chamber, value: int, *, shortcut: bool = False) -> None:
+    async def set_pressure(
+        self, side: Chamber, value: int, *, shortcut_deadline: float | None = None
+    ) -> None:
         if not PUMP.minimum <= value <= PUMP.maximum:
             raise invalid("myisense_pressure")
         client = self.live()
@@ -260,8 +262,13 @@ class Pump(Session):
             self._sent_at = asyncio.get_running_loop().time()
 
         uuid = wire.WRITE[side]
+        # An error can follow delivery. No subsequent command may reuse the old idle reading.
+        self._idle = None
+        deadline = asyncio.get_running_loop().time() + WRITE_TIMEOUT
+        if shortcut_deadline is not None:
+            deadline = min(deadline, shortcut_deadline)
         # Retry only explicit refusal to start, never an ambiguous delivery.
-        async with asyncio.timeout(10):
+        async with asyncio.timeout_at(deadline):
             while True:
                 try:
                     await self._write_gatt_with_retry(
@@ -271,6 +278,7 @@ class Pump(Session):
                         expected_client=client,
                         characteristic=self.role(wire.PUMP_SERVICE, uuid, "write"),
                         settle_write=True,
+                        write_deadline=deadline,
                         on_write=accepted,
                     )
                     break
@@ -281,7 +289,7 @@ class Pump(Session):
         # Keep the command lane until feedback unlocks the pump. Background
         # polling takes over if the operation is cancelled.
         async with asyncio.timeout(120):
-            if shortcut:
+            if shortcut_deadline is not None:
                 await self.pause(0.4)
                 await self._poll()
             while self._sent_at is not None:
@@ -304,6 +312,7 @@ class Pump(Session):
             cancel_event=asyncio.Event(),
             track_command_write=not disconnect,
             settle_write=True,
+            write_timeout=WRITE_TIMEOUT,
         )
         self._stopping = True
         if not disconnect:

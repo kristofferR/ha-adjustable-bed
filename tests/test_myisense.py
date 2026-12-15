@@ -4,12 +4,12 @@ import asyncio
 from contextlib import ExitStack
 from struct import pack
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock, call
+from unittest.mock import AsyncMock, Mock, call, patch
 
 import pytest
 from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from pytest_homeassistant.common import MockConfigEntry
 
 from custom_components.adjustable_bed import const
@@ -18,10 +18,13 @@ from custom_components.adjustable_bed.beds.myisense.light import Light
 from custom_components.adjustable_bed.beds.myisense.paired import Pair
 from custom_components.adjustable_bed.beds.myisense.pump import Pump
 from custom_components.adjustable_bed.beds.myisense.session import BASE, Session
+from custom_components.adjustable_bed.bluetooth_freshness import FreshnessStatus
+from custom_components.adjustable_bed.card import CARD_UTILITY
 from custom_components.adjustable_bed.codec import myisense as wire
+from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow, CapabilityReport
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
-from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.errors import BedCommandTimedOutError, BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.profiles.keeson import KeesonCommands as K
 from custom_components.adjustable_bed.profiles.myisense import DIS
@@ -138,6 +141,57 @@ async def test_flex_memory_only_mirrors_feet(side):
         MYISENSE_FRAMES[3],
     ]
     assert [a.args[0].hex() for a in peer.write_command.await_args_list] == [MYISENSE_FRAMES[3]]
+    assert (
+        peer.write_command.await_args.kwargs["deadline"]
+        == owner.write_command.await_args.kwargs["deadline"]
+    )
+
+
+@pytest.mark.parametrize(("foot", "frame"), [(120, 3), (80, 2)])
+async def test_seek_uses_the_latest_foot_reading_after_the_head_moves(foot, frame):
+    base = _base()
+
+    def move(command, **kwargs):
+        if command.hex() == MYISENSE_FRAMES[1]:
+            base.receive(pack("<3xHH8x", 120, foot))
+        else:
+            base.receive(pack("<3xHH8x", 120, 100))
+
+    base.write_command.side_effect = move
+    await base.seek((120, 100))
+    assert base.write_command.await_args.args[0].hex() == MYISENSE_FRAMES[frame]
+
+
+@pytest.mark.parametrize("shared", [False, True])
+async def test_seek_rejects_completion_after_the_axis_deadline(monkeypatch, shared):
+    base = _base()
+    loop = asyncio.get_running_loop()
+    now = loop.time()
+    monkeypatch.setattr(loop, "time", lambda: now)
+
+    def late_pulse(frame, *args, **kwargs):
+        nonlocal now
+        if frame.hex() == MYISENSE_FRAMES[3]:
+            now += 31
+            base.receive(pack("<3xHH8x", 120, 20))
+
+    base.write_command.side_effect = late_pulse
+    with pytest.raises(BedCommandTimedOutError):
+        await base.seek((120, 20), shared=AsyncMock(side_effect=late_pulse) if shared else None)
+
+
+async def test_finish_identification_reports_failed_release_without_repeating_flat():
+    base = _base("flex")
+    owner = base._coordinator
+    owner.async_disconnect = AsyncMock(return_value=False)
+    with pytest.raises(HomeAssistantError) as err:
+        await base.identify(finish=True)
+    assert err.value.translation_key == "myisense_disconnect"
+    base.write_command.assert_awaited_once()
+    guard = owner.async_disconnect.await_args.kwargs["expected_session"]
+    assert guard()
+    owner.client = Mock(is_connected=True)
+    assert not guard()
 
 
 async def test_old_callback_and_delayed_motion_cannot_cross_disconnect():
@@ -172,6 +226,135 @@ async def test_idle_remote_light_changes_never_send_corrections():
     base.write_command.assert_not_awaited()
 
 
+async def test_unconfirmed_light_toggle_allows_a_new_press(monkeypatch):
+    base = _base()
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.myisense.controller.LIGHT_CONFIRM_SECONDS", 0
+    )
+    base._query = AsyncMock()
+    with pytest.raises(BedCommandTimedOutError):
+        await base.lights_toggle()
+    assert not base._light.pending and base._correction is None
+    base._query.side_effect = lambda: base.receive(pack("<3xHH7x?", 120, 20, True))
+    base.write_command.reset_mock()
+    await base.lights_on()
+    assert base.write_command.await_count == 2
+    assert base.status.light and not base._light.pending
+
+
+@pytest.mark.parametrize("query_only", [False, True])
+async def test_light_correction_arriving_after_the_last_query_is_sent(monkeypatch, query_only):
+    base = _base()
+
+    def late_reports():
+        for _ in range(6):
+            base.receive(pack("<3xHH7x?", 120, 20, False))
+
+    def query(*, deadline=None):
+        if base._query.await_count == 5:
+            asyncio.get_running_loop().call_soon(late_reports)
+        elif base._query.await_count == 6:
+            assert deadline is not None and base.write_command.await_count == 3
+            base.receive(pack("<3xHH7x?", 120, 20, True))
+
+    def confirm(frame, **kwargs):
+        if base.write_command.await_count == 3:
+            assert frame == bytes.fromhex(MYISENSE_FRAMES[13])
+            if not query_only:
+                base.receive(pack("<3xHH7x?", 120, 20, True))
+
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.beds.myisense.controller.LIGHT_CONFIRM_SECONDS", 0.1
+    )
+    base._query = AsyncMock(side_effect=query)
+    base.write_command.side_effect = confirm
+
+    async def yield_control(_):
+        await asyncio.sleep(0)
+
+    base.pause = yield_control
+    await base.lights_on()
+    assert base.write_command.await_count == 3
+    assert base._query.await_count == (6 if query_only else 5)
+    assert base.status.light and not base._light.pending
+
+
+async def test_light_correction_for_one_report_per_query(monkeypatch):
+    base = _base()
+    loop = asyncio.get_running_loop()
+    start = now = loop.time()
+    monkeypatch.setattr(loop, "time", lambda: now)
+    toggles, queries = [], []
+
+    async def advance(seconds):
+        nonlocal now
+        now += max(0, seconds)
+
+    def query(**kwargs):
+        queries.append(round(now - start, 3))
+        base.receive(pack("<3xHH7x?", 120, 20, len(toggles) == 3))
+
+    def write(frame, **kwargs):
+        if frame.hex() == MYISENSE_FRAMES[15]:
+            query()
+        else:
+            assert frame.hex() == MYISENSE_FRAMES[13]
+            toggles.append(round(now - start, 3))
+
+    base.pause = advance
+    base._query = AsyncMock(side_effect=query)
+    base.write_command.side_effect = write
+    await base.lights_on()
+    assert toggles == [0.1, 0.2, 3]
+    assert queries == [0.2, 0.4, 0.6, 0.6, 0.8, 1, 2, 3, 3]
+    assert base.status.light and not base._light.pending
+
+
+@pytest.mark.parametrize("shortcut", [False, True])
+@pytest.mark.parametrize("confirmed", [False, True])
+async def test_last_massage_attempt_needs_the_same_confirmation_as_earlier_attempts(
+    monkeypatch, shortcut, confirmed
+):
+    base = _base()
+    if not confirmed:
+        monkeypatch.setattr(
+            "custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0
+        )
+    base.receive(pack("<3xHHBBiB?", 120, 20, 0, 0, 15356416, 0, False))
+    base._query = AsyncMock(
+        side_effect=lambda **_: base.receive(pack("<3xHHBBiB?", 120, 20, 0, 0, 15356416, 0, False))
+    )
+
+    def report():
+        timer = 0 if confirmed and base.massage_mode_step.await_count == 10 else 15356416
+        data = pack("<3xHHBBiB?", 120, 20, 0, 0, timer, 0, False)
+        if timer or shortcut:
+            base.receive(data)
+        else:
+            asyncio.get_running_loop().call_soon(base.receive, data)
+
+    base.massage_mode_step = AsyncMock(side_effect=report)
+    action = base.shortcut("massage_off") if shortcut else base.massage_off()
+    if confirmed:
+        await action
+    else:
+        with pytest.raises(BedCommandTimedOutError):
+            await action
+    assert base.massage_mode_step.await_count == 10
+
+
+async def test_massage_off_queries_after_the_final_step_without_unsolicited_feedback(monkeypatch):
+    base = _base()
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.base.LIGHT_REPORT_WAIT_SECONDS", 0)
+    base.receive(pack("<3xHHBBiB?", 120, 20, 0, 0, 15356416, 0, False))
+    base.massage_mode_step = AsyncMock()
+    base._query = AsyncMock(side_effect=lambda **_: base.receive(pack("<3xHH8x", 120, 20)))
+    await base.massage_off()
+    assert base.massage_mode_step.await_count == 10
+    base._query.assert_awaited_once()
+    assert base.status.seconds == 0
+
+
 async def test_latched_secondary_does_not_replace_feedback():
     base = _base()
     previous = base.status
@@ -183,6 +366,78 @@ async def test_latched_secondary_does_not_replace_feedback():
     light.prime()
     assert light.observe(False) == 0
     assert [light.observe(False) for _ in range(5)] == [None] * 4 + [K.TOGGLE_SAFETY_LIGHTS]
+
+
+def test_pump_favorite_saves_use_the_cards_confirmed_actions():
+    pump = Pump(_FactoryCoordinator())
+    saves = [spec for spec in pump.controller_button_specs if "_save_" in spec.key]
+    assert len(saves) == 6
+    assert all(
+        spec.card == CARD_UTILITY and spec.requires_confirmation and spec.enforce_confirmation
+        for spec in saves
+    )
+
+
+def _idle_pump():
+    owner = _FactoryCoordinator()
+    owner.record_command_trace = Mock()
+    owner.client = Mock(is_connected=True, services=FakeServices(layouts()["myisense_pump"]))
+    owner.async_disconnect = AsyncMock()
+    pump = owner.controller = Pump(owner)
+    pump.bind()
+    pump._idle = True
+    pump._read_sides = AsyncMock()
+    return pump
+
+
+@pytest.mark.parametrize("stop", [False, True])
+async def test_failed_pressure_write_requires_new_status_before_pressure_or_stop(stop):
+    pump = _idle_pump()
+    pump.client.write_gatt_char = AsyncMock(side_effect=ConnectionError)
+    pump.client.read_gatt_char = AsyncMock(return_value=b"\1\0")
+    with pytest.raises(ConnectionError):
+        await pump.set_pressure("left", 55)
+    if stop:
+        await pump.stop_all()
+    else:
+        with pytest.raises(ServiceValidationError):
+            await pump.set_pressure("right", 45)
+    pump.client.read_gatt_char.assert_awaited_once()
+    pump.client.write_gatt_char.assert_awaited_once()
+
+
+@pytest.mark.parametrize("stop", [False, True])
+async def test_pump_deadline_settles_the_backend_before_releasing_the_lane(monkeypatch, stop):
+    pump = _idle_pump()
+    monkeypatch.setattr("custom_components.adjustable_bed.beds.myisense.pump.WRITE_TIMEOUT", 0)
+    pending = asyncio.get_running_loop().create_future()
+
+    async def blocked(*args, **kwargs):
+        await pending
+
+    pump.client.write_gatt_char = blocked
+    with pytest.raises(TimeoutError):
+        await (pump.stop_all() if stop else pump.set_pressure("left", 55))
+    assert pending.cancelled()
+    pump._coordinator.async_disconnect.assert_not_awaited()
+
+
+async def test_pump_shortcut_deadline_includes_the_initial_delay():
+    pump = _idle_pump()
+    pump.pause = AsyncMock()
+    pump._write_gatt_with_retry = AsyncMock(side_effect=TimeoutError)
+    shortcut = next(
+        spec
+        for spec in pump.controller_number_specs
+        if spec.key == "myisense_left_firmness_shortcut"
+    )
+    loop = asyncio.get_running_loop()
+    start = loop.time()
+    with pytest.raises(TimeoutError):
+        await shortcut.set_fn(pump, 55.0)
+    pump.pause.assert_awaited_once_with(2)
+    deadline = pump._write_gatt_with_retry.await_args.kwargs["write_deadline"]
+    assert start + 8 <= deadline <= loop.time() + 8
 
 
 async def test_pump_requires_idle_after_started_and_never_stops_while_busy():
@@ -208,9 +463,11 @@ async def test_pump_requires_idle_after_started_and_never_stops_while_busy():
 
 
 @pytest.mark.parametrize("product", ["myisense", "myisense_pump"])
-@pytest.mark.parametrize("valid", [False, True])
+@pytest.mark.parametrize(
+    "outcome", ["valid", "wrong_roles", "missing", "stale", "device_unresolved"]
+)
 async def test_explicit_product_probe_never_operates_the_receiver(
-    hass, enable_custom_integrations, product, valid
+    hass, enable_custom_integrations, product, outcome
 ):
     client = SimpleNamespace(
         address=ADDRESS,
@@ -221,7 +478,7 @@ async def test_explicit_product_probe_never_operates_the_receiver(
         start_notify=AsyncMock(),
         disconnect=AsyncMock(side_effect=lambda: setattr(client, "is_connected", False)),
     )
-    if not valid:
+    if outcome == "wrong_roles":
         role = BASE.notify_uuid if product == "myisense" else wire.PUMP_STATUS
         client.services.get_characteristic(role).properties.clear()
     manager = hass.config_entries.flow
@@ -237,13 +494,26 @@ async def test_explicit_product_probe_never_operates_the_receiver(
             assert result["step_id"] == "profile_questions"
             result = await manager.async_configure(flow, {const.CONF_PROTOCOL_VARIANT: "queen"})
         assert result["step_id"] == "finish_settings"
+        if outcome in FreshnessStatus:
+            stack.enter_context(
+                patch.object(
+                    AdjustableBedConfigFlow,
+                    "_probe_capabilities",
+                    return_value=CapabilityReport(freshness=FreshnessStatus(outcome)),
+                )
+            )
         result = await finish_check(hass, await manager.async_configure(flow, {CONF_NAME: "Bed"}))
-        assert establish.await_args.kwargs["use_services_cache"] is False
+        if outcome in FreshnessStatus:
+            establish.assert_not_awaited()
+            hint = "couldn't open" if outcome == "device_unresolved" else "isn't advertising"
+            assert hint in result["description_placeholders"]["capabilities"]
+        else:
+            assert establish.await_args.kwargs["use_services_cache"] is False
         assert result["step_id"] == "verify_connection"
         client.read_gatt_char.assert_not_awaited()
         client.write_gatt_char.assert_not_awaited()
         client.start_notify.assert_not_awaited()
-        if valid:
+        if outcome == "valid":
             saved = await manager.async_configure(flow, {})
             assert saved["type"] == FlowResultType.CREATE_ENTRY
             assert saved["data"][const.CONF_BED_TYPE] == product
@@ -256,7 +526,9 @@ async def test_explicit_product_probe_never_operates_the_receiver(
 
 
 @pytest.fixture
-async def queen_base(hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection):
+async def queen_base(
+    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection
+):
     entry = entry_for(
         hass,
         {
@@ -289,9 +561,7 @@ async def test_registered_memory_actions_require_confirmation_and_a_saved_slot(h
     target = {"device_id": device_id, "preset": 1}
 
     async def call_service(service, **extra):
-        await hass.services.async_call(
-            const.DOMAIN, service, {**target, **extra}, blocking=True
-        )
+        await hass.services.async_call(const.DOMAIN, service, {**target, **extra}, blocking=True)
 
     with pytest.raises(ServiceValidationError):
         await call_service("goto_preset")
@@ -306,15 +576,16 @@ async def test_registered_memory_actions_require_confirmation_and_a_saved_slot(h
     base.write_command.assert_not_awaited()
     await call_service("goto_preset")
     assert [a.args[0].hex() for a in base.write_command.await_args_list] == [
-        MYISENSE_FRAMES[1], MYISENSE_FRAMES[3],
+        MYISENSE_FRAMES[1],
+        MYISENSE_FRAMES[3],
     ]
 
 
 async def test_coordinator_startup_selects_i5_shortcut_timing(queen_base, mock_bleak_client):
     assert await queen_base.async_connect()
-    assert [
-        item.args[0].uuid for item in mock_bleak_client.read_gatt_char.await_args_list
-    ] == list(DIS)
+    assert [item.args[0].uuid for item in mock_bleak_client.read_gatt_char.await_args_list] == list(
+        DIS
+    )
     base = queen_base.controller
     assert base.model == "base.i5"
     base.pause = AsyncMock()

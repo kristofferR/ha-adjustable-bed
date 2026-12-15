@@ -111,9 +111,10 @@ the base. Setup checks all six characteristic roles. No account is needed.
 
 #### Controls
 
-Set **Left firmness** or **Right firmness** to a whole number. Firmer and
-Softer change the target by five. Save a favorite with confirmation and
-recall it on the same chamber. Home Assistant stores the six values locally.
+Set **Left firmness** or **Right firmness** to a whole number. The card's
+utility buttons include Firmer and Softer, which change the target by five.
+Choose Save and confirm to store a favorite, then recall it on the same
+chamber. Home Assistant stores the six values locally.
 Optional firmness shortcut numbers use steps of five and start disabled.
 
 #### Timing
@@ -124,7 +125,9 @@ and starts listening for completion 400 ms later, with an eight-second limit.
 Wait for an idle reading after connecting before changing firmness or stopping.
 The pump accepts a new change after an idle reading follows a nonzero status
 or at least one second has elapsed and it reads idle. Only an explicit refusal
-to start a write permits a retry, after 250 ms.
+to start a write permits a retry, after 250 ms. Pressure and Stop writes
+time out after ten seconds. After an uncertain pressure write, the pump
+must report idle again before another change or Stop.
 
 #### Notifications
 

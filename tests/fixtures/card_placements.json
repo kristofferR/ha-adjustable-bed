@@ -2851,7 +2851,7 @@
   "card_section": "hidden"
  },
  "button:myisense_firmness_action": {
-  "card_section": "firmness"
+  "card_section": "utility"
  },
  "button:n32_cervical_down": {
   "card_section": "motors",

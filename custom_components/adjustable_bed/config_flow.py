@@ -11859,6 +11859,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             capabilities = await self._smartrest_backend_failure(report.smartrest_backend_error)
         elif qualified_keeson_unverified and self._pending_entry[CONF_BED_TYPE] == BED_TYPE_TITAN_ENSO:
             capabilities = report.error or await self._format_capabilities(report)
+        elif roles_unverified and report.freshness is not FreshnessStatus.FRESH:
+            capabilities = await self._format_capabilities(report)
         elif (
             aeroflex_bed_unverified or qms_trimix_unverified or a8rm_unverified or comfortbase_ore_unverified
             or lattoflex_unverified or legacy_remote_unverified or roles_unverified

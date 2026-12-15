@@ -14,9 +14,9 @@ def test_myisense_full_wire(instant):
         wire_store.require_full(case)
         timeline = wire_contract.timeline(case, data["chars"], instant)
         assert timeline.device and timeline.published
-        writes = [op for op in timeline.operations if op.kind is True]
+        writes = [op for op in timeline.operations if op.kind is None or type(op.kind) is bool]
+        assert all(op.kind is True for op in writes)
         assert not any(op.command == "connect" for op in writes)
-        assert not any(op.kind is False for op in timeline.operations)
         if name == "myisense_pump":
             assert not any(op.kind == "notify" for op in timeline.operations)
             assert [

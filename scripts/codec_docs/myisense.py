@@ -1,11 +1,28 @@
 """The myisense base profile and the separate chamber pump."""
 
+from custom_components.adjustable_bed.beds.myisense.session import BASE_ROLES
 from custom_components.adjustable_bed.codec import keeson
 from custom_components.adjustable_bed.codec import myisense as wire
 from custom_components.adjustable_bed.profiles import myisense as app
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/myisense.md"
+
+
+def setup() -> str:
+    names = " or ".join(f"`{name}`" for name in app.BASE_NAMES)
+    return _block(
+        f"A Bluetooth name containing {names} is a case-sensitive hint. "
+        "Select the receiver manually if its name differs.",
+        _table(
+            ("Layout", "Receivers"),
+            ((label, "Two" if key in app.PAIRED else "One") for key, label in app.LAYOUTS.items()),
+        ),
+        _table(
+            ("Service", "Characteristic", "Required property"),
+            ((f"`{service}`", f"`{uuid}`", prop) for service, uuid, prop in BASE_ROLES),
+        ),
+    )
 
 
 def base() -> str:
@@ -87,6 +104,7 @@ def commands() -> str:
 
 
 BLOCKS: tuple[Block, ...] = (
+    ("docs/beds/keeson.md", "keeson-myisense-setup", setup),
     ("docs/beds/keeson.md", "keeson-myisense", base),
     ("docs/beds/keeson.md", "keeson-myisense-status", status),
     (GUIDE, "myisense-profiles", profiles),

@@ -16,11 +16,12 @@ from ...codec.myisense import Status, parse_status
 from ...command_scheduler import note_frame_skipped
 from ...const import CONF_SIDE, KEESON_BASE_NOTIFY_SERVICE_UUID
 from ...controller_state import StateKey
-from ...errors import BedCommandTimedOutError, BedNotConnectedError, invalid
+from ...errors import BedCommandTimedOutError, BedNotConnectedError, failed, invalid
 from ...profiles import myisense as app
 from ...profiles.keeson import KeesonCommands as K
 from ...profiles.keeson import Preset
 from ...state_keys import UNDER_BED_LIGHTS_ON, massage_intensity
+from .. import base
 from ..base import BedController, require_controller
 from ..builder import BuildContext
 from ..catalog_buttons import LIGHT_KEY, MASSAGE_KEY, PRESET_KEY
@@ -60,6 +61,8 @@ STEPS: Final = {
 }
 # No released preset key stops a seek. Bound stale feedback and total travel here.
 SEEK_LIMIT: Final = 30
+# Allow two idle polls to finish the first correction cycle, then wait for confirmation.
+LIGHT_CONFIRM_SECONDS: Final = 4
 
 
 async def _shortcut(ctrl: BedController, *, key: str) -> None:
@@ -229,6 +232,7 @@ class Base(KeesonController, Session):
             return
         if status == "secondary":
             self._light.secondary = True
+            self._light.pending = False
             self._correction = None
             return
         self.status = status
@@ -253,10 +257,19 @@ class Base(KeesonController, Session):
         repeat_count: int = 1,
         repeat_delay_ms: int = 100,
         cancel_event: asyncio.Event | None = None,
+        *,
+        deadline: float | None = None,
     ) -> None:
         pair = current_pair.get()
         if pair is not None and pair is not self.linked_operation:
             raise BedNotConnectedError
+
+        def before_write() -> None:
+            if pair is not None:
+                pair.check()
+            if deadline is not None and asyncio.get_running_loop().time() >= deadline:
+                raise BedCommandTimedOutError
+
         await self._write_gatt_with_retry(
             BASE.write_uuid,
             command,
@@ -268,7 +281,8 @@ class Base(KeesonController, Session):
             wall_clock_pacing=True,
             characteristic=self.role(BASE.service_uuid, BASE.write_uuid, "write"),
             settle_write=True,
-            before_write=pair.check if pair else None,
+            write_deadline=deadline,
+            before_write=before_write,
         )
 
     @property
@@ -319,7 +333,11 @@ class Base(KeesonController, Session):
             client = self.live()
             await super()._preset("flat")
             await self.pause(0.2)
-            await self._coordinator.async_disconnect(expected_session=lambda: self._link is client)
+            released = await self._coordinator.async_disconnect(
+                expected_session=lambda: self._link is client and self.client is client
+            )
+            if released is False:
+                raise failed("myisense_disconnect")
             return
         sequence = self._sequence
         async with asyncio.timeout(15):
@@ -330,7 +348,7 @@ class Base(KeesonController, Session):
         await self.pause(0.9)
         await super()._preset("zero_g")
 
-    async def _query(self) -> None:
+    async def _query(self, *, deadline: float | None = None) -> None:
         await self._write_gatt_with_retry(
             BASE.write_uuid,
             keeson.frame(app.ZERO),
@@ -338,16 +356,17 @@ class Base(KeesonController, Session):
             expected_client=self.live(),
             characteristic=self.role(BASE.service_uuid, BASE.write_uuid, "write"),
             track_command_write=False,
+            write_deadline=deadline,
         )
 
     @property
     def diagnostic_poll_interval(self) -> float:
         return 1
 
-    async def _correct(self) -> None:
+    async def _correct(self, *, deadline: float | None = None) -> None:
         if self._correction is not None:
             word, self._correction = self._correction, None
-            await self.write_command(keeson.frame(word))
+            await self.write_command(keeson.frame(word), deadline=deadline)
 
     async def async_refresh_diagnostics(self) -> None:
         if self.status is not None:
@@ -403,11 +422,39 @@ class Base(KeesonController, Session):
                     light.prime()
                 if ms >= 200:
                     await self._query()
-                await self._correct()
+                if ms < 1000:
+                    await self._correct()
+            await self._confirm_light(light)
+            if self._light is not light:
+                raise BedNotConnectedError
         except BaseException:
-            self._light = Light(secondary=light.secondary)
-            self._correction = None
+            if self._light is light:
+                self._light = Light(secondary=light.secondary)
+                if self.status is not None:
+                    self._light.observe(self.status.light)
+                self._correction = None
             raise
+
+    async def _confirm_light(self, light: Light) -> None:
+        """Keep polling for feedback while this command owns the idle poll's lane."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + LIGHT_CONFIRM_SECONDS
+        poll = loop.time() + self.diagnostic_poll_interval
+        while light.pending and self._light is light:
+            now = loop.time()
+            if now >= deadline:
+                raise BedCommandTimedOutError
+            if self._correction is not None:
+                toggled = self._correction == K.TOGGLE_SAFETY_LIGHTS
+                await self._correct(deadline=deadline)
+                if toggled and light.pending and self._light is light and loop.time() < deadline:
+                    await self._query(deadline=deadline)
+                poll = loop.time() + self.diagnostic_poll_interval
+            elif now >= max(poll, self._next_query):
+                await self._query(deadline=deadline)
+                poll = loop.time() + self.diagnostic_poll_interval
+            else:
+                await self.pause(min(0.05, deadline - now, max(poll, self._next_query) - now))
 
     async def _step(self, word: int) -> None:
         if word not in STEPS.values():
@@ -440,7 +487,23 @@ class Base(KeesonController, Session):
             await self.pause(start + attempt * 2 - asyncio.get_running_loop().time())
             if not (await self._feedback()).seconds:
                 return
+            sequence = self._sequence
             await self.massage_mode_step()
+            if attempt == 10:
+                await self._confirm_massage_off(sequence)
+
+    async def _confirm_massage_off(self, sequence: int) -> None:
+        def confirmed() -> bool:
+            return (
+                self._sequence != sequence and self.status is not None and not self.status.seconds
+            )
+
+        try:
+            async with asyncio.timeout(base.LIGHT_REPORT_WAIT_SECONDS) as limit:
+                if await self.await_report(confirmed, partial(self._query, deadline=limit.when())):
+                    return
+        except TimeoutError as err:
+            raise BedCommandTimedOutError from err
         raise BedCommandTimedOutError
 
     async def shortcut(self, key: str) -> None:
@@ -463,11 +526,11 @@ class Base(KeesonController, Session):
             return
         light = key.startswith("light")
         on = key.endswith("_on")
-        for _ in range(10):
-            if (status.light if light else bool(status.timer)) == on:
-                if not light:
-                    await self.pause(0.25)
-                return
+        attempts = 0
+        while (status.light if light else bool(status.timer)) != on:
+            if attempts == 10:
+                raise BedCommandTimedOutError
+            attempts += 1
             sequence = self._sequence
             if light:
                 await self.lights_toggle()
@@ -477,7 +540,8 @@ class Base(KeesonController, Session):
                 await self.massage_mode_step()
                 await self.pause((1.75 if on else 0.5 if i5 else 1) - 0.1)
             status = await self._listener_status(i5, sequence)
-        raise BedCommandTimedOutError
+        if not light:
+            await self.pause(0.25)
 
     async def _listener_status(self, i5: bool, sequence: int | None = None) -> Status:
         if sequence is None:
@@ -569,27 +633,24 @@ class Base(KeesonController, Session):
         self,
         target: tuple[int, int],
         *,
-        shared: Callable[[bytes], Awaitable[None]] | None = None,
+        shared: Callable[[bytes, float], Awaitable[None]] | None = None,
     ) -> None:
         """Press before comparing, including on equality. Stop on lost feedback."""
         pair = current_pair.get()
-        status = await self._feedback()
-        for head, goal, initial in (
-            (True, target[0], status.head),
-            (False, target[1], status.foot),
-        ):
+        await self._feedback()
+        loop = asyncio.get_running_loop()
+        for head, goal in ((True, target[0]), (False, target[1])):
             if pair is not None:
                 pair.check()
-            up = goal > initial
+            await self.pause(1)
+            status = await self._feedback()
+            up = goal > (status.head if head else status.foot)
             word = (
                 (keeson.HEAD_UP if up else keeson.HEAD_DOWN)
                 if head
                 else (keeson.FOOT_UP if up else keeson.FOOT_DOWN)
             )
             frame = keeson.frame(word)
-            await self.pause(1)
-            await self._feedback()
-            loop = asyncio.get_running_loop()
             check = tick = loop.time()
             until = tick + SEEK_LIMIT
             last = None
@@ -600,11 +661,16 @@ class Base(KeesonController, Session):
                 if now >= tick:
                     if pair is not None:
                         pair.check()
-                    if not head and shared is not None:
-                        await shared(frame)
-                    else:
-                        await self.write_command(frame)
-                    tick = max(tick + app.INTERVAL_MS / 1000, loop.time())
+                    # The same budget covers the lane, both writes and the peer's reply.
+                    async with asyncio.timeout_at(until):
+                        if not head and shared is not None:
+                            await shared(frame, until)
+                        else:
+                            await self.write_command(frame, deadline=until)
+                    now = loop.time()
+                    if now >= until:
+                        raise BedCommandTimedOutError
+                    tick = max(tick + app.INTERVAL_MS / 1000, now)
                 if now >= check:
                     if self.status is None or self._sequence == last:
                         raise invalid("myisense_status")
@@ -613,7 +679,7 @@ class Base(KeesonController, Session):
                         break
                     check += 1
                     last = self._sequence
-                await self.pause(min(tick, check) - loop.time())
+                await self.pause(min(tick, check, until) - loop.time())
             else:
                 raise BedCommandTimedOutError
 
