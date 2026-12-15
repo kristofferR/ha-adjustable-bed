@@ -659,6 +659,7 @@ _NAME_ONLY_CONFIDENCE = 0.3
 _EXPLICIT_APP_HINTS = frozenset(
     {
         "ar_connect",
+        "bryte",
         BED_TYPE_AMINACH_BASIC,
         BED_TYPE_AMINACH_CONTROL,
         BED_TYPE_AEROFLEX_BED,
@@ -1723,6 +1724,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         BED_TYPE_RICHMAT_CLASSIC_APPS,
         *KEESON_LAYOUT_APP_BED_TYPES,
         "ar_connect",
+        "bryte",
         "askona",
         "amada",
         BED_TYPE_AMINACH,

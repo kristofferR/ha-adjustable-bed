@@ -67,6 +67,10 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`bedsmart`](#bedsmart) | BedSmart / X-Series: settings | Sets the lighting and aroma of a BedSmart or X-Series bed, or presses a bed button. Use Set alarm for wake-up alarms. |
 | [`betterliving2_diagnostic_action`](#betterliving2_diagnostic_action) | BetterLiving2: refresh status | Asks the bed for its current alarm or massage status, so its sensors update. |
 | [`betterliving2_massage`](#betterliving2_massage) | BetterLiving2: massage levels | Sets the head and foot massage levels. 0 turns a zone off. |
+| [`bryte_control`](#bryte_control) | Bryte Balance maintenance | Refresh or stop activity, read bed details and manage local controls. |
+| [`bryte_firmness`](#bryte_firmness) | Bryte Balance firmness | Preview, restore or save a mattress setting. |
+| [`bryte_preferences`](#bryte_preferences) | Bryte Balance preferences | Set wake times and mattress or side preferences. |
+| [`bryte_timeline`](#bryte_timeline) | Bryte Balance timeline | Start or stop a bed motion timeline. |
 | [`casper_base`](#casper_base) | Casper Base: settings | Sets the light, alarms and clock of a Casper Base, reads its separate sleep sensor, or finds its remote. Only the options your product has can run. |
 | [`cheerssleep`](#cheerssleep) | CheersSleep: run control | Run one of the bed's controls, such as movement, presets, massage or the light. Every selected bed is checked before any of them changes. |
 | [`comfort_enhancement3_start_massage`](#comfort_enhancement3_start_massage) | Comfort Enhancement 3: start massage | Starts a massage program. The bed does not report massage back, so the values only describe what was sent. |
@@ -1092,6 +1096,53 @@ button. Not yet confirmed on real beds.
 [`set_alarm`](#set_alarm) (`wake_action` `massage`, `memory_1` or `memory_2`;
 an empty `weekdays` list means the next occurrence) and the clock with
 [`sync_clock`](#sync_clock). See the [BetterLiving2 guide](beds/keeson.md#betterliving2).
+
+## Bryte Balance
+
+Select one [Bryte mattress](beds/bryte.md) with `device_id`. If it belongs
+to a combined pair, `side` selects the physical mattress. Always specify
+`surface` as `left`, `right` or `both` within that mattress.
+
+### bryte_control
+
+Use `action: refresh` to query operations or `package` to read the feature
+package on firmware 3.6 or later. Use `stop_motion` for the current motion,
+`stop_wake` for wake motion only or `stop_surface` for a surface STOP.
+`restart` and `reset` require both surfaces. `reset_side` resets the selected
+surface settings. Both resets stop the entire mattress first.
+
+Development mode adds `bed_info`, `occupied`, `empty`, `rebalance` and
+`disable_rebalancing`. Rebalancing takes a single surface. Restart, resets,
+occupancy overrides and rebalancing changes require `confirmed: true`.
+
+### bryte_firmness
+
+Set `mode` to `preview` or `save` with eight `zones` in bed order, each 0–100.
+Use `restore` with explicit zones or the last local save. Preview and restore
+accept an optional preference `code`. For `equalize` supply a `target` from
+0 to 100. For `accentuate` also supply `level`, encoded in tenths.
+All modes except preview require `confirmed: true`.
+
+### bryte_preferences
+
+Set `confirmed: true`. Send `bed_name` and `time_zone` only with both surfaces.
+Side settings include `adaptive`, `mode` (zones, equalize or accentuate),
+`privacy`, `country`, `wake_assist`, `wake_surface` (none or wave) and
+`offset` (0, 5 or 10 minutes). Assigning a `profile` requires `privacy`,
+defaults the country to US, stops both surfaces and refreshes activity.
+
+Providing `days` replaces the schedule. Each row has a `day` (Monday 1 to
+Sunday 7) and optional `wake` and `bed` times in minutes after midnight.
+Missing times and unlisted days are cleared. An empty list clears the week.
+
+### bryte_timeline
+
+Use `operation: start` with a printable ASCII `content_id`, optional `device`
+identity and `duration` in seconds (default 0). Supply the original motion
+`timeline` text unless the mattress reports it can obtain the content itself.
+The bed receives compact text, compressed from firmware 2.3.6. To stop, use
+`operation: stop` with the same device identity. An omitted identity uses the
+bed serial. Audio stays on the phone.
 
 ## Casper Base
 

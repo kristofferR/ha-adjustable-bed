@@ -5014,6 +5014,228 @@ linak_move_sections:
           options: [both, left, right]
           translation_key: side
 
+bryte_firmness:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options:
+          - both
+          - left
+          - right
+          translation_key: side
+    surface:
+      required: true
+      selector:
+        select:
+          options:
+          - left
+          - right
+          - both
+    mode:
+      required: true
+      selector:
+        select:
+          options:
+          - preview
+          - restore
+          - save
+          - equalize
+          - accentuate
+    zones:
+      selector:
+        object: {}
+    target:
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          mode: box
+    level:
+      selector:
+        number:
+          min: 0
+          max: 25.5
+          step: 0.1
+          mode: box
+    code:
+      selector:
+        text: {}
+    confirmed:
+      selector:
+        boolean: {}
+bryte_timeline:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options:
+          - both
+          - left
+          - right
+          translation_key: side
+    surface:
+      required: true
+      selector:
+        select:
+          options:
+          - left
+          - right
+          - both
+    operation:
+      required: true
+      selector:
+        select:
+          options:
+          - start
+          - stop
+    content_id:
+      selector:
+        text: {}
+    device:
+      selector:
+        text: {}
+    timeline:
+      selector:
+        text:
+          multiline: true
+    duration:
+      selector:
+        number:
+          min: 0
+          max: 65535
+          step: 1
+          mode: box
+bryte_preferences:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options:
+          - both
+          - left
+          - right
+          translation_key: side
+    surface:
+      required: true
+      selector:
+        select:
+          options:
+          - left
+          - right
+          - both
+    bed_name:
+      selector:
+        text: {}
+    time_zone:
+      selector:
+        text: {}
+    profile:
+      selector:
+        text: {}
+    privacy:
+      selector:
+        boolean: {}
+    country:
+      selector:
+        text: {}
+    adaptive:
+      selector:
+        boolean: {}
+    mode:
+      selector:
+        select:
+          options:
+          - zones
+          - equalize
+          - accentuate
+    wake_assist:
+      selector:
+        boolean: {}
+    wake_surface:
+      selector:
+        select:
+          options:
+          - none
+          - wave
+    offset:
+      selector:
+        number:
+          min: 0
+          max: 10
+          step: 5
+          mode: box
+    days:
+      selector:
+        object: {}
+    confirmed:
+      selector:
+        boolean: {}
+bryte_control:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      selector:
+        select:
+          options:
+          - both
+          - left
+          - right
+          translation_key: side
+    surface:
+      required: true
+      selector:
+        select:
+          options:
+          - left
+          - right
+          - both
+    action:
+      required: true
+      selector:
+        select:
+          options:
+          - refresh
+          - stop_motion
+          - stop_wake
+          - stop_surface
+          - package
+          - restart
+          - reset_side
+          - reset
+          - bed_info
+          - occupied
+          - empty
+          - rebalance
+          - disable_rebalancing
+    confirmed:
+      selector:
+        boolean: {}
+
 ergobq_scene:
   fields:
     device_id:
