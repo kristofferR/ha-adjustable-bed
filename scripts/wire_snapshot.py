@@ -553,7 +553,7 @@ def _stopped(call: Call, *, scheduled: bool = False, after_s: float = STOP_AFTER
 
 
 async def _overlap(controller: Any, moves: list[dict[str, Any]]) -> None:
-    """Record Flex Remote's back + legs stream and its partial release."""
+    """Record concurrent movement and partial release on a shared transport session."""
     from custom_components.adjustable_bed.command_scheduler import (
         DeviceCommandScheduler,
         StreamMember,
@@ -561,7 +561,7 @@ async def _overlap(controller: Any, moves: list[dict[str, Any]]) -> None:
     )
 
     coordinator = controller._coordinator
-    scheduler = DeviceCommandScheduler("flex-remote-wire")
+    scheduler = DeviceCommandScheduler("overlap-wire")
     resources = controller.execution.concurrent
 
     async def run(body: Any) -> None:
@@ -570,7 +570,8 @@ async def _overlap(controller: Any, moves: list[dict[str, Any]]) -> None:
         original_cancel = coordinator.cancel_command
         coordinator.cancel_command = context.cancel_event
         try:
-            await body(controller)
+            async with controller.stream_session():
+                await body(controller)
         finally:
             coordinator.cancel_command = original_cancel
 
@@ -2857,17 +2858,6 @@ def _before(
             else "dd000000000000000000000000004002000000"
         )
         client.publish(trigger, bytes.fromhex(status))
-    if scenario.bed_type == "flexispot":
-        # An unsolicited, source-derived complete settings report before
-        # each action admits read/modify/write without guessing state.
-        client.publish(trigger, bytes.fromhex("9b002701651e02061eff01072d8002239500009d"))
-    if scenario.bed_type == "ghostbed":
-        from custom_components.adjustable_bed.codec import flexispot as ghost_codec
-        # Two banked unsolicited records admit exact read/modify/write.
-        # Empty alarms avoid imposing a schedule on every captured action.
-        for bank in (0, 0x80):
-            status = ghost_codec.frame(0x27, bank | 1, {4: 0x65, 5: 30, 6: 2, 15: 3, 16: 0x95})
-            client.publish(trigger, bytes(status))
 
 
 def _preparation(scenario: Scenario, controller: Any, name: str) -> dict[str, Any]:

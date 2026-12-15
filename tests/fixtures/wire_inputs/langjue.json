@@ -1,11 +1,13 @@
 {
   "layouts": {
-    "langjue": {"services": {"5a020001-c591-e131-0eb8-a30e24fe1275": ["00000001-0000-0000-0000-000000000000", "00000002-0000-0000-0000-000000000000"]}, "properties": {"00000001-0000-0000-0000-000000000000": ["write", "write-without-response"], "00000002-0000-0000-0000-000000000000": ["notify"]}}
+    "langjue": {"services": {"5a020001-c591-e131-0eb8-a30e24fe1275": ["00000001-0000-0000-0000-000000000000", "00000002-0000-0000-0000-000000000000"]}, "properties": {"00000001-0000-0000-0000-000000000000": ["write", "write-without-response"], "00000002-0000-0000-0000-000000000000": ["notify"]}},
+    "langjue:rest_assist:4442": {"services": {"5a020001-c591-e131-0eb8-a30e24fe1275": ["00000003-0000-0000-0000-000000000000", "00000004-0000-0000-0000-000000000000", "00000001-0000-0000-0000-000000000000", "00000002-0000-0000-0000-000000000000"]}, "properties": {"00000003-0000-0000-0000-000000000000": ["write"], "00000004-0000-0000-0000-000000000000": ["notify"], "00000001-0000-0000-0000-000000000000": ["write", "write-without-response"], "00000002-0000-0000-0000-000000000000": ["notify"]}}
   },
   "scenarios": {
-    "langjue": {"bed_type": "langjue", "replies": {"write:558d000081": "55000000810102", "write:5500000082": "550000008200", "write:5500000083": "550000008300", "write:5500000018": "55000000180102", "write:5500000032": "5500000032080001010300080000"}},
-    "langjue:alya_smart_bed": {"bed_type": "langjue", "protocol_variant": "alya_smart_bed", "entry_data": {"product_type": "head_foot", "has_light": true, "has_massage": true}, "replies": {"write:558d00000081": "55000000810102", "write:550000000082": "550000008200", "write:550000000083": "550000008300", "write:550000000018": "55000000180102", "write:550000000032": "5500000032080001010300080000"}, "layout_id": "langjue"},
-    "langjue:head_foot": {"bed_type": "langjue", "entry_data": {"product_type": "head_foot", "has_light": true, "has_massage": true}, "replies": {"write:558d000081": "55000000810102", "write:5500000082": "550000008200", "write:5500000083": "550000008300", "write:5500000018": "55000000180102", "write:5500000032": "5500000032080001010300080000"}, "layout_id": "langjue"},
-    "langjue:rest_assist": {"bed_type": "langjue", "protocol_variant": "rest_assist", "entry_data": {"product_type": "5515", "motor_count": 5}, "replies": {"write:aa8d000081": "aa000000810105", "write:aa00000082": "aa0000008200", "write:aa00000083": "aa0000008300", "write:aa00000018": "aa000000180102", "write:aa00000032": "aa00000032080001010300080000"}, "layout_id": "langjue"}
+    "langjue": {"bed_type": "langjue"},
+    "langjue:alya_smart_bed": {"bed_type": "langjue", "protocol_variant": "alya_smart_bed", "entry_data": {"product_type": "head_foot", "has_light": true, "has_massage": true}, "layout_id": "langjue"},
+    "langjue:head_foot": {"bed_type": "langjue", "entry_data": {"product_type": "head_foot", "has_light": true, "has_massage": true}, "layout_id": "langjue"},
+    "langjue:rest_assist": {"bed_type": "langjue", "protocol_variant": "rest_assist", "entry_data": {"product_type": "5515", "motor_count": 5}, "layout_id": "langjue"},
+    "langjue:rest_assist:4442": {"bed_type": "langjue", "protocol_variant": "rest_assist", "entry_data": {"product_type": "4442", "motor_count": 4}, "receiver_options": {"alarm_tail": true}}
   }
 }
