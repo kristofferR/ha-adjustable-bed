@@ -111,6 +111,7 @@ from .const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
+    BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
@@ -566,6 +567,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_DUNLOPILLO: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_SYMPHONY: frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_DISABLE_ANGLE_SENSING}),
     "ergomotion_4": _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_GMCONTROL: GENERIC_FIELDS,
     "gmmotor": GENERIC_FIELDS,
     "gmmotor_sleep_mm": GENERIC_FIELDS,
     "gmmotor_sleep_sxb": GENERIC_FIELDS,
@@ -1811,6 +1813,20 @@ def _sleepys_title(data: Mapping[str, Any]) -> str:
 
     selector = data.get(CONF_SLEEPYS_ELITE_SELECTOR)
     return f"{route_label(data)}: {selector}" if selector else route_label(data)
+
+
+def _gmcontrol_default(data: Mapping[str, Any]) -> str | object:
+    from .profiles.gmcontrol import CHOICES
+
+    # Discovery folds case, but the class lookup on selection uses the original name.
+    code = str(data.get(CONF_BLE_DEVICE_NAME) or "")[:4]
+    return code if code in CHOICES else REQUIRED
+
+
+def _gmcontrol_choices(_data: Mapping[str, Any]) -> Mapping[str, str]:
+    from .profiles.gmcontrol import CHOICES
+
+    return CHOICES
 
 
 def _gmmotor_products(_data: Mapping[str, Any]) -> Mapping[Any, str]:
@@ -5902,6 +5918,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         questions=(Question(CONF_PROTOCOL_VARIANT, _routes(BED_TYPE_BEDSENSE), "auto"),),
     ),
     # The exact catalog product sets the layout; the raw Bluetooth name suggests it.
+    BED_TYPE_GMCONTROL: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: SET_BY_PROFILE,
+            CONF_HAS_MASSAGE: False,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_COUNT: SET_BY_PROFILE,
+            CONF_MOTOR_PULSE_DELAY_MS: SET_BY_PROFILE,
+        },
+        questions=(Question(CONF_PROTOCOL_VARIANT, _gmcontrol_choices, _gmcontrol_default),),
+        title=lambda data: f"GM Bed Control {data.get(CONF_PROTOCOL_VARIANT, '')}".strip(),
+        imports=("profiles.gmcontrol",),
+    ),
     BED_TYPE_GMMOTOR: _asking(
         BED_TYPE_GMMOTOR,
         owns={**_BASE[BED_TYPE_GMMOTOR].owns, CONF_DISABLE_ANGLE_SENSING: True},

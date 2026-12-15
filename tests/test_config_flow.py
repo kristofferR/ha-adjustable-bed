@@ -1506,9 +1506,11 @@ class TestDetectBedType:
         service_info.service_uuids = []  # No service UUIDs
         service_info.manufacturer_data = {}
 
-        bed_type = detect_bed_type(service_info)
-        # Should NOT detect as L&P MlRM without UUID
-        assert bed_type is None
+        # GM Bed Control lists MLRM by name alone. L&P still needs its service.
+        result = detect_bed_type_detailed(service_info)
+        assert result.bed_type == "gmcontrol"
+        assert result.confidence < 0.7
+        assert BED_TYPE_LEGGETT_WILINKE not in (result.ambiguous_types or ())
 
 
 class TestPinValidation:
