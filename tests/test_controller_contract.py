@@ -381,6 +381,8 @@ async def _create_controller_for_bed_type(
 
         profile = smartlife.MOBILE.get((variant or "auto", False), smartlife.COW)
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = profile.key
+    if bed_type == const.BED_TYPE_INTEX:
+        coordinator.entry.data.update({const.CONF_PRODUCT_TYPE: "AIRBED-10", const.CONF_BLE_DEVICE_NAME: "AIRBED-10"})
     if bed_type == const.BED_TYPE_SMART_ZONE_BED:
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "6ZONE"
         return await create_controller(coordinator, bed_type, variant, client, device_name="6ZONE-123")

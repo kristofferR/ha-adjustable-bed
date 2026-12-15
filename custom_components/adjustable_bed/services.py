@@ -2888,8 +2888,6 @@ def _with_bed_defaults(
 ) -> AlarmRequest:
     """Fill in the bed's own default for each choice the caller left out."""
     defaults: dict[str, object] = {}
-    if capability.default_massage_intensity is not None and "massage_intensity" not in given:
-        defaults["massage_intensity"] = capability.default_massage_intensity
     # A mattress topper alarm has no wake action, so none is filled in for it.
     bed_alarm = "mattress_side" not in given
     for name, choices in (
@@ -2900,6 +2898,14 @@ def _with_bed_defaults(
     ):
         if name not in given and choices:
             defaults[name] = choices[0]
+    if "massage_intensity" not in given:
+        zone = defaults.get("massage_zone", alarm.massage_zone)
+        intensity = next(
+            (level for name, level in capability.massage_zone_default_intensities if name == zone),
+            capability.default_massage_intensity,
+        )
+        if intensity is not None:
+            defaults["massage_intensity"] = intensity
     return dataclasses.replace(alarm, **defaults) if defaults else alarm
 
 
@@ -3699,6 +3705,9 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.octo.services import async_register_octo_services
     from .beds.okimiki.services import register_services as register_okimiki_services
     from .beds.onlysnore.services import register_services as register_onlysnore_services
+    from .beds.ormatek_smartbed.services import (
+        register_services as register_ormatek_smartbed_services,
+    )
     from .beds.personal_comfort.services import (
         register_services as register_personal_comfort_services,
     )
@@ -3814,6 +3823,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         async_register_fsm_relax_services,
         async_register_limoss_remote_services,
         register_apex_services,
+        register_ormatek_smartbed_services,
         register_betterliving2_services,
         register_agingplace_services,
         register_sleep_assist_pro_services,

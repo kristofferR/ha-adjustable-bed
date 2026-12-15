@@ -1,4 +1,4 @@
-"""Frozen A86 vectors, manual setup and same-link release."""
+"""Frozen CHEERS storage lift vectors, setup and same-link release."""
 
 from __future__ import annotations
 
@@ -41,9 +41,10 @@ from custom_components.adjustable_bed.paired_coordinator import (
 from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profiles import cheers_smart_bed as app
 from custom_components.adjustable_bed.services import async_register_services
+from tests.entity_sends import entity_sends, scenario
 from tests.form_helpers import form_fields, options_of, start_new_bed, suggested
 from tests.hold_lease_wire import Write, leased_hold, virtual_clock
-from tests.test_config_flow import _patch_gate
+from tests.test_config_flow import _fresh_gate, _patch_gate
 from tests.test_detection import _make_service_info
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/cheers_smart_bed_vectors.json").read_text())
@@ -230,9 +231,10 @@ async def test_writer_must_belong_to_selected_receiver_and_service(hass, bad_gat
         await coordinator.async_shutdown()
 
 
-async def test_stop_fences_submitted_press_and_idle_stop_is_write_free(hass):
+@pytest.mark.parametrize("variant", ["auto", app.FIVE_STAR])
+async def test_stop_fences_submitted_press_and_idle_stop_is_write_free(hass, variant):
     client, writer = make_client()
-    coordinator, controller, session = await make_controller(hass, client)
+    coordinator, controller, session = await make_controller(hass, client, variant=variant)
     pressed = asyncio.Event()
     settle_press = asyncio.Event()
 
@@ -243,7 +245,9 @@ async def test_stop_fences_submitted_press_and_idle_stop_is_write_free(hass):
 
     client.write_gatt_char.side_effect = write
     try:
-        await controller.async_on_connect(session)
+        with virtual_clock():
+            await controller.async_on_connect(session)
+        client.write_gatt_char.reset_mock()
         with (
             virtual_clock(),
             patch.object(
@@ -783,3 +787,174 @@ async def test_101_initializer_failure_or_lost_link_cannot_admit_movement(hass):
         coordinator.client.write_gatt_char.assert_not_awaited()
     finally:
         await coordinator.async_shutdown()
+
+
+FIVE_STAR_VECTORS = json.loads(
+    (Path(__file__).parent / "fixtures/cheers_five_star_vectors.json").read_text()
+)
+
+
+@pytest.mark.parametrize("row", FIVE_STAR_VECTORS, ids=lambda row: row["id"])
+def test_frozen_five_star_write(row):
+    """com.manwah.wxcd 1.3.0 has three setup sites and four touch edges."""
+    if row["action"].startswith("Authorize from "):
+        frame = codec.initialize()
+    else:
+        direction, edge = row["action"].split()
+        frame = codec.output(direction.lower(), active=edge == "press")
+    assert frame == bytes.fromhex(row["expected_bytes"])
+
+
+async def five_star_probe(flow, name, client, start_step):
+    evidence, device = _fresh_gate("hci0", -55)
+    device.address, device.name = client.address, name
+    times = []
+
+    async def connect(*args, **kwargs):
+        times.append(asyncio.get_running_loop().time() - start)
+        return client
+
+    async def write(*args, **kwargs):
+        times.append(asyncio.get_running_loop().time() - start)
+
+    if client.write_gatt_char.side_effect is None:
+        client.write_gatt_char.side_effect = write
+    with (
+        patch(
+            "custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+            AsyncMock(return_value=(evidence, device)),
+        ),
+        patch("bleak_retry_connector.establish_connection", connect),
+        patch(
+            "custom_components.adjustable_bed.config_flow.discover_services",
+            AsyncMock(return_value=True),
+        ),
+        virtual_clock(),
+    ):
+        start = asyncio.get_running_loop().time()
+        progress = await start_step()
+        assert progress["type"] is FlowResultType.SHOW_PROGRESS
+        task = progress["progress_task"]
+        assert task is not None
+        await task
+        await flow.async_step_setup_progress()
+    return await flow.async_step_verify_connection(), times
+
+
+async def five_star_setup(hass, name, client):
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {"source": SOURCE_USER}
+    flow._async_transport_note = AsyncMock(return_value="")
+    flow._discovery_info = _make_service_info(name="Other local name", address=ADDRESS)
+    flow._discovery_info.device.name = name
+    flow._app_after_device = "device"
+    flow._new_bed_origin = "picked"
+    picker = await flow.async_step_select_app()
+    labels = form_fields(picker["data_schema"])[CONF_BED_TYPE].rows()
+    label = next(label for label in labels if "CHEERS 5-Star Mattress" in label)
+    assert "芝华仕5星床垫" in label
+    settings = await flow.async_step_select_app({CONF_BED_TYPE: label})
+    assert settings["step_id"] == "finish_settings"
+    assert CONF_PRODUCT_TYPE not in form_fields(settings["data_schema"])
+    result, times = await five_star_probe(flow, name, client, lambda: flow.async_step_finish_settings({}))
+    assert result["step_id"] == "verify_connection"
+    return flow, result, times
+
+
+async def test_five_star_switch_back_uses_saved_address_without_name(hass):
+    from custom_components.adjustable_bed.previous_setup import async_remember_previous_setup
+    from custom_components.adjustable_bed.profile_migration import reconfigure_context
+
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Bed", unique_id=ADDRESS, version=5,
+        data={CONF_ADDRESS: ADDRESS, CONF_BED_TYPE: BED_TYPE_CHEERS_SMART_BED},
+    )
+    entry.add_to_hass(hass)
+    previous = {
+        **entry.data,
+        CONF_PROTOCOL_VARIANT: app.FIVE_STAR,
+        CONF_PRODUCT_TYPE: app.STORAGE_PLATFORM,
+        CONF_MOTOR_COUNT: 1,
+    }
+    await async_remember_previous_setup(hass, entry.entry_id, previous, {})
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, reconfigure_context(entry)
+    await flow.async_step_reconfigure()
+    client, writer = make_client()
+    result, times = await five_star_probe(flow, None, client, flow.async_step_reconfigure_switch_back)
+    assert result["step_id"] == "migration_confirm"
+    assert times == pytest.approx([0, 1.2])
+    client.write_gatt_char.assert_awaited_once_with(writer, codec.initialize(), response=False)
+    client.disconnect.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("name", "history"), [("MW-ZNC-1", False), ("E104-BT01", True), ("012", False)]
+)
+async def test_five_star_add_then_saved_address_and_lift_entities(hass, name, history):
+    if history:
+        MockConfigEntry(
+            domain=DOMAIN,
+            data={
+                CONF_BED_TYPE: BED_TYPE_CHEERS_SMART_BED,
+                CONF_PROTOCOL_VARIANT: app.FIVE_STAR,
+                CONF_ADDRESS: "AA:BB:CC:DD:EE:42",
+            },
+        ).add_to_hass(hass)
+    client, writer = make_client(("write",) if history else ("write", "write-without-response"))
+    flow, _, times = await five_star_setup(hass, name, client)
+    detection = detect_bed_type_detailed(flow._discovery_info)
+    assert detection.bed_type == BED_TYPE_CHEERS_SMART_BED
+    assert detection.confidence == 0.3
+    frames = {row["id"]: bytes.fromhex(row["expected_bytes"]) for row in FIVE_STAR_VECTORS}
+    assert times == pytest.approx([0.5, 1.8 if history else 1.9])
+    client.write_gatt_char.assert_awaited_once_with(writer, frames["V1"], response=history)
+    client.disconnect.assert_awaited_once()
+    client.start_notify.assert_not_called()
+    client.read_gatt_char.assert_not_called()
+    entry = await flow.async_step_verify_connection({})
+    assert entry["type"] is FlowResultType.CREATE_ENTRY
+    data = entry["data"]
+    assert data[CONF_ADDRESS] == ADDRESS
+    assert data[CONF_PROTOCOL_VARIANT] == app.FIVE_STAR
+    assert data[CONF_PRODUCT_TYPE] == app.STORAGE_PLATFORM
+    assert data[CONF_MOTOR_COUNT] == 1
+
+    # The stored address works without repeating the Add name predicate.
+    drive = await entity_sends(
+        scenario(f"{data[CONF_BED_TYPE]}:{data[CONF_PROTOCOL_VARIANT]}", entry_data=data)
+    )
+    assert not drive.failures
+    (motor,) = drive.controller.motor_control_specs
+    assert motor.translation_key == app.STORAGE_PLATFORM
+    assert drive.controller.held_control_options == ("lift_up", "lift_down")
+    assert not drive.controller.supports_position_feedback
+    for direction, press, release in (("up", "V4", "V5"), ("down", "V6", "V7")):
+        assert [
+            send.payload for send in drive.sends
+            if send.source == f"action:hold_control=lift_{direction}:1000ms"
+        ] == [frames[press], frames[release]]
+    assert [
+        (send.source, send.payload) for send in drive.sends if not send.source.startswith("action:")
+    ] == [
+        ("connect", frames["V2"]),
+        ("cover:lift:open", frames["V4"]),
+        ("cover:lift:open", frames["V5"]),
+        ("cover:lift:close", frames["V6"]),
+        ("cover:lift:close", frames["V7"]),
+    ]
+
+
+@pytest.mark.parametrize("name", ["MANWAH", "0120", "mw-znc", " E104-B", "MW-ZNC"])
+async def test_five_star_setup_requires_picker_match_and_successful_initialization(hass, name):
+    client, writer = make_client()
+    client.write_gatt_char.side_effect = BleakError("failed")
+    flow, result, times = await five_star_setup(hass, name, client)
+    assert options_of(form_fields(result["data_schema"])["action"]) == ["retry", "change_app"]
+    assert not flow.operation.result.succeeded
+    if name == "MW-ZNC":
+        client.write_gatt_char.assert_awaited_once_with(writer, codec.initialize(), response=False)
+        client.disconnect.assert_awaited_once()
+    else:
+        assert not times
+        client.write_gatt_char.assert_not_awaited()

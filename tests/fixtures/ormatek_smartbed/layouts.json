@@ -1,0 +1,573 @@
+[
+  {
+    "index": 0,
+    "aliases": [
+      "89746",
+      "90882",
+      "91334"
+    ],
+    "system_top": [
+      "head",
+      "foot"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": false,
+    "system_underbed": true,
+    "massage_underbed": false,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": false,
+      "position_choices": [
+        "Zero Gravity",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 1,
+    "aliases": [
+      "92063",
+      "91751"
+    ],
+    "system_top": [
+      "head",
+      "foot"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch"
+    ],
+    "favorites_presets": [
+      "zero_gravity"
+    ],
+    "favorites_recall_and_save": [],
+    "massage_tab": false,
+    "system_underbed": false,
+    "massage_underbed": false,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": false,
+      "massage": false,
+      "position_choices": [
+        "Zero Gravity",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 2,
+    "aliases": [
+      "89925",
+      "90568"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "flat_column"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": false,
+    "system_underbed": true,
+    "massage_underbed": false,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": false,
+      "position_choices": [
+        "Zero Gravity",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 3,
+    "aliases": [
+      "90566",
+      "89927",
+      "92169"
+    ],
+    "system_top": [
+      "head",
+      "foot"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "tv",
+      "zz"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": true,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "TV",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 4,
+    "aliases": [
+      "90188",
+      "92177"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "lumbar"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "qs"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": true,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "QS",
+        "M1",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 5,
+    "aliases": [
+      "90192"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "flat_column"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "qs"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": true,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "QS",
+        "M1",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 6,
+    "aliases": [
+      "91869",
+      "91871",
+      "92379"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "flat_column"
+    ],
+    "system_bottom": [
+      "flat",
+      "tilt",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": true,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "M1",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 7,
+    "aliases": [
+      "93567"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "head_foot"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "tv",
+      "zz"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": false,
+    "system_underbed": true,
+    "massage_underbed": false,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": false,
+      "position_choices": [
+        "Zero Gravity",
+        "TV",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 8,
+    "aliases": [
+      "93372"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "head_foot"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "tv",
+      "zz"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": true,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "TV",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 9,
+    "aliases": [
+      "93375"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "midbody_combined"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "tv",
+      "zz"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": false,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "TV",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 10,
+    "aliases": [
+      "93379"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "flat_column",
+      "tflat"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "tv",
+      "zz"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": true,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "TV",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 11,
+    "aliases": [
+      "PMT-5019"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "midbody_combined"
+    ],
+    "system_bottom": [
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": false,
+    "system_underbed": true,
+    "massage_underbed": false,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": false,
+      "position_choices": [
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 12,
+    "aliases": [
+      "PMT-5020"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "head_tilt_combined"
+    ],
+    "system_bottom": [
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": false,
+    "system_underbed": true,
+    "massage_underbed": false,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 13,
+    "aliases": [
+      "95563"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "midbody_solo",
+      "tflat"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "tv",
+      "zz"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": true,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "TV",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  },
+  {
+    "index": 14,
+    "aliases": [
+      "PMT-5024"
+    ],
+    "system_top": [
+      "head",
+      "foot",
+      "midbody_solo",
+      "head_tilt_solo"
+    ],
+    "system_bottom": [
+      "flat",
+      "phone_torch",
+      "underbed_light"
+    ],
+    "favorites_presets": [
+      "zero_gravity",
+      "tv",
+      "zz"
+    ],
+    "favorites_recall_and_save": [
+      "memory_1",
+      "memory_2"
+    ],
+    "massage_tab": true,
+    "system_underbed": true,
+    "massage_underbed": true,
+    "wake_ups": {
+      "entry_when_connected": true,
+      "light": true,
+      "massage": true,
+      "position_choices": [
+        "Zero Gravity",
+        "TV",
+        "M1",
+        "M2",
+        "None"
+      ]
+    }
+  }
+]

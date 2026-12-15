@@ -74,6 +74,7 @@ from .const import (
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_PURELY_SLEEP,
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_QPLUS_APP,
@@ -140,7 +141,7 @@ from .profiles.banville import CHOICES as BANVILLE_VARIANTS
 from .profiles.berun import PROFILES as BERUN_PROFILES
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.casper import CASPER_BASE_VARIANTS
-from .profiles.cheers_smart_bed import STORAGE_101
+from .profiles.cheers_smart_bed import FIVE_STAR, FIVE_STAR_LABEL, STORAGE_101
 from .profiles.comfort_enhancement3 import CHOICES as APEX_CHOICES
 from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.dauphin import ROUTES as DAUPHIN_ROUTES
@@ -182,6 +183,7 @@ from .profiles.okin_gateway_apps import LAYOUT_CHOICES as OKIN_GATEWAY_LAYOUT_CH
 from .profiles.okin_legacy_remotes import PROFILES as OKIN_LEGACY_REMOTE_PROFILES
 from .profiles.okin_nframe import HASTENS_LAYOUTS
 from .profiles.okin_remote_bts import LAYOUT_CHOICES as OKIN_SMART_REMOTE_LAYOUTS
+from .profiles.ormatek_smartbed import CHOICES as ORMATEK_SMARTBED_CHOICES
 from .profiles.personal_comfort import ROUTES as PERSONAL_COMFORT_ROUTES
 from .profiles.purely_sleep import PRODUCT_CHOICES as PURELY_SLEEP_PRODUCTS
 from .profiles.qms_trimix import MODEL_CHOICES as QMS_TRIMIX_VARIANTS
@@ -276,6 +278,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     **{app: legacy_choices(app) for app in LEGACY_APPS},
     "smart_sleep": SMART_SLEEP_CONTROLS,
     "comfort_enhancement3": APEX_CHOICES,
+    BED_TYPE_ORMATEK_SMARTBED: ORMATEK_SMARTBED_CHOICES,
     "symphony_sleep": {"box1": "Box 1 (P1)", "box2": "Box 2 (P2)", "fallback": "Box 1, without position readings"},
     "bedtech": BEDTECH_VARIANTS,
     BED_TYPE_GALAXY: GALAXY_PROFILES,
@@ -373,7 +376,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "richmat_sleep_receiver": {"wsilver2": "W.Silver Products", "americanstar": "AMERICANSTAR",
                                "bailey2": "Bailey's Bed Control", "tx": "TX",
                                "thomas": "Thomas Cole Sleep"},
-    BED_TYPE_CHEERS_SMART_BED: {VARIANT_AUTO: "CHEERS Smart Bed app", STORAGE_101: "CHEERS Smart Bed app (older)"},
+    BED_TYPE_CHEERS_SMART_BED: {VARIANT_AUTO: "CHEERS Smart Bed app", STORAGE_101: "CHEERS Smart Bed app (older)", FIVE_STAR: FIVE_STAR_LABEL},
     BED_TYPE_SOLACE: SOLACE_VARIANTS,
     BED_TYPE_REVERIE_NIGHTSTAND: REVERIE_MODEL_CHOICES,
     BED_TYPE_REVERIE: REVERIE_MODEL_CHOICES,
