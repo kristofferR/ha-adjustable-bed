@@ -118,7 +118,7 @@ async def test_wrong_or_ambiguous_receiver(runtime, hass, problem):
     client.write_gatt_char.assert_not_awaited()
 
 
-@pytest.mark.parametrize("feedback", ["wrong_service", "unavailable", "notify"])
+@pytest.mark.parametrize("feedback", ["wrong_service", "unavailable", "timeout", "notify"])
 async def test_optional_feedback_and_exact_control_channel(runtime, feedback):
     target, client = runtime
     writer = client.services[0].characteristics[0]
@@ -126,10 +126,16 @@ async def test_optional_feedback_and_exact_control_channel(runtime, feedback):
         client.services[1].uuid = "other"
     elif feedback == "unavailable":
         client.start_notify.side_effect = BleakError("subscription rejected")
+    elif feedback == "timeout":
+        client.start_notify.side_effect = TimeoutError
     else:
         writer.properties += ["write-without-response"]
     assert await target.async_connect()
     assert client.start_notify.await_count == int(feedback != "wrong_service")
+    if feedback == "timeout":
+        client.start_notify.side_effect = None
+        await target.controller.start_notify()
+        assert client.start_notify.await_count == 2
     client.write_gatt_char.assert_not_awaited()
     client.read_gatt_char.assert_not_awaited()
     assert [spec.translation_key for spec in target.controller.motor_control_specs] == [

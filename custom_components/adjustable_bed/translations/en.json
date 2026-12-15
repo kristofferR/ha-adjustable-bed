@@ -5466,7 +5466,7 @@
         "name": "Leg relaxation"
       },
       "flexirest_reapply_alarm": {
-        "name": "Clear alarm repeat days"
+        "name": "Reapply alarm"
       },
       "flexirest_query_fault": {
         "name": "Refresh bed fault"
