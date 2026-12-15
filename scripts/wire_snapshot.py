@@ -3098,6 +3098,7 @@ async def _capture(
                     scenario.bed_type == "majestichome" and controller.supports_clock_sync
                     and controller.observations.get("clock_available")
                 )
+                or (scenario.bed_type == "myside" and controller.supports_clock_sync)
                 or (hush_clock and controller.product[4])
                 or (
                     scenario.bed_type == "gmmotor" and controller.supports_clock_sync
