@@ -49,7 +49,7 @@ class Commands(Feedback):
                 raise
 
     async def motor(self, side: app.Side, axis: str, level: float) -> None:
-        if side not in self.motor_sides or not 0 <= level <= 20:
+        if side not in self.motor_sides or not app.MOTOR_LEVEL.in_range(level):
             raise invalid("option_unavailable")
         await self._change(protocol.motor(side, axis, round(level)), pending=0x18)
 
@@ -76,29 +76,47 @@ class Commands(Feedback):
 
     async def firmness(self, zones: list[str], value: float) -> None:
         indices = self.selected_zones(zones)
-        if self.volume_format is None or not 15 <= value <= 100 or value % 5:
+        if self.volume_format is None or value not in app.FIRMNESS.values:
             raise invalid("sensai_zones")
         frame = protocol.firmness(self.volume_format, len(self.profile.zones), indices, int(value))
         await self.write_command(frame)
 
     async def heat(self, side: app.Side, zone: int, timer: bool, value: float) -> None:
         tile = app.HEAT_ZONES[app.SIDES.index(side)][zone]
-        temp, minutes = self.warmth.get(tile, (30, 0))
-        if timer:
-            minutes = round(value)
-        else:
-            temp = round(value)
-        if not 30 <= temp <= 42 or not 0 <= minutes <= 480:
+        current = self.warmth.get(tile)
+        if current is None:
+            raise invalid("sensai_warmth")
+        temp, minutes = (current[0], round(value)) if timer else (round(value), current[1])
+        if not app.TILE_TEMPERATURE.in_range(temp) or not app.TIMER_MINUTES.in_range(minutes):
             raise invalid("option_unavailable")
-        await self._change(
-            protocol.warmth(tile, temp, minutes),
+        link = self._live()
+        updated = (temp, minutes)
+
+        def check_settings() -> None:
+            # Both fields travel in one write, even when editing only one.
+            nonlocal current
+            latest = self.warmth.get(tile)
+            if latest != current:
+                raise invalid("sensai_warmth")
+            current = latest
+
+        def remember() -> None:
+            if self.warmth.get(tile) is current:
+                self.warmth[tile] = updated
+
+        with self.sent_state(
             state.HEAT[zone][side](temp),
             state.MINUTES[zone][side](minutes),
-            remember=lambda: self.warmth.__setitem__(tile, (temp, minutes)),
-        )
+            is_current=lambda: self._owns(link) and self.warmth.get(tile) is updated,
+        ):
+            await self._send(
+                protocol.warmth(tile, temp, minutes),
+                on_submit=check_settings,
+                on_write=remember,
+            )
 
     async def knead(self, side: app.Side, offset: int, value: int, update: StateUpdate) -> None:
-        if offset == 10 and not 1 <= value <= 10:
+        if offset == 10 and not app.VIBRATION_LEVEL.in_range(value):
             raise invalid("option_unavailable")
         await self._change(
             protocol.knead(side, offset, value, self.gear[side]),
@@ -117,14 +135,14 @@ class Commands(Feedback):
             )
             # Enabling a disabled side sends only E0, with no deferred target.
             return
-        if target is None or not 16 <= target <= 45:
+        if target is None or not app.PAD_TEMPERATURE.in_range(target):
             raise invalid("option_unavailable")
         await self.pad(side, 0xE1, round(target), state.TARGET[side](round(target)))
 
     async def pad(self, side: app.Side, op: int, value: int, update: StateUpdate) -> None:
         if not self.pad_enabled.get(side):
             raise invalid("sensai_pad_disabled")
-        if op == 0xE3 and not 0 <= value <= 480:
+        if op == 0xE3 and not app.TIMER_MINUTES.in_range(value):
             raise invalid("option_unavailable")
         frame = protocol.paired(op, side, value) if op == 0xE5 else protocol.pad(op, side, value)
         await self._change(frame, update, pending=0xE7)

@@ -126,6 +126,21 @@ def commands() -> str:
             ]
         )
     return _block(
+        "#### SensAI control ranges",
+        _table(
+            ("Control", "Minimum", "Maximum", "Step"),
+            (
+                (label, str(bounds.minimum), str(bounds.maximum), str(bounds.step))
+                for label, bounds in (
+                    ("Head and foot level", app.MOTOR_LEVEL),
+                    ("Manual firmness", app.FIRMNESS),
+                    ("Warm tile temperature (°C)", app.TILE_TEMPERATURE),
+                    ("Vibration level", app.VIBRATION_LEVEL),
+                    ("MM water pad temperature (°C)", app.PAD_TEMPERATURE),
+                    ("Warm tile and MM water pad timers (minutes)", app.TIMER_MINUTES),
+                )
+            ),
+        ),
         "#### SensAI settings and travel limits",
         _table(("Action", "Write"), ((label, _hex(frame)) for label, frame in common)),
         "#### SensAI side controls",

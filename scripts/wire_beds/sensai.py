@@ -96,6 +96,7 @@ class Mattress:
         self.intensity = b"\0\x01"
         self.sleep = bytes.fromhex("071e160f08001600")
         self.pressure = [25 + i * 5 for i in range(12)]
+        self.warmth = dict.fromkeys((16, 32, 1, 2), bytes((30, 0, 0)))
         self.modes = [bytes(3), bytes(3)]
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
@@ -160,7 +161,10 @@ class Mattress:
             groups.append(
                 [
                     bytes.fromhex("6f0001000001"),
-                    *[bytes((102, zone)) + bytes(7) + bytes((30, 0, 0)) for zone in (16, 32, 1, 2)],
+                    *(
+                        bytes((102, zone)) + bytes(7) + setting
+                        for zone, setting in self.warmth.items()
+                    ),
                 ]
             )
         if self.knead:
@@ -224,7 +228,12 @@ class Mattress:
                 for index in range(12):
                     value = int.from_bytes(data[2 * index : 2 * index + 2], "big")
                     if value != 65535:
-                        self.pressure[index] = value
+                        # Six-zone writes and reports use different word orders on each side.
+                        word = index
+                        if (self.sides == 1) == ("f" in self.flags):
+                            side, slot = divmod(index, 6)
+                            word = side * 6 + (0, 1, 4, 5, 2, 3)[slot]
+                        self.pressure[word] = value
             else:
                 mask = int.from_bytes(data[40:44], "big")
                 for index in range(12):
@@ -232,6 +241,7 @@ class Mattress:
                         self.pressure[index] = int.from_bytes(data[44:], "big")
             return [[ack, self.volumes()]]
         if op == 102 and "d" in self.flags:
+            self.warmth[data[0]] = data[8:]
             return [[ack, item]]
         if op == 126 and self.knead:
             self.gears = _merge(self.gears, data)

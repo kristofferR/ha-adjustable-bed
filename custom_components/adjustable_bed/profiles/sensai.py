@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final, Literal
+from typing import Final, Literal, NamedTuple
 
 from ..execution import NO_EXECUTION_CAPABILITIES, ExecutionCapabilities
 
@@ -15,6 +15,27 @@ VERSION_DELAY: Final = 12
 CLOCK_DELAY: Final = 3
 PAD_PENDING: Final = 2
 SETTING_PENDING: Final = 3
+
+
+class Limits(NamedTuple):
+    minimum: int
+    maximum: int
+    step: int = 1
+
+    def in_range(self, value: float) -> bool:
+        return self.minimum <= value <= self.maximum
+
+    @property
+    def values(self) -> range:
+        return range(self.minimum, self.maximum + 1, self.step)
+
+
+MOTOR_LEVEL: Final = Limits(0, 20)
+FIRMNESS: Final = Limits(15, 100, 5)
+TILE_TEMPERATURE: Final = Limits(30, 42)
+TIMER_MINUTES: Final = Limits(0, 480)
+VIBRATION_LEVEL: Final = Limits(1, 10)
+PAD_TEMPERATURE: Final = Limits(16, 45)
 
 # The eight overlapping sets are independent. In particular M63S does not
 # follow M63, and H127B has a motor page but no firmness page.

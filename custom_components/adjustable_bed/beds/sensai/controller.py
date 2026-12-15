@@ -134,7 +134,7 @@ class SensaiController(Commands):
             for axis, keys in state.LEVEL.items():
                 key = keys[side]
                 yield ControllerNumberSpec(
-                    key, key, key, 0, 20, 1, lambda c, v, a=axis: _bed(c).motor(side, a, v)
+                    key, key, key, *app.MOTOR_LEVEL, lambda c, v, a=axis: _bed(c).motor(side, a, v)
                 )
         for zone in self.profile.zones:
             key = state.FIRMNESS[zone][side]
@@ -142,9 +142,7 @@ class SensaiController(Commands):
                 key,
                 key,
                 key,
-                15,
-                100,
-                5,
+                *app.FIRMNESS,
                 lambda c, v, z=zone: _bed(c).firmness([f"{side}_{z}"], v),
                 card=CARD_FIRMNESS,
             )
@@ -155,9 +153,7 @@ class SensaiController(Commands):
                     key,
                     key,
                     key,
-                    30,
-                    42,
-                    1,
+                    *app.TILE_TEMPERATURE,
                     lambda c, v, z=zone: _bed(c).heat(side, z, False, v),
                     UnitOfTemperature.CELSIUS,
                     card=CARD_CLIMATE,
@@ -167,9 +163,7 @@ class SensaiController(Commands):
                     key,
                     key,
                     key,
-                    0,
-                    480,
-                    1,
+                    *app.TIMER_MINUTES,
                     lambda c, v, z=zone: _bed(c).heat(side, z, True, v),
                     UnitOfTime.MINUTES,
                     card=CARD_CLIMATE,
@@ -180,9 +174,7 @@ class SensaiController(Commands):
                 key,
                 key,
                 key,
-                1,
-                10,
-                1,
+                *app.VIBRATION_LEVEL,
                 lambda c, v: _bed(c).knead(side, 10, round(v), state.GEAR[side](round(v))),
                 card=CARD_MASSAGE,
             )
@@ -192,9 +184,7 @@ class SensaiController(Commands):
                 key,
                 key,
                 key,
-                0,
-                480,
-                1,
+                *app.TIMER_MINUTES,
                 lambda c, v: _bed(c).pad(side, 0xE3, round(v), state.PAD_TIMER[side](round(v))),
                 UnitOfTime.MINUTES,
                 card=CARD_CLIMATE,
@@ -303,9 +293,7 @@ class SensaiController(Commands):
                 state.POWER[side],
                 state.CURRENT[side],
                 state.TARGET[side],
-                16,
-                45,
-                1,
+                *app.PAD_TEMPERATURE,
                 lambda c, power, target, s=side: _bed(c).pad_climate(s, power, target),
             )
             for side in self.profile.sides

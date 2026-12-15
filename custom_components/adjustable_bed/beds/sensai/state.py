@@ -138,9 +138,14 @@ class Feedback(Transport):
                     if data[0] in app.HEAT_ZONES[i]:
                         zone = app.HEAT_ZONES[i].index(data[0])
                         minutes = int.from_bytes(data[9:], "big")
-                        if 30 <= data[8] <= 42 and minutes <= 480:
+                        if app.TILE_TEMPERATURE.in_range(data[8]) and app.TIMER_MINUTES.in_range(
+                            minutes
+                        ):
                             self.warmth[data[0]] = (data[8], minutes)
                             publish(HEAT[zone][side](data[8]), MINUTES[zone][side](minutes))
+                        else:
+                            self.warmth.pop(data[0], None)
+                            publish(HEAT[zone][side](None), MINUTES[zone][side](None))
             case 0x6F, 5 if profile.heat:
                 for i, side in enumerate(profile.sides):
                     publish(*(HEATING[j][side](data[1 + 2 * i + j] == 1) for j in range(2)))
@@ -152,7 +157,7 @@ class Feedback(Transport):
                         publish(KNEAD[side](app.KNEAD_MODES[mode]))
                     if profile.vibration:
                         publish(VIBRATION[side](data[offset + 8] == 1))
-                        if 1 <= (level := data[offset + 10]) <= 10:
+                        if app.VIBRATION_LEVEL.in_range(level := data[offset + 10]):
                             self.gear[side] = level
                             publish(GEAR[side](level))
             case 0xE7, 12 if profile.pad and not self._pending(0xE7):

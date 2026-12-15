@@ -22,8 +22,9 @@ from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.sensor import AdjustableBedControllerStateSensor
 from custom_components.adjustable_bed.setup_questions import setup_profile
 from scripts import wire_contract, wire_store
-from scripts.wire_beds.sensai import MODELS, SLOTS
+from scripts.wire_beds.sensai import MODELS, SLOTS, Mattress
 from scripts.wire_beds.stareep import _mi_items, _mi_report
+from tests.entity_sends import scenario
 from tests.sensai_vectors import VECTORS
 from tests.test_config_flow import _advance_progress, _fresh_gate, _settings_input
 from tests.test_detection import _make_service_info
@@ -52,6 +53,26 @@ def test_notification_dispatch_and_malformed_record_boundary():
     # A new header resets the buffer. A short continuation can dispatch with a bad CRC.
     assert stream.feed(packet[:20]) == ()
     assert stream.feed(bytes([packet[-1] ^ 1])) == ((0x75, b"\x01\x02"),)
+
+
+def test_receiver_reports_edited_tiles_and_firmness_after_refresh():
+    bed = Mattress(
+        scenario(
+            "sensai",
+            entry_data={"ble_device_name": "H126-012"},
+            receiver_options={"motors": 4, "volume": 98},
+        )
+    )
+    bed.replies(bytes.fromhex("3400"))
+    before = bed.pressure.copy()
+    bed.replies(_mi_items(protocol.firmness(98, 6, {2, 10}, 95))[0])
+    bed.replies(_mi_items(protocol.warmth(16, 42, 480))[0])
+    settings = [item for group in bed.replies(bytes.fromhex("3400")) for item in group]
+    # Left waist and right hip have different word positions on write and read.
+    before[3] = before[11] = 95
+    assert bytes([98]) + b"".join(n.to_bytes(2, "big") for n in before) in settings
+    assert bytes.fromhex("6610000000000000002a01e0") in settings
+    assert bytes.fromhex("6620000000000000001e0000") in settings
 
 
 def test_profile_and_discovery():
@@ -216,6 +237,22 @@ async def test_setup_notifications_and_actions(
             const.DOMAIN, service, {"device_id": target, **fields}, blocking=True
         )
 
+    # A different tile cannot supply either half of this tile's settings.
+    report(bytes.fromhex("66200000000000000021001e"))
+    for timer, value in ((False, 42), (True, 60)):
+        with pytest.raises(ServiceValidationError):
+            await bed.heat("left", 0, timer, value)
+    # An invalid replacement pair cannot authorize reusing the old 480-minute timer.
+    for invalid_pair in ("000000", "2301e1"):
+        report(bytes.fromhex("6610000000000000002301e0"))
+        report(bytes.fromhex("661000000000000000" + invalid_pair))
+        with pytest.raises(ServiceValidationError):
+            await bed.heat("left", 0, False, 42)
+        assert coordinator.controller_state["sensai_left_zone_1_temperature"] is None
+        assert coordinator.controller_state["sensai_left_zone_1_timer"] is None
+        assert coordinator.controller_state["sensai_left_zone_2_timer"] == 30
+    sent.assert_not_awaited()
+
     zones = ["left_waist", "right_hip"]
     with pytest.raises(ServiceValidationError):
         await action("sensai_set_firmness", zones=zones, level=20)
@@ -243,6 +280,28 @@ async def test_setup_notifications_and_actions(
         await queued
     sent.assert_not_awaited()
     report(b"\x6b" + SLOTS)
+
+    async def heat(field, value):
+        key = entity(f"sensai_left_zone_1_{field}").entity_id
+        await hass.services.async_call(
+            "number", "set_value", {"entity_id": key, "value": value}, blocking=True
+        )
+
+    report(bytes.fromhex("66100000000000000023001e"))
+    async with bed.ble_lock:
+        queued_heat = asyncio.create_task(bed.heat("left", 0, False, 42), eager_start=True)
+        report(bytes.fromhex("66100000000000000023002d"))
+    with pytest.raises(ServiceValidationError):
+        await queued_heat
+    sent.assert_not_awaited()
+    await heat("temperature", 42)
+    await heat("timer", 60)
+    assert [_mi_items(call.args[1])[0] for call in sent.await_args_list] == [
+        bytes.fromhex("6610ffffffffffffff2a002d"),
+        bytes.fromhex("6610ffffffffffffff2a003c"),
+    ]
+    sent.reset_mock()
+
     await action("sensai_set_firmness", zones=zones, level=20)
     report(b"\x8b" + bytes(40))
     await action("sensai_set_firmness", zones=zones, level=20)
@@ -339,21 +398,47 @@ def test_two_way_wire(instant, local):
         assert first_alarm_clock is None and clock and stream.device and stream.published
 
 
-async def test_stale_setup_name_never_enables_the_writer(hass, monkeypatch, mock_bleak_client):
+@pytest.mark.parametrize(
+    ("selected", "stuck"), [("M61S-012", False), ("H126-012", False), ("H126-012", True)]
+)
+async def test_probe_requires_matching_name_and_released_link(
+    hass, monkeypatch, mock_bleak_client, selected, stuck
+):
     device_name = "H126-012"
     receiver(mock_bleak_client, device_name)
+    if stuck:
+        mock_bleak_client.disconnect = AsyncMock()
     evidence, device = _fresh_gate("hci0", -55)
     device.address, device.name = ADDRESS, device_name
     monkeypatch.setattr(
-        config_flow, "async_wait_for_advertisement", AsyncMock(return_value=(evidence, device))
+        config_flow, "async_gate_connection", MagicMock(return_value=(evidence, device))
     )
     monkeypatch.setattr(
         "bleak_retry_connector.establish_connection", AsyncMock(return_value=mock_bleak_client)
     )
+    monkeypatch.setattr(config_flow, "discover_services", AsyncMock(return_value=True))
     flow = config_flow.AdjustableBedConfigFlow()
-    flow.hass = hass
-    report = await flow._probe_capabilities(ADDRESS, None, "sensai", sensai_name="M61S-012")
-    assert report.error and not report.writable_count
+    flow.hass, flow.context = hass, {}
+    flow._pending_entry = {"address": ADDRESS, const.CONF_BED_TYPE: const.BED_TYPE_SENSAI}
+    tracked = []
+    report = await flow._probe_capabilities(
+        ADDRESS, None, "sensai", sensai_name=selected, client_tracker=tracked.append
+    )
+    assert tracked == ([mock_bleak_client] if stuck else [mock_bleak_client, None])
+    if selected != device_name:
+        assert report.error and not report.writable_count
+    elif stuck:
+        assert report.error and not report.connected
+        assert flow._retained_operation_client is mock_bleak_client
+        checklist = await flow._format_capabilities(report)
+        assert "couldn't disconnect" in checklist and "Couldn't connect" not in checklist
+        retry = AsyncMock()
+        flow.operation.result = await flow._async_guarded_worker(retry)
+        retry.assert_not_awaited()
+        form = await flow.async_step_verify_connection()
+        assert "couldn't disconnect" in form["description_placeholders"]["capabilities"]
+    else:
+        assert not report.error and report.connected and report.writable_count == 1
     mock_bleak_client.write_gatt_char.assert_not_awaited()
 
 

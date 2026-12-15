@@ -8,7 +8,7 @@ from homeassistant.helpers import config_validation as cv
 from ...const import DOMAIN
 from ...errors import invalid
 from ...import_executor import async_import_modules
-from ...profiles.sensai import SIDES, ZONES
+from ...profiles.sensai import FIRMNESS, SIDES, ZONES
 from ...services import DEVICE_IDS, SIDE_FIELD, _call_targets, _preflight_and_execute, _whole_number
 
 
@@ -58,7 +58,10 @@ def register_services(hass: HomeAssistant) -> None:
             {
                 **target,
                 vol.Required("zones"): vol.All([vol.In(zones)], vol.Length(min=1)),
-                vol.Required("level"): vol.All(_whole_number, vol.In(range(15, 101, 5))),
+                vol.Required("level"): vol.All(
+                    _whole_number,
+                    vol.In(FIRMNESS.values),
+                ),
             }
         ),
     )

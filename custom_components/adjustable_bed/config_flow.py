@@ -750,6 +750,10 @@ _CHECK_FALLBACKS: Final[dict[str, str]] = {
     ),
     "check_not_found": "❌ The bed wasn't found. It may be out of range or asleep.",
     "check_found": "✅ Bed found over Bluetooth",
+    "check_disconnect_failed": (
+        "❌ Home Assistant connected to the bed but couldn't disconnect after the check. "
+        "Wait for the connection to close, then try again."
+    ),
     "check_not_connected": (
         "❌ Couldn't connect. Beds allow one connection at a time, so close the bed's app "
         "and put the remote down, or move the bed closer."
@@ -2963,6 +2967,7 @@ class CapabilityReport:
     # Set when the bed had not advertised recently enough to be worth calling
     # establish_connection on at all (issue #458).
     freshness: FreshnessStatus | None = None
+    disconnect_failed: bool = False
 
 
 class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN):
@@ -9352,6 +9357,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_EMONS,
                 BED_TYPE_FLEXX_LINK,
                 BED_TYPE_MPE_V2,
+                BED_TYPE_SENSAI,
             )
         )
         if is_cheers_smart_butler:
@@ -10910,6 +10916,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 report.a8rm_receiver_verified = False
                                 report.error = str(BedNotConnectedError())
                             if must_release_client and client.is_connected:
+                                report.disconnect_failed = True
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
             if is_okin_key_remote:
@@ -10970,7 +10977,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if is_morpheus:
                 report.connected = False
                 report.morpheus_receiver_valid = False
-            if is_stareep:
+            if is_stareep or bed_type == BED_TYPE_SENSAI:
                 report.connected = False
             if bed_type == BED_TYPE_AXIS:
                 report.connected = False
@@ -11152,6 +11159,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and report.error
         ):
             return f"❌ {report.error}"
+        if report.disconnect_failed:
+            return await line("check_disconnect_failed")
         if report.freshness is FreshnessStatus.DEVICE_UNRESOLVED:
             # The bed answered a scan, so "wake it up" would be wrong advice.
             return await line("check_unresolved")
@@ -11387,10 +11396,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         probe = result.payload if result is not None else None
         report = probe if isinstance(probe, CapabilityReport) else None
         if report is None:
-            # The operation state is gone (a direct call, or a flow restored
-            # without it). Say so rather than running a blocking probe here:
-            # this is the step that exists so that nothing blocks.
-            report = CapabilityReport(freshness=FreshnessStatus.MISSING)
+            # A retained link can block a retry before its probe produces a report.
+            report = CapabilityReport(
+                freshness=FreshnessStatus.MISSING,
+                disconnect_failed=(
+                    result is not None and result.detail == "setup_connection_still_connected"
+                ),
+            )
 
         address = self._pending_entry.get(CONF_ADDRESS)
         bed_type = self._pending_entry.get(CONF_BED_TYPE)
