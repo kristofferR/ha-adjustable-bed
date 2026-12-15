@@ -275,6 +275,7 @@ from .const import (
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_STAREEP,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_KING_KOIL,
@@ -887,6 +888,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "casper_sleep_sxb": "Casper Base sleep sensor (name starts with HJ-)",
 
     BED_TYPE_CARESSE_LIMOSS: "Caresse app (Limoss)",
+    BED_TYPE_STAWETT_REMOTE: "stawett Remote",
     BED_TYPE_FSM_RELAX: "FSM Relax app",
 
     BED_TYPE_STARCODE_M5X5: "AdjustableM5X5 app",
@@ -2503,20 +2505,17 @@ def _detect_shared_app_candidates(
                 result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), bed_type]))
                 result.signals.append(signal)
     raw = getattr(getattr(service_info, "advertisement", None), "raw", None)
-    if (
-        (first.name(BED_TYPE_CARESSE_LIMOSS) or (
-            isinstance(raw, bytes) and matches_fsm_relax_candidate(service_info.name, raw)
-        ))
-        and not any(signal.startswith("excluded:") for signal in result.signals)
-    ):
-        signal = "name:caresse_limoss_app_candidate"
-        if result.bed_type is None:
-            result = DetectionResult(BED_TYPE_CARESSE_LIMOSS, 0.3, [*result.signals, signal])
-        elif result.bed_type != BED_TYPE_CARESSE_LIMOSS:
-            result.ambiguous_types = list(dict.fromkeys([
-                *(result.ambiguous_types or ()), BED_TYPE_CARESSE_LIMOSS,
-            ]))
-            result.signals.append(signal)
+    if not any(signal.startswith("excluded:") for signal in result.signals):
+        raw_match = isinstance(raw, bytes) and matches_fsm_relax_candidate(service_info.name, raw)
+        for bed_type in (BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE):
+            if not (first.name(bed_type) or raw_match):
+                continue
+            signal = f"name:{bed_type}_app_candidate"
+            if result.bed_type is None:
+                result = DetectionResult(bed_type, 0.3, [*result.signals, signal])
+            elif result.bed_type != bed_type:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), bed_type]))
+                result.signals.append(signal)
     if first.name("kingkoil") and not any(signal.startswith("excluded:") for signal in result.signals):
         if result.bed_type is None:
             result = DetectionResult("kingkoil", 0.3, [*result.signals, "name:kingkoil_app_candidate"])

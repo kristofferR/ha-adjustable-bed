@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SOLACE,
     BED_TYPE_STARCODE_ABM5_4,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     CONF_BACK_MAX_ANGLE,
@@ -1486,7 +1487,7 @@ class AdjustableBedCoordinator(
 
     def remember_limoss_keyboard_capabilities(self, body: bytes) -> None:
         """Persist the selected keyboard app's capability reply for offline entities."""
-        if self._bed_type not in (BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS):
+        if self._bed_type not in (BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE):
             raise ValueError("The capability reply belongs to a Limoss keyboard app")
         capabilities = dict(self.entry.data.get("capabilities") or {})
         if capabilities.get(self._bed_type) == body.hex():

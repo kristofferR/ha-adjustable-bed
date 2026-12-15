@@ -830,3 +830,11 @@ The profile owns twenty keyboard tables, a process-wide frame counter and
 its separate keyboard and memory release bursts. The shared keyboard
 controller handles current-link admission, ordered queries, local raw memories
 and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).
+
+## stawett Remote
+
+The Limoss DD codec reproduces all 49 stawett Remote 1.3 vectors. An
+independent layout fixture matches every key and empty cell in the Caresse
+tables. The two apps share the keyboard and memory workflows. Each keeps
+its own counter, stored positions and control names. [stawett Remote](../beds/limoss.md#stawett-remote)
+selects FFE1 directly and requests writes without response.
