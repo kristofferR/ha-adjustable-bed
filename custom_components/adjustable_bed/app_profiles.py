@@ -36,6 +36,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
@@ -458,6 +459,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     BED_TYPE_NORDIC_ERGO: SideProfile("Nordic-Ergo", frozenset({CONF_HAS_MASSAGE}), variant_owned=True),
     "progressive_sleep": SideProfile(
         "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
+    ),
+    BED_TYPE_AVANTI_MOTION: SideProfile(
+        "Avanti Motion", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
     ),
     BED_TYPE_NEOMOTION: SideProfile(
         "NeomotionF", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
