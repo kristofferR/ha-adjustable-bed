@@ -47,7 +47,9 @@ def test_adaptiq_two_way(sid: str, instant: int) -> None:
     assignment = writes["profile:assignments"]
     assert assignment[-2][1:] == (wire.SLOTS["side"], assignment[0][2])
     assert assignment[-1][1:] == (wire.DETECTION, "01")
-    assert writes["profile:remove"][-1][1:] == (wire.DETECTION, "00")
+    removal = writes["profile:remove"]
+    assert removal[0][1:] == (wire.DETECTION, "00")
+    assert removal[1][1:] == (wire.SLOTS["side"], "00" * 20)
     updates = [(row[3], row[4]) for row in published]
     for key, value in (
         ("relaxation", "gentle_sway"),

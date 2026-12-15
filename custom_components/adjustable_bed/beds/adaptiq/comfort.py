@@ -101,11 +101,16 @@ class Comfort:
             saved["separate_position"],
         )
 
-    def slots(self) -> list[wire.Write]:
-        return [
-            wire.slot(key, self.positions[key].levels if key in self.assigned else wire.EMPTY)
-            for key in wire.SLOTS
-        ]
+    def slots(self, posture: str | None = None) -> list[wire.Write]:
+        keys = (posture,) if posture is not None else tuple(wire.SLOTS)
+        # A failed write or lost link must never leave detection using a cleared slot.
+        writes = []
+        if any(key not in self.assigned for key in keys):
+            writes.append(wire.detection(False))
+        for key in keys:
+            levels = self.positions[key].levels if key in self.assigned else wire.EMPTY
+            writes.append(wire.slot(key, levels))
+        return writes
 
 
 @dataclass(frozen=True, slots=True)
@@ -213,7 +218,10 @@ def plan(
             enabled=current.complete and (current.enabled if enabled is None else enabled),
             reapply=current.reapply if reapply is None else reapply,
         )
-        return Plan(current, [*current.slots(), wire.detection(current.enabled), *targets])
+        writes = current.slots()
+        if current.complete:
+            writes.append(wire.detection(current.enabled))
+        return Plan(current, [*writes, *targets])
 
     key = selected.posture
     if key not in wire.SLOTS:
@@ -252,21 +260,16 @@ def plan(
         current, positions=positions, assigned=tuple(k for k in wire.SLOTS if k in assignments)
     )
     if operation == "save_main":
-        return Plan(
-            current,
-            [wire.slot(key, selected.levels if key in assignments else wire.EMPTY), *targets],
-        )
+        return Plan(current, [*current.slots(key), *targets])
+    if not current.complete:
+        current = replace(current, enabled=False)
     if operation in ("onboarding_assign", "onboarding_remove"):
         # Onboarding sends the computed preset even when clearing its local assignment.
         writes = [wire.slot(key, selected.levels)]
+        if not current.complete:
+            writes.append(wire.detection(False))
     else:
         writes = current.slots()
-    if (
-        operation in ("remove", "unassign", "onboarding_remove", "onboarding_assign")
-        and not current.complete
-    ):
-        current = replace(current, enabled=False)
-        writes.append(wire.detection(False))
     if operation == "save_position":
         writes.extend(targets)
     return Plan(current, writes)

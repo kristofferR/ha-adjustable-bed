@@ -105,6 +105,6 @@ class Position:
                 deltas[zone] = math.floor(value + 0.5)
         else:
             i = zone - 1
-            start = _clip(self.baseline[i]) / 10 + self.general / 10
-            deltas[i] = math.floor((value - start) * 10 + 0.5)
+            # Invert levels() before clipping so the requested target is absolute.
+            deltas[i] = round(value * 10) - self.baseline[i] - self.general
         return replace(self, adjustments=tuple(deltas))

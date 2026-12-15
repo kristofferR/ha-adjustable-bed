@@ -302,6 +302,11 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
                     self.forward_controller_state_updates(*link.feedback.remaining())
                 elif write.uuid == wire.DETECTION:
                     link.feedback.detection = commanded.detection
+            elif (
+                write.uuid == wire.DETECTION and not commanded.detection and link.feedback.detection
+            ):
+                # A notification during the off write still reports detection on.
+                raise invalid("adaptiq_disable_detection")
 
     def profile_plan(self, operation: str, **options: Any) -> Plan:
         if (

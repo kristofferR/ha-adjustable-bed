@@ -749,7 +749,7 @@ stores the calculated settings separately for each mattress.
 | Operation | What it does |
 |---|---|
 | `apply`, `select_posture` | Send all five zones. Choose `back`, `belly`, `side` or `undefined` for calculation. A new posture uses the selected adjustments until you save its own. Replace `general` with an integer from −5 through 5 or supply five integer `adjustments`. |
-| `edit_zone`, `store_edit` | Set `zone` (1–5) to `level` (0–1). The first sends all recalculated targets. The store version sends only that zone. |
+| `edit_zone`, `store_edit` | Set `zone` (1–5) to an absolute `level` (0–1 in tenths), even if the suggested firmness exceeds the slider range. The first sends all recalculated targets. The store version sends only that zone. |
 | `onboarding_edit` | Reproduce the app's initial setup. Sliders 1–4 set the next zone's adjustment to zero or one. Slider 5 sends all five unchanged. Use `edit_zone` for ordinary changes. |
 | `preview_code`, `import_code` | Supply a seven-digit `comfort_code` as text. Preview needs a defined body shape and immediately changes the bed without saving. Import sends the targets again and selects the result. Neither writes the automatic presets. |
 | `reset_zones`, `reset` | Clear zone adjustments while keeping the overall adjustment, or clear both. Both send all targets. |
@@ -759,7 +759,11 @@ stores the calculated settings separately for each mattress.
 | `generate` | Copy the selected adjustments to missing postures and send all presets. Existing presets stay intact. Assign the source first to assign the generated postures too. |
 | `save_main` | Send the selected preset and current targets. Set `assigned` to true to assign this position, or false to preserve a different assignment. An unassigned preset sends zeros. |
 | `save_profile`, `save_position` | Send all presets. Saving a position also sends the current targets. Use `assign` to replace an automatic preset with a different imported position. |
-| `select_profile` | Send all presets, detection status and targets. Set `enabled` to request detection with three assigned presets. Set `reapply` to true to send the presets and targets on subsequent connections, or false to stop doing so. |
+| `select_profile` | Update presets, detection and targets. Set `enabled` to request detection with three assigned presets. Set `reapply` to true to send the presets and targets on subsequent connections, or false to stop doing so. |
+
+Before clearing any unassigned preset, the integration turns off detection.
+If that write fails, it leaves the presets untouched. This also applies when
+restoring an incomplete profile on reconnect.
 
 Set `confirmed: true` for import, reset, assignment, removal, generation, saves
 and profile selection. For the calculations and feedback see

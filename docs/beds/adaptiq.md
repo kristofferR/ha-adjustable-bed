@@ -214,7 +214,9 @@ For a suggested profile, start each zone at five and add the posture and body
 adjustments above. Subtract 2.5 for 0–50 kg or 1.67 for 51–69 kg. Add 2.5
 from 100 through 2147483646 kg. Otherwise leave the value unchanged. Round
 ties upward, add the general and zone adjustments, clamp to 0–10 and divide
-by ten. Undefined posture supports calculation only.
+by ten. Undefined posture supports calculation only. An absolute zone edit
+uses the full baseline before clipping to calculate the adjustment. This keeps
+the requested level even when the suggested baseline falls outside 0–10.
 
 A comfort code starts with 0 for back, 1 for stomach or 2 for side. Each of
 the next five digits represents its level minus one. The last digit is the
@@ -228,7 +230,8 @@ another posture or resetting only the zones.
 
 A sweep writes all five targets in order at the [profile interval](#choosing-a-profile),
 including unchanged values. Bulk preset writes run in side, back, stomach order
-without added delays. A changed connection interrupts the sequence.
+without added delays. If a preset will be cleared, detection is disabled before
+the first preset write. A changed connection interrupts the sequence.
 
 #### Notifications
 

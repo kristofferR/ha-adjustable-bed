@@ -172,14 +172,73 @@ async def test_profile_workflows_use_real_action(profile, mattress):
     assert "weight_kg" not in json.dumps(controller.persisted_app_state)
 
 
+@pytest.mark.parametrize(
+    ("body", "kg", "posture", "zone", "general"),
+    [("a_type", 100, "belly", 3, 0), ("v_type", 50, "side", 2, 2)],
+)
+async def test_absolute_edits_outside_the_baseline_range(
+    profile, mattress, body, kg, posture, zone, general
+):
+    ctrl, _, _ = mattress
+    await profile("apply", body=body, weight_kg=kg, posture=posture, general=general)
+    selected = Comfort.restore(ctrl.persisted_app_state).selected
+    assert not 0 <= selected.baseline[zone - 1] <= 10
+    sent = await profile("edit_zone", zone=zone, level=0.5)
+    assert sent[zone - 1] == (wire.TARGET[zone - 1], "0000003f")
+    assert await profile("store_edit", zone=zone, level=0.3) == [
+        (wire.TARGET[zone - 1], "9a99993e")
+    ]
+    assert Comfort.restore(ctrl.persisted_app_state).selected.levels[zone - 1] == 0.3
+
+
+@pytest.mark.parametrize("operation", ["remove", "unassign", "select_profile"])
+async def test_failed_detection_shutdown_preserves_presets(profile, mattress, operation):
+    ctrl, client, _ = mattress
+    await profile("assign", body="square", weight_kg=80)
+    await profile("generate")
+    await profile("select_profile", enabled=True)
+    saved = ctrl.persisted_app_state
+
+    async def fail_shutdown(char, _data, **_kwargs):
+        if char.uuid == wire.DETECTION:
+            raise BedNotConnectedError
+
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = fail_shutdown
+    kwargs = {"body": "oval", "weight_kg": 80} if operation == "select_profile" else {}
+    with pytest.raises(BedNotConnectedError):
+        await ctrl.profile_action(operation, **kwargs)
+    assert _writes(client) == [(wire.DETECTION, "00")]
+    assert ctrl.persisted_app_state == saved
+
+
+async def test_incomplete_restore_stops_on_conflicting_detection_feedback(profile, mattress):
+    ctrl, client, _ = mattress
+    sent = await profile("select_profile", body="oval", weight_kg=80, reapply=True)
+    assert sent[:2] == [(wire.DETECTION, "00"), (wire.SLOTS["side"], "00" * 20)]
+    char, handler = next(
+        c.args for c in client.start_notify.await_args_list if c.args[0].uuid == wire.DETECTION
+    )
+
+    async def still_enabled(*_args, **_kwargs):
+        handler(char, bytearray(b"\x01"))
+
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = still_enabled
+    with pytest.raises(ServiceValidationError, match="Turn off automatic"):
+        await ctrl.async_after_connect(None)
+    assert _writes(client) == [(wire.DETECTION, "00")]
+
+
 async def test_assignment_and_confirmation(profile, mattress):
     ctrl, client, _ = mattress
     with pytest.raises(ServiceValidationError):
         await profile("assign", body="square", weight_kg=80, confirmed=False)
     assert not _writes(client)
     sent = await profile("assign", body="square", weight_kg=80)
-    assert [u for u, _ in sent] == list(wire.SLOTS.values())
-    assert sent[0][1] == sent[2][1] == "00" * 20
+    assert sent[0] == (wire.DETECTION, "00")
+    assert [u for u, _ in sent[1:]] == list(wire.SLOTS.values())
+    assert sent[1][1] == sent[3][1] == "00" * 20
     with pytest.raises(ServiceValidationError):
         await ctrl.controller_switch_specs[0].set_fn(ctrl, True)
     sent = await profile("generate")
@@ -196,13 +255,16 @@ async def test_assignment_and_confirmation(profile, mattress):
     assert len(await profile("save_main", assigned=False)) == 5
     assert (await profile("save_main", assigned=True))[0] == sent[1]
     assert await profile("onboarding_remove") == [sent[1], (wire.DETECTION, "00")]
-    assert (await profile("save_main"))[0] == (wire.SLOTS["back"], "00" * 20)
+    assert (await profile("save_main"))[:2] == [
+        (wire.DETECTION, "00"),
+        (wire.SLOTS["back"], "00" * 20),
+    ]
     assert await profile("onboarding_assign") == [sent[1]]
-    assert (await profile("unassign"))[-1] == (wire.DETECTION, "00")
+    assert (await profile("unassign"))[0] == (wire.DETECTION, "00")
     assert await profile("onboarding_toggle", enabled=True) == [sent[1], (wire.DETECTION, "01")]
     assert len(await profile("save_position")) == 8
     assert len(await profile("save_profile")) == 3
-    assert (await profile("remove"))[-1] == (wire.DETECTION, "00")
+    assert (await profile("remove"))[0] == (wire.DETECTION, "00")
     assert await profile("onboarding_toggle", enabled=True) == [(wire.DETECTION, "00")]
     assert await profile("store_edit", zone=2, level=0.4) == [(wire.TARGET[1], "cdcccc3e")]
     assert (await profile("edit_zone", zone=1, level=0.9))[0] == (wire.TARGET[0], "6666663f")
@@ -212,14 +274,13 @@ async def test_import_does_not_replace_an_assigned_preset(profile):
     assigned = await profile("assign", body="square", weight_kg=80)
     targets = await profile("import_code", comfort_code="0234560")
     selection = await profile("select_profile")
-    assert selection[:3] == assigned
-    assert selection[4:] == targets
+    assert selection == assigned + targets
     assert await profile("generate") == assigned
     assert await profile("save_profile") == assigned
     assert await profile("save_position") == assigned + targets
     assert await profile("save_main") == targets
     assert (await profile("save_main", assigned=False)) == targets
-    assert (await profile("save_main", assigned=True))[0] != assigned[1]
+    assert (await profile("save_main", assigned=True))[0] != assigned[2]
 
 
 async def test_feedback_and_toggle_through_entities(hass, mattress):
@@ -412,7 +473,8 @@ async def test_reported_detection_guards_first_assignment(profile, mattress):
         await profile("assign", body="square", weight_kg=80)
     assert not _writes(client)
     await ctrl.controller_switch_specs[0].set_fn(ctrl, False)
-    assert len(await profile("assign", body="square", weight_kg=80)) == 3
+    sent = await profile("assign", body="square", weight_kg=80)
+    assert [key for key, _ in sent] == [wire.DETECTION, *wire.SLOTS.values()]
 
 
 @pytest.mark.parametrize("report_duration", (False, True))
