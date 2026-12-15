@@ -764,6 +764,8 @@ async def test_raw_capture_scopes_filter_to_matching_services(hass):
     await capture._handle_notification("unexpected-notifier", message)
     await capture._handle_notification(unrelated.characteristics[1].uuid, message)
     assert [event.data_hex for event in capture._notifications] == [REDACTED, message.hex()]
+    assert capture._notification_payloads["unexpected-notifier"][-1] == bytes(len(message))
+    assert capture._notification_payloads[unrelated.characteristics[1].uuid][-1] == message
 
 
 async def test_late_clock_and_record_are_awaited_on_the_starting_session():
