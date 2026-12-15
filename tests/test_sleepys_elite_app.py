@@ -546,7 +546,7 @@ async def test_brightness_ui_zero_is_off_but_controller_zero_is_brightness() -> 
 
     with pytest.raises(ValueError, match="enabled under-bed lighting"):
         await controller.set_light_slider_value(0)
-    controller._app_fields["field_0x53"] = 1
+    controller._app_fields["field_0x47"] = True
     await controller.set_light_slider_value(0)
     off = controller._write_route.await_args.args[0]
     assert off.builder == "turnoffUnderbedLighting"
@@ -559,35 +559,48 @@ async def test_brightness_ui_zero_is_off_but_controller_zero_is_brightness() -> 
     controller._write_route.assert_awaited_once()
 
 
-async def test_palette_number_requires_enabled_lights_and_is_one_shot() -> None:
-    controller = _controller("BOX25_STAR", connected=True)
+@pytest.mark.parametrize("selector", ["BOX25", "BOX25_STAR"])
+@pytest.mark.parametrize(("packed", "enabled"), [(0x03, True), (0x20, False), (0x23, True), (0, False)])
+async def test_light_controls_follow_the_reported_palette_not_brightness(
+    selector: str, packed: int, enabled: bool,
+) -> None:
+    controller = _controller(selector, connected=True)
     controller._write_route = AsyncMock()
     characteristic = SimpleNamespace(uuid="6E400003-B5A3-F393-E0A9-E50E24DCCA9E")
     controller._notify_characteristic = characteristic
-    status = bytearray(16)
-    status[:2] = b"\xa5\x0b"
-
     with pytest.raises(ValueError, match="enabled under-bed lighting"):
         await controller.set_light_color_code(7)
+    status = bytearray.fromhex("a50b0000025804050600000000000010")
+    status[14] = packed
     controller._handle_notification(characteristic, status)
-    assert controller._app_fields["field_0x53"] == 0
-    with pytest.raises(ValueError, match="enabled under-bed lighting"):
+    assert controller._app_fields["field_0x47"] is enabled
+    assert controller._app_fields["field_0x53"] == packed >> 4
+    if enabled:
         await controller.set_light_color_code(7)
-    controller._write_route.assert_not_awaited()
+        await controller.set_light_slider_value(6)
+        expected = (
+            ["5ae00401070000a5", "5ae00400060000a5"]
+            if selector == "BOX25_STAR" else ["04e001070000", "04e000060000"]
+        )
+        assert [call.args[0].payload.hex() for call in controller._write_route.await_args_list] == expected
+    else:
+        with pytest.raises(ValueError, match="enabled under-bed lighting"):
+            await controller.set_light_color_code(7)
+        with pytest.raises(ValueError, match="enabled under-bed lighting"):
+            await controller.set_light_slider_value(6)
+        controller._write_route.assert_not_awaited()
 
-    status[14] = 0x10
-    controller._handle_notification(characteristic, status)
-    assert controller._app_fields["field_0x53"] == 1
-    await controller.set_light_color_code(7)
-    route = controller._write_route.await_args.args[0]
-    assert route.payload == bytes.fromhex("5A E0 04 01 07 00 00 A5")
-    controller._write_route.assert_awaited_once()
+    # The same massage report enables both controls regardless of the light.
+    controller._write_route.reset_mock()
+    await controller.set_massage_intensity("all", 4)
+    await controller.set_massage_timer_code(2)
+    assert controller._write_route.await_count == 2
 
 
 @pytest.mark.parametrize(("level", "wire_level"), [(0, 0), (1, 2), (7, 8)])
 async def test_massage_intensity_commit_maps_once_without_stop(level: int, wire_level: int) -> None:
     controller = _controller("BOX25", connected=True)
-    controller._app_fields["field_0x4b"] = 1
+    controller._app_fields["field_0x13"] = 1
     controller._write_route = AsyncMock()
 
     await controller.set_massage_intensity("all", level)
@@ -615,10 +628,18 @@ async def test_massage_values_require_active_state_and_time_commit_skips_same_co
     with pytest.raises(ValueError, match="active massage"):
         await controller.set_massage_intensity("all", 2)
 
+    # A nonzero timer and a lit palette do not mean massage is running.
     status[4:6] = (1200).to_bytes(2, "big")
     status[14] = 1
     controller._handle_notification(characteristic, status)
-    assert controller._app_fields["field_0x4b"] == 1
+    with pytest.raises(ValueError, match="active massage"):
+        await controller.set_massage_intensity("all", 2)
+    with pytest.raises(ValueError, match="active massage"):
+        await controller.set_massage_timer_code(3)
+    status[7] = 3
+    status[14] = 0
+    controller._handle_notification(characteristic, status)
+    assert controller._app_fields["field_0x13"] == 3
     assert controller._app_fields["field_0x0b"] == 2
     await controller.set_massage_timer_code(2)
     controller._write_route.assert_not_awaited()
@@ -646,8 +667,8 @@ async def test_box25_dynamic_end_values_match_canonical_frames(
 ) -> None:
     controller = _controller("BOX25", connected=True)
     controller._write_route = AsyncMock()
-    controller._app_fields["field_0x4b"] = 1
-    controller._app_fields["field_0x53"] = 1
+    controller._app_fields["field_0x13"] = 1
+    controller._app_fields["field_0x47"] = True
     operation = getattr(controller, operation_name)
     clock = _VirtualClock()
     with (
@@ -664,7 +685,7 @@ async def test_box25_dynamic_end_values_match_canonical_frames(
 async def test_starcode_positive_intensity_keeps_duplicate_wire_slots() -> None:
     controller = _controller("BOX25_STAR", connected=True)
     controller._write_route = AsyncMock()
-    controller._app_fields["field_0x4b"] = 1
+    controller._app_fields["field_0x13"] = 1
     clock = _VirtualClock()
     with (
         patch.object(controller, "_monotonic", clock.monotonic),
