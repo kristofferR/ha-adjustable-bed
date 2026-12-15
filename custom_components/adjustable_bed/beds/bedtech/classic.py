@@ -1029,9 +1029,6 @@ class BedTechClassicController(RichmatMHAppController):
                 self._snore_enabled = False
                 self.forward_controller_state_updates(SNORE_ENABLED(False), SNORE_KEY("off"))
             self._persist_snapshot()
-        if event.kind == "init" and event.data.startswith("6e23"):
-            # Reported LED state has its own consumer, independent of c0's dead listener.
-            self._apply_lock(event.data[6:8], event.data[4:6])
         # The 6e21 INIT handler compares byte1, so it never selects a snore value.
         super()._apply(event)
 
