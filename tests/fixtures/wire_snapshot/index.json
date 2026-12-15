@@ -1064,6 +1064,19 @@
       "gmmotor_sleep_mm",
       "gmmotor_sleep_sxb"
     ],
+    "gmmotors_302": [
+      "gmmotors_302",
+      "gmmotors_302:p1:b8tt",
+      "gmmotors_302:p1:berm",
+      "gmmotors_302:p1:gvrm",
+      "gmmotors_302:p1:i1rm",
+      "gmmotors_302:p1:t1rm",
+      "gmmotors_302:p1:u3rm",
+      "gmmotors_302:p1:ukrm",
+      "gmmotors_302:p2:i4rm",
+      "gmmotors_302:p2:te00",
+      "gmmotors_302:p2:v8rm"
+    ],
     "goodvibe": [
       "bobpowerbase",
       "bobpowerbase:elite:link_loss",

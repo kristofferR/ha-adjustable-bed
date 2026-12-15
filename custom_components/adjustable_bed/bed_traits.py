@@ -87,6 +87,7 @@ from .const import (
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
@@ -547,6 +548,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_TITAN_ENSO: replace(
         _NO_ANGLES_SCOPED, cancellation_only_stop=True, scoped_hold_release=True,
         owns_device_info_reads=True, single_address_native_both=False, single_command_target=True,
+    ),
+    BED_TYPE_GMMOTORS_302: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,
+        single_address_native_both=False, single_command_target=True,
     ),
     BED_TYPE_ENSO2: replace(_NO_ANGLES_SCOPED, connection_timeout=10, owns_device_info_reads=True),
     "sealy_posturematic": BedTraits(no_angle_feedback=True, connection_scoped_state=True, connection_timeout=5.0),
@@ -1151,6 +1156,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "comfortbase", "coolbase", "customatic_clarity", "customatic_jeromes", BED_TYPE_CUSTOMATIC_DEMO,
      "customatic_remedy", "customatic_zseries", "diagnostic", "doublesleep", "ergo_slim",
      "enso2", "ergomotion_4", "ergomotion_app", "eshine", "fsm_relax", "galaxy",
+     BED_TYPE_GMMOTORS_302,
      "glideaway_motion", "gmmotor", "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "goodvibe",
      "hjbed", "hush_base", "hush_remote", "hush_sleep_mm", "hush_sleep_sxb", "jalon",
      "leggett_lp_legacy", BED_TYPE_ADAPTIQ, "logicdata_air_pump", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,

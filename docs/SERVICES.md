@@ -145,6 +145,8 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`richmat_mh_control`](#richmat_mh_control) | Richmat app: run control | Run one of the selected app and model's controls, read one setting from the bed, or set the app mode used by later controls. |
 | [`richmat_mh_sleep_mode`](#richmat_mh_sleep_mode) | Nisco: sleep sensor mode | Set the separate sleep sensor for one or two sleepers. |
 | [`richmat_legacy`](#richmat_legacy) | SleepEvolution, W.Silver Products (older) and ZERO G: run control | Run a control from the selected app and name prefix, as a press or a save. |
+| [`gmmotors_302_key`](#gm-bed-control-302) | Press a GM Bed Control key | A numbered key on the selected remote. |
+| [`gmmotors_302_recording`](#gm-bed-control-302) | Record or play a sequence | TE00 movement steps, timing and playback controls. |
 | [`enso2_light_color`](#enso-2-accessories) | Set bed light color | Sends one RGB update after the receiver reports a color light. |
 | [`enso2_aroma_schedule`](#enso-2-accessories) | Set aroma schedule | Saves startup and pause times after the receiver reports an aroma accessory. |
 | [`ergosportive_settings`](#ergosportive) | ErgoSportive bed settings | Sets the Flat timer, sleep data storage, anti-snore settings or calibration. |
@@ -1523,6 +1525,35 @@ it is. Galaxy has no separate sleep sensor.
 
 ## GhostBed
 GhostBed app beds support `set_alarm` slots 1–4 with weekdays and `wake_mode_1` (Basic) or `wake_mode_2` (Pro). Both bank reports must be available before editing. `sync_clock` writes HA local time. Confirmed native Delete alarm buttons compact the four records; see [GhostBed](beds/flexispot.md#ghostbed).
+
+## GM Bed Control 3.0.2
+
+Use `adjustable_bed.gmmotors_302_key` with `device_id` and the number in the
+[remote's Key column](beds/richmat.md#germany-motions-gm-bed-control).
+For example, `key: 1` on B8TT raises the head. The same number can have a
+different effect on another remote. Memory buttons recall their position.
+Use `save_preset` with the corresponding slot and `confirmed: true` to save.
+
+For IDRM, V4RM, X1RM and ZR10, use `adjustable_bed.set_alarm` with one
+`device_id`, `enabled: true`, a local `time` such as `"07:15"` and a
+`wake_action` from the [remote's alarm table](beds/richmat.md#germany-motions-gm-bed-control).
+The time must differ from the current minute. The alarm runs once. On V4RM,
+set `massage: true` with a position or choose `wake_action: massage` alone.
+IDRM sends the same command for both positions. To clear the alarm, send
+only `device_id` and `enabled: false`. Both operations check alarm support first.
+
+TE00 uses `adjustable_bed.gmmotors_302_recording`. Supply `device_id` and
+`operation` for each call. Select one standalone receiver per call.
+
+1. Start with `record` and `confirmed: true` to replace the old sequence.
+2. Add one step per call, such as `head_up` with `duration: 1`. See the TE00
+   table for all movements. Use `gap` before each step after the first. Each
+   recorded duration or gap counts from zero, so zero runs for one tick.
+3. Send `finish` with an optional final `gap`.
+4. Send `play` with a limit of 1 to 30 seconds in `duration`. The sequence
+   loops within that limit. `pause` saves the time left in the current step.
+   The next `play` resumes there. `stop` rewinds the sequence.
+   Use `clear` with `confirmed: true` to erase the sequence.
 
 ## GM Control
 

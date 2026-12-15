@@ -2312,6 +2312,8 @@ class Coordinator:
         self.stop_epoch = 0
         self.cancel_counter = 0
         self.connection_generation = 0
+        self.last_connected: datetime.datetime | None = None
+        self.last_disconnect_reason: str | None = None
         # A queued command ends a followed move unless the scenario requests an empty queue.
         self.command_scheduler = SimpleNamespace(token=object(), stop_epoch=0, has_pending=True, active=None)
         self._position_callbacks: set[Callable[[dict[str, float]], None]] = set()
@@ -3133,7 +3135,7 @@ async def _capture(
                 hush_clock and (controller.product[4] or controller.product[10])
             ):
                 time_controls.append("clock")
-            # Linx can only clear slots. Fresh S&S profiles have no wake actions.
+            # Linx can only clear alarms. Fresh S&S profiles have no wake actions.
             alarm = None if scenario.bed_type == "linx" else controller.alarm_capability
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
@@ -3326,6 +3328,10 @@ async def _capture(
                     raise ValueError("wrong persisted identifier")
                 entry = {**scenario.entry_data, **{k: int(v, 16) for k, v in persisted.items()}}
                 controller = await _build(replace(scenario, entry_data=entry), client, zone=clock.zone)
+                if "first_handle" in reconnect:
+                    # The real coordinator retains the lost session's history.
+                    controller._coordinator.last_connected = clock.local_start
+                    controller._coordinator.last_disconnect_reason = "unexpected"
                 commands[key] = await _connect(controller, recorder, clock, reconnect["reconnect"], scanner)
                 # Entity callbacks are bound to the controller that declared them.
                 operations = {

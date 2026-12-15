@@ -236,6 +236,7 @@ from .const import (
     BED_TYPE_GALAXY,
     BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
@@ -592,8 +593,8 @@ from .profile_migration import (
 from .profiles import aeroflex as aeroflex_profile
 from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
+from .profiles import gmmotors_302, lp_control, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
-from .profiles import lp_control, sealy_smart_life, svenson
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
@@ -685,6 +686,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
         BED_TYPE_COSYWORLD, "aminach", "sven", "ergosportive", "roewa", "avek", "active_sleep","topcare", "ai_bed", "intellibed", BED_TYPE_RONCO_MOTION, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_DORSAL, BED_TYPE_ENSO2, BED_TYPE_ERGOBED, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, BED_TYPE_MOODBASE, BED_TYPE_VIVASLEEP, "thrivesleep", "super_colchones", "dreamsense", "muuegm", "awmotion", "flexx_motion", "saatva", "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_CLASSIC_APPS, BED_TYPE_MOTOMOTION, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_GALAXY, BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_ESHINE_OKIN, BED_TYPE_ISLEEP, BED_TYPE_KOMFYD, BED_TYPE_COMFYDS, BED_TYPE_RIZE, BED_TYPE_STARCODE_ABM5_4, BED_TYPE_MOTION_BED, BED_TYPE_VMATBASIC, BED_TYPE_FURNIMOVE,
         BED_TYPE_GMCONTROL,
+        BED_TYPE_GMMOTORS_302,
         BED_TYPE_GMMOTOR, BED_TYPE_OKIMIKI, BED_TYPE_SIMMONS_BLUE, "gmmotor_sleep_mm", "gmmotor_sleep_sxb", "sealy_posturematic", "instant_comfort", BED_TYPE_TRUEMOTION,
      BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_VINDO, BED_TYPE_AMBIENT, "silksnow", BED_TYPE_MOTIONFLEX,
      "customatic_demo", "jobs", "berun", "dynasty_base_a", "junasleep",
@@ -1758,6 +1760,7 @@ _DECLARED_QUESTION_ROUTES: Final = frozenset(
         "superior_sleep",
         "meisemobell",
         BED_TYPE_GMMOTOR,
+        BED_TYPE_GMMOTORS_302,
         BED_TYPE_MOTOMOTION,
         "bedgear",
         "l2motion",
@@ -2918,6 +2921,7 @@ class CapabilityReport:
     iflex_verified_bed_type: str | None = None
     iflex_receiver_error: str | None = None
     alya_transport_valid: bool | None = None
+    gmmotors_302_mismatch: str | None = None
     starcode_transport_valid: bool | None = None
     truemotion_transport_valid: bool | None = None
     avocado_transport_valid: bool | None = None
@@ -9763,6 +9767,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             _LOGGER.debug("Skipping the capability probe for %s: %s", address, evidence.status)
             return report
+        if bed_type == BED_TYPE_GMMOTORS_302:
+            if device.address.casefold() != address.casefold():
+                report.gmmotors_302_mismatch = ""
+                return report
+            if not gmmotors_302.matches_layout(device.name, protocol_variant or ""):
+                report.gmmotors_302_mismatch = gmmotors_302.prefix_key(device.name)
+                return report
         if is_smart_zone:
             from .profiles.smart_zone_bed import MODELS
 
@@ -11746,6 +11757,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS
             and not report.connected
         )
+
+        if (prefix := report.gmmotors_302_mismatch) is not None:
+            if prefix not in gmmotors_302.PREFIXES or self._discovery_info is not None:
+                return self.async_abort(reason="gmmotors_302_receiver_mismatch")
+            # A manual address can reveal its remote for the first time during verification.
+            self._verify_form_shown = False
+            self._manual_data = {**self._pending_entry, CONF_BLE_DEVICE_NAME: prefix}
+            self._manual_data.pop(CONF_PROTOCOL_VARIANT, None)
+            self._recheck_answers = True
+            profile = setup_profile_for(self._manual_data)
+            assert profile is not None
+            return self._show_profile_questions(
+                profile, self._manual_data, {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}
+            )
 
         if report.alya_transport_valid is False:
             self._verify_form_shown = False
