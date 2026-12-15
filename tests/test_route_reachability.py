@@ -60,46 +60,6 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
-def avanti_cases() -> Iterator[Case]:
-    """Avanti Motion 1.2.9 controls by picker selection, including direct entry."""
-    from tests.jiecang_vectors import AVANTI_VECTORS
-
-    literals = {label: bytes.fromhex(value) for label, _, value in AVANTI_VECTORS}
-    tokens = {
-        "livposition": (1, 3),
-        "livlt": (1, 3),
-        "livwell": (7, 8, 9, 10),
-        "livposition_head_split": (11, 12, 13, 14),
-        "livlt_head_split": (11, 12, 13, 14),
-        "livposition_split": (40, 41, 42, 43, 44, 45),
-        "livlt_split": (40, 41, 42, 43, 45),
-        "direct": (7, 8, 9, 10),
-    }
-    for model, selectors in tokens.items():
-        sid = "avanti_motion" if model == "livwell" else f"avanti_motion:{model}"
-        divided = 40 in selectors
-        labels = [
-            "release", "recallA", "recallB", "saveA", "saveB", "yoga",
-            *(f"{preset}{5 if divided else 0}" for preset in ("zg", "flat", "snore")),
-            *(f"move{token}{direction}" for token in selectors for direction in ("up", "down")),
-        ]
-        if not model.startswith("livposition"):
-            pair = ("standardhead", "standardfoot")
-            if model == "livlt_head_split":
-                pair = ("topleft", "topright")
-            elif divided:
-                pair = ("splitleft", "splitright")
-            labels += [
-                "Stop6" if divided else "Stop1", "Chan6" if divided else "Chan1",
-                *(zone + step for zone in pair for step in ("increase0", "increase2", "increase3", "decrease2", "decrease3", "decrease4")),
-            ]
-            if model != "direct":
-                labels.append("toggle2")
-            if model == "livwell":
-                labels.append("human")
-        yield Case("avanti_motion", model, scenario(sid), {key: literals[key] for key in labels})
-
-
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -214,6 +174,46 @@ def alya_cases() -> Iterator[Case]:
             {name: command.encode(profile.protocol) for name, command in profile.commands.items()},
             before=() if running is None else (running,),
         )
+
+
+def avanti_cases() -> Iterator[Case]:
+    """Avanti Motion 1.2.9 controls by picker selection, including direct entry."""
+    from tests.jiecang_vectors import AVANTI_VECTORS
+
+    literals = {label: bytes.fromhex(value) for label, _, value in AVANTI_VECTORS}
+    tokens = {
+        "livposition": (1, 3),
+        "livlt": (1, 3),
+        "livwell": (7, 8, 9, 10),
+        "livposition_head_split": (11, 12, 13, 14),
+        "livlt_head_split": (11, 12, 13, 14),
+        "livposition_split": (40, 41, 42, 43, 44, 45),
+        "livlt_split": (40, 41, 42, 43, 45),
+        "direct": (7, 8, 9, 10),
+    }
+    for model, selectors in tokens.items():
+        sid = "avanti_motion" if model == "livwell" else f"avanti_motion:{model}"
+        divided = 40 in selectors
+        labels = [
+            "release", "recallA", "recallB", "saveA", "saveB", "yoga",
+            *(f"{preset}{5 if divided else 0}" for preset in ("zg", "flat", "snore")),
+            *(f"move{token}{direction}" for token in selectors for direction in ("up", "down")),
+        ]
+        if not model.startswith("livposition"):
+            pair = ("standardhead", "standardfoot")
+            if model == "livlt_head_split":
+                pair = ("topleft", "topright")
+            elif divided:
+                pair = ("splitleft", "splitright")
+            labels += [
+                "Stop6" if divided else "Stop1", "Chan6" if divided else "Chan1",
+                *(zone + step for zone in pair for step in ("increase0", "increase2", "increase3", "decrease2", "decrease3", "decrease4")),
+            ]
+            if model != "direct":
+                labels.append("toggle2")
+            if model == "livwell":
+                labels.append("human")
+        yield Case("avanti_motion", model, scenario(sid), {key: literals[key] for key in labels})
 
 
 def axisdrive_cases() -> Iterator[Case]:
@@ -360,14 +360,111 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def intex_cases() -> Iterator[Case]:
+    """Run every key pair for each screen, including the shared Stop route."""
+    from custom_components.adjustable_bed.profiles.intex import PROFILES
+
+    for sid in scenario_ids("intex"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.entry_data["product_type"]]
+        yield Case(
+            "intex", profile.screen.name, setup,
+            {
+                f"{control}:{'hold' if held else 'tap'}": profile.frame(control, held=held)
+                for control in profile.keys for held in (False, True)
+            },
+        )
+
+
+def stawett_cases() -> Iterator[Case]:
+    """Every keyboard and memory body with any low byte of the app counter."""
+    from scripts.wire_beds.fsm_relax import STAWETT_LAYOUTS
+    from scripts.wire_beds.limoss import dd_frame
+
+    @functools.cache
+    def frames(body: bytes) -> tuple[bytes, ...]:
+        return tuple(dd_frame(body, sequence) for sequence in range(256))
+
+    for layout, keys in STAWETT_LAYOUTS.items():
+        product, count, *options = layout.split("/")
+        features = int(options[0]) if options else 0
+        settings = {
+            "product_type": "chair" if product == "chair" else "bed",
+            "has_light": bool(features & 1),
+            "has_massage": bool(features & 2),
+        }
+        rows = {
+            f"key {op:02x}": frames(bytes((op, 0, 0, 0, 0)))
+            for op in (*keys, 0x80, 0x03, 0x05) if op is not None
+        }
+        for index, position in enumerate((48, -96, 144, 192)[:int(count) // 2], 1):
+            axis = index * 16
+            rows[f"save {index}"] = frames(bytes((axis,)) + bytes(4))
+            rows[f"recall {index}"] = frames(bytes((axis + 1,)) + position.to_bytes(4, "big", signed=True))
+        yield Case(
+            "stawett_remote", layout,
+            scenario("stawett_remote", entry_data=settings, receiver_options={"key_count": int(count)}),
+            rows,
+        )
+
+
+def ormatek_smartbed_cases() -> Iterator[Case]:
+    """Touch the immediate entity routes using the frozen layout's literal controls."""
+    from scripts.wire_beds.ormatek_smartbed import layouts, vectors
+
+    frames = vectors()
+    groups = {
+        "head": "head", "foot": "foot", "head_foot": "m1m2", "lumbar": "m3",
+        "flat_column": "m3m4", "midbody_combined": "m3m4", "midbody_solo": "m3",
+        "head_tilt_combined": "m3m4", "head_tilt_solo": "m4", "tflat": "m4",
+    }
+    for layout in layouts():
+        commands = {"release"}
+        for group in layout["system_top"]:
+            commands.update(f"{groups[group]}_{direction}" for direction in ("up", "down"))
+        commands.update("qs" if key == "zz" else key for key in layout["favorites_presets"])
+        commands.update(key for key in ("flat", "tilt") if key in layout["system_bottom"])
+        if layout["system_underbed"]:
+            commands.add("bed_light")
+        if layout["favorites_recall_and_save"]:
+            commands.add("memory_store")
+            commands.update(key.replace("memory_", "m") for key in layout["favorites_recall_and_save"])
+        if layout["massage_tab"]:
+            commands.update(("massage_timer_kick", "massage_head", "massage_foot",
+                             "massage_wave", "massage_off", "massage_off_sequence"))
+        model = f"ormatek_{layout['index']}"
+        yield Case(
+            "ormatek_smartbed", model, scenario(f"ormatek_smartbed:{model}"),
+            {key: frames[key][0] for key in sorted(commands)},
+            family_actions=_ormatek_massage_modes if layout["massage_tab"] else None,
+        )
+
+
+def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
+    select, = controller.controller_select_specs
+    switch, = controller.controller_switch_specs
+    assert set(select.options) == {"head", "feet", "both", "wave"}
+
+    for mode in select.options:
+        async def run(mode: str = mode) -> None:
+            await select.select_fn(controller, mode)
+            await switch.set_fn(controller, True)
+            await switch.set_fn(controller, False)
+
+        yield f"massage_mode:{mode}", run
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
-    avanti_cases,
+    stawett_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
+    intex_cases,
     alya_cases,
     axisdrive_cases,
     mlily_remote_cases,
+    avanti_cases,
+    ormatek_smartbed_cases,
     casper_hush_cases,
     keeson_cases,
 )
@@ -399,6 +496,8 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
 @pytest.mark.parametrize("case", cases(), ids=lambda case: case.id)
 def test_every_table_row_reaches_the_wire(case: Case) -> None:
     missing, failures = asyncio.run(unreached(case))
+    mode_failures = [failure for failure in failures if failure.startswith("massage_mode:")]
+    assert not mode_failures, f"{case.id}: {', '.join(mode_failures)}"
     assert not missing, (
         f"{case.id}: no entity or action sends these rows the table gives this model: "
         f"{', '.join(missing)}. Operations that failed: {', '.join(failures) or 'none'}"

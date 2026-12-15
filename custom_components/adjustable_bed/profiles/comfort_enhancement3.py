@@ -13,6 +13,7 @@ from typing import Final
 from ..const import BED_TYPE_COMFORT_ENHANCEMENT3, CONF_COMFORT_ENHANCEMENT3_REMOTE_CODE
 from ..execution import STREAM_HOLD
 from .okin_nframe import Hold, OkinNFrameProfile, Tap
+from .okin_wake import MASSAGE_KEYS as MASSAGE_KEYS
 
 REMOTE_CODE: Final = CONF_COMFORT_ENHANCEMENT3_REMOTE_CODE
 # Entity names for the app's extra movement groups; the remote prints the M channels.
@@ -126,13 +127,6 @@ CHOICES: Final = {
     f"apex_{i}": f"{', '.join(codes(i))} · {remote.buttons}" for i, remote in enumerate(REMOTES)
 }
 CHOICES_WITH_CODE: Final = {**CHOICES, "15": "Enter the remote code"}
-MASSAGE_KEYS: Final = {
-    "massage_duration": 0x02000000,
-    "massage_head": 0x800,
-    "massage_foot": 0x400000,
-    "massage_wave": 0x80000000,
-    "massage_stop": 0x400,
-}
 
 
 def profile(index: int) -> OkinNFrameProfile:
