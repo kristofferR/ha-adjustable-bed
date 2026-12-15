@@ -163,6 +163,22 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
     """Explicit service cases that prepare typed inputs or validate an action."""
     name = call["service"]
     data = _decode(call["data"], start)
+    if name in ("ergobq.custom_schedule", "ergobq.diy_schedule", "ergobq.run_diy"):
+        from custom_components.adjustable_bed.codec import ergobq
+
+        if name == "ergobq.run_diy":
+            mode = ergobq.integer(data["mode"], 11, 30)
+            return lambda ctrl: ctrl.publish(ergobq.run_diy(mode))
+        if name == "ergobq.custom_schedule":
+            for zone in ("head", "legs"):
+                if zone in data:
+                    data[zone] = ergobq.Massage(**data[zone])
+            if "light" in data:
+                data["light"] = ergobq.Light(**data["light"])
+            record = ergobq.custom_schedule(**data)
+        else:
+            record = ergobq.diy_schedule(**data)
+        return lambda ctrl: ctrl.publish((ergobq.raw(41, record),))
     if name == "taly.airbag":
         from custom_components.adjustable_bed.beds.taly.airbag import AirbagAction
 
