@@ -134,7 +134,8 @@ Schema 4 adds these replay inputs and outputs:
   operations preceding cancellation. ``no_lease`` identifies finite-only
   routes or an explicitly refused connection. A ``refusal`` on the connect
   call pins the expected exception type and message. A refused selection
-  may retain downstream probes without traffic. A connect_only refusal
+  may retain downstream probes without traffic. ``detach_client`` clears the
+  coordinator link after the exact setup failure. A connect_only refusal
   records exactly the stated number of rejected reads at the given UUID.
   ``call.start`` lists ordered startup actions. Session hooks use the active
   link, :none passes no session, and :subscribed acknowledges a preexisting
@@ -3085,9 +3086,12 @@ async def _capture(
                 hush_clock and (controller.product[4] or controller.product[10])
             ):
                 time_controls.append("clock")
+            # Fresh S&S profiles can cancel an alarm but have no wake action to set one.
+            alarm = controller.alarm_capability
             # Okimiki inherits GoodVibe but has a separate alarm service.
             if (
-                controller.alarm_capability or scenario.bed_type == "sonicsleep"
+                (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
+                or scenario.bed_type == "sonicsleep"
                 or (hush_clock and controller.product[4])
                 or (
                     scenario.bed_type == "gmmotor" and controller.supports_clock_sync
@@ -3176,6 +3180,16 @@ async def _capture(
         operations = {
             key: _operation(controller, recorder, clock, command.call) for key, command in indexed.items()
         }
+        if refusal and refusal.get("detach_client"):
+            # Mirror failed-setup cleanup for direct probes that would otherwise
+            # use an unselected fallback writer on the rejected session.
+            connect = commands["connect"]
+            if (
+                connect["status"] != "error" or connect["error"] != refusal["error"]
+                or connect["detail"] != refusal["detail"]
+            ):
+                raise ValueError("unexpected setup outcome before detaching the BLE client")
+            controller._coordinator.client = None
         reconnects = {call["after"]: name for name, call in calls.items() if "reconnect" in call}
         shus_feedback = None
         if saved is None and scenario.bed_type == "shus":
