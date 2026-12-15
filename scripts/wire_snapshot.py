@@ -3083,7 +3083,7 @@ async def _capture(
             alarm = None if scenario.bed_type == "linx" else controller.alarm_capability
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
-                or scenario.bed_type == "sonicsleep"
+                or scenario.bed_type in ("sonicsleep", "onlysnore")
                 or (
                     scenario.bed_type == "majestichome" and controller.supports_clock_sync
                     and controller.observations.get("clock_available")

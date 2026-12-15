@@ -201,9 +201,12 @@ def _time_control(call: dict) -> str | None:
     elif method == "configure_clock_alarm":
         request = call.get("kwargs")
     elif method == "set_alarm":
-        # Symphony programs its local schedule after a separate prepare_alarm.
+        # Symphony prepares a mode first. OnlySnore writes a numbered slot.
         request = call.get("kwargs")
-        if not isinstance(request, dict) or not {"week", "mode"} <= request.keys():
+        if not isinstance(request, dict) or not (
+            {"week", "mode"} <= request.keys()
+            or request.keys() == {"slot", "enabled", "hour", "minute", "week", "type_index", "soft"}
+        ):
             return None
     elif call.get("service") == "gmmotor.request":
         request = call.get("data")

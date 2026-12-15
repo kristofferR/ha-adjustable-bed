@@ -1,8 +1,16 @@
 {
   "layouts": {
-    "onlysnore": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}}
+    "onlysnore": {"services": {"6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"]}, "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["notify"]}},
+    "onlysnore:triple": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": ["6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003-b5a3-f393-e0a9-e50e24dcca9e"],
+        "0000180a-0000-1000-8000-00805f9b34fb": ["00002a26-0000-1000-8000-00805f9b34fb", "00002a27-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"6e400002-b5a3-f393-e0a9-e50e24dcca9e": ["write-without-response"], "6e400003-b5a3-f393-e0a9-e50e24dcca9e": ["indicate"], "*": ["read"]}
+    }
   },
   "scenarios": {
-    "onlysnore": {"bed_type": "onlysnore", "entry_data": {"product_type": "single"}}
+    "onlysnore": {"bed_type": "onlysnore", "entry_data": {"product_type": "single"}, "startup": ["async_discover_capabilities", "async_on_connect"], "receiver_options": {"silent_start": true}},
+    "onlysnore:triple": {"bed_type": "onlysnore", "entry_data": {"product_type": "single"}, "startup": ["async_discover_capabilities", "async_on_connect"], "receiver_options": {"triple": true, "active_start": true}}
   }
 }
