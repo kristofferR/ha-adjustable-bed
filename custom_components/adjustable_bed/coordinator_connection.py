@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_QMS_TRIMIX,
     BED_TYPE_REVERIE_PAIRLINK,
     BED_TYPE_RIZE_AVIADA,
+    BED_TYPE_SENSAI,
     BED_TYPE_SHUS,
     BED_TYPE_SLEEP_NUMBER,
     BED_TYPE_SLEEP_NUMBER_MCR,
@@ -937,7 +938,8 @@ class CoordinatorConnectionMixin:
         if is_svenson and client.address.casefold() != self.address.casefold():
             raise BedNotConnectedError("svenson_receiver")
         check_cache_features = (
-            is_svenson
+            self._bed_type == BED_TYPE_SENSAI
+            or is_svenson
             or axisdrive
             or is_okin_key_remote
             or self._is_dr_oz_profile()
@@ -1700,7 +1702,7 @@ class CoordinatorConnectionMixin:
                     is_svenson = svenson.is_route(self._bed_type, self._protocol_variant)
                     axisdrive = is_axisdrive(self.entry.data)
                     app_checks_gatt = (
-                        dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
+                        self._bed_type == BED_TYPE_SENSAI or dr_oz or is_svenson or axisdrive or self._protocol_variant == KEESON_VARIANT_SIALIY
                         or self._bed_type == BED_TYPE_AVOCADO_PLUS
                     )
                     disable_cache = receiver is not None or bed_requires_pairing or app_checks_gatt or self._bed_type in (

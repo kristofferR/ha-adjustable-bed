@@ -154,6 +154,17 @@ async def factory_controllers() -> list[BedController]:
 
     controllers.extend(CheersSmartBedController(_FactoryCoordinator(), part) for part in MOVING_PARTS)
     for bed_type in SUPPORTED_BED_TYPES:
+        if bed_type == "sensai":
+            from custom_components.adjustable_bed.beds.sensai.controller import SensaiController
+
+            for name in ("H126-012", "D28-012", "MM_012"):
+                coordinator = _FactoryCoordinator()
+                coordinator.entry.data[CONF_BLE_DEVICE_NAME] = name
+                mattress = await create_controller(coordinator, bed_type, None, client=None)
+                assert isinstance(mattress, SensaiController)
+                mattress.motor_count = 4
+                controllers.append(mattress)
+            continue
         if bed_type == BED_TYPE_ELECTROBED:
             for title in ELECTROBED_SCAN_NAMES:
                 coordinator = _FactoryCoordinator()

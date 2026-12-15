@@ -196,6 +196,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Thomas Cole | [Thomas Cole Sleep](beds/richmat.md#thomas-cole-sleep) |
 | TiMOTION | [TiMOTION AHF](beds/timotion-ahf.md) |
 | TL | [Solace](beds/ff_frame.md) |
+| TSC | [TSC SensAI Mattress](beds/stareep.md#tsc-sensai-mattress) |
 | TSI RFP | [TSI RFP](beds/tsi-rfp.md) |
 | Ultra Series | [Leggett & Platt](beds/leggett-platt.md) |
 | Vibradorm | [Vibradorm](beds/vibradorm.md) |

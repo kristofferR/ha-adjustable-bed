@@ -3746,6 +3746,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     )
     from .beds.richmat_mh.services import async_register_richmat_mh_services
     from .beds.rmcontrol.services import async_register_rmcontrol_services
+    from .beds.sensai.services import register_services as register_sensai_services
     from .beds.shus.services import register_services as register_shus_services
     from .beds.sinca_comfort.services import register_services as register_sinca_comfort_services
     from .beds.sleep_number.services import async_register_sleep_number_services
@@ -3849,6 +3850,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_askona_services,
         register_onlysnore_services,
         register_taly_services,
+        register_sensai_services,
         register_shus_services,
         register_customatic_demo_services,
         async_register_logicdata_app_services,

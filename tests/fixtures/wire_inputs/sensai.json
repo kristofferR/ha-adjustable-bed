@@ -1,0 +1,20 @@
+{
+  "layouts": {
+    "sensai": {"services": {"8653000a-43e6-47b7-9cb0-5fc21d4ae340": ["8653000b-43e6-47b7-9cb0-5fc21d4ae340", "8653000c-43e6-47b7-9cb0-5fc21d4ae340"]}, "properties": {"8653000c-43e6-47b7-9cb0-5fc21d4ae340": ["write", "read"], "8653000b-43e6-47b7-9cb0-5fc21d4ae340": ["notify"]}, "service_scoped": true}
+  },
+  "scenarios": {
+    "sensai": {"bed_type": "sensai", "entry_data": {"ble_device_name": "H126-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "H126-123"}, "receiver_options": {"motors": 4, "volume": 98}},
+    "sensai:h1268b": {"bed_type": "sensai", "entry_data": {"ble_device_name": "H126-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "H126-123"}, "receiver_options": {"motors": 3, "volume": 139}},
+    "sensai:h127b": {"bed_type": "sensai", "entry_data": {"ble_device_name": "H127B-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "H127B-123"}, "receiver_options": {"motors": 2, "volume": 98}},
+    "sensai:m36s": {"bed_type": "sensai", "entry_data": {"ble_device_name": "M36S-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "M36S-123"}, "receiver_options": {"motors": 3, "volume": 98}},
+    "sensai:m36s8b": {"bed_type": "sensai", "entry_data": {"ble_device_name": "M36S-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "M36S-123"}, "receiver_options": {"motors": 4, "volume": 139}},
+    "sensai:m69s": {"bed_type": "sensai", "entry_data": {"ble_device_name": "M69S-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "M69S-123"}, "receiver_options": {"motors": 2, "volume": 98}},
+    "sensai:m69s8b": {"bed_type": "sensai", "entry_data": {"ble_device_name": "M69S-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "M69S-123"}, "receiver_options": {"motors": 2, "volume": 139}},
+    "sensai:m66": {"bed_type": "sensai", "entry_data": {"ble_device_name": "M66-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "M66-123"}, "receiver_options": {"motors": 3, "volume": 98}},
+    "sensai:m668b": {"bed_type": "sensai", "entry_data": {"ble_device_name": "M66-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "M66-123"}, "receiver_options": {"motors": 4, "volume": 139}},
+    "sensai:d28": {"bed_type": "sensai", "entry_data": {"ble_device_name": "D28-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "D28-123"}, "receiver_options": {"motors": 4, "volume": 98}},
+    "sensai:d34": {"bed_type": "sensai", "entry_data": {"ble_device_name": "D34-123"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "D34-123"}, "receiver_options": {"motors": 2, "volume": 98}},
+    "sensai:mm": {"bed_type": "sensai", "entry_data": {"ble_device_name": "MM_012"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "MM_012"}, "receiver_options": {"motors": 2, "volume": 98}},
+    "sensai:other": {"bed_type": "sensai", "entry_data": {"ble_device_name": "H-other"}, "layout_id": "sensai", "factory_kwargs": {"device_name": "H-other"}, "receiver_options": {"motors": 2, "volume": 98}}
+  }
+}

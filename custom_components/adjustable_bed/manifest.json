@@ -751,10 +751,58 @@
       "local_name": "D1r[Mm]*"
     },
     {
+      "local_name": "D21*"
+    },
+    {
+      "local_name": "D22*"
+    },
+    {
+      "local_name": "D23*"
+    },
+    {
+      "local_name": "D24*"
+    },
+    {
+      "local_name": "D25*"
+    },
+    {
+      "local_name": "D26*"
+    },
+    {
+      "local_name": "D27*"
+    },
+    {
+      "local_name": "D28*"
+    },
+    {
       "local_name": "D2R[MNm]*"
     },
     {
       "local_name": "D2r[Mm]*"
+    },
+    {
+      "local_name": "D31*"
+    },
+    {
+      "local_name": "D32*"
+    },
+    {
+      "local_name": "D33*"
+    },
+    {
+      "local_name": "D34*"
+    },
+    {
+      "local_name": "D35*"
+    },
+    {
+      "local_name": "D36*"
+    },
+    {
+      "local_name": "D37*"
+    },
+    {
+      "local_name": "D38*"
     },
     {
       "local_name": "D3R[MN]*"
@@ -1218,7 +1266,7 @@
       "local_name": "Gvr[Mm]*"
     },
     {
-      "local_name": "H122*"
+      "local_name": "H12[12345678]*"
     },
     {
       "local_name": "H2R[MN]*"
@@ -1846,6 +1894,33 @@
       "local_name": "M2R[MN]*"
     },
     {
+      "local_name": "M31S*"
+    },
+    {
+      "local_name": "M32S*"
+    },
+    {
+      "local_name": "M33S*"
+    },
+    {
+      "local_name": "M34S*"
+    },
+    {
+      "local_name": "M35S*"
+    },
+    {
+      "local_name": "M36S*"
+    },
+    {
+      "local_name": "M37S*"
+    },
+    {
+      "local_name": "M38S*"
+    },
+    {
+      "local_name": "M39S*"
+    },
+    {
       "local_name": "M3R[Mm]*"
     },
     {
@@ -1861,10 +1936,31 @@
       "local_name": "M5r[Mm]*"
     },
     {
-      "local_name": "M61S*"
+      "local_name": "M61*"
     },
     {
-      "local_name": "M62BS*"
+      "local_name": "M62*"
+    },
+    {
+      "local_name": "M63*"
+    },
+    {
+      "local_name": "M64*"
+    },
+    {
+      "local_name": "M65*"
+    },
+    {
+      "local_name": "M66*"
+    },
+    {
+      "local_name": "M67S*"
+    },
+    {
+      "local_name": "M68S*"
+    },
+    {
+      "local_name": "M69S*"
     },
     {
       "local_name": "M6R[MN]*"
@@ -1934,6 +2030,9 @@
     },
     {
       "local_name": "MMR[MNm]*"
+    },
+    {
+      "local_name": "MM_*"
     },
     {
       "local_name": "MMr[Mm]*"
