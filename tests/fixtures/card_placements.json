@@ -3010,6 +3010,15 @@
  "button:ormatek_light": {
   "card_section": "lighting"
  },
+ "button:ormatek_smartbed_qs": {
+  "card_section": "presets"
+ },
+ "button:ormatek_smartbed_step_intensity": {
+  "card_section": "massage"
+ },
+ "button:ormatek_smartbed_tilt": {
+  "card_section": "presets"
+ },
  "button:paramount_gearing_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -6727,6 +6736,9 @@
  "select:onlysnore_intervention": {
   "card_section": "utility"
  },
+ "select:ormatek_smartbed_massage_mode": {
+  "card_section": "massage"
+ },
  "select:paramount_duration": {
   "card_section": "utility"
  },
@@ -8019,6 +8031,15 @@
  "sensor:ormatek_alarm_time": {
   "card_section": "utility"
  },
+ "sensor:ormatek_smartbed_massage_end": {
+  "card_section": "massage"
+ },
+ "sensor:ormatek_smartbed_massage_level": {
+  "card_section": "massage"
+ },
+ "sensor:ormatek_smartbed_wake_count": {
+  "card_section": "hidden"
+ },
  "sensor:paramount_capabilities": {
   "card_section": "hidden"
  },
@@ -8970,6 +8991,9 @@
  },
  "switch:onlysnore_privacy": {
   "card_section": "utility"
+ },
+ "switch:ormatek_smartbed_massage_active": {
+  "card_section": "massage"
  },
  "switch:paramount_call_prohibition": {
   "card_section": "utility"

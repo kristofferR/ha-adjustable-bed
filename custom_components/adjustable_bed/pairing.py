@@ -72,6 +72,7 @@ from .const import (
     BED_TYPE_MOTOMOTION,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
+    BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RESTONIC,
     BED_TYPE_RICHMAT_APP,
@@ -253,6 +254,7 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
 )
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
     BED_TYPE_HARLEQUIN: "Harlequin adjustable mattress",

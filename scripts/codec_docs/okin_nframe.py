@@ -35,6 +35,7 @@ from custom_components.adjustable_bed.profiles import (
     morpheus,
     okin_gateway_apps,
     okin_remote_bts,
+    ormatek_smartbed,
     rize_home,
     shuda,
     simmons_blue,
@@ -150,6 +151,7 @@ _OKIN_KEY_LABELS = {
 }
 _OKIN_GROUPS = {
     "Comfort Enhancement 3": tuple(APEX_PROFILES.values()),
+    "OrmatekSmartBed": tuple(ormatek_smartbed.PROFILES.values()),
     "Okimat": (okin_profiles.OKIMAT,),
     "DewertOkin": (okin_profiles.DEWERTOKIN,),
     "RF ECO BT": (okin_profiles.RF_ECO_BT,),
@@ -775,6 +777,37 @@ def render_apex() -> str:
                ((str(i), ", ".join(codes(i)), ", ".join(g[1] for g in r.groups) or "none",
                  "M1/M2" if r.m2 else "M1", *("yes" if v else "no" for v in (r.zg, r.tv, r.qs, r.massage, r.wake_massage, r.flat, r.light, r.tilt))) for i, r in enumerate(REMOTES))),
         _okin_key_table(tuple(APEX_PROFILES.values()), envelope=False),
+    )
+
+
+def render_ormatek_smartbed() -> str:
+    yes = {False: "no", True: "yes"}
+    return _block(
+        _table(
+            ("Remote", "Exact codes", "Extra movement", "Immediate presets",
+             "Live massage", "System light", "Massage-page light", "Wake-up massage", "Wake-up positions"),
+            (
+                (str(index + 1), ", ".join(remote.codes),
+                 ", ".join(label for _, label, _, _ in remote.extra_controls) or "none",
+                 ", ".join(_OKIN_KEY_LABELS.get(key, key.replace("_", " ").capitalize())
+                           for key in remote.direct_presets) or "none",
+                 yes[remote.massage], yes[remote.light], yes[remote.massage_page_light],
+                 yes[remote.wake_massage],
+                 ", ".join(ormatek_smartbed.WAKE_PRESETS[key] for key in remote.wake_actions))
+                for index, remote in enumerate(ormatek_smartbed.REMOTES)
+            ),
+        ),
+        _okin_key_table(tuple(ormatek_smartbed.PROFILES.values()), envelope=False),
+        _table(
+            ("Operation", "Timing"),
+            (
+                ("Held control", f"Immediate, then every {ormatek_smartbed.REFRESH_MS} ms"),
+                ("Release", "STOP at +200 ms and +300 ms"),
+                ("Save position", "40 arm frames at 100 ms intervals, then three memory frames"),
+                ("Live massage setup and steps", f"{ormatek_smartbed.MASSAGE_INTERVAL * 1000:g} ms between submissions"),
+                ("Wake-up frame", f"{ormatek_smartbed.WAKE_INTERVAL * 1000:g} ms between submissions"),
+            ),
+        ),
     )
 
 
@@ -1728,6 +1761,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "customatic-demo-controls", render_customatic_demo_controls),
     (GUIDE, "rize-remedy-ii-controls", render_rize_remedy_ii_controls),
     (GUIDE, "apex-controls", render_apex),
+    (GUIDE, "ormatek-smartbed-controls", render_ormatek_smartbed),
     (GUIDE, "n32-session", render_n32_session),
     (GUIDE, "shuda-controls", render_shuda_controls),
     (GUIDE, "minamoto-controls", render_minamoto),

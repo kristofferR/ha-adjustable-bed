@@ -87,6 +87,9 @@ async def factory_controllers() -> list[BedController]:
     from custom_components.adjustable_bed.beds.comfort_enhancement3.controller import (
         ComfortEnhancement3Controller,
     )
+    from custom_components.adjustable_bed.beds.ormatek_smartbed.controller import (
+        OrmatekSmartBedController,
+    )
     from custom_components.adjustable_bed.beds.sleep_number.mcr import SleepNumberMcrController
     from custom_components.adjustable_bed.beds.sleep_number.mcr_protocol import (
         FoundationFeatures,
@@ -101,7 +104,7 @@ async def factory_controllers() -> list[BedController]:
         OKIN_GATEWAY_APP_TYPES,
     )
     from custom_components.adjustable_bed.controller_factory import create_controller
-    from custom_components.adjustable_bed.profiles import dauphin
+    from custom_components.adjustable_bed.profiles import dauphin, ormatek_smartbed
     from custom_components.adjustable_bed.profiles.comfort_enhancement3 import REMOTES
     from custom_components.adjustable_bed.profiles.ff_frame import ELECTROBED_SCAN_NAMES
     from custom_components.adjustable_bed.profiles.keeson import JD_JINGZAO_LAYOUTS
@@ -119,6 +122,7 @@ async def factory_controllers() -> list[BedController]:
     coordinator.entry.data[CONF_PRODUCT_TYPE] = "GVRM"
     controllers.append(SvenSonController(coordinator, device_name="GVRM"))
     controllers.extend(ComfortEnhancement3Controller(_FactoryCoordinator(), i) for i in range(len(REMOTES)))
+    controllers.extend(OrmatekSmartBedController(_FactoryCoordinator(), i) for i in range(len(ormatek_smartbed.REMOTES)))
     from custom_components.adjustable_bed.beds.stareep import StareepController
 
     controllers.extend(

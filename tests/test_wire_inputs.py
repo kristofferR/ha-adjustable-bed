@@ -105,6 +105,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
         motionflex,
         nordic_ergo,
         okin_gateway_apps,
+        ormatek_smartbed,
         personal_comfort,
         qms_trimix,
         richmat,
@@ -123,6 +124,7 @@ def test_profile_catalogs_retain_all_routes_and_sampling() -> None:
     expected = set()
     for bed, products in (
         ("comfort_enhancement3", comfort_enhancement3.PROFILES),
+        ("ormatek_smartbed", ormatek_smartbed.PROFILES),
         ("bedtech", richmat.BEDTECH_APP_PROFILES),
         ("comfortbase", comfortbase.PRODUCTS),
         ("alya", const.ALYA_LAYOUTS),

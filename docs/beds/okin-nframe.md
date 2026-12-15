@@ -301,6 +301,21 @@ are unchanged.
 | Comfort Enhancement 3 remote 12 | `apex_12` | `comfort_enhancement3` | 32-bit | plain frame | with response | head, feet | 2 |
 | Comfort Enhancement 3 remote 13 | `apex_13` | `comfort_enhancement3` | 32-bit | plain frame | with response | head, feet | 2 |
 | Comfort Enhancement 3 remote 14 | `apex_14` | `comfort_enhancement3` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 1 | `ormatek_0` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 2 | `ormatek_1` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 0 |
+| OrmatekSmartBed remote 3 | `ormatek_2` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 4 | `ormatek_3` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 5 | `ormatek_4` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 1 |
+| OrmatekSmartBed remote 6 | `ormatek_5` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 1 |
+| OrmatekSmartBed remote 7 | `ormatek_6` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 1 |
+| OrmatekSmartBed remote 8 | `ormatek_7` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 9 | `ormatek_8` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 10 | `ormatek_9` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 11 | `ormatek_10` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 12 | `ormatek_11` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 13 | `ormatek_12` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 14 | `ormatek_13` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
+| OrmatekSmartBed remote 15 | `ormatek_14` | `ormatek_smartbed` | 32-bit | plain frame | with response | head, feet | 2 |
 | Okimat handset table | `okimat` | `okin_uuid` | 32-bit | plain; RF-Gateway envelope when detected | with response | handset table | handset table |
 | DewertOkin | `dewertokin` | `okin_handle` | 32-bit | plain; RF-Gateway envelope when detected | with response | head, feet | 2 |
 | OKIN Smart Remote RF ECO BT stair lift | `okin_rf_eco_bt` | `okin_rf_eco_bt` | 32-bit | plain frame | with response | stair | 0 |
@@ -375,6 +390,21 @@ are unchanged.
 | Comfort Enhancement 3 remote 12 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
 | Comfort Enhancement 3 remote 13 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
 | Comfort Enhancement 3 remote 14 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 1 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 2 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 3 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 4 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 5 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 6 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 7 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 8 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 9 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 10 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 11 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 12 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 13 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 14 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
+| OrmatekSmartBed remote 15 | 100 ms | entry pulse count; until release with a renewable hold | 2 STOP at 100 ms, 200 ms after the last write |
 | Okimat handset table | entry pulse delay | entry pulse count | 1 STOP |
 | DewertOkin | entry pulse delay | entry pulse count | 1 STOP |
 | OKIN Smart Remote RF ECO BT stair lift | 100 ms | entry pulse count | none (refresh ends) |
@@ -451,6 +481,21 @@ Entry pulse settings are the configured motor pulse count and delay.
 | Comfort Enhancement 3 remote 12 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
 | Comfort Enhancement 3 remote 13 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
 | Comfort Enhancement 3 remote 14 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 1 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 2 | once, 2 STOP | once, 2 STOP | n/a | n/a | n/a | n/a |
+| OrmatekSmartBed remote 3 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 4 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 5 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 6 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 7 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 8 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 9 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 10 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 11 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 12 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 13 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 14 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
+| OrmatekSmartBed remote 15 | once, 2 STOP | once, 2 STOP | n/a | n/a | once, no STOP | n/a |
 | Okimat handset table | 100 × 300 ms, 1 STOP | 100 × 300 ms, 1 STOP | 10 × 200 ms, no STOP (or the handset's hold) | 60 × 100 ms, 1 STOP | once, no STOP | n/a |
 | DewertOkin | 100 × 300 ms, 1 STOP | 100 × 300 ms, 1 STOP | n/a | n/a | once, no STOP | n/a |
 | OKIN Smart Remote RF ECO BT stair lift | n/a | n/a | n/a | n/a | n/a | n/a |
@@ -7625,6 +7670,129 @@ live session. Phone reminders, music and notifications are separate.
 All original 29 literal and eight dynamic vectors are reproduced by the Okin
 N-frame codec, including its schedule encoder. External owners may
 validate firmware acceptance.
+
+
+
+### OrmatekSmartBed
+
+**App:** [OrmatekSmartBed](https://play.google.com/store/apps/details?id=com.okin.ormateksmartbed)
+1.0.0 (2), `com.okin.ormateksmartbed`.
+
+**Status:** Not yet tested on a physical bed
+
+#### Setup
+
+Choose **OrmatekSmartBed app** and select the same remote you use in the app or
+enter its exact code. Codes are case-sensitive. Home Assistant offers
+OrmatekSmartBed as a candidate when it sees the shared Okin service. Set up
+each Bluetooth receiver as its own bed.
+
+The bed must expose writable 1525 and notifying or indicating 1625 under the
+62741523 vendor service. The integration writes with response, subscribes to
+1625, and reads optional model and firmware information on the current link.
+Notifications are available through BLE diagnostics. The bed supplies no
+position or control state on this route.
+
+#### Controls
+
+All layouts have head and foot movement. The table lists the extra movement,
+presets, memories, massage and lighting. Hold a supported control in the
+dashboard card to refresh it until release. Use **Save memory** with
+confirmation to store the current position. Quiet sleep sends the same key as
+the app's Zz button. Underbed lighting is a blind toggle.
+
+Choose a massage mode and duration while massage is stopped. The massage switch
+starts or stops it. **Step massage intensity** increases Head, Feet or Head and
+feet, and lowers Wave while active. Another step at the last level stops
+massage. Flat clears the local countdown. The level and end time show
+integration state. Remote 13 offers scheduled massage only.
+
+<!-- generated:ormatek-smartbed-controls -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+| Remote | Exact codes | Extra movement | Immediate presets | Live massage | System light | Massage-page light | Wake-up massage | Wake-up positions |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 89746, 90882, 91334 | none | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
+| 2 | 92063, 91751 | none | Flat, Zero-G | no | no | no | no | Zero Gravity, M1, M2, None |
+| 3 | 89925, 90568 | Extra section | Flat, Zero-G, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, M1, M2, None |
+| 4 | 90566, 89927, 92169 | none | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 5 | 90188, 92177 | Lumbar | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
+| 6 | 90192 | Extra section | Flat, Zero-G, Qs, Memory 1 | yes | yes | yes | yes | Zero Gravity, QS, M1, None |
+| 7 | 91869, 91871, 92379 | Extra section | Flat, Zero-G, Tilt, Memory 1 | yes | yes | yes | yes | Zero Gravity, M1, None |
+| 8 | 93567 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | no | yes | no | no | Zero Gravity, TV, M1, M2, None |
+| 9 | 93372 | Head and foot | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 10 | 93375 | Mid-body | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | no | yes | Zero Gravity, TV, M1, M2, None |
+| 11 | 93379 | Extra section, Upper section | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 12 | PMT-5019 | Mid-body | Memory 1, Memory 2 | no | yes | no | no | M1, M2, None |
+| 13 | PMT-5020 | Head tilt | Memory 1, Memory 2 | no | yes | no | yes | M1, M2, None |
+| 14 | 95563 | Mid-body, Upper section | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+| 15 | PMT-5024 | Mid-body, Head tilt | Flat, Zero-G, TV, Qs, Memory 1, Memory 2 | yes | yes | yes | yes | Zero Gravity, TV, M1, M2, None |
+
+| Command | Word | Profiles | Frame |
+|---|---|---|---|
+| Head up | `0x00000001` | all | `04 02 00 00 00 01` |
+| Head down | `0x00000002` | all | `04 02 00 00 00 02` |
+| Feet up | `0x00000004` | all | `04 02 00 00 00 04` |
+| Feet down | `0x00000008` | all | `04 02 00 00 00 08` |
+| `extra_up` | `0x00000050` | OrmatekSmartBed remote 3, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 11 | `04 02 00 00 00 50` |
+| `extra_down` | `0x000000A0` | OrmatekSmartBed remote 3, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 11 | `04 02 00 00 00 A0` |
+| `tflat_up` | `0x00000040` | OrmatekSmartBed remote 11, OrmatekSmartBed remote 14 | `04 02 00 00 00 40` |
+| `tflat_down` | `0x00000080` | OrmatekSmartBed remote 11, OrmatekSmartBed remote 14 | `04 02 00 00 00 80` |
+| Flat | `0x10000000` | OrmatekSmartBed remote 1, OrmatekSmartBed remote 2, OrmatekSmartBed remote 3, OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 8, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 10 00 00 00` |
+| Zero-G | `0x00004000` | OrmatekSmartBed remote 1, OrmatekSmartBed remote 2, OrmatekSmartBed remote 3, OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 8, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 40 00` |
+| TV | `0x00003000` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 8, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 30 00` |
+| `qs` | `0x00008000` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 8, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 80 00` |
+| Memory 1 | `0x00001000` | OrmatekSmartBed remote 1, OrmatekSmartBed remote 3, OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 8, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 12, OrmatekSmartBed remote 13, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 10 00` |
+| Memory 2 | `0x00002000` | OrmatekSmartBed remote 1, OrmatekSmartBed remote 3, OrmatekSmartBed remote 4, OrmatekSmartBed remote 8, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 12, OrmatekSmartBed remote 13, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 20 00` |
+| Memory store (arm) | `0x00010000` | OrmatekSmartBed remote 1, OrmatekSmartBed remote 3, OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 8, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 12, OrmatekSmartBed remote 13, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 01 00 00` |
+| Under-bed light toggle | `0x00020000` | OrmatekSmartBed remote 1, OrmatekSmartBed remote 3, OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 8, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 12, OrmatekSmartBed remote 13, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 02 00 00` |
+| `massage_duration` | `0x02000000` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 02 00 00 00` |
+| Head massage | `0x00000800` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 08 00` |
+| Foot massage | `0x00400000` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 40 00 00` |
+| Wave massage | `0x80000000` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 80 00 00 00` |
+| `massage_stop` | `0x00000400` | OrmatekSmartBed remote 4, OrmatekSmartBed remote 5, OrmatekSmartBed remote 6, OrmatekSmartBed remote 7, OrmatekSmartBed remote 9, OrmatekSmartBed remote 10, OrmatekSmartBed remote 11, OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 04 00` |
+| `midbody_up` | `0x00000010` | OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 00 10` |
+| `midbody_up` | `0x00000050` | OrmatekSmartBed remote 10, OrmatekSmartBed remote 12 | `04 02 00 00 00 50` |
+| `midbody_down` | `0x00000020` | OrmatekSmartBed remote 14, OrmatekSmartBed remote 15 | `04 02 00 00 00 20` |
+| `midbody_down` | `0x000000A0` | OrmatekSmartBed remote 10, OrmatekSmartBed remote 12 | `04 02 00 00 00 A0` |
+| `head_tilt_up` | `0x00000040` | OrmatekSmartBed remote 15 | `04 02 00 00 00 40` |
+| `head_tilt_up` | `0x00000050` | OrmatekSmartBed remote 13 | `04 02 00 00 00 50` |
+| `head_tilt_down` | `0x00000080` | OrmatekSmartBed remote 15 | `04 02 00 00 00 80` |
+| `head_tilt_down` | `0x000000A0` | OrmatekSmartBed remote 13 | `04 02 00 00 00 A0` |
+| `head_foot_up` | `0x00000005` | OrmatekSmartBed remote 8, OrmatekSmartBed remote 9 | `04 02 00 00 00 05` |
+| `head_foot_down` | `0x0000000A` | OrmatekSmartBed remote 8, OrmatekSmartBed remote 9 | `04 02 00 00 00 0A` |
+| Lumbar up | `0x00000010` | OrmatekSmartBed remote 5 | `04 02 00 00 00 10` |
+| Lumbar down | `0x00000020` | OrmatekSmartBed remote 5 | `04 02 00 00 00 20` |
+| `tilt` | `0x00000090` | OrmatekSmartBed remote 7 | `04 02 00 00 00 90` |
+| STOP / release | `0x00000000` | all | `04 02 00 00 00 00` |
+
+| Operation | Timing |
+|---|---|
+| Held control | Immediate, then every 100 ms |
+| Release | STOP at +200 ms and +300 ms |
+| Save position | 40 arm frames at 100 ms intervals, then three memory frames |
+| Live massage setup and steps | 200 ms between submissions |
+| Wake-up frame | 100 ms between submissions |
+<!-- /generated -->
+
+#### Wake-ups
+
+Use [Set alarm](../SERVICES.md#set_alarm) with a quarter-hour in the next 24
+hours and a slot from 1 to 99. The wake-up positions and massage choices follow
+the editor. For example, remote 2 can schedule both memories and has no
+immediate memory buttons. Confirm scheduled memory movement with
+`confirm_custom_position`. Use [Change saved wake-up](../SERVICES.md#ormatek_smartbed_change_wake_up)
+to enable, disable or remove a saved program.
+
+Wake programs use the shared 13-byte scheduler frame. Step zero contains the
+delay in tenths of a second, rounded down to whole seconds. Each effect is
+preceded by a separator. Massage comes first, followed by light and position.
+Only positions carry a nonzero hold on their effect frame. Editing clears the
+selected slot before programming its replacement. Disabling and deleting send
+the same zeroed slot frame. Home Assistant retains wake-ups locally for
+re-enabling at the originally requested local time. Reconnect leaves the
+stored wake programs on the bed alone. The local wake-massage handoff runs
+only while its original Bluetooth session is still connected.
 
 
 ### Alya Smart Furnishing (N-frame P3/P4)
