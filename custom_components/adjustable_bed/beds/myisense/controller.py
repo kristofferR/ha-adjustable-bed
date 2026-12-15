@@ -496,6 +496,27 @@ class Base(KeesonController, Session):
     async def preset_anti_snore(self) -> None:
         await self.shortcut("anti_snore")
 
+    @property
+    def memory_slot_count(self) -> int:
+        return 1
+
+    @property
+    def supports_memory_presets(self) -> bool:
+        # Paired Flex needs a specific head and a coordinated two-foot recall.
+        return not self.shared_foot
+
+    @property
+    def supports_memory_programming(self) -> bool:
+        return True
+
+    @property
+    def memory_programming_requires_confirmation(self) -> bool:
+        return True
+
+    def validate_memory_recall(self, memory_num: int) -> None:
+        super().validate_memory_recall(memory_num)
+        self.target(snoring=False)
+
     async def program_memory(self, memory_num: int) -> None:
         if memory_num != 1:
             raise invalid("myisense_unsaved")
@@ -598,7 +619,7 @@ class Base(KeesonController, Session):
 
     @property
     def replaced_standard_button_keys(self) -> frozenset[str]:
-        keys = frozenset((*STEPS, "preset_anti_snore"))
+        keys = frozenset((*STEPS, "preset_anti_snore", "preset_memory_1", "program_memory_1"))
         if self.shared_foot:
             return keys | {"preset_flat", "preset_zero_g", "preset_tv"}
         return keys

@@ -23,6 +23,11 @@ class Light:
     def observe(self, on: bool) -> int | None:
         if self.secondary:
             return None
+        if not self.pending:
+            # A remote change is authoritative until we request a toggle.
+            self.expected = self.desired = on
+            self.attempts = 0
+            return None
         if self.expected is None or self.expected == on:
             self.attempts = 0
             if self.desired == self.expected:

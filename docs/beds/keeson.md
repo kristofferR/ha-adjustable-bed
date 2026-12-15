@@ -6086,6 +6086,11 @@ Save position stores a pair of motor counts locally on the selected base.
 For Memory, choose that same side. On Flex the combined buttons name the
 head that will move and also move both feet. A missing save prevents recall.
 
+Use `save_preset` with preset 1 and `confirmed: true` to save the selected
+base's position. Use `goto_preset` with preset 1 to recall it. For a paired
+Flex, use the named combined buttons for recall so the correct head and both
+feet move together.
+
 For **Snoring position**, select the partner's side. It seeks head 2000
 and feet 0 using that receiver's counts. **Anti-snore** is a separate
 shortcut preset. It targets the partner on Split and both bases on Flex.
@@ -6153,7 +6158,9 @@ Other lengths of at least 15 bytes use the same offsets and accept any
 positive light value. Shorter frames are ignored. Before a second frame,
 a light request sends toggles at 100 and 200 ms with five status requests
 200 ms apart. After the second frame it sends one immediate toggle.
-Idle status requests pause during commands.
+Idle status requests pause during commands. Once a light request is complete,
+changes made with another remote update the displayed state without sending a
+corrective toggle.
 
 #### Evidence
 

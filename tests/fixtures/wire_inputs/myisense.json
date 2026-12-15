@@ -67,6 +67,24 @@
     }
   },
   "scenarios": {
+    "myisense": {
+      "bed_type": "myisense",
+      "protocol_variant": "queen",
+      "layout_id": "myisense",
+      "restored_state": {
+        "position": [
+          1010,
+          1010
+        ]
+      },
+      "entry_data": {
+        "has_massage": true
+      },
+      "receiver_options": {
+        "size": 19,
+        "secondary": false
+      }
+    },
     "myisense:twin": {
       "bed_type": "myisense",
       "protocol_variant": "twin",

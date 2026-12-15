@@ -25,12 +25,14 @@ from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
 from custom_components.adjustable_bed.profiles.keeson import KeesonCommands as K
 from custom_components.adjustable_bed.profiles.myisense import DIS
+from custom_components.adjustable_bed.services import async_register_services
 from scripts.wire_snapshot import FakeServices
 from tests.entity_sends import layouts
 from tests.keeson_vectors import MYISENSE_FRAMES
 from tests.myisense_vectors import STATUS
 from tests.test_controller_contract import _FactoryCoordinator
 from tests.test_detection import _make_service_info
+from tests.test_langjue import register_bed_device
 from tests.test_okin_family_flow import ADDRESS, entry_for, finish_check
 from tests.test_vibradorm_family_flow import bluetooth_patches
 from tests.test_vmatbasic_public import close
@@ -118,6 +120,8 @@ async def test_flex_memory_only_mirrors_feet(side):
         await peer.move_feet_up()
     with pytest.raises(ServiceValidationError):
         await owner.preset_memory(1)
+    assert not owner.supports_memory_presets
+    assert owner.is_memory_slot_programmable(1)
     assert [spec.key for spec in peer.motor_control_specs if spec.combined_only] == ["feet"]
 
     async def press(base):
@@ -155,6 +159,17 @@ async def test_old_callback_and_delayed_motion_cannot_cross_disconnect():
         for b in base.controller_button_specs
         if b.key in ("myisense_save", "myisense_identify", "myisense_finish")
     )
+
+
+async def test_idle_remote_light_changes_never_send_corrections():
+    base = _base()
+    for on in (True, False):
+        for _ in range(10):
+            base.receive(pack("<3xHH7x?", 120, 20, on))
+            await base.async_refresh_diagnostics()
+        assert base.status.light is on
+        assert base._light.expected is on
+    base.write_command.assert_not_awaited()
 
 
 async def test_latched_secondary_does_not_replace_feedback():
@@ -240,9 +255,8 @@ async def test_explicit_product_probe_never_operates_the_receiver(
             manager.async_abort(flow)
 
 
-async def test_coordinator_startup_selects_i5_shortcut_timing(
-    hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection
-):
+@pytest.fixture
+async def queen_base(hass, mock_coordinator_connected, mock_bleak_client, mock_establish_connection):
     entry = entry_for(
         hass,
         {
@@ -259,18 +273,54 @@ async def test_coordinator_startup_selects_i5_shortcut_timing(
         b"base.i5" if char.uuid == DIS[0] else b""
     )
     try:
-        assert await owner.async_connect()
-        assert [
-            item.args[0].uuid for item in mock_bleak_client.read_gatt_char.await_args_list
-        ] == list(DIS)
-        base = owner.controller
-        assert base.model == "base.i5"
-        base.pause = AsyncMock()
-        base._query = AsyncMock(side_effect=lambda: base.receive(pack("<3xHH8x", 120, 20)))
-        await base.shortcut("light_off")
-        base.pause.assert_awaited_with(0.2)
+        yield owner
     finally:
         await owner.async_shutdown()
+
+
+async def test_registered_memory_actions_require_confirmation_and_a_saved_slot(hass, queen_base):
+    device_id = register_bed_device(hass, queen_base, ADDRESS)
+    await async_register_services(hass)
+    assert await queen_base.async_connect()
+    base = queen_base.controller
+    base.pause = AsyncMock()
+    base.write_command = AsyncMock()
+    base.receive(pack("<3xHH8x", 120, 20))
+    target = {"device_id": device_id, "preset": 1}
+
+    async def call_service(service, **extra):
+        await hass.services.async_call(
+            const.DOMAIN, service, {**target, **extra}, blocking=True
+        )
+
+    with pytest.raises(ServiceValidationError):
+        await call_service("goto_preset")
+    with pytest.raises(ServiceValidationError) as error:
+        await call_service("save_preset")
+    assert error.value.translation_key == "button_confirmation_required"
+    with pytest.raises(ServiceValidationError):
+        await call_service("save_preset", confirmed=True, preset=2)
+    assert not base.persisted_app_state
+    await call_service("save_preset", confirmed=True)
+    assert base.persisted_app_state == {"position": [120, 20]}
+    base.write_command.assert_not_awaited()
+    await call_service("goto_preset")
+    assert [a.args[0].hex() for a in base.write_command.await_args_list] == [
+        MYISENSE_FRAMES[1], MYISENSE_FRAMES[3],
+    ]
+
+
+async def test_coordinator_startup_selects_i5_shortcut_timing(queen_base, mock_bleak_client):
+    assert await queen_base.async_connect()
+    assert [
+        item.args[0].uuid for item in mock_bleak_client.read_gatt_char.await_args_list
+    ] == list(DIS)
+    base = queen_base.controller
+    assert base.model == "base.i5"
+    base.pause = AsyncMock()
+    base._query = AsyncMock(side_effect=lambda: base.receive(pack("<3xHH8x", 120, 20)))
+    await base.shortcut("light_off")
+    base.pause.assert_awaited_with(0.2)
 
 
 @pytest.mark.parametrize("links", ["cold", "reconnected", "starting", "idle_startup", "warm"])
