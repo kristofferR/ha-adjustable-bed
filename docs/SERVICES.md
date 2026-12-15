@@ -33,6 +33,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`name_memory`](#name_memory) | Name a favorite | Saves the favorite label locally for apps that support editable favorites. |
 | [`forget_memory`](#forget_memory) | Forget a favorite | Removes the local favorite and clears an alarm using it; does not erase the bed position. |
 | [`set_aroma_timers`](#set_aroma_timers) | Set aroma timers | Sets the aromatherapy run times and pause on compatible Smart Base, Bedtech and Easy Rest beds. |
+| [`adaptiq_profile`](#adaptiq_profile) | Adaptiq Sleep firmness profile | Apply firmness settings, import a comfort code or manage automatic posture presets on one mattress. |
 | [`aeroflex_aroma_timers`](#aeroflex_aroma_timers) | Set Aeroflex aroma timers | Sets aromatherapy durations after the receiver reports the accessory. |
 | [`set_alarm`](#set_alarm) | Set alarm | Sets or turns off the alarm stored in the bed. Each bed accepts only the options its own app offers; Home Assistant checks every selected bed before changing any. |
 | [`baseremote_settings`](#baseremote_settings) | Base Remote: color and receiver group | Sets the light color of a Base Remote bed, or changes the Bluetooth group stored in its receiver. |
@@ -751,6 +752,58 @@ and how to download the report.
 # Bed-specific actions
 These actions also accept the optional `side` of a combined bed. Each checks every
 selected bed before changing any.
+## Adaptiq Sleep
+
+<a id="adaptiq_profile"></a>
+Use `adjustable_bed.adaptiq_profile` with one mattress `device_id`. For a combined
+bed choose one physical `side`. The separate `posture` setting means how you sleep.
+
+```yaml
+action: adjustable_bed.adaptiq_profile
+data:
+  device_id: YOUR_MATTRESS_DEVICE_ID
+  operation: apply
+  body: square
+  weight_kg: 80
+  posture: back
+  confirmed: true
+```
+
+Supply `body` and `weight_kg` together to start a new profile. This replaces
+the previous profile and its assignments, so set `confirmed: true` unless previewing.
+Turn off detection before replacing an active profile or use `select_profile`
+to update the presets and detection together. Later calls can
+reuse its calculated levels. Home Assistant automations and traces can retain
+action inputs. Keep personal details out of shared examples. The integration
+stores the calculated settings separately for each mattress.
+
+| Operation | What it does |
+|---|---|
+| `apply`, `select_posture` | Send all five zones. Choose `back`, `belly`, `side` or `undefined` for calculation. A new posture uses the selected adjustments until you save its own. Replace `general` with an integer from −5 through 5 or supply five integer `adjustments`. |
+| `edit_zone`, `store_edit` | Set `zone` (1–5) to an absolute `level` (0–1 in tenths), even if the suggested firmness exceeds the slider range. The first sends all recalculated targets. The store version sends only that zone. |
+| `onboarding_edit` | Reproduce the app's initial setup. Sliders 1–4 set the next zone's adjustment to zero or one. Slider 5 sends all five unchanged. Use `edit_zone` for ordinary changes. |
+| `preview_code`, `import_code` | Supply a seven-digit `comfort_code` as text. Preview needs a defined body shape and immediately changes the bed without saving. Import sends the targets again and selects the result. Neither writes the automatic presets. |
+| `reset_zones`, `reset` | Clear zone adjustments while keeping the overall adjustment, or clear both. Both send all targets. |
+| `assign`, `remove`, `unassign` | Assign or delete the selected posture and send all three presets. Use `unassign` to keep its saved values. Missing assignments send zeros. Removing a required preset disables detection. |
+| `onboarding_assign`, `onboarding_remove` | Send only this posture's calculated values, even when removing its assignment. Incomplete assignments disable detection. |
+| `onboarding_toggle` | Set `enabled` to assign available saved postures and enable detection when all three exist. Setting it to false disables detection. Newly assigned presets are written before detection is enabled. |
+| `generate` | Copy the selected adjustments to missing postures and send all presets. Existing presets stay intact. Assign the source first to assign the generated postures too. |
+| `save_main` | Send the selected preset and current targets. Set `assigned` to true to assign this position, or false to preserve a different assignment. An unassigned preset sends zeros. |
+| `save_profile`, `save_position` | Send all presets. Saving a position also sends the current targets. Use `assign` to replace an automatic preset with a different imported position. |
+| `select_profile` | Update presets, detection and targets. Set `enabled` to request detection with three assigned presets. Set `reapply` to true to send the presets and targets on subsequent connections, or false to stop doing so. |
+
+Before clearing any unassigned preset, the integration turns off detection.
+If that write fails, it leaves the presets untouched. This also applies when
+restoring an incomplete profile on reconnect.
+
+If a change is interrupted after a preset clear starts, the saved posture
+is kept, but its assignment and automatic replay are disabled. Assign the
+posture again before enabling detection. To resume automatic replay, use
+`select_profile` with `reapply: true`.
+
+Set `confirmed: true` for import, reset, assignment, removal, generation, saves
+and profile selection. For the calculations and feedback see
+[Adaptiq Sleep](beds/adaptiq.md).
 
 ## Aging in Place
 

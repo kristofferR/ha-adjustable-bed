@@ -732,6 +732,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 
 | Bed or brand | Model and remote settings |
 |--------------|---------------------------|
+| Adaptiq Sleep | Confirm the mattress address and allow Bluetooth pairing. [Firmness and posture presets](beds/adaptiq.md) are configured after setup. |
 | Adjustable bed (Lumbar) | [Automatic, or the layout your bed uses](beds/okin-nframe.md#adjustable-bed-lumbar). |
 | Adjustable bed 8.0 (QMS / Tri-mix) | [Confirm the app model and Bluetooth address](beds/ff_frame.md#adjustable-bed-80). |
 | Adjustable Lift Bed | Choose the app, enter the Bluetooth address you confirmed in the app and copy the exact Bluetooth name from its device picker. Use an adapter or proxy that supplies the raw advertisement for the live receiver check. See [Adjustable Lift Bed setup](beds/motomotion.md#adjustable-lift-bed). |

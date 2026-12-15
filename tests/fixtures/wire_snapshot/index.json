@@ -223,6 +223,10 @@
     "active_sleep": [
       "active_sleep"
     ],
+    "adaptiq": [
+      "adaptiq",
+      "adaptiq:restore"
+    ],
     "adjustable_lumbar": [
       "adjustable_bed",
       "adjustable_bed:adjustable_bed_okin",

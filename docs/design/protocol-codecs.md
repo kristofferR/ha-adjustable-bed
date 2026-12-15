@@ -912,6 +912,15 @@ its separate keyboard and memory release bursts. The shared keyboard
 controller handles current-link admission, ordered queries, local raw memories
 and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).
 
+## Adaptiq Sleep codec
+
+Adaptiq selects the operation by characteristic UUID. Its scalar firmness
+targets and five-value posture presets are bare little-endian binary32 values.
+The Linak helper rounds intermediate speed calculations and provides neither
+this characteristic mapping nor a preset encoder. The [Adaptiq codec](../../custom_components/adjustable_bed/codec/adaptiq.py)
+owns the values and their destinations. Its [profile](../../custom_components/adjustable_bed/profiles/adaptiq.py)
+owns the body, posture and comfort adjustments.
+
 ## KingKoil Smartlife
 
 [Smartlife](../beds/smartlife.md) has one ASCII codec for four apps. Each command and each response ends at a closing angle bracket.

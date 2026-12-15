@@ -60,6 +60,36 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+def test_adaptiq_characteristic_routes() -> None:
+    """The same bytes have different effects depending on the destination."""
+    vectors = json.loads((FIXTURES / "adaptiq/vectors.json").read_text())
+
+    def presets(controller: Any) -> Iterator[Operation]:
+        from custom_components.adjustable_bed.profiles.adaptiq import POSTURES
+
+        # The preceding switch test leaves detection on. Replace the profile
+        # explicitly before assigning individual presets.
+        yield "action:adaptiq_profile=select", functools.partial(
+            controller.profile_action, "select_profile", body="undefined", weight_kg=80, enabled=False
+        )
+        for args, _, _ in vectors:
+            if args["kind"] != "profile":
+                continue
+            key = args["selector"].lower()
+            edits = [
+                round(level * 10) - 5 - offset
+                for level, offset in zip(args["value"], POSTURES[key], strict=True)
+            ]
+            yield f"action:adaptiq_profile={key}", functools.partial(
+                controller.profile_action, "assign",
+                posture=key, adjustments=edits,
+            )
+
+    drive = asyncio.run(entity_sends(scenario("adaptiq:restore"), family_actions=presets))
+    reached = {(s.char, s.payload.hex()) for s in drive.sends if s.source != "connect"}
+    assert not {(uuid, payload) for _, uuid, payload in vectors} - reached
+
+
 def homelink_cases() -> Iterator[Case]:
     """Each targeted command in the same layouts as the signed advertising values."""
     from custom_components.adjustable_bed.codec.homelink import angles

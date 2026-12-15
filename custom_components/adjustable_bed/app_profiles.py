@@ -451,6 +451,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "zero_g": SideProfile("ZERO G", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True),
     "thrivesleep": SideProfile("Thrive Sleep product", variant_owned=True),
     "super_colchones": SideProfile("Super Colchones product", variant_owned=True),
+    "adaptiq": SideProfile("Adaptiq Sleep"),
     "ergobq": SideProfile("ErgoBQ BED"),
     "sonicsleep": SideProfile("SonicSleep", frozenset({"product_type"})),
     "casper_sleep_mm": SideProfile("Casper Base MM sensor"),

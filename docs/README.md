@@ -33,6 +33,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | Guide | Covers | Shared |
 |-------|--------|--------|
 | [Active Sleep](beds/active-sleep.md) | Active Sleep (Paramount) | |
+| [Adaptiq Sleep](beds/adaptiq.md) | Swiss Sense air mattresses with five firmness zones | |
 | [AI Bed and MPE Smart Bedding](beds/ai_bed.md) | Numbered AI Bed and MPE Smart Bedding models, Limos, HJ001, QRRM and the H122, M62BS and M61S adaptive mattresses | Shared |
 | [Alya Smart Furnishing](beds/alya.md) | Alya app BLE types and twelve explicit layouts | |
 | [AMINACH Basic and Platinum](beds/aminach.md) | Basic and Platinum apps with one, two or three motors | Shared |

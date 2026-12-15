@@ -1,4 +1,58 @@
 {
+ "binary_sensor:adaptiq_adjusting": {
+  "card_section": "firmness"
+ },
+ "binary_sensor:adaptiq_bluetooth": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_board_high": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_board_overheated": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_internal": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_motor_controllers": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_motor_high": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_motor_overheated": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_motor_protection": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_overpressure": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_possible_leak": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_pressure_sensors": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_temperature_sensors": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_underpressure": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_valve": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_valve_high": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_valve_overheated": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:adaptiq_valve_protection": {
+  "card_section": "hidden"
+ },
  "binary_sensor:adjustamattress_busy": {
   "card_section": "utility"
  },
@@ -481,6 +535,12 @@
  },
  "button:active_sleep_refresh": {
   "card_section": "hidden"
+ },
+ "button:adaptiq_firm": {
+  "card_section": "firmness"
+ },
+ "button:adaptiq_soft": {
+  "card_section": "firmness"
  },
  "button:adjustable_bed_speech": {
   "card_section": "utility"
@@ -5775,6 +5835,24 @@
  "number:active_sleep_firmness_shoulder": {
   "card_section": "utility"
  },
+ "number:adaptiq_intensity": {
+  "card_section": "massage"
+ },
+ "number:adaptiq_zone_1": {
+  "card_section": "firmness"
+ },
+ "number:adaptiq_zone_2": {
+  "card_section": "firmness"
+ },
+ "number:adaptiq_zone_3": {
+  "card_section": "firmness"
+ },
+ "number:adaptiq_zone_4": {
+  "card_section": "firmness"
+ },
+ "number:adaptiq_zone_5": {
+  "card_section": "firmness"
+ },
  "number:adjustable_lift_bed_light_timer": {
   "card_section": "lighting"
  },
@@ -6815,6 +6893,9 @@
  "select:active_sleep_speed": {
   "card_section": "utility"
  },
+ "select:adaptiq_relaxation": {
+  "card_section": "massage"
+ },
  "select:adjustamattress_alarm_draft_type": {
   "card_section": "utility"
  },
@@ -7494,6 +7575,39 @@
  },
  "sensor:active_sleep_ventilation_remaining": {
   "card_section": "climate"
+ },
+ "sensor:adaptiq_back_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:adaptiq_belly_firmness": {
+  "card_section": "hidden"
+ },
+ "sensor:adaptiq_current_1": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_current_2": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_current_3": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_current_4": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_current_5": {
+  "card_section": "firmness"
+ },
+ "sensor:adaptiq_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:adaptiq_progress": {
+  "card_section": "hidden"
+ },
+ "sensor:adaptiq_remaining": {
+  "card_section": "massage"
+ },
+ "sensor:adaptiq_side_firmness": {
+  "card_section": "hidden"
  },
  "sensor:adjustamattress_foot_intensity": {
   "card_section": "massage"
@@ -9517,6 +9631,9 @@
  },
  "switch:active_sleep_ventilation": {
   "card_section": "climate"
+ },
+ "switch:adaptiq_detection": {
+  "card_section": "firmness"
  },
  "switch:adjustamattress_alarm": {
   "card_section": "utility"
