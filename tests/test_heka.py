@@ -18,7 +18,7 @@ from custom_components.adjustable_bed.beds.heka import reports, setup
 from custom_components.adjustable_bed.beds.heka.controller import Mattress
 from custom_components.adjustable_bed.beds.heka.electric import Electric
 from custom_components.adjustable_bed.beds.heka.transport import Link
-from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner
+from custom_components.adjustable_bed.ble_diagnostics import BLEDiagnosticRunner, CharacteristicInfo
 from custom_components.adjustable_bed.codec import aidi
 from custom_components.adjustable_bed.codec import heka as wire
 from custom_components.adjustable_bed.codec import heka_report as report
@@ -232,6 +232,8 @@ def test_children_and_pressure():
 
 async def test_raw_capture_and_command_trace(hass):
     runner = BLEDiagnosticRunner(hass, ADDRESS)
+    client = MagicMock(is_connected=True)
+    runner._client = client
     _, bed = receiver()
     for data in (
         "8e5a5401aa41300258",
@@ -244,6 +246,11 @@ async def test_raw_capture_and_command_trace(hass):
         assert runner._notifications[-1].data_hex == REDACTED
         assert not any(runner._notification_payloads[app.IO][-1])
         assert bed._format_command_trace_payload(payload) is None
+
+        client.read_gatt_char = AsyncMock(return_value=bytearray(payload))
+        info = CharacteristicInfo(uuid=app.IO, handle=3, properties=["read"])
+        await runner._read_characteristic(MagicMock(), info, client)
+        assert info.read_result == {"hex": REDACTED, "length": len(payload), "ascii_preview": None}
 
 
 async def test_paged_report_wrap_and_retry():
