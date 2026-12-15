@@ -662,6 +662,7 @@
     ],
     "coolbase": [
       "coolbase",
+      "coolbase:no_status",
       "coolbase:props_write",
       "coolbase:props_wwr"
     ],
