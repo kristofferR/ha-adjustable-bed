@@ -2360,6 +2360,7 @@
     ],
     "qms_trimix": [
       "qms_trimix",
+      "qms_trimix:duplicate_ffe1",
       "qms_trimix:qms_trimix_2",
       "qms_trimix:qms_trimix_4",
       "qms_trimix:qms_trimix_5",
@@ -2972,6 +2973,7 @@
       "softide_ble_h",
       "softide_ble_h:both",
       "softide_ble_h:right",
+      "softide_ble_h:split_roles",
       "softide_ble_m",
       "softide_ble_m:both",
       "softide_ble_m:right"
@@ -3141,6 +3143,7 @@
       "taly:airbag-a3",
       "taly:airbag-a6",
       "taly:hub-a3",
+      "taly:hub-a3:single",
       "taly:mono-v1",
       "taly:mono-v2",
       "taly:sealy-trial",
