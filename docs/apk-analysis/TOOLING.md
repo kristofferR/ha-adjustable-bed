@@ -40,15 +40,13 @@ produces a broken implementation that costs far more time than the analysis save
   and state preconditions. Do not paraphrase a transformation.
 - Do not fill a gap with a plausible value. Mark it uncertain, or stop and report the blocker.
 
-## Hardware validation is deferred
+## What the APK proves
 
-A report may be complete while its findings remain unverified on physical hardware. Static
-evidence and hardware confirmation are separate axes.
-
-Do not mark a report incomplete solely because its statically recovered behavior has not been
-exercised on a real bed, and do not present hardware testing as an immediately actionable
-maintainer task. Mark such results as statically verified and hardware unverified, and treat
-physical checks as deferred external validation by real users after a beta or release.
+A complete report can be statically verified with hardware unverified. Never block or
+defer APK work to a hardware test or BLE capture. If the app chooses a route at runtime,
+trace the selection rule, its inputs and the branches it can take. Leave any physical
+effects the app cannot establish unverified. For an unresolved app path, identify the
+missing evidence and the next static check.
 
 ## Workflow
 
