@@ -66,6 +66,9 @@ def select_fixed_link(
 class FixedRichmatAppController(RichmatProfileController):
     """Fixed product controls with an encoder and characteristic tied to the connection."""
 
+    _release_before_first_tick = False
+    _write_timeout_s: float | None = None
+
     def __init__(
         self,
         coordinator: AdjustableBedCoordinator,
@@ -219,6 +222,7 @@ class FixedRichmatAppController(RichmatProfileController):
                 characteristic=link.tx,
                 expected_client=link.client,
                 before_write=verify,
+                write_timeout=self._write_timeout_s,
                 track_command_write=track_command_write,
             ),
             eager_start=True,
@@ -275,11 +279,8 @@ class FixedRichmatAppController(RichmatProfileController):
             next_pulse = loop.time() + repeat_s
 
         async def release() -> None:
-            if attempted:
-                await self._release_on(link)
-                if context is not None:
-                    context.cleanup_stop_sent = True
-                    self._cleanup_context = context
+            if attempted or self._release_before_first_tick:
+                await self._release_hold(link, context)
 
         budget = asyncio.timeout_at(deadline)
         write_timed_out = False
@@ -306,6 +307,12 @@ class FixedRichmatAppController(RichmatProfileController):
                     raise
                 if not attempted:
                     note_frame_skipped()
+
+    async def _release_hold(self, link: _Link, context: CommandContext | None) -> None:
+        await self._release_on(link)
+        if context is not None:
+            context.cleanup_stop_sent = True
+            self._cleanup_context = context
 
     async def _release_on(self, link: _Link) -> None:
         assert self.profile.stop is not None

@@ -31,12 +31,14 @@ from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
 from .codec import heka as heka_codec
 from .codec import mline as mline_codec
+from .codec import richmat as richmat_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
 from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_MEISE_MOTION,
@@ -72,7 +74,7 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import ergo_wellness, heka, smart_zone_bed
+from .profiles import avocado_plus, ergo_wellness, heka, smart_zone_bed
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -90,6 +92,9 @@ _PRIVATE_CHARACTERISTICS = {
     COMFORT_MOTION_BTNAME_CHAR_UUID,
     COMFORT_MOTION_LIERDA3_BTNAME_CHAR_UUID,
 }
+_RICHMAT_PRIVATE_SERVICES = frozenset(
+    richmat_codec.TRANSPORTS[key].service_uuid for key in avocado_plus.PROFILE.transports
+)
 
 
 def _has_private_json_data(value: object, identifiers: set[str]) -> bool:
@@ -277,6 +282,7 @@ class BLEDiagnosticRunner:
         self._diagnostic_notifications_started: bool = False
         self._notification_payloads: dict[str, deque[bytes]] = {}
         self._pump_id_capture: tuple[BleakClient | None, PumpIdRedactor | None] | None = None
+        self._richmat_capture: dict[str, richmat_codec.PrivateRecordFilter] = {}
         self._mline_capture: tuple[BleakClient | None, dict[str, mline_codec.Assembler]] | None = (
             None
         )
@@ -994,6 +1000,12 @@ class BLEDiagnosticRunner:
                     _LOGGER.debug(
                         "Registering raw notification callback with coordinator"
                     )
+                    if coordinator.bed_type == BED_TYPE_AVOCADO_PLUS:
+                        from .beds.richmat.avocado_plus import AvocadoPlusController
+
+                        if isinstance(controller, AvocadoPlusController) and (state := controller.capture_filter()):
+                            uuid, privacy = state
+                            self._richmat_capture[uuid] = privacy
                     coordinator.set_raw_notify_callback(self._raw_notify_callback)
                     if (
                         coordinator.disable_angle_sensing
@@ -1158,6 +1170,8 @@ class BLEDiagnosticRunner:
             )
         )
         async with self._notification_lock:
+            if self._private_richmat_notification(uuid, payload):
+                sensitive = True
             if self._private_mline_notification(uuid, payload):
                 sensitive = True
             if uuid in smart_zone_bed.NOTIFIERS:
@@ -1179,6 +1193,20 @@ class BLEDiagnosticRunner:
             characteristic_uuid,
             REDACTED if sensitive else payload.hex(),
         )
+
+    def _private_richmat_notification(self, uuid: str, payload: bytes) -> bool:
+        # The first notify characteristic can have any UUID. If discovery is
+        # unavailable during a disconnect, keep filtering fragments conservatively.
+        if uuid not in self._richmat_capture:
+            services = self._safe_services()
+            if services and not any(
+                service.uuid.lower() in _RICHMAT_PRIVATE_SERVICES
+                and any(char.uuid.lower() == uuid for char in service.characteristics)
+                for service in services
+            ):
+                return False
+            self._richmat_capture[uuid] = richmat_codec.PrivateRecordFilter()
+        return self._richmat_capture[uuid].feed(payload)
 
     def _private_mline_notification(self, uuid: str, payload: bytes) -> bool:
         """Hide M Line / meise.motion / Sinca physiological 0xA6 frames and continuations."""
