@@ -2948,6 +2948,11 @@
     ],
     "solace": [
       "solace",
+      "solace:auto:common",
+      "solace:auto:home_k1",
+      "solace:auto:home_k2_q1",
+      "solace:auto:home_k2_q2",
+      "solace:auto:motion_flex",
       "solace:flexirest:fault",
       "solace:flexirest:qms2",
       "solace:flexirest:standard",
@@ -2963,7 +2968,8 @@
       "solace:sophie:fallback",
       "solace:sophie:named",
       "solace:sophie:qms2",
-      "solace:sophie:side_alarm"
+      "solace:sophie:side_alarm",
+      "solace:sophie:unreported"
     ],
     "sonicsleep": [
       "sonicsleep",
