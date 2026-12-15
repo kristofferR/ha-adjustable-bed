@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from copy import copy
 from dataclasses import replace
 from functools import partial
 from typing import TYPE_CHECKING, Final
@@ -83,6 +84,7 @@ class AvocadoPlusController(FixedRichmatAppController):
             immediate_timed_pulse=False,
         )
         self._buffer = codec.NextHeaderBuffer(resync_short_bed_records=True)
+        self._privacy = codec.PrivateRecordFilter()
         self._expiry: asyncio.TimerHandle | None = None
         self._subscriptions: dict[str, bool] = {}
         self._records: dict[int, RepeatAlarm] = {}
@@ -135,6 +137,7 @@ class AvocadoPlusController(FixedRichmatAppController):
             self._expiry.cancel()
             self._expiry = None
         self._buffer.expire()
+        self._privacy = codec.PrivateRecordFilter()
         self._subscriptions.clear()
         # An unrelated session (e.g. preset recall) has no alarm data to retire.
         clear_display = bool(self._records) and not self._keep_alarm_snapshot
@@ -151,7 +154,15 @@ class AvocadoPlusController(FixedRichmatAppController):
             MASSAGE_TIMER_MINUTES(None),
         )
 
+    def capture_filter(self) -> tuple[str, codec.PrivateRecordFilter] | None:
+        """Seed an independent capture with the current notifier's framing state."""
+        if self._link is None or self._link.notify is None:
+            return None
+        return self._link.notify.uuid.lower(), copy(self._privacy)
+
     def _receive_notification(self, sender: str, data: bytes) -> None:
+        # Keep private continuations private even after the parser's timeout.
+        self._privacy.feed(data)
         self.forward_raw_notification(sender, data, log_payload=False)
         if self._expiry:
             self._expiry.cancel()

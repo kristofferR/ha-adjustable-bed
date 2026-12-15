@@ -304,6 +304,134 @@ async def test_only_consumed_events_survive_malformed_input_and_reconnect(hass, 
     )
 
 
+async def _show_plus_probe(flow, progress):
+    await progress["progress_task"]
+    await flow.async_step_setup_progress()
+    return await flow.async_step_verify_connection()
+
+
+async def test_plus_wrong_transport_survives_inconclusive_retry(hass, monkeypatch):
+    stale = service("w2")
+    stale.characteristics[1].properties = ["indicate"]
+    bad, good = client_on(stale), client_on(service("w1"))
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    monkeypatch.setattr(flow, "_verification_possible", lambda: True)
+    connect = AsyncMock(side_effect=[bad, TimeoutError(), good])
+    monkeypatch.setattr("bleak_retry_connector.establish_connection", connect)
+
+    with _patch_gate("hci0", -53):
+        data = {CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: PLUS}
+        result = await _show_plus_probe(flow, await flow._finish_with_verify(data, "Plus"))
+        for _ in range(2):
+            (selector,) = result["data_schema"].schema.values()
+            assert options_of(selector) == ["retry", "change_app"]
+            retry = await flow.async_step_verify_connection({"action": "retry"})
+            result = await _show_plus_probe(flow, retry)
+        accepted = await flow.async_step_verify_connection({"action": "finish"})
+    assert accepted["type"] is FlowResultType.CREATE_ENTRY
+    assert connect.await_count == 3
+
+
+def _proxy_clients(monkeypatch, *clients):
+    from aioesphomeapi.model import BluetoothProxyFeature
+
+    for client in clients:
+        client.address = ADDRESS
+        client._connected_scanner.source = "proxy"
+        client._backend._feature_flags = (
+            BluetoothProxyFeature.REMOTE_CACHING | BluetoothProxyFeature.CACHE_CLEARING
+        )
+        client.clear_cache = AsyncMock(return_value=True)
+        client.disconnect = AsyncMock(side_effect=lambda c=client: setattr(c, "is_connected", False))
+    monkeypatch.setattr(
+        "custom_components.adjustable_bed.bluetooth_transport.client_uses_esphome_proxy",
+        lambda client: client in clients,
+    )
+
+
+@pytest.mark.parametrize("cleared", [False, True], ids=["cannot-clear", "reconnect-timeout"])
+async def test_plus_failed_proxy_refresh_never_confirms_stale_link(hass, monkeypatch, cleared):
+    stale = client_on(service("w1"))
+    _proxy_clients(monkeypatch, stale)
+    stale.clear_cache.return_value = cleared
+    connect = AsyncMock(side_effect=[stale, TimeoutError()])
+    monkeypatch.setattr("bleak_retry_connector.establish_connection", connect)
+    flow = AdjustableBedConfigFlow()
+    flow.hass, flow.context = hass, {}
+    monkeypatch.setattr(flow, "_verification_possible", lambda: True)
+    data = {CONF_ADDRESS: ADDRESS, const.CONF_BED_TYPE: PLUS}
+    with _patch_gate("hci0", -53):
+        result = await _show_plus_probe(flow, await flow._finish_with_verify(data, "Plus"))
+    report = flow.operation.result.payload
+    assert not report.connected and report.avocado_transport_valid is None
+    assert "could not refresh" in result["description_placeholders"]["capabilities"]
+    (selector,) = result["data_schema"].schema.values()
+    assert options_of(selector) == ["retry", "change_app"]
+    assert connect.await_count == (2 if cleared else 1)
+    stale.write_gatt_char.assert_not_awaited()
+    stale.start_notify.assert_not_awaited()
+
+
+@pytest.mark.parametrize("setup", [True, False])
+async def test_plus_only_uses_refreshed_proxy_handles(
+    hass, mock_coordinator_connected, mock_establish_connection, monkeypatch, setup
+):
+    stale, fresh = client_on(), client_on(service("w1"))
+    _proxy_clients(monkeypatch, stale, fresh)
+    data = {CONF_ADDRESS: ADDRESS, CONF_NAME: "Plus", const.CONF_BED_TYPE: PLUS}
+    if setup:
+        flow = AdjustableBedConfigFlow()
+        flow.hass, flow.context = hass, {}
+        monkeypatch.setattr(flow, "_verification_possible", lambda: True)
+        connect = AsyncMock(side_effect=[stale, fresh])
+        monkeypatch.setattr("bleak_retry_connector.establish_connection", connect)
+        with _patch_gate("hci0", -53):
+            await _show_plus_probe(flow, await flow._finish_with_verify(data, "Plus"))
+            accepted = await flow.async_step_verify_connection({"action": "finish"})
+        assert accepted["type"] is FlowResultType.CREATE_ENTRY
+        fresh.write_gatt_char.assert_not_awaited()
+    else:
+        entry = MockConfigEntry(domain=const.DOMAIN, data=data)
+        entry.add_to_hass(hass)
+        coordinator = AdjustableBedCoordinator(hass, entry)
+        monkeypatch.setattr(app, "MENU_DELAY_S", 0)
+        connect = mock_establish_connection
+        connect.side_effect = [stale, fresh]
+        try:
+            assert await coordinator.async_connect()
+            fresh.start_notify.assert_awaited_once()
+            assert fresh.write_gatt_char.await_count > 0
+        finally:
+            await coordinator.async_shutdown()
+    assert [c.kwargs["use_services_cache"] for c in connect.await_args_list] == [False, False]
+    stale.clear_cache.assert_awaited_once()
+    stale.write_gatt_char.assert_not_awaited()
+    stale.start_notify.assert_not_awaited()
+
+
+async def test_plus_capture_attaching_mid_record_hides_the_tail(hass, runtime):
+    coordinator, client, _ = runtime
+    record = codec.record_20_len(6, 3, 2, (0, *b"Private"))
+    for split in range(1, len(record)):
+        emit(client, record[:split])
+        capture = BLEDiagnosticRunner(hass, ADDRESS, coordinator=coordinator)
+        capture._client = client
+        capture._using_coordinator_connection = True
+        await capture._subscribe_to_notifications([])
+        try:
+            emit(client, record[split:])
+            emit(client, CLOCK)
+            await asyncio.gather(*capture._background_tasks)
+        finally:
+            await capture._unsubscribe_from_notifications([])
+        tail, clock = capture._notifications
+        assert tail.data_hex == REDACTED
+        assert clock.data_hex == CLOCK.hex()
+        (saved,) = capture._notification_payloads.values()
+        assert list(saved) == [bytes(len(record) - split), CLOCK]
+
+
 async def test_raw_capture_hides_private_record_fragments(hass):
     for message in (
         codec.record_20_len(6, 3, 2, (0, *b"Private")),

@@ -2892,6 +2892,7 @@ class CapabilityReport:
     starcode_transport_valid: bool | None = None
     truemotion_transport_valid: bool | None = None
     avocado_transport_valid: bool | None = None
+    avocado_refresh_incomplete: bool = False
     atlas_lift_transport_valid: bool | None = None
     topcare_transport_valid: bool | None = None
     comfort_bed_transport_valid: bool | None = None
@@ -4863,6 +4864,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         # confirmation of a result the user never saw.
         self._verify_form_shown: bool = False
         self._axis_receiver_errors: dict[str, str] = {}
+        self._avocado_disproved_addresses: set[str] = set()
         self._easyctrl_disproved_addresses: set[str] = set()
         self._ortho_falcon_disproved_addresses: set[str] = set()
         self._octo_pin_form_shown: bool = False
@@ -8503,6 +8505,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             bed_type == BED_TYPE_AXIS
             and (self._axis_requires_verification(entry_data) or self._verification_possible())
         ) or (
+            bed_type == BED_TYPE_AVOCADO_PLUS
+            and isinstance(address, str)
+            and address.upper() in self._avocado_disproved_addresses
+        ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_EASYCTRL
             and isinstance(address, str)
             and address.upper() in self._easyctrl_disproved_addresses
@@ -8913,6 +8919,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or report.starcode_transport_valid is False
             or report.avocado_transport_valid is False
+            or report.avocado_refresh_incomplete
             or report.truemotion_transport_valid is False
             or ((report.atlas_lift_transport_valid is False or report.topcare_transport_valid is False) or report.comfort_bed_transport_valid is False or report.flexx_transport_valid is False)
             or report.cheers_smart_bed_writer_valid is False
@@ -9311,7 +9318,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_stareep = bed_type == BED_TYPE_STAREEP
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
-        require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna
+        require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna or bed_type == BED_TYPE_AVOCADO_PLUS
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
         is_neomotion = bed_type == BED_TYPE_NEOMOTION
@@ -9757,7 +9764,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             ) and bed_type not in (
                                 BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_SOFTIDE_335,
                                 "topcare", BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
-                                BED_TYPE_AVOCADO_PLUS, BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BANVILLE, BED_TYPE_CALMA,
+                                BED_TYPE_AMBIENT, BED_TYPE_ATLAS_LIFT, BED_TYPE_BANVILLE, BED_TYPE_CALMA,
                                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_BEYOSA,
                                 BED_TYPE_COMFORT_BED,
                                 BED_TYPE_DEWERT_SMART_REMOTE,
@@ -9900,6 +9907,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         )
 
                         require_dunlopillo_peer(client, address)
+                    if bed_type == BED_TYPE_AVOCADO_PLUS:
+                        # The first link may have stale handles. Confirm only the refreshed link.
+                        report.avocado_refresh_incomplete = True
+                        report.connected = False
                     if (require_fresh_gatt or is_zinus or is_okin_key_remote or is_svenson or bed_type in (
                         BED_TYPE_ADJUSTABLE_LIFT_BED, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS,
                         BED_TYPE_BEYOSA, BED_TYPE_CHEERS_SMART_BUTLER, BED_TYPE_DEWERT_SMART_REMOTE,
@@ -9953,6 +9964,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                             lift_bed_route.require_connected(client)
                         if is_titan_10 and client.address.casefold() != address.casefold():
                             raise BedNotConnectedError("ortho_titan_10_address")
+                    if report.avocado_refresh_incomplete:
+                        report.connected = bool(client.is_connected)
+                        report.avocado_refresh_incomplete = False
                     if bed_type in (
                         *VERIFIED_A8RM_APPS, BED_TYPE_QMS_TRIMIX, BED_TYPE_COMFORTBASE_ORE,
                         BED_TYPE_DANDY_HOME, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_EASY_REST, BED_TYPE_NEOMOTION,
@@ -11087,6 +11101,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return await _async_translation(self.hass, "exceptions", f"{reason}.message", reason)
             return await line("check_smart_zone_bed_unverified")
 
+        if report.avocado_refresh_incomplete:
+            return await _async_translation(
+                self.hass, "exceptions", "fresh_gatt_proxy_cache.message",
+                str(BedNotConnectedError("fresh_gatt_proxy_cache")),
+            )
         if report.moteck_tba5_error is not None:
             return await _async_translation(
                 self.hass, "exceptions", f"{report.moteck_tba5_error}.message", report.error or ""
@@ -11423,6 +11442,15 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             # A transient failure on retry cannot undo a live rejection.
             axis_error = self._axis_receiver_errors.get(axis_address)
             axis_unverified = self._axis_requires_verification(self._pending_entry) and not axis_verified
+        if bed_type == BED_TYPE_AVOCADO_PLUS and isinstance(address, str):
+            receiver = address.upper()
+            if report.avocado_transport_valid is False:
+                self._avocado_disproved_addresses.add(receiver)
+            elif report.avocado_transport_valid is True:
+                self._avocado_disproved_addresses.discard(receiver)
+            elif receiver in self._avocado_disproved_addresses:
+                report.avocado_transport_valid = False
+
         if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_EASYCTRL and isinstance(address, str):
             address = address.upper()
             if report.easyctrl_transport_valid is False:
@@ -11709,7 +11737,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             or (bed_type == BED_TYPE_DEWERT_SMART_REMOTE and not report.dewert_smart_remote_receiver_valid)
             or roomi_unverified
-        ) or any(valid is False for valid in (
+        ) or report.avocado_refresh_incomplete or any(valid is False for valid in (
             report.cheers_smart_bed_writer_valid,
             report.sven_transport_valid,
             report.easyctrl_transport_valid,

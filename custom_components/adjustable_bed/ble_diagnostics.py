@@ -37,6 +37,7 @@ from .codec.keeson import parse_json_indication
 from .codec.smart_zone_bed import PumpIdRedactor
 from .const import (
     ADAPTER_AUTO,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_DIAGNOSTIC,
     BED_TYPE_ERGO_WELLNESS,
     BED_TYPE_MEISE_MOTION,
@@ -991,6 +992,12 @@ class BLEDiagnosticRunner:
                     _LOGGER.debug(
                         "Registering raw notification callback with coordinator"
                     )
+                    if coordinator.bed_type == BED_TYPE_AVOCADO_PLUS:
+                        from .beds.richmat.avocado_plus import AvocadoPlusController
+
+                        if isinstance(controller, AvocadoPlusController) and (state := controller.capture_filter()):
+                            uuid, privacy = state
+                            self._richmat_capture[uuid] = privacy
                     coordinator.set_raw_notify_callback(self._raw_notify_callback)
                     if (
                         coordinator.disable_angle_sensing
