@@ -575,7 +575,8 @@
     ],
     "cheers_smart_bed": [
       "cheers_smart_bed",
-      "cheers_smart_bed:storage_101"
+      "cheers_smart_bed:storage_101",
+      "cheers_smart_bed:storage_101:write"
     ],
     "cheers_smart_butler": [
       "cheers_smart_butler",
