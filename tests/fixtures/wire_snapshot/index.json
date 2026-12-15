@@ -2626,6 +2626,7 @@
     "richmat_legacy": [
       "sleep_evolution",
       "sleep_evolution:6B",
+      "sleep_evolution:A6",
       "sleep_evolution:B6",
       "sleep_evolution:BE",
       "sleep_evolution:GV",
@@ -3205,6 +3206,7 @@
       "thrivesleep:eco_comfort:w5",
       "thrivesleep:level5:n1",
       "thrivesleep:level5:w1",
+      "thrivesleep:level5:w1:ack",
       "thrivesleep:level5:w2",
       "thrivesleep:level5:w3",
       "thrivesleep:level5:w4",
