@@ -137,6 +137,9 @@ def _decode(value: Any, start: datetime.datetime) -> Any:
         return [_decode(v, start) for v in value]
     if not isinstance(value, dict):
         return value
+    if value.keys() == {"local_time"}:
+        hour, minute = value["local_time"]
+        return datetime.time(hour, minute)
     if value.keys() == {"tuple"}:
         return tuple(_decode(v, start) for v in value["tuple"])
     if value.keys() == {"time"}:
@@ -381,6 +384,7 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
         "select": "controller_select_specs",
         "switch": "controller_switch_specs",
         "number": "controller_number_specs",
+        "media_player": "controller_media_player_specs",
         "climate": "controller_temperature_specs",
     }[platform]
     spec = next((s for s in getattr(controller, collection) if s.key == call["key"]), None)
@@ -400,6 +404,23 @@ def resolve(controller: Any, call: Description, start: datetime.datetime) -> Ope
             raise ValueError("unknown button action")
         confirmed = spec.confirmed_press_fn if spec.enforce_confirmation else None
         return confirmed or spec.press_fn
+    if platform == "media_player":
+        action = call["action"]
+        if action == "set_volume":
+            level = call["value"]
+            if (
+                spec.set_volume_fn is None or type(level) is not int
+                or not spec.volume_min <= level <= spec.volume_max
+            ):
+                raise ValueError("unsupported speaker volume")
+            return lambda ctrl: spec.set_volume_fn(ctrl, level)
+        media = {
+            "play": spec.play_fn, "pause": spec.pause_fn,
+            "next": spec.next_fn, "previous": spec.previous_fn,
+        }.get(action)
+        if media is None:
+            raise ValueError("unsupported media player action")
+        return media
     if platform == "climate":
         if ("power" in call) == ("temperature" in call):
             raise ValueError("choose exactly one of power or temperature")
