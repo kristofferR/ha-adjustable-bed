@@ -143,6 +143,7 @@ from .const import (
     BED_TYPE_OCTO,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_OKIMIKI,
+    BED_TYPE_OKIN_COWAY,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_ORE,
@@ -470,6 +471,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_RESIDENT: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "mattresspoint": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "sleeptime": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    "sleeptone": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5,
+        single_address_native_both=False, session_bound_stop=True,
+    ),
     "morpheus": replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5, session_bound_stop=True,
     ),
@@ -600,6 +605,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     BED_TYPE_GARDAFLEX: replace(
         _NO_ANGLES, owns_device_info_reads=True, cancellation_only_stop=True,
         single_address_native_both=False, single_command_target=True,
+    ),
+    BED_TYPE_OKIN_COWAY: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        session_bound_stop=True, single_address_native_both=False, single_command_target=True,
     ),
     BED_TYPE_LUFFABENZPRO3: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
