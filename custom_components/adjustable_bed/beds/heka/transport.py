@@ -220,6 +220,7 @@ class Receiver(BedController):
         cleanup: bool = False,
         track: bool = True,
         on_submit: Callable[[], None] | None = None,
+        on_write: Callable[[], None] | None = None,
     ) -> None:
         self.check(link)
         await self._write_gatt_with_retry(
@@ -234,6 +235,7 @@ class Receiver(BedController):
             write_timeout=3,
             track_command_write=track,
             on_submit=on_submit,
+            on_write=on_write,
         )
         if not cleanup:
             self.check_cancel(link)

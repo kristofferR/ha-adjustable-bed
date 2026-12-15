@@ -121,6 +121,12 @@ class Electric(Receiver):
         await self.send(link, aidi.fixed("stop"), cleanup=cleanup, track=track)
         if self.supports_massage:
             await asyncio.sleep(max(0, start + 0.2 - asyncio.get_running_loop().time()))
+
+            def stopped() -> None:
+                # The zero strengths before a timed start are only temporary.
+                if timer is None and self.timer >= 0 and self.owns(link):
+                    self._reset()
+
             await self.send(
                 link,
                 aidi.massage(
@@ -128,6 +134,7 @@ class Electric(Receiver):
                 ),
                 cleanup=cleanup,
                 track=track,
+                on_write=stopped,
             )
 
     async def stop_all(self) -> None:

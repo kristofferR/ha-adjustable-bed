@@ -28,7 +28,9 @@ from custom_components.adjustable_bed.profiles import heka as app
 from custom_components.adjustable_bed.redaction import REDACTED
 from custom_components.adjustable_bed.services import async_register_services
 from custom_components.adjustable_bed.setup_questions import SETUP_PROFILES
+from custom_components.adjustable_bed.state_keys import MASSAGE_TIMER_MINUTES
 from tests.form_helpers import start_new_bed
+from tests.hold_lease_wire import virtual_clock
 from tests.test_bedtech_services import pair
 from tests.test_detection import _make_service_info
 from tests.test_generic_services import target
@@ -267,6 +269,35 @@ async def test_paged_report_wrap_and_retry():
         "eaea04100014",
         "eaea04000004",
     ]
+
+
+@pytest.mark.parametrize("model", ["l5", "l7"])
+async def test_base_stop_ends_massage_without_resetting_preferences_on_restart(model):
+    co, mattress = receiver()
+    bed = Electric(co, model)
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+    write = co.client.write_gatt_char
+    with virtual_clock():
+        await bed.set_level("back", 3)
+        await bed.set_massage_timer(10)
+        await bed.set_massage_timer(20)
+        assert write.await_args.args[1] == aidi.massage(3, 1, 2, 1)
+        expiry = bed._expiry
+        assert expiry is not None
+        write.side_effect = [None, RuntimeError("Zero strengths failed")]
+        with pytest.raises(RuntimeError, match="Zero strengths failed"):
+            await bed.stop_all()
+        assert bed.timer == 1 and bed._expiry is expiry
+        write.side_effect = None
+        await bed.stop_all()
+        assert write.await_args.args[1] == aidi.massage(0, 0, 2, 1)
+        await asyncio.sleep(0)  # Let the virtual expiry task process cancellation.
+        assert bed.timer == -1 and expiry.cancelled()
+        co.handle_controller_state_update.assert_any_call(MASSAGE_TIMER_MINUTES, 0)
+        write.reset_mock()
+        await bed.set_level("back", 2)
+        write.assert_not_awaited()
 
 
 def test_samples_and_base_notifications():
