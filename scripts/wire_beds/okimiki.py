@@ -12,7 +12,7 @@ from datetime import datetime
 
 from scripts.wire_calls import Description, method
 
-from . import Notify, Recipe, Route
+from . import Notify, Recipe, Route, gatt_properties
 
 _NORDIC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _WRITERS = {
@@ -57,7 +57,12 @@ class Okimiki:
             self.lost_held = self.active == 0x24
             self.active = self.low = None
             self.subscribed = self.await_calendar = False
-        elif action == "subscribe" and uuid == self.rx and not self.subscribed:
+        elif (
+            action == "subscribe"
+            and self.rx
+            and uuid == self.rx.rsplit("/", 1)[-1].lower()
+            and not self.subscribed
+        ):
             self.subscribed = True
             self.startup = [
                 b"\x00" if self.nordic else bytes.fromhex("6e0100006f"),
@@ -239,7 +244,6 @@ def _request(operation: str, **fields: object) -> Description:
 def build(route: Route) -> Recipe | None:
     if route.bed_type != "okimiki" or route.variant not in ("HCRN", "IPRM", "IQRM", "KWRN"):
         return None
-    properties = route.layout.get("properties", {})
     tx = rx = None
     nordic = False
     for service, chars in route.layout.get("services", {}).items():
@@ -247,11 +251,11 @@ def build(route: Route) -> Recipe | None:
             continue
         nordic = service.lower() == _NORDIC
         for char in chars:
-            flags = properties.get(char, properties.get("*", ()))
+            flags = gatt_properties(route.layout, char)
             if tx is None and char.lower() == writer and "write" in flags:
                 tx = writer
             if rx is None and "notify" in flags:
-                rx = char.lower()
+                rx = route.notification_target(service, char)
     if tx is None or rx is None:
         return None
 

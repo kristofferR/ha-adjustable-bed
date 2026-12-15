@@ -12,7 +12,7 @@ from datetime import datetime
 
 from scripts.wire_calls import method
 
-from . import Notify, Recipe, Route
+from . import Notify, Recipe, Route, gatt_properties
 
 _NORDIC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _WRITERS = {
@@ -45,16 +45,22 @@ class LunioSmart:
             self.lost_held = self.active == 0x24
             self.active = self.clock = None
             self.subscribed = self.queried = self.fragment = False
-        elif action == "subscribe" and uuid == self.rx and not self.subscribed:
+        elif (
+            action == "subscribe"
+            and self.rx
+            and uuid == self.rx.rsplit("/", 1)[-1].lower()
+            and not self.subscribed
+        ):
             self.subscribed = self.fragment = True
-            notify(uuid, b"\x6e\x20")
+            notify(self.rx, b"\x6e\x20")
         elif action == "before":
             self._released()
             if self.clock is None:
                 raise ValueError("Incomplete Lunio Smart+ startup")
             if self.rx and self.fragment:
                 # E-DEFRAMER: finish the white LED frame and coalesce a leg sample.
-                notify(self.rx, bytes.fromhex("0903010200019e6e200a01030302632f33"))
+                leg = bytes.fromhex("6e200a0103030263") + bytes((self.angles[2],))
+                notify(self.rx, bytes.fromhex("0903010200019e") + leg + bytes((sum(leg) & 255,)))
                 self.fragment = False
         elif action == "write" and uuid == self.tx and (self.rx is None or self.subscribed):
             self._write(data, now_ms, notify)
@@ -121,7 +127,6 @@ class LunioSmart:
 def build(route: Route) -> Recipe | None:
     if route.bed_type != "luniosmart" or route.variant not in (None, "auto"):
         return None
-    properties = route.layout.get("properties", {})
     tx = rx = None
     query = b""
     # A004: last service controls the query, even when it has no writer.
@@ -130,11 +135,11 @@ def build(route: Route) -> Recipe | None:
             continue
         query = b"\x00" if service.lower() == _NORDIC else bytes.fromhex("6e02010071")
         for char in chars:
-            flags = properties.get(char, properties.get("*", ()))
+            flags = gatt_properties(route.layout, char)
             if tx is None and char.lower() == writer and "write" in flags:
                 tx = writer
             if rx is None and "notify" in flags:
-                rx = char.lower()
+                rx = route.notification_target(service, char)
     if tx is None:
         return None
     extra = {}

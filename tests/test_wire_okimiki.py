@@ -42,6 +42,22 @@ def test_gatt_selection_and_product_scope() -> None:
     assert recipe.bed.tx == recipe.bed.rx == _TX
 
 
+@pytest.mark.parametrize("properties", [None, {"*": ["notify"], _TX.upper(): ["write"]}])
+async def test_inherited_roles_keep_startup_replies(properties: dict | None) -> None:
+    scenario, layout = wire_inputs.case("okimiki")
+    [service] = layout["services"]
+    layout["services"][service] = [_TX.upper(), _RX.upper()]
+    if properties is None:
+        del layout["properties"]
+    else:
+        layout["properties"] = properties
+    case = await wire_snapshot.capture_scenario(scenario, layout, family="okimiki")
+    assert case["receiver"] == "model"
+    rx = _TX if properties is None else _RX
+    assert [row[3:5] for row in case["device"][:2]] == [[rx, "6e09010078"], [rx, "6e0e00037f"]]
+    assert "light:rgb" in case["commands"]
+
+
 def test_receiver_requires_setup_order_countdown_pair_and_release() -> None:
     bed = Okimiki("IQRM", _TX, _RX, nordic=False, light=True, saved=False)
     notify = Mock()
@@ -240,6 +256,11 @@ def test_iqrm_local_countdown_and_cancel_acknowledgements(instant: int) -> None:
     call = c.rows["alarm:single"]["call"]
     assert call["service"] == "okimiki.request" and call["data"]["local_time"] == [8, 5]
     assert wire_contract._time_control(call) == "alarm"
+    data = dict(call["data"])
+    del data["enabled"]
+    assert wire_contract._time_control({**call, "data": data}) == "alarm"
+    data["local_time"] = [8, 60]
+    assert wire_contract._time_control({**call, "data": data}) is None
     assert wire_contract._time_control(c.rows["alarm:cancel"]["call"]) is None
     # 08:05 is 300 or 344 minutes away at the two local instants.
     assert c.writes("alarm:single") == [

@@ -59,6 +59,40 @@ def test_only_matching_writable_characteristics_and_first_notify_are_selected() 
     assert recipe.bed.rx is None
 
 
+@pytest.mark.parametrize("rx", [_W1_RX, _W1_RX.upper()])
+async def test_duplicate_notify_stays_on_first_service_for_later_samples(rx: str) -> None:
+    scenario, layout = wire_inputs.case(_MIXED)
+    nordic, fee9 = layout["services"]
+    layout["services"] = {fee9: [rx], nordic: [_N1_TX, rx]}
+    layout["service_scoped"] = True
+    del layout["properties"][_W1_RX]  # Inherit the default notify role.
+    case = await wire_snapshot.capture_scenario(scenario, layout, family="luniosmart")
+    assert case["receiver"] == "model"
+    assert set(case["gatt_services"].values()) == {fee9}
+    assert [event[3:5] for event in case["device"][:2]] == [
+        [_W1_RX, "6e20"],
+        [_W1_RX, "0903010200019e6e200a01030302632f33"],
+    ]
+    assert case["published"][-1][-1][_ANGLE] == {"position": 2, "angle": 46}
+
+
+def test_reconnected_leg_sample_keeps_the_last_delivered_position() -> None:
+    bed, notify = LunioSmart(_N1_TX, _N1_RX, b"\x00"), Mock()
+
+    def connect(at: int) -> None:
+        bed.respond("subscribe", _N1_RX, b"", at, notify)
+        bed.respond("write", _N1_TX, b"\x00", at, notify)
+        bed.respond("write", _N1_TX, bytes.fromhex("6e200d080301380b110c223861"), at, notify)
+        bed.respond("before", "-", b"", at, notify)
+
+    connect(0)
+    for at in (0, 500):
+        bed.respond("write", _N1_TX, bytes.fromhex("6e01002796"), at, notify)
+    bed.respond("disconnect", "-", b"", 550, notify)
+    connect(600)
+    notify.assert_called_with(_N1_RX, bytes.fromhex("0903010200019e6e200a01030302632e32"))
+
+
 def test_query_calendar_and_release_are_required_in_order() -> None:
     bed, notify = LunioSmart(_N1_TX, _N1_RX, b"\x00"), Mock()
 

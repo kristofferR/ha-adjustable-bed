@@ -1782,9 +1782,6 @@ class Recorder:
         self.published.append([self.now_ms, len(self.device), kind, str(key), _state_value(value)])
 
 
-ALL_PROPERTIES = ["read", "write", "write-without-response", "notify", "indicate"]
-
-
 def _normalize(specifier: Any) -> Any:
     return specifier.lower() if isinstance(specifier, str) else specifier
 
@@ -1826,9 +1823,7 @@ class FakeServices:
             uuid: list(layout["pool"])
             for uuid in layout["pool"]
         }
-        properties = layout.get("properties", {})
         descriptors = layout.get("descriptors", {})
-        default = properties.get("*", ALL_PROPERTIES)
         self._services: list[FakeService] = []
         self.characteristics: dict[int, FakeChar] = {}
         handle = layout.get("first_handle", 1)
@@ -1836,7 +1831,7 @@ class FakeServices:
             service = FakeService(service_uuid, handle)
             handle += 1
             for char_uuid in chars:
-                props = properties.get(char_uuid, default)
+                props = wire_beds.gatt_properties(layout, char_uuid)
                 char = FakeChar(char_uuid, handle, service, props)
                 char.descriptors = [SimpleNamespace(uuid=uuid) for uuid in descriptors.get(char_uuid, ())]
                 handle += 1
@@ -2468,7 +2463,7 @@ def capture_settings() -> dict[str, Any]:
         "seed": RANDOM_SEED,
         "address": WireClient.address,
         "mtu": WireClient.mtu_size,
-        "default_properties": ALL_PROPERTIES,
+        "default_properties": wire_beds.ALL_PROPERTIES,
     }
 
 
