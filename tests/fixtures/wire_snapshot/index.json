@@ -930,8 +930,12 @@
     ],
     "enso2": [
       "enso2",
+      "enso2:bcrm",
+      "enso2:btrm",
+      "enso2:framed",
       "enso2:property",
       "enso2:raw",
+      "enso2:twrm",
       "enso2:w2",
       "enso2:w4"
     ],
@@ -1500,7 +1504,8 @@
       "majestichome:none:w2",
       "majestichome:none:w3",
       "majestichome:none:w4",
-      "majestichome:none:w5"
+      "majestichome:none:w5",
+      "majestichome:props_wwr"
     ],
     "malouf": [
       "dr_oz:p1",
@@ -2115,11 +2120,14 @@
       "motionflex:series_1:w4",
       "motionflex:series_1:w5",
       "motionflex:series_2:n1",
+      "motionflex:series_2:n1-w4",
       "motionflex:series_2:w1",
       "motionflex:series_2:w2",
       "motionflex:series_2:w3",
       "motionflex:series_2:w4",
+      "motionflex:series_2:w4-n1",
       "motionflex:series_2:w5",
+      "motionflex:series_3:malformed",
       "motionflex:series_3:n1",
       "motionflex:series_3:w1",
       "motionflex:series_3:w2",

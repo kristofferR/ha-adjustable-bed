@@ -212,6 +212,18 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
         action = DiagnosticAction(data["action"])
         return lambda ctrl: execute_diagnostic_action(require(ctrl), action)
+    if name == "majestichome.request":
+        from custom_components.adjustable_bed.beds.majestichome.requests import (
+            Request as MajesticRequest,
+        )
+
+        data["weekdays"] = tuple(data.get("weekdays", ()))
+        majestic = MajesticRequest(**data)
+
+        async def send_majestic(ctrl: Any) -> None:
+            await ctrl.execute_prepared(await ctrl.prepare_live(majestic))
+
+        return send_majestic
     if name == "gmmotor.request":
         from custom_components.adjustable_bed.beds.gmmotor.requests import Request as GMRequest
 

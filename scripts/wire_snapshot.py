@@ -3100,6 +3100,10 @@ async def _capture(
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
                 or scenario.bed_type == "sonicsleep"
+                or (
+                    scenario.bed_type == "majestichome" and controller.supports_clock_sync
+                    and controller.observations.get("clock_available")
+                )
                 or (hush_clock and controller.product[4])
                 or (
                     scenario.bed_type == "gmmotor" and controller.supports_clock_sync
