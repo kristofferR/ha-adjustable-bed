@@ -1311,6 +1311,7 @@ export class AdjustableBedCard extends LitElement {
   ): typeof nothing | TemplateResult {
     const routedStopScope = stopScope ?? (bed.stop ? [bed.stop] : []);
     if (!motorsPresent(bed)) return nothing;
+    const heldStop = bed.stop && heldButtonMotor(this.hass, bed.stop);
     const motors = bedGraphicMotorOrder(bed.motors, this._config?.show_lumbar_graphic === true).filter(motorHasControls);
     // Motors with movement controls open their position setter from the label.
     const positionRows = positionOnlyMotors(bed);
@@ -1342,7 +1343,9 @@ export class AdjustableBedCard extends LitElement {
           : nothing
       }
       ${
-        bed.stop
+        bed.stop && heldStop && heldStop.heldControl?.tapBeforeHold
+          ? this._heldActionTile(bed.stop, heldStop, bed.stop, undefined, routedStopScope)
+          : bed.stop
           ? html`<button class="stop-all" @click=${() => stopCardMotorHold(
               this._hold, bed.stop, routedStopScope, undefined, this.hass,
             )} ?data-armed=${this._hold.tapMoving}>
@@ -1515,21 +1518,26 @@ export class AdjustableBedCard extends LitElement {
     motor: MotorEntity,
     stopId?: string,
     icon?: string,
+    stopScope?: string[],
   ): TemplateResult {
-    const label = entityLabel(this.hass, entityId);
+    const isStop = entityId === stopId;
+    const label = isStop ? localize(this.hass, "action.stop_all") : entityLabel(this.hass, entityId);
     // An audio key keeps the media row's icon-only button.
-    const content = icon
+    const content = isStop
+      ? html`<ha-icon icon="mdi:stop"></ha-icon><span>${label}</span>`
+      : icon
       ? html`<ha-icon class="icon" icon=${icon}></ha-icon>`
       : html`${this._icon(entityId)}<span class="tile-label">${label}</span>`;
-    return html`<button class=${icon ? "tile audio-button held" : "tile held"}
+    return html`<button class=${isStop ? "stop-all held" : icon ? "tile audio-button held" : "tile held"}
+      ?data-armed=${isStop && this._hold.tapMoving}
       aria-label=${label} title=${icon ? label : nothing}
-      @pointerdown=${(e: PointerEvent) => this._startHold(e, motor, "up", stopId)}
+      @pointerdown=${(e: PointerEvent) => this._startHold(e, motor, "up", stopId, stopScope)}
       @pointerup=${(e: PointerEvent) => this._endPointerHold(e, motor, stopId)}
       @pointercancel=${(e: PointerEvent) => this._endPointerHold(e, motor, stopId)}
-      @keydown=${(e: KeyboardEvent) => this._startHold(e, motor, "up", stopId)}
+      @keydown=${(e: KeyboardEvent) => this._startHold(e, motor, "up", stopId, stopScope)}
       @keyup=${(e: KeyboardEvent) => this._endKeyHold(e, motor, stopId)}
       @blur=${() => this._endHold(motor, stopId, true)}
-      @click=${(e: MouseEvent) => this._activateWithoutPointer(e, motor, "up", stopId)}
+      @click=${(e: MouseEvent) => this._activateWithoutPointer(e, motor, "up", stopId, stopScope)}
       ?disabled=${!(stopId || motor.releaseButton || hasHoldLease(motor, "up")) || !this._available(entityId)}>
       ${content}
     </button>`;
@@ -2529,6 +2537,11 @@ export class AdjustableBedCard extends LitElement {
       e.preventDefault();
       ownerPointerId = e.pointerId;
     }
+    // Stop preempts a different gesture without waiting for the hold threshold.
+    if (stopId && m.holdEntityId === stopId && this._hold.heldKey !== null) {
+      stopCardMotorHold(this._hold, stopId, stopScope, undefined, this.hass);
+      return;
+    }
     // Tap to move: any movement control stops a running tap move (#609).
     if (this._hold.tapMoving) {
       this._hold.endTap();
@@ -2562,6 +2575,10 @@ export class AdjustableBedCard extends LitElement {
     stopScope?: string[],
   ): void {
     if (e.detail !== 0) return;
+    if (stopId && m.holdEntityId === stopId) {
+      stopCardMotorHold(this._hold, stopId, stopScope, undefined, this.hass);
+      return;
+    }
     // Like a press, assistive activation stops a running tap move (#609).
     if (this._hold.tapMoving) {
       this._hold.endTap();
@@ -3603,6 +3620,7 @@ export class AdjustableBedCard extends LitElement {
     }
     /* A held tile is press-and-hold like the motor arrows: a small drag must
        not scroll the page and cancel the hold. */
+    .stop-all.held,
     .tile.held {
       touch-action: none;
     }
