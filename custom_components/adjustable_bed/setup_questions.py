@@ -64,6 +64,7 @@ from .const import (
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
@@ -480,6 +481,7 @@ from .profiles import tsi_rfp as tsi_rfp_app
 from .profiles.ai_bed import ROUTE_CHOICES as AI_BED_ROUTES
 from .profiles.ai_bed import V2_SHARED_MODELS
 from .profiles.ambient import LAYOUTS as AMBIENT_LAYOUTS
+from .profiles.avocado_plus import PROFILE as AVOCADO_PLUS
 from .profiles.awmotion import CHOICES as AWMOTION_CHOICES
 from .profiles.baseremote import SIDE_LAYOUTS as BASEREMOTE_SIDE_LAYOUTS
 from .profiles.bedgear import ergobed_eligible
@@ -6099,6 +6101,15 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
               CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100,
               CONF_PROTOCOL_VARIANT: "auto"},
         derive=lambda _data: {CONF_PRODUCT_TYPE: "86"},
+    ),
+    BED_TYPE_AVOCADO_PLUS: SetupProfile(
+        owns={
+            CONF_MOTOR_COUNT: 3,
+            CONF_HAS_MASSAGE: True,
+            CONF_DISABLE_ANGLE_SENSING: True,
+            CONF_MOTOR_PULSE_DELAY_MS: AVOCADO_PLUS.motor_repeat_ms,
+            CONF_PROTOCOL_VARIANT: "auto",
+        },
     ),
     BED_TYPE_ATLAS_LIFT: SetupProfile(
         owns={

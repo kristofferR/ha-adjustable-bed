@@ -23,7 +23,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
 | Avanti | [Avanti Motion](beds/jiecang.md#avanti-motion), [Avanti Bases](beds/keeson.md#ore-comfort-bed-profiles) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
-| Avocado | [Richmat](beds/richmat.md) |
+| Avocado | [Adjustable Base (Plus)](beds/richmat.md#avocado-adjustable-base), [Eco Base](beds/richmat.md#classic-richmat-apps) |
 | Axis / Corsicana Mancini | [Axis Adjustable Base](beds/keeson.md#axis-adjustable-base) (Rio 5.0 and Rio 6.0) |
 | AxisDrive | [AxisDrive Bed Control](beds/richmat.md#axisdrive-bed-control) |
 | Banville | [BANVILLE SMART CONTROL](beds/banville.md) |

@@ -38,6 +38,7 @@ Button = Literal[
     "lumbar_up",
     "lumbar_down",
     "flat",
+    "sleep_aid",
     "zero_g",
     "anti_snore",
     "tv",

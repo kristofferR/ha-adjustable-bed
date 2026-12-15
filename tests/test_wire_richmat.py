@@ -323,8 +323,10 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
     )
     # Top Care reverses the usual framing on all five WiLinke routes.
     top = (100, 100, 19, 13, 2000, 1375)
+    check("avocado_plus", _N1, False, "25", "6e", top)
     check("topcare", _N1, False, "6e01002594", _STOP, top)
     for i, link in enumerate((_W1, _W2, _W3, _W4, _W5), start=1):
+        check(f"avocado_plus:w{i}", link, False, "6e01002594", _STOP, top)
         check(f"topcare:w{i}", link, False, "25", "6e", top)
     assert seen == snapshot["scenarios"].keys()
 
@@ -505,7 +507,7 @@ def test_enabled_local_time_alarms_and_acks(snapshot: wire_store.Snapshot, insta
     }
     assert {
         sid for sid, v in snapshot["scenarios"].items() if "alarm" in v["info"]["time_controls"]
-    } == set(commands) | {_WAVE}
+    } == set(commands) | {_WAVE, "avocado_plus", *(f"avocado_plus:w{i}" for i in range(1, 6))}
     for sid, expected in commands.items():
         t = _timeline(snapshot, sid, instant)
         assert _frames(t, "alarm:set") == expected, sid
@@ -632,3 +634,51 @@ async def test_replay_rejects_a_valid_but_disabled_wave_alarm_report() -> None:
     record[4] = "6e200d0501020100062d58a0cf"
     failures = await wire_snapshot.replay(data, [_WAVE], require_full=True)
     assert "jerome_adjustable_base_records" in failures[_WAVE]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_plus_clock_probe_gestures_and_repeat_alarm(snapshot: wire_store.Snapshot, instant: int) -> None:
+    for sid in ("avocado_plus", *(f"avocado_plus:w{i}" for i in range(1, 6))):
+        timeline = _timeline(snapshot, sid, instant)
+        raw = sid == "avocado_plus"
+        queries = ["01"] * 3 if raw else ["6e08010178", "6e0a000179", "6e15010185"]
+        assert _frames(timeline, "connect") == [
+            "00" if raw else "6e02010071", *queries,
+            ("6e200d080301380102030406ef", "6e200d08030138071002133944")[instant],
+        ]
+        assert _replies(timeline, "connect") == list(
+            zip(queries, ("6e09010078", "6e0e00037f", "6e16010186"), strict=True)
+        )
+        assert _published(timeline, "avocado_clock") == ["available"]
+        assert not _published(timeline, "motor_angles")
+        assert _frames(timeline, "massage_head_up") == (
+            ["4c", "6e"] if raw else ["6e01004cbb", _STOP]
+        )
+        for key in ("flat", "10", "20", "30"):
+            command = f"button:avocado_long_{key}"
+            assert _frames(timeline, command) == ["00" if raw else "6e0100006f"]
+            assert snapshot["scenarios"][sid]["commands"][command]["writes"][0][0] == 3000
+        assert _replies(timeline, "alarm:set") == [
+            ("6e200d0501010100062d58a1cf", "6e200d0501030100062d58a1d1"),
+            ("6e2008050100009c", "6e200d0501020100062d58a1d0"),
+        ]
+        assert _frames(timeline, "alarm:cancel") == ["6e200d0501010100062d58a0ce"]
+        assert _frames(timeline, "alarm:enable") == ["6e200d0501010100062d58a1cf"]
+        assert _frames(timeline, "alarm:disable") == ["6e200d0501010100062d58a0ce"]
+        for wake, suffix in (
+            ("anti_snore", "46a1bd"), ("zero_g", "45a1bc"), ("lounge", "59a1d0"),
+            ("memory_1", "2ea1a5"), ("memory_2", "2fa1a6"),
+        ):
+            key = f"alarm:set:{wake}"
+            assert _frames(timeline, key) == ["6e200d0501010100062d" + suffix, "6e2008050100009c"]
+            assert len(_replies(timeline, key)) == 2
+        assert _frames(timeline, "alarm:delete") == ["6e2008050201019f"]
+        assert _frames(timeline, "alarm:reuse") == _frames(timeline, "alarm:set")
+        assert _frames(timeline, "alarm:delete_and_refresh") == ["6e2008050201019f", "6e2008050100009c"]
+        assert not _replies(timeline, "alarm:delete_and_refresh")
+        records = _published(timeline, "avocado_alarms")
+        assert records[-1] == []
+        assert [
+            {"slot": 1, "hour": 6, "minute": 45, "wake_action": "tv",
+             "weekdays": ["monday", "wednesday"], "enabled": False}
+        ] in records
