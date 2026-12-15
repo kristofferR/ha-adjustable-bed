@@ -606,6 +606,7 @@ async def test_the_quiet_bed_types_are_those_whose_controller_reads_positions(ha
             continue
         if bed_type in (
             const.BED_TYPE_KONFURT,
+            const.BED_TYPE_MYISENSE,
             const.BED_TYPE_DYNASTY_BASE_A,
             const.BED_TYPE_MOVITA,
             const.BED_TYPE_JD_JINGZAO,

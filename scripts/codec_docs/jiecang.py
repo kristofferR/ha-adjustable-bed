@@ -13,7 +13,7 @@ from custom_components.adjustable_bed.const import (
     JIECANG_APP_PROFILES,
 )
 from custom_components.adjustable_bed.profiles import jiecang as jiecang_profiles
-from scripts.codec_docs import _a80, _dreamotion_smart, _duroflex, _neomotion
+from scripts.codec_docs import _a80, _avanti, _dreamotion_smart, _duroflex, _neomotion
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/jiecang.md"
@@ -69,6 +69,8 @@ def _profiles() -> dict[str, jiecang_profiles.JiecangProfile]:
 
 
 def _name(key: str) -> str:
+    if key == jiecang_profiles.AVANTI_MOTION.key:
+        return "Avanti Motion"
     return "Legacy route" if key == "legacy" else JIECANG_APP_PROFILES[key]
 
 
@@ -250,6 +252,8 @@ def render_jiecang_profiles() -> str:
 
 def render_jiecang_transports() -> str:
     profiles = _profiles()
+    avanti = jiecang_profiles.AVANTI_MOTION
+    profiles[avanti.key] = avanti
     return _block(
         _table(
             ("Selection", "Service", "Write", "Notify", "Name", "Profiles"),
@@ -612,6 +616,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "jiecang-queries", render_jiecang_queries),
     (GUIDE, "jiecang-wake", render_jiecang_wake),
     (GUIDE, "beyosa", render_beyosa),
+    (GUIDE, "avanti-motion", _avanti.render),
 ]
 
 BLOCKS.append((GUIDE, 'dreamotion-smart', _dreamotion_smart.render))

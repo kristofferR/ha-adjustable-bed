@@ -22,6 +22,7 @@ from ..const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_HUGEL,
     BED_TYPE_LUFFABENZPRO3,
+    BED_TYPE_OKIN_COWAY,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SMARTREST,
     BED_TYPE_SOFLIER,
@@ -30,6 +31,7 @@ from ..const import (
     CONF_GARDAFLEX_CONFIRMED_ADDRESS,
     CONF_HUGEL_CONFIRMED_ADDRESS,
     CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
+    CONF_OKIN_COWAY_CONFIRMED_ADDRESS,
     CONF_SHERWOOD_CONFIRMED_ADDRESS,
     CONF_SMARTREST_CONFIRMED_ADDRESS,
     CONF_SOFLIER_RECEIVER_CONFIRMED,
@@ -304,36 +306,47 @@ TITAN_RECEIVER: Final = TitanReceiver(
 )
 
 
-class _Luffabenzpro3Receiver(Receiver):
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _ServiceScopedReceiver(Receiver):
+    """The Android default write mode on FFE9 under FFE5, with optional alarm feedback."""
+
+    gatt_error: str
+    proxy_error: str
+
     def resolve_roles(self, client: BleakClient, address: str) -> Roles:
         self.require_peer(client, address)
-        if client_uses_hci_management(client):
-            raise BedNotConnectedError("luffabenzpro3_management_backend")
-        services = [
-            service for service in client.services if service.uuid.lower() == keeson.JALON_WRITE_SERVICE
-        ]
-        writers = [
-            char for service in services for char in service.characteristics
-            if char.uuid.lower() == keeson.JALON_WRITE
-        ]
-        if len(services) != 1 or len(writers) != 1:
-            raise BedNotConnectedError("luffabenzpro3_gatt")
-        writer = writers[0]
-        response = "write" in writer.properties
-        no_response = "write-without-response" in writer.properties
-        if not (response or no_response):
-            raise BedNotConnectedError("luffabenzpro3_gatt")
+        if self.management_backend_error is not None and client_uses_hci_management(client):
+            raise self.management_backend_error()
+
+        def role(service_uuid: str, char_uuid: str) -> BleakGATTCharacteristic | None:
+            services = [s for s in client.services if s.uuid.lower() == service_uuid]
+            if len(services) != 1:
+                return None
+            matches = [c for c in services[0].characteristics if c.uuid.lower() == char_uuid]
+            return matches[0] if len(matches) == 1 else None
+
+        writer = role(keeson.JALON_WRITE_SERVICE, keeson.JALON_WRITE)
+        if writer is None or not {"write", "write-without-response"}.intersection(writer.properties):
+            raise BedNotConnectedError(self.gatt_error)
         if client_uses_esphome_proxy(client) and esphome_peer(client, address) is None:
-            raise BedNotConnectedError("luffabenzpro3_proxy_write")
-        # The APK leaves the characteristic at Android's default write type.
-        return Roles(writer, not no_response)
+            raise BedNotConnectedError(self.proxy_error)
+        notify = role(keeson.JALON_NOTIFY_SERVICE, keeson.JALON_NOTIFY) if self.notification_role else None
+        if notify is not None and not {"notify", "indicate"}.intersection(notify.properties):
+            notify = None
+        return Roles(writer, "write-without-response" not in writer.properties, notify)
 
 
-LUFFABENZPRO3_RECEIVER: Final = _Luffabenzpro3Receiver(
+LUFFABENZPRO3_RECEIVER: Final = _ServiceScopedReceiver(
     "LUFFABENZPRO3", (), CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS, confirmed_address,
     notification_role=False, strict_path=True,
     management_backend_error=lambda: BedNotConnectedError("luffabenzpro3_management_backend"),
-    proxy_response_writes=True,
+    proxy_response_writes=True, gatt_error="luffabenzpro3_gatt", proxy_error="luffabenzpro3_proxy_write",
+)
+OKIN_COWAY_RECEIVER: Final = _ServiceScopedReceiver(
+    "OKIN motion Bed (Coway)", (), CONF_OKIN_COWAY_CONFIRMED_ADDRESS, confirmed_address,
+    strict_path=True, proxy_response_writes=True,
+    management_backend_error=lambda: BedNotConnectedError("okin_coway_management_backend"),
+    gatt_error="okin_coway_gatt", proxy_error="okin_coway_proxy_write",
 )
 
 
@@ -393,6 +406,7 @@ TEMPUR_CHINA_RECEIVER: Final = _TempurChinaReceiver(
 
 RECEIVERS: Final = {
     BED_TYPE_HUGEL: HUGEL_RECEIVER,
+    BED_TYPE_OKIN_COWAY: OKIN_COWAY_RECEIVER,
     BED_TYPE_LUFFABENZPRO3: LUFFABENZPRO3_RECEIVER,
     BED_TYPE_TEMPUR_CHINA: TEMPUR_CHINA_RECEIVER,
     BED_TYPE_TITAN_ENSO: TITAN_RECEIVER,

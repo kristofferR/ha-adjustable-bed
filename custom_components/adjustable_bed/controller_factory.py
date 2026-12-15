@@ -38,6 +38,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
@@ -167,6 +168,7 @@ from .const import (
     BED_TYPE_OKIN_7BYTE,
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CB35,
+    BED_TYPE_OKIN_COWAY,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_MOTIONBED,
@@ -385,6 +387,7 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
     BED_TYPE_SERTA_MOTION_SIGNATURE: _ControllerSpec(
@@ -507,6 +510,7 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_SOFLIER: _ControllerSpec("keeson.soflier", "SoflierController"),
     BED_TYPE_GARDAFLEX: _ControllerSpec("keeson.gardaflex", "GardaflexController"),
     BED_TYPE_HUGEL: _ControllerSpec("keeson.hugel", "HugelController"),
+    BED_TYPE_OKIN_COWAY: _ControllerSpec("keeson.okin_coway", "OkinCowayController"),
     BED_TYPE_LUFFABENZPRO3: _ControllerSpec("keeson.luffabenzpro3", "Luffabenzpro3Controller"),
     BED_TYPE_TEMPUR_CHINA: _ControllerSpec("keeson.tempur_china", "TempurChinaController"),
     BED_TYPE_SHERWOOD: _ControllerSpec("keeson.sherwood", "SherwoodController"),
@@ -630,6 +634,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_HARLEQUIN: _BuilderSpec("harlequin"),
     BED_TYPE_STAREEP: _BuilderSpec("stareep"),
     BED_TYPE_SYMPHONY: _BuilderSpec("symphony.controller"),
+    "myisense": _BuilderSpec("myisense.controller"),
     BED_TYPE_ORMATEK: _BuilderSpec("keeson.ormatek"),
     BED_TYPE_CHEERS_SMART_BED: _BuilderSpec("cheers_smart_bed"),
     BED_TYPE_ALYA: _BuilderSpec("alya.controller"),
@@ -680,6 +685,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     "sinca_comfort": _BuilderSpec("sinca_comfort.controller"),
     BED_TYPE_JENSEN: _BuilderSpec("jensen.controller"),
     BED_TYPE_DUROFLEX_WAVE: _BuilderSpec("jiecang.duroflex"),
+    BED_TYPE_AVANTI_MOTION: _BuilderSpec("jiecang.avanti"),
     BED_TYPE_NEOMOTION: _BuilderSpec("jiecang.neomotion"),
     BED_TYPE_PROGRESSIVE_SLEEP: _BuilderSpec("jiecang.a80"),
     BED_TYPE_BEYOSA: _BuilderSpec("jiecang.beyosa"),

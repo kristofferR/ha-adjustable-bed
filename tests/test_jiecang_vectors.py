@@ -71,3 +71,40 @@ def test_profile_sends_only_frozen_frames(key):
     if key == "legacy":
         # Without a report, the pre-v5 controller's frames are the complete vector set.
         assert census == FROZEN_FRAMES[key]
+
+
+def test_avanti_motion_vectors():
+    """All 182 attempts, including notification descriptors and the separate name channels."""
+    from datetime import datetime
+
+    from tests.jiecang_vectors import AVANTI_VECTORS
+
+    assert len(AVANTI_VECTORS) == 182
+    presets = ("memory_1", "memory_2", "zero_g", "flat", "anti_snore", "yoga")
+    minutes = (0, 1, 2, 3, 4, 5, 10, 15, 20, 25, 30)
+    for row, args, literal in AVANTI_VECTORS:
+        expected = bytes.fromhex(literal)
+        if row.startswith("sub"):
+            assert expected == b"\x01\x00"
+        elif row in ("name1", "name3"):
+            route, name = args
+            raw = name.encode("ascii")
+            assert (raw if route == 1 else codec.g3_name(raw)) == expected
+        elif row == "sync":
+            year, month, day, _, hour, minute, second = args
+            assert codec.clock(datetime(year, month, day, hour, minute, second)) == expected
+        elif row in ("toggle", "white", "time", "brightness", "rgb"):
+            color, level, timer, power = args
+            assert codec.rgb(*bytes.fromhex(color), level, minutes[timer] * 60, power) == expected
+        elif len(args) == 7:
+            enabled, days, hour, minute, position, first, second = args
+            mask = tuple(day in days for day in range(1, 8))
+            if first == 10:
+                assert literal == "f1f15108010000070002010016e7"
+                with pytest.raises(ValueError, match="back level"):
+                    codec.alarm(enabled, mask, hour, minute, presets[position], first, second)
+            else:
+                assert codec.alarm(enabled, mask, hour, minute, presets[position], first, second) == expected
+        else:
+            assert args
+            assert codec.frame(args[0], bytes(args[1:])) == expected

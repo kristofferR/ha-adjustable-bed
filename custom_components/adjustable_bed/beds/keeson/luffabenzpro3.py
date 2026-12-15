@@ -3,16 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
 from typing import Final, cast
 
-from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...alarm import AlarmCapability, AlarmRequest
 from ...card import CARD_MASSAGE
 from ...codec import keeson as codec
-from ...command_scheduler import current_command_context
 from ...controller_state import StateUpdate
 from ...errors import BedNotConnectedError
 from ...execution import ExecutionCapabilities
@@ -42,6 +39,7 @@ class Luffabenzpro3Controller(QualifiedKeesonController):
     moves = app.MOVES
     presets = {}
     word_order = "big"
+    _release_attempts = app.RELEASE_ATTEMPTS
     _last_recall: int | None = None
     _preset_pending = False
 
@@ -97,42 +95,6 @@ class Luffabenzpro3Controller(QualifiedKeesonController):
             return False
         return True
 
-    async def _attempts(
-        self,
-        link: _Link,
-        frame: bytes,
-        count: int,
-        cancel: asyncio.Event,
-        *,
-        cleanup: bool = False,
-        track: bool = True,
-        command_factory: Callable[[], bytes] | None = None,
-    ) -> None:
-        failure: BleakError | TimeoutError | None = None
-        for _ in range(count):
-            try:
-                await self._write(
-                    link, frame, cancel, cleanup=cleanup, track=track,
-                    command_factory=command_factory,
-                )
-            except (BleakError, TimeoutError) as err:
-                # The other attempt is still useful on the original link.
-                failure = failure or err
-        if failure is not None:
-            raise failure
-
-    async def _release_movement(self, link: _Link, *, track: bool) -> None:
-        await self._attempts(
-            link, codec.frame(codec.RELEASE, order=self.word_order), app.RELEASE_ATTEMPTS,
-            asyncio.Event(), cleanup=True, track=track,
-        )
-
-    async def _stop_motor(self) -> None:
-        context = current_command_context()
-        if context is not None and any(owner.cleanup_stop_sent for owner in context.preempted_contexts):
-            return
-        await self._release_movement(self._connection(), track=True)
-
     async def hold_control(self, control: str, duration_ms: int) -> None:
         if control in self.moves and self._preset_pending:
             # Clear an outstanding position recall before taking manual control.
@@ -148,7 +110,7 @@ class Luffabenzpro3Controller(QualifiedKeesonController):
         if self._preset_pending:
             await self._stop_preset(self._connection(), asyncio.Event(), cleanup=True)
         else:
-            await self._stop_motor()
+            await self._stop_link(require_completed_release=True)
 
     move_back_stop = move_head_stop = move_legs_stop = move_feet_stop = stop_all
 
