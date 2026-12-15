@@ -1489,6 +1489,11 @@ class BedController(GattWriter):
         does not identify it (a handset, a model selection, an alias-free profile)."""
         return None
 
+    @property
+    def explicit_app_state_writes(self) -> bool:
+        """Only persist confirmed edits, never autosave a notification's view of them."""
+        return False
+
     def restore_persisted_app_state(self, state: Mapping[str, Any]) -> None:
         """Apply stored app-local state; raise ValueError or TypeError if invalid."""
 

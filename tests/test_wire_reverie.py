@@ -1,4 +1,4 @@
-"""Frozen command examples and replay checks for the six Reverie routes."""
+"""Frozen command examples and replay checks for the Reverie routes."""
 
 from __future__ import annotations
 
@@ -58,11 +58,30 @@ def test_legacy_remote_writes(sid: str, with_response: bool) -> None:
         assert "lease:stop" not in case["commands"]
 
 
+@pytest.mark.parametrize("sid", ["serta_motion_signature", "serta_motion_signature:write"])
+def test_serta_two_way_and_wake_timing(sid: str) -> None:
+    snapshot = wire_store.load(family="reverie")
+    case = snapshot["scenarios"][sid]
+    for instant in (0, 1):
+        trace = wire_contract.timeline(case, snapshot["chars"], instant)
+        assert trace.device
+        writes = [op for op in trace.operations if op.command == "probe:wake_up"]
+        assert all(op.characteristic == PLC_CHAR and op.kind == sid.endswith(":write") for op in writes)
+        # Each simulated write settles in 7 ms. The two lifts and auto-off follow
+        # the preceding completed stage by 2 s, 30 s and the selected 3 s.
+        assert [(op.at_ms - writes[0].at_ms, op.payload.hex()) for op in writes] == [
+            (0, "55530503"), (7, "55540504"), (2014, "5551191d"), (32021, "55520a0d"),
+            (35028, "550550"), (35035, "553560"),
+        ]
+
+
 @pytest.mark.parametrize(
     ("sid", "characteristic", "start", "stop", "renewable"),
     [
         ("mattress1st:without-response", PLC_CHAR, "550154", "55ffaa", True),
         ("reverie_remote", PLC_CHAR, "550154", "55ffaa", True),
+        ("serta_motion_signature", PLC_CHAR, "550154", "55ffaa", True),
+        ("serta_motion_signature:write", PLC_CHAR, "550154", "55ffaa", True),
         ("reverie", PLC_CHAR, "550154", "55ffaa", True),
         ("reverie_nightstand", "db801021-f324-29c3-38d1-85c0c2e86885", "01", "00", False),
         (
