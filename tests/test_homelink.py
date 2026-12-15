@@ -555,6 +555,7 @@ async def test_capture_preemption_is_retryable(radio):
         if cancel is None:
             from tests.homelink_vectors import STATES
 
+            assert on_register is not None
             on_register()
             started.set()
             await reply.wait()

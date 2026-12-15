@@ -1063,6 +1063,11 @@ class AdjustableBedCoordinator(
         return self._position_connection_generation
 
     @property
+    def ready_connection_generation(self) -> int | None:
+        """Identify an established session only after controller startup has finished."""
+        return self.connection_generation if self.is_connected and self._link_ready else None
+
+    @property
     def cancel_counter(self) -> int:
         """Return a count that advances with every cancellation request."""
         return self._cancel_counter

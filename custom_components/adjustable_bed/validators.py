@@ -177,6 +177,7 @@ from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
 from .profiles.motionflex import CHOICES as MOTIONFLEX_CHOICES
 from .profiles.movita import LAYOUTS as MOVITA_LAYOUTS
 from .profiles.mpe_v2 import MODEL_CHOICES as MPE_MODELS
+from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
 from .profiles.myside import CHOICES as MYSIDE_PRODUCTS
 from .profiles.nordic_ergo import CHOICES as NORDIC_ERGO_CHOICES
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
@@ -324,6 +325,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "luuna": LUUNA_VARIANTS,
     "thrivesleep": THRIVESLEEP_VARIANTS,
     "super_colchones": SUPER_COLCHONES_VARIANTS,
+    "myisense": MYISENSE_LAYOUTS,
     "personal_comfort": PERSONAL_COMFORT_ROUTES,
     "instant_comfort": INSTANT_COMFORT_ROUTES,
     "mlily_remote": MLILY_REMOTE_PROFILES,

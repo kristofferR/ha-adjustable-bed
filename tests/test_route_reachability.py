@@ -131,6 +131,15 @@ def _bedtech_app_commands(controller: Any) -> Iterator[Operation]:
             yield f"action:bedtech_app_command={action}:{sleeper}", run
 
 
+def okin_coway_cases() -> Iterator[Case]:
+    from tests.okin_coway_vectors import QUERY, REMOTE
+
+    yield Case(
+        "okin_coway", "three_motors", scenario("okin_coway"),
+        {key: bytes.fromhex(frame) for key, frame in {**REMOTE, "query": QUERY}.items()},
+    )
+
+
 def keeson_layout_app_cases() -> Iterator[Case]:
     """Keeson layout apps: the accepted reports' actions for each app and layout.
 
@@ -485,9 +494,19 @@ def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
         yield f"massage_mode:{mode}", run
 
 
+def myisense_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.codec.keeson import frame
+    from custom_components.adjustable_bed.profiles.myisense import LAYOUTS, WORDS
+
+    for layout in LAYOUTS:
+        yield Case("myisense", layout, scenario(f"myisense:{layout}"),
+                   {name: frame(word) for name, word in WORDS.items()})
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ictrl_x1_cases,
     stawett_cases,
+    myisense_cases,
     bedtech_cases,
     homelink_cases,
     keeson_layout_app_cases,
@@ -501,6 +520,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     casper_hush_cases,
     serta_motion_signature_cases,
     keeson_cases,
+    okin_coway_cases,
 )
 
 
