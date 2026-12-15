@@ -20,6 +20,7 @@ if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
 else Reflect.deleteProperty(globalThis, "window");
 
 interface CardUnderTest {
+  _motors(bed: BedEntities): TemplateResult;
   hass: HomeAssistant;
   _hold: MotorHold;
   _massage(bed: BedEntities): TemplateResult;
@@ -765,3 +766,44 @@ test.each(["absent", "missing-state", "unavailable", "wrong-device", "wrong-side
     }
   }),
 );
+
+test.each(["tap", "hold", "preempt", "assistive"] as const)("Stop with a distinct held command handles %s", async (gesture) => {
+  await withKeyboard(() => withHoldClock(async (clock) => {
+    const f = fixture();
+    const id = "button.right_stop";
+    Object.assign(f.hass.states[id].attributes, {
+      held_control: "stop", hold_lease_mode: "stream", hold_start_delay_ms: 1000,
+      hold_release_delay_ms: 0, tap_before_hold: true,
+    });
+    const bed = bedEntitiesForDevice(f.hass, "right-child");
+    const stop = tile(f.card._motors(bed));
+    try {
+      if (gesture === "preempt" || gesture === "assistive") {
+        handler(tile(f.card._utility(bed)), "keydown")(new KeyEvent("Enter"));
+        expect(f.calls[0]?.service).toBe("hold_control");
+        if (gesture === "assistive") {
+          handler(stop, "click")(Object.assign(new Event("click"), { detail: 0 }));
+        } else {
+          handler(stop, "keydown")(new KeyEvent(" "));
+        }
+        expect(f.calls[1]?.data.entity_id).toBe(id);
+        expect(f.card._hold.heldKey).toBeNull();
+        clock.advance(1000);
+        expect(f.calls).toHaveLength(2);
+        return;
+      }
+      handler(stop, "keydown")(new KeyEvent(" "));
+      clock.advance(999);
+      expect(f.calls).toEqual([]);
+      if (gesture === "hold") clock.advance(1);
+      handler(stop, "keyup")(new KeyEvent(" ", "keyup"));
+      if (gesture === "hold") {
+        expect(f.calls.map((call) => call.service)).toEqual(["hold_control", "stop_all"]);
+        expect(f.calls[0].data.control).toBe("stop");
+        expect(f.calls[1].data.hold_owner).toBe(f.calls[0].data.hold_owner);
+      } else {
+        expect(f.calls).toEqual([{ domain: "button", service: "press", data: { entity_id: id } }]);
+      }
+    } finally { f.finish(); f.card.disconnectedCallback(); }
+  }));
+});

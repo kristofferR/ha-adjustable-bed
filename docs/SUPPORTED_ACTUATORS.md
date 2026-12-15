@@ -79,6 +79,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
+| INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
 | Jensen | [Jensen / Svane](beds/jensen.md) (JMC400, LinON Entry, LinOn), [Linak](beds/linak.md) |
 | Jerome's | [Customatic](beds/okin-nframe.md#customatic-family), [Remacro](beds/remacro.md), [Richmat](beds/richmat.md) |
 | Jiecang | [Jiecang](beds/jiecang.md) |
@@ -294,6 +295,7 @@ Community contributors who helped reverse-engineer specific protocols:
 | Okin 64-bit | [kristofferR](https://github.com/kristofferR) |
 | Sleepy's Elite | [kristofferR](https://github.com/kristofferR) |
 | SleepSpa S9000AI | [kristofferR](https://github.com/kristofferR) |
+| INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
 | Jensen | [kristofferR](https://github.com/kristofferR) |
 | Svane | [kristofferR](https://github.com/kristofferR) |
 | Vibradorm | [kristofferR](https://github.com/kristofferR) |

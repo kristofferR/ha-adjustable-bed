@@ -6624,3 +6624,32 @@ sleep_assist_pro_motion_parameters:
       default: false
       selector:
         boolean: {}
+
+ormatek_smartbed_change_wake_up:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    slot:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 99
+          mode: box
+    operation:
+      required: true
+      selector:
+        select:
+          translation_key: ormatek_smartbed_wake_operation
+          options:
+            - enable
+            - disable
+            - delete
+    confirmed:
+      default: false
+      selector:
+        boolean: {}

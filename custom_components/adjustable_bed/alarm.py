@@ -122,6 +122,8 @@ class AlarmCapability:
     massage_intensities: int = 0
     # Some controllers gate the massage fields on intensity itself.
     default_massage_intensity: int | None = None
+    # A zone can override the common default when an intensity is omitted.
+    massage_zone_default_intensities: tuple[tuple[str, int], ...] = ()
     massage_durations: tuple[int, ...] = ()
     # Optional sleep selector sent with the alarm. Omitting it leaves sleep off.
     sleep_timers: tuple[int, ...] = ()
