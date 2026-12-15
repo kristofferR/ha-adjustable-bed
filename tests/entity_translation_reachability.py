@@ -245,6 +245,14 @@ async def factory_controllers() -> list[BedController]:
                         device_name=coordinator.entry.data.get(CONF_BLE_DEVICE_NAME),
                     )
                 )
+    from custom_components.adjustable_bed.beds.intex import IntexController
+    from custom_components.adjustable_bed.profiles.intex import PROFILES as INTEX_PROFILES
+
+    controllers.extend(
+        IntexController(_FactoryCoordinator(), INTEX_PROFILES[name])
+        for name in ("AIRBED-01", "MEDIUM")
+    )
+
     from custom_components.adjustable_bed.beds.smart_zone_bed import SmartZoneBedController
     from custom_components.adjustable_bed.profiles.smart_zone_bed import MODELS as SMART_ZONE_MODELS
 

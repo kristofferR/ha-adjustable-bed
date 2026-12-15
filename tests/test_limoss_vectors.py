@@ -6,6 +6,7 @@ import pytest
 
 from custom_components.adjustable_bed.codec import limoss as codec
 from custom_components.adjustable_bed.profiles import limoss as profiles
+from scripts.wire_beds.fsm_relax import STAWETT_LAYOUTS
 from tests.limoss_vectors import FROZEN_BODIES, REMOTE_LAYOUTS, WIRE_FRAMES
 
 _ZERO_FLAGS = (False, False, False, False)
@@ -79,6 +80,7 @@ def test_dynamic_fields_match_frozen_vectors(built, literal):
 
 def test_remote_layouts_match_the_independent_fixture():
     assert profiles.LIMOSS_REMOTE.layouts == REMOTE_LAYOUTS
+    assert profiles.STAWETT_REMOTE.layouts == STAWETT_LAYOUTS
 
 
 def test_invalid_frames_are_rejected_only_when_verified():

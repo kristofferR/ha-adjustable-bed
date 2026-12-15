@@ -174,9 +174,10 @@ async def test_public_ffe0_discovery_requires_choice_only_for_exact_app_candidat
     hass.config_entries.flow.async_abort(result["flow_id"])
 
 
+@pytest.mark.parametrize("app", (const.BED_TYPE_FSM_RELAX, const.BED_TYPE_STAWETT_REMOTE))
 @pytest.mark.parametrize("route", ("manual", "bluetooth"))
 async def test_public_explicit_profile_finishes_without_pairing_backend(
-    hass, enable_custom_integrations, mock_bluetooth_service_info, route,
+    hass, enable_custom_integrations, mock_bluetooth_service_info, route, app,
 ):
     from homeassistant.config_entries import SOURCE_BLUETOOTH, SOURCE_USER
     from homeassistant.const import CONF_ADDRESS
@@ -198,7 +199,7 @@ async def test_public_explicit_profile_finishes_without_pairing_backend(
             )
             assert result["step_id"] == "limoss_family"
             result = await hass.config_entries.flow.async_configure(
-                result["flow_id"], user_input={"choice": "fsm_relax"}
+                result["flow_id"], user_input={"choice": app}
             )
         else:
             info = mock_bluetooth_service_info
@@ -210,7 +211,7 @@ async def test_public_explicit_profile_finishes_without_pairing_backend(
                 const.DOMAIN, context={"source": SOURCE_BLUETOOTH}, data=info,
             )
             if result["step_id"] == "bluetooth_disambiguate":
-                result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input={"bed_type_choice": const.BED_TYPE_FSM_RELAX})
+                result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input={"bed_type_choice": app})
             # The Limoss question takes the chosen app, so its route is confirmed.
             assert result["step_id"] == "bluetooth_confirm"
             result = await hass.config_entries.flow.async_configure(
@@ -233,12 +234,13 @@ async def test_public_explicit_profile_finishes_without_pairing_backend(
         )
         assert result["type"] == FlowResultType.CREATE_ENTRY
         saved = result["data"]
-        assert saved[const.CONF_BED_TYPE] == const.BED_TYPE_FSM_RELAX
+        assert saved[const.CONF_BED_TYPE] == app
         assert saved[const.CONF_PRODUCT_TYPE] == "bed"
-        assert saved[const.CONF_REVERSE_MOTORS[0]] is True
+        assert [saved[key] for key in const.CONF_REVERSE_MOTORS] == [True, False, True, False]
+        assert saved[const.CONF_HAS_LIGHT] and saved[const.CONF_HAS_MASSAGE]
         assert saved[const.CONF_FSM_RELAX_MEMORY_NAMES][0] == "Sleep"
         assert not reads_positions(saved)
-        assert const.BED_TYPE_FSM_RELAX not in const.BEDS_REQUIRING_PAIRING
+        assert app not in const.BEDS_REQUIRING_PAIRING
         connect.assert_not_called()
         await hass.async_block_till_done()
 
