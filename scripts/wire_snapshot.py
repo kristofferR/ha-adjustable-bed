@@ -3365,8 +3365,13 @@ async def _capture(
                 name, result.get("error", result["status"]), result.get("detail", ""), declared=name in declared
             )
             if name == "fault:link_loss":
-                if (result.get("elapsed_ms") != getattr(model, "loss_deadline_ms", None)
-                        or len(result.get("writes", [])) != 1):
+                runs = result.get("writes", [])
+                expected = getattr(model, "loss_write_count", None)
+                # Older probes expect one run, which may contain repeated writes.
+                valid = len(runs) == 1 if expected is None else (
+                    sum(run[4] for run in runs if isinstance(run[2], bool)) == expected
+                )
+                if not valid or result.get("elapsed_ms") != getattr(model, "loss_deadline_ms", None):
                     reason = None
             if reason:
                 result["intended"] = reason

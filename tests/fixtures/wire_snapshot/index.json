@@ -580,6 +580,7 @@
       "cheers_smart_butler:45",
       "cheers_smart_butler:500",
       "cheers_smart_butler:725",
+      "cheers_smart_butler:9",
       "cheers_smart_butler:mattress"
     ],
     "cheerssleep": [
@@ -2356,6 +2357,7 @@
       "relax_motion:legacy:500",
       "relax_motion:relax:14",
       "relax_motion:relax:31",
+      "relax_motion:relax:32:dual_notify",
       "relax_motion:relax:500",
       "relax_motion:relax:725"
     ],
