@@ -4,8 +4,10 @@
 "chars": {"00001235-0000-1000-8000-00805f9b34fb": "00001235-0000-1000-8000-00805f9b34fb", "6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "d44bc439": "d44bc439-abfd-45a2-b575-925416129600"},
 "scenarios": {
 "eshine": {
-"info": {"bed_type":"eshine","controller":"EshineController","module":"eshine.controller","plan_end_ms":36419,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
-"device": [],
+"info": {"bed_type":"eshine","controller":"EshineController","interrupted_writes":[[413,36526]],"module":"eshine.controller","plan_end_ms":36790,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"device": [
+[36522,"before:fault:link_loss","disconnect","-","","link_loss"]
+],
 "published": [
 [0,0,"state","eshine_capabilities",null],
 [0,0,"state","eshine_capabilities_data",null],
@@ -32,7 +34,29 @@
 [11059,0,"state","massage_timer",0],
 [18413,0,"state","massage_timer",10],
 [18420,0,"state","massage_timer",20],
-[18427,0,"state","massage_timer",30]
+[18427,0,"state","massage_timer",30],
+[36526,1,"state","eshine_capabilities",null],
+[36526,1,"state","eshine_capabilities_data",null],
+[36526,1,"state","eshine_motors",null],
+[36526,1,"state","eshine_motors_data",null],
+[36526,1,"state","eshine_massage",null],
+[36526,1,"state","eshine_massage_data",null],
+[36526,1,"state","eshine_light",null],
+[36526,1,"state","eshine_light_data",null],
+[36526,1,"state","eshine_rgb",null],
+[36526,1,"state","eshine_rgb_data",null],
+[36526,1,"state","eshine_alarm",null],
+[36526,1,"state","eshine_alarm_data",null],
+[36526,1,"state","eshine_snore",null],
+[36526,1,"state","eshine_snore_data",null],
+[36526,1,"state","eshine_lock",null],
+[36526,1,"state","eshine_lock_data",null],
+[36526,1,"state","eshine_music",null],
+[36526,1,"state","eshine_music_data",null],
+[36526,1,"state","eshine_mode",null],
+[36526,1,"state","eshine_mode_data",null],
+[36526,1,"state","eshine_checks",null],
+[36526,1,"state","eshine_checks_data",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0]]},
@@ -97,7 +121,10 @@
 "button:eshine_massage_head_strength": {"at_ms":29009,"call":{"action":"press","entity":"button","expect":"supported","key":"eshine_massage_head_strength"},"status":"ok","step":59,"writes":[[0,"6e400002",false,"4c",1,0]]},
 "button:eshine_massage_foot_strength": {"at_ms":29016,"call":{"action":"press","entity":"button","expect":"supported","key":"eshine_massage_foot_strength"},"status":"ok","step":60,"writes":[[0,"6e400002",false,"4e",1,0]]},
 "lease:expire": {"at_ms":29023,"before_release":20,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":2000,"status":"ok","step":61,"writes":[[0,"6e400002",false,"24",20,100],[2000,"6e400002",false,"6e",1,0]]},
-"lease:stop": {"at_ms":33030,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":62,"writes":[[0,"6e400002",false,"24",14,100],[1375,"6e400002",false,"6e",2,7]]}
+"lease:stop": {"at_ms":33030,"before_release":14,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["head_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800,"resource":"motion"},"ended_ms":1375,"status":"ok","step":62,"writes":[[0,"6e400002",false,"24",14,100],[1375,"6e400002",false,"6e",2,7]]},
+"fault:link_loss": {"at_ms":36419,"call":{"args":["head_up",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"The bed is not connected. Check that it is powered on and in range, then try again.","elapsed_ms":107,"error":"BedNotConnectedError","intended":"The link dropped during head-up refresh. Cleanup could not send STOP.","status":"error","step":63,"writes":[[0,"6e400002",false,"24",2,100]]},
+"reconnect:fault:link_loss": {"at_ms":36526,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"],[259,"6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":64,"writes":[[0,"6e400003","notify","",1,0],[0,"6e400002",false,"00",1,0]]},
+"after_reconnect:head_down": {"at_ms":36533,"call":{"args":["head_down",250],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":65,"writes":[[0,"6e400002",false,"25",3,100],[250,"6e400002",false,"6e",1,0]]}
 }},
 "eshine:framed_endpoint": {
 "info": {"bed_type":"eshine","controller":"EshineController","module":"eshine.controller","plan_end_ms":36419,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"00001234-0000-1000-8000-00805f9b34fb":["write","indicate"],"00001235-0000-1000-8000-00805f9b34fb":["notify"],"d44bc439-abfd-45a2-b575-925416129600":["write"],"d44bc439-abfd-45a2-b575-925416129601":["notify"]},"services":[["0000fee9-0000-1000-8000-00805f9b34fb",["00001234-0000-1000-8000-00805f9b34fb","00001235-0000-1000-8000-00805f9b34fb","d44bc439-abfd-45a2-b575-925416129601","d44bc439-abfd-45a2-b575-925416129600"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
