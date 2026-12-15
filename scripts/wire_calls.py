@@ -244,6 +244,10 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
                 data[field] = tuple(data[field])
         request = Request(**data)
         return lambda ctrl: ctrl.async_execute_casper_base_request(request)
+    if name == "doublesleep.request":
+        from custom_components.adjustable_bed.beds.doublesleep.services import build_request
+
+        return lambda ctrl: ctrl.request(build_request(data))
     if name in ("richmat_classic.request", "richmat_classic.resource"):
         if "local_time" in data:
             data["when"] = datetime.time(*data.pop("local_time"))

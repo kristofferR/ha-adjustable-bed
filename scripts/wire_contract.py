@@ -239,6 +239,24 @@ def _time_control(call: dict) -> str | None:
         request = call.get("data")
         if not isinstance(request, dict) or request.get("operation") != "alarm":
             return None
+    elif call.get("service") == "doublesleep.request":
+        request = call.get("data")
+        if not isinstance(request, dict) or request.get("action") != "alarm":
+            return None
+        days = request.get("weekdays", [])
+        if (
+            request.keys() <= {
+                "action", "device_id", "side", "hour", "minute", "alarm_preset", "weekdays", "alarm_massage"
+            }
+            and request.get("alarm_preset") in ("zero_g", "flat", "memory_1", "memory_2", "vibration")
+            and isinstance(days, list)
+            and all(day in ("sun", "mon", "tue", "wed", "thu", "fri", "sat") for day in days)
+            and type(request.get("alarm_massage", False)) is bool
+            and type(request.get("hour")) is int and 0 <= request["hour"] < 24
+            and type(request.get("minute")) is int and 0 <= request["minute"] < 60
+        ):
+            return "alarm"
+        return None
     elif call.get("service") == "hush_base.request":
         request = call.get("data")
         if not isinstance(request, dict):

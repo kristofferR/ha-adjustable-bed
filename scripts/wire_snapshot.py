@@ -3111,6 +3111,7 @@ async def _capture(
                     (type(controller) is GoodVibeController or scenario.bed_type == "okimiki")
                     and controller.menu_available("alarm")
                 )
+                or (scenario.bed_type == "doublesleep" and controller.supports_motor_control)
                 or (
                     scenario.bed_type == "hjbed" and controller.product.alarms
                     and "alarm" in controller.protocol_diagnostics["features"]
