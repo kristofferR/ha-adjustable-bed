@@ -613,6 +613,7 @@ BED_TYPE_MALOUF_NEW_OKIN: Final = "malouf_new_okin"
 BED_TYPE_MALOUF_LEGACY_OKIN: Final = "malouf_legacy_okin"
 BED_TYPE_MALOUF_APP: Final = "malouf_app"
 BED_TYPE_CARESSE_LIMOSS: Final = "caresse_limoss"
+BED_TYPE_STAWETT_REMOTE: Final = "stawett_remote"
 BED_TYPE_FSM_RELAX: Final = "fsm_relax"
 CONF_FSM_RELAX_MEMORY_NAMES: Final = "fsm_relax_memory_names"
 BED_TYPE_SERENITY: Final = "serenity"  # Explicit Jordan's Serenity app profile
@@ -778,6 +779,7 @@ CONF_FROLI_REMOTE_RECEIVER: Final = "froli_remote_receiver"
 CONF_ROEWA_LEGACY_RECEIVER: Final = "roewa_legacy_receiver"
 BED_TYPE_RICHMAT_THOMAS: Final = "richmat_thomas"  # com.richmat.thomas
 BED_TYPE_POSH_LAVISH: Final = "posh_lavish"  # com.richmat.posh_lavish
+BED_TYPE_LOWRIDER: Final = "lowrider"
 BED_TYPE_LUNA: Final = "yuanfang_luna"
 VARIANT_REQUIRED_BED_TYPES: Final = frozenset(
     {
@@ -1053,6 +1055,7 @@ HAS_LIGHT_DEFAULTS: Final[dict[str, bool]] = {
     BED_TYPE_LOGICDATA_APP: True,
     BED_TYPE_JIECANG_APP: True,
     BED_TYPE_CARESSE_LIMOSS: False,
+    BED_TYPE_STAWETT_REMOTE: False,
     BED_TYPE_FSM_RELAX: False,
     BED_TYPE_LIMOSS_REMOTE: False,
 }
@@ -1204,6 +1207,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_SUPER_COLCHONES,
     BED_TYPE_SONICSLEEP,
     BED_TYPE_ERGOBQ,
+    BED_TYPE_LOWRIDER,
     BED_TYPE_LUNIOSMART,
     BED_TYPE_SILKSNOW, BED_TYPE_HUSH_BASE, BED_TYPE_HUSH_SLEEP_MM, BED_TYPE_HUSH_SLEEP_SXB,
     # Protocol-based types (new naming)
@@ -1244,6 +1248,7 @@ SUPPORTED_BED_TYPES: Final = [
     # Saved by 4.x; the connected bed picks the Gen2 or MlRM route.
     BED_TYPE_LEGGETT_PLATT,
     BED_TYPE_CARESSE_LIMOSS,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_FSM_RELAX,
     BED_TYPE_SERENITY,
     BED_TYPE_TRANQUIL,
@@ -1458,6 +1463,7 @@ OFFLINE_CAPABILITY_SAFE_BED_TYPES: Final = frozenset(
         BED_TYPE_SUPER_COLCHONES,
         BED_TYPE_SONICSLEEP,
         BED_TYPE_ERGOBQ,
+        BED_TYPE_LOWRIDER,
         BED_TYPE_LUNIOSMART,
         BED_TYPE_MOTOMOTION,
         BED_TYPE_RICHMAT_CLASSIC_APPS,
@@ -3498,6 +3504,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_CUSTOMATIC_JEROMES: (8, 120),
     BED_TYPE_CUSTOMATIC_REMEDY: (8, 120),
     BED_TYPE_CARESSE_LIMOSS: (10, 60),
+    BED_TYPE_STAWETT_REMOTE: (10, 60),
     BED_TYPE_FSM_RELAX: (10, 60),
     BED_TYPE_SERENITY: (10, 100),  # APK refresh cadence; bounded HA movement duration
     BED_TYPE_RIZE_REMEDY_II: (10, 100),
