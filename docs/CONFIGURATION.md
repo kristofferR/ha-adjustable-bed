@@ -730,6 +730,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Beyosa | [Beyosa](beds/jiecang.md#beyosa) is a Jiecang app choice for one receiver. Enter the address from the stock app and choose its receiver service and motor layout. |
 | BF / Cherish | [The exact app](beds/keeson.md#bf-and-cherish); it sets the layout. |
 | Casper Base | [PRO/MAX product](beds/casper-base.md#home-assistant-setup); sleep sensors and the RCRM handset are separate entries. |
+| CHEERS 5-Star Mattress | Choose the [storage bed receiver](beds/cheers-smart-bed.md#cheers-5-star-mattress) shown in the app. Setup checks it over Bluetooth. |
 | CHEERS Smart Butler | The exact Bluetooth address and numeric model, or [Adjustable mattress](beds/cheers-smart-butler.md#detection--setup). |
 | CheersSleep | See the [setup steps](beds/cheerssleep.md#cheerssleep-profile). |
 | Comfort Enhancement 3 / Comfort Plus3 | See the [setup steps](beds/okin-nframe.md#comfort-enhancement-3). |

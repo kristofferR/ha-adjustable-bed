@@ -17436,6 +17436,9 @@
     "stareep_snore_unavailable": {
       "message": "The Stareep bed has not reported a connected anti-snore module on this Bluetooth connection."
     },
+    "cheers_five_star_receiver": {
+      "message": "Select a 5-Star Mattress receiver named 012 or starting with MW-ZNC or E104-B. Check that it matches the address in the app."
+    },
     "cheers_smart_bed_writer": {
       "message": "The selected receiver does not expose the Smart Bed control characteristic."
     },

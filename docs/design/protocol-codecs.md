@@ -523,6 +523,13 @@ already used by CHEERS Smart Butler. Its own profile sends the initializer
 once before allowing immediate movement presses. The same controller owns
 directional release on the starting link for both versions.
 
+CHEERS 5-Star Mattress 1.3.0 (`com.manwah.wxcd`) reproduces all seven
+writes through `ascii_io.initialize` and `ascii_io.output` in
+`tests/test_cheers_smart_bed.py`. Its profile combines the fixed initializer
+with asymmetric press delays. Setup validates the Add picker name and
+initializes the selected receiver. Later connections use the app's saved-address
+timing. See [CHEERS 5-Star Mattress](../beds/cheers-smart-bed.md#cheers-5-star-mattress).
+
 Reverie Remote 1.2 uses the same Protocol 108 XOR carrier, extracted for
 the existing Reverie linear and setpoint commands. It shares the unchecked
 nightlight brightness and timer words with Mattress1st Remote. The Remote

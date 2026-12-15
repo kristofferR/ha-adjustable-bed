@@ -5,8 +5,8 @@ from ..profiles.cheers_receivers import MATTRESS_NAME_PREFIXES
 from ..profiles.cheers_smart_bed import STORAGE_101_UNIQUE_PREFIX
 from ._hints import Case, Hint, names
 
-# The two CHEERS apps share the same prefixes. Keep their manifest gates
-# identical while each picker applies its own name rules.
+# Share the prefixes across CHEERS apps. Exact "012" stays in the picker
+# because a manifest prefix would also match unrelated names like "0120".
 HINTS: tuple[Hint, ...] = (
     names(
         *MATTRESS_NAME_PREFIXES,
