@@ -503,6 +503,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | OCTO Smart Control | `octo` | 3 | 350 ms |
 | OCTO Smart Control: Octo Remote Star2 | `octo` `star2` | 3 | 50 ms |
 | OKIN Motion Bed app | `okin_motionbed` | 5 | 200 ms |
+| OKIN motion Bed app (Coway, 1.1) | `okin_coway` | 1 | 100 ms |
 | OKIN smart remote app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
 | Older ORE remote | `okin_ore` | 1 | 300 ms |
 | Power Bob Ultra app | `power_bob_ultra` | 3 | 200 ms |

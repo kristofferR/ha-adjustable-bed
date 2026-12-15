@@ -258,6 +258,14 @@
           "action": "What next"
         }
       },
+      "retry_okin_coway_receiver": {
+        "title": "Check the OKIN motion Bed receiver",
+        "description": "Wake **{name}** and close OKIN motion Bed (Coway). Home Assistant checks the selected Bluetooth address and write channel.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_luffabenzpro3_receiver": {
         "title": "Check the LUFFABENZPRO3 receiver",
         "description": "Wake **{name}** and close LUFFABENZPRO3 before trying again. Home Assistant checks the confirmed Bluetooth address and its write channel.\n\n{capabilities}",
@@ -732,6 +740,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "okin_coway_confirmed_address": "Bluetooth address controlled by OKIN motion Bed 1.1 (Coway)",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
@@ -841,6 +850,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "okin_coway_confirmed_address": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway). Close the app before Home Assistant checks the receiver.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
@@ -1355,6 +1365,7 @@
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
+      "okin_coway_address_confirmation": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway).",
       "luffabenzpro3_address_confirmation": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0.",
       "tempur_china_address_confirmation": "Enter the same Bluetooth address you selected and controlled in the Tempur China app.",
       "hugel_address_confirmation": "Enter the selected Bluetooth address to confirm that the Hugel® Smart Bed Control app controls this Motion Plus bed.",
@@ -1494,6 +1505,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "okin_coway_confirmed_address": "Bluetooth address controlled by OKIN motion Bed 1.1 (Coway)",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
@@ -1793,6 +1805,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "okin_coway_confirmed_address": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway). Close the app before Home Assistant checks the receiver.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
@@ -1876,6 +1889,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "okin_coway_confirmed_address": "Bluetooth address controlled by OKIN motion Bed 1.1 (Coway)",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
@@ -2127,6 +2141,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "okin_coway_confirmed_address": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway). Close the app before Home Assistant checks the receiver.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
@@ -2174,6 +2189,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "okin_coway_confirmed_address": "Bluetooth address controlled by OKIN motion Bed 1.1 (Coway)",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
@@ -2425,6 +2441,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "okin_coway_confirmed_address": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway). Close the app before Home Assistant checks the receiver.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
@@ -2825,6 +2842,12 @@
       },
       "combined_movement_down": {
         "name": "Lower sections together"
+      },
+      "okin_coway_refresh_alarm": {
+        "name": "Refresh alarm"
+      },
+      "okin_coway_clear_alarm_days": {
+        "name": "Clear alarm repeat days"
       },
       "falcon_refresh_alarm": {
         "name": "Refresh alarm"
@@ -5443,7 +5466,7 @@
         "name": "Leg relaxation"
       },
       "flexirest_reapply_alarm": {
-        "name": "Reapply alarm"
+        "name": "Clear alarm repeat days"
       },
       "flexirest_query_fault": {
         "name": "Refresh bed fault"
@@ -7020,6 +7043,9 @@
       },
       "falcon_massage_foot_level": {
         "name": "Foot massage intensity"
+      },
+      "okin_coway_alarm_time": {
+        "name": "Alarm time"
       },
       "falcon_alarm_time": {
         "name": "Bed alarm time"
@@ -9506,6 +9532,9 @@
       },
       "falcon_massage_on": {
         "name": "Massage running"
+      },
+      "okin_coway_alarm_enabled": {
+        "name": "Alarm enabled"
       },
       "falcon_alarm_enabled": {
         "name": "Bed alarm enabled"
@@ -19122,6 +19151,18 @@
     "hugel_gatt_roles": {
       "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
     },
+    "okin_coway_gatt": {
+      "message": "The selected receiver does not have the write channel used by OKIN motion Bed (Coway)."
+    },
+    "okin_coway_management_backend": {
+      "message": "Use a BlueZ adapter or an active ESPHome proxy for OKIN motion Bed (Coway)."
+    },
+    "okin_coway_proxy_write": {
+      "message": "The Bluetooth proxy could not verify the selected OKIN motion Bed receiver. Try another adapter."
+    },
+    "okin_coway_alarm_missing": {
+      "message": "Refresh an active weekly alarm before clearing its repeat days."
+    },
     "luffabenzpro3_gatt": {
       "message": "This LUFFABENZPRO3 receiver does not expose the expected command and status channels."
     },
@@ -21942,6 +21983,8 @@
         "none": "None",
         "flat": "Flat",
         "flat_reset": "Flat (reset)",
+        "head_up": "Head up",
+        "foot_up": "Foot up",
         "all_up": "All motors up",
         "zero_g": "Zero gravity",
         "zero_g_2": "Zero gravity 2",

@@ -272,6 +272,9 @@
  "binary_sensor:nerum_massage": {
   "card_section": "hidden"
  },
+ "binary_sensor:okin_coway_alarm_enabled": {
+  "card_section": "hidden"
+ },
  "binary_sensor:ormatek_massage": {
   "card_section": "massage"
  },
@@ -2919,6 +2922,12 @@
  },
  "button:okin_app_home": {
   "card_section": "presets"
+ },
+ "button:okin_coway_clear_alarm_days": {
+  "card_section": "utility"
+ },
+ "button:okin_coway_refresh_alarm": {
+  "card_section": "hidden"
  },
  "button:okin_remote_bts_lock": {
   "card_section": "utility"
@@ -7993,6 +8002,9 @@
   "card_section": "hidden"
  },
  "sensor:okin_bedding_app_massage_timer_minutes": {
+  "card_section": "hidden"
+ },
+ "sensor:okin_coway_alarm_time": {
   "card_section": "hidden"
  },
  "sensor:onlysnore_alarm_1_time": {

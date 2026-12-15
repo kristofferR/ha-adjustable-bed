@@ -102,6 +102,7 @@ from .const import (
     BED_TYPE_MORPHEUS,
     BED_TYPE_MPE_V2,
     BED_TYPE_NEOMOTION,
+    BED_TYPE_OKIN_COWAY,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_RF_ECO_BT,
     BED_TYPE_OKIN_UUID,
@@ -2677,6 +2678,7 @@ class CoordinatorConnectionMixin:
                     BED_TYPE_ADJUSTABLE_LIFT_BED,
                     BED_TYPE_DUNLOPILLO_OFFLINE,
                     BED_TYPE_LUFFABENZPRO3,
+                    BED_TYPE_OKIN_COWAY,
                     BED_TYPE_MATTRESS1ST,
                     BED_TYPE_TEMPUR_CHINA,
                 ) and isinstance(err, BedNotConnectedError):
