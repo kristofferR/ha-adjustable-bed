@@ -288,16 +288,8 @@ def _entry(route):
     }
 
 
-@pytest.mark.parametrize("route", VECTORS)
-@pytest.mark.parametrize("receiver", ["matching", "other", "empty", "interrupted", "no_scanner"])
-@pytest.mark.parametrize("reconfigure", [False, True])
-async def test_setup_rejects_the_other_transport_without_writing(
-    hass, monkeypatch, route, receiver, reconfigure
-):
-    from homeassistant.data_entry_flow import FlowResultType
-
+def _probe_flow(hass, monkeypatch, route, reconfigure, receiver="matching"):
     from custom_components.adjustable_bed import config_flow
-    from tests.test_config_flow import _patch_gate
 
     previous = "box15" if route == "box24" else "box24"
     offered = previous if receiver == "other" else route
@@ -334,6 +326,85 @@ async def test_setup_rejects_the_other_transport_without_writing(
             config_flow, "discover_services", AsyncMock(side_effect=ConnectionError)
         )
     monkeypatch.setattr(config_flow, "read_ble_device_info", AsyncMock())
+    return flow, entry, connect
+
+
+async def _probe_result(flow, progress):
+    task = progress["progress_task"]
+    assert task is not None
+    await task
+    if progress["step_id"] == "migration_check":
+        await flow.async_step_migration_check()
+    else:
+        await flow.async_step_setup_progress()
+    return await flow.async_step_verify_connection()
+
+
+@pytest.mark.parametrize("route", VECTORS)
+@pytest.mark.parametrize("raises", [False, True])
+@pytest.mark.parametrize("reconfigure", [False, True])
+async def test_probe_must_release_the_link_before_setup(
+    hass, monkeypatch, route, raises, reconfigure
+):
+    from custom_components.adjustable_bed.address_lock import async_get_connect_lock
+    from tests.test_config_flow import _patch_gate
+
+    flow, entry, connect = _probe_flow(hass, monkeypatch, route, reconfigure)
+    client = connect.return_value
+    client.disconnect.side_effect = ConnectionError("disconnect failed") if raises else None
+    lock = async_get_connect_lock(hass, _entry(route)["address"])
+    retry = (
+        flow.async_step_migration_check_failed if reconfigure else flow.async_step_verify_connection
+    )
+    with _patch_gate("hci0", -55):
+        progress = await flow._finish_with_verify(_entry(route), "Sleeptone")
+        verify = await _probe_result(flow, progress)
+        assert flow.operation.result.payload.sleeptone_gatt_valid is None
+        if entry is None:
+            assert (await flow.async_step_verify_connection({"action": "finish"}))[
+                "step_id"
+            ] == "verify_connection"
+        for result in (verify, await _probe_result(flow, await retry({"action": "retry"}))):
+            assert result["step_id"] == (
+                "migration_check_failed" if reconfigure else "verify_connection"
+            )
+            detail = result["description_placeholders"]["detail" if reconfigure else "capabilities"]
+            assert "could not close the Bluetooth connection" in detail
+        assert lock.retained_setup_client is client
+        connect.assert_awaited_once()
+        if entry is not None:
+            assert entry.data[CONF_PROTOCOL_VARIANT] != route
+
+        # A backend can also raise after the link has already closed.
+        replacement = MagicMock(is_connected=True, services=client.services)
+
+        def close_then_raise():
+            replacement.is_connected = False
+            raise ConnectionError("already closed")
+
+        replacement.disconnect = AsyncMock(side_effect=close_then_raise)
+        connect.return_value = replacement
+        client.disconnect.side_effect = lambda: setattr(client, "is_connected", False)
+        await _probe_result(flow, await retry({"action": "retry"}))
+    assert not client.is_connected and lock.retained_setup_client is None
+    assert connect.await_count == 2
+    assert flow.operation.result.succeeded
+    assert not replacement.is_connected
+
+
+@pytest.mark.parametrize("route", VECTORS)
+@pytest.mark.parametrize("receiver", ["matching", "other", "empty", "interrupted", "no_scanner"])
+@pytest.mark.parametrize("reconfigure", [False, True])
+async def test_setup_rejects_the_other_transport_without_writing(
+    hass, monkeypatch, route, receiver, reconfigure
+):
+    from homeassistant.data_entry_flow import FlowResultType
+
+    from tests.test_config_flow import _patch_gate
+
+    flow, entry, connect = _probe_flow(hass, monkeypatch, route, reconfigure, receiver)
+    client = connect.return_value
+    previous = "box15" if route == "box24" else "box24"
     with _patch_gate("hci0", -55):
         progress = await flow._finish_with_verify(_entry(route), "Sleeptone")
         if receiver == "no_scanner":
@@ -345,14 +416,7 @@ async def test_setup_rejects_the_other_transport_without_writing(
                 assert entry.data[CONF_PROTOCOL_VARIANT] == previous
             return
         assert progress.get("step_id") == ("migration_check" if reconfigure else "setup_progress")
-        task = progress["progress_task"]
-        assert task is not None
-        await task
-        if reconfigure:
-            await flow.async_step_migration_check()
-        else:
-            await flow.async_step_setup_progress()
-    verify = await flow.async_step_verify_connection()
+        verify = await _probe_result(flow, progress)
     if entry is not None:
         if receiver == "matching":
             assert verify["step_id"] == "migration_confirm"

@@ -19987,6 +19987,9 @@
     "harlequin_alarm_conflict": {
       "message": "The other side already has an alarm at that time. Choose a different time."
     },
+    "setup_connection_still_connected": {
+      "message": "Home Assistant could not close the Bluetooth connection after checking the bed. Try again to close it and repeat the check."
+    },
     "sleeptone_gatt": {
       "message": "The selected Sleeptone connection needs a writable control channel and a status channel. Check the Bluetooth name in setup."
     },

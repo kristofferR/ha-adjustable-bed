@@ -9354,6 +9354,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_EMONS,
                 BED_TYPE_FLEXX_LINK,
                 BED_TYPE_MPE_V2,
+                BED_TYPE_SLEEPTONE,
             )
         )
         if is_cheers_smart_butler:
@@ -11010,6 +11011,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             ):
                 report.iflex_receiver_error = err.translation_key
             report.error = str(report.smartrest_backend_error or err) or err.__class__.__name__
+            if bed_type == BED_TYPE_SLEEPTONE and self._retained_client_is_live():
+                # A matching endpoint pair cannot be used while setup still owns the link.
+                report.connected = False
+                report.sleeptone_gatt_valid = None
+                report.error = "setup_connection_still_connected"
             if (
                 (
                     is_sialiy
@@ -11399,6 +11405,16 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
 
         address = self._pending_entry.get(CONF_ADDRESS)
         bed_type = self._pending_entry.get(CONF_BED_TYPE)
+        release_error = None
+        if (
+            bed_type == BED_TYPE_SLEEPTONE
+            and result is not None
+            and result.detail == "setup_connection_still_connected"
+        ):
+            release_error = await _async_translation(
+                self.hass, "exceptions", f"{result.detail}.message",
+                str(BedNotConnectedError(result.detail)),
+            )
         harlequin_unverified = (
             bed_type == BED_TYPE_HARLEQUIN
             and not self._harlequin_probe_valid(self._pending_entry, report)
@@ -11538,7 +11554,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._verify_form_shown = True
             return await self._async_show_migration_failure(
                 "verify_connection",
-                await self._migration_probe_failure(
+                release_error or await self._migration_probe_failure(
                     probe if isinstance(probe, CapabilityReport) else None
                 ),
             )
@@ -11855,7 +11871,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         elif roomi_unverified:
             step_id = "retry_roomi_receiver"
         capabilities = ""
-        if axis_error is not None:
+        if release_error:
+            capabilities = release_error
+        elif axis_error is not None:
             capabilities = await _async_translation(
                 self.hass, "exceptions", f"{axis_error}.message", report.error or "",
             )
