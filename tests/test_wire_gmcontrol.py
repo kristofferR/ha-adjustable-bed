@@ -54,9 +54,12 @@ def test_each_remote_gesture(snapshot, code, instant):
         assert len(op.payload) == 1
         writes[op.command] += op.payload
 
-    assert writes["stop_all"] == b"n"
+    stop = b"Pn" if code == "R2RM" else b"n"
+    assert writes["stop_all"] == stop
     assert writes["lease:expire"].endswith(b"n")
-    assert writes["lease:stop"].endswith(b"nn")
+    if code == "R2RM":
+        assert b"P" not in writes["lease:expire"]
+    assert writes["lease:stop"].endswith(b"n" + stop)
     buttons = set()
     for key, refs in SCREENS[code].items():
         command = _command(key)

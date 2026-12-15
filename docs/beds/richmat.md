@@ -14219,6 +14219,8 @@ sends the release on both screens.
 
 - **GVRM** shows head and leg choices separately. **U3RM** sends the indicated
   selection before a shared up or down command.
+- On **R2RM**, Stop sends the screen's dedicated Stop request and then
+  releases it. Ending a hold alone sends only the release.
 - **I1RM** and **U5RM** alternate two light requests locally. The first request
   after connecting starts the sequence again. A press cannot tell you the
   actual light state.

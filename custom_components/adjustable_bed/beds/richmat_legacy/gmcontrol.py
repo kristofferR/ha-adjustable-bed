@@ -307,8 +307,11 @@ class GMControlController(SingleByteController[Screen]):
             link.epochs["worker"] = monotonic() + PERIOD_MS / 1000
 
     async def stop_all(self) -> None:
-        # STOP preempts a sleeping worker.
-        await self._release(self._live())
+        link = self._live()
+        if stop := self.profile.controls.get("stop"):
+            await self._gesture(link, stop, asyncio.Event())
+        else:
+            await self._release(link)
 
 
 async def build_controller(ctx: BuildContext) -> GMControlController:

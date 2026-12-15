@@ -220,6 +220,20 @@ async def connected(code):
     return coordinator, controller, client
 
 
+async def test_r2rm_stop_uses_its_own_gesture_after_cancellation(monkeypatch):
+    owner, ctrl, client = await connected("R2RM")
+    owner.cancel_command.set()
+
+    async def pause(seconds, cancel):
+        assert not cancel.is_set()
+        return False
+
+    monkeypatch.setattr(bed, "_pause", pause)
+    await ctrl.stop_all()
+    assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [b"P", b"n"]
+    assert owner.cancel_command.is_set()
+
+
 async def test_diagnostic_notification_cycle_keeps_connection_writer():
     _, ctrl, client = await connected("A2RM")
     link = ctrl._live()
