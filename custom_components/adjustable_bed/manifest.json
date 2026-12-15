@@ -4615,6 +4615,10 @@
       "local_name": "hhc*"
     },
     {
+      "local_name": "iCtrl-*",
+      "connectable": true
+    },
+    {
       "local_name": "iFL[eE][xX]*"
     },
     {

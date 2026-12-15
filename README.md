@@ -114,6 +114,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Flexispot](docs/beds/flexispot.md) | Flexispot, [GhostBed](docs/beds/flexispot.md#ghostbed) | Flexispot, GhostBed |
 | [GM Control](docs/beds/gmmotor.md) | GM Control, [GM Control sleep module](docs/beds/gmmotor.md#sleep-modules) | GM Control |
 | [Hush Base](docs/beds/hush-base.md) | Hush Base, [Hush Base remote finder](docs/beds/hush-base.md#remote-finder), [Hush Base sleep sensor](docs/beds/hush-base.md#sleep-transport) | Hush |
+| [iCtrl X1](docs/beds/ictrl-x1.md) | iCtrl X1 | Receivers with `iCtrl-` in the Bluetooth name |
 | [Intellibed Sleep Genius](docs/beds/keeson.md#intellibed-sleep-genius-old) | [Silver remote](docs/beds/motomotion.md#intellibed-sleep-genius-hhc), White remote | Intellibed |
 | [INTEX Air Mattress Remote](docs/beds/intex.md) | INTEX Air Mattress Remote | INTEX |
 | [Jensen / Svane](docs/beds/jensen.md) | Jensen Adjustable Sleep, [Svane Remote](docs/beds/svane.md) | Jensen, Svane |
