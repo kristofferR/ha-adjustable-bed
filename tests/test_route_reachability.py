@@ -121,6 +121,15 @@ def _bedtech_app_commands(controller: Any) -> Iterator[Operation]:
             yield f"action:bedtech_app_command={action}:{sleeper}", run
 
 
+def okin_coway_cases() -> Iterator[Case]:
+    from tests.okin_coway_vectors import QUERY, REMOTE
+
+    yield Case(
+        "okin_coway", "three_motors", scenario("okin_coway"),
+        {key: bytes.fromhex(frame) for key, frame in {**REMOTE, "query": QUERY}.items()},
+    )
+
+
 def keeson_layout_app_cases() -> Iterator[Case]:
     """Keeson layout apps: the accepted reports' actions for each app and layout.
 
@@ -195,6 +204,46 @@ def alya_cases() -> Iterator[Case]:
             {name: command.encode(profile.protocol) for name, command in profile.commands.items()},
             before=() if running is None else (running,),
         )
+
+
+def avanti_cases() -> Iterator[Case]:
+    """Avanti Motion 1.2.9 controls by picker selection, including direct entry."""
+    from tests.jiecang_vectors import AVANTI_VECTORS
+
+    literals = {label: bytes.fromhex(value) for label, _, value in AVANTI_VECTORS}
+    tokens = {
+        "livposition": (1, 3),
+        "livlt": (1, 3),
+        "livwell": (7, 8, 9, 10),
+        "livposition_head_split": (11, 12, 13, 14),
+        "livlt_head_split": (11, 12, 13, 14),
+        "livposition_split": (40, 41, 42, 43, 44, 45),
+        "livlt_split": (40, 41, 42, 43, 45),
+        "direct": (7, 8, 9, 10),
+    }
+    for model, selectors in tokens.items():
+        sid = "avanti_motion" if model == "livwell" else f"avanti_motion:{model}"
+        divided = 40 in selectors
+        labels = [
+            "release", "recallA", "recallB", "saveA", "saveB", "yoga",
+            *(f"{preset}{5 if divided else 0}" for preset in ("zg", "flat", "snore")),
+            *(f"move{token}{direction}" for token in selectors for direction in ("up", "down")),
+        ]
+        if not model.startswith("livposition"):
+            pair = ("standardhead", "standardfoot")
+            if model == "livlt_head_split":
+                pair = ("topleft", "topright")
+            elif divided:
+                pair = ("splitleft", "splitright")
+            labels += [
+                "Stop6" if divided else "Stop1", "Chan6" if divided else "Chan1",
+                *(zone + step for zone in pair for step in ("increase0", "increase2", "increase3", "decrease2", "decrease3", "decrease4")),
+            ]
+            if model != "direct":
+                labels.append("toggle2")
+            if model == "livwell":
+                labels.append("human")
+        yield Case("avanti_motion", model, scenario(sid), {key: literals[key] for key in labels})
 
 
 def axisdrive_cases() -> Iterator[Case]:
@@ -345,6 +394,35 @@ def _keeson_rows(controller: Any, expected: str | None = None) -> dict[str, byte
     return {label: encode(profile, word) for label, word in words.items()}
 
 
+def sleeptone_cases() -> Iterator[Case]:
+    """All held controls, alarm effects and refresh commands on both transports."""
+    from datetime import UTC, datetime
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+    from custom_components.adjustable_bed.profiles import sleeptone
+
+    def alarms(controller: Any) -> Iterator[Operation]:
+        for effect in ("memory_1", "memory_2", "massage", "none"):
+            alarm = AlarmRequest(
+                enabled=effect != "none", hour=6, minute=45,
+                wake_action=effect, reference_time=datetime(2026, 1, 2, tzinfo=UTC),
+                confirm_custom_position=effect in {"memory_1", "memory_2"},
+            )
+            yield f"action:set_alarm:{effect}", functools.partial(controller.configure_alarm, alarm)
+
+    literals = json.loads((FIXTURES / "sleeptone.json").read_text())
+    for sid in scenario_ids("sleeptone"):
+        setup = scenario(sid)
+        route = setup.protocol_variant
+        frames = literals[route]["frames"]
+        rows = {key: bytes.fromhex(frames[key]) for key in sleeptone.PROFILES[route].keys}
+        rows.update({
+            name: bytes.fromhex(frame) for name, frame in frames.items()
+            if name.startswith(("query_", "alarm_")) and name != "alarm_enable-alternate-time"
+        })
+        yield Case("sleeptone", route, setup, rows, family_actions=alarms)
+
+
 def mlily_remote_cases() -> Iterator[Case]:
     """MLILY Remote: each product's manual, massage and preset actions, on every transport.
 
@@ -458,21 +536,34 @@ def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
         yield f"massage_mode:{mode}", run
 
 
+def myisense_cases() -> Iterator[Case]:
+    from custom_components.adjustable_bed.codec.keeson import frame
+    from custom_components.adjustable_bed.profiles.myisense import LAYOUTS, WORDS
+
+    for layout in LAYOUTS:
+        yield Case("myisense", layout, scenario(f"myisense:{layout}"),
+                   {name: frame(word) for name, word in WORDS.items()})
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ictrl_x1_cases,
     stawett_cases,
+    myisense_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
     intex_cases,
     alya_cases,
     axisdrive_cases,
+    sleeptone_cases,
     mlily_remote_cases,
+    avanti_cases,
     avocado_plus_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
     serta_motion_signature_cases,
     keeson_cases,
+    okin_coway_cases,
 )
 
 

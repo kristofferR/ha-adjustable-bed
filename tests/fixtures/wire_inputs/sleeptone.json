@@ -1,0 +1,60 @@
+{
+  "layouts": {
+    "sleeptone": {
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": [
+          "0000ffe9-0000-1000-8000-00805f9b34fb"
+        ],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": [
+          "0000ffe4-0000-1000-8000-00805f9b34fb"
+        ]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": [
+          "write"
+        ],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": [
+          "notify"
+        ]
+      }
+    },
+    "sleeptone:box24": {
+      "services": {
+        "6e400001-b5a3-f393-e0a9-e50e24dcca9e": [
+          "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+          "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+        ]
+      },
+      "properties": {
+        "6e400002-b5a3-f393-e0a9-e50e24dcca9e": [
+          "write"
+        ],
+        "6e400003-b5a3-f393-e0a9-e50e24dcca9e": [
+          "notify"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "sleeptone": {
+      "bed_type": "sleeptone",
+      "protocol_variant": "box15",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": true,
+        "has_light": true,
+        "disable_angle_sensing": true
+      }
+    },
+    "sleeptone:box24": {
+      "bed_type": "sleeptone",
+      "protocol_variant": "box24",
+      "entry_data": {
+        "motor_count": 3,
+        "has_massage": true,
+        "has_light": true,
+        "disable_angle_sensing": true
+      }
+    }
+  }
+}

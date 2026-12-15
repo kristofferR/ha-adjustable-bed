@@ -32,6 +32,7 @@ from .pairing import (
     standalone_only_app,
     truemotion_pair_supported,
 )
+from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
 
 CONF_PAIR_SELECTION = "pair_selection"
@@ -72,6 +73,8 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
         and not is_paired(entry.data)
         and standalone_only_app(entry.data.get(CONF_BED_TYPE)) is None
         and standalone_only_app(entry.options.get(CONF_BED_TYPE)) is None
+        and not (entry.data.get(CONF_BED_TYPE) == "myisense"
+                 and entry.data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED)
         and not (entry.data.get(CONF_BED_TYPE) in {"personal_comfort", "instant_comfort"}
                  and (entry.data.get(CONF_PROTOCOL_VARIANT) not in {"malouf", "reverie_v1", "reverie_v2"}
                       or entry.data.get("product_type") == "none"))
@@ -86,7 +89,7 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
     protocols = Counter(_protocol(entry) for entry in standalone)
     return [
         entry for entry in standalone if protocols[_protocol(entry)] >= 2 and (
-            _protocol(entry) != BED_TYPE_TRUEMOTION or any(
+            _protocol(entry) not in (BED_TYPE_TRUEMOTION, "myisense") or any(
                 other is not entry and (_can_pair(entry, other) or _can_pair(other, entry))
                 for other in standalone
             )
@@ -95,6 +98,9 @@ def active_pairing_candidates(hass: HomeAssistant) -> list[ConfigEntry]:
 
 
 def _can_pair(left: ConfigEntry, right: ConfigEntry) -> bool:
+    if _protocol(left) == _protocol(right) == "myisense":
+        layout = left.data.get(CONF_PROTOCOL_VARIANT)
+        return layout in MYISENSE_PAIRED and layout == right.data.get(CONF_PROTOCOL_VARIANT)
     return _protocol(left) == _protocol(right) and (
         _protocol(left) != BED_TYPE_TRUEMOTION or truemotion_pair_supported(left.data, right.data)
     )

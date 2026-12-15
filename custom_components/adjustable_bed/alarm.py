@@ -29,6 +29,8 @@ WAKE_ACTIONS: Final = (
     "flat_reset",
     "flat_sleep",
     "all_up",
+    "head_up",
+    "foot_up",
     "zero_g",
     "zero_g_2",
     # Beds whose two halves wake separately.
