@@ -153,10 +153,14 @@ Fallback and stack-specific requirements:
 
 1. For each relevant failed, truncated, inconsistent, or suspicious jadx method, inspect
    apktool smali. Bytecode is the authority when Java reconstruction is incomplete.
-2. For Flutter, find every lib/*/libapp.so and confirm arm64-v8a exists. Run Blutter on
-   the arm64 directory/library, then inspect asm/, pp.txt, objs.txt, symbols, platform
-   channels, and the Android plugin layer. jadx-only Flutter analysis is invalid. If
-   Blutter fails or Dart business logic cannot be recovered, status is PARTIAL or BLOCKED.
+2. For Flutter, inventory every lib/*/libapp.so across all splits. Use a pinned Dart
+   analyzer verified for the actual snapshot format, architecture and pointer layout
+   (for example Blutter on ARM64 or Jadart on ARM32). Record the tool version,
+   validation results, skipped checks and decoding gaps. Inspect the Dart functions,
+   assembly, object pool, platform channels and Android plugins. Trace the relevant
+   paths through to the transport. Neither jadx alone nor decoder success proves
+   coverage. If Dart logic remains unresolved, report PARTIAL or BLOCKED with the
+   exact gap and next static check. A 32-bit build alone is no blocker.
 3. For React Native/Hermes, locate every JavaScript/Hermes bundle and source map. Decompile
    the shipped Hermes bytecode with an appropriate tool, recover original sources when
    maps permit, and trace the native BLE bridge. Verify recovered sources match the
@@ -365,7 +369,7 @@ available:
 
 - Java/Kotlin: relative file, class, method, and line range
 - smali: relative file, method signature, and instruction/label range
-- Dart/Blutter: object/function identity, assembly or object-pool file, and address/line
+- Dart: split, ABI, object/function identity, assembly or object-pool reference and offset
 - JavaScript/source map: original source path, function, and generated bundle reference
 - native: library, architecture, symbol or virtual address, and relevant cross-reference
 - resources: split/archive, resource path and key

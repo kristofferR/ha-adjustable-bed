@@ -98,31 +98,50 @@ code.
   apktool d <APK> -o "<WORKSPACE>"/work/smali/<APK_NAME>
   ```
 
-### 4. Flutter apps: Blutter is mandatory
+### 4. Flutter apps require Dart analysis
 
-Flutter compiles Dart business logic to native code, so jadx shows only engine boilerplate and
-none of the app's own logic. A jadx-only pass on a Flutter app is not an analysis.
+Inspect every APK in the supplied set, including ABI splits. Extract each into its own
+directory and inventory every `lib/*/libapp.so` and corresponding `libflutter.so`.
+Record the split, library hash, ABI, Dart version when available, snapshot format and
+pointer layout. A 32-bit delivery can be complete.
+
+Use a pinned analyzer that supports the observed format and target. Verify it on the
+supplied library, record failed or skipped checks and account for undecoded ranges.
+Check that object references, function boundaries and code offsets agree with the
+artifact. Do not rely on output from a failed verification. Try another compatible
+staged reader if available. Keep the inputs frozen and report any missing tool or
+delivery to the coordinator.
+
+For Blutter on ARM64, inspect each split's `asm/`, object pool in `pp.txt` and
+definitions in `objs.txt`. For Jadart on ARM32, test the actual disassembler offline
+before handoff. The function list can survive a call graph failure.
 
 ```bash
-unzip <APK> -d "<WORKSPACE>"/work/extracted/
-ls "<WORKSPACE>"/work/extracted/lib/*/libapp.so   # present => Flutter
-ls "<WORKSPACE>"/work/extracted/lib/               # available architectures
-
-blutter "<WORKSPACE>"/work/extracted/lib/arm64-v8a "<WORKSPACE>"/work/blutter/
+(
+  set -e
+  cd "<WORKSPACE>/work/<split>"
+  lib="lib/armeabi-v7a/libapp.so"
+  jadart verify "$lib" --json > verify.json
+  jq -e '.ok and (.failed == [])' verify.json
+  jadart functions "$lib" --limit 0 --json > functions.json
+  jq -e '.ok and .call_graph == "built" and .call_graph_error == null
+         and (.functions | length) == .total' functions.json
+  pc=$(jq -er 'first(.functions[] | select(.size > 0)) | .pc_offset | numbers' functions.json)
+  jadart disasm "$lib" "$(printf 'isolate+0x%x' "$pc")" --json > sample.json
+  jq -e --argjson pc "$pc" '.ok and any(.functions[] | select(.pc_offset == $pc)
+    | .instructions[].mnemonic; length > 0 and . != ".word")' sample.json
+)
 ```
 
-Blutter requires **arm64-v8a**. If the delivery set has only armeabi-v7a, stop and report the
-blocker rather than proceeding on jadx output alone: an analyst may not leave the isolated
-workspace to fetch another build, because that would change the artifact set whose identity and
-hashes were verified. Acquiring an arm64 build of the same version is a maintainer task that
-produces a new frozen-corpus entry for a fresh run.
+Require a decoded instruction at the selected function before using this setup.
+Use `classes`, `strings`, `xrefs` and `disasm` to follow references. ARM32 supports
+`decompile -t 1` and `-t 2`. Check reconstructed control flow against assembly.
 
-Blutter output:
-
-- `asm/` — Dart assembly with symbols; the primary search target
-- `pp.txt` — object pool, where string constants usually surface
-- `objs.txt` — object definitions
-- `ida_script/` — IDA Pro scripts
+Decoder checks establish that the tool can read the snapshot. Trace the Dart code,
+object pool, platform channels and Android plugins to the transport. A jadx-only pass,
+string matches or a count of decoded instructions cannot satisfy the audit gates.
+Report unresolved Dart logic as PARTIAL or BLOCKED with the precise missing evidence
+and next static check.
 
 ### 5. Other stacks
 
@@ -149,8 +168,8 @@ grep -ri "BluetoothGatt\|BleManager\|BluetoothLeService" "<WORKSPACE>"/work/jadx
 grep -riE "0x[0-9a-fA-F]{2}" --include="*.java" "<WORKSPACE>"/work/jadx/ > "<WORKSPACE>"/work/hex-constants.txt
 grep -ri "uuid" "<WORKSPACE>"/work/jadx/
 
-# Flutter
-grep -ri "uuid\|characteristic\|write" "<WORKSPACE>"/work/blutter/asm/
+# Flutter with Blutter. For Jadart, follow the references in section 4.
+grep -ri "uuid\|characteristic\|write" "<WORKSPACE>/work/<split>/blutter/asm/"
 ```
 
 File-name patterns worth opening directly: `*Ble*`, `*Bluetooth*`, `*Protocol*`, `*Command*`,
@@ -164,7 +183,7 @@ File-name patterns worth opening directly: `*Ble*`, `*Bluetooth*`, `*Protocol*`,
 sudo apt update
 sudo apt install -y openjdk-17-jdk unzip jq ripgrep
 uv tool install check-jsonschema   # Draft 2020-12 validator, runs offline once installed
-# jadx, apktool, blutter, aapt2 and ffdec are installed per their own instructions below
+# Stage the Android tools and the analyzers for the stacks present before isolation.
 ```
 
 Install `check-jsonschema` before the workspace is handed over. The completion gates require the
@@ -180,16 +199,23 @@ Java/Kotlin decompiler. Primary tool for JVM-stack apps.
 Resource and smali decompiler. The authoritative fallback when jadx output is missing or
 suspicious, and the way to read resources that jadx skipped.
 
-### blutter
+### Dart analyzers
 
-Flutter/Dart decompiler. Mandatory for Flutter apps, arm64-v8a only.
+**Blutter** supports Android ARM64. Run it on the directory containing `libapp.so`.
 
-Its input is the **architecture directory** holding `libapp.so`, not the library file itself:
-upstream is `python3 blutter.py <lib/arm64-v8a> <output_dir>`.
+```bash
+blutter "<WORKSPACE>/work/<split>/lib/arm64-v8a" "<WORKSPACE>/work/<split>/blutter"
+```
 
 Note: the wrapper changes directory internally, so always pass **absolute, quoted** paths. A
 relative path, or one pointing at the library instead of its directory, fails with the same
 misleading "cannot find libapp file".
+
+**Jadart** supports multiple targets, including Android ARM32. Before isolation the
+coordinator pins the reader and its `disasm` dependencies in the tool manifest.
+One verified combination is [this Jadart revision](https://github.com/IR0NBYTE/Jadart/tree/381ce5ee4513886325f5f0d46f86fd98673b13de/framework)
+with Capstone 5.0.9. Check [target support](https://github.com/IR0NBYTE/Jadart/blob/381ce5ee4513886325f5f0d46f86fd98673b13de/docs/support.md)
+and run the checks in section 4 offline.
 
 ### aapt / aapt2
 
