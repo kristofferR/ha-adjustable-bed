@@ -4,12 +4,15 @@
 "chars": {"6e400002": "6e400002-b5a3-f393-e0a9-e50e24dcca9e", "6e400003": "6e400003-b5a3-f393-e0a9-e50e24dcca9e", "d44bc439": "d44bc439-abfd-45a2-b575-925416129600", "d44bc439-abfd-45a2-b575-925416129601": "d44bc439-abfd-45a2-b575-925416129601"},
 "scenarios": {
 "hush_base": {
-"info": {"bed_type":"hush_base","controller":"HushBaseController","module":"hush_base.controller","no_lease":"Controller declares no renewable hold","plan_end_ms":29678,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:set":{"at_ms":28929,"call":{"data":{"enabled":true,"hour":3,"minute":0,"mode":"AntiSnoring","operation":"alarm"},"expect":"supported","service":"hush_base.request"},"status":"ok","step":54,"writes":[[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e0528009b",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e060046ba",1,0]]},"clock:sync":{"at_ms":28822,"call":{"data":{"operation":"time_sync"},"expect":"supported","service":"hush_base.request"},"status":"ok","step":53,"writes":[[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e200d08030138071002141824",1,0]]},"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dcca9e","notify","",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"00",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"01",3,107],[528,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e200d08030138071002133843",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"hushl400","stop_during_timed_move":false},"time_controls":["clock","alarm"],
+"info": {"bed_type":"hush_base","controller":"HushBaseController","module":"hush_base.controller","no_lease":"Controller declares no renewable hold","plan_end_ms":31704,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:set":{"at_ms":28929,"call":{"data":{"enabled":true,"hour":3,"minute":0,"mode":"AntiSnoring","operation":"alarm"},"expect":"supported","service":"hush_base.request"},"status":"ok","step":54,"writes":[[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e0528009b",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e060046ba",1,0]]},"clock:sync":{"at_ms":28822,"call":{"data":{"operation":"time_sync"},"expect":"supported","service":"hush_base.request"},"status":"ok","step":53,"writes":[[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e200d08030138071002141824",1,0]]},"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dcca9e","notify","",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"00",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"01",3,107],[528,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e200d08030138071002133843",1,0]]},"reconnect:fault:link_loss":{"at_ms":29992,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"],[259,"6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":62,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dcca9e","notify","",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"00",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"01",3,107],[528,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",false,"6e200d08030138071002141a26",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write","write-without-response"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"hushl400","stop_during_timed_move":false},"time_controls":["clock","alarm"],
 "device": [
 [214,3,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e09010078",0],
 [321,4,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",0],
 [29143,229,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e07010177",0],
-[29357,231,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e07010278",0]
+[29357,231,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e07010278",0],
+[29938,"before:fault:link_loss","disconnect","-","","link_loss"],
+[30206,239,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e09010078",1],
+[30313,240,"notify","6e400003-b5a3-f393-e0a9-e50e24dcca9e","6e0e00037f",1]
 ],
 "published": [
 [214,1,"state","casper_base_model","L400"],
@@ -58,7 +61,19 @@
 [29678,4,"state","casper_base_model","L400"],
 [29678,4,"state","casper_base_events",{"clock_add_ok":{},"clock_available":{},"clock_cancel_ok":{},"clock_status":"cancelled","light_available":{}}],
 [29678,4,"state","casper_base_alarms",[]],
-[29678,4,"state","casper_base_music_bluetooth",null]
+[29678,4,"state","casper_base_music_bluetooth",null],
+[30206,6,"state","casper_base_model","L400"],
+[30206,6,"state","casper_base_events",{"clock_available":{}}],
+[30206,6,"state","casper_base_alarms",[]],
+[30206,6,"state","casper_base_music_bluetooth",null],
+[30313,7,"state","casper_base_model","L400"],
+[30313,7,"state","casper_base_events",{"clock_available":{},"light_available":{}}],
+[30313,7,"state","casper_base_alarms",[]],
+[30313,7,"state","casper_base_music_bluetooth",null],
+[30527,7,"state","casper_base_model","L400"],
+[30527,7,"state","casper_base_events",{"clock_available":{},"light_available":{}}],
+[30527,7,"state","casper_base_alarms",[]],
+[30527,7,"state","casper_base_music_bluetooth",null]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003","notify","",1,0],[100,"6e400002",false,"00",1,0],[207,"6e400002",false,"01",3,107],[528,"6e400002",false,"6e200d080301380102030405ee",1,0]]},
@@ -122,7 +137,10 @@
 "light:timer": {"at_ms":29464,"call":{"data":{"operation":"light_seconds","value":900},"expect":"supported","service":"hush_base.request"},"status":"ok","step":58,"writes":[[100,"6e400002",false,"6e0b038400",1,0]]},
 "light:off": {"at_ms":29571,"call":{"data":{"operation":"light_off"},"expect":"supported","service":"hush_base.request"},"status":"ok","step":59,"writes":[[100,"6e400002",false,"75",1,0]]},
 "light:strip_unavailable": {"at_ms":29678,"call":{"data":{"enabled":true,"operation":"rgb_power"},"expect":"supported","service":"hush_base.request"},"detail":"This bed has no color light","error":"ValueError","intended":"L400 index 46 exposes ordinary light (off38=true) without RGB strip (off3c=false)","status":"error","step":60,"writes":[]},
-"session:unsubscribe": {"at_ms":29678,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":61,"writes":[[0,"6e400003","unnotify","",1,0]]}
+"fault:link_loss": {"at_ms":29678,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_back_up"},"detail":"Hush operation belongs to a previous connection","elapsed_ms":314,"error":"ConnectionError","intended":"The L400 tap lost its connection after two back-up writes.","status":"error","step":61,"writes":[[100,"6e400002",false,"24",2,107]]},
+"reconnect:fault:link_loss": {"at_ms":29992,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"6e400002-b5a3-f393-e0a9-e50e24dcca9e"],[259,"6e400003-b5a3-f393-e0a9-e50e24dcca9e"]],"status":"ok","step":62,"writes":[[0,"6e400003","notify","",1,0],[100,"6e400002",false,"00",1,0],[207,"6e400002",false,"01",3,107],[528,"6e400002",false,"6e200d0803013801020304230c",1,0]]},
+"after_reconnect:back": {"at_ms":30527,"call":{"args":[],"expect":"supported","kwargs":{},"method":"move_back_down"},"status":"ok","step":63,"writes":[[100,"6e400002",false,"25",10,107],[1170,"6e400002",false,"6e",1,0]]},
+"session:unsubscribe": {"at_ms":31704,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_notify"},"status":"ok","step":64,"writes":[[0,"6e400003","unnotify","",1,0]]}
 }},
 "hush_base:props_write": {
 "info": {"bed_type":"hush_base","controller":"HushBaseController","module":"hush_base.controller","no_lease":"Controller declares no renewable hold","plan_end_ms":29678,"pulse":[10,100],"receiver":"model","second":{"commands":{"alarm:set":{"at_ms":28929,"call":{"data":{"enabled":true,"hour":3,"minute":0,"mode":"AntiSnoring","operation":"alarm"},"expect":"supported","service":"hush_base.request"},"status":"ok","step":54,"writes":[[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"6e0528009b",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"6e060046ba",1,0]]},"clock:sync":{"at_ms":28822,"call":{"data":{"operation":"time_sync"},"expect":"supported","service":"hush_base.request"},"status":"ok","step":53,"writes":[[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"6e200d08030138071002141824",1,0]]},"connect":{"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"6e400003-b5a3-f393-e0a9-e50e24dcca9e","notify","",1,0],[100,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"00",1,0],[207,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"01",3,107],[528,"6e400002-b5a3-f393-e0a9-e50e24dcca9e",true,"6e200d08030138071002133843",1,0]]}},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"6e400002-b5a3-f393-e0a9-e50e24dcca9e":["write"],"6e400003-b5a3-f393-e0a9-e50e24dcca9e":["notify"]},"services":[["6e400001-b5a3-f393-e0a9-e50e24dcca9e",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","6e400003-b5a3-f393-e0a9-e50e24dcca9e"]]]},"layout_id":"hush_base","pair_primary":null,"properties":["write"],"protocol_variant":"hushl400","stop_during_timed_move":false},"time_controls":["clock","alarm"],

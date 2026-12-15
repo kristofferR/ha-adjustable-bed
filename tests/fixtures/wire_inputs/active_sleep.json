@@ -10,6 +10,7 @@
       "bed_type": "active_sleep",
       "entry_data": {"active_sleep_auth_id": "0123456789ABCDEF"},
       "layout_id": "active_sleep",
+      "receiver_options": {"movement_link_loss": true},
       "startup": ["async_discover_capabilities", "async_on_connect"]
     }
   }

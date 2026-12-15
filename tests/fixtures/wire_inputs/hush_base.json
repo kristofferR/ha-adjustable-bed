@@ -26,7 +26,10 @@
     }
   },
   "scenarios": {
-    "hush_base": {"bed_type": "hush_base", "protocol_variant": "hushl400"},
+    "hush_base": {
+      "bed_type": "hush_base", "protocol_variant": "hushl400",
+      "receiver_options": {"movement_link_loss": true}
+    },
     "hush_base:props_write": {
       "bed_type": "hush_base", "protocol_variant": "hushl400", "layout_id": "hush_base",
       "properties": ["write"], "property_target": "6e400002-b5a3-f393-e0a9-e50e24dcca9e"
