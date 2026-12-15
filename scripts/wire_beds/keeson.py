@@ -31,6 +31,7 @@ import json
 from scripts.wire_calls import cover, method, press, set_value, steps
 
 from . import FiniteProbe, Notify, Recipe, Route
+from ._keeson_coway import CowayBed
 from ._keeson_frames import (
     KEESON_VARIANTS,
     MANUFACTURER,
@@ -71,6 +72,7 @@ BED_TYPES = (
     "kingkoil",
     "konfurt",
     "luffabenzpro3",
+    "okin_coway",
     "movita",
     "ormatek",
     "powersbedding",
@@ -351,6 +353,21 @@ def build(route: Route) -> Recipe | None:
         route.bed_type == "keeson" and (route.variant or "auto") not in KEESON_VARIANTS
     ):
         return None
+    if route.bed_type == "okin_coway":
+        return Recipe(
+            CowayBed(), renew=(1200, 800), lease_control="back_up",
+            extra={
+                "alarm:weekly": _alarm("tv", True),
+                "alarm:read_back": press("okin_coway_refresh_alarm"),
+                "alarm:clear_days": press("okin_coway_clear_alarm_days"),
+                "alarm:disable": method("configure_alarm", {"alarm": {
+                    "enabled": False, "weekdays": [], "reference_time": "local_start", "record_identity": None,
+                }}),
+                **{f"alarm:{wake}": _alarm(wake, False) for wake in (
+                    "none", "head_up", "foot_up", "zero_g", "memory_1", "memory_2",
+                )},
+            },
+        )
     bed = Keeson(route)
     kind = route.bed_type
     extra = {}

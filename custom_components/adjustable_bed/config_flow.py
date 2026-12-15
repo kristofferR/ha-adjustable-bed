@@ -287,6 +287,7 @@ from .const import (
     BED_TYPE_OKIN_7BYTE,
     BED_TYPE_OKIN_64BIT,
     BED_TYPE_OKIN_CB35,
+    BED_TYPE_OKIN_COWAY,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_NORDIC,
@@ -391,6 +392,7 @@ from .const import (
     CONF_MOTOR_PULSE_USER_SET,
     CONF_OCTO_MOTOR_COUNT_OVERRIDE,
     CONF_OCTO_PIN,
+    CONF_OKIN_COWAY_CONFIRMED_ADDRESS,
     CONF_OKIN_GATEWAY_RECEIVER,
     CONF_OKIN_REMOTE_BTS_RECEIVER,
     CONF_PAIR_CHILDREN,
@@ -2334,7 +2336,7 @@ def _configure_questions(
     if _is_dr_oz(data) or data.get(CONF_BED_TYPE) in (
         BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
         BED_TYPE_JD_JINGZAO, BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX,
-        BED_TYPE_LUFFABENZPRO3, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
+        BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY, BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE,
         BED_TYPE_AEROFLEX_BED, BED_TYPE_TEMPUR_CHINA,
         # Setup and Reconfigure check the status channel an ErgoGuest sleep page needs.
         BED_TYPE_ERGOGUEST,
@@ -4742,6 +4744,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             BED_TYPE_DEWERT_SMART_REMOTE: CONF_DEWERT_SMART_REMOTE_RECEIVER,
             BED_TYPE_HILDING_ANDERS: CONF_HILDING_ANDERS_RECEIVER_ADDRESS,
             BED_TYPE_LUFFABENZPRO3: CONF_LUFFABENZPRO3_CONFIRMED_ADDRESS,
+            BED_TYPE_OKIN_COWAY: CONF_OKIN_COWAY_CONFIRMED_ADDRESS,
             BED_TYPE_MORPHEUS: CONF_MORPHEUS_RECEIVER,
             BED_TYPE_STAREEP: CONF_STAREEP_RECEIVER,
             BED_TYPE_TEMPUR_CHINA: CONF_TEMPUR_CHINA_CONFIRMED_ADDRESS,
@@ -9174,7 +9177,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or report.sleeptone_gatt_valid is False
             or self._pending_entry.get(CONF_BED_TYPE) in (
                 BED_TYPE_QMS_TRIMIX, BED_TYPE_ADJUSTABLE_LIFT_BED,
-                BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX, BED_TYPE_LUFFABENZPRO3,
+                BED_TYPE_COMFORTBASE_ORE, BED_TYPE_LATTOFLEX, BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY,
                 BED_TYPE_MLILY_CLASSIC, BED_TYPE_SEALY_SMART_LIFE, BED_TYPE_SHERWOOD, BED_TYPE_TEMPUR_CHINA,
                 *VERIFIED_A8RM_APPS,
                 BED_TYPE_OKIN_REMOTE_BTS, *OKIN_LEGACY_REMOTE_BED_TYPES, BED_TYPE_VISPRING,
@@ -11101,6 +11104,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         BED_TYPE_CHEERS_SMART_BED,
                         BED_TYPE_LOWRIDER,
                         BED_TYPE_LUFFABENZPRO3,
+                        BED_TYPE_OKIN_COWAY,
                         BED_TYPE_MLILY_CLASSIC,
                         BED_TYPE_OKIN_REMOTE_BTS,
                         BED_TYPE_SHERWOOD,
@@ -11969,7 +11973,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 capabilities = report.error or ""
         elif (
             qualified_keeson_unverified
-            and self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_SHERWOOD, BED_TYPE_TEMPUR_CHINA)
+            and self._pending_entry.get(CONF_BED_TYPE) in (BED_TYPE_LUFFABENZPRO3, BED_TYPE_OKIN_COWAY, BED_TYPE_SHERWOOD, BED_TYPE_TEMPUR_CHINA)
             and report.freshness is FreshnessStatus.FRESH
             and report.error
         ):
@@ -12036,6 +12040,12 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Retry the required Hugel receiver check or choose another app."""
+        return await self.async_step_verify_connection(user_input)
+
+    async def async_step_retry_okin_coway_receiver(
+        self, user_input: dict[str, Any] | None = None,
+    ) -> ConfigFlowResult:
+        """Retry verification or choose another app."""
         return await self.async_step_verify_connection(user_input)
 
     async def async_step_retry_luffabenzpro3_receiver(

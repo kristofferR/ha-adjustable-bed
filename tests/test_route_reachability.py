@@ -121,6 +121,15 @@ def _bedtech_app_commands(controller: Any) -> Iterator[Operation]:
             yield f"action:bedtech_app_command={action}:{sleeper}", run
 
 
+def okin_coway_cases() -> Iterator[Case]:
+    from tests.okin_coway_vectors import QUERY, REMOTE
+
+    yield Case(
+        "okin_coway", "three_motors", scenario("okin_coway"),
+        {key: bytes.fromhex(frame) for key, frame in {**REMOTE, "query": QUERY}.items()},
+    )
+
+
 def keeson_layout_app_cases() -> Iterator[Case]:
     """Keeson layout apps: the accepted reports' actions for each app and layout.
 
@@ -490,6 +499,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     casper_hush_cases,
     serta_motion_signature_cases,
     keeson_cases,
+    okin_coway_cases,
 )
 
 
