@@ -14,6 +14,7 @@ from dataclasses import dataclass, field, replace
 from typing import Final
 
 from .const import (
+    ATIVITA_BED_TYPES,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -24,7 +25,6 @@ from .const import (
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
-    BED_TYPE_ATIVITA,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
@@ -189,7 +189,6 @@ from .const import (
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
-    BED_TYPE_SONO_QUALITY,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
@@ -429,7 +428,7 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
         single_address_native_both=False, single_command_target=True, allow_position_estimates=False,
         scoped_hold_release=True,
     )),
-    **dict.fromkeys((BED_TYPE_ATIVITA, BED_TYPE_SONO_QUALITY), replace(
+    **dict.fromkeys(ATIVITA_BED_TYPES, replace(
         _NO_ANGLES_SCOPED, session_bound_stop=True, scoped_hold_release=True,
         single_command_target=True, owns_device_info_reads=True,
         single_address_native_both=False, connection_timeout=10,

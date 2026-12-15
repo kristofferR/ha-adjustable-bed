@@ -1,4 +1,4 @@
-"""Independent literals for Ativitá 2.0 (22) and Sono Quality 2.2 (20)."""
+"""Independent literals for each Ativitá family app."""
 
 import json
 from datetime import datetime
@@ -9,9 +9,18 @@ import pytest
 from custom_components.adjustable_bed.codec import ativita as wire
 from custom_components.adjustable_bed.profiles import ativita as app
 
+# Send cases and notification cases per build, including builder-only vectors.
+COUNTS = {
+    "ativita": (264, 47),
+    "sono_quality": (230, 86),
+    "kenko_light": (253, 75),
+    "nippon_brasil": (217, 85),
+    "probel_controle": (229, 82),
+    "kenko_patto_relax": (202, 57),
+}
 VECTORS = {
     name: json.loads((Path(__file__).parent / "fixtures" / f"{name}_vectors.json").read_text())
-    for name in ("ativita", "sono_quality")
+    for name in COUNTS
 }
 
 
@@ -34,6 +43,13 @@ def encode(profile: str, args: list) -> tuple[bytes, ...]:
             return frames + encode(profile, ["clock", *clock]) if clock else frames
         case ["free"]:
             return app.STOP_ROUTINE
+        case ["overlay", heat, channel, intensity, minutes]:
+            return app.routine_frames(
+                app.Routine(heat=heat, audio=(channel, intensity, minutes)), set()
+            )
+        case ["synthetic_stop"]:
+            # The isolated builder can append audio off. The live stop resets audio first.
+            return (*app.STOP_ROUTINE, wire.setting("WV", 0))
         case ["scene", key, hidden]:
             if key == "custom":
                 card = (
@@ -50,10 +66,10 @@ def encode(profile: str, args: list) -> tuple[bytes, ...]:
             raise AssertionError(args)
 
 
-@pytest.mark.parametrize(("profile", "count"), [("ativita", 264), ("sono_quality", 230)])
-def test_all_writes(profile: str, count: int) -> None:
+@pytest.mark.parametrize("profile", COUNTS)
+def test_all_writes(profile: str) -> None:
     rows = VECTORS[profile]["send"]
-    assert len(rows) == count
+    assert len(rows) == COUNTS[profile][0]
     for inputs, expected in rows:
         assert [frame.hex() for frame in encode(profile, inputs)] == expected, inputs
 
@@ -88,10 +104,10 @@ def observed(status: wire.Status) -> dict[str, object]:
     }
 
 
-@pytest.mark.parametrize(("profile", "count"), [("ativita", 47), ("sono_quality", 86)])
-def test_notifications(profile: str, count: int) -> None:
+@pytest.mark.parametrize("profile", COUNTS)
+def test_notifications(profile: str) -> None:
     rows = VECTORS[profile]["receive"]
-    assert len(rows) == count
+    assert len(rows) == COUNTS[profile][1]
     for messages, expected in rows:
         status = app.PROFILES[profile].new_status()
         for message in messages:

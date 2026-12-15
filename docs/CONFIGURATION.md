@@ -479,6 +479,8 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Jerome's C3 app | `jerome_c3` | 3 | 200 ms |
 | JobsAI智能助眠床 / Jobs AI app | `jobs` | 10 | 200 ms |
 | JunaSleep app | `junasleep` | 10 | 300 ms |
+| Kenko Light app | `kenko_light` | 1 | 300 ms |
+| Kenko Patto Relax app | `kenko_patto_relax` | 1 | 300 ms |
 | King Koil (SUTA) app | `suta_king_koil` | 1 | 150 ms |
 | King Koil Bed app | `kingkoil` | 10 | 300 ms |
 | KONFURT app | `konfurt` | 4 | 300 ms |
@@ -501,12 +503,14 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
 | NeomotionF app | `neomotion` | 1 | 100 ms |
+| NipponBrasil app | `nippon_brasil` | 1 | 300 ms |
 | OCTO Smart Control | `octo` | 3 | 350 ms |
 | OCTO Smart Control: Octo Remote Star2 | `octo` `star2` | 3 | 50 ms |
 | OKIN Motion Bed app | `okin_motionbed` | 5 | 200 ms |
 | OKIN smart remote app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
 | Older ORE remote | `okin_ore` | 1 | 300 ms |
 | Power Bob Ultra app | `power_bob_ultra` | 3 | 200 ms |
+| Probel Controle app | `probel_controle` | 1 | 300 ms |
 | Progressive Sleep app | `progressive_sleep` | 4 | 200 ms |
 | Resident Adjustable Base app | `resident` | 4 | 300 ms |
 | Restonic app | `restonic` | 10 | 200 ms |
@@ -769,6 +773,8 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Kaidi | [ISleep](beds/kaidi.md#isleep): product, room number and actuator number. [Floyd Home](beds/kaidi.md#floyd-home): product 139. |
 | Keeson | Answer the [Keeson question](beds/keeson.md#home-assistant-setup) with your app: [Adjustable Lite](beds/keeson.md#adjustable-lite-profile), [Simon Li / Heal Every Night / OKIN-Seating](beds/keeson.md#simon-li-heal-every-night-and-okin-seating-profiles), [INNOVA](beds/keeson.md#innova-profile), [MaxCoil Una / Dynasty Bases / Bedsense Bases / Avanti Bases / AMERICANSTAR](beds/keeson.md#ore-comfort-bed-profiles), [SIALIY](beds/keeson.md#sialiy), or [Restonic BT](beds/keeson.md#restonic-bt-profiles). It then asks the app's 2M, 3M or 4M screen, or the Restonic remote style, where the app has one. |
 | Keeson app family | [Tempur Curve, Q-Plus Adjustable Remote, Serta MP Remote, Omazz Adjusto III, Ergomotion, ROW Control, Ergo Slim and TEMPUR AU](beds/keeson.md#keeson-layout-app-family): the exact app and the layout it shows; Q-Plus also has a Both/Side A/Side B selector. |
+| Kenko Light | Choose the [Kenko Light app](beds/ativita.md#kenko-light) and Bluetooth address. The bed reports the available controls. |
+| Kenko Patto Relax | Choose the [Kenko Patto Relax app](beds/ativita.md#kenko-patto-relax) and Bluetooth address. The bed reports the available controls. |
 | King Koil (SUTA) app | [One M510 control layout](beds/suta.md#king-koil-suta), explicitly selected by app; Back/Foot control, no position feedback. Combine two physical receivers for side controls. |
 | King Koil Bed | Choose the [remote layout](beds/keeson.md#king-koil-bed) by its visible controls. |
 | KomfyD / ComfyDS | See the [setup steps](beds/kaidi.md#komfyd-and-comfyds). |
@@ -790,6 +796,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | MotoMotion | [The exact Bluetooth name](beds/motomotion.md#motomotion), which selects the panel and its feature flags; preserve its case. |
 | My Side | Choose **My Side app** and the Deep Relax Smart product (standard, with Sleep, with Coaxing, or with Coaxing and Sleep). Each receiver in a two-address pair keeps its own product choice. See [My Side](beds/richmat.md#my-side). |
 | Nerum | See the [setup steps](beds/nerum.md#detection--setup). |
+| NipponBrasil | Choose the [NipponBrasil app](beds/ativita.md#nipponbrasil) and Bluetooth address. The bed reports the available controls. |
 | Nisco / MLILY Supreme | Select the app, then its model, or **Automatic (recommended)** from the Bluetooth name. MLILY Supreme also offers six short model names and a normal-mattress option. Add the separate HJ_Bed sleep receiver for sleep sensing. Which side the app sends to is set with the `richmat_mh_control` action. See [Nisco](beds/richmat.md#nisco) and [MLILY Supreme](beds/richmat.md#mlily-supreme). |
 | OkimattMotion | [Choose the app manually and select its layout](beds/keeson.md#okimattmotion). The extended layout adds combined movement and Book. |
 | Okimiki | See the [setup steps](beds/richmat.md#okimiki). |
@@ -799,6 +806,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | OrmatekTechnoSmart | [Techno Smart setup](beds/keeson.md#ormatek-technosmart): choose New or Lite, and the Okin or SmartBed remote. Each bed of a combined pair keeps its own. Use **Reconfigure** to change the app or model. |
 | Power Bob Base | Choose Elite, Elite SH, Ultra or Ultra SH, then Standard, Split head or Split installation. Each bed of a combined pair keeps its own product and layout. SH products can control one side, except over the Nordic connection. See [Power Bob Base](beds/richmat.md#power-bob-base). |
 | PowersBedding | Choose **PowersBedding app** for its fixed two-motor screen. The Bluetooth name and manufacturer query select the receiver route automatically; each receiver in a pair keeps its own name and massage levels. See [PowersBedding](beds/keeson.md#powersbedding). |
+| Probel Controle | Choose the [Probel Controle app](beds/ativita.md#probel-controle) and Bluetooth address. The bed reports the available controls. |
 | Purely Sleep | Choose the PS, BT or NXPS product shown in the app. See [controls and limits](beds/richmat.md#purely-sleep). |
 | Relax Motion | Numeric advertisement model, preserved across reconnects, and the exact app page / label language. See [setup](beds/relax-motion.md#detection--setup). |
 | Remacro | [One question for Slumberland, The Brick or Jerome's](beds/remacro.md#home-assistant-setup), offering the apps that list the model the bed advertises, or all three when none does. Reconfigure changes the app, and checks that it lists the bed's model. |

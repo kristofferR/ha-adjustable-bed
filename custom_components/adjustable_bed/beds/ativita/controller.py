@@ -24,6 +24,7 @@ from ...command_scheduler import (
 from ...errors import BedNotConnectedError, invalid
 from ...execution import LATCHED_HOLD_CEILING_MS
 from ...profiles import ativita as app
+from ...state_keys import LIGHT_TIMER_OPTION
 from ..base import BedController, ProfileExecution, require_controller
 from ..cancellation import settled
 from ..entity_specs import (
@@ -178,6 +179,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         self._coordinator.cache_capability_controller(allow_partial=True)
 
     def on_disconnect(self) -> None:
+        link = self._link
         self._link = self._failed = None
         self._layout_ready.set()
         # Retain only the control layout for offline entities and preflight.
@@ -193,6 +195,10 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         self.status.values["V"] = old.values["V"]
         self._audio_points = self.status.selected
         self._routine = None
+        if link is not None and not self.profile.manual_light:
+            self.forward_controller_state_updates(
+                state.POWER["O"](None), state.OPTIONS["O"](None), LIGHT_TIMER_OPTION(None)
+            )
 
     async def stop_notify(self) -> None:
         link = self._link
@@ -480,6 +486,10 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
     def _available(self, key: str) -> bool:
         s = self.status
         visible = s.hidden.isdisjoint
+        # Manual light controls have a separate build gate. Routine fields
+        # follow the receiver's flags even on Kenko Patto Relax.
+        if key in ("WO", "O", "P") and not self.profile.manual_light:
+            return False
         if key.startswith("W"):
             return visible(key[1:])
         if key == "F":
@@ -501,6 +511,8 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         return False
 
     def _check(self, key: str) -> None:
+        if key == "WO" and not self.profile.manual_light:
+            raise NotImplementedError
         if not self._available(key):
             raise invalid("option_unavailable")
 
@@ -755,7 +767,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
 
     @property
     def light_timer_options(self) -> list[str]:
-        return list(state.labels("P", self.status))
+        return list(state.labels("P", self.status)) if self.supports_light_timer else []
 
     @property
     def light_timer_available_fn(self) -> Callable[[BedController], bool]:
@@ -893,7 +905,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         link = self._live()
 
         def check() -> None:
-            if not self.status.packages:
+            if not self.controller_button_available(f"ativita_{name}"):
                 raise invalid("option_unavailable")
 
         check()
@@ -915,39 +927,46 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                 self._routine = name
 
     def controller_button_available(self, key: str) -> bool:
-        return (
-            self.status.packages
-            if key.startswith("ativita_")
-            else super().controller_button_available(key)
-        )
+        if key.startswith("ativita_"):
+            return self.status.packages and (key != "ativita_current" or self.profile.apply_current)
+        return super().controller_button_available(key)
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
-        return (
-            tuple(
-                ControllerButtonSpec(
-                    f"ativita_{key}",
-                    name,
-                    lambda c, k=key: _bed(c)._play(k),
-                    translation_key=f"ativita_{key}",
-                    card=CARD_PRESETS,
-                )
-                for key, name in app.ROUTINE_NAMES.items()
+        return tuple(
+            ControllerButtonSpec(
+                f"ativita_{key}",
+                name,
+                lambda c, k=key: _bed(c)._play(k),
+                translation_key=f"ativita_{key}",
+                card=CARD_PRESETS,
             )
-            if self.status.packages
-            else ()
+            for key, name in app.ROUTINE_NAMES.items()
+            if self.controller_button_available(f"ativita_{key}")
         )
 
     @property
     def controller_state_binary_sensor_specs(self) -> tuple[ControllerStateBinarySensorSpec, ...]:
-        return (
+        specs = [
             ControllerStateBinarySensorSpec(
                 state.LIGHT_PROMPT, state.LIGHT_PROMPT, state.LIGHT_PROMPT, "mdi:lightbulb-alert"
             ),
             ControllerStateBinarySensorSpec(
                 state.INFINITE, state.INFINITE, state.INFINITE, "mdi:infinity"
             ),
-        )
+        ]
+        if not self.profile.manual_light:
+            specs.append(
+                ControllerStateBinarySensorSpec(
+                    "ativita_light",
+                    "ativita_light",
+                    state.POWER["O"],
+                    "mdi:lightbulb",
+                    entity_registry_enabled_default=True,
+                    entity_category=None,
+                )
+            )
+        return tuple(specs)
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -957,6 +976,21 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             )
             for key, icon in ((state.MOTION["M"], "mdi:bed"), (state.TIME, "mdi:alarm"))
         ]
+        if not self.profile.manual_light:
+            result.extend(
+                ControllerStateSensorSpec(
+                    key,
+                    key,
+                    value,
+                    icon,
+                    entity_registry_enabled_default=True,
+                    entity_category=None,
+                )
+                for key, value, icon in (
+                    ("ativita_color", state.OPTIONS["O"], "mdi:palette"),
+                    ("ativita_light_timer", LIGHT_TIMER_OPTION, "mdi:timer-outline"),
+                )
+            )
         if "ME" in self.status.directions:
             key = state.MOTION["ME"]
             result.append(

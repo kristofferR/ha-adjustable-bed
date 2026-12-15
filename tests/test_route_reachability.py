@@ -61,11 +61,11 @@ class Case:
 
 
 def ativita_cases() -> Iterator[Case]:
-    """Both app choices, both motor layouts and their live control menus."""
+    """Every Ativitá app, both motor layouts and their live control menus."""
     from custom_components.adjustable_bed.codec import ativita as wire
     from custom_components.adjustable_bed.profiles import ativita as app
 
-    for profile in app.PROFILES:
+    for profile, settings in app.PROFILES.items():
         for dual in (False, True):
             name = profile + (":dual" if dual else "")
             rows = {
@@ -84,6 +84,8 @@ def ativita_cases() -> Iterator[Case]:
                 **({"T": (1, 10)} if dual else {}),
                 **dict.fromkeys(("N", "WB", "WV", "WU", "WO", "WL"), (0, 1)),
             }.items():
+                if key in ("WO", "O", "P") and not settings.manual_light:
+                    continue  # Only the routine rows below can write these settings.
                 for option in options:
                     rows[f"{key}{option}"] = wire.setting(key, option)
             for routine, card in app.ROUTINES.items():

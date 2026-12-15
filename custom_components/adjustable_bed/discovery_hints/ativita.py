@@ -1,4 +1,4 @@
-"""Ativitá and Sono Quality list named peripherals. Select the app and address explicitly."""
+"""Ativitá family apps list named peripherals. Select the app and address explicitly."""
 
 from ._hints import Hint
 

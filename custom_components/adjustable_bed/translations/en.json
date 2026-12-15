@@ -8920,6 +8920,12 @@
       "ativita_alarm_time": {
         "name": "Alarm time"
       },
+      "ativita_color": {
+        "name": "Light color or effect"
+      },
+      "ativita_light_timer": {
+        "name": "Light timer"
+      },
       "ativita_routine": {
         "name": "Active routine"
       }
@@ -9986,6 +9992,9 @@
       },
       "konfurt_alarm_on": {
         "name": "Bed alarm enabled"
+      },
+      "ativita_light": {
+        "name": "Routine light"
       },
       "ativita_light_prompt": {
         "name": "Light prompt"

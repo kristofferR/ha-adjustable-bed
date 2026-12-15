@@ -20,6 +20,9 @@
  "binary_sensor:ativita_infinite": {
   "card_section": "hidden"
  },
+ "binary_sensor:ativita_light": {
+  "card_section": "hidden"
+ },
  "binary_sensor:ativita_light_prompt": {
   "card_section": "hidden"
  },
@@ -7191,7 +7194,13 @@
  "sensor:ativita_alarm_time": {
   "card_section": "hidden"
  },
+ "sensor:ativita_color": {
+  "card_section": "hidden"
+ },
  "sensor:ativita_left_movement": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_light_timer": {
   "card_section": "hidden"
  },
  "sensor:ativita_movement": {

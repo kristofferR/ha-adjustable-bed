@@ -1,15 +1,16 @@
-"""Two-way Ativitá and Sono Quality captures at both clock instants."""
+"""Two-way Ativitá family captures at both clock instants."""
 
+from itertools import pairwise
 from unittest.mock import Mock
 
 import pytest
 
 from scripts import wire_contract, wire_store
-from scripts.wire_beds.ativita import UART, Receiver
+from scripts.wire_beds.ativita import BED_TYPES, UART, Receiver
 
 
 @pytest.mark.parametrize("instant", [0, 1])
-@pytest.mark.parametrize("sid", ["ativita", "ativita:dual", "sono_quality", "sono_quality:dual"])
+@pytest.mark.parametrize("sid", [key + suffix for key in BED_TYPES for suffix in ("", ":dual")])
 def test_two_way_timing_status_and_reconnect(sid, instant):
     snap = wire_store.load(family="ativita")
     case = snap["scenarios"][sid]
@@ -64,9 +65,27 @@ def test_two_way_timing_status_and_reconnect(sid, instant):
         == b"RSI1 RRE1 RTE0 RRE1 RQA0 RRE1 RQI0 RRE1 RSE0 RRE1 RSB0 RRE1 RDO1 RRE1".split()
     )
     assert payloads("alarm:disable") == [b"WG0"]
-    assert (
-        payloads("button:ativita_anti_stress") == b"WB1 WL1 WO1 WU0 N1 B1 D5 C20 L1 O3 P20".split()
-    )
+    for routine, expected in {
+        "dormir_bem": b"WB1 WL1 WO1 WU0 N1 B1 D1 C15 L8 O2 P15",
+        "despertar": b"WB1 WL0 WO1 WU0 N0 B10 D1 C5 O5 P5",
+        "meditacao": b"WB1 WL1 WO0 WU0 N1 B1 D1 C20 L1",
+        "anti_stress": b"WB1 WL1 WO1 WU0 N1 B1 D5 C20 L1 O3 P20",
+        "free": b"WB0 WL0 WU0 WO0",
+    }.items():
+        steps = ops("button:ativita_" + routine)
+        assert [step.payload for step in steps] == expected.split()
+        assert all(b.at_ms - a.at_ms == 307 for a, b in pairwise(steps))
+    if sid.startswith("kenko_patto_relax"):
+        color_writes = [
+            (op.command, op.payload)
+            for op in trace.operations
+            if op.payload.startswith((b"WO", b"O", b"P"))
+        ]
+        assert all(command.startswith("button:ativita_") for command, _ in color_writes)
+        assert {data for _, data in color_writes} == set(b"WO0 WO1 O2 O3 O5 P5 P15 P20".split())
+        assert ("under_bed_lights_on", True) in published
+        assert ("ativita_color", "Blue") in published
+        assert ("light_timer_option", "5 min") in published
     assert {key for key, v in case["commands"].items() if v["status"] == "error"} == {
         "fault:link_loss"
     }

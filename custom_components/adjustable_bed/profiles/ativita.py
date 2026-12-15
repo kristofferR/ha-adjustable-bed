@@ -1,10 +1,11 @@
-"""Ativitá 2.0 (22) and Sono Quality 2.2 (20) layouts, menus, startup and routine expansion."""
+"""Ativitá family layouts, menus, startup and routine expansion."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Final
 
+from .. import const
 from ..codec import ativita as wire
 from ..execution import ExecutionCapabilities
 
@@ -15,6 +16,8 @@ class AtivitaProfile:
     package: str
     version: str
     named_points: bool = False
+    manual_light: bool = True
+    apply_current: bool = False
     execution: ExecutionCapabilities = ExecutionCapabilities(hold="latched")
     write_delay_ms: int = 300
     config_delay_ms: int = 500
@@ -35,8 +38,9 @@ class AtivitaProfile:
                 "J": 15,
                 "F": 1,
                 "L": 2,
-                "O": 1,
-                "P": 15,
+                # Read-only sensors have no editor defaults to report.
+                "O": 1 if self.manual_light else None,
+                "P": 15 if self.manual_light else None,
                 "@U": 1,
                 "U": 15,
             },
@@ -46,9 +50,27 @@ class AtivitaProfile:
 
 
 PROFILES: Final = {
-    "ativita": AtivitaProfile("Ativitá", "br.com.ativita", "2.0 (22)"),
-    "sono_quality": AtivitaProfile(
-        "Sono Quality", "br.com.ativita.sonoquality", "2.2 (20)", named_points=True
+    const.BED_TYPE_ATIVITA: AtivitaProfile(
+        "Ativitá", "br.com.ativita", "2.0 (22)", apply_current=True
+    ),
+    const.BED_TYPE_SONO_QUALITY: AtivitaProfile(
+        "Sono Quality",
+        "br.com.ativita.sonoquality",
+        "2.2 (20)",
+        named_points=True,
+        apply_current=True,
+    ),
+    const.BED_TYPE_KENKO_LIGHT: AtivitaProfile(
+        "Kenko Light", "br.com.ativita.kenkolight", "2.2 (22)"
+    ),
+    const.BED_TYPE_NIPPON_BRASIL: AtivitaProfile(
+        "NipponBrasil", "br.com.ativita.nipponbrasil", "2.2 (20)", named_points=True
+    ),
+    const.BED_TYPE_PROBEL_CONTROLE: AtivitaProfile(
+        "Probel Controle", "br.com.ativitaprobel", "1.0 (3)"
+    ),
+    const.BED_TYPE_KENKO_PATTO_RELAX: AtivitaProfile(
+        "Kenko Patto Relax", "br.com.ativita.kenkopatto", "2.2 (22)", manual_light=False
     ),
 }
 AXES: Final = {"head": ("CC", "CB"), "legs": ("PC", "PB")}

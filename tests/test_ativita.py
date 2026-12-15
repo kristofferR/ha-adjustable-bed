@@ -1,4 +1,4 @@
-"""Ativitá and Sono Quality setup, changing layouts and live HA operations."""
+"""Ativitá family setup, changing layouts and live HA operations."""
 
 from __future__ import annotations
 
@@ -16,6 +16,7 @@ from homeassistant.exceptions import HomeAssistantError
 from custom_components.adjustable_bed import const
 from custom_components.adjustable_bed.alarm import ALARM_WRITE_ADMISSION, AlarmRequest
 from custom_components.adjustable_bed.beds.ativita.controller import AtivitaController
+from custom_components.adjustable_bed.binary_sensor import AdjustableBedControllerStateBinarySensor
 from custom_components.adjustable_bed.ble_diagnostics import REDACTED, BLEDiagnosticRunner
 from custom_components.adjustable_bed.button import ControllerActionButton
 from custom_components.adjustable_bed.codec import ativita as wire
@@ -23,16 +24,28 @@ from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
+from custom_components.adjustable_bed.light import _light_entities_for
 from custom_components.adjustable_bed.number import AdjustableBedControllerNumber
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
-from custom_components.adjustable_bed.select import AdjustableBedControllerSelect
+from custom_components.adjustable_bed.select import (
+    AdjustableBedControllerSelect,
+    _select_entities_for,
+)
+from custom_components.adjustable_bed.sensor import AdjustableBedControllerStateSensor
 from custom_components.adjustable_bed.switch import AdjustableBedControllerSwitch
 from tests.entity_sends import _Runtime
 from tests.test_config_flow import _advance_progress, form_fields
 from tests.test_controller_contract import _FactoryCoordinator
 from tests.test_detection import _make_service_info
 
-APPS = {"ativita": "Ativitá", "sono_quality": "Sono Quality"}
+APPS = {
+    "ativita": "Ativitá",
+    "sono_quality": "Sono Quality",
+    "kenko_light": "Kenko Light",
+    "nippon_brasil": "NipponBrasil",
+    "probel_controle": "Probel Controle",
+    "kenko_patto_relax": "Kenko Patto Relax",
+}
 
 
 @pytest.mark.parametrize("profile", APPS)
@@ -86,6 +99,7 @@ async def bed(request, monkeypatch):
     )
     ctrl = await create_controller(coordinator, request.param, None, client)
     assert isinstance(ctrl, AtivitaController)
+    assert ctrl.profile.name == APPS[request.param]
     runtime = _Runtime(ctrl)
     await ctrl.start_notify()
     callback = client.start_notify.await_args.args[1]
@@ -112,6 +126,7 @@ async def bed(request, monkeypatch):
 
     return SimpleNamespace(
         profile=request.param,
+        runtime=runtime,
         ctrl=ctrl,
         client=client,
         coord=coordinator,
@@ -119,6 +134,10 @@ async def bed(request, monkeypatch):
         receive=receive,
         sent=sent,
         values=runtime.controller_state,
+        sensors=lambda: entities("state_sensor", AdjustableBedControllerStateSensor),
+        binary_sensors=lambda: entities(
+            "state_binary_sensor", AdjustableBedControllerStateBinarySensor
+        ),
         switches=lambda: entities("switch", AdjustableBedControllerSwitch),
         buttons=lambda: entities("button", ControllerActionButton),
         numbers=lambda: entities("number", AdjustableBedControllerNumber),
@@ -210,7 +229,10 @@ async def test_feedback_fans_out_but_edits_are_local(bed):
     assert bed.sent() == [b"J99", b"N1"]
     bed.receive("IN", "TN", "HN", "DN", "CN", "@UN", "PN", "Y", "L10M")
     assert set(bed.numbers()) == {"program"}
-    assert set(bed.selects()) == {"audio_side", "audio_timer", "color", "heat_timer"}
+    expected = {"audio_side", "audio_timer", "heat_timer"}
+    if bed.profile != "kenko_patto_relax":
+        expected.add("color")
+    assert set(bed.selects()) == expected
     assert not bed.ctrl.supports_light_timer and not bed.ctrl.supports_massage_timer
     bed.receive("BN", "VN", "ON", "UN", "LN", "WM0", "KN", "WQ1", "Q20")
     assert not bed.numbers() and not bed.selects() and not switches["neck"].available
@@ -224,6 +246,79 @@ async def test_feedback_fans_out_but_edits_are_local(bed):
     with pytest.raises(HomeAssistantError):
         await switches["neck"].async_turn_on()
     assert not bed.sent()
+
+
+async def test_point_labels_follow_app(bed):
+    labels = {spec.key: spec.translation_key for spec in bed.ctrl.controller_switch_specs}
+    for prefix in ("ativita_", "ativita_audio_"):
+        for n, point in enumerate(("neck", "lumbar", "thighs", "calves"), 1):
+            expected = point if bed.profile in ("sono_quality", "nippon_brasil") else f"point_{n}"
+            assert labels[prefix + point] == prefix + expected
+
+
+async def test_light_feedback_and_manual_controls(bed):
+    bed.receive("#P1", "WO1", "O13", "P45", "O0")
+    runtime = bed.runtime
+    lights = _light_entities_for(runtime.hass, runtime)
+    timers = [
+        s for s in _select_entities_for(runtime.hass, runtime) if s.translation_key == "light_timer"
+    ]
+    if bed.profile != "kenko_patto_relax":
+        assert len(lights) == len(timers) == 1
+        lights[0].async_write_ha_state = Mock()
+        lights[0]._handle_controller_state_update(bed.values)
+        assert lights[0].is_on and bed.selects()["color"].current_option == "F4"
+        assert timers[0].current_option == "45 min"
+        await bed.selects()["color"].async_select_option("Blue")
+        await timers[0].async_select_option("20 min")
+        assert bed.sent() == [b"O5", b"P20"]
+        return
+
+    assert not lights and not timers and "color" not in bed.selects()
+    assert not bed.ctrl.supports_lights and not bed.ctrl.light_timer_options
+    power = bed.binary_sensors()["light"]
+    sensors = bed.sensors()
+    assert power.is_on
+    assert sensors["color"].native_value == "F4"
+    assert sensors["light_timer"].native_value == "45 min"
+    for change in (bed.ctrl.lights_on, bed.ctrl.lights_off):
+        with pytest.raises(NotImplementedError):
+            await change()
+    with pytest.raises(HomeAssistantError):
+        await bed.ctrl.set_light_timer("20 min")
+    assert not bed.sent()
+    bed.receive("PN")
+    await bed.buttons()["despertar"].async_press()
+    assert bed.sent() == b"WB1 WL0 WO1 WU0 N0 B10 D1 C5 O5".split()
+    bed.receive("WO0", "O5", "P5")
+    assert not power.is_on
+    assert sensors["color"].native_value == "Blue"
+    assert sensors["light_timer"].native_value == "5 min"
+
+
+@pytest.mark.parametrize("bed", ["kenko_patto_relax"], indirect=True)
+async def test_read_only_light_reports_belong_to_one_subscription(bed):
+    power = bed.binary_sensors()["light"]
+    sensors = bed.sensors()
+    bed.receive("ON", "PN", "O0")
+    assert sensors["color"].native_value is sensors["light_timer"].native_value is None
+    bed.receive("WO0", "O5", "P5")
+    assert power.is_on is False
+    assert sensors["color"].native_value == "Blue"
+    assert sensors["light_timer"].native_value == "5 min"
+    await bed.ctrl.stop_notify()
+    assert power.is_on is None
+    assert sensors["color"].native_value is sensors["light_timer"].native_value is None
+    await bed.ctrl.start_notify()
+    bed.receive("WO1", "O7", "P25")  # Old subscription.
+    notify = bed.client.start_notify.await_args.args[1]
+    notify(bed.endpoint, bytearray(b"O3"))
+    assert sensors["color"].native_value == "Green"
+    assert power.is_on is None and sensors["light_timer"].native_value is None
+    notify(bed.endpoint, bytearray(b"WO1"))
+    assert power.is_on and sensors["light_timer"].native_value is None
+    notify(bed.endpoint, bytearray(b"P20"))
+    assert sensors["light_timer"].native_value == "20 min"
 
 
 async def test_live_program_limit_and_echo_suppression(bed):
@@ -279,6 +374,12 @@ async def test_card_visibility_and_independent_detail_gates(bed):
 async def test_conditional_heat_and_audio_settings(bed):
     heat, channel, timer = (30, 2, 15) if bed.profile == "sono_quality" else (90, 4, 99)
     bed.receive("#P1", "WU1", "WV1", f"U{heat}", f"I{channel}", "H8", f"J{timer}")
+    if bed.profile not in ("ativita", "sono_quality"):
+        assert set(bed.buttons()) == {"dormir_bem", "despertar", "meditacao", "anti_stress", "free"}
+        assert not bed.ctrl.controller_button_available("ativita_current")
+        await bed.buttons()["free"].async_press()
+        assert bed.sent() == b"WB0 WL0 WU0 WO0".split()
+        return
     card = bed.buttons()["current"]
     await card.async_press()
     assert bed.sent() == f"WB0 WL0 WO0 WU1 WV1 U{heat} I{channel} H8 J{timer}".encode().split()
@@ -368,7 +469,7 @@ async def test_stale_callback_and_delayed_write_do_not_cross_subscriptions(bed, 
 
     monkeypatch.setattr(asyncio, "sleep", reconnect)
     with pytest.raises(BedNotConnectedError):
-        await bed.ctrl.lights_on()
+        await bed.switches()["audiovibe"].async_turn_on()
     bed.receive("MECC1CB0PC0PB0", "#P1", "&RN")
     assert len(bed.ctrl.motor_control_specs) == 2
     assert not bed.buttons() and not bed.ctrl.supports_device_rename

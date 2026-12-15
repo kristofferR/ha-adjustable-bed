@@ -25,6 +25,7 @@ from .adapter import discover_services
 from .bed_traits import bed_traits
 from .beds.builder import BuildContext, ControllerBuilder
 from .const import (
+    ATIVITA_BED_TYPES,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -37,7 +38,6 @@ from .const import (
     BED_TYPE_AMINACH,
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
-    BED_TYPE_ATIVITA,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
@@ -231,7 +231,6 @@ from .const import (
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOLACE,
     BED_TYPE_SOMOS,
-    BED_TYPE_SONO_QUALITY,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -394,8 +393,10 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_VINDO: _ControllerSpec("vindo", "VindoController"),
     BED_TYPE_FLEX_REMOTE: _ControllerSpec("flex_remote.controller", "FlexRemoteController"),
     BED_TYPE_AIRELOOM_REMOTE: _ControllerSpec("flex_remote.controller", "AireloomRemoteController"),
-    BED_TYPE_ATIVITA: _ControllerSpec("ativita.controller", "AtivitaController", {"profile": "ativita"}),
-    BED_TYPE_SONO_QUALITY: _ControllerSpec("ativita.controller", "AtivitaController", {"profile": "sono_quality"}),
+    **{
+        key: _ControllerSpec("ativita.controller", "AtivitaController", {"profile": key})
+        for key in ATIVITA_BED_TYPES
+    },
     BED_TYPE_OKIN_MOTIONBED: _ControllerSpec("okin_motionbed", "OkinMotionBedController"),
     BED_TYPE_OKIMATTMOTION: _ControllerSpec("okimattmotion", "OkimattMotionController"),
     "luniosmart": _ControllerSpec("luniosmart.controller", "LunioSmartController"),

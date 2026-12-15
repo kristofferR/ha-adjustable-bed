@@ -1,8 +1,8 @@
-"""Ativitá 2.0 (22) and Sono Quality 2.2 (20), independent text receiver.
+"""Independent text receiver for the six Ativitá family apps.
 
 Each app's movement, clock, alarm and settings tables use these same literals.
 Initial settings, write latency, status echoes and link loss are synthetic.
-The two M reports track direction only. Neither app reports travel or angles.
+The two M reports track direction only. None of the apps report travel or angles.
 """
 
 from __future__ import annotations
@@ -14,7 +14,14 @@ from scripts.wire_calls import method
 
 from . import Notify, Recipe, Route
 
-BED_TYPES = ("ativita", "sono_quality")
+BED_TYPES = (
+    "ativita",
+    "sono_quality",
+    "kenko_light",
+    "nippon_brasil",
+    "probel_controle",
+    "kenko_patto_relax",
+)
 SERVICE = "0000ffe0-0000-1000-8000-00805f9b34fb"
 UART = "0000ffe1-0000-1000-8000-00805f9b34fb"
 MOTORS = {b"CC1CB0PC0PB0", b"CC0CB1PC0PB0", b"CC0CB0PC1PB0", b"CC0CB0PC0PB1"}
@@ -23,6 +30,7 @@ CLOCK = re.compile(rb"WT([0-9]{2})([0-9]{2})([0-9]{2})[1-7]")
 ALARM = re.compile(rb"G([0-9]{2})([0-9]{2})(WG1)?")
 DAY = re.compile(rb"R(DO|SI|TE|QA|QI|SE|SB|RE)[01]")
 MINUTES = range(5, 46, 5)
+ROUTINE_LIGHT = {b"O2", b"O3", b"O5", b"P5", b"P15", b"P20"}
 OPTIONS = {
     b"N": range(2),
     b"D": range(1, 11),
@@ -42,7 +50,8 @@ OPTIONS = {
 class Receiver:
     loss_deadline_ms = 607
 
-    def __init__(self, dual: bool) -> None:
+    def __init__(self, dual: bool, *, routine_light_only: bool = False) -> None:
+        self.routine_light_only = routine_light_only
         self.dual = dual
         self.subscribed: int | None = None
         self.clock = self.ready = self.interrupted = False
@@ -107,6 +116,8 @@ class Receiver:
             return
         if not self.ready:
             raise ValueError("Missing startup clock or configuration request")
+        if self.routine_light_only and data.startswith((b"O", b"P")) and data not in ROUTINE_LIGHT:
+            raise ValueError("Light setting outside the bundled routines")
         if data.startswith(b"M"):
             bank = b"ME" if data.startswith(b"ME") else b"M"
             payload = data[len(bank) :]
@@ -179,7 +190,10 @@ def build(route: Route) -> Recipe | None:
     ):
         return None
     return Recipe(
-        Receiver(route.receiver_options.get("dual", False)),
+        Receiver(
+            route.receiver_options.get("dual", False),
+            routine_light_only=route.bed_type == "kenko_patto_relax",
+        ),
         lease_control="head_up",
         renew=(1200, 800),
         stop_ms=825,

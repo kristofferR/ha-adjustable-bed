@@ -1,4 +1,4 @@
-"""Render both apps' layouts, command menus and scheduled writes."""
+"""Render the Ativitá family's layouts, command menus and scheduled writes."""
 
 from datetime import datetime
 
@@ -21,6 +21,9 @@ def profiles() -> str:
                 "Bed type",
                 "App",
                 "Layout",
+                "Points",
+                "Lighting",
+                "Apply current settings",
                 "Hold",
                 "Delay per call",
                 "Configuration after subscription",
@@ -32,6 +35,9 @@ def profiles() -> str:
                     key,
                     f"{p.name} {p.version}",
                     "Primary, plus left on ME",
+                    "Named" if p.named_points else "Numbered",
+                    "Manual and routines" if p.manual_light else "Routines only",
+                    "Yes" if p.apply_current else "No",
                     str(p.execution.hold),
                     f"{p.write_delay_ms} ms",
                     f"{p.config_delay_ms} + {p.write_delay_ms} ms",

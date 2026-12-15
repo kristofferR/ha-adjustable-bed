@@ -51,6 +51,7 @@ from .beds.starcode.m1x12_protocol import profile_from_name as m1x12_profile_fro
 from .const import (
     ALYA_LAYOUTS,
     APP_PROFILE_DR_OZ,
+    ATIVITA_BED_TYPES,
     AUTOMATIC_LABEL,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -62,7 +63,6 @@ from .const import (
     BED_TYPE_AMADA,
     BED_TYPE_AMBIENT,
     BED_TYPE_AMINACH_CONTROL,
-    BED_TYPE_ATIVITA,
     BED_TYPE_ATLAS_LIFT,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
@@ -218,7 +218,6 @@ from .const import (
     BED_TYPE_SOFLIER,
     BED_TYPE_SOFTIDE_335,
     BED_TYPE_SOMOS,
-    BED_TYPE_SONO_QUALITY,
     BED_TYPE_STAR_ELEVATE,
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M1X12,
@@ -6099,7 +6098,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             CONF_MOTOR_PULSE_DELAY_MS: 90,
         },
     )),
-    **dict.fromkeys((BED_TYPE_ATIVITA, BED_TYPE_SONO_QUALITY), SetupProfile(
+    **dict.fromkeys(ATIVITA_BED_TYPES, SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: True,
