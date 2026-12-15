@@ -487,6 +487,7 @@ DORSAL_ROUTES: Final = {
     DORSAL_ROOMI_S655_PLUS: "ROOMI bed (S655 Plus)",
 }
 BED_TYPE_BERUN: Final = "berun"
+BED_TYPE_ICTRL_X1: Final = "ictrl_x1"
 BED_TYPE_NERUM: Final = "nerum"
 BED_TYPE_RELAX_MOTION: Final = "relax_motion"
 BED_TYPE_SMARTBED: Final = "smartbed"  # The SmartBed app's receivers (Okin CB24 family and others)
@@ -603,6 +604,7 @@ BED_TYPE_MOTOSLEEP: Final = "motosleep"
 
 BED_TYPE_REVERIE: Final = "reverie"
 BED_TYPE_REVERIE_REMOTE: Final = "reverie_remote"
+BED_TYPE_SERTA_MOTION_SIGNATURE: Final = "serta_motion_signature"
 BED_TYPE_MATTRESS1ST: Final = "mattress1st"
 CONF_MATTRESS1ST_CONFIRMED_ADDRESS: Final = "mattress1st_confirmed_address"
 BED_TYPE_LEGGETT_PLATT: Final = "leggett_platt"  # Finds Gen2 or MlRM when it connects
@@ -1099,6 +1101,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_RESTONIC,
     BED_TYPE_DORSAL,
     BED_TYPE_BERUN,
+    BED_TYPE_ICTRL_X1,
     BED_TYPE_NERUM,
     BED_TYPE_RELAX_MOTION,
     BED_TYPE_CHEERS_SMART_BUTLER,
@@ -1242,6 +1245,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MOTOSLEEP, BED_TYPE_RONCO_MOTION,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_REMOTE,
+    BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_KEESON,
     BED_TYPE_JIECANG,
@@ -3553,6 +3557,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_ADJUSTABLE_BED: (10, 100),  # APK 100 ms hold refresh; ~1 s HA movement
     BED_TYPE_SUPERIOR_SLEEP: (10, 100),
     BED_TYPE_RIZE_AVIADA: (1, 200),
+    BED_TYPE_ICTRL_X1: (20, 50),  # Bound a tap to one second of the app’s hold.
     BED_TYPE_DAUPHIN: (1, 200),
     **dict.fromkeys(IFLEX_RECEIVER_KEYS, (3, 200)),
     # Four signed-cadence refreshes bound the default Home Assistant tap.
