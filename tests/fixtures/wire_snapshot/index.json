@@ -1482,6 +1482,10 @@
       "logicdata_app:tablet:p1:standard_2:t1",
       "logicdata_app:tablet:p2:middle:t1"
     ],
+    "lowrider": [
+      "lowrider",
+      "lowrider:write"
+    ],
     "luna": [
       "yuanfang_luna",
       "yuanfang_luna:aidi",

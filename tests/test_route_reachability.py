@@ -350,7 +350,40 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def stawett_cases() -> Iterator[Case]:
+    """Every keyboard and memory body with any low byte of the app counter."""
+    from scripts.wire_beds.fsm_relax import STAWETT_LAYOUTS
+    from scripts.wire_beds.limoss import dd_frame
+
+    @functools.cache
+    def frames(body: bytes) -> tuple[bytes, ...]:
+        return tuple(dd_frame(body, sequence) for sequence in range(256))
+
+    for layout, keys in STAWETT_LAYOUTS.items():
+        product, count, *options = layout.split("/")
+        features = int(options[0]) if options else 0
+        settings = {
+            "product_type": "chair" if product == "chair" else "bed",
+            "has_light": bool(features & 1),
+            "has_massage": bool(features & 2),
+        }
+        rows = {
+            f"key {op:02x}": frames(bytes((op, 0, 0, 0, 0)))
+            for op in (*keys, 0x80, 0x03, 0x05) if op is not None
+        }
+        for index, position in enumerate((48, -96, 144, 192)[:int(count) // 2], 1):
+            axis = index * 16
+            rows[f"save {index}"] = frames(bytes((axis,)) + bytes(4))
+            rows[f"recall {index}"] = frames(bytes((axis + 1,)) + position.to_bytes(4, "big", signed=True))
+        yield Case(
+            "stawett_remote", layout,
+            scenario("stawett_remote", entry_data=settings, receiver_options={"key_count": int(count)}),
+            rows,
+        )
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    stawett_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
