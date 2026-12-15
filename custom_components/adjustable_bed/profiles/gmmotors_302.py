@@ -17,7 +17,19 @@ ALARM: Final = {
     richmat.frame(richmat.BED, 7, 1, 1): True,
     richmat.frame(richmat.BED, 7, 1, 2): False,
 }
-CLEAR: Final = (richmat.frame(richmat.BED, 5, 0, 0), richmat.frame(richmat.BED, 6, 0, 0))
+ALARM_QUERY: Final = richmat.frame(richmat.BED, 8, 1, 1)
+ALARM_POLLS: Final = 50
+ALARM_POLL_MS: Final = 100
+ALARM_GAP_MS: Final = 50
+CLEAR: Final = richmat.countdown(0, 0)
+# IDRM strips its single-letter labels before parsing. Both selectors are zero.
+ALARM_ACTIONS: Final = {
+    "IDRM": {"zero_g": 0, "tv": 0},
+    "V4RM": {"zero_g": 0x45, "tv": 0x58, "anti_snore": 0x46, "massage": 0x5D},
+    "X1RM": {"zero_g": 0x45, "anti_snore": 0x46},
+    "ZR10": {"zero_g": 0x45, "tv": 0x58},
+}
+V4RM_WITH_MASSAGE: Final = {"tv": 0x77, "anti_snore": 0x78, "zero_g": 0x79}
 CHILDREN: Final = {"ZRS0": ("B8TT", "B9TT"), "ZRS1": ("ZRI0", "I4RM", "I5RM")}
 PLAYBACK: Final = {
     "stop": "n",
@@ -584,6 +596,7 @@ LAYOUTS: Final[dict[str, tuple[Key, ...]]] = {
 }
 # fmt: on
 
+# The remaining registered four-character key, TEST, opens a diagnostic form.
 PREFIXES: Final = (*LAYOUTS, *CHILDREN, "QRRM")
 CODE: Final = "gmmotors_302_code"
 CHILD: Final = "gmmotors_302_child"
@@ -606,9 +619,21 @@ def child_key(text: str, *, scanned: bool) -> str | None:
 
 
 def choices(name: str | None) -> dict[str, str]:
-    if children := CHILDREN.get(prefix_key(name)):
+    key = prefix_key(name)
+    if key in LAYOUTS:
+        return {key: key}
+    if children := CHILDREN.get(key):
         return {key: key for key in children}
+    if key == "QRRM":
+        return QR
+    # Manual address setup can precede the first observed device name.
     return {**QR, **{key: key for key in sorted(LAYOUTS)}}
+
+
+def matches_layout(name: str | None, layout: str) -> bool:
+    """Only QRRM can resolve an arbitrary remote on an existing device row."""
+    key = prefix_key(name)
+    return layout in LAYOUTS and (key == "QRRM" or key == layout or layout in CHILDREN.get(key, ()))
 
 
 def release(layout: str) -> str:

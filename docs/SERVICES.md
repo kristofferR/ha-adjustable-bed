@@ -1421,6 +1421,14 @@ For example, `key: 1` on B8TT raises the head. The same number can have a
 different effect on another remote. Memory buttons recall their position.
 Use `save_preset` with the corresponding slot and `confirmed: true` to save.
 
+For IDRM, V4RM, X1RM and ZR10, use `adjustable_bed.set_alarm` with one
+`device_id`, `enabled: true`, a local `time` such as `"07:15"` and a
+`wake_action` from the [remote's alarm table](beds/richmat.md#germany-motions-gm-bed-control).
+The time must differ from the current minute. The alarm runs once. On V4RM,
+set `massage: true` with a position or choose `wake_action: massage` alone.
+IDRM sends the same command for both positions. To clear the alarm, send
+only `device_id` and `enabled: false`. Both operations check alarm support first.
+
 TE00 uses `adjustable_bed.gmmotors_302_recording`. Supply `device_id` and
 `operation` for each call. Select one standalone receiver per call.
 

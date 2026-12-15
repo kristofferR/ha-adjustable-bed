@@ -575,8 +575,8 @@ from .profile_migration import (
 )
 from .profiles import aeroflex as aeroflex_profile
 from .profiles import ergoguest as ergoguest_app
+from .profiles import gmmotors_302, lp_control, sealy_smart_life, svenson
 from .profiles import langjue as langjue_app
-from .profiles import lp_control, sealy_smart_life, svenson
 from .profiles.axisdrive import is_axisdrive
 from .profiles.harlequin import receiver_advertisement as harlequin_receiver_advertisement
 from .profiles.keeson_qualified import RECEIVERS as QUALIFIED_KEESON_RECEIVERS
@@ -2887,6 +2887,7 @@ class CapabilityReport:
     iflex_verified_bed_type: str | None = None
     iflex_receiver_error: str | None = None
     alya_transport_valid: bool | None = None
+    gmmotors_302_mismatch: str | None = None
     starcode_transport_valid: bool | None = None
     truemotion_transport_valid: bool | None = None
     atlas_lift_transport_valid: bool | None = None
@@ -9574,6 +9575,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             _LOGGER.debug("Skipping the capability probe for %s: %s", address, evidence.status)
             return report
+        if bed_type == BED_TYPE_GMMOTORS_302:
+            if device.address.casefold() != address.casefold():
+                report.gmmotors_302_mismatch = ""
+                return report
+            if not gmmotors_302.matches_layout(device.name, protocol_variant or ""):
+                report.gmmotors_302_mismatch = gmmotors_302.prefix_key(device.name)
+                return report
         if is_smart_zone:
             from .profiles.smart_zone_bed import MODELS
 
@@ -11427,6 +11435,20 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_entry.get(CONF_PROTOCOL_VARIANT) == DORSAL_ROOMI_S655_PLUS
             and not report.connected
         )
+
+        if (prefix := report.gmmotors_302_mismatch) is not None:
+            if prefix not in gmmotors_302.PREFIXES or self._discovery_info is not None:
+                return self.async_abort(reason="gmmotors_302_receiver_mismatch")
+            # A manual address can reveal its remote for the first time during verification.
+            self._verify_form_shown = False
+            self._manual_data = {**self._pending_entry, CONF_BLE_DEVICE_NAME: prefix}
+            self._manual_data.pop(CONF_PROTOCOL_VARIANT, None)
+            self._recheck_answers = True
+            profile = setup_profile_for(self._manual_data)
+            assert profile is not None
+            return self._show_profile_questions(
+                profile, self._manual_data, {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}
+            )
 
         if report.alya_transport_valid is False:
             self._verify_form_shown = False

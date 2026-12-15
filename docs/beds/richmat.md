@@ -26963,8 +26963,10 @@ both encoders, clock and countdown writes, and the supported receive frames.
 
 Choose **Germany Motions GM Bed Control 3.0.2** and check the remote against
 the app. This profile controls one standalone receiver. Several apps recognize
-the same names. The first four characters of
-the Bluetooth name suggest a remote, ignoring ASCII case. ZRS0 and ZRS1 ask
+the same names. The first four characters of the Bluetooth device name
+select a remote, ignoring ASCII case. Suffixes have no effect. The name
+must match during setup verification and on the live connection. If a mixed-case
+name does not trigger discovery, add the address manually. ZRS0 and ZRS1 ask
 for a second choice from the list below. For QRRM, enter the remote name or
 paste the successful scan result. Both use the first four characters after
 trimming spaces and control characters from the ends. Manual entry requires
@@ -26978,7 +26980,9 @@ characteristic must be writable and takes framed commands, with the second
 receiving reports. No fixed service or characteristic UUID selects this app.
 Home Assistant requests a write response where Write is available. It uses
 Notify when offered. Only a successful framed subscription sends the ready
-query. Recovering a retained framed connection sends the recovery query.
+query. After an unexpected loss of an established framed session, reconnecting
+sends a separate recovery query after service discovery, even if the receiver
+lacks Notify. Opening a new link after an idle release skips that query.
 
 #### Controls
 
@@ -27020,10 +27024,32 @@ gestures finish with `6E` on text receivers only.
 |---|---|
 | Framed subscription ready | `6E 02 01 00 71` |
 | Framed service recovery | `6E 03 01 00 72` |
-| Clear alarm on a framed receiver | `6E 05 00 00 73` then `6E 06 00 00 74` |
+| Check alarm support | `6E 08 01 01 78` |
+| Clear alarm | `6E 05 00 00 73` then `6E 06 00 00 74` |
 | Receiver status 5 | `6E 09 01 00 78` |
 | Alarm set | `6E 07 01 01 77` |
 | Alarm cleared | `6E 07 01 02 78` |
+
+Both receiver types use binary alarm writes. The support check samples status up
+to 50 times at 100 ms intervals, starting immediately. Set and clear wait 50 ms
+after the first write returns. The examples show a 315-minute delay. The first
+write carries the low byte, the second the high byte and wake choice.
+
+| Remote | Wake action | Add massage | First write | Second write |
+|---|---|---|---|---|
+| IDRM | `zero_g` | No | `6E 05 3B 00 AE` | `6E 06 01 00 75` |
+| IDRM | `tv` | No | `6E 05 3B 00 AE` | `6E 06 01 00 75` |
+| V4RM | `zero_g` | No | `6E 05 3B 00 AE` | `6E 06 01 45 BA` |
+| V4RM | `tv` | No | `6E 05 3B 00 AE` | `6E 06 01 58 CD` |
+| V4RM | `anti_snore` | No | `6E 05 3B 00 AE` | `6E 06 01 46 BB` |
+| V4RM | `massage` | No | `6E 05 3B 00 AE` | `6E 06 01 5D D2` |
+| X1RM | `zero_g` | No | `6E 05 3B 00 AE` | `6E 06 01 45 BA` |
+| X1RM | `anti_snore` | No | `6E 05 3B 00 AE` | `6E 06 01 46 BB` |
+| ZR10 | `zero_g` | No | `6E 05 3B 00 AE` | `6E 06 01 45 BA` |
+| ZR10 | `tv` | No | `6E 05 3B 00 AE` | `6E 06 01 58 CD` |
+| V4RM | `tv` | Yes | `6E 05 3B 00 AE` | `6E 06 01 77 EC` |
+| V4RM | `anti_snore` | Yes | `6E 05 3B 00 AE` | `6E 06 01 78 ED` |
+| V4RM | `zero_g` | Yes | `6E 05 3B 00 AE` | `6E 06 01 79 EE` |
 
 | Selector | Remote choices |
 |---|---|
@@ -28631,16 +28657,22 @@ the sequence. Clear erases the recording. Recording Flat adds a step to the list
 #### Notifications
 
 The complete value must match one row above. Alarm set and cleared update
-the optional **Alarm enabled** binary sensor. Status 5 is diagnostic only.
-The remote has no verified position report.
+the optional **Alarm enabled** binary sensor. Only a status 5 report on
+the current subscription admits alarm writes. A previous report on that
+subscription still counts. The remote has no verified position report.
 
 #### Services
 
 Use [the numbered key and recording actions](../SERVICES.md#gm-bed-control-302)
 for the selected layout. Use `hold_control` with `key_N` for a hold or prefix
 gesture. `goto_preset` and `save_preset` use the memory slot in the table.
-On framed receivers `set_alarm` with `enabled: false` clears the alarm. Setting
-a time requires a calendar conversion that is unknown for this app.
+For IDRM, V4RM, X1RM and ZR10, use `set_alarm` with a wake action from the
+alarm table. Home Assistant converts local clock time to a one-time delay
+of 1 to 1,439 minutes. Earlier times wrap to tomorrow. The current minute
+is invalid. The countdown uses wall-clock minutes without adjusting for
+daylight saving. Use `enabled: false` to clear it. On IDRM both choices
+send the same zero selector, so the resulting wake position is unknown.
+V4RM can schedule massage alone or add it to a wake position.
 
 #### Evidence
 

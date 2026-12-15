@@ -1271,6 +1271,7 @@
       "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks a channel ErgoGuest needs. Check the selected device, the app and its sleep sensor choice.",
+      "gmmotors_302_receiver_mismatch": "The Bluetooth device does not match the selected GM Bed Control remote. Check the address and remote name.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
       "qms_trimix_receiver": "Home Assistant could not verify the selected Adjustable bed receiver.",
       "softide_335_receiver_mismatch": "Home Assistant could not verify the connected Softide receiver's Bluetooth name and control channels.",
@@ -19399,7 +19400,13 @@
       "message": "This control is unavailable for the selected remote, receiver or recording state."
     },
     "gmmotors_302_alarm": {
-      "message": "GM Bed Control 3.0.2 supports clearing an alarm only on a framed receiver."
+      "message": "Choose a wake action supported by the selected GM Bed Control remote."
+    },
+    "gmmotors_302_alarm_time": {
+      "message": "Choose a different minute for the alarm. The current minute cannot be scheduled."
+    },
+    "gmmotors_302_alarm_unavailable": {
+      "message": "The receiver has not confirmed alarm support on this Bluetooth connection."
     },
     "enso2_gatt_missing": {
       "message": "The receiver does not expose the Bluetooth characteristics required by this app."

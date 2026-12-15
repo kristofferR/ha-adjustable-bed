@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from bleak.exc import BleakError
+from homeassistant.util import dt as dt_util
 
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.const import BED_TYPE_GMMOTORS_302 as APP
+from custom_components.adjustable_bed.const import DOMAIN
 from custom_components.adjustable_bed.controller_factory import create_controller
 from custom_components.adjustable_bed.detection import detect_bed_type, detect_bed_type_detailed
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
@@ -21,6 +23,7 @@ from custom_components.adjustable_bed.profiles import gmmotors_302 as app
 from tests.entity_sends import layouts, wire_snapshot
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
+from tests.test_generic_services import target
 from tests.test_richmat_family_flow import setup_flow
 
 VECTORS = json.loads((Path(__file__).parent / "fixtures/gmmotors_302.json").read_text())
@@ -43,7 +46,7 @@ async def bed(layout, route="p1"):
     coordinator.handle_controller_state_updates = lambda *updates: state.update(
         (update.key, update.value) for update in updates
     )
-    controller = await create_controller(coordinator, APP, layout, client)
+    controller = await create_controller(coordinator, APP, layout, client, device_name=layout)
     await controller.async_discover_capabilities()
     return controller, client, coordinator, state
 
@@ -102,7 +105,8 @@ async def test_every_layout_exact_key_sequences(column, route):
 def test_registered_prefixes_suggest_the_app_without_capturing_shared_names():
     for prefix in app.PREFIXES:
         info = SimpleNamespace(
-            name=prefix.lower() + "042",
+            name="Display name",
+            device=SimpleNamespace(name=prefix.lower() + "042"),
             service_uuids=[],
             manufacturer_data={},
             address="AA:BB:CC:DD:EE:FF",
@@ -113,6 +117,7 @@ def test_registered_prefixes_suggest_the_app_without_capturing_shared_names():
         result = detect_bed_type_detailed(info)
         assert result.bed_type == APP or APP in (result.ambiguous_types or ()), prefix
         assert detect_bed_type(info) != APP, prefix
+    assert len(app.PREFIXES) == 111 and len(app.LAYOUTS) == 108
     assert "TEST" not in app.PREFIXES
     assert app.prefix_key(" gmrm") not in app.PREFIXES
 
@@ -120,6 +125,11 @@ def test_registered_prefixes_suggest_the_app_without_capturing_shared_names():
 @pytest.mark.parametrize(
     ("name", "choice", "text", "expected"),
     [
+        ("gMrM-42", "GMRM", "", "GMRM"),
+        ("b6ruZZ", "B6RM", "", None),
+        (" B6RU", "B6RU", "", None),
+        ("TEST", "B8TT", "", None),
+        ("QRRM", "V4RM", "", None),
         ("zrs0", "B9TT", "", "B9TT"),
         ("zrs1", "I5RM", "", "I5RM"),
         ("ZRS1", "B9TT", "", None),
@@ -130,7 +140,8 @@ def test_registered_prefixes_suggest_the_app_without_capturing_shared_names():
     ],
 )
 async def test_setup_stores_only_resolved_remote(hass, name, choice, text, expected):
-    flow = setup_flow(hass, name, bed_type=APP)
+    flow = setup_flow(hass, "V4RM-display", bed_type=APP)
+    flow._discovery_info.device.name = name
     with patch.object(flow, "_async_finish_family_route", new=AsyncMock()) as finish:
         await flow.async_step_profile_questions()
         result = await flow.async_step_profile_questions(
@@ -153,7 +164,7 @@ async def test_framed_subscription_and_exact_whole_value_dispatch():
     client.start_notify.side_effect = None
     await ctrl.start_notify()
     await ctrl.async_resume_session()
-    assert frames(client) == ["6e02010071", "6e03010072"]
+    assert frames(client) == ["6e02010071"]
     sender, notify = client.start_notify.await_args.args
     key = ctrl.controller_state_binary_sensor_specs[0].state_key
     for value, result in VECTORS["replies"].items():
@@ -175,12 +186,10 @@ async def test_framed_without_notify_and_short_service_table():
     ctrl.live().receive.properties.clear()
     await ctrl.start_notify()
     client.start_notify.assert_not_awaited()
-    with virtual_clock() as clock:
-        await ctrl.configure_alarm(AlarmRequest(enabled=False, reference_time=datetime.now(UTC)))
-        assert clock.now == pytest.approx(0.05)
-    assert frames(client) == ["6e05000073", "6e06000074"]
+    assert ctrl.alarm_capability is None
     with raises_key("gmmotors_302_alarm"):
-        await ctrl.configure_alarm(AlarmRequest(enabled=True, reference_time=datetime.now(UTC)))
+        await ctrl.configure_alarm(AlarmRequest(enabled=False, reference_time=datetime.now(UTC)))
+    assert frames(client) == []
     client.services = []
     with raises_key("gmmotors_302_gatt"):
         await ctrl.async_discover_capabilities()
@@ -247,6 +256,7 @@ async def test_te00_recording_does_not_move_until_play():
 
 async def test_qr_can_open_a_registered_child_list(hass):
     flow = setup_flow(hass, "QRRM", bed_type=APP)
+    flow._discovery_info.device.name = "QRRM"
     with patch.object(flow, "_async_finish_family_route", new=AsyncMock()) as finish:
         answers = {"protocol_variant": "QRRM_scan", app.CODE: " zrs0more "}
         await flow.async_step_profile_questions({**answers, app.CHILD: "I4RM"})
@@ -258,9 +268,8 @@ async def test_qr_can_open_a_registered_child_list(hass):
 
 
 async def test_actions_check_layout_and_confirmation_before_writes(hass):
-    from custom_components.adjustable_bed.const import DOMAIN
     from custom_components.adjustable_bed.services import async_register_services
-    from tests.test_generic_services import select, target
+    from tests.test_generic_services import select
 
     ctrl, client, _, _ = await bed("TE00")
     coordinator, _ = target(bed_type=APP)
@@ -425,3 +434,289 @@ async def test_link_discovery_reconciles_text_only_controls(route):
     assert ctrl.has_dynamic_controller_entities and ctrl.has_dynamic_buttons
     assert state["gmmotors_302_text_receiver"] is (route == "p1")
     assert ("gm_arm" in {s.key for s in ctrl.controller_button_specs}) is (route == "p1")
+
+
+@pytest.mark.parametrize("name", [None, "", "TEST", " GMRM", "TFGMRM", "GMR", "GMRX", "GKRM"])
+async def test_unregistered_device_names_cannot_use_a_display_name_or_saved_layout(name):
+    from custom_components.adjustable_bed.discovery_hints import first_pass
+
+    info = SimpleNamespace(
+        name="V4RM", device=SimpleNamespace(name=name), service_uuids=[], manufacturer_data={}
+    )
+    assert not first_pass(info).name(APP)
+    _, client, coordinator, _ = await bed("V4RM")
+    with raises_key("gmmotors_302_layout"):
+        await create_controller(coordinator, APP, "V4RM", client, device_name=name)
+    assert not frames(client)
+
+
+async def test_live_remote_must_match_the_selected_layout_or_its_parent():
+    _, client, coordinator, _ = await bed("B8TT")
+    for name in ("B8tt-01", "zRs0", "QRRM-1"):
+        await create_controller(coordinator, APP, "B8TT", client, device_name=name)
+    for name in ("B9TT", "zrs1", "b6ruZZ"):
+        with raises_key("gmmotors_302_layout"):
+            await create_controller(coordinator, APP, "B8TT", client, device_name=name)
+
+
+@pytest.mark.parametrize("name", ["zR10-42", "TEST"])
+async def test_manual_probe_rejects_the_wrong_remote_before_connecting(hass, name):
+    from tests.test_config_flow import _fresh_gate
+
+    flow = setup_flow(hass, bed_type=APP, protocol_variant="V4RM")
+    flow._discovery_info = None
+    flow._pending_entry = flow._manual_data
+    flow._async_start_probe_operation()
+    evidence, device = _fresh_gate("hci0", -50)
+    device.name, device.address = name, flow._pending_entry["address"]
+    with (
+        patch(
+            "custom_components.adjustable_bed.config_flow.async_wait_for_advertisement",
+            return_value=(evidence, device),
+        ),
+        patch("bleak_retry_connector.establish_connection") as connect,
+    ):
+        flow.operation.result = await flow._async_probe_worker()
+        form = await flow.async_step_verify_connection({"action": "finish"})
+    connect.assert_not_called()
+    if name == "TEST":
+        assert form["reason"] == "gmmotors_302_receiver_mismatch"
+    else:
+        assert form["step_id"] == "profile_questions"
+        assert form["errors"] == {"protocol_variant": "invalid_variant_for_bed_type"}
+        assert flow._manual_data["ble_device_name"] == "ZR10"
+        with patch.object(flow, "_async_finish_family_route", new=AsyncMock()) as finish:
+            await flow.async_step_profile_questions({"protocol_variant": "ZR10"})
+        finish.assert_awaited_once()
+        assert flow._pending_entry["protocol_variant"] == "ZR10"
+
+
+@pytest.mark.parametrize("route", ["p1", "p2"])
+@pytest.mark.parametrize("notify", ["absent", "failed", "ready"])
+async def test_session_writers_depend_on_discovery_and_subscription(route, notify):
+    ctrl, client, coordinator, _ = await bed("IDRM", route)
+    if notify == "absent":
+        ctrl.live().receive.properties.clear()
+    elif notify == "failed":
+        client.start_notify.side_effect = BleakError("subscription refused")
+    ready = ["6e02010071"] if notify == "ready" and route == "p2" else []
+    await ctrl.async_on_connect(None)
+    assert frames(client) == ready
+    ctrl.on_disconnect()
+    coordinator.last_connected = datetime.now(UTC)
+    coordinator.last_disconnect_reason = "unexpected"
+    await ctrl.async_discover_capabilities()
+    await ctrl.async_on_connect(None)
+    assert frames(client) == ready + (["6e03010072"] if route == "p2" else [])
+
+
+@pytest.mark.parametrize("reason", ["idle_timeout", "connect_failed"])
+async def test_reopening_or_retrying_startup_does_not_recover_a_lost_session(reason):
+    ctrl, client, coordinator, _ = await bed("IDRM", "p2")
+    coordinator.connection_generation = 2
+    coordinator.last_disconnect_reason = reason
+    if reason == "idle_timeout":
+        coordinator.last_connected = datetime.now(UTC)
+    await ctrl.async_on_connect(None)
+    assert frames(client) == ["6e02010071"]
+
+
+async def test_recovery_is_independent_of_a_refused_ready_write():
+    ctrl, client, coordinator, _ = await bed("IDRM", "p2")
+    coordinator.last_connected = datetime.now(UTC)
+    coordinator.last_disconnect_reason = "unexpected"
+    client.write_gatt_char.side_effect = [BleakError("refused"), None]
+    await ctrl.async_on_connect(None)
+    assert frames(client) == ["6e02010071", "6e03010072"]
+
+
+async def alarm_bed(model="V4RM", route="p1"):
+    ctrl, client, coordinator, state = await bed(model, route)
+    await ctrl.start_notify()
+    frames(client)
+    sender, notify = client.start_notify.await_args.args
+
+    def reply(data="6e09010078"):
+        notify(sender, bytearray.fromhex(data))
+
+    return ctrl, client, coordinator, state, reply
+
+
+@pytest.mark.parametrize("route", ["p1", "p2"])
+@pytest.mark.parametrize("model", VECTORS["alarms"])
+async def test_set_alarm_action_matches_the_calendar_on_both_transports(hass, model, route):
+    from custom_components.adjustable_bed.services import async_register_services
+
+    await async_register_services(hass)
+    ctrl, client, _, state, reply = await alarm_bed(model, route)
+    coordinator, _ = target(bed_type=APP)
+    coordinator.capability_controller = coordinator.controller = ctrl
+    coordinator.is_connected = True
+
+    async def execute(command, **kwargs):
+        with virtual_clock():
+            await command(ctrl)
+
+    coordinator.async_execute_controller_command.side_effect = execute
+
+    async def respond(char, data, **kwargs):
+        assert char is ctrl.live().write and kwargs["response"] == (route == "p1")
+        if data.hex() == "6e08010178":
+            reply()
+
+    client.write_gatt_char.side_effect = respond
+
+    async def call(**data):
+        await hass.services.async_call(
+            DOMAIN, "set_alarm", {"device_id": "bed", **data}, blocking=True
+        )
+
+    with patch(
+        "custom_components.adjustable_bed.services._resolve_sided_target",
+        return_value=(coordinator, None),
+    ):
+        for now, at, wake, massage, _, low, high in VECTORS["alarms"][model]:
+            start = datetime.fromisoformat(f"2026-01-01T{now}:38+00:00")
+            with patch.object(dt_util, "now", return_value=start):
+                await call(enabled=True, time=at, wake_action=wake, massage=massage)
+            assert frames(client) == ["6e08010178", low, high]
+        assert not state
+        reply("6e07010177")
+        await call(enabled=False)
+        assert frames(client) == ["6e08010178", "6e05000073", "6e06000074"]
+        assert state["gmmotors_302_alarm"] is True
+        reply("6e07010278")
+        assert state["gmmotors_302_alarm"] is False
+
+
+async def test_alarm_preflight_rejects_unsupported_requests_before_probing(hass):
+    from custom_components.adjustable_bed.services import async_register_services
+
+    await async_register_services(hass)
+    ctrl, client, _, _ = await bed("X1RM")
+    coordinator, _ = target(bed_type=APP)
+    coordinator.capability_controller = ctrl
+    other, _ = target()
+    selected = {"bed": coordinator, "other": other}
+    with (
+        patch(
+            "custom_components.adjustable_bed.services._resolve_sided_target",
+            side_effect=lambda _hass, key: (selected[key], None),
+        ),
+        patch.object(dt_util, "now", return_value=datetime(2026, 1, 1, 7, 55, tzinfo=UTC)),
+    ):
+        for fields, key in [
+            ({"time": "07:55"}, "gmmotors_302_alarm_time"),
+            ({"time": "07:55:01"}, "alarm_time_whole_minutes"),
+            ({"wake_action": "tv"}, "alarm_wake_action_not_supported"),
+            ({"wake_action": None}, "alarm_wake_action_required"),
+            ({"massage": True}, "alarm_option_not_supported"),
+            ({"slot": 1}, "alarm_option_not_supported"),
+            ({"weekdays": ["monday"]}, "alarm_option_not_supported"),
+            ({"device_id": ["bed", "other"]}, "single_command_target_required"),
+            ({"side": "left"}, "side_not_supported"),
+        ]:
+            data = {
+                "device_id": "bed",
+                "enabled": True,
+                "time": "08:00",
+                "wake_action": "zero_g",
+                **fields,
+            }
+            with raises_key(key):
+                await hass.services.async_call(
+                    DOMAIN,
+                    "set_alarm",
+                    {k: v for k, v in data.items() if v is not None},
+                    blocking=True,
+                )
+        coordinator.capability_controller, *_ = await bed("B8TT", "p2")
+        with raises_key("alarm_not_supported"):
+            await hass.services.async_call(
+                DOMAIN, "set_alarm", {"device_id": "bed", "enabled": False}, blocking=True
+            )
+    coordinator.async_execute_controller_command.assert_not_awaited()
+    assert not frames(client)
+
+
+@pytest.mark.parametrize("arrival", [4.89, 4.99])
+async def test_alarm_support_poll_ends_before_the_last_sleep(arrival):
+    ctrl, client, _, _, reply = await alarm_bed()
+    request = AlarmRequest(enabled=False, reference_time=datetime.now(UTC))
+    reply("6e0901007800")
+    with virtual_clock() as clock:
+        asyncio.get_running_loop().call_later(arrival, reply)
+        if arrival > 4.9:
+            with raises_key("gmmotors_302_alarm_unavailable"):
+                await ctrl.configure_alarm(request)
+            assert frames(client) == ["6e08010178"]
+            assert clock.now == pytest.approx(5)
+        else:
+            await ctrl.configure_alarm(request)
+            assert clock.now == pytest.approx(4.95)
+            assert frames(client) == ["6e08010178", "6e05000073", "6e06000074"]
+
+
+async def test_alarm_pair_uses_dispatch_minute_and_waits_after_first_return():
+    ctrl, client, _, _, reply = await alarm_bed()
+    start = datetime(2026, 1, 1, 23, 58, 59, tzinfo=UTC)
+    alarm = AlarmRequest(enabled=True, hour=0, minute=4, wake_action="zero_g", reference_time=start)
+    reply()  # Status 5 retained on the same subscription still admits this query.
+    with virtual_clock() as clock:
+        starts = []
+
+        async def slow_write(*args, **kwargs):
+            starts.append(clock.now)
+            await asyncio.sleep(0.2)
+
+        client.write_gatt_char.side_effect = slow_write
+        with patch.object(dt_util, "now", return_value=start + timedelta(seconds=1)):
+            await ctrl.configure_alarm(alarm)
+        assert starts == pytest.approx([0, 0.2, 0.45])
+        assert frames(client) == ["6e08010178", "6e05050078", "6e060045b9"]
+        with (
+            patch.object(dt_util, "now", return_value=start + timedelta(minutes=7)),
+            raises_key("alarm_time_passed"),
+        ):
+            await ctrl.configure_alarm(alarm)
+        assert frames(client) == ["6e08010178"]
+
+
+async def test_failed_subscription_cannot_authorize_a_later_alarm():
+    ctrl, client, coordinator, _ = await bed("IDRM")
+
+    async def refused(sender, notify):
+        notify(sender, bytearray.fromhex("6e09010078"))
+        raise BleakError("subscription refused")
+
+    client.start_notify.side_effect = refused
+    await ctrl.start_notify()
+    client.start_notify.side_effect = None
+    await ctrl.start_notify()
+    with virtual_clock() as clock:
+        asyncio.get_running_loop().call_later(4.99, coordinator.cancel_command.set)
+        await ctrl.configure_alarm(AlarmRequest(enabled=False, reference_time=datetime.now(UTC)))
+        assert clock.now == pytest.approx(4.99)
+        assert frames(client) == ["6e08010178"]
+
+
+async def test_alarm_never_finishes_on_a_cancelled_or_replaced_link():
+    ctrl, client, coordinator, _, reply = await alarm_bed()
+    alarm = AlarmRequest(enabled=False, reference_time=datetime.now(UTC))
+    reply()
+    with virtual_clock():
+        loop = asyncio.get_running_loop()
+        loop.call_later(0.01, coordinator.cancel_command.set)
+        await ctrl.configure_alarm(alarm)
+        assert frames(client) == ["6e08010178", "6e05000073"]
+        coordinator.cancel_command.clear()
+        loop.call_later(0.02, ctrl.on_disconnect)
+        with pytest.raises(ConnectionError):
+            await ctrl.configure_alarm(alarm)
+        assert frames(client) == ["6e08010178", "6e05000073"]
+        await ctrl.async_discover_capabilities()
+        await ctrl.start_notify()
+        reply()  # The old handler has lost ownership.
+        with raises_key("gmmotors_302_alarm_unavailable"):
+            await ctrl.configure_alarm(alarm)
+        assert frames(client) == ["6e08010178"]

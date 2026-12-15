@@ -1,5 +1,6 @@
 """The numbered keys and timing on GM Bed Control 3.0.2 remotes."""
 
+from custom_components.adjustable_bed.codec import richmat
 from custom_components.adjustable_bed.const import BED_TYPE_GMMOTORS_302
 from custom_components.adjustable_bed.profiles import gmmotors_302 as app
 from scripts.codec_docs._common import _block, _hex, _table
@@ -43,6 +44,14 @@ def _keys():
             )
 
 
+def _alarms():
+    for model, actions in app.ALARM_ACTIONS.items():
+        for wake, selector in actions.items():
+            yield (model, f"`{wake}`", "No", *map(_hex, richmat.countdown(315, selector)))
+    for wake, selector in app.V4RM_WITH_MASSAGE.items():
+        yield ("V4RM", f"`{wake}`", "Yes", *map(_hex, richmat.countdown(315, selector)))
+
+
 def render() -> str:
     return _block(
         f"Bed type `{BED_TYPE_GMMOTORS_302}`. Each hold repeats the down write every "
@@ -54,7 +63,8 @@ def render() -> str:
             (
                 ("Framed subscription ready", _hex(app.READY)),
                 ("Framed service recovery", _hex(app.RECOVER)),
-                ("Clear alarm on a framed receiver", " then ".join(map(_hex, app.CLEAR))),
+                ("Check alarm support", _hex(app.ALARM_QUERY)),
+                ("Clear alarm", " then ".join(map(_hex, app.CLEAR))),
                 ("Receiver status 5", _hex(app.STATUS)),
                 *(
                     ("Alarm set" if enabled else "Alarm cleared", _hex(frame))
@@ -62,6 +72,12 @@ def render() -> str:
                 ),
             ),
         ),
+        f"Both receiver types use binary alarm writes. The support check samples status "
+        f"up to {app.ALARM_POLLS} times at {app.ALARM_POLL_MS} ms intervals, starting immediately. "
+        f"Set and clear wait {app.ALARM_GAP_MS} ms after the first write returns. "
+        "The examples show a 315-minute delay. The first write carries the low byte, "
+        "the second the high byte and wake choice.",
+        _table(("Remote", "Wake action", "Add massage", "First write", "Second write"), _alarms()),
         _table(
             ("Selector", "Remote choices"),
             ((name, ", ".join(options)) for name, options in app.CHILDREN.items()),

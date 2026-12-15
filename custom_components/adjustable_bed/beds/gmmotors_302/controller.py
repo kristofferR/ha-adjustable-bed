@@ -19,7 +19,7 @@ from ..entity_specs import (
     ControllerMotorHoldSpec,
     MotorControlSpec,
 )
-from .receiver import Link, Receiver
+from .receiver import Link, Receiver, wait_for_cancel
 from .timeline import Timeline
 
 if TYPE_CHECKING:
@@ -33,15 +33,6 @@ async def _press(controller: BedController, number: int) -> None:
 
 async def _select(controller: BedController, bank: int) -> None:
     cast("GmBedController", controller).select(bank)
-
-
-async def _wait(cancel: asyncio.Event, seconds: float) -> None:
-    if cancel.is_set():
-        return
-    try:
-        await asyncio.wait_for(cancel.wait(), seconds)
-    except TimeoutError:
-        pass
 
 
 class GmBedController(Receiver):
@@ -139,7 +130,7 @@ class GmBedController(Receiver):
         if deadline is not None:
             delay = min(delay, deadline - asyncio.get_running_loop().time())
         if delay > 0:
-            await _wait(cancel, delay)
+            await wait_for_cancel(cancel, delay)
 
     async def _release(self, link: Link) -> None:
         await self.send(
@@ -213,7 +204,7 @@ class GmBedController(Receiver):
 
         async with self.releasing(end):
             store = polls >= app.STORE_POLL
-            await _wait(cancel, min(polls, app.STORE_POLL - 1) * app.POLL_MS / 1000)
+            await wait_for_cancel(cancel, min(polls, app.STORE_POLL - 1) * app.POLL_MS / 1000)
             if cancel.is_set() or polls == app.STORE_POLL - 1:
                 # Release after increment 31 suppresses recall before store was sampled.
                 note_frame_skipped()
@@ -221,7 +212,7 @@ class GmBedController(Receiver):
             token = key.tokens[0] if store else key.recall
             await self.send(link, app.frame(token, raw=link.raw), cancel)
             if store and link.raw:
-                await _wait(cancel, app.POLL_MS / 1000)
+                await wait_for_cancel(cancel, app.POLL_MS / 1000)
 
     @property
     def memory_slot_count(self) -> int:
@@ -449,6 +440,8 @@ class GmBedController(Receiver):
 
 
 async def build_controller(ctx: BuildContext) -> BedController:
-    if ctx.variant not in app.LAYOUTS:
+    if ctx.variant not in app.LAYOUTS or (
+        ctx.client is not None and not app.matches_layout(ctx.live_device_name, ctx.variant)
+    ):
         raise invalid("gmmotors_302_layout")
     return GmBedController(ctx.coordinator, ctx.variant)

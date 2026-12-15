@@ -3025,7 +3025,9 @@ def _gmmotors_302_answers(previous: Mapping[str, Any], answers: Mapping[str, Any
     code = data.pop(gmmotors_302.CODE, "")
     child = data.pop(gmmotors_302.CHILD, None)
     variant = data.get(CONF_PROTOCOL_VARIANT)
-    if variant in gmmotors_302.QR:
+    if variant not in gmmotors_302.choices(data.get(CONF_BLE_DEVICE_NAME)):
+        data[CONF_PROTOCOL_VARIANT] = None
+    elif variant in gmmotors_302.QR:
         key = gmmotors_302.child_key(
             code if isinstance(code, str) else "", scanned=variant == "QRRM_scan"
         )
@@ -3037,8 +3039,9 @@ def _gmmotors_302_answers(previous: Mapping[str, Any], answers: Mapping[str, Any
 
 def _gmmotors_302_validate(data: Mapping[str, Any]) -> dict[str, str]:
     variant = data.get(CONF_PROTOCOL_VARIANT)
-    if variant not in gmmotors_302.LAYOUTS or variant not in gmmotors_302.choices(
-        data.get(CONF_BLE_DEVICE_NAME)
+    name = data.get(CONF_BLE_DEVICE_NAME)
+    if variant not in gmmotors_302.LAYOUTS or (
+        name is not None and not gmmotors_302.matches_layout(name, variant)
     ):
         return {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}
     return {}
@@ -5617,7 +5620,7 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
             ),
         ),
         seed=lambda _hass, data, discovered: (
-            {CONF_BLE_DEVICE_NAME: gmmotors_302.prefix_key(discovered.name), **data}
+            {**data, CONF_BLE_DEVICE_NAME: gmmotors_302.prefix_key(discovered.device.name)}
             if discovered else data
         ),
         normalize=_gmmotors_302_answers,

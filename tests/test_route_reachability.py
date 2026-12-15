@@ -340,19 +340,47 @@ def gmmotors_302_cases() -> Iterator[Case]:
                     name: bytes.fromhex(pair[column])
                     for name, pair in vectors["playback"].items()
                 })
+            alarms = vectors["alarms"].get(model, ())
+            if alarms:
+                rows["alarm:probe"] = bytes.fromhex("6e08010178")
+                rows["alarm:clear:low"] = bytes.fromhex("6e05000073")
+                rows["alarm:clear:high"] = bytes.fromhex("6e06000074")
+                for _, _, wake, massage, _, low, high in alarms:
+                    rows[f"alarm:{wake}:{massage}:low"] = bytes.fromhex(low)
+                    rows[f"alarm:{wake}:{massage}:high"] = bytes.fromhex(high)
             yield Case(
                 "gmmotors_302", f"{route}:{model}",
                 scenario(
                     "gmmotors_302:p1:b8tt", layout_id=f"gmmotors_302:{route}", protocol_variant=model,
-                    entry_data={"ble_device_name": model}, pulse=(1, 100),
+                    entry_data={"ble_device_name": model}, factory_kwargs={"device_name": model},
+                    pulse=(1, 100),
                 ),
-                rows, family_actions=_gmmotors_302_actions,
+                rows,
+                family_actions=functools.partial(_gmmotors_302_actions, alarms=alarms),
             )
 
 
-def _gmmotors_302_actions(controller: Any) -> Iterator[Operation]:
+def _gmmotors_302_actions(controller: Any, *, alarms: Iterable[list[Any]]) -> Iterator[Operation]:
     """Numbered keys, the local selectors and the recording action."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
     from custom_components.adjustable_bed.profiles.gmmotors_302 import PLAYBACK
+
+    async def set_alarm(wake: str = "none", massage: bool = False, minutes: int = 0) -> None:
+        now = dt_util.now()
+        target = now + timedelta(minutes=minutes)
+        await controller.configure_alarm(AlarmRequest(
+            enabled=bool(minutes), hour=target.hour, minute=target.minute, reference_time=now,
+            wake_action=wake, massage=massage, time_provided=bool(minutes),
+        ))
+
+    if controller.alarm_capability:
+        for _, _, wake, massage, minutes, _, _ in alarms:
+            yield f"set_alarm:{wake}:{massage}", functools.partial(set_alarm, wake, massage, minutes)
+        yield "set_alarm:clear", set_alarm
 
     if controller.layout == "TE00":
         for step in ("record", *list(PLAYBACK)[1:], "finish", "play"):
