@@ -540,7 +540,8 @@
       "cherish"
     ],
     "calma": [
-      "calma"
+      "calma",
+      "calma:light-silent"
     ],
     "calma_alternate": [
       "calma:cb25",
@@ -550,7 +551,8 @@
       "calma:cb37",
       "calma:elevate",
       "calma:f23",
-      "calma:kneading"
+      "calma:kneading",
+      "calma:revision-denied"
     ],
     "casper_base": [
       "casper_base",
@@ -713,6 +715,7 @@
       "doublesleep",
       "doublesleep:p1",
       "doublesleep:p2",
+      "doublesleep:p2:xiaobao",
       "doublesleep:p3"
     ],
     "dreamsense": [
