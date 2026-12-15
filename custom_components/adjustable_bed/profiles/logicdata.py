@@ -361,7 +361,10 @@ def parse_notification(profile: LogicdataProfile, data: bytes) -> Notification |
     length = profile.clock_request_length
     if prefix == b"\xf2\xf2\x50" and length is not None and len(data) >= length:
         return Notification(clock_requested=True)
-    shared = codec.parse_notification(data, massage_levels=WIRE_MASSAGE_LEVELS)
+    # The phone's TV-RX-ALARM reports level 4 even though the editor stops at 3.
+    shared = codec.parse_notification(
+        data, massage_levels=WIRE_MASSAGE_LEVELS, max_alarm_level=4 if profile.key == "phone" else 3
+    )
     if shared is None:
         return None
     alarm = shared.alarm if profile.alarm_families else None
