@@ -1432,12 +1432,14 @@
       "logicdata_air_pump",
       "logicdata_app",
       "logicdata_app:massage_light",
+      "logicdata_app:phone:p1:split_series:t1",
       "logicdata_app:phone:p1:standard_2:t1",
       "logicdata_app:phone:p1:standard_2:t3",
       "logicdata_app:phone:p2:middle:t1",
       "logicdata_app:sleep_smart:p1:standard_2:t1",
       "logicdata_app:sleep_smart:p1:standard_2:t2",
       "logicdata_app:sleep_smart:p1:standard_2:t3",
+      "logicdata_app:tablet:p1:split_series:t3",
       "logicdata_app:tablet:p1:standard_2:t1",
       "logicdata_app:tablet:p2:middle:t1"
     ],
@@ -2787,7 +2789,8 @@
       "shus:two"
     ],
     "silvermotion": [
-      "silvermotion"
+      "silvermotion",
+      "silvermotion:no_ack"
     ],
     "simmons": [
       "simmons",
