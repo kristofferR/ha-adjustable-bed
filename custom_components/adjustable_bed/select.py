@@ -413,7 +413,7 @@ class AdjustableBedControllerSelect(AdjustableBedEntity, SelectEntity):
             await current.select_fn(ctrl, option)
 
         await self._coordinator.async_execute_controller_command(
-            select, cancel_running=live.cancel_running
+            select, cancel_running=live.cancel_running, resource=live.scheduler_resource
         )
 
 

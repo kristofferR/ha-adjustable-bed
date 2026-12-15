@@ -20,6 +20,12 @@ vendor. Bed types that send identical bytes stay separate bed types so existing
 entries keep their identities; the wire snapshot (`tests/test_wire_snapshot.py`)
 captures every route's writes and shows the equality.
 
+Bryte Balance uses a separate codec. Its channel request, operation query
+and reachability query fail byte comparison with Active Sleep's length and
+XOR, AI Bed Adaptive's encrypted CRC format and SleepIQ's weighted checksum.
+Bryte splits one transaction into fixed 20-byte fragments with a distinct
+final fragment and no checksum. Both session routes use this framing.
+
 The independently audited OkinComfortBed Ⅱ (Jalon) profile reproduces all of its
 control, current-time and alarm literals through `codec/keeson.py`. Its model
 byte stays zero and establishes no side addressing; its session and gesture

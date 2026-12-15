@@ -92,6 +92,7 @@ class ControllerSelectSpec:
     available_fn: Callable[[BedController], bool] | None = field(default=None, kw_only=True)
     # False queues the choice behind a running movement instead of cancelling it.
     cancel_running: bool = field(default=True, kw_only=True)
+    scheduler_resource: str | None = field(default=None, kw_only=True)
     card: CardPlacement = field(default=CARD_UTILITY, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
@@ -110,6 +111,7 @@ class ControllerNumberSpec:
     set_fn: Callable[[BedController, float], Awaitable[None]]
     native_unit_of_measurement: str | None = None
     cancel_running: bool = field(default=True, kw_only=True)
+    scheduler_resource: str | None = field(default=None, kw_only=True)
     assumed_state: bool = field(default=False, kw_only=True)
     card: CardPlacement = field(default=CARD_UTILITY, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)
@@ -162,6 +164,7 @@ class ControllerSwitchSpec:
     available_fn: Callable[[BedController], bool] | None = field(default=None, kw_only=True)
     # False leaves a running command (such as a movement) alone.
     cancel_running: bool = field(default=True, kw_only=True)
+    scheduler_resource: str | None = field(default=None, kw_only=True)
     entity_registry_enabled_default: bool = field(default=True, kw_only=True)
     entity_category: EntityCategory | None = field(default=None, kw_only=True)
     # Fills a translated name template, e.g. ``{side}``.
