@@ -109,7 +109,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Solace and related apps](beds/ff_frame.md) | Solace remotes and apps, Sophie, Sealy FlexiRest, Woosa Sleep, BedSense, Adjustable bed 8.0, Motion Bed and ELECTROBED S3-4 | Shared |
 | [StarCode Adjustable Comfort M1X12](beds/starcode-m1x12.md) | The Adjustable Comfort M1X12 app | |
 | [StarCode AdjustableM5X5](beds/starcode-m5x5.md) | The AdjustableM5X5 app | |
-| [Stareep](beds/stareep.md) | R3 and S3 Bluetooth motor bases and MI 70 temperature control | |
+| [Stareep](beds/stareep.md) | R3 and S3 motor bases, MI 70 temperature control and TSC SensAI Mattress | |
 | [SUTA](beds/suta.md) | SUTA Smart Home, trueMotion, King Koil (SUTA) and Zinus智能 M666 | Shared |
 | [Svane Remote](beds/svane.md) | The Svane Remote app | |
 | [Taly Sleep](beds/taly.md) | Taly frames, Trimix hubs and air chambers, Sealy Trial A12, and Taly temperature units | Shared |

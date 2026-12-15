@@ -2902,6 +2902,21 @@
       "secret_motionbed:retry",
       "secret_motionbed:secondary"
     ],
+    "sensai": [
+      "sensai",
+      "sensai:d28",
+      "sensai:d34",
+      "sensai:h1268b",
+      "sensai:h127b",
+      "sensai:m36s",
+      "sensai:m36s8b",
+      "sensai:m66",
+      "sensai:m668b",
+      "sensai:m69s",
+      "sensai:m69s8b",
+      "sensai:mm",
+      "sensai:other"
+    ],
     "serenity": [
       "customatic_zseries",
       "customatic_zseries:z280",

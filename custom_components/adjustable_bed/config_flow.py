@@ -329,6 +329,7 @@ from .const import (
     BED_TYPE_RONCO_MOTION,
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
+    BED_TYPE_SENSAI,
     BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUS,
@@ -773,6 +774,10 @@ _CHECK_FALLBACKS: Final[dict[str, str]] = {
     ),
     "check_not_found": "❌ The bed wasn't found. It may be out of range or asleep.",
     "check_found": "✅ Bed found over Bluetooth",
+    "check_disconnect_failed": (
+        "❌ Home Assistant connected to the bed but couldn't disconnect after the check. "
+        "Wait for the connection to close, then try again."
+    ),
     "check_not_connected": (
         "❌ Couldn't connect. Beds allow one connection at a time, so close the bed's app "
         "and put the remote down, or move the bed closer."
@@ -3002,6 +3007,7 @@ class CapabilityReport:
     # Set when the bed had not advertised recently enough to be worth calling
     # establish_connection on at all (issue #458).
     freshness: FreshnessStatus | None = None
+    disconnect_failed: bool = False
 
 
 class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN):
@@ -8641,7 +8647,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             entry_data.get(CONF_BED_TYPE) in (
                 *VERIFIED_A8RM_APPS, *BEYOND_SLEEP_BED_TYPES, BED_TYPE_QMS_TRIMIX,
                 BED_TYPE_AMINACH_CONTROL, BED_TYPE_BANVILLE, BED_TYPE_BEYOSA,
-                BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LOWRIDER, BED_TYPE_LUNA,
+                BED_TYPE_DEWERT_SMART_REMOTE, BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_SENSAI,
                 BED_TYPE_COMFORTBASE_ORE, BED_TYPE_DAUPHIN, BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION,
                 BED_TYPE_HILDING_ANDERS,
                 BED_TYPE_EASY_REST, BED_TYPE_ERGO_WELLNESS, BED_TYPE_HARLEQUIN, BED_TYPE_JD_JINGZAO,
@@ -8898,6 +8904,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             path_reporter=self.async_report_path,
             client_tracker=self.async_track_client,
             product_type=self._pending_entry.get(CONF_PRODUCT_TYPE),
+            **(
+                {"sensai_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
+                if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SENSAI else {}
+            ),
             **(
                 {"sealy_smart_life_name": self._pending_entry.get(CONF_BLE_DEVICE_NAME)}
                 if self._pending_entry.get(CONF_BED_TYPE) == BED_TYPE_SEALY_SMART_LIFE else {}
@@ -9416,6 +9426,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         stareep_confirmed_address: object = None,
         stareep_app_profile: object = None,
         mattress1st_selection: Mapping[str, Any] | None = None,
+        sensai_name: object = None,
         sealy_smart_life_name: object = None,
         svenson_layout: str | None = None,
         cheers_smart_butler_selection: Mapping[str, object] | None = None,
@@ -9487,7 +9498,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_zinus = bed_type == BED_TYPE_ZINUS
         is_sialiy = bed_type == BED_TYPE_KEESON and protocol_variant == KEESON_VARIANT_SIALIY
         require_fresh_gatt = require_fresh_gatt or is_sialiy or is_luna or bed_type in (
-            BED_TYPE_AVOCADO_PLUS, BED_TYPE_LOWRIDER,
+            BED_TYPE_AVOCADO_PLUS, BED_TYPE_LOWRIDER, BED_TYPE_SENSAI,
         )
         is_moteck_adapter = bed_type in MOTECK_ADAPTER_BED_TYPES
         is_cheers_smart_butler = bed_type == BED_TYPE_CHEERS_SMART_BUTLER
@@ -9537,6 +9548,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 BED_TYPE_FLEXX_LINK,
                 BED_TYPE_LOWRIDER,
                 BED_TYPE_MPE_V2,
+                BED_TYPE_SENSAI,
                 BED_TYPE_SLEEPTONE,
             )
         )
@@ -9569,6 +9581,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if lift_bed_name is None:
                 report.error = str(BedNotConnectedError("adjustable_lift_bed_receiver"))
                 return report
+        if bed_type == BED_TYPE_SENSAI:
+            await async_import_modules(self.hass, "beds.sensai.transport")
         if is_luna:
             await async_import_modules(self.hass, "beds.luna.transport")
         if is_lattoflex:
@@ -10323,6 +10337,14 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         await probe_receiver(
                             self.hass, client, address, once=bed_type in MOTECK_TBA3_BED_TYPES,
                         )
+                        report.writable_count = 1
+                        return report
+                    if bed_type == BED_TYPE_SENSAI:
+                        from .beds.sensai.transport import resolve_receiver
+
+                        if not device.name or device.name != sensai_name:
+                            raise BedNotConnectedError("sensai_receiver")
+                        resolve_receiver(client, address)
                         report.writable_count = 1
                         return report
                     if bed_type == BED_TYPE_LOWRIDER:
@@ -11176,6 +11198,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 report.a8rm_receiver_verified = False
                                 report.error = str(BedNotConnectedError())
                             if must_release_client and client.is_connected:
+                                report.disconnect_failed = True
                                 self.async_retain_failed_setup_client(client, address)
         except Exception as err:
             if is_okin_key_remote:
@@ -11236,7 +11259,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if is_morpheus:
                 report.connected = False
                 report.morpheus_receiver_valid = False
-            if is_stareep:
+            if is_stareep or bed_type == BED_TYPE_SENSAI:
                 report.connected = False
             if bed_type == BED_TYPE_AXIS:
                 report.connected = False
@@ -11430,6 +11453,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             and report.error
         ):
             return f"❌ {report.error}"
+        if report.disconnect_failed:
+            return await line("check_disconnect_failed")
         if report.freshness is FreshnessStatus.DEVICE_UNRESOLVED:
             # The bed answered a scan, so "wake it up" would be wrong advice.
             return await line("check_unresolved")
@@ -11672,10 +11697,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         probe = result.payload if result is not None else None
         report = probe if isinstance(probe, CapabilityReport) else None
         if report is None:
-            # The operation state is gone (a direct call, or a flow restored
-            # without it). Say so rather than running a blocking probe here:
-            # this is the step that exists so that nothing blocks.
-            report = CapabilityReport(freshness=FreshnessStatus.MISSING)
+            # A retained link can block a retry before its probe produces a report.
+            report = CapabilityReport(
+                freshness=FreshnessStatus.MISSING,
+                disconnect_failed=(
+                    result is not None and result.detail == "setup_connection_still_connected"
+                ),
+            )
 
         address = self._pending_entry.get(CONF_ADDRESS)
         bed_type = self._pending_entry.get(CONF_BED_TYPE)
@@ -12008,7 +12036,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or ergo_wellness_unverified or movita_unverified or mpe_v2_unverified or titan_10_unverified
             or mlily_classic_unverified
             or aeroflex_unverified
-            or (bed_type in (BED_TYPE_LOWRIDER, BED_TYPE_LUNA) and (not report.connected or report.writable_count != 1))
+            or (bed_type in (BED_TYPE_LOWRIDER, BED_TYPE_LUNA, BED_TYPE_SENSAI) and (not report.connected or report.writable_count != 1))
             or smart_zone_unverified
             or tsi_rfp_unverified or motion_unverified
             or (bed_type == BED_TYPE_MORPHEUS and not report.morpheus_receiver_valid)

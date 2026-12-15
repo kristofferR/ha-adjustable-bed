@@ -5738,6 +5738,87 @@ myside:
       selector:
         boolean:
 
+sensai_set_firmness:
+  name: Set SensAI mattress firmness
+  description: Apply one level to selected mattress zones in a single adjustment.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    zones:
+      name: Zones
+      required: true
+      selector:
+        select:
+          translation_key: sensai_zone
+          multiple: true
+          options:
+            - left_shoulder
+            - left_back
+            - left_waist
+            - left_spine
+            - left_hip
+            - left_leg
+            - right_shoulder
+            - right_back
+            - right_waist
+            - right_spine
+            - right_hip
+            - right_leg
+    level:
+      name: Firmness
+      required: true
+      selector:
+        number:
+          min: 15
+          max: 100
+          step: 5
+
+sensai_set_sleep_window:
+  name: Set SensAI sleep window
+  description: Set the start and end of sleep for one side of the mattress.
+  fields:
+    device_id:
+      name: Bed
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+          multiple: true
+    side:
+      name: Side
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    mattress_side:
+      name: Mattress side
+      required: true
+      selector:
+        select:
+          options: [left, right]
+          translation_key: side
+    start_time:
+      name: Start time
+      required: true
+      selector:
+        time:
+    end_time:
+      name: End time
+      required: true
+      selector:
+        time:
+
 mpe_set_firmness:
   name: Set mattress firmness
   description: Set one or more adaptive mattress zones on the selected mattress side.

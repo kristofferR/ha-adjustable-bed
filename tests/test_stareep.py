@@ -243,7 +243,7 @@ def test_mi_frozen_frames():
     assert codec.thermal_target(codec.ThermalSide.LEFT, 16).hex() == vectors.MI70_LEFT_16
     assert codec.thermal_target(codec.ThermalSide.RIGHT, 32.9).hex() == vectors.MI70_RIGHT_32_9
     for plain, frame in vectors.MI_SHORT_FORMAT:
-        assert codec._frame(bytes.fromhex(plain)).hex() == frame
+        assert codec.frame(bytes.fromhex(plain)).hex() == frame
 
 
 def test_mi_stream_accepts_complete_reports_only():
@@ -1134,7 +1134,7 @@ async def test_mi30_lullaby_wire_and_report_guard(hass):
     numbers = {spec.key.removeprefix("stareep_lullaby_"): spec for spec in controller.controller_number_specs}
     sync, = controller.controller_switch_specs
     standard = next(spec for spec in controller.controller_button_specs if spec.key == "stareep_lullaby_standard")
-    standard_values = codec._frame(bytes.fromhex("a9010c0a6419010c04"))
+    standard_values = codec.frame(bytes.fromhex("a9010c0a6419010c04"))
 
     async def set_number(name, value):
         await coordinator.async_execute_controller_command(lambda ctrl: numbers[name].set_fn(ctrl, value))
@@ -1561,7 +1561,7 @@ async def test_mi70_adjustment_modes_use_side_and_keep_unchanged_reply(hass):
         client.write_gatt_char.reset_mock()
         await left.select_fn(controller, "turbo")
         await right.select_fn(controller, "turbo")
-        _notify(client, codec._frame(bytes.fromhex("f0ff02")))
+        _notify(client, codec.frame(bytes.fromhex("f0ff02")))
         assert coordinator.controller_state[left.state_key] == "turbo"
         assert coordinator.controller_state[right.state_key] == "silent"
     assert _writes(client) == [
