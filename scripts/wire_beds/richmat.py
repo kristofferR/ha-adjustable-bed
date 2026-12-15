@@ -11,9 +11,8 @@ are synthetic. Only F0RM exercises the Purely Sleep extended angle parser.
 Its report index, rate, travel and send-on-release timing are synthetic.
 No reported index is assigned a physical axis.
 
-The fake observes delivered payloads. In particular the generic WWR-only
-probe records HA requesting an acknowledged write. That request is not
-evidence that a physical receiver would accept it.
+The generic QRRM layouts exercise both GATT write modes. These are
+requests made by HA on synthetic characteristics, not hardware observations.
 """
 
 from __future__ import annotations

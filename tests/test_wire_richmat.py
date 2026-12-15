@@ -306,14 +306,8 @@ def test_all_remote_holds_and_release_order(snapshot: wire_store.Snapshot, insta
 
     generic = (0, 157, 13, 9, 2000, 1375)
     legacy = (_W1[0], "")
-    check(
-        "richmat richmat:props_write richmat:props_wwr",
-        legacy,
-        True,
-        "6e01002594",
-        "6e01005ecd",
-        generic,
-    )
+    check("richmat richmat:props_write", legacy, True, "6e01002594", "6e01005ecd", generic)
+    check("richmat:props_wwr", legacy, False, "6e01002594", "6e01005ecd", generic)
     check("richmat:wilinke", legacy, True, "6e01002594", _STOP, generic)
     check("richmat:prefix55", legacy, True, "550100257b", "5501006ec4", generic)
     check("richmat:prefixaa", legacy, True, "aa010025d0", "aa01006e19", generic)
@@ -389,20 +383,52 @@ def test_handset_labels_change_which_keys_reach_the_wire(
     ]
 
 
+@pytest.mark.parametrize("service", ["0000fee9" + _SIG, "0000abcd" + _SIG])
+async def test_generic_wilinke_checks_the_w1_writer_even_on_uuid_fallback(service: str) -> None:
+    from custom_components.adjustable_bed.beds.richmat.controller import detect_richmat_variant
+    from scripts.wire_snapshot import FakeServices
+
+    layout = _route("richmat").layout
+    layout["services"] = {service: list(_W1)}
+    layout["properties"][_W1[0]] = ["read"]
+    client = Mock(services=FakeServices(layout))
+    with pytest.raises(ValueError, match="writable WiLinke"):
+        await detect_richmat_variant(client)
+
+    layout["properties"][_W1[0]] = ["write-without-response"]
+    client.services = FakeServices(layout)
+    assert await detect_richmat_variant(client) == (True, _W1[0], False)
+
+
+async def test_generic_richmat_keeps_nordic_and_single_characteristic_detection() -> None:
+    from custom_components.adjustable_bed.beds.richmat.controller import detect_richmat_variant
+    from scripts.wire_snapshot import FakeServices
+
+    layout = _route("richmat:nordic").layout
+    layout["services"]["0000fff0" + _SIG] = list(_W4)
+    layout["properties"][_W4[0]] = ["read"]
+    client = Mock(services=FakeServices(layout))
+    assert await detect_richmat_variant(client) == (False, _N1[0], True)
+
+    layout["services"] = {"0000fff0" + _SIG: [_W4[1]]}
+    layout["properties"] = {_W4[1]: ["notify", "read", "write"]}
+    client.services = FakeServices(layout)
+    assert await detect_richmat_variant(client) == (True, _W4[1], False)
+
+
 @pytest.mark.parametrize("instant", [0, 1])
 def test_casper_compatibility_and_requested_response_mode(
     snapshot: wire_store.Snapshot, instant: int
 ) -> None:
-    # Preserve the observed discrepancy. The fake records the OS request even
-    # when the only advertised property is write-without-response.
-    for sid, mode in (
-        ("richmat:props_write", "write"),
-        ("richmat:props_wwr", "write-without-response"),
+    for sid, properties, response in (
+        ("richmat", ["write", "write-without-response"], True),
+        ("richmat:props_write", ["write"], True),
+        ("richmat:props_wwr", ["write-without-response"], False),
     ):
         gatt = snapshot["scenarios"][sid]["info"]["setup"]["gatt"]
-        assert gatt["properties"][_W1[0]] == [mode]
+        assert gatt["properties"][_W1[0]] == properties
         timeline = _timeline(snapshot, sid, instant)
-        assert all(op.kind is True for op in timeline.operations)
+        assert all(op.kind is response for op in timeline.operations)
         assert _frames(timeline, "head_up") == ["6e01002493"] * 7 + ["6e01005ecd"]
         assert _frames(timeline, "lights_on") == ["040904010002000014"]
         assert _frames(timeline, "lights_off") == ["040904010000000012"]

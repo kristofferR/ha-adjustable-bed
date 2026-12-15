@@ -1480,9 +1480,13 @@ presets, memory slots, light packets and STOP.
 #### Setup
 
 - **Variant:** `auto` detects the transport. It tries the WiLinke services W0 to
-  W5, using the write characteristic or, on single-characteristic beds such as
-  Germany Motions `DHN-*`, a writable notify characteristic (without response).
-  Then Nordic UART selects the Nordic variant, and otherwise W1 is used.
+  W5. A dedicated writer uses acknowledged writes when available, including
+  when it offers both modes. A writer offering only `write-without-response`
+  uses that mode. A read-only writer cannot serve as the W1 fallback.
+  Single-characteristic beds such as Germany Motions `DHN-*` use a writable
+  notify characteristic without response. If no usable WiLinke service is
+  found, Nordic UART takes precedence over the W1 fallback. The fallback
+  checks the same write properties even if another service provides W1’s UUID.
   `wilinke`, `prefix55` and `prefixaa` still detect the characteristic.
 - **Remote code:** `richmat_remote` names the physical remote; `auto` keeps a
   generic layout. Features come from the 456-code generated mapping plus manual
