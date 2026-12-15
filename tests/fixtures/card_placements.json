@@ -332,6 +332,9 @@
  "binary_sensor:sleepstar_wake_up_alarm": {
   "card_section": "utility"
  },
+ "binary_sensor:sleeptone_alarm": {
+  "card_section": "utility"
+ },
  "binary_sensor:sleeptracker_light_on": {
   "card_section": "lighting"
  },
@@ -3801,6 +3804,12 @@
  "button:sleeptime_reset_memory": {
   "card_section": "presets",
   "card_role": "save"
+ },
+ "button:sleeptone_query_alarm": {
+  "card_section": "utility"
+ },
+ "button:sleeptone_query_massage": {
+  "card_section": "utility"
  },
  "button:sleeptracker_identify": {
   "card_section": "utility"

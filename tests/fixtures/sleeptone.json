@@ -1,0 +1,225 @@
+{
+  "box15": {
+    "write": "0000ffe9-0000-1000-8000-00805f9b34fb",
+    "notify": "0000ffe4-0000-1000-8000-00805f9b34fb",
+    "frames": {
+      "back_up": "e6fe16010000000004",
+      "back_down": "e6fe16020000000003",
+      "legs_up": "e6fe16040000000001",
+      "legs_down": "e6fe160800000000fd",
+      "neck_up": "e6fe161000000000f5",
+      "neck_down": "e6fe162000000000e5",
+      "zero_g": "e6fe160010000000f5",
+      "flat": "e6fe160000000800fd",
+      "anti_snore": "e6fe16008000000085",
+      "tv": "e6fe160040000000c5",
+      "lounge": "e6fe160020000000e5",
+      "light_toggle": "e6fe16000002000003",
+      "massage_head": "e6fe160008000000fd",
+      "massage_foot": "e6fe16000400000001",
+      "massage_wave": "e6fe160000001000f5",
+      "massage_timer": "e6fe16000200000003",
+      "stop": "e6fe16000000000005",
+      "clock": "e780017e0c0f062d1ead",
+      "alarm_enable-massage": "ed8003062dff09000000000000000054",
+      "alarm_disable": "ed80030000000000000000000000008f",
+      "alarm_enable-memory-a": "ed8003062dff1100000000000000004c",
+      "alarm_enable-memory-b": "ed8003062dff1300000000000000004a",
+      "alarm_enable-alternate-time": "ed80031700ff09000000000000000070",
+      "query_alarm": "e28003009a"
+    },
+    "reports": {
+      "massage-23": {
+        "input": "f4fe1600000000000000000b0600000000000002000300",
+        "expected": {
+          "wave": 3,
+          "head": 2,
+          "foot": 3,
+          "timer": 2
+        }
+      },
+      "fragment-lead": {
+        "input": "f4fe1600000000000000000b0600000000000002"
+      },
+      "fragment-tail": {
+        "input": "000300",
+        "saved": "f4fe1600000000000000000b0600000000000002",
+        "expected": {
+          "wave": 3,
+          "head": 2,
+          "foot": 3,
+          "timer": 2
+        }
+      },
+      "massage-16": {
+        "input": "00 00 00 00 00 00 00 01 03 00 00 00 00 00 23 00",
+        "expected": {
+          "wave": 2,
+          "head": 1,
+          "foot": 2,
+          "timer": 35
+        }
+      },
+      "massage-10": {
+        "input": "00 00 00 00 00 00 00 00 03 00",
+        "expected": {
+          "wave": 1,
+          "head": 0,
+          "foot": 0,
+          "timer": 3
+        }
+      },
+      "unrecognized-short-state": {
+        "input": "11 22 33",
+        "expected": {
+          "wave": 1,
+          "head": 0,
+          "foot": 0,
+          "timer": 0
+        }
+      },
+      "alarm": {
+        "input": "ed 80 03 06 2d ff 11",
+        "expected": {
+          "hour": 6,
+          "minute": 45,
+          "marker": 255,
+          "mode": 17,
+          "enabled": true
+        }
+      },
+      "alarm-disabled": {
+        "input": "ed 80 03 00 00 00 00",
+        "expected": {
+          "hour": 0,
+          "minute": 0,
+          "marker": 0,
+          "mode": 0,
+          "enabled": false
+        }
+      },
+      "timer-10-min": {
+        "input": "00 00 00 00 00 00 00 00 01 00",
+        "expected": {
+          "timer": 1,
+          "head": 0,
+          "foot": 0,
+          "wave": 1
+        }
+      }
+    }
+  },
+  "box24": {
+    "write": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+    "notify": "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+    "frames": {
+      "back_up": "05020000000100",
+      "back_down": "05020000000200",
+      "legs_up": "05020000000400",
+      "legs_down": "05020000000800",
+      "neck_up": "05020000001000",
+      "neck_down": "05020000002000",
+      "zero_g": "05020000100000",
+      "flat": "05020800000000",
+      "anti_snore": "05020000800000",
+      "tv": "05020000400000",
+      "lounge": "05020000200000",
+      "light_toggle": "05020002000000",
+      "massage_head": "05020000080000",
+      "massage_foot": "05020000040000",
+      "massage_wave": "05021000000000",
+      "massage_timer": "05020000020000",
+      "stop": "05020000000000",
+      "clock": "07041a0c0f02062d1e",
+      "alarm_enable-massage": "0705ff08062d000101",
+      "alarm_disable": "070500060000000101",
+      "alarm_enable-memory-a": "0705ff05062d000101",
+      "alarm_enable-memory-b": "0705ff06062d000101",
+      "alarm_enable-alternate-time": "0705ff081700000101",
+      "query_alarm": "00c0",
+      "query_massage": "00b0"
+    },
+    "reports": {
+      "massage": {
+        "input": "a5 0b 0e 00 26 00 03 89 02",
+        "expected": {
+          "wave": 2,
+          "head": 4,
+          "foot": 3,
+          "timer": 3
+        }
+      },
+      "alarm-memory-a": {
+        "input": "a5 0c 00 00 ff 05 06 2d",
+        "expected": {
+          "hour": 6,
+          "minute": 45,
+          "marker": 255,
+          "mode": 17,
+          "enabled": true
+        }
+      },
+      "alarm-memory-b": {
+        "input": "a5 0c 00 00 ff 06 06 2d",
+        "expected": {
+          "hour": 6,
+          "minute": 45,
+          "marker": 255,
+          "mode": 19,
+          "enabled": true
+        }
+      },
+      "alarm-unmapped": {
+        "input": "a5 0c 00 00 00 00 00 00",
+        "expected": {
+          "hour": 0,
+          "minute": 0,
+          "marker": 0,
+          "mode": 9,
+          "enabled": false
+        }
+      },
+      "other": {
+        "input": "a5 0b 0f 00 00 00 00 00 00"
+      },
+      "timer-above-range-wave-negative": {
+        "input": "a5 0b 0e 00 0f 00 00 00 00",
+        "expected": {
+          "timer": 7,
+          "head": 0,
+          "foot": 0,
+          "wave": -1
+        }
+      },
+      "timer-off-wave-above-range": {
+        "input": "a5 0b 0e 00 00 00 07 00 00",
+        "expected": {
+          "timer": 0,
+          "head": 0,
+          "foot": 0,
+          "wave": 6
+        }
+      },
+      "alarm-marker-zero-recognized-effect": {
+        "input": "a5 0c 00 00 00 05 06 2d",
+        "expected": {
+          "hour": 6,
+          "minute": 45,
+          "marker": 0,
+          "mode": 17,
+          "enabled": false
+        }
+      },
+      "alarm-marker-one-fallback-effect": {
+        "input": "a5 0c 00 00 01 00 00 00",
+        "expected": {
+          "hour": 0,
+          "minute": 0,
+          "marker": 1,
+          "mode": 9,
+          "enabled": true
+        }
+      }
+    }
+  }
+}
