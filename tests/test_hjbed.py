@@ -665,16 +665,11 @@ async def test_ha_service_preflights_all_targets(hass, coordinator, instant):
 
 @pytest.mark.parametrize("keyword", ["QRRM", "COOL", "MPE_", "209A", "ZRA1"])
 def test_discovery_uses_artifact_substrings_without_selecting_a_profile(keyword):
-    from custom_components.adjustable_bed.const import BED_TYPE_HJBED
+    from custom_components.adjustable_bed.const import BED_TYPE_HJBED, DOMAIN
     from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+    from tests.test_bluetooth_matchers import _gate, _info
 
-    advert = SimpleNamespace(
-        name="prefix-" + keyword + "-suffix",
-        address="AA:BB:CC:DD:EE:21",
-        service_uuids=[],
-        manufacturer_data={},
-        service_data={},
-    )
+    advert = _info(name="prefix-" + keyword + "-suffix")
     result = detect_bed_type_detailed(advert)
     assert result.bed_type == BED_TYPE_HJBED or BED_TYPE_HJBED in result.ambiguous_types
     assert "name:hjbed_app_candidate" in result.signals
@@ -685,12 +680,8 @@ def test_discovery_uses_artifact_substrings_without_selecting_a_profile(keyword)
         assert result.bed_type != BED_TYPE_HJBED and BED_TYPE_HJBED not in (
             result.ambiguous_types or []
         )
-    manifest = json.loads(
-        (FIXTURES.parents[1] / "custom_components/adjustable_bed/manifest.json").read_text()
-    )
-    # HA's indexed manifest requires a literal prefix. Service/manual discovery
-    # still uses the full app substring rule exercised above.
-    assert {"local_name": keyword + "*"} in manifest["bluetooth"]
+    # HA indexes prefixes and can group several fourth characters in one pattern.
+    assert DOMAIN in _gate().match_domains(_info(name=keyword + "-suffix"))
 
 
 @pytest.mark.parametrize(

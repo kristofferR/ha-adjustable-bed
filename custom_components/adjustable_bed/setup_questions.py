@@ -113,6 +113,7 @@ from .const import (
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
@@ -436,6 +437,7 @@ from .profiles import (
     dauphin,
     dewert_smart_remote,
     emons,
+    gmmotors_302,
     lowrider,
     lp_control,
     luna,
@@ -671,6 +673,7 @@ _OWNED_BY_BED_TYPE: Final[dict[str, frozenset[str]]] = {
     BED_TYPE_RONCO_MOTION: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_HJBED: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_JALON: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
+    BED_TYPE_GMMOTORS_302: _APP_DEFINED - {CONF_PROTOCOL_VARIANT, CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_ENSO2: _APP_DEFINED - {CONF_PROTOCOL_VARIANT},
     BED_TYPE_ICTRL_X1: _APP_DEFINED - {CONF_MOTOR_PULSE_COUNT},
     BED_TYPE_AMINACH_CONTROL: _APP_DEFINED,
@@ -3105,6 +3108,34 @@ def _smartbed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     if data.get(CONF_MOTOR_COUNT, 2) in _smartbed_motor_counts(data):
         return {}
     return {CONF_MOTOR_COUNT: "invalid_motor_count_for_bed_type"}
+
+
+def _gmmotors_302_answers(previous: Mapping[str, Any], answers: Mapping[str, Any]) -> dict[str, Any]:
+    data = {**previous, **answers}
+    # Retain only the resolved remote, never the scanned text.
+    code = data.pop(gmmotors_302.CODE, "")
+    child = data.pop(gmmotors_302.CHILD, None)
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    if variant not in gmmotors_302.choices(data.get(CONF_BLE_DEVICE_NAME)):
+        data[CONF_PROTOCOL_VARIANT] = None
+    elif variant in gmmotors_302.QR:
+        key = gmmotors_302.child_key(
+            code if isinstance(code, str) else "", scanned=variant == "QRRM_scan"
+        )
+        if key in gmmotors_302.CHILDREN:
+            key = child if child in gmmotors_302.CHILDREN[key] else None
+        data[CONF_PROTOCOL_VARIANT] = key
+    return data
+
+
+def _gmmotors_302_validate(data: Mapping[str, Any]) -> dict[str, str]:
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    name = data.get(CONF_BLE_DEVICE_NAME)
+    if variant not in gmmotors_302.LAYOUTS or (
+        name is not None and not gmmotors_302.matches_layout(name, variant)
+    ):
+        return {CONF_PROTOCOL_VARIANT: "invalid_variant_for_bed_type"}
+    return {}
 
 
 def _enso2_suggested_layout(name: str | None) -> object:
@@ -5721,6 +5752,35 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
     BED_TYPE_RICHMAT_APP_SLEEP: _asking(
         BED_TYPE_RICHMAT_APP_SLEEP,
         questions=(Question(CONF_PROTOCOL_VARIANT, RICHMAT_SLEEP_CHOICES),),
+    ),
+    BED_TYPE_GMMOTORS_302: _asking(
+        BED_TYPE_GMMOTORS_302,
+        questions=(
+            Question(
+                CONF_PROTOCOL_VARIANT,
+                lambda data: gmmotors_302.choices(data.get(CONF_BLE_DEVICE_NAME)),
+                default=lambda data: gmmotors_302.prefix_key(data.get(CONF_BLE_DEVICE_NAME)),
+            ),
+            Question(
+                gmmotors_302.CODE, text=True,
+                when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.IN,
+                      "value": list(gmmotors_302.QR)},
+            ),
+            Question(
+                gmmotors_302.CHILD,
+                {key: f"{parent} · {key}" for parent, children in gmmotors_302.CHILDREN.items()
+                 for key in children},
+                default=OPTIONAL,
+                when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.IN,
+                      "value": list(gmmotors_302.QR)},
+            ),
+        ),
+        seed=lambda _hass, data, discovered: (
+            {**data, CONF_BLE_DEVICE_NAME: gmmotors_302.prefix_key(discovered.device.name)}
+            if discovered else data
+        ),
+        normalize=_gmmotors_302_answers,
+        validate=_gmmotors_302_validate,
     ),
     BED_TYPE_ENSO2: _asking(
         BED_TYPE_ENSO2,

@@ -4714,6 +4714,52 @@ dorsal_alarm:
       selector:
         boolean:
 
+gmmotors_302_key:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    key:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 23
+          mode: box
+
+gmmotors_302_recording:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    operation:
+      required: true
+      selector:
+        select:
+          translation_key: gmmotors_302_operation
+          options: [record, finish, play, pause, stop, clear, head_up, head_down, pillow_up, pillow_down, foot_up, foot_down, flat, lumbar_up, lumbar_down, head_massage_up, head_massage_down, foot_massage_up, foot_massage_down]
+    confirmed:
+      selector:
+        boolean: {}
+    duration:
+      selector:
+        number:
+          min: 0
+          max: 65534
+          mode: box
+          unit_of_measurement: s
+    gap:
+      selector:
+        number:
+          min: 0
+          max: 65534
+          mode: box
+          unit_of_measurement: s
+
 enso2_light_color:
   fields:
     device_id:

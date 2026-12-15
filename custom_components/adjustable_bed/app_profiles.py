@@ -80,6 +80,7 @@ from .const import (
     BED_TYPE_GALAXY,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
@@ -332,6 +333,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "enso": SideProfile("Enso Remote", frozenset({CONF_MOTOR_COUNT})),
     BED_TYPE_TEMPUR_CHINA: SideProfile("Tempur China"),
     BED_TYPE_TITAN_ENSO: SideProfile("Titan by Enso"),
+    BED_TYPE_GMMOTORS_302: SideProfile(
+        "Germany Motions GM Bed Control 3.0.2", frozenset({CONF_BLE_DEVICE_NAME}), variant_owned=True,
+    ),
     BED_TYPE_ENSO2: SideProfile(
         "ENSO Sleep Control", frozenset({CONF_BLE_DEVICE_NAME}),
         variant_owned=True,

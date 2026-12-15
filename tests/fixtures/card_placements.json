@@ -182,6 +182,9 @@
  "binary_sensor:furnimove_sync": {
   "card_section": "hidden"
  },
+ "binary_sensor:gmmotors_302_alarm": {
+  "card_section": "hidden"
+ },
  "binary_sensor:hastens_preset_1_selected": {
   "card_section": "hidden"
  },
