@@ -5,9 +5,9 @@
   },
   "scenarios": {
     "superior_sleep": {"bed_type": "superior_sleep", "protocol_variant": "ss350", "entry_data": {"ble_device_name": "Smartbed123"}, "layout_id": "superior_sleep:nordic", "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "superior_sleep:ss350:ble": {"bed_type": "superior_sleep", "protocol_variant": "ss350", "entry_data": {"ble_device_name": "BLE123"}, "factory_kwargs": {"device_name": "BLE123"}, "layout_id": "superior_sleep:ble", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "superior_sleep:ss350:ble": {"bed_type": "superior_sleep", "protocol_variant": "ss350", "entry_data": {"ble_device_name": "BLE123"}, "factory_kwargs": {"device_name": "BLE123"}, "layout_id": "superior_sleep:ble", "startup": ["async_discover_capabilities", "async_on_connect"], "receiver_options": {"initial_massage": "a50b0e0004b10145060000"}},
     "superior_sleep:ss350:nordic": {"bed_type": "superior_sleep", "protocol_variant": "ss350", "entry_data": {"ble_device_name": "Smartbed123"}, "factory_kwargs": {"device_name": "Smartbed123"}, "layout_id": "superior_sleep:nordic", "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "superior_sleep:ss650:ble": {"bed_type": "superior_sleep", "protocol_variant": "ss650", "entry_data": {"ble_device_name": "BLE123"}, "factory_kwargs": {"device_name": "BLE123"}, "layout_id": "superior_sleep:ble", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "superior_sleep:ss650:ble": {"bed_type": "superior_sleep", "protocol_variant": "ss650", "entry_data": {"ble_device_name": "BLE123"}, "factory_kwargs": {"device_name": "BLE123"}, "layout_id": "superior_sleep:ble", "startup": ["async_discover_capabilities", "async_on_connect"], "receiver_options": {"initial_alarm": "a50c00000006072d00000000", "link_loss": true}},
     "superior_sleep:ss650:nordic": {"bed_type": "superior_sleep", "protocol_variant": "ss650", "entry_data": {"ble_device_name": "Smartbed123"}, "factory_kwargs": {"device_name": "Smartbed123"}, "layout_id": "superior_sleep:nordic", "startup": ["async_discover_capabilities", "async_on_connect"]}
   }
 }
