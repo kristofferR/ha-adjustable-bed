@@ -196,7 +196,7 @@ class Okimiki:
             and declared
             and name == "fault:link_loss"
             and error == "ConnectionError"
-            and detail == "Good Vibe Sleep session changed"
+            and detail == "Okimiki session changed"
         ):
             return "The link was dropped during an active Okimiki head-up gesture."
         if error != "ValueError":
