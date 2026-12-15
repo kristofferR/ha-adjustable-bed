@@ -45,7 +45,8 @@ def _startup(raw: str, wrapped: str) -> list[str]:
 def test_cb37_only_and_held_key_boundaries() -> None:
     _, layout = wire_inputs.case(FAMILY)
     route = Route(FAMILY, None, "any", layout, {"ble_device_name": "SLEEPSTAR"})
-    assert build(replace(route, entry_data={"ble_device_name": "SLEEPBT"})) is None
+    for name in (None, "SLEEPBT"):
+        assert build(replace(route, entry_data={"ble_device_name": name})) is None
     assert build(replace(route, layout={"services": {SERVICE: [RX], "other": [TX]}})) is None
     for props in ({"*": ["write", "notify"]}, {"*": ["write-without-response", "notify"], TX: []}):
         assert build(replace(route, layout={**layout, "properties": props})) is None

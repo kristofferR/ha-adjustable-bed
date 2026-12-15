@@ -309,10 +309,12 @@ def build(route: Route) -> Recipe | None:
     chars = route.layout.get("services", {}).get(_SERVICE, ())
     props = route.layout.get("properties", {})
     default = props.get("*", ("write-without-response", "notify"))
+    name = route.entry_data.get("ble_device_name", "SLEEPSTAR")
     if (
         route.bed_type != "sleepstar"
         or route.variant not in (None, "auto")
-        or not route.entry_data.get("ble_device_name", "SLEEPSTAR").startswith("SLEEPSTAR")
+        or not isinstance(name, str)
+        or not name.startswith("SLEEPSTAR")
         or _TX not in chars
         or _RX not in chars
         or "write-without-response" not in props.get(_TX, default)

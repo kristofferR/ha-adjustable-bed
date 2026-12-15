@@ -214,6 +214,26 @@ def test_real_layout_controls_and_renewal(selector: str, instant: int) -> None:
             *((offset + t, "00c0") for t in (500, 600, 700)),
         ]
         assert writes[name] == ([(0, "00c0")] if offset else []) + expected
+        if offset:
+            queries = [
+                i
+                for i, op in enumerate(trace.operations, 1)
+                if op.command == name and op.payload == b"\x00\xc0"
+            ]
+            reports = [
+                (trigger, payload)
+                for _, trigger, _, _, payload, _ in trace.device
+                if trigger in queries
+            ]
+            # The first poll reads the enabled schedule. All three later polls
+            # must return that same schedule with its enable bit cleared.
+            disabled = {
+                "sleeptime_alarm_disable": "a50c0e003e05071e0000",
+                "alarm:clear_tuesday": "a50c0e000406173b0000",
+            }[name]
+            assert reports == list(
+                zip(queries, [disabled[:-2] + "01", disabled, disabled, disabled], strict=True)
+            )
     _check_reports(trace, instant)
 
 
