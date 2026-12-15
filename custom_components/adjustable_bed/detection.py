@@ -1170,7 +1170,7 @@ def is_jensen_linon_name(name: str | None) -> bool:
 # users find them by app name. A bed type's own entry names the app its auto
 # variant selects; see AGENTS.md "Adding a New Bed Type".
 APP_VARIANT_CHOICES: dict[tuple[str, str], str] = {
-    (BED_TYPE_CHEERS_SMART_BED, cheers_smart_bed_app.STORAGE_101): cheers_smart_bed_app.APP_NAME_101,
+    **{(BED_TYPE_CHEERS_SMART_BED, key): label for key, label in cheers_smart_bed_app.STORAGE_APPS.items()},
     **{(BED_TYPE_LUNA, variant): f"智眠Luna ({label})" for variant, label in LUNA_CHOICES.items()},
     (BED_TYPE_LANGJUE, ALYA_VARIANT): ALYA_LABEL,
     (BED_TYPE_LANGJUE, REST_ASSIST_VARIANT): REST_ASSIST_LABEL,
@@ -3185,7 +3185,10 @@ def _detect_bed_type_with_app_candidates(
             ]))
             result.signals.append(signal)
     if (
-        cheers_smart_bed_app.picker_name(service_info.name or "")
+        (
+            cheers_smart_bed_app.picker_name(service_info.name or "")
+            or cheers_smart_bed_app.five_star_name(getattr(getattr(service_info, "device", None), "name", None))
+        )
         and not any(signal.startswith("excluded:") for signal in result.signals)
     ):
         signal = "app_hint:cheers_smart_bed"

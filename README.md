@@ -103,7 +103,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [BERUN](docs/beds/berun.md) | BERUN | OKIN, Smartbed |
 | [Beyond Sleep](docs/beds/beyond-sleep.md) | Beyond Sleep | Beyond Sleep, Vibra Sonic |
 | [Casper Base](docs/beds/casper-base.md) | Casper Base, [Casper Base remote finder](docs/beds/casper-base.md#remote-finder), [Casper Base sleep sensor](docs/beds/casper-base.md#separate-sleep-sensors-and-remote-finder) | Casper |
-| [CHEERS Smart Bed](docs/beds/cheers-smart-bed.md) | CHEERS Smart Bed / 芝华仕智能床 | CHEERS |
+| [CHEERS Smart Bed](docs/beds/cheers-smart-bed.md) | CHEERS Smart Bed / 芝华仕智能床, [CHEERS 5-Star Mattress / 芝华仕5星床垫](docs/beds/cheers-smart-bed.md#cheers-5-star-mattress) | CHEERS |
 | [CHEERS Smart Butler](docs/beds/relax-motion.md#cheers-smart-butler-motors) | CHEERS Smart Butler / 芝华仕智能管家, [CHEERS Smart Butler adjustable mattress](docs/beds/cheers-smart-butler.md) | CHEERS |
 | [CheersSleep / EasyCtrl](docs/beds/cheerssleep.md) | CheersSleep, [EasyCtrl](docs/beds/cheerssleep.md#easyctrl) | CheersSleep, EasyCtrl |
 | [Customatic](docs/beds/okin-nframe.md#customatic-family) | [Clarity](docs/beds/okin-nframe.md#customatic-clarity), [Jerome's C](docs/beds/okin-nframe.md#customatic-jeromes), [Remedy](docs/beds/okin-nframe.md#customatic-remedy), [Z-Series](docs/beds/okin-nframe.md#customatic-z-series) | Customatic, Jerome's, Rize |

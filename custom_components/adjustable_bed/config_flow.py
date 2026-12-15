@@ -575,6 +575,7 @@ from .profile_migration import (
     reconfigure_family,
 )
 from .profiles import aeroflex as aeroflex_profile
+from .profiles import cheers_smart_bed as cheers
 from .profiles import ergoguest as ergoguest_app
 from .profiles import langjue as langjue_app
 from .profiles import lp_control, sealy_smart_life, svenson
@@ -3518,6 +3519,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         staged = self._pending_entry if self._pending_entry is not None else self._manual_data
         if staged is not None and svenson.is_route(
             staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT),
+        ):
+            return True
+        if staged is not None and cheers.is_five_star(
+            staged.get(CONF_BED_TYPE), staged.get(CONF_PROTOCOL_VARIANT)
         ):
             return True
         if staged is not None and _is_sialiy(staged):
@@ -8471,8 +8476,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             self._pending_title = title
             return await self._async_confirm_iflex_receiver(bed_type, None)
         is_svenson = svenson.is_route(bed_type, entry_data.get(CONF_PROTOCOL_VARIANT))
+        is_five_star = cheers.is_five_star(bed_type, entry_data.get(CONF_PROTOCOL_VARIANT))
         needs_live_check = (
-            is_svenson or dandy_home or okin_gateway or hastens or emons or iflex
+            is_svenson or is_five_star or dandy_home or okin_gateway or hastens or emons or iflex
             or _is_dr_oz(entry_data) or _is_garvee(entry_data) or _is_sialiy(entry_data)
         ) or (
             entry_data.get(CONF_BED_TYPE) == BED_TYPE_OCTO
@@ -8533,7 +8539,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         ):
             return await self._async_create_selected_app_entry(title=title, data=entry_data)
         if (
-            is_svenson
+            is_svenson or is_five_star
             or bed_type in (
                 BED_TYPE_AEROFLEX, BED_TYPE_AEROFLEX_BED, BED_TYPE_AXIS, BED_TYPE_MLILY_CLASSIC, BED_TYPE_ORTHO_TITAN_10,
             )
@@ -9317,6 +9323,10 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         is_lp_comfort = bed_type == BED_TYPE_LP_COMFORT
         is_okin_gateway = bed_type in OKIN_GATEWAY_APP_TYPES
         is_svenson = svenson.is_route(bed_type, protocol_variant)
+        is_five_star = cheers.is_five_star(bed_type, protocol_variant)
+        five_star_add = is_five_star and not self._switching_back
+        if is_five_star:
+            report.cheers_smart_bed_writer_valid = False
         a8rm_app = VERIFIED_A8RM_APPS.get(bed_type)
         receiver = QUALIFIED_KEESON_RECEIVERS.get(bed_type or "")
         must_release_client = (
@@ -9340,6 +9350,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             or receiver is not None
             or is_moteck_adapter
             or is_cheers_smart_butler
+            or is_five_star
             or is_garvee
             or is_lp_comfort
             or is_okin_gateway
@@ -9644,6 +9655,13 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                     raise BedNotConnectedError("svenson_probe_release")
             async with connect_lock:
                 try:
+                    if is_five_star and (
+                        device.address.upper() != address.upper()
+                        or (five_star_add and not cheers.five_star_name(device.name))
+                    ):
+                        raise BedNotConnectedError("cheers_five_star_receiver")
+                    if five_star_add:
+                        await asyncio.sleep(cheers.ADD_CONNECT_MS / 1000)
                     if is_aeroflex:
                         await async_import_modules(self.hass, "beds.richmat.aeroflex_app")
                         from .beds.richmat.aeroflex_app import require_name
@@ -9751,7 +9769,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                                 else _PROBE_TIMEOUT_SECONDS
                             ),
                             use_services_cache=not (
-                                require_fresh_gatt or is_svenson or is_moteck_adapter
+                                require_fresh_gatt or is_svenson or is_moteck_adapter or is_five_star
                                 or is_cheers_smart_butler or is_garvee or is_lp_comfort
                             ) and bed_type not in (
                                 BED_TYPE_AEROFLEX, BED_TYPE_AMINACH_CONTROL, BED_TYPE_AXIS, BED_TYPE_SOFTIDE_335,
@@ -10320,13 +10338,27 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                         return report
                     if bed_type == BED_TYPE_CHEERS_SMART_BED:
                         await async_import_modules(self.hass, "beds.cheers_smart_bed")
+                        from .beds.cheers_smart_bed import initialize_selection
                         from .beds.cheers_smart_bed import resolve_writer as resolve_cheers_writer
 
-                        try:
-                            resolve_cheers_writer(client, address)
-                        except BedNotConnectedError:
-                            report.cheers_smart_bed_writer_valid = False
-                            raise
+                        if is_five_star:
+                            delay = cheers.SAVED_INITIALIZE_MS
+                            if five_star_add:
+                                delay = cheers.ADD_INITIALIZE_MS
+                                # Existing selections take the place of the app's saved list.
+                                if not any(
+                                    cheers.is_five_star(item.get(CONF_BED_TYPE), item.get(CONF_PROTOCOL_VARIANT))
+                                    for entry in self.hass.config_entries.async_entries(DOMAIN)
+                                    for item in iter_children(entry.data) or [entry.data]
+                                ):
+                                    delay += cheers.MISSING_HISTORY_MS
+                            await initialize_selection(client, address, delay_ms=delay)
+                        else:
+                            try:
+                                resolve_cheers_writer(client, address)
+                            except BedNotConnectedError:
+                                report.cheers_smart_bed_writer_valid = False
+                                raise
                         report.cheers_smart_bed_writer_valid = True
                         report.writable_count = 1
                         return report
@@ -11665,7 +11697,11 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             result is None or not result.succeeded
         )
         transport_mismatch = (
-            (bed_type == BED_TYPE_DUNLOPILLO_OFFLINE and report.writable_count != 1)
+            (
+                cheers.is_five_star(bed_type, self._pending_entry.get(CONF_PROTOCOL_VARIANT))
+                and (result is None or not result.succeeded or report.cheers_smart_bed_writer_valid is not True)
+            )
+            or (bed_type == BED_TYPE_DUNLOPILLO_OFFLINE and report.writable_count != 1)
             or aeroflex_bed_unverified or aminach_control_unverified or axis_unverified or qms_trimix_unverified or mattress1st_unverified or okin_gateway_unverified
             or iflex_unverified or emons_unverified or softide_335_unverified
             or dr_oz_unverified or sialiy_unverified or beyosa_unverified or easy_rest_unverified or a8rm_unverified
