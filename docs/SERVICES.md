@@ -783,6 +783,11 @@ Before clearing any unassigned preset, the integration turns off detection.
 If that write fails, it leaves the presets untouched. This also applies when
 restoring an incomplete profile on reconnect.
 
+If a change is interrupted after a preset clear starts, the saved posture
+is kept, but its assignment and automatic replay are disabled. Assign the
+posture again before enabling detection. To resume automatic replay, use
+`select_profile` with `reapply: true`.
+
 Set `confirmed: true` for import, reset, assignment, removal, generation, saves
 and profile selection. For the calculations and feedback see
 [Adaptiq Sleep](beds/adaptiq.md).

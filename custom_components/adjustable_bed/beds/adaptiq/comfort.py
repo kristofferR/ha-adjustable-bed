@@ -101,22 +101,26 @@ class Comfort:
             saved["separate_position"],
         )
 
-    def slots(self, posture: str | None = None) -> list[wire.Write]:
+    def slot_plan(self, following: list[wire.Write], posture: str | None = None) -> Plan:
         keys = (posture,) if posture is not None else tuple(wire.SLOTS)
+        # An assigned preset can also encode as five zeroes. Keep the clear
+        # intent separate from the payload for interrupted writes.
+        clears = {wire.SLOTS[key]: key for key in keys if key not in self.assigned}
         # A failed write or lost link must never leave detection using a cleared slot.
         writes = []
-        if any(key not in self.assigned for key in keys):
+        if clears:
             writes.append(wire.detection(False))
         for key in keys:
             levels = self.positions[key].levels if key in self.assigned else wire.EMPTY
             writes.append(wire.slot(key, levels))
-        return writes
+        return Plan(self, [*writes, *following], clears)
 
 
 @dataclass(frozen=True, slots=True)
 class Plan:
     state: Comfort | None
     writes: list[wire.Write]
+    clears: dict[str, str] = field(default_factory=dict)
 
 
 def sweep(values: tuple[float, ...]) -> list[wire.Write]:
@@ -218,10 +222,9 @@ def plan(
             enabled=current.complete and (current.enabled if enabled is None else enabled),
             reapply=current.reapply if reapply is None else reapply,
         )
-        writes = current.slots()
         if current.complete:
-            writes.append(wire.detection(current.enabled))
-        return Plan(current, [*writes, *targets])
+            targets.insert(0, wire.detection(current.enabled))
+        return current.slot_plan(targets)
 
     key = selected.posture
     if key not in wire.SLOTS:
@@ -260,16 +263,16 @@ def plan(
         current, positions=positions, assigned=tuple(k for k in wire.SLOTS if k in assignments)
     )
     if operation == "save_main":
-        return Plan(current, [*current.slots(key), *targets])
+        return current.slot_plan(targets, key)
     if not current.complete:
         current = replace(current, enabled=False)
     if operation in ("onboarding_assign", "onboarding_remove"):
-        # Onboarding sends the computed preset even when clearing its local assignment.
+        # Onboarding always sends the calculated preset. A zero-level removal
+        # also clears the mattress slot, so disable detection first.
+        if operation == "onboarding_remove" and selected.levels == wire.EMPTY:
+            return current.slot_plan([], key)
         writes = [wire.slot(key, selected.levels)]
         if not current.complete:
             writes.append(wire.detection(False))
-    else:
-        writes = current.slots()
-    if operation == "save_position":
-        writes.extend(targets)
-    return Plan(current, writes)
+        return Plan(current, writes)
+    return current.slot_plan(targets if operation == "save_position" else [])

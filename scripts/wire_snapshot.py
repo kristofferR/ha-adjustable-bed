@@ -13,6 +13,10 @@ write, or ``notify``, ``unnotify``, ``read``, ``pair`` or ``disconnect``. Consec
 events with a constant spacing collapse into one run:
 ``[t_ms, char, kind, hex, count, interval_ms]``.
 
+Advertising routes use the company identifier (manufacturer:hhhh) in the
+characteristic column, with kind advertise for the outgoing manufacturer
+value and scan for the incoming value. Neither includes an AD header.
+
 Schema 4 adds these replay inputs and outputs:
 
 - ``capture`` holds frozen UTC instants and IANA zones, the random seed, transport
@@ -1906,6 +1910,7 @@ class WireClient:
 
     def __init__(self, recorder: Recorder, layout: dict[str, Any]) -> None:
         self._recorder = recorder
+        self.receive_advertisement: Callable[[bytes], None] | None = None
         self._subscribers: list[tuple[Any, Callable[..., Any]]] = []
         self.active: dict[str, int] = {}
         self._generation = 0
@@ -1920,6 +1925,31 @@ class WireClient:
         self.saved_app_state: dict[str, Any] | None = None
         # The harness rebuilds its coordinator on reconnect. The release still owns its original link.
         self.failed_hold_release: Callable[[], Awaitable[None]] | None = None
+
+    async def send(
+        self,
+        value: bytes,
+        seconds: float,
+        cancel: asyncio.Event | None,
+        *,
+        on_register: Callable[[], None] | None = None,
+    ) -> None:
+        """Record the manufacturer payload directly, without a synthetic GATT write."""
+        if on_register is not None:
+            on_register()
+        target = "manufacturer:fff0"
+        trigger = self._recorder.add(target, "advertise", value)
+        reply = self.respond(trigger, "advertise", target, value)
+        if reply:
+            self._recorder.input(trigger, "scan", target, reply)
+            assert self.receive_advertisement is not None
+            self.receive_advertisement(reply)
+
+    async def withdraw(self) -> None:
+        """Simulated advertisements complete synchronously in send()."""
+
+    def close(self) -> None:
+        self.receive_advertisement = None
 
     def _live(self, char: Any) -> Any:
         if not self.is_connected or self.lost:
@@ -2093,7 +2123,11 @@ class ReplayClient(WireClient):
                     raise ValueError(f"unexpected read error for {target}")
                 detail, = args
                 raise wire_beds.ReadDenied(detail)
-            if kind == "value":
+            if kind == "scan":
+                if action != "advertise" or target != uuid or delay_ms:
+                    raise ValueError(f"unexpected manufacturer response for {target}")
+                value = frame
+            elif kind == "value":
                 if action != "read" or target != uuid:
                     raise ValueError(f"unexpected read response for {target}")
                 value = frame
@@ -2879,6 +2913,11 @@ def _preparation(scenario: Scenario, controller: Any, name: str) -> dict[str, An
 
     if scenario.bed_type == "langjue" and scenario.protocol_variant == REST_ASSIST_VARIANT:
         return {"wait_ms": QUICK_TAP_COOLDOWN_MS}
+    if scenario.bed_type == "homelink" and name in {"cover:back_open", "hold_back_up"}:
+        # These independent moves follow a Flat recall and a leg target respectively.
+        from custom_components.adjustable_bed.profiles.homelink import CONTROL_WINDOW_S
+
+        return {"wait_ms": round(CONTROL_WINDOW_S * 1000)}
     if scenario.id == "casper_base:caspermax":
         return {"end_preset_hold": True}
     if scenario.protocol_variant == "innova2":

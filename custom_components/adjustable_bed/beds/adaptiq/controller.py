@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from bleak.exc import BleakError
@@ -212,9 +213,8 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
         # Only a confirmed selection enables automatic writes. Never hydrate
         # app assignments from zero-filled or unassigned mattress readbacks.
         if self._comfort and self._comfort.reapply:
-            await self._send(
-                [*self._comfort.slots(), *sweep(self._comfort.selected.levels)], startup=True
-            )
+            request = self._comfort.slot_plan(sweep(self._comfort.selected.levels))
+            await self._send(request.writes, startup=True)
 
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
@@ -241,7 +241,28 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
         # A byte string alone cannot select the destination on this protocol.
         raise NotImplementedError
 
-    async def _send(self, writes: list[wire.Write], *, startup: bool = False) -> None:
+    def _before_clear(self, key: str) -> None:
+        current = self._comfort
+        if current is None or key not in current.assigned:
+            return
+        # A clear can reach the mattress even if its acknowledgement is lost.
+        # Keep the saved posture, but require a new assignment before detection
+        # or automatic replay can use it again.
+        self._comfort = replace(
+            current,
+            assigned=tuple(k for k in current.assigned if k != key),
+            enabled=False,
+            reapply=False,
+        )
+        self._coordinator.save_app_state(self)
+
+    async def _send(
+        self,
+        writes: list[wire.Write],
+        *,
+        startup: bool = False,
+        clears: dict[str, str] | None = None,
+    ) -> None:
         link = self._live()
         cancel = asyncio.Event() if startup else self._coordinator.cancel_command
         for write in writes:
@@ -291,6 +312,11 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
                     expected_client=link.client,
                     cancel_event=cancel,
                     before_write=check,
+                    on_submit=(
+                        partial(self._before_clear, clears[write.uuid])
+                        if clears and write.uuid in clears
+                        else None
+                    ),
                     track_command_write=not startup,
                 )
             check()
@@ -327,7 +353,7 @@ class AdaptiqController(ProfileExecution[app.AdaptiqProfile], BedController):
 
     async def profile_action(self, operation: str, **options: Any) -> None:
         request = self.profile_plan(operation, **options)
-        await self._send(request.writes)
+        await self._send(request.writes, clears=request.clears)
         self._comfort = request.state
         self._coordinator.save_app_state(self)
 

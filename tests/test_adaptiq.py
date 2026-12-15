@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -191,8 +192,16 @@ async def test_absolute_edits_outside_the_baseline_range(
     assert Comfort.restore(ctrl.persisted_app_state).selected.levels[zone - 1] == 0.3
 
 
-@pytest.mark.parametrize("operation", ["remove", "unassign", "select_profile"])
-async def test_failed_detection_shutdown_preserves_presets(profile, mattress, operation):
+@pytest.mark.parametrize(
+    ("operation", "kwargs"),
+    [
+        ("remove", {}),
+        ("unassign", {}),
+        ("select_profile", {"body": "oval", "weight_kg": 80}),
+        ("onboarding_remove", {"adjustments": [-10] * 5}),
+    ],
+)
+async def test_failed_detection_shutdown_preserves_presets(profile, mattress, operation, kwargs):
     ctrl, client, _ = mattress
     await profile("assign", body="square", weight_kg=80)
     await profile("generate")
@@ -205,10 +214,67 @@ async def test_failed_detection_shutdown_preserves_presets(profile, mattress, op
 
     client.write_gatt_char.reset_mock()
     client.write_gatt_char.side_effect = fail_shutdown
-    kwargs = {"body": "oval", "weight_kg": 80} if operation == "select_profile" else {}
     with pytest.raises(BedNotConnectedError):
         await ctrl.profile_action(operation, **kwargs)
     assert _writes(client) == [(wire.DETECTION, "00")]
+    assert ctrl.persisted_app_state == saved
+
+
+@pytest.mark.parametrize(
+    ("operation", "failed_at", "error", "reapply"),
+    [
+        ("remove", "back", BedNotConnectedError, False),
+        ("remove", "side", asyncio.CancelledError, True),
+        ("onboarding_remove", "side", BedNotConnectedError, True),
+    ],
+)
+async def test_interrupted_clear_requires_reassigning_the_slot(
+    profile, mattress, operation, failed_at, error, reapply
+):
+    ctrl, client, _ = mattress
+    await profile("assign", body="square", weight_kg=80, posture="side")
+    slots = await profile("generate")
+    await profile("select_profile", enabled=True, reapply=reapply)
+
+    async def interrupt(char, _data, **_kwargs):
+        if char.uuid == wire.SLOTS[failed_at]:
+            raise error
+
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = interrupt
+    with pytest.raises(error):
+        await ctrl.profile_action(operation, posture="side", adjustments=[-10] * 5)
+    assert _writes(client)[:2] == [(wire.DETECTION, "00"), (wire.SLOTS["side"], "00" * 20)]
+    client.write_gatt_char.side_effect = None
+    client.write_gatt_char.reset_mock()
+    ctrl.restore_persisted_app_state(json.loads(json.dumps(ctrl.persisted_app_state)))
+    await ctrl.async_after_connect(None)
+    with pytest.raises(ServiceValidationError, match="Assign a firmness preset"):
+        await ctrl.controller_switch_specs[0].set_fn(ctrl, True)
+    assert not _writes(client)
+    with pytest.raises(ServiceValidationError):
+        await profile("onboarding_toggle", enabled=True, confirmed=False)
+    assert not _writes(client)
+    assert await profile("onboarding_toggle", enabled=True) == [slots[0], (wire.DETECTION, "01")]
+
+
+async def test_interrupted_save_preserves_assigned_zero_levels(profile, mattress):
+    ctrl, client, _ = mattress
+    await profile("assign", body="square", weight_kg=80, posture="back")
+    await profile("generate")
+    await profile("select_profile", enabled=True, reapply=True)
+    await profile("save_main", adjustments=[-10] * 5)
+    saved = ctrl.persisted_app_state
+
+    async def interrupt(char, _data, **_kwargs):
+        if char.uuid in wire.TARGET:
+            raise BedNotConnectedError
+
+    client.write_gatt_char.reset_mock()
+    client.write_gatt_char.side_effect = interrupt
+    with pytest.raises(BedNotConnectedError):
+        await ctrl.profile_action("save_main")
+    assert _writes(client)[:1] == [(wire.SLOTS["back"], "00" * 20)]
     assert ctrl.persisted_app_state == saved
 
 

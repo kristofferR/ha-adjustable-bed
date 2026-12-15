@@ -7943,6 +7943,33 @@
  "sensor:hjbed_status": {
   "card_section": "hidden"
  },
+ "sensor:homelink_apnea_count": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_auto_drive": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_body_move": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_error": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_on_bed": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_ota_version": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_sleep_depth": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_sleep_state": {
+  "card_section": "hidden"
+ },
+ "sensor:homelink_weight": {
+  "card_section": "hidden"
+ },
  "sensor:hugel_head_massage_intensity": {
   "card_section": "massage"
  },
