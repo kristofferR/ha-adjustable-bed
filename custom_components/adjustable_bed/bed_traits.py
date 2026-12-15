@@ -11,8 +11,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from enum import StrEnum
 from typing import Final
 
+from .codec.taly import Family as TalyFamily
 from .const import (
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
@@ -234,7 +236,9 @@ from .const import (
     KEESON_LAYOUT_APP_BED_TYPES,
     KEESON_VARIANT_COMFORTFURNITURE,
     KEESON_VARIANT_ERGOMOTION,
+    KEESON_VARIANT_OKIN_SEATING,
     KEESON_VARIANT_SIALIY,
+    KEESON_VARIANT_SIMON_LI,
     KEESON_VARIANT_SINO,
     MOTECK_ADAPTER_BED_TYPES,
     OKIN_GATEWAY_APP_TYPES,
@@ -255,13 +259,48 @@ from .const import (
     resolve_explicit_bed_type,
     resolve_folded_route,
 )
+from .profiles.ai_bed import ADAPTIVE_MODELS
 from .profiles.stareep import MI_MOTOR_MODELS
+from .profiles.taly import PROFILES as TALY_PROFILES
+
+
+class DeviceKind(StrEnum):
+    """What a bed type controls.
+
+    CARE_BED, TV_LIFT and COUNTER_LIFT have no bed type yet.
+    """
+
+    BED = "bed"
+    # Nursing and hospital beds.
+    CARE_BED = "care_bed"
+    # Sofas, recliners and chairs.
+    SEAT = "seat"
+    # Height-adjustable desks.
+    DESK = "desk"
+    # TV lifts and motorized TV mounts.
+    TV_LIFT = "tv_lift"
+    # Height-adjustable kitchen worktops, sinks and changing tables.
+    COUNTER_LIFT = "counter_lift"
+    # Any other single lift: a loft stair, a lift under a bed.
+    LIFT = "lift"
+    # A mattress or its unit with no frame motors: air, firmness, vibration or temperature.
+    MATTRESS = "mattress"
+    # A headboard with its own light and sound.
+    HEADBOARD = "headboard"
+    # A sleep sensor that moves nothing.
+    SENSOR = "sensor"
+    # The bed's own handset.
+    REMOTE = "remote"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BedTraits:
     """What a bed type declares about itself before connecting."""
 
+    # What the route controls, from _KINDS and _VARIANT_KINDS. A layout or model
+    # chosen below the variant can still be another kind, such as a chair layout
+    # or a one-motor TV lift; that is not recorded here.
+    kind: DeviceKind = DeviceKind.BED
     # Reports motor positions, so position sliders and seeking are offered.
     position_feedback: bool = False
     # Reported positions are 0-100 percentages rather than degrees.
@@ -962,6 +1001,73 @@ _KEESON_SCOPED_VARIANTS: Final = frozenset(
     {None, "", VARIANT_AUTO, KEESON_VARIANT_ERGOMOTION, KEESON_VARIANT_SINO, *ORE_GATT_ROUTED_VARIANTS}
 )
 _GOODVIBE_SLEEP_SENSORS: Final = frozenset({"sleep_rm", "sleep_hj"})
+# Classic Richmat apps whose "sleep" variant is the separate sleep receiver.
+_SLEEP_RECEIVER_BED_TYPES: Final = ("richmat_nisco", "richmat_mlily_supreme", "bedtech_classic")
+
+# Bed types that are not adjustable beds. Every other bed type is a bed.
+_KINDS: Final[dict[str, DeviceKind]] = {
+    "smart_comfort_synargy": DeviceKind.SEAT,
+    "smart_comfort_synergy": DeviceKind.SEAT,
+    BED_TYPE_MOTOMOTION: DeviceKind.SEAT,
+    # A loft stair, and the ELEVATE lift that raises a whole bed.
+    BED_TYPE_OKIN_RF_ECO_BT: DeviceKind.LIFT,
+    "star_elevate": DeviceKind.LIFT,
+    "intex": DeviceKind.MATTRESS,
+    BED_TYPE_LOGICDATA_AIR_PUMP: DeviceKind.MATTRESS,
+    "smart_zone_bed": DeviceKind.MATTRESS,
+    BED_TYPE_VIBRA_SONIC: DeviceKind.MATTRESS,
+    BED_TYPE_CASPER_SLEEP_MM: DeviceKind.SENSOR,
+    BED_TYPE_CASPER_SLEEP_SXB: DeviceKind.SENSOR,
+    BED_TYPE_GMMOTOR_SLEEP_MM: DeviceKind.SENSOR,
+    BED_TYPE_GMMOTOR_SLEEP_SXB: DeviceKind.SENSOR,
+    BED_TYPE_HUSH_SLEEP_MM: DeviceKind.SENSOR,
+    BED_TYPE_HUSH_SLEEP_SXB: DeviceKind.SENSOR,
+    BED_TYPE_RICHMAT_APP_SLEEP: DeviceKind.SENSOR,
+    "richmat_sleep_receiver": DeviceKind.SENSOR,
+    "casper_remote": DeviceKind.REMOTE,
+    "hush_remote": DeviceKind.REMOTE,
+}
+# Protocol variants whose kind differs from their bed type's.
+_VARIANT_KINDS: Final[dict[tuple[str, str], DeviceKind]] = {
+    (BED_TYPE_KEESON, KEESON_VARIANT_SIMON_LI): DeviceKind.SEAT,
+    (BED_TYPE_KEESON, KEESON_VARIANT_OKIN_SEATING): DeviceKind.SEAT,
+    **{
+        (BED_TYPE_OKIN_REMOTE_BTS, f"seating-{motors}"): DeviceKind.SEAT
+        for motors in range(1, 5)
+    },
+    (BED_TYPE_RICHMAT_APP, "FWRM"): DeviceKind.DESK,
+    (BED_TYPE_RICHMAT_APP, "WFRM"): DeviceKind.DESK,
+    # A receiver used only for the powered waist pad.
+    ("richmat_thomas", "model_waist"): DeviceKind.MATTRESS,
+    **{
+        (bed_type, model): DeviceKind.MATTRESS
+        for bed_type in ("ai_bed", BED_TYPE_MPE_V2)
+        for model in ADAPTIVE_MODELS
+    },
+    (BED_TYPE_LUNA, "meimeng"): DeviceKind.MATTRESS,
+    (BED_TYPE_LUNA, "sino_mattress"): DeviceKind.MATTRESS,
+    # The air units, as opposed to the bases the same apps control.
+    **{
+        (bed_type, air_unit): DeviceKind.MATTRESS
+        for bed_type in ("personal_comfort", "instant_comfort")
+        for air_unit in ("anm3", "anm5", "ra")
+    },
+    # Airbag and water temperature units; a hub also reaches the frame.
+    **{
+        (BED_TYPE_TALY, key): DeviceKind.MATTRESS
+        for key, profile in TALY_PROFILES.items()
+        if profile.family in (TalyFamily.AIRBAG, TalyFamily.TEMPERATURE)
+    },
+    (BED_TYPE_STAREEP, "mi70"): DeviceKind.MATTRESS,
+    ("ar_connect", "headboard"): DeviceKind.HEADBOARD,
+    (BED_TYPE_DOUBLESLEEP, "p3"): DeviceKind.SENSOR,
+    **{
+        (bed_type, variant): DeviceKind.SENSOR
+        for bed_type in (BED_TYPE_GOODVIBE, BED_TYPE_MLILY)
+        for variant in _GOODVIBE_SLEEP_SENSORS
+    },
+    **{(bed_type, "sleep"): DeviceKind.SENSOR for bed_type in _SLEEP_RECEIVER_BED_TYPES},
+}
 
 
 def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> BedTraits:
@@ -970,6 +1076,13 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         return _NONE
     bed_type, protocol_variant = resolve_folded_route(bed_type, protocol_variant)
     resolved = resolve_explicit_bed_type(bed_type, protocol_variant)
+    traits = _route_traits(resolved, protocol_variant)
+    kind = _VARIANT_KINDS.get((resolved, protocol_variant or ""), _KINDS.get(resolved, DeviceKind.BED))
+    return traits if traits.kind is kind else replace(traits, kind=kind)
+
+
+def _route_traits(resolved: str, protocol_variant: str | None) -> BedTraits:
+    """Return a route's traits apart from its kind."""
     traits = _BED_TRAITS.get(resolved, _NONE)
     if resolved == BED_TYPE_LUNA and protocol_variant == "aidi":
         return replace(traits, no_angle_feedback=False, position_feedback=True, angle_sensors=True)
@@ -1017,7 +1130,7 @@ def bed_traits(bed_type: str | None, protocol_variant: str | None = None) -> Bed
         )
     if resolved == "solace" and protocol_variant in ("sophie", "flexirest"):
         return replace(traits, no_angle_feedback=True, connection_scoped_state=True, owns_device_info_reads=True)
-    if resolved in ("richmat_nisco", "richmat_mlily_supreme", "bedtech_classic") and protocol_variant == "sleep":
+    if resolved in _SLEEP_RECEIVER_BED_TYPES and protocol_variant == "sleep":
         return replace(traits, persistent_connection=True)
     if resolved == "bedtech" and protocol_variant not in (None, "", VARIANT_AUTO):
         return _NO_ANGLES
