@@ -47,13 +47,19 @@ def confirmed_address(address: object, confirmed: object) -> bool:
     )
 
 
+def _name_units(name: str) -> int:
+    """Match Android String.length() on the original receiver name."""
+    return len(name.encode("utf-16-le", errors="surrogatepass")) // 2
+
+
+def _is_smartbed(name: str) -> bool:
+    return name.casefold().startswith("smartbed") and _name_units(name) == 18
+
+
 def advertises_version_6(name: str | None, raw: bytes) -> bool:
     """Use only the positive OK6 selector, excluding competing dialect hints."""
     packet = parse_advertisement_data((raw,))
-    if any(
-        value and len(value) == 18 and value.casefold().startswith("smartbed")
-        for value in (name, packet.local_name)
-    ):
+    if any(value and _is_smartbed(value) for value in (name, packet.local_name)):
         return False
 
     # Check each manufacturer field so a later field cannot mask a conflict.
@@ -130,16 +136,16 @@ def alarm_candidates(
         if company in info.manufacturer_data:
             manufacturer = company.to_bytes(2, "little") + info.manufacturer_data[company]
             break
-    name = (info.local_name or name or "").casefold()
+    name = info.local_name or name or ""
     if manufacturer.startswith(b"\x59\x00AB"):
         return (), None, True
     is_dot = manufacturer.startswith(b"\x59\x00DOT")
     accepted_dot = is_dot and len(manufacturer) >= 7 and (
         (0 <= manufacturer[5] <= 15 and manufacturer[5] != 1 and manufacturer[6] & 0xF in (1, 2, 4))
-        or (len(name) == 17 and manufacturer[5:7] == b"\x00\x00")
+        or (_name_units(name) == 17 and manufacturer[5:7] == b"\x00\x00")
     )
     clock_hint = V6 if manufacturer.startswith(b"OK6") else LEGACY if accepted_dot else None
-    if name.startswith("smartbed") and len(name) == 18:
+    if _is_smartbed(name):
         return (BOX, V6, LEGACY), clock_hint, bool(manufacturer)
     if accepted_dot:
         return (LEGACY, V6, BOX), LEGACY, True
@@ -178,7 +184,7 @@ def alarm_frame(dialect: AlarmDialect, target: Version6AlarmStatus) -> bytes:
     if dialect is V6:
         return keeson.alarm_table(3, bytes((hour, minute, days, position)))
     if dialect is BOX:
-        return xiaobao.box_alarm_record(2, (enabled, days, position, enabled, hour, minute, 0))
+        return xiaobao.box_alarm_record(2, (1, days, position, enabled, hour, minute, 0))
     return okin_nframe.alarm((days, position, hour, minute, 0, enabled, 0))
 
 

@@ -98,10 +98,6 @@ class DandyHome:
                 raise ValueError("DANDY HOME alarm query without RX subscription")
             notify(RX, self._reply(dialect))
             return
-        if dialect == "box_info" and frame == bytes.fromhex("aa000003020700000000000000"):
-            # HA sends slot 0 on clear. The documented slot-1 table stays armed.
-            # Ignoring the out-of-profile write is synthetic, like all table readback.
-            return
 
         body = frame
         if dialect == "version_6":

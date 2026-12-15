@@ -102,7 +102,8 @@ def test_receiver_accepts_exact_tuesday_one_shot_and_confirmed_clear(dialect: Di
     send(v.query)
     notify.assert_called_with(RX, bytes.fromhex(v.once_tuesday[1]))
     if dialect == "box_info":
-        send(BOX_SLOT_ZERO_CLEAR)
+        with pytest.raises(ValueError, match="unexpected DANDY HOME box_info packet"):
+            send(BOX_SLOT_ZERO_CLEAR)
         send(v.query)
         notify.assert_called_with(RX, bytes.fromhex(v.once_tuesday[1]))
     send(v.clear[0])
@@ -181,13 +182,12 @@ def test_alarm_wire_order_and_published_days(
         if reply is not None:
             replies[name] = reply
 
-    clear_frame = BOX_SLOT_ZERO_CLEAR if dialect == "box_info" else v.clear[0]
     assert [op.payload.hex() for op in _alarm_writes(timeline, "alarm:clear")] == [
         v.query,
-        *[clear_frame] * repeats,
+        *[v.clear[0]] * repeats,
         v.query,
     ]
-    replies["alarm:clear"] = v.repeat_tue_thu_sat[1] if dialect == "box_info" else v.clear[1]
+    replies["alarm:clear"] = v.clear[1]
     received = {}
     for _, trigger, kind, uuid, payload, *_ in timeline.device:
         if kind == "notify":
@@ -209,8 +209,8 @@ def test_alarm_wire_order_and_published_days(
         (once_day, once_code),
         (0xAA, repeat_code),
         (0xD4, repeat_code),
+        (0, None),
     ]
-    statuses.append((0xD4, repeat_code) if dialect == "box_info" else (0, None))
     assert [(kind, key, state) for _, _, kind, key, state in timeline.published] == [
         (
             "diagnostic",
@@ -224,20 +224,6 @@ def test_alarm_wire_order_and_published_days(
         )
         for days, code in statuses
     ]
-
-
-def test_box_info_clear_leaves_a_visible_readback_gap(snapshot: wire_store.Snapshot) -> None:
-    case = snapshot["scenarios"]["dandy_home:box_info"]
-    row = case["commands"]["alarm:clear"]
-    assert (row["status"], row["error"], row["detail"]) == (
-        "error",
-        "HomeAssistantError",
-        "The bed did not confirm the alarm settings. Refresh alarm status before retrying.",
-    )
-    assert "intended" not in row
-    assert case["info"]["gaps"] == ["alarm:clear"]
-    with pytest.raises(ValueError, match="tracker level PARTIAL"):
-        wire_store.require_full(case)
 
 
 def test_writer_only_route_keeps_motion_and_records_exact_time_refusals(
@@ -269,8 +255,7 @@ def test_leases_keep_moving_until_expiry_and_stop_without_an_extra_burst(
     snapshot: wire_store.Snapshot, instant: int
 ) -> None:
     for sid, case in snapshot["scenarios"].items():
-        if sid != "dandy_home:box_info":
-            wire_store.require_full(case)
+        wire_store.require_full(case)
         timeline = wire_contract.timeline(case, snapshot["chars"], instant)
         for end, elapsed, count in (("expire", 2000, 7), ("stop", 1375, 5)):
             name = f"lease:{end}"
