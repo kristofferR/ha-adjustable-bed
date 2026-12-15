@@ -1,8 +1,8 @@
 {
   "scenarios": {
-    "simmons_blue": {"bed_type": "simmons_blue", "layout_id": "n32_motion_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "simmons_blue:motion2": {"bed_type": "simmons_blue", "entry_data": {"product_type": "motion2"}, "layout_id": "n32_motion_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "simmons_blue:motion3": {"bed_type": "simmons_blue", "entry_data": {"product_type": "motion3"}, "layout_id": "n32_motion_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
-    "simmons_blue:motion4": {"bed_type": "simmons_blue", "entry_data": {"product_type": "motion4"}, "layout_id": "n32_motion_bed", "startup": ["async_discover_capabilities", "async_on_connect"]}
+    "simmons_blue": {"bed_type": "simmons_blue", "entry_data": {"ble_device_name": "SmartBed"}, "layout_id": "n32_motion_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "simmons_blue:motion2": {"bed_type": "simmons_blue", "entry_data": {"ble_device_name": "SmartBed", "product_type": "motion2"}, "layout_id": "n32_motion_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "simmons_blue:motion3": {"bed_type": "simmons_blue", "entry_data": {"ble_device_name": "SmartBed", "product_type": "motion3"}, "layout_id": "n32_motion_bed", "startup": ["async_discover_capabilities", "async_on_connect"]},
+    "simmons_blue:motion4": {"bed_type": "simmons_blue", "entry_data": {"ble_device_name": "SmartBed", "product_type": "motion4"}, "layout_id": "n32_motion_bed", "startup": ["async_discover_capabilities", "async_on_connect"]}
   }
 }
