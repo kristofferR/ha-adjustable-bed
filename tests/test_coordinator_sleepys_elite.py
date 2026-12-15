@@ -606,14 +606,14 @@ async def test_native_button_cover_number_and_select_use_bounded_paths(
 
         (color_spec,) = controller.controller_select_specs
         color = AdjustableBedControllerSelect(coordinator, color_spec)
-        controller._app_fields["field_0x53"] = 1
+        controller._app_fields["field_0x47"] = True
         # The fifth swatch, green, is color code 5.
         await clock.run_until(asyncio.create_task(color.async_select_option("green")))
 
         select = AdjustableBedMassageTimerSelect(
             coordinator, MASSAGE_TIMER_DESCRIPTION, [10, 20, 30], has_off=False
         )
-        controller._app_fields["field_0x4b"] = 1
+        controller._app_fields["field_0x13"] = 1
         await clock.run_until(asyncio.create_task(select.async_select_option("20 min")))
 
         level = AdjustableBedLevelNumber(
@@ -1161,7 +1161,7 @@ async def test_remote_timer_notifications_update_the_declared_select(
         packet = bytearray(16)
         packet[:2] = b"\xa5\x0b"
         packet[4:6] = seconds.to_bytes(2, "big")
-        packet[14] = 1
+        packet[7] = 3  # Active massage, light off.
         return packet
 
     controller._handle_notification(characteristic, status(600))

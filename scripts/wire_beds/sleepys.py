@@ -441,18 +441,21 @@ def build(route: Route) -> Recipe | None:
     extra = {}
     if app and bed.reports_positions:
         extra["probe:light_on"] = method("lights_on")
+        extra["probe:brightness_zero"] = method("set_light_level", 0)
         for color in _COLORS:
             extra[f"probe:palette_{color}"] = set_value("select", "sleepys_app_light_color", color)
         extra["probe:slider_6"] = set_value("number", "light_level", 6)
         extra["probe:slider_off"] = set_value("number", "light_level", 0)
         extra["probe:massage_on"] = set_value("switch", "sleepys_app_massage", True)
-        extra["probe:lights_and_massage"] = method("lights_on")
-        for level in range(8):
+        for level in range(1, 8):
             extra[f"probe:active_intensity_{level}"] = method("set_massage_intensity", "all", level)
+        extra["probe:lights_and_massage"] = method("lights_on")
         extra["probe:timer_20"] = method("set_massage_timer", 20)
         extra["probe:timer_same"] = method("set_massage_timer", 20)
         extra["probe:timer_30"] = method("set_massage_timer", 30)
         extra["probe:timer_10"] = method("set_massage_timer", 10)
+        # Zero strength disables subsequent intensity and timer edits.
+        extra["probe:active_intensity_0"] = method("set_massage_intensity", "all", 0)
     elif app:
         # The regular Steady selection already has that mode cached at level 7.
         extra["probe:steady_from_off"] = set_value("select", "sleepys_app_massage_mode", "steady")

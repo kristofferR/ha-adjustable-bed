@@ -419,7 +419,8 @@ def _check_reports(sid: str, timeline: wire_contract.Timeline, interrupted: int)
 def test_star_light_and_massage_callers_require_feedback(instant: int) -> None:
     snapshot = wire_store.load(family="sleepys")
     case = snapshot["scenarios"][_STAR]
-    commands = case["commands"]
+    delta = case["info"].get("second", {}).get("commands", {}) if instant else {}
+    commands = dict(wire_contract.ordered(case["commands"], delta))
     trace = wire_contract.timeline(case, snapshot["chars"], instant)
     frames = defaultdict(list)
     for op in trace.operations:
@@ -437,22 +438,25 @@ def test_star_light_and_massage_callers_require_feedback(instant: int) -> None:
         assert row["error"] == "ValueError" and row["intended"] and name not in frames
         last = next(packet for at, _, packet in reversed(status) if at <= row["at_ms"])
         if name.startswith("massage_"):
-            assert last[4:6] == bytes(2)
+            assert last[7] & 0x0F == 0
         else:
-            assert last[14] == 0
+            assert last[14] & 0x0F == 0
 
     assert frames["probe:light_on"] == ["5a0103103073a5"]
     assert replies["probe:light_on"][14] == 0x21
+    assert frames["probe:brightness_zero"] == ["5ae00400000000a5"]
+    assert replies["probe:brightness_zero"][14] == 0x01
     for code, color in enumerate(
         ("white", "red", "orange", "yellow", "green", "blue", "purple"), 1
     ):
         refused(f"select:sleepys_app_light_color={color}")
         name = f"probe:palette_{color}"
         assert frames[name] == [f"5ae00401{code:02x}0000a5"]
-        assert replies[name][14] == 0x20 + code
+        assert replies[name][14] == code
     refused("number:light_level=6")
     refused("number:light_level=0")
     assert frames["probe:slider_6"] == ["5ae00400060000a5"]
+    assert replies["probe:slider_6"][14] == 0x67
     assert frames["probe:slider_off"] == ["5a0103103074a5"]
     assert replies["probe:slider_off"][14] == 0
     assert frames["light_level_0"] == ["5ae00400000000a5"]
@@ -464,6 +468,7 @@ def test_star_light_and_massage_callers_require_feedback(instant: int) -> None:
         name = f"probe:active_intensity_{level}"
         assert frames[name] == [f"5ae00406{code:02x}{code:02x}00a5"]
         assert replies[name][7] == code
+        assert replies[name][14] == (0 if level else 0x21)
     for code, minutes in enumerate((10, 20, 30), 1):
         refused(f"massage_timer_{minutes}")
         name = f"probe:timer_{minutes}"

@@ -1509,12 +1509,13 @@ class SleepysEliteAppController(BedController):
                     _LOGGER.debug("Sleepy's STOP cleanup failed", exc_info=True)
 
     def _massage_is_active(self) -> bool:
-        active = self._app_fields.get("field_0x4b")
-        return active is True or (type(active) is int and active > 0)
+        # HomeState's active flag comes from either reported strength. The
+        # same field offset on the device holds the light palette instead.
+        return any(self._app_fields.get(key, 0) > 0 for key in ("field_0x13", "field_0x1b"))
 
     def _light_ui_enabled(self) -> bool:
-        enabled = self._app_fields.get("field_0x53")
-        return enabled is True or (type(enabled) is int and enabled > 0)
+        # The palette nibble controls power independently of brightness.
+        return self._app_fields.get("field_0x47") is True
 
     async def lights_on(self) -> None:
         if self.selector in _VIEW36_SELECTORS:

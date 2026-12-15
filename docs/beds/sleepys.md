@@ -135,15 +135,16 @@ physical side's explicit selector.
 On `BOX25` and `BOX25_STAR`, lights and massage follow the app's actual callers.
 The brightness number spans `0..6`: positive values send one brightness
 frame, while zero uses the separate light-off route. The controller brightness
-setter still supports the distinct source value-zero brightness frame. Slider and palette commits require the parsed under-bed-light
-enabled state. HA commits require the active BLE controller session but do
-not reproduce the app's UI-only debounce or local preview. Combined massage
-intensity spans `0..7` and maps to builder
-value `0` or `2..8`. The **Massage timer** select offers 10, 20 and 30 minutes
+setter still supports the distinct source value-zero brightness frame. Slider
+and palette changes require a nonzero reported color code. Brightness can
+be zero while the light remains enabled. HA commits require the active BLE
+controller session but do not reproduce the app's UI-only debounce or local
+preview. Combined massage intensity spans `0..7` and maps to builder value
+`0` or `2..8`. The **Massage timer** select offers 10, 20 and 30 minutes
 (timer codes `1`, `2` and `3`) and no off. Intensity and timer commits require
-active massage; timer
-selection also skips the already-selected code. The source sends brightness
-after slider end/active cancellation, timer choices on button up/cancel, and
+a positive reported massage intensity, independent of the light and remaining
+time. Timer selection also skips the already-selected code. The source sends
+brightness after slider end/active cancellation, timer choices on button up/cancel, and
 intensity on slider end/active cancellation or button up/cancel; its intensity
 down callback is inert. HA numbers/selects are single commits, each sending
 one frame with no implicit STOP. The color select offers the app's seven swatches (white, red, orange,
