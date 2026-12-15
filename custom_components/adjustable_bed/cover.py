@@ -251,6 +251,7 @@ def _cover_entities_for(
     return [
         AdjustableBedCover(coordinator, _build_cover_description(spec))
         for spec in controller.motor_control_specs
+        if not spec.combined_only
     ]
 
 
