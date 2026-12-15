@@ -171,8 +171,9 @@ movement alone.
 
 The clock ends with a weekday digit starting at one on Sunday. Alarm edits
 and enables start a clock sync with the same initial delay. The enable
-suffix belongs to the time write. Each weekday change completes before
-the controller checks whether any days remain and sends the repeat flag.
+suffix belongs to the time write. After the weekday write completes, Home
+Assistant waits another 300 ms and checks the latest days just before
+sending the repeat flag.
 
 ### Responses
 
@@ -202,8 +203,8 @@ Home Assistant allows up to one second for the previously seen layout
 reports to arrive after the configuration request. The new connection must
 confirm left movement or routines before Home Assistant can send them.
 When a bed reports a second panel or previously reported a direction mask,
-both banks wait for a fresh mask before accepting movement. Stop all can
-clear both known banks during that wait.
+both banks wait for a fresh mask before accepting movement. Stop all clears
+both known banks even if the second panel has yet to report again.
 Pending writes and releases belong to the connection that started them.
 
 ### Vectors

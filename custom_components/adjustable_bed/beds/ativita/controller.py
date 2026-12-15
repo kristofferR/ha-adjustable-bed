@@ -165,8 +165,8 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
         return True
 
     async def async_after_connect(self, session: ControllerSession) -> None:
-        # The last layout only tells us which reports to wait for. It never
-        # authorizes a write on this link, even if a report does not return.
+        # Prior reports can request a safety clear, never enable movement
+        # or a routine on this link.
         link = self._live()
         if self._pending_layout:
             try:
@@ -245,7 +245,7 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
     async def _send(
         self,
         link: Link,
-        frame: bytes,
+        frame: bytes | Callable[[], bytes],
         cancel: asyncio.Event,
         *,
         due: float | None = None,
@@ -267,13 +267,14 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
                 return False
             if check:
                 check()
+            payload = frame if isinstance(frame, bytes) else frame()
             self._record_command_trace(
-                wire.CHARACTERISTIC, frame, response=False, characteristic=link.endpoint
+                wire.CHARACTERISTIC, payload, response=False, characteristic=link.endpoint
             )
 
             async def write() -> None:
                 async with asyncio.timeout(self.profile.write_timeout):
-                    await link.client.write_gatt_char(link.endpoint, frame, response=False)
+                    await link.client.write_gatt_char(link.endpoint, payload, response=False)
 
                 if not startup:
                     note_frame_written(cancel)
@@ -396,18 +397,20 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             control, min(max(1, count) * self.profile.write_delay_ms, LATCHED_HOLD_CEILING_MS)
         )
 
+    def _can_clear_left(self) -> bool:
+        return "ME" in self.status.directions or "ME" in self._pending_layout
+
     async def _stop_bank(self, bank: str) -> None:
-        if bank == "ME" and bank not in self.status.directions:
+        if bank == "ME" and not self._can_clear_left():
             raise invalid("option_unavailable")
         await self._clear(self._live(), bank)
 
     async def stop_all(self) -> None:
         link = self._live()
-        dual = "ME" in self.status.directions
         try:
             await self._clear(link, "M")
         finally:
-            if dual and self._link is link:
+            if self._link is link and self._can_clear_left():
                 await self._clear(link, "ME")
 
     async def move_head_up(self) -> None:
@@ -804,7 +807,8 @@ class AtivitaController(ProfileExecution[app.AtivitaProfile], BedController):
             link, wire.setting("R" + wire.DAYS[index], on), cancel, check=change
         ):
             return False
-        return await self._send(link, wire.setting("RRE", bool(days)), cancel)
+        # A time report may clear the weekdays during the second admission delay.
+        return await self._send(link, lambda: wire.setting("RRE", bool(days)), cancel)
 
     async def _alarm_time(self, link: Link, time: str, enable: bool) -> bool:
         if not (

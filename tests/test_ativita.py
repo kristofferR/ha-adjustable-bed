@@ -247,6 +247,20 @@ async def test_live_program_limit_and_echo_suppression(bed):
     assert bed.sent() == [b"D7"]
 
 
+async def test_number_reacts_to_availability_without_a_level_report(bed):
+    bed.receive("V1", "H6")
+    level = bed.numbers()["intensity"]
+    level.async_write_ha_state = Mock()
+    for mode, visible in (("V2", False), ("V1", True)):
+        bed.receive(mode)
+        level._handle_controller_state_update({"ativita_controls": bed.values["ativita_controls"]})
+        assert level.available is visible
+        level.async_write_ha_state.assert_called_once()
+        level.async_write_ha_state.reset_mock()
+        level._handle_controller_state_update({"unrelated": 1})
+        level.async_write_ha_state.assert_not_called()
+
+
 async def test_card_visibility_and_independent_detail_gates(bed):
     assert not bed.buttons()
     bed.receive("#P1", "NN", "DN", "LN", "ON", "UN", "D6")
@@ -310,6 +324,22 @@ async def test_alarm_days_recheck_after_first_write_and_time_validation(bed):
             )
         )
     assert not bed.sent()
+
+
+@pytest.mark.parametrize(("report", "enabled"), [("G0800", False), ("RDO1", True)])
+async def test_alarm_repeat_uses_reports_during_second_write_delay(bed, report, enabled):
+    bed.receive("G0730", "RSI1")
+
+    async def on_delay(_delay):
+        if bed.client.write_gatt_char.await_count == 1:
+            bed.receive(report)
+
+    with patch.object(asyncio, "sleep", on_delay):
+        if enabled:
+            await bed.switches()["alarm_monday"].async_turn_off()
+        else:
+            await bed.switches()["alarm_tuesday"].async_turn_on()
+    assert bed.sent() == ([b"RSI0", b"RRE1"] if enabled else [b"RTE1", b"RRE0"])
 
 
 async def test_rename_gate_length_low_bytes_and_capture(bed, hass, caplog):
@@ -518,6 +548,19 @@ async def test_reconnect_requires_primary_mask_for_left_motion(hass, live, monke
             blocking=True,
         )
     assert [frame[:2] for frame in live.sent()] == [b"WT", b"Z1"]
+
+
+async def test_stop_all_remembers_left_bank_before_reconnect_reports(bed):
+    await bed.ctrl.stop_all()
+    assert bed.sent() == [b"MCC0CB0PC0PB0"]
+    bed.receive("MCC0CB0PC0PB0", "MECC0CB0PC0PB0")
+    await bed.ctrl.stop_notify()
+    await bed.ctrl.start_notify()
+    assert [frame[:2] for frame in bed.sent()] == [b"WT", b"Z1"]
+    with pytest.raises(HomeAssistantError):
+        await bed.ctrl.hold_control("left_head_down", 100)
+    await bed.ctrl.stop_all()
+    assert bed.sent() == [b"MCC0CB0PC0PB0", b"MECC0CB0PC0PB0"]
 
 
 async def test_left_only_report_still_needs_primary_mask_on_reconnect(bed):
