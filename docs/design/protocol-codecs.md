@@ -49,6 +49,7 @@ docstring names its routes and their evidence.
 
 | Family (#745) | Codec | Profiles | Guide | Vectors |
 | --- | --- | --- | --- | --- |
+| Ativitá text | `codec/ativita.py` | `profiles/ativita.py` | [Ativitá family](../beds/ativita.md) | [Per-app fixtures](../beds/ativita.md#vectors) and `tests/test_ativita_vectors.py` |
 | J1 Jiecang F1 | `codec/jiecang.py` | `profiles/jiecang.py` | [Jiecang](../beds/jiecang.md) | `tests/jiecang_vectors.py` |
 | J1 LOGICDATA app | `codec/jiecang.py` | `profiles/logicdata.py` | [Jiecang](../beds/jiecang.md#logicdata-app-family) | `tests/logicdata_vectors.py` |
 | K1 Keeson E5/E6 | `codec/keeson.py` | `profiles/keeson.py` | [Keeson](../beds/keeson.md) | `tests/keeson_vectors.py` |
@@ -717,6 +718,18 @@ the app's independent handle-selection and encoding order to unknown hardware.
 See [Thrive Sleep](../beds/richmat.md#thrive-sleep).
 
 <a id="aminach-platinum"></a>
+
+## Ativitá and Sono Quality
+
+No existing codec reproduced the low-byte UTF-16 records with M and ME
+direction flags, layout-dependent E records and a combined alarm time and
+enable suffix. The Ativitá codec reproduces each app's literals independently,
+including Kenko Light, NipponBrasil, Probel Controle and Kenko Patto Relax.
+All six share timing and built-in routines. The profile chooses point labels,
+manual light access and whether current settings can be applied as a routine.
+Kenko Patto Relax can report light settings even though only its built-in
+routines write them. The manual gate stays separate from the receiver flags
+that filter routine writes.
 
 ## AMINACH Basic and Platinum
 
