@@ -9,6 +9,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from bleak.backends.service import BleakGATTService, BleakGATTServiceCollection
 from bleak.exc import BleakError
 
 from custom_components.adjustable_bed import const
@@ -232,9 +233,11 @@ def _protocol_variant_for_bed_type(bed_type: str) -> str | None:
 
 def _make_connected_client() -> SimpleNamespace:
     """Create a minimal connected BLE client for factory calls that need one."""
+    services = BleakGATTServiceCollection()
+    services.add_service(BleakGATTService(None, 1, "0000"))
     return SimpleNamespace(
         is_connected=True,
-        services=[SimpleNamespace(uuid="0000")],
+        services=services,
         address="AA:BB:CC:DD:EE:FF",
     )
 
