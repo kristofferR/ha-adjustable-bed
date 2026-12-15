@@ -7,6 +7,8 @@ receiver, documented by the field command table in docs/beds/octo.md.
 
 from __future__ import annotations
 
+from scripts.wire_calls import method
+
 from . import Notify, Recipe, Route
 
 BED_TYPES = ("octo", "cosyworld")
@@ -14,6 +16,10 @@ BED_TYPES = ("octo", "cosyworld")
 _P1 = "0000ffe1-0000-1000-8000-00805f9b34fb"
 _STAR = "00005a55-0000-1000-8000-00805f9b34fb"
 _ESCAPED = (0x40, 0x3C, 0x4F, 0x41)
+_NO_LINK = (
+    "BedNotConnectedError",
+    "The bed is not connected. Check that it is powered on and in range, then try again.",
+)
 
 
 def _frame(kind: int, cmd: int, payload: bytes = b"") -> bytes:
@@ -44,13 +50,26 @@ def _parse(data: bytes) -> tuple[int, int, bytes]:
 
 
 def _record(key: int, value: bytes, attribute: bytes = b"\x01") -> bytes:
-    return (key.to_bytes(3, "big") + bytes((key == 0x10, len(attribute)))
-            + attribute + bytes([2 if key == 0x106 else 1]) + value)
+    return (
+        key.to_bytes(3, "big")
+        + bytes((key == 0x10, len(attribute)))
+        + attribute
+        + bytes([2 if key == 0x106 else 1])
+        + value
+    )
 
 
 class Octo:
+    loss_write_count = 2
+    loss_deadline_ms = 700
+
     def __init__(
-        self, *, star: bool = False, cosy: bool = False, motors: int = 2, locked: bool = False,
+        self,
+        *,
+        star: bool = False,
+        cosy: bool = False,
+        motors: int = 2,
+        locked: bool = False,
     ) -> None:
         self.star = star
         self.cosy = cosy
@@ -59,6 +78,7 @@ class Octo:
         self.unlocked = self.pin is None
         self.stage = "disconnected"
         self.motion: bytes | None = None
+        self.lost_moving = False
         self.records = {
             1: _record(1, b"", bytes([self.motors])),
             2: _record(2, b"", b"\x03"),
@@ -69,17 +89,25 @@ class Octo:
         for key in (0x11, 0x101, 0x102):
             self.records[key] = _record(key, b"\x00@" if self.cosy else b"\x00")
         if not self.cosy:
-            self.records.update({
-                0x104: _record(0x104, bytes((255, 0, 128, 64, 200))),
-                0x105: _record(0x105, b"\x00"),
-                0x106: _record(0x106, b"\x00\x23"),
-                0x107: _record(0x107, b"\x00\x80\xff"),
-            })
+            self.records.update(
+                {
+                    0x104: _record(0x104, bytes((255, 0, 128, 64, 200))),
+                    0x105: _record(0x105, b"\x00"),
+                    0x106: _record(0x106, b"\x00\x23"),
+                    0x107: _record(0x107, b"\x00\x80\xff"),
+                }
+            )
 
     def respond(
-        self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify,
+        self,
+        action: str,
+        uuid: str,
+        data: bytes,
+        now_ms: int,
+        notify: Notify,
     ) -> bytes:
         if action == "disconnect":
+            self.lost_moving = self.motion is not None
             self.unlocked = self.pin is None
             self.motion = None
             self.stage = "disconnected"
@@ -88,8 +116,13 @@ class Octo:
         if action != "write":
             return b""
         if self.star:
-            if (uuid != _STAR or len(data) != 15 or data[:10] != b"h010000001" or data[-1] != 0x16
-                    or data[10:14] not in (b"0618", b"091;", b"0416", b"0719", b"271;", b"281<")):
+            if (
+                uuid != _STAR
+                or len(data) != 15
+                or data[:10] != b"h010000001"
+                or data[-1] != 0x16
+                or data[10:14] not in (b"0618", b"091;", b"0416", b"0719", b"271;", b"281<")
+            ):
                 raise ValueError("unknown Star2 movement")
             self.motion = data
             return b""
@@ -126,7 +159,7 @@ class Octo:
         elif (kind, cmd) == (0x20, 0x72):
             key = int.from_bytes(payload[:3], "big")
             previous = self.records[key]
-            metadata = previous[:6 + previous[4]]
+            metadata = previous[: 6 + previous[4]]
             if not payload.startswith(metadata):
                 raise ValueError("P1 capability metadata changed")
             # Both apps write a single duration byte, even on a longer Cosyworld read.
@@ -140,6 +173,14 @@ class Octo:
         return b""
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            self.lost_moving
+            and self.pin is not None
+            and declared
+            and name == "fault:link_loss"
+            and (error, detail) == _NO_LINK
+        ):
+            return "The Octo hold loses its authenticated link before the next refresh and STOP"
         if self.cosy and error == "ValueError":
             if (name, detail) in {
                 ("light_color", "OCTO RGB color control is not active"),
@@ -148,13 +189,24 @@ class Octo:
                 ("set_automatic_light_off", "OCTO automatic lighting is not available"),
             }:
                 return "Cosyworld exposes on/off and duration only"
-            if (self.motors == 3 and name == "preset_flat"
-                    and detail == "OCTO motor count is invalid; select an explicit layout to move"):
+            if (
+                self.motors == 3
+                and name == "preset_flat"
+                and detail == "OCTO motor count is invalid; select an explicit layout to move"
+            ):
                 return "Cosyworld has no three-motor layout for Flat"
         return None
 
 
 def build(route: Route) -> Recipe:
-    return Recipe(Octo(
-        star=route.variant == "star2", cosy=route.bed_type == "cosyworld", **route.receiver_options,
-    ))
+    options = dict(route.receiver_options)
+    loss = options.pop("link_loss", False)
+    extra = {}
+    if loss:
+        extra["fault:link_loss"] = method("hold_control", "back_up", 1000)
+        extra["fault:recovered"] = method("hold_control", "back_down", 600)
+    return Recipe(
+        Octo(star=route.variant == "star2", cosy=route.bed_type == "cosyworld", **options),
+        extra=extra,
+        loss_after_ms=425 if loss else None,
+    )

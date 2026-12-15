@@ -31,14 +31,23 @@ _STORE = (0x38, 0x39, 0x3A, 0x45)
 _TOP = 500
 _SPEED = 5  # Signed 12-bit speed, scaled by 0.09765625 extension units/s.
 _PERIOD_MS = 250
+_NO_LINK = (
+    "BedNotConnectedError",
+    "The bed is not connected. Check that it is powered on and in range, then try again.",
+)
 
 
 class Linak:
+    loss_write_count = 3
+    loss_deadline_ms = 321
+
     def __init__(self, variant: str | None) -> None:
         self.variant = variant
         self.mask = {
-            "bed_control": 0xF8, "aa_control_my_bed": 0xC0,
-            "carpe_diem": 0xC0, "tempur_relax": 0xF8,
+            "bed_control": 0xF8,
+            "aa_control_my_bed": 0xC0,
+            "carpe_diem": 0xC0,
+            "tempur_relax": 0xF8,
         }.get(variant or "", 0)
         self.positions = {i: 150 for i in range(5) if self.mask & (8 << i)}
         self.memories = [dict.fromkeys(self.positions, n) for n in (75, 125, 225, 300)]
@@ -48,6 +57,7 @@ class Linak:
         self.opcode: int | None = None
         self.tick: asyncio.TimerHandle | None = None
         self.idle: asyncio.TimerHandle | None = None
+        self.lost_moving = False
         self.timer = bytes.fromhex("20000000")
         self.pending_timer: bytes | None = None
         self.recurrence: int | None = None
@@ -117,8 +127,7 @@ class Linak:
         if data == b"\x40" and self.variant in {"aa_control_my_bed", "tempur_relax"}:
             self.timer = bytes.fromhex("20000000")
         elif self.pending_timer is None:
-            if (len(data) not in (8, 12, 16, 20) or data[0] > 1 or data[3] != 1
-                    or any(data[5::4])):
+            if len(data) not in (8, 12, 16, 20) or data[0] > 1 or data[3] != 1 or any(data[5::4]):
                 raise ValueError("invalid LINAK timer event")
             self.pending_timer = data
             return
@@ -137,8 +146,20 @@ class Linak:
         self.pending_timer = self.recurrence = None
 
     def respond(
-        self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify,
+        self,
+        action: str,
+        uuid: str,
+        data: bytes,
+        now_ms: int,
+        notify: Notify,
     ) -> bytes:
+        if action == "disconnect":
+            self.lost_moving = bool(self.targets)
+            if self.idle:
+                self.idle.cancel()
+            # Retire the old sample timer and keep the simulated extension for the next link.
+            self._rest(now_ms, notify)
+            return b""
         if action in {"read", "subscribe"} and uuid in _REFERENCES:
             axis = _REFERENCES.index(uuid)
             if axis in self.positions:
@@ -148,8 +169,10 @@ class Linak:
                 return value
         if action == "read":
             return {
-                _MASK: bytes([self.mask]), _ERROR: b"\x01\x00\x00",
-                _TIMER: self.timer, _NAME: self.name,
+                _MASK: bytes([self.mask]),
+                _ERROR: b"\x01\x00\x00",
+                _TIMER: self.timer,
+                _NAME: self.name,
             }.get(uuid, b"")
         if action != "write":
             return b""
@@ -173,11 +196,26 @@ class Linak:
         return b""
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
-        if (self.variant is None and name in {"memory_recall_1", "memory_program_1"}
-                and error == "ValueError" and detail == "Linak memory 1 is not available"):
+        if (
+            self.variant == "bed_control"
+            and self.lost_moving
+            and declared
+            and name == "fault:link_loss"
+            and (error, detail) == _NO_LINK
+        ):
+            return "The LINAK back hold loses its link before the next refresh and release"
+        if (
+            self.variant is None
+            and name in {"memory_recall_1", "memory_program_1"}
+            and error == "ValueError"
+            and detail == "Linak memory 1 is not available"
+        ):
             return "Standard receiver has no memory slots"
-        if (self.variant == "iloom" and error == "ServiceValidationError"
-                and detail.endswith("does not support this movement.")):
+        if (
+            self.variant == "iloom"
+            and error == "ServiceValidationError"
+            and detail.endswith("does not support this movement.")
+        ):
             if name in {"head_up", "head_down", "feet_up", "feet_down"}:
                 return "iloom exposes back and legs, with no separate head or feet axis"
             if name == "preset_flat":
@@ -193,10 +231,22 @@ def build(route: Route) -> Recipe:
     extra = {}
     for enabled in (True, False):
         alarm = {
-            "enabled": enabled, "hour": 3, "minute": 0, "weekdays": [],
-            "wake_action": "memory_1" if enabled else "none", "massage": enabled,
-            "light": enabled, "confirm_custom_position": enabled,
-            "reference_time": "local_start", "record_identity": None,
+            "enabled": enabled,
+            "hour": 3,
+            "minute": 0,
+            "weekdays": [],
+            "wake_action": "memory_1" if enabled else "none",
+            "massage": enabled,
+            "light": enabled,
+            "confirm_custom_position": enabled,
+            "reference_time": "local_start",
+            "record_identity": None,
         }
-        extra[f"probe:alarm_{'once' if enabled else 'off'}"] = method("configure_alarm", {"alarm": alarm})
-    return Recipe(bed, extra=extra)
+        extra[f"probe:alarm_{'once' if enabled else 'off'}"] = method(
+            "configure_alarm", {"alarm": alarm}
+        )
+    loss = bool(route.receiver_options.get("link_loss"))
+    if loss:
+        extra["fault:link_loss"] = method("move_back_up")
+        extra["fault:recovered"] = method("move_back_down")
+    return Recipe(bed, extra=extra, loss_after_ms=275 if loss else None)

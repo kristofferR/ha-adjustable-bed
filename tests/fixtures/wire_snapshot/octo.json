@@ -2324,7 +2324,7 @@
 "lease:stop": {"at_ms":224595,"before_release":4,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"}},"ended_ms":1375,"status":"ok","step":153,"writes":[[0,"0000ffe1",false,"4002700001090440",4,350],[1375,"0000ffe1",false,"40027300000b40",2,7]]}
 }},
 "octo": {
-"info": {"bed_type":"octo","controller":"OctoController","module":"octo.controller","plan_end_ms":213306,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"standard","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"octo","controller":"OctoController","module":"octo.controller","plan_end_ms":214641,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"standard","stop_during_timed_move":false},"time_controls":[],
 "device": [
 [7,2,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217f0000e040",0],
 [14,3,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402170000a2d0000000054329876012340",0],
@@ -2380,7 +2380,25 @@
 [205889,701,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710009b700010600010102002340",0],
 [205896,702,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217100098500010600010102005540",0],
 [205903,703,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008df000103000101010040",0],
-[205910,704,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008a3000103000101013c0240",0]
+[205910,704,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008a3000103000101013c0240",0],
+[213731,"before:fault:link_loss","disconnect","-","","link_loss"],
+[214013,721,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217f0000e040",1],
+[214020,722,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402170000a2d0000000054329876012340",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710007e20000010001020140",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710007e00000020001030140",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710009de00000300010101010040",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402171000ccf00000400030301010101020340",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008d1000010010101010140",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008d2000011000101010040",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008e1000101000101010040",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008df000102000101010140",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008a3000103000101013c0240",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402171000c5300010400010101ff80003c01c840",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710008dd000105000101010040",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40217100098500010600010102005540",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","402171000a5a00010700010101ff800040",1],
+[214027,723,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","4021710006ebffffff00000040",1],
+[214034,724,"notify","0000ffe1-0000-1000-8000-00805f9b34fb","40214300011a0140",1]
 ],
 "published": [
 [21,16,"state","automatic_light",false],
@@ -2595,7 +2613,19 @@
 [205910,55,"state","under_bed_lights_on",true],
 [205910,55,"state","under_bed_lights_rgb",[255,128,0]],
 [205910,55,"state","under_bed_lights_rgbw",[255,128,0,64]],
-[205910,55,"state","light_intensity",200]
+[205910,55,"state","light_intensity",200],
+[214027,72,"state","automatic_light",false],
+[214027,72,"state","synchro_mode",false],
+[214027,72,"state","remote_control_lock",false],
+[214027,72,"state","octo_light_duration",60],
+[214027,72,"state","octo_light_sensitivity","85"],
+[214027,72,"state","under_bed_lights_on",true],
+[214027,72,"state","under_bed_lights_rgb",[255,128,0]],
+[214027,72,"state","under_bed_lights_rgbw",[255,128,0,64]],
+[214027,72,"state","light_intensity",200],
+[214034,73,"state","octo_pin_feature_active",true],
+[214034,73,"state","octo_pin_set",true],
+[214034,73,"state","octo_pin_locked",false]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify","discover_features","send_pin","start_keepalive"]},"status":"ok","step":0,"writes":[[0,"0000ffe1","notify","",1,0],[0,"0000ffe1",false,"40207f0000e140",1,0],[7,"0000ffe1",false,"4020700000f040",1,0],[14,"0000ffe1",false,"4020710000ef40",1,0],[21,"0000ffe1",false,"40204300040f0102030440",1,0]]},
@@ -2673,7 +2703,10 @@
 "number:octo_light_duration=60": {"at_ms":205903,"call":{"entity":"number","expect":"supported","key":"octo_light_duration","value":60},"status":"ok","step":72,"writes":[[0,"0000ffe1",false,"4020720008a3000103000101013c0240",1,0]]},
 "lease:expire": {"at_ms":205910,"before_release":6,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"}},"ended_ms":2000,"status":"ok","step":73,"writes":[[0,"0000ffe1",false,"40027000010b0240",6,350],[2000,"0000ffe1",false,"40027300000b40",1,0]]},
 "lease:stop": {"at_ms":209917,"before_release":4,"call":{"action":"up","ceiling_ms":30000,"duration_ms":2000,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"}},"ended_ms":1375,"status":"ok","step":74,"writes":[[0,"0000ffe1",false,"40027000010b0240",4,350],[1375,"0000ffe1",false,"40027300000b40",2,7]]},
-"background": {"call":{"background":true},"operation_ids":[101,181,255,333,456,532,605,681],"status":"background","step":75,"writes":[[25028,"0000ffe1",false,"40204300040f0102030440",8,25007]]}
+"fault:link_loss": {"at_ms":213306,"call":{"args":["back_up",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"The bed is not connected. Check that it is powered on and in range, then try again.","elapsed_ms":700,"error":"BedNotConnectedError","intended":"The Octo hold loses its authenticated link before the next refresh and STOP","status":"error","step":75,"writes":[[0,"0000ffe1",false,"40027000010b0240",2,350]]},
+"reconnect:fault:link_loss": {"at_ms":214006,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify","discover_features","send_pin","start_keepalive"]},"handles":[[258,"0000ffe1-0000-1000-8000-00805f9b34fb"]],"status":"ok","step":76,"writes":[[0,"0000ffe1","notify","",1,0],[0,"0000ffe1",false,"40207f0000e140",1,0],[7,"0000ffe1",false,"4020700000f040",1,0],[14,"0000ffe1",false,"4020710000ef40",1,0],[21,"0000ffe1",false,"40204300040f0102030440",1,0]]},
+"fault:recovered": {"at_ms":214034,"call":{"args":["back_down",600],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":77,"writes":[[0,"0000ffe1",false,"40027100010a0240",2,350],[600,"0000ffe1",false,"40027300000b40",1,0]]},
+"background": {"call":{"background":true},"operation_ids":[101,181,255,333,456,532,605,681],"status":"background","step":78,"writes":[[25028,"0000ffe1",false,"40204300040f0102030440",8,25007]]}
 }},
 "octo:standard": {
 "info": {"bed_type":"octo","controller":"OctoController","module":"octo.controller","plan_end_ms":213292,"pulse":[3,350],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"octo_pin":"1234"},"factory_kwargs":{},"gatt":{"properties":{"*":["write-without-response","notify"]},"services":[["0000ffe0-0000-1000-8000-00805f9b34fb",["0000ffe1-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"standard","stop_during_timed_move":false},"time_controls":[],
