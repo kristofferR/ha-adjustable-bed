@@ -625,7 +625,8 @@
     ],
     "comfort_bed": [
       "comfort_bed",
-      "comfort_bed:w1"
+      "comfort_bed:w1",
+      "comfort_bed:w1:right"
     ],
     "comfort_enhancement3": [
       "comfort_enhancement3",
@@ -693,9 +694,17 @@
     ],
     "dorsal": [
       "dorsal",
+      "dorsal:a0rm:n1",
+      "dorsal:a0rm:w1",
       "dorsal:corn",
+      "dorsal:corn:w1",
+      "dorsal:cprn:n1",
       "dorsal:restored",
-      "dorsal:roomi"
+      "dorsal:restored:w1",
+      "dorsal:roomi",
+      "dorsal:roomi_s655_plus",
+      "dorsal:roomi_s655_plus:n1",
+      "dorsal:x1rm"
     ],
     "doublesleep": [
       "doublesleep",
