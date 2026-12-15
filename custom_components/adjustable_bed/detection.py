@@ -478,6 +478,7 @@ from .profiles.bedgear import eligible as bedgear_eligible
 from .profiles.bedgear import ergobed_eligible
 from .profiles.bobpowerbase import PROFILE_CHOICES as BOB_PROFILES
 from .profiles.bobpowerbase import SCAN_KEYWORDS as BOB_SCAN_KEYWORDS
+from .profiles.bryte import advertised as bryte_identity
 from .profiles.calma import matches_advertisement as calma_advertisement
 from .profiles.calma import receiver_name as calma_receiver_name
 from .profiles.comfort_bed import SCAN_KEYWORDS as COMFORT_BED_SCAN_KEYWORDS
@@ -1165,6 +1166,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "roewa": "RÖWA Fernbedienung",
     "avek": "AVEK Ergo System",
     "active_sleep": "Active Sleep (Paramount)",
+    "bryte": "Bryte Balance",
     "paramount": "Paramount Bed Operation (ベッド操作)",
     BED_TYPE_BEDJET_POWERLAYER: "BedJet PowerLayer adjustable frame",
     BED_TYPE_SVANE: "Svane Remote app",
@@ -1963,6 +1965,8 @@ def _detect_with_first_pass(
         if pending_bed(service_info.manufacturer_data[COMPANY], service_info.name):
             return DetectionResult(BED_TYPE_HOMELINK, 0.99, ["manufacturer:homelink_bed"])
     service_data = getattr(service_info, "service_data", None) or {}
+    if first.service("bryte") and bryte_identity(service_data):
+        return DetectionResult("bryte", 0.99, ["service_data:bryte_balance"])
     if first.name(BED_TYPE_INTEX):
         from .profiles.intex import identify
 

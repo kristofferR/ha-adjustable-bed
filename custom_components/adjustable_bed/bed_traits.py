@@ -295,6 +295,8 @@ class BedTraits:
     scoped_hold_requires_cleanup: bool = False
     # Queue each command when a replacement could discard an unrelated action.
     queue_conflicting_commands: bool = False
+    # A scoped STOP cancels only overlapping commands, keeping other queued edits.
+    preserve_unrelated_on_stop: bool = False
     # A separate public STOP must stay on the admitted link, even after release.
     session_bound_stop: bool = False
     # Attempt explicit STOP even if the preempted release failed.
@@ -370,6 +372,11 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "sven": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, persistent_connection=True),
     "roewa": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True, connection_timeout=10),
     "avek": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False, cancellation_only_stop=True),
+    "bryte": replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, allow_position_estimates=False,
+        persistent_connection=True, session_bound_stop=True, single_command_target=True,
+        connection_timeout=30, reconnect_delay=2, preserve_unrelated_on_stop=True,
+    ),
     "active_sleep": BedTraits(position_feedback=True, connection_scoped_state=True, persistent_connection=True, owns_device_info_reads=True),
     "paramount": BedTraits(position_feedback=True, connection_scoped_state=True, max_angles={"head": 75, "back": 75, "legs": 30, "feet": 30}),
     "myisense": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=15, cancellation_only_stop=True),
@@ -1167,7 +1174,7 @@ MASSAGE_SETTING_UNUSED_BED_TYPES: Final = frozenset(
      "hjbed", "hush_base", "hush_remote", "hush_sleep_mm", "hush_sleep_sxb", "jalon",
      "leggett_lp_legacy", "logicdata_air_pump", "luuna", "malouf_app", "mlily", BED_TYPE_MLILY_CLASSIC,
      BED_TYPE_COSYWORLD, "motion_bed", "motomotion", "motosleep", "octo", "okin_motionbed", "okin_rf_eco_bt",
-     "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
+     "sven", "sinca_comfort", "omazz_adjusto_iii", "personal_comfort", "instant_comfort", "roewa", "avek", "bryte", "active_sleep", "paramount", "qplus_app", "remacro", "resident", "reverie",
      BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE, "reverie_nightstand", "richmat_americanstar", "myside", "richmat_app", "richmat_app_sleep",
      "richmat_best_mattress", "richmat_blvd_home", "richmat_classic_apps",
      "richmat_harmony", "richmat_idealbed", "richmat_revive", "richmat_sleep_receiver",
