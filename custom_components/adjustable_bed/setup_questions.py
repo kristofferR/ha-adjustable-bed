@@ -116,6 +116,7 @@ from .const import (
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_HUGEL,
+    BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -172,6 +173,7 @@ from .const import (
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIN_REMOTE_BTS,
     BED_TYPE_OKIN_UUID,
+    BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_POSH_LAVISH,
     BED_TYPE_POWER_BOB_ULTRA,
     BED_TYPE_PROGRESSIVE_SLEEP,
@@ -432,6 +434,7 @@ from .profiles import (
     moteck_tba5,
     okin_gateway_apps,
     okin_remote_bts,
+    ormatek_smartbed,
     sealy_smart_life,
     secret_motionbed,
     smart_life_base,
@@ -942,6 +945,25 @@ def _apex_errors(data: Mapping[str, Any]) -> dict[str, str]:
 def _apex_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
     index = resolve_apex(data.get(CONF_PROTOCOL_VARIANT), data.get(REMOTE_CODE, ""))
     return {CONF_HAS_MASSAGE: REMOTES[index].massage, CONF_PROTOCOL_VARIANT: f"apex_{index}"}
+
+
+def _ormatek_smartbed_errors(data: Mapping[str, Any]) -> dict[str, str]:
+    variant = data.get(CONF_PROTOCOL_VARIANT)
+    if variant not in ormatek_smartbed.CHOICES_WITH_CODE:
+        return {CONF_PROTOCOL_VARIANT: "apex_remote_required"}
+    try:
+        ormatek_smartbed.resolve(variant, data.get(ormatek_smartbed.REMOTE_CODE, ""))
+    except ValueError:
+        return {ormatek_smartbed.REMOTE_CODE: "apex_remote_code"}
+    return {}
+
+
+def _ormatek_smartbed_derive(data: Mapping[str, Any]) -> Mapping[str, Any]:
+    index = ormatek_smartbed.resolve(
+        data.get(CONF_PROTOCOL_VARIANT), data.get(ormatek_smartbed.REMOTE_CODE, "")
+    )
+    return {CONF_HAS_MASSAGE: ormatek_smartbed.REMOTES[index].massage,
+            CONF_PROTOCOL_VARIANT: f"ormatek_{index}"}
 
 
 def _jiecang_profile(data: Mapping[str, Any]) -> jiecang_profiles.JiecangProfile | None:
@@ -3934,6 +3956,35 @@ def _aeroflex_bed_errors(data: Mapping[str, Any]) -> dict[str, str]:
     return errors
 
 
+def _intex_seed(
+    hass: HomeAssistant, data: Mapping[str, Any], discovered: BluetoothServiceInfoBleak | None,
+) -> dict[str, Any]:
+    from homeassistant.components import bluetooth
+
+    from .profiles.intex import identify
+
+    address = data[CONF_ADDRESS]
+    token = (
+        identify(discovered)
+        if discovered is not None and discovered.address.casefold() == address.casefold()
+        else None
+    )
+    if token is None:
+        latest = bluetooth.async_last_service_info(hass, address, connectable=True)
+        token = identify(latest) if latest is not None else None
+    return {**data, CONF_BLE_DEVICE_NAME: token or "", CONF_PRODUCT_TYPE: token}
+
+
+def _intex_models(data: Mapping[str, Any]) -> dict[str, str]:
+    from .profiles.intex import PROFILES
+
+    detected = data.get(CONF_BLE_DEVICE_NAME)
+    return {
+        token: f"{token} ({profile.screen.name.title()})"
+        for token, profile in PROFILES.items() if not detected or detected == token
+    }
+
+
 def _smart_zone_models(_data: Mapping[str, Any]) -> Mapping[str, str]:
     from .profiles.smart_zone_bed import MODELS
 
@@ -5274,6 +5325,17 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         derive=_zinus_settings,
         imports=("profiles.zinus",),
     ),
+    BED_TYPE_INTEX: _asking(
+        BED_TYPE_INTEX,
+        questions=(Question(CONF_PRODUCT_TYPE, _intex_models),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True},
+        seed=_intex_seed,
+        validate=lambda data: {} if (
+            data.get(CONF_PRODUCT_TYPE) in _intex_models(data)
+            and data.get(CONF_PRODUCT_TYPE) == data.get(CONF_BLE_DEVICE_NAME)
+        ) else {CONF_PRODUCT_TYPE: "intex_receiver"},
+        imports=("profiles.intex",),
+    ),
     BED_TYPE_SMART_ZONE_BED: _asking(
         BED_TYPE_SMART_ZONE_BED,
         questions=(Question(CONF_PRODUCT_TYPE, _smart_zone_models),),
@@ -6529,6 +6591,18 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
         ),
         validate=_apex_errors, derive=_apex_derive,
         title=lambda _data: "Comfort Enhancement 3 / Comfort Plus3",
+    ),
+    BED_TYPE_ORMATEK_SMARTBED: SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
+              CONF_DISABLE_ANGLE_SENSING: True, CONF_MOTOR_PULSE_DELAY_MS: 100},
+        questions=(
+            Question(CONF_PROTOCOL_VARIANT, ormatek_smartbed.CHOICES_WITH_CODE, REQUIRED),
+            Question(ormatek_smartbed.REMOTE_CODE, default="", text=True,
+                     when={"field": CONF_PROTOCOL_VARIANT, "operator": ConditionOperator.EQ,
+                           "value": ormatek_smartbed.CODE_ENTRY}),
+        ),
+        validate=_ormatek_smartbed_errors, derive=_ormatek_smartbed_derive,
+        title=lambda _data: "OrmatekSmartBed",
     ),
     BED_TYPE_RESIDENT: SetupProfile(
         owns={

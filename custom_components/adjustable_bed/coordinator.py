@@ -1991,6 +1991,10 @@ class AdjustableBedCoordinator(
                     try:
                         if runtime is not None:
                             await runtime.async_shutdown()
+                        # Offline app timers can outlive the last BLE connection.
+                        for owner in tuple(self._app_state_slots):
+                            if owner.retain_live_controller_offline:
+                                owner.on_app_state_replaced()
                     finally:
                         await self._app_state_store.async_save()
 
