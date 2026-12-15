@@ -508,7 +508,10 @@ class BryteController(BedController):
             )
             return
 
-        expected = Playback(op.identifier, op.side, op.content, op.device)
+        # Match completion on the acknowledged side, but time out every reported surface.
+        expected = target.start if isinstance(target, Activity) else target
+        if expected is None:
+            expected = Playback(op.identifier, op.side, op.content, op.device)
         key = op.side, wire.TIMELINE
         seen = False
 

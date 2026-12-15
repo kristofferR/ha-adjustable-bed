@@ -736,9 +736,30 @@ async def test_acknowledged_side_can_end_a_whole_bed_activity_report(hass, stop)
     for frame in packets(20, 11, bytes.fromhex("07250500012c0000050001410142")):
         ctrl._broadcast(frame)
     assert not ctrl._ops.active and not ctrl._ops.playback
+    assert not ctrl._timers
     assert all(ctrl._coordinator.controller_state[s.motion] == "idle" for s in SURFACES.values())
     receiver.active = b""
     await call("firmness", mode="preview", zones=[25] * 8)
+    await ctrl.stop_notify()
+
+
+async def test_missing_timeline_stop_report_marks_both_reported_surfaces_unconfirmed(
+    hass, monkeypatch
+):
+    ctrl, _, receiver = await bed()
+    await connect(ctrl)
+    suppress_activity(receiver)
+    call = register(hass, ctrl)
+    await call("timeline", operation="start", content_id="A", device="B", timeline="[]")
+    for frame in packets(20, 10, bytes.fromhex("07250302012c0078050001410142")):
+        ctrl._broadcast(frame)
+    monkeypatch.setattr(app, "CONFIRM_TIMEOUT", 0)
+    await call("timeline", operation="stop", device="B")
+    await asyncio.sleep(0)
+    await asyncio.sleep(0)
+    assert all(
+        ctrl._coordinator.controller_state[s.motion] == "unconfirmed" for s in SURFACES.values()
+    )
     await ctrl.stop_notify()
 
 
