@@ -2420,6 +2420,8 @@ class Coordinator:
             self.handle_controller_state_update(update.key, update.value)
             if self.cache_updates:
                 self.controller_state[update.key] = update.value
+        if updates:
+            self.save_app_state()
 
     record_command_trace = _ignore
     clear_position_feedback = resume_disconnect_timer = _ignore
@@ -3096,6 +3098,10 @@ async def _capture(
                 or (
                     scenario.bed_type == "gmmotor" and controller.supports_clock_sync
                     and "clock_capability" in controller._events
+                )
+                or (
+                    scenario.bed_type == "mlily_remote" and controller.alarm_modes
+                    and "deviceCharacteristicsSubscriptionClockEvent" in controller.events
                 )
                 or (type(controller) is GoodVibeController and controller.menu_available("alarm"))
                 or (

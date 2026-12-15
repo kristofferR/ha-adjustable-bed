@@ -211,6 +211,10 @@ def _time_control(call: dict) -> str | None:
             return None
         if request["operation"] == "repeat_alarm" and request.get("status", 1) != 1:
             return None
+    elif call.get("service") == "sonicsleep.request":
+        request = call.get("data")
+        if not isinstance(request, dict) or request.get("operation") not in ("new", "edit"):
+            return None
     elif call.get("service") == "ultramatic.set_alarm":
         request = call.get("data")
     elif call.get("service") in ("goodvibe.request", "hjbed.request"):
@@ -225,6 +229,10 @@ def _time_control(call: dict) -> str | None:
         ):
             return "alarm"
         return None
+    elif call.get("service") == "mlily_remote.request":
+        request = call.get("data")
+        if not isinstance(request, dict) or request.get("operation") != "alarm":
+            return None
     elif call.get("service") == "hush_base.request":
         request = call.get("data")
         if not isinstance(request, dict):

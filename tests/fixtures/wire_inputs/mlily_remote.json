@@ -21,6 +21,7 @@
     "mlily_remote:ms300_sh:w5": {"bed_type": "mlily_remote", "protocol_variant": "ms300_sh", "entry_data": {"product_type": "single"}, "layout_id": "mlily_remote:w5"},
     "mlily_remote:ms600:n1": {"bed_type": "mlily_remote", "protocol_variant": "ms600", "entry_data": {"product_type": "single"}, "layout_id": "mlily_remote:n1"},
     "mlily_remote:ms600:w1": {"bed_type": "mlily_remote", "protocol_variant": "ms600", "entry_data": {"product_type": "single"}, "layout_id": "mlily_remote:w1"},
+    "mlily_remote:ms600:w1:double": {"bed_type": "mlily_remote", "protocol_variant": "ms600", "entry_data": {"product_type": "double"}, "layout_id": "mlily_remote:w1", "properties": ["write"], "property_target": "d44bc439-abfd-45a2-b575-925416129600", "environment": {"reconnect_on_disconnect": true}},
     "mlily_remote:ms600:w2": {"bed_type": "mlily_remote", "protocol_variant": "ms600", "entry_data": {"product_type": "single"}, "layout_id": "mlily_remote:w2"},
     "mlily_remote:ms600:w3": {"bed_type": "mlily_remote", "protocol_variant": "ms600", "entry_data": {"product_type": "single"}, "layout_id": "mlily_remote:w3"},
     "mlily_remote:ms600:w4": {"bed_type": "mlily_remote", "protocol_variant": "ms600", "entry_data": {"product_type": "single"}, "layout_id": "mlily_remote:w4"},

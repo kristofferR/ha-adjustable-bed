@@ -2040,6 +2040,7 @@
       "mlily_remote:ms300_sh:w5",
       "mlily_remote:ms600:n1",
       "mlily_remote:ms600:w1",
+      "mlily_remote:ms600:w1:double",
       "mlily_remote:ms600:w2",
       "mlily_remote:ms600:w3",
       "mlily_remote:ms600:w4",
@@ -2967,6 +2968,7 @@
     "sonicsleep": [
       "sonicsleep",
       "sonicsleep:Nordic",
+      "sonicsleep:W1:write",
       "sonicsleep:W2",
       "sonicsleep:W3",
       "sonicsleep:W4",
@@ -3000,6 +3002,7 @@
       "super_colchones:afeg302:w4",
       "super_colchones:afeg302:w5",
       "super_colchones:afeg350:n1",
+      "super_colchones:afeg350:n1_w1",
       "super_colchones:afeg350:w1",
       "super_colchones:afeg350:w2",
       "super_colchones:afeg350:w3",
