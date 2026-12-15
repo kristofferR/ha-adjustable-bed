@@ -11,7 +11,7 @@
   "scenarios": {
     "linak": {"bed_type": "linak"},
     "linak:aa_control_my_bed": {"bed_type": "linak", "protocol_variant": "aa_control_my_bed"},
-    "linak:bed_control": {"bed_type": "linak", "protocol_variant": "bed_control"},
+    "linak:bed_control": {"bed_type": "linak", "protocol_variant": "bed_control", "receiver_options": {"link_loss": true}},
     "linak:carpe_diem": {"bed_type": "linak", "protocol_variant": "carpe_diem"},
     "linak:iloom": {"bed_type": "linak", "protocol_variant": "iloom"},
     "linak:performance_legacy": {"bed_type": "linak", "protocol_variant": "performance_legacy"},
