@@ -147,9 +147,9 @@ def test_p1_release_requires_the_current_mode() -> None:
     bed.respond("write", write, bytes.fromhex("6e01012494"), 500, notify)
     with pytest.raises(ValueError, match="mode or release"):
         bed.respond("write", write, bytes.fromhex("6e01006edd"), 550, notify)
-    assert bed.active_mode == 1
+    assert bed.active_control == (1, 0x24)
     bed.respond("write", write, bytes.fromhex("6e01016ede"), 550, notify)
-    assert bed.active_mode is None
+    assert bed.active_control is None
 
 
 def test_p2_direct_settings_validate_both_rgb_words_without_acknowledging() -> None:
@@ -210,17 +210,116 @@ def test_recorded_settings_at_both_local_instants(
             if command.startswith("set_alarm:"):
                 assert ops[1].at_ms - ops[0].at_ms == 307  # app pause plus first ATT write
 
+        fault_start = case["commands"]["fault:link_loss"]["at_ms"]
         reports = [
-            (target, payload) for _, _, kind, target, payload, _ in trace.device if kind == "notify"
+            (target, payload)
+            for at, _, kind, target, payload, _ in trace.device
+            if at < fault_start and kind == "notify"
         ]
         assert reports[-2:] == [(reply, "6e07010278"), (reply, "6e07010177")]
         diagnostics = [
-            value for _, _, _, key, value in trace.published if key == "settings_replies"
+            value
+            for at, _, _, key, value in trace.published
+            if at < fault_start and key == "settings_replies"
         ]
         assert diagnostics[-2:] == [
             ["alarm_cancel_ack", "alarm_capable", "aroma_capable", "led_off"],
             ["alarm_capable", "alarm_set_ack", "aroma_capable", "led_off"],
         ]
+
+
+@pytest.mark.parametrize(
+    ("sid", "link", "up", "down", "release", "init"),
+    [
+        ("mlily_classic", _W1, "6e01002493", "6e01002594", "6e01006edd", "6e02010071"),
+        ("mlily_classic:Y6RM:n1", _N1, "24", "25", "6e", None),
+    ],
+)
+@pytest.mark.parametrize("instant", [0, 1])
+def test_y6rm_loss_during_head_up_rebinds_before_recovery(
+    snapshot: wire_store.Snapshot,
+    sid: str,
+    link: tuple[str, str],
+    up: str,
+    down: str,
+    release: str,
+    init: str | None,
+    instant: int,
+) -> None:
+    write, reply = link
+    case = snapshot["scenarios"][sid]
+    info = case["info"]
+    overlay = info["second"] if instant else {}
+    rows = dict(wire_contract.ordered(case["commands"], overlay.get("commands", {})))
+    trace = wire_contract.timeline(case, snapshot["chars"], instant)
+    fault, reconnect = "fault:link_loss", "reconnect:fault:link_loss"
+    motion, settings = "after_reconnect:head_down", "after_reconnect:settings"
+    assert list(rows)[-6:] == ["lease:expire", "lease:stop", fault, reconnect, motion, settings]
+    assert (rows[fault]["status"], rows[fault]["error"], rows[fault]["elapsed_ms"]) == (
+        "error",
+        "BedNotConnectedError",
+        350,
+    )
+    assert rows[fault]["intended"]
+    start = rows[fault]["at_ms"]
+    rebound = rows[reconnect]["at_ms"]
+    lost = start + 225
+    assert rebound == start + 350
+    assert rows[reconnect]["call"]["reconnect"] == rows["connect"]["call"]["start"]
+    assert rows[reconnect]["handles"] == [[258, write], [259, reply]]
+    assert all(rows[name]["status"] == "ok" for name in (reconnect, motion, settings))
+    assert not overlay.get("interrupted_writes", info.get("interrupted_writes"))
+
+    # Frozen Y6RM Continue and end. Both writes completed before the injected loss.
+    # P1 initializes again 300 ms after subscription. P2 only subscribes.
+    expected = [
+        (start, fault, write, True, bytes.fromhex(up)),
+        (start + 150, fault, write, True, bytes.fromhex(up)),
+        (rebound, reconnect, reply, "notify", b""),
+    ]
+    if init:
+        expected.append((rebound + 300, reconnect, write, True, bytes.fromhex(init)))
+    recovered = rows[motion]["at_ms"]
+    assert recovered == rebound + (307 if init else 0)
+    query = rows[settings]["at_ms"]
+    assert query == recovered + 1414
+    expected += [
+        *(
+            (recovered + tick, motion, write, True, bytes.fromhex(down))
+            for tick in range(0, 1500, 150)
+        ),
+        (recovered + 1407, motion, write, True, bytes.fromhex(release)),
+        (query, settings, write, True, bytes.fromhex("6e08010178")),
+        (query + 507, settings, write, True, bytes.fromhex("6e0a000179")),
+        (query + 1014, settings, write, True, bytes.fromhex("6e1a000088")),
+    ]
+    assert [op for op in trace.operations if op.at_ms >= start] == expected
+    for at, _, kind, _, _, subscription in trace.device:
+        if at < lost and kind == "notify":
+            assert subscription == 0
+    assert [event for event in trace.device if event[0] >= lost and event[2] == "disconnect"] == [
+        [lost, f"before:{fault}", "disconnect", "-", "", "link_loss"]
+    ]
+    assert [
+        (at - query, target, payload, subscription)
+        for at, _, kind, target, payload, subscription in trace.device
+        if at >= lost and kind == "notify"
+    ] == [
+        (7, reply, "6e09010078", 1),
+        (514, reply, "6e0e00017d", 1),
+        (1021, reply, "6e1a000189", 1),
+    ]
+    assert [
+        (at, value)
+        for at, _, _, key, value in trace.published
+        if at >= lost and key == "settings_replies"
+    ] == [
+        (rebound, []),
+        (query, []),
+        (query + 7, ["alarm_capable"]),
+        (query + 514, ["alarm_capable", "led_off"]),
+        (query + 1021, ["alarm_capable", "aroma_capable", "led_off"]),
+    ]
 
 
 @pytest.mark.parametrize(

@@ -218,9 +218,12 @@ def _time_control(call: dict) -> str | None:
         ):
             return None
     elif method == "set_alarm":
-        # Symphony programs its local schedule after a separate prepare_alarm.
+        # Symphony prepares a mode first. OnlySnore writes a numbered slot.
         request = call.get("kwargs")
-        if not isinstance(request, dict) or not {"week", "mode"} <= request.keys():
+        if not isinstance(request, dict) or not (
+            {"week", "mode"} <= request.keys()
+            or request.keys() == {"slot", "enabled", "hour", "minute", "week", "type_index", "soft"}
+        ):
             return None
     elif call.get("service") == "gmmotor.request":
         request = call.get("data")
@@ -372,6 +375,131 @@ def verified_selection_refusal(case: dict) -> bool:
     )
 
 
+_SIMON_RX = "0000ffe4-0000-1000-8000-00805f9b34fb"
+
+
+def _simon_subscriptions(gatt: dict) -> int:
+    properties = gatt.get("properties", {})
+    roles = properties.get(_SIMON_RX, properties.get("*", []))
+    if not isinstance(roles, list) or "notify" not in roles:
+        return 0
+    return sum(uuids.count(_SIMON_RX) for _, uuids in gatt.get("services", []))
+
+
+def verified_writer_refusal(case: dict, chars: dict) -> bool:
+    """Simon Li 1.0.1 E17 checks WRITE on FFE9 after subscribing to each FFE4."""
+    info, commands = case["info"], case["commands"]
+    setup = info["setup"]
+    expected = setup.get("rejected_writer")
+    if not (
+        isinstance(expected, dict) and set(expected) == {"uuid", "detail", "reason"}
+        and all(isinstance(s, str) and s.strip() for s in expected.values())
+        and info.get("bed_type") == "keeson" and setup.get("protocol_variant") == "simon_li"
+        and expected["uuid"] == "0000ffe9-0000-1000-8000-00805f9b34fb"
+        and expected["detail"] == "The FFE9 characteristic does not allow writes"
+        and "build_error" not in info and "rejected_selection" not in setup
+        and info.get("receiver") == "model" and info.get("time_controls") == []
+        and info.get("device") == [] and info.get("published") == []
+        and not info.get("gaps") and not info.get("connect_error") and not info.get("no_lease")
+        and same_json(info.get("second"), {"instant": 1, "commands": {}})
+    ):
+        return False
+    gatt, target = setup.get("gatt", {}), expected["uuid"]
+    properties = gatt.get("properties", {})
+    roles = properties.get(target, properties.get("*", []))
+    subscriptions = _simon_subscriptions(gatt)
+    if not (
+        any(target in uuids for _, uuids in gatt.get("services", []))
+        and isinstance(roles, list) and "write-without-response" in roles and "write" not in roles
+        and subscriptions
+    ):
+        return False
+
+    connect = commands.get("connect", {})
+    writes = connect.get("writes", [])
+    if not (
+        connect.get("status") == "ok" and connect.get("call", {}).get("start")
+        and len(writes) == 1 and isinstance(writes[0], list) and len(writes[0]) == 6
+        and chars.get(writes[0][1]) == _SIMON_RX
+        and same_json(writes[0][2:], ["notify", "", subscriptions, 0])
+    ):
+        return False
+    for end in ("expire", "stop"):
+        call = commands.get(f"lease:{end}", {}).get("call", {})
+        if not (
+            call.get("lease") == end and call.get("expect") == "write" and call.get("mode") == "stream"
+            and call.get("move") and call.get("renew_after_ms")
+        ):
+            return False
+    for name, row in commands.items():
+        if name == "connect":
+            continue
+        if name in {"async_refresh_diagnostics", "read_positions"}:
+            if row.get("call") != {"method": name, "args": [], "kwargs": {}}:
+                return False
+            if row.get("status") != "no_writes" or row.get("writes"):
+                return False
+        elif not (
+            row.get("call") and row.get("status") == "error" and row.get("writes") == []
+            and row.get("error") == "BleakError" and row.get("detail") == expected["detail"]
+            and row.get("intended") == expected["reason"]
+        ):
+            return False
+    return True
+
+
+def has_working_writer(case: dict, snapshot: dict) -> bool:
+    """Require the same control plan on the same layout with WRITE, at both clocks."""
+    setup = case["info"]["setup"]
+    writer = setup["rejected_writer"]["uuid"]
+    calls = {name: row["call"] for name, row in case["commands"].items()}
+    refused = {name for name, row in case["commands"].items() if row["status"] == "error"}
+    for other in snapshot["scenarios"].values():
+        info = other["info"]
+        peer = info.get("setup", {})
+        if (
+            info.get("bed_type") != case["info"]["bed_type"] or info.get("receiver") != "model"
+            or "rejected_writer" in peer or peer.get("protocol_variant") != setup["protocol_variant"]
+            or peer.get("entry_data") != setup.get("entry_data")
+            or peer.get("gatt", {}).get("services") != setup["gatt"]["services"]
+        ):
+            continue
+        properties = peer["gatt"].get("properties", {})
+        roles = properties.get(writer, properties.get("*", []))
+        subscriptions = _simon_subscriptions(peer["gatt"])
+        if not subscriptions or not isinstance(roles, list) or "write" not in roles:
+            continue
+        # The app requires WRITE but keeps Android's default mode on dual-property targets.
+        response = "write-without-response" not in roles
+        if not same_json(calls, {name: row.get("call") for name, row in other["commands"].items()}):
+            continue
+        for instant in (0, 1):
+            try:
+                trace = timeline(other, snapshot["chars"], instant)
+            except (KeyError, TypeError, IndexError, ValueError):
+                break
+            overlay = info["second"] if instant else {}
+            run = {**other["commands"], **overlay.get("commands", {})}
+            if run["connect"]["status"] != "ok" or any(
+                (row["ok"] if row["status"] == "same" else row["status"]) != "ok"
+                for name, row in run.items() if name in refused
+            ):
+                break
+            startup = [(op.characteristic, op.kind) for op in trace.operations if op.command == "connect"]
+            if startup != [(_SIMON_RX, "notify")] * subscriptions:
+                break
+            interrupted = {i for i, _ in overlay.get("interrupted_writes", info.get("interrupted_writes", []))}
+            delivered = {
+                op.command for i, op in enumerate(trace.operations, 1)
+                if i not in interrupted and op.characteristic == writer and op.kind is response and op.payload
+            }
+            if delivered != refused:
+                break
+        else:
+            return True
+    return False
+
+
 def timeline(case: dict, chars: dict, instant: int, *, write_ms: int | None = None) -> Timeline:
     """Materialize absolute operations in trigger order, then validate both event streams."""
     info, commands = case["info"], case["commands"]
@@ -383,6 +511,8 @@ def timeline(case: dict, chars: dict, instant: int, *, write_ms: int | None = No
     published = _stream(info, overlay, "published")
     if "rejected_selection" in info.get("setup", {}):
         _require(verified_selection_refusal(case), "invalid rejected selection")
+    if "rejected_writer" in info.get("setup", {}):
+        _require(verified_writer_refusal(case, chars), "invalid rejected writer")
     if "build_error" in info:
         _require(
             bool(info["build_error"]) and "setup" in info and not (commands or delta or device or published),
@@ -507,6 +637,8 @@ def main() -> int:
                 operations += len(stream.operations)
                 inputs += len(stream.device)
                 outputs += len(stream.published)
+            if "rejected_writer" in case["info"].get("setup", {}):
+                _require(has_working_writer(case, data), "missing working writer for rejected controls")
             checked += 1
         except (KeyError, TypeError, IndexError, ValueError) as err:
             print(f"{sid}: {err}")

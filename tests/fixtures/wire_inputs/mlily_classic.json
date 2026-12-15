@@ -1,6 +1,6 @@
 {
   "scenarios": {
-    "mlily_classic": {"bed_type": "mlily_classic", "protocol_variant": "Y6RM", "factory_kwargs": {"device_name": "Y6RM001"}, "layout_id": "mlily_remote:w1"},
+    "mlily_classic": {"bed_type": "mlily_classic", "protocol_variant": "Y6RM", "factory_kwargs": {"device_name": "Y6RM001"}, "layout_id": "mlily_remote:w1", "receiver_options": {"drop_head_up": true}},
     "mlily_classic:6BRM:n1": {"bed_type": "mlily_classic", "protocol_variant": "6BRM", "factory_kwargs": {"device_name": "6BRM001"}, "layout_id": "mlily_remote:n1"},
     "mlily_classic:6BRM:w1": {"bed_type": "mlily_classic", "protocol_variant": "6BRM", "factory_kwargs": {"device_name": "6BRM001"}, "layout_id": "mlily_remote:w1"},
     "mlily_classic:6CRM:n1": {"bed_type": "mlily_classic", "protocol_variant": "6CRM", "factory_kwargs": {"device_name": "6CRM001"}, "layout_id": "mlily_remote:n1"},
@@ -257,7 +257,7 @@
     "mlily_classic:Y0RM:w1": {"bed_type": "mlily_classic", "protocol_variant": "Y0RM", "factory_kwargs": {"device_name": "Y0RM001"}, "layout_id": "mlily_remote:w1"},
     "mlily_classic:Y5RM:n1": {"bed_type": "mlily_classic", "protocol_variant": "Y5RM", "factory_kwargs": {"device_name": "Y5RM001"}, "layout_id": "mlily_remote:n1"},
     "mlily_classic:Y5RM:w1": {"bed_type": "mlily_classic", "protocol_variant": "Y5RM", "factory_kwargs": {"device_name": "Y5RM001"}, "layout_id": "mlily_remote:w1"},
-    "mlily_classic:Y6RM:n1": {"bed_type": "mlily_classic", "protocol_variant": "Y6RM", "factory_kwargs": {"device_name": "Y6RM001"}, "layout_id": "mlily_remote:n1"},
+    "mlily_classic:Y6RM:n1": {"bed_type": "mlily_classic", "protocol_variant": "Y6RM", "factory_kwargs": {"device_name": "Y6RM001"}, "layout_id": "mlily_remote:n1", "receiver_options": {"drop_head_up": true}},
     "mlily_classic:Y7RM:n1": {"bed_type": "mlily_classic", "protocol_variant": "Y7RM", "factory_kwargs": {"device_name": "Y7RM001"}, "layout_id": "mlily_remote:n1"},
     "mlily_classic:Y7RM:w1": {"bed_type": "mlily_classic", "protocol_variant": "Y7RM", "factory_kwargs": {"device_name": "Y7RM001"}, "layout_id": "mlily_remote:w1"},
     "mlily_classic:Y9RM:n1": {"bed_type": "mlily_classic", "protocol_variant": "Y9RM", "factory_kwargs": {"device_name": "Y9RM001"}, "layout_id": "mlily_remote:n1"},

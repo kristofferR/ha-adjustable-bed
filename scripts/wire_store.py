@@ -58,14 +58,14 @@ def families(snapshot: dict) -> dict[str, dict[str, dict]]:
     return dict(sorted(grouped.items()))
 
 
-def require_full(entry: Snapshot) -> None:
+def require_full(entry: Snapshot, snapshot: Snapshot | None = None) -> None:
     """Reject incomplete receiver coverage, including a changed second plan."""
     commands = entry["commands"]
     if wire_contract.verified_selection_refusal(entry):
         return
     if "call" not in commands.get("connect", {}):
         raise ValueError("no recorded plan")
-    level = _tracker().level(entry)
+    level = _tracker().level(entry, snapshot)
     if level != "FULL":
         if "time_controls" in entry["info"] and "second" in entry["info"]:
             if missing := wire_contract.missing_time_controls(entry):
@@ -76,7 +76,9 @@ def require_full(entry: Snapshot) -> None:
 
 
 def visible(result: dict[str, Any]) -> bool:
-    return result["status"] != "unsupported" or bool(result.get("declared") or result.get("inputs"))
+    return result["status"] != "unsupported" or bool(
+        result.get("declared") or result.get("inputs") or result.get("intended")
+    )
 
 
 def render(

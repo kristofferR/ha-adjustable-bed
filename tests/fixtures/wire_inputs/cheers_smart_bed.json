@@ -4,6 +4,9 @@
   },
   "scenarios": {
     "cheers_smart_bed": {"bed_type": "cheers_smart_bed", "entry_data": {"product_type": "storage_platform"}, "startup": ["async_on_connect"]},
-    "cheers_smart_bed:storage_101": {"bed_type": "cheers_smart_bed", "protocol_variant": "storage_101", "entry_data": {"product_type": "storage_platform"}, "layout_id": "cheers_smart_bed", "startup": ["async_on_connect"]}
+    "cheers_smart_bed:five_star": {"bed_type": "cheers_smart_bed", "protocol_variant": "five_star", "entry_data": {"product_type": "storage_platform"}, "layout_id": "cheers_smart_bed", "startup": ["async_on_connect"], "receiver_options": {"drop_during_lower": true}},
+    "cheers_smart_bed:five_star:write": {"bed_type": "cheers_smart_bed", "protocol_variant": "five_star", "entry_data": {"product_type": "storage_platform"}, "layout_id": "cheers_smart_bed", "property_target": "0000fff3-0000-1000-8000-00805f9b34fb", "properties": ["write"], "startup": ["async_on_connect"]},
+    "cheers_smart_bed:storage_101": {"bed_type": "cheers_smart_bed", "protocol_variant": "storage_101", "entry_data": {"product_type": "storage_platform"}, "layout_id": "cheers_smart_bed", "startup": ["async_on_connect"], "receiver_options": {"drop_during_lower": true}},
+    "cheers_smart_bed:storage_101:write": {"bed_type": "cheers_smart_bed", "protocol_variant": "storage_101", "entry_data": {"product_type": "storage_platform"}, "layout_id": "cheers_smart_bed", "property_target": "0000fff3-0000-1000-8000-00805f9b34fb", "properties": ["write"], "startup": ["async_on_connect"]}
   }
 }

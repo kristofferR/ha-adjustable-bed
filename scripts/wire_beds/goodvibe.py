@@ -19,11 +19,16 @@ from collections.abc import Callable
 from scripts.wire_beds import Notify, Recipe, Route
 from scripts.wire_calls import Description, method, set_value
 
-BED_TYPES = ("goodvibe", "bobpowerbase", "galaxy", "mlily")
-
 _NORDIC = "6e400001-b5a3-f393-e0a9-e50e24dcca9e"
 _DEFAULT_PROPERTIES = frozenset({"write", "notify", "write-without-response"})
-_SLEEP_ROLES = "Good Vibe Sleep requires its selected write and notify characteristics"
+_SLEEP_ROLES = "MLILY Control requires its selected write and notify characteristics"
+_APP_NAMES = {
+    "goodvibe": "Good Vibe Sleep",
+    "bobpowerbase": "Power Bob Base",
+    "galaxy": "Galaxy Bed Control",
+    "mlily": "MLILY Control",
+}
+BED_TYPES = tuple(_APP_NAMES)
 _LIGHT_MISSING = "This bed model has no light settings"
 _LIGHT_PROBES = {
     "light_timer_Always On",
@@ -195,7 +200,7 @@ class GoodVibeBed:
             self.link_loss
             and name == _FAULT_MOVE
             and error == "ConnectionError"
-            and detail == "Good Vibe Sleep session changed"
+            and detail == f"{_APP_NAMES[self.app]} session changed"
         ):
             return "The test disconnects the current link after its first delivered movement write"
         if (
@@ -209,7 +214,7 @@ class GoodVibeBed:
             and declared
             and name in {"button:goodvibe_monitor", "sync_clock"}
             and error == "ConnectionError"
-            and detail == "Good Vibe Sleep session changed"
+            and detail == "MLILY Control session changed"
         ):
             return "The MM role rejection leaves no active session for this command"
         if (

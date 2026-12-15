@@ -1,6 +1,6 @@
 {
   "scenarios": {
-    "minamoto": {"bed_type": "minamoto", "protocol_variant": "p1", "layout_id": "dynasty_base_a:p1"},
-    "minamoto:p2": {"bed_type": "minamoto", "protocol_variant": "p2", "layout_id": "ultramatic_smart_bed"}
+    "minamoto": {"bed_type": "minamoto", "protocol_variant": "p1", "layout_id": "dynasty_base_a:p1", "scanner": {"backend": "adapter", "source": "wire-snapshot", "rssi": -60, "connectable": true}, "advertisement_hex": "05094f4b494e", "environment": {"reconnect_on_disconnect": true}},
+    "minamoto:p2": {"bed_type": "minamoto", "protocol_variant": "p2", "layout_id": "ultramatic_smart_bed", "scanner": {"backend": "adapter", "source": "wire-snapshot", "rssi": -60, "connectable": true}, "advertisement_hex": "0909536d617274426564", "environment": {"reconnect_on_disconnect": true}}
   }
 }

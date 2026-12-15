@@ -3,11 +3,14 @@
 ANALYSIS.md gives the GATT roles and Settings parser. The Dec 5 ADDENDUM.md
 gives the faceplate gates, gestures and two-part alarm. The simulated receiver
 has an alarm, an LED initially on, and aroma installed. Accessory presence,
-initial values and immediate replies are synthetic. The app provides no bed
-position feedback, device clock sync or stored alarm time readback.
+initial values, immediate replies and the Y6RM mid-press disconnect are
+synthetic. The app provides no bed position feedback, device clock sync or
+stored alarm time readback. Link loss does not establish physical stopping.
 """
 
 from __future__ import annotations
+
+from scripts.wire_calls import method
 
 from . import FiniteProbe, Notify, Recipe, Route
 
@@ -168,6 +171,9 @@ def _unpack(packet: bytes) -> tuple[int, int, int]:
 
 
 class MlilyClassic:
+    loss_write_count = 2
+    loss_deadline_ms = 350  # Next Y6RM refresh at 300 ms, then the 50 ms cleanup wait.
+
     def __init__(self, faceplate: str, write: str, reply: str, *, framed: bool) -> None:
         self.faceplate = faceplate
         self.write = write
@@ -175,7 +181,8 @@ class MlilyClassic:
         self.framed = framed
         self.subscribed = False
         self.initialized = False
-        self.active_mode: int | None = None
+        self.active_control: tuple[int, int] | None = None
+        self.lost_head_up = False
         self.alarm_low: int | None = None
         self.alarm: tuple[int, int] | None = None
         self.rgb: tuple[int, int, int] | None = None
@@ -190,7 +197,8 @@ class MlilyClassic:
             self.subscribed = True
         elif action == "disconnect":
             self.initialized = self.subscribed = False
-            self.active_mode = self.alarm_low = None
+            self.lost_head_up = self.faceplate == "Y6RM" and self.active_control == (0, 0x24)
+            self.active_control = self.alarm_low = None
         elif action == "read":
             raise ValueError("MLILY Settings uses notifications for feedback")
         elif action == "write":
@@ -211,13 +219,13 @@ class MlilyClassic:
         # under-bed light. Other layouts use that byte for anti-snore.
         toggle = 0x46 if not self.framed and self.faceplate in {"A3RM", "GVRM"} else 0x3C
         if (
-            self.active_mode is None
+            self.active_control is None
             and key == toggle
             and self.faceplate in _BINDINGS["lights_toggle"]
             and not (self.framed and self.faceplate == "GVRM")
         ):
             self.led_on = not self.led_on
-        self.active_mode = None if key == 0x6E else mode
+        self.active_control = None if key == 0x6E else (mode, key)
 
     def _frame(self, data: bytes, notify: Notify) -> None:
         kind, a, b = _unpack(data[:5])
@@ -229,7 +237,9 @@ class MlilyClassic:
                 if a or b not in _P2_DIRECT_TIMERS.get(self.faceplate, ()):
                     raise ValueError("P2 uses a bare control byte outside the direct timer helper")
                 return
-            if a > 2 or (b == 0x6E and self.active_mode not in (None, a)):
+            if a > 2 or (
+                b == 0x6E and self.active_control is not None and self.active_control[0] != a
+            ):
                 raise ValueError("unexpected MLILY mode or release")
             self._control(a, b)
         elif (kind, a, b) == (0x0A, 0, 1):
@@ -258,6 +268,15 @@ class MlilyClassic:
             raise ValueError("unknown or out-of-order MLILY setting")
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            self.lost_head_up
+            and declared
+            and name == "fault:link_loss"
+            and error == "BedNotConnectedError"
+            and detail
+            == "The bed is not connected. Check that it is powered on and in range, then try again."
+        ):
+            return "The synthetic link loss interrupts Y6RM head-up before its next refresh"
         if self.faceplate not in _FACEPLATES:
             return None
         absent = name in _BINDINGS and self.faceplate not in _BINDINGS[name]
@@ -305,4 +324,17 @@ def build(route: Route) -> Recipe | None:
         # This faceplate has two one-shot opposed arrows.
         move = {"entity": "button", "key": "mlily_classic_head_up_legs_down", "action": "press"}
         return Recipe(bed, finite=FiniteProbe(move, 90, 40), observe_after_notify=observed)
+    if route.receiver_options.get("drop_head_up"):
+        return Recipe(
+            bed,
+            renew=(1200, 800),
+            observe_after_notify=observed,
+            observe_after={"fault:link_loss": observed, "after_reconnect:head_down": observed},
+            extra={
+                "fault:link_loss": method("move_head_up"),
+                "after_reconnect:head_down": method("move_head_down"),
+                "after_reconnect:settings": method("async_refresh_diagnostics"),
+            },
+            loss_after_ms=225,
+        )
     return Recipe(bed, renew=(1200, 800), observe_after_notify=observed)

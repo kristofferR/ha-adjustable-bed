@@ -236,8 +236,14 @@ def casper_hush_cases() -> Iterator[Case]:
             yield Case(
                 family,
                 product,
-                scenario(base, id=f"{family}:{product}", protocol_variant=product,
-                         layout_id=scenario(base).layout_id or base),
+                scenario(
+                    base,
+                    id=f"{family}:{product}",
+                    protocol_variant=product,
+                    layout_id=scenario(base).layout_id or base,
+                    # Use the base transport without its product-specific fault injection.
+                    receiver_options={},
+                ),
                 _richmat_product_rows(catalog.ACTIONS, (i for g in groups for i in g)),
             )
 
@@ -314,6 +320,38 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def stawett_cases() -> Iterator[Case]:
+    """Every keyboard and memory body with any low byte of the app counter."""
+    from scripts.wire_beds.fsm_relax import STAWETT_LAYOUTS
+    from scripts.wire_beds.limoss import dd_frame
+
+    @functools.cache
+    def frames(body: bytes) -> tuple[bytes, ...]:
+        return tuple(dd_frame(body, sequence) for sequence in range(256))
+
+    for layout, keys in STAWETT_LAYOUTS.items():
+        product, count, *options = layout.split("/")
+        features = int(options[0]) if options else 0
+        settings = {
+            "product_type": "chair" if product == "chair" else "bed",
+            "has_light": bool(features & 1),
+            "has_massage": bool(features & 2),
+        }
+        rows = {
+            f"key {op:02x}": frames(bytes((op, 0, 0, 0, 0)))
+            for op in (*keys, 0x80, 0x03, 0x05) if op is not None
+        }
+        for index, position in enumerate((48, -96, 144, 192)[:int(count) // 2], 1):
+            axis = index * 16
+            rows[f"save {index}"] = frames(bytes((axis,)) + bytes(4))
+            rows[f"recall {index}"] = frames(bytes((axis + 1,)) + position.to_bytes(4, "big", signed=True))
+        yield Case(
+            "stawett_remote", layout,
+            scenario("stawett_remote", entry_data=settings, receiver_options={"key_count": int(count)}),
+            rows,
+        )
+
+
 def ormatek_smartbed_cases() -> Iterator[Case]:
     """Touch the immediate entity routes using the frozen layout's literal controls."""
     from scripts.wire_beds.ormatek_smartbed import layouts, vectors
@@ -361,6 +399,7 @@ def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    stawett_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,

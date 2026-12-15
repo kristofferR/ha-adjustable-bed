@@ -4,6 +4,8 @@ ANALYSIS E-wire/E-auth/E-spec/E-parsers and NSOperation.getResponseCode
 establish the exchanges. The December 5 addendum Q1/Q2 separates app templates
 and warning timing from wire fields. Capabilities, serial, stored ID, initial
 state, travel rates and immediate notification delivery are synthetic.
+On link loss the simulated goal is cleared but the observed pose persists
+through a fresh handshake; physical behavior on disconnect is unverified.
 """
 
 from functools import reduce
@@ -34,6 +36,9 @@ _DIRECTIONS = {
 
 
 class _Bed:
+    loss_deadline_ms = 464
+    loss_write_count = 2
+
     def __init__(
         self,
         *,
@@ -48,6 +53,7 @@ class _Bed:
         self.handshake = 0
         self.pose = [10000, 5000, 42000, 0]  # Thousandths of the reported units.
         self.goal: tuple[int, ...] | None = None
+        self.lost_moving = False
         self.updated_at = 0
         self.lock_mask = 0
         self.fast = 0
@@ -176,6 +182,7 @@ class _Bed:
             if self.goal is not None:
                 raise ValueError("Active Sleep movement ended without STOP")
         elif action == "disconnect":
+            self.lost_moving = self.goal is not None and self.goal[0] == 0
             self.goal = None
             self.handshake = 0
             self.subscribed = False
@@ -196,6 +203,17 @@ class _Bed:
         return b""
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            declared
+            and name == "fault:link_loss"
+            and self.lost_moving
+            and (error, detail)
+            == (
+                "BedNotConnectedError",
+                "The bed connection changed. Reconnect before trying again.",
+            )
+        ):
+            return "The Active Sleep hold lost its original link after two head-down writes."
         if not declared or error != "ServiceValidationError":
             return None
         if name == "button:active_sleep_height_ack" and detail == (
@@ -219,13 +237,14 @@ def build(route: Route) -> Recipe | None:
         or set(route.layout.get("properties", {}).get(_CHANNEL, ())) != {"write", "notify"}
     ):
         return None
-    return Recipe(
-        bed=_Bed(),
-        renew=(1400, 600),
-        extra={
-            "height:approach_warning": method("hold_control", "height_down", 1150),
-            "height:blocked": method("hold_control", "height_down", 500),
-            "height:acknowledge": method("press", "acknowledge"),
-            "height:acknowledged_move": method("hold_control", "height_down", 500),
-        },
-    )
+    extra = {
+        "height:approach_warning": method("hold_control", "height_down", 1150),
+        "height:blocked": method("hold_control", "height_down", 500),
+        "height:acknowledge": method("press", "acknowledge"),
+        "height:acknowledged_move": method("hold_control", "height_down", 500),
+    }
+    loss = route.receiver_options.get("movement_link_loss") is True
+    if loss:
+        extra["fault:link_loss"] = method("hold_control", "head_down", 650)
+        extra["after_reconnect:head"] = method("hold_control", "head_up", 400)
+    return Recipe(bed=_Bed(), renew=(1400, 600), extra=extra, loss_after_ms=325 if loss else None)

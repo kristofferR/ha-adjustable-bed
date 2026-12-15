@@ -75,8 +75,18 @@ def test_linak_bed_control_alarm_switches_the_high_seconds_bit() -> None:
             + bytes.fromhex("010e0001009100010094000100")
         )
         assert (repeat.payload, commit.payload) == (bytes.fromhex("100000"), b"\x20")
-        updates = [value for _, _, _, key, value in trace.published if key == "linak_alarm_seconds"]
-        assert updates[-2:] == [seconds, 0]
+        alarm_replies = {}
+        for ordinal, (_, trigger, action, *_) in enumerate(trace.device, 1):
+            if action == "notify" and isinstance(trigger, int):
+                command = trace.operations[trigger - 1].command
+                if command in {"probe:alarm_once", "probe:alarm_off"}:
+                    alarm_replies[ordinal] = command
+        updates = [
+            (alarm_replies[origin], value)
+            for _, origin, _, key, value in trace.published
+            if key == "linak_alarm_seconds" and origin in alarm_replies
+        ]
+        assert updates == [("probe:alarm_once", seconds), ("probe:alarm_off", 0)]
 
 
 def test_recorded_replay_needs_neither_the_plan_nor_the_model(monkeypatch: pytest.MonkeyPatch) -> None:

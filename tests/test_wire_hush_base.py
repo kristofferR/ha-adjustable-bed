@@ -19,6 +19,9 @@ _W1_TX = "d44bc439-abfd-45a2-b575-925416129600"
 _W1_RX = "d44bc439-abfd-45a2-b575-925416129601"
 _L400_CASES = (("hush_base", False), ("hush_base:props_write", True))
 _NXZ200 = "hush_base:restored_nxz200"
+_FAULT = "fault:link_loss"
+_RECONNECT = "reconnect:fault:link_loss"
+_RECOVERED = "after_reconnect:back"
 
 
 def _bed(sid: str) -> HushBase:
@@ -96,13 +99,19 @@ def _writes(
     tx: str,
     rx: str,
     response: bool,
+    *,
+    reconnected: bool = False,
 ) -> dict[str, list[str]]:
     writes: dict[str, list[str]] = defaultdict(list)
-    assert [op.characteristic for op in stream.operations if isinstance(op.kind, str)] == [rx, rx]
-    assert [(op.command, op.kind) for op in stream.operations if isinstance(op.kind, str)] == [
-        ("connect", "notify"),
-        ("session:unsubscribe", "unnotify"),
-    ]
+    subscriptions = [("connect", rx, "notify")]
+    if reconnected:
+        subscriptions.append((_RECONNECT, rx, "notify"))
+    subscriptions.append(("session:unsubscribe", rx, "unnotify"))
+    assert [
+        (op.command, op.characteristic, op.kind)
+        for op in stream.operations
+        if isinstance(op.kind, str)
+    ] == subscriptions
     for op in stream.operations:
         if not isinstance(op.kind, str):
             assert op.characteristic == tx
@@ -120,7 +129,11 @@ def _verify_lease(commands: dict, stream: wire_contract.Timeline, up: str, stop:
         row = commands[name]
         assert row["call"]["mode"] == "finite_probe"
         assert (row["ended_ms"], row["before_release"]) == (deadline, len(movement))
-        assert [(op.at_ms - row["at_ms"], op.payload.hex()) for op in stream.operations if op.command == name] == [
+        assert [
+            (op.at_ms - row["at_ms"], op.payload.hex())
+            for op in stream.operations
+            if op.command == name
+        ] == [
             *((offset, up) for offset in movement),
             *((offset, stop) for offset in release),
         ]
@@ -139,9 +152,12 @@ def test_l400_sends_clock_alarm_and_ordinary_light(
     assert info["time_controls"] == ["clock", "alarm"]
     assert not wire_contract.missing_time_controls(case)
     assert not info.get("gaps")
-    writes = _writes(stream, _NORDIC_TX, _NORDIC_RX, response)
+    writes = _writes(stream, _NORDIC_TX, _NORDIC_RX, response, reconnected=sid == "hush_base")
     assert writes["connect"] == [
-        "00", "01", "01", "01",
+        "00",
+        "01",
+        "01",
+        "01",
         ("6e200d080301380102030405ee", "6e200d08030138071002133843")[instant],
     ]
     assert writes["clock:sync"] == [
@@ -159,7 +175,7 @@ def test_l400_sends_clock_alarm_and_ordinary_light(
         ("6e060546bf", "6e060046ba")[instant],
     ]
     assert writes["alarm:cancel"] == ["6e05000073", "6e06000074"]
-    assert [row[3:5] for row in stream.device] == [
+    assert [row[3:5] for row in stream.device if row[2] == "notify" and row[5] == 0] == [
         [_NORDIC_RX, "6e09010078"],
         [_NORDIC_RX, "6e0e00037f"],
         [_NORDIC_RX, "6e07010177"],
@@ -179,6 +195,71 @@ def test_l400_sends_clock_alarm_and_ordinary_light(
     }
     for name in ("alarm:repeat_unavailable", "light:strip_unavailable"):
         assert commands[name]["intended"] and not writes[name]
+
+
+@pytest.mark.parametrize("instant", [0, 1])
+def test_l400_reconnects_after_losing_a_back_tap(instant: int) -> None:
+    case, stream = _capture("hush_base", instant)
+    delta = case["info"]["second"]["commands"] if instant else {}
+    ordered = wire_contract.ordered(case["commands"], delta)
+    assert [name for name, _ in ordered][-4:] == [
+        _FAULT,
+        _RECONNECT,
+        _RECOVERED,
+        "session:unsubscribe",
+    ]
+    rows = dict(ordered)
+    fault, reconnect = rows[_FAULT], rows[_RECONNECT]
+    start = fault["at_ms"]
+    assert fault["intended"]
+    assert (fault["status"], fault["error"], fault["detail"], fault["elapsed_ms"]) == (
+        "error",
+        "ConnectionError",
+        "Hush operation belongs to a previous connection",
+        314,
+    )
+    assert reconnect["at_ms"] == start + 314
+    assert reconnect["call"] == {
+        "after": _FAULT,
+        "first_handle": 257,
+        "reconnect": rows["connect"]["call"]["start"],
+    }
+    assert reconnect["handles"] == [[258, _NORDIC_TX], [259, _NORDIC_RX]]
+    assert reconnect["status"] == rows[_RECOVERED]["status"] == "ok"
+
+    def writes(name: str) -> list[tuple[int, str]]:
+        return [
+            (op.at_ms - rows[name]["at_ms"], op.payload.hex())
+            for op in stream.operations
+            if op.command == name and op.kind is False
+        ]
+
+    assert writes(_FAULT) == [(100, "24"), (207, "24")]
+    assert writes(_RECONNECT) == [
+        (100, "00"),
+        (207, "01"),
+        (314, "01"),
+        (421, "01"),
+        (528, ("6e200d0803013801020304230c", "6e200d08030138071002141a26")[instant]),
+    ]
+    assert writes(_RECOVERED) == [
+        *((t, "25") for t in range(100, 1170, 107)),
+        (1170, "6e"),
+    ]
+    assert [(event[0] - start, *event[2:]) for event in stream.device if event[0] >= start] == [
+        (260, "disconnect", "-", "", "link_loss"),
+        (528, "notify", _NORDIC_RX, "6e09010078", 1),
+        (635, "notify", _NORDIC_RX, "6e0e00037f", 1),
+    ]
+    assert [
+        (at - start, value)
+        for at, _, _, field, value in stream.published
+        if at > start and field == "casper_base_events"
+    ] == [
+        (528, {"clock_available": {}}),
+        (635, {"clock_available": {}, "light_available": {}}),
+        (849, {"clock_available": {}, "light_available": {}}),
+    ]
 
 
 @pytest.mark.parametrize("instant", [0, 1])
@@ -233,7 +314,9 @@ def test_restored_nxz200_clock_and_repeating_alarm_readback(instant: int) -> Non
     _verify_lease(case["commands"], stream, "6e01002493", "6e01006edd")
 
 
-@pytest.mark.parametrize(("sid", "command"), [("hush_base", "alarm:set"), (_NXZ200, "alarm:repeat_set")])
+@pytest.mark.parametrize(
+    ("sid", "command"), [("hush_base", "alarm:set"), (_NXZ200, "alarm:repeat_set")]
+)
 @pytest.mark.parametrize("omit", [True, False])
 def test_full_requires_an_enabled_local_alarm(sid: str, command: str, omit: bool) -> None:
     case, _ = _capture(sid, 0)
