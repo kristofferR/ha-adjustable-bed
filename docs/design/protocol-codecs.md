@@ -864,3 +864,11 @@ independent layout fixture matches every key and empty cell in the Caresse
 tables. The two apps share the keyboard and memory workflows. Each keeps
 its own counter, stored positions and control names. [stawett Remote](../beds/limoss.md#stawett-remote)
 selects FFE1 directly and requests writes without response.
+
+## INTEX Air Mattress Remote
+
+No existing codec reproduces the INTEX length-counted key, side-pressure and
+packed clock frames with a modulo-255 complement over the entire message.
+`codec/intex.py` covers those frames and the notification stream.
+`profiles/intex.py` keeps the three name-selected key maps and timing.
+See [INTEX Air Mattress Remote](../beds/intex.md) and `tests/intex_vectors.py`.

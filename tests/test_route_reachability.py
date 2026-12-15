@@ -341,6 +341,22 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def intex_cases() -> Iterator[Case]:
+    """Run every key pair for each screen, including the shared Stop route."""
+    from custom_components.adjustable_bed.profiles.intex import PROFILES
+
+    for sid in scenario_ids("intex"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.entry_data["product_type"]]
+        yield Case(
+            "intex", profile.screen.name, setup,
+            {
+                f"{control}:{'hold' if held else 'tap'}": profile.frame(control, held=held)
+                for control in profile.keys for held in (False, True)
+            },
+        )
+
+
 def stawett_cases() -> Iterator[Case]:
     """Every keyboard and memory body with any low byte of the app counter."""
     from scripts.wire_beds.fsm_relax import STAWETT_LAYOUTS
@@ -373,15 +389,63 @@ def stawett_cases() -> Iterator[Case]:
         )
 
 
+def ormatek_smartbed_cases() -> Iterator[Case]:
+    """Touch the immediate entity routes using the frozen layout's literal controls."""
+    from scripts.wire_beds.ormatek_smartbed import layouts, vectors
+
+    frames = vectors()
+    groups = {
+        "head": "head", "foot": "foot", "head_foot": "m1m2", "lumbar": "m3",
+        "flat_column": "m3m4", "midbody_combined": "m3m4", "midbody_solo": "m3",
+        "head_tilt_combined": "m3m4", "head_tilt_solo": "m4", "tflat": "m4",
+    }
+    for layout in layouts():
+        commands = {"release"}
+        for group in layout["system_top"]:
+            commands.update(f"{groups[group]}_{direction}" for direction in ("up", "down"))
+        commands.update("qs" if key == "zz" else key for key in layout["favorites_presets"])
+        commands.update(key for key in ("flat", "tilt") if key in layout["system_bottom"])
+        if layout["system_underbed"]:
+            commands.add("bed_light")
+        if layout["favorites_recall_and_save"]:
+            commands.add("memory_store")
+            commands.update(key.replace("memory_", "m") for key in layout["favorites_recall_and_save"])
+        if layout["massage_tab"]:
+            commands.update(("massage_timer_kick", "massage_head", "massage_foot",
+                             "massage_wave", "massage_off", "massage_off_sequence"))
+        model = f"ormatek_{layout['index']}"
+        yield Case(
+            "ormatek_smartbed", model, scenario(f"ormatek_smartbed:{model}"),
+            {key: frames[key][0] for key in sorted(commands)},
+            family_actions=_ormatek_massage_modes if layout["massage_tab"] else None,
+        )
+
+
+def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
+    select, = controller.controller_select_specs
+    switch, = controller.controller_switch_specs
+    assert set(select.options) == {"head", "feet", "both", "wave"}
+
+    for mode in select.options:
+        async def run(mode: str = mode) -> None:
+            await select.select_fn(controller, mode)
+            await switch.set_fn(controller, True)
+            await switch.set_fn(controller, False)
+
+        yield f"massage_mode:{mode}", run
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ictrl_x1_cases,
     stawett_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
+    intex_cases,
     alya_cases,
     axisdrive_cases,
     mlily_remote_cases,
+    ormatek_smartbed_cases,
     casper_hush_cases,
     keeson_cases,
 )
@@ -413,6 +477,8 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
 @pytest.mark.parametrize("case", cases(), ids=lambda case: case.id)
 def test_every_table_row_reaches_the_wire(case: Case) -> None:
     missing, failures = asyncio.run(unreached(case))
+    mode_failures = [failure for failure in failures if failure.startswith("massage_mode:")]
+    assert not mode_failures, f"{case.id}: {', '.join(mode_failures)}"
     assert not missing, (
         f"{case.id}: no entity or action sends these rows the table gives this model: "
         f"{', '.join(missing)}. Operations that failed: {', '.join(failures) or 'none'}"
