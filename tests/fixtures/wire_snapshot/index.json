@@ -495,6 +495,7 @@
       "bedsense:bedsense_7",
       "bedsense:bedsense_8",
       "bedsense:bedsense_9",
+      "bedsense:jq_d",
       "bedsense:props_write",
       "bedsense:props_wwr"
     ],
@@ -924,6 +925,7 @@
       "electrobed",
       "electrobed:w13",
       "electrobed:w3",
+      "electrobed:w3_qms2",
       "electrobed:w3_qms3",
       "electrobed:w4"
     ],
@@ -3019,6 +3021,7 @@
     "stareep": [
       "stareep",
       "stareep:fi10",
+      "stareep:fi11",
       "stareep:fi21",
       "stareep:mi30",
       "stareep:mi70",
