@@ -14515,8 +14515,9 @@ gesture switches to mode 3. The worker counts through 30 before sending
 the other value three times. Release then skips recall. Stopping during
 the wait cancels the operation.
 
-T1RM memory saves use mode 5 and skip the 30-count wait. The local Set
-action can enable a second 100 ms timer. It shares
+T1RM memory saves use mode 5 and skip the 30-count wait. The worker can
+enable a second 100 ms timer when it accepts the local Set action. Cancelling
+a queued save before that point leaves the timer unchanged. The timer shares
 one pending request with the worker. A memory batch consumed by that timer
 has four writes instead of three. Each write has a five-second completion
 timeout. A disconnected session cannot send its release on a new connection.

@@ -241,10 +241,6 @@ class GMControlController(SingleByteController[Screen]):
             token = control.save
             if mode == 4:
                 mode = 3
-            else:
-                # T1's local Set latch belongs only to the next memory key.
-                # Mode 6 enables the timer and carries no characteristic value.
-                link.epochs.setdefault("timer", monotonic())
         # The worker sleeps after every iteration, including release. T1's
         # timer can consume a pending batch before the worker wakes.
         now = monotonic()
@@ -254,9 +250,12 @@ class GMControlController(SingleByteController[Screen]):
             until_tick = period - (now - link.epochs["timer"]) % period
             if until_tick < delay:
                 timer, delay = True, until_tick
-        if delay > 0 and await _pause(delay, cancel):
+        if delay > 0 and (await _pause(delay, cancel) or cancel.is_set()):
             note_frame_skipped()
             return
+        if save and mode == 5:
+            # Keep Set's original phase, but only arm the timer once admitted.
+            link.epochs.setdefault("timer", now)
         try:
             if mode == 3:
                 # The first admitted iteration increments 0 to 1. Only an

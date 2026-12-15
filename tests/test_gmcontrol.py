@@ -346,6 +346,45 @@ async def test_save_needs_confirmation_and_interrupted_save_never_recalls(monkey
     assert [call.args[1] for call in client.write_gatt_char.await_args_list] == [b"n"]
 
 
+@pytest.mark.parametrize(
+    ("cancel_save", "timer_running", "expected"),
+    [(True, False, b"nn...n"), (True, True, b"nn....n"), (False, False, b"n+++n....n")],
+)
+async def test_queued_t1rm_save_preserves_timer_phase(
+    monkeypatch, cancel_save, timer_running, expected
+):
+    owner, ctrl, client = await connected("T1RM")
+    memory = ctrl.profile.controls["memory_1"]
+    now = 0.0
+    if timer_running:
+        ctrl._live().epochs["timer"] = now
+
+    async def write(_writer, data, **_kwargs):
+        nonlocal now
+        now += 0.007
+
+    async def pause(seconds, cancel):
+        nonlocal now
+        now += seconds
+        if cancel_save and now < 0.11:
+            cancel.set()  # STOP and the wait timeout can occur on the same turn.
+        return False
+
+    client.write_gatt_char.side_effect = write
+    monkeypatch.setattr(bed, "monotonic", lambda: now)
+    monkeypatch.setattr(bed, "_pause", pause)
+    await ctrl.stop_all()
+    now = 0.025
+    await ctrl.press(memory, save=True)
+    if cancel_save:
+        await ctrl.stop_all()
+        owner.cancel_command.clear()
+    else:
+        now = 0.310
+    await ctrl.press(memory)
+    assert b"".join(call.args[1] for call in client.write_gatt_char.await_args_list) == expected
+
+
 @pytest.mark.parametrize("code", ["R2RM", "MMRM", "I1RM"])
 async def test_memory_recalls_and_confirmed_long_presses_are_enabled(code):
     _, controller, _ = await connected(code)
