@@ -192,6 +192,7 @@ from .const import (
     BED_TYPE_STARCODE_M1X12,
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_STAREEP,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUPERIOR_SLEEP,
     BED_TYPE_SUTA,
     BED_TYPE_SUTA_KING_KOIL,
@@ -632,10 +633,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "motionflex": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     BED_TYPE_ALYA: replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     BED_TYPE_ESHINE_OKIN: _NO_ANGLES,
-    BED_TYPE_CARESSE_LIMOSS: replace(
+    **dict.fromkeys((BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE), replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
         session_bound_stop=True, allow_position_estimates=False,
-    ),
+    )),
     BED_TYPE_FSM_RELAX: _NO_ANGLES,
     BED_TYPE_BANVILLE: replace(
         _NO_ANGLES_SCOPED, owns_device_info_reads=True, session_bound_stop=True,

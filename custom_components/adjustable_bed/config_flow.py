@@ -330,6 +330,7 @@ from .const import (
     BED_TYPE_STARCODE_ABM5_4,
     BED_TYPE_STARCODE_M5X5,
     BED_TYPE_STAREEP,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_SUTA,
     BED_TYPE_SVANE,
     BED_TYPE_TEMPUR_CHINA,
@@ -649,6 +650,7 @@ _EXPLICIT_APP_HINTS = frozenset(
         *ORTHO_APP_BED_TYPES,
         BED_TYPE_CALMA,
         BED_TYPE_CARESSE_LIMOSS,
+        BED_TYPE_STAWETT_REMOTE,
         BED_TYPE_EMONS,
         BED_TYPE_CHEERS_SMART_BUTLER,
         BED_TYPE_REVERIE_REMOTE,
@@ -1583,7 +1585,8 @@ def _hide_owned_generic_fields(
             del schema[marker]
 
 
-_LIMOSS_FEATURE_APPS = {BED_TYPE_LIMOSS_REMOTE, BED_TYPE_CARESSE_LIMOSS}
+_LIMOSS_KEYBOARDS = {BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE}
+_LIMOSS_FEATURE_APPS = {BED_TYPE_LIMOSS_REMOTE, *_LIMOSS_KEYBOARDS}
 
 
 def _limoss_remote_features_left(
@@ -1593,10 +1596,10 @@ def _limoss_remote_features_left(
     app = previous.get(CONF_BED_TYPE)
     if app not in _LIMOSS_FEATURE_APPS:
         return None
-    if app == BED_TYPE_CARESSE_LIMOSS and previous.get(CONF_PRODUCT_TYPE, "bed") != "bed":
+    if app in _LIMOSS_KEYBOARDS and previous.get(CONF_PRODUCT_TYPE, "bed") != "bed":
         return None
     same_app = staged.get(CONF_BED_TYPE) == app
-    if app == BED_TYPE_CARESSE_LIMOSS:
+    if app in _LIMOSS_KEYBOARDS:
         same_app = same_app and staged.get(CONF_PRODUCT_TYPE, previous.get(CONF_PRODUCT_TYPE, "bed")) == "bed"
     light = same_app and bool(staged.get(CONF_HAS_LIGHT, False))
     massage = same_app and bool(staged.get(CONF_HAS_MASSAGE, False))
@@ -1629,12 +1632,12 @@ async def _async_turn_off_limoss_remote_features(
 
     async def disable_features(controller: BedController) -> None:
         nonlocal completed
-        if receiver.bed_type == BED_TYPE_CARESSE_LIMOSS:
+        if receiver.bed_type in _LIMOSS_KEYBOARDS:
             await async_import_modules(receiver.hass, "beds.fsm_relax.caresse")
             from .beds.base import require_controller
-            from .beds.fsm_relax.caresse import CaresseController
+            from .beds.fsm_relax.caresse import KeyboardController
 
-            await require_controller(controller, CaresseController).turn_off_features(light, massage)
+            await require_controller(controller, KeyboardController).turn_off_features(light, massage)
         else:
             await apply_limoss_remote_features(controller, light, massage, persist=False)
         if receiver.cancel_command.is_set():
@@ -13361,31 +13364,30 @@ class AdjustableBedOptionsFlow(
                 )
             user_input.update(parsed)
 
-            async def commit_global_settings() -> ConfigFlowResult | None:
-                """Apply global and hardware changes before confirming the review."""
-                if not separate_address_pair and _LIMOSS_FEATURE_APPS.intersection((
-                    bed_type, self.config_entry.data.get(CONF_BED_TYPE),
-                )):
-                    from .coordinator import AdjustableBedCoordinator
+            # Reconnecting for the OFF commands can refresh the receiver's
+            # capabilities. Build the saved data from the entry after they finish.
+            if not separate_address_pair and _LIMOSS_FEATURE_APPS.intersection((
+                bed_type, self.config_entry.data.get(CONF_BED_TYPE),
+            )):
+                from .coordinator import AdjustableBedCoordinator
 
-                    runtime = self._bond_target_coordinator()
-                    previous = (
-                        runtime.entry.data
-                        if isinstance(runtime, AdjustableBedCoordinator)
-                        else self.config_entry.data
+                runtime = self._bond_target_coordinator()
+                previous = (
+                    runtime.entry.data
+                    if isinstance(runtime, AdjustableBedCoordinator)
+                    else self.config_entry.data
+                )
+                kept = _limoss_remote_features_left(
+                    previous, {**user_input, CONF_BED_TYPE: bed_type}
+                )
+                if kept is not None and not await _async_turn_off_limoss_remote_features(
+                    runtime, *kept
+                ):
+                    return self.async_show_form(
+                        step_id=step_id,
+                        data_schema=vol.Schema(schema_dict),
+                        errors={"base": "limoss_remote_feature_update_failed"},
                     )
-                    kept = _limoss_remote_features_left(
-                        previous, {**user_input, CONF_BED_TYPE: bed_type}
-                    )
-                    if kept is not None and not await _async_turn_off_limoss_remote_features(
-                        runtime, *kept
-                    ):
-                        return self.async_show_form(
-                            step_id=step_id,
-                            data_schema=vol.Schema(schema_dict),
-                            errors={"base": "limoss_remote_feature_update_failed"},
-                        )
-                return None
 
             # Record that the stored cadence is the user's choice rather than a
             # value the flow generated, so protocol migrations leave it alone.
@@ -13437,8 +13439,6 @@ class AdjustableBedOptionsFlow(
                     self._apply_bed_type_change_cleanup(new_data, bed_type, requested_variant)
                     for key in stale_profile_keys:
                         new_data.pop(key, None)
-                    if (commit_error := await commit_global_settings()) is not None:
-                        return commit_error
                     self.hass.config_entries.async_update_entry(self.config_entry, data=new_data)
                     await async_confirm_profile_review(
                         self.hass, self.config_entry, self.flow_id, new_data
@@ -13483,8 +13483,6 @@ class AdjustableBedOptionsFlow(
                 )
             ):
                 new_data.pop(CONF_VIBRADORM_APP_METADATA, None)
-            if (commit_error := await commit_global_settings()) is not None:
-                return commit_error
             if not separate_address_pair and (
                 bed_type == BED_TYPE_VIBRADORM_APP
                 or self.config_entry.data.get(CONF_BED_TYPE) == BED_TYPE_VIBRADORM_APP
