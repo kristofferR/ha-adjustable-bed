@@ -2787,7 +2787,8 @@
       "sealy_posturematic:2"
     ],
     "sealy_smart_life": [
-      "sealy_smart_life"
+      "sealy_smart_life",
+      "sealy_smart_life:kspsbed"
     ],
     "secret_motionbed": [
       "secret_motionbed",
