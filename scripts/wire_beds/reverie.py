@@ -1,6 +1,6 @@
-"""Reverie Remote 1.2, Mattress1st 1.3 and Nightstand 3.3.3.8.
+"""Reverie Remote 1.2, Serta Motion Signature 1.8, Mattress1st 1.3 and Nightstand 3.3.3.8.
 
-The two legacy reports define the outbound PLC commands. Nightstand 002 and
+The three legacy reports define the outbound PLC commands. Nightstand 002 and
 union-repair-005 supply the P1 and P2 state formats and the corrected P4
 session. The model uses synthetic positions, presets, travel and report timing.
 P2 fills the unparsed report bytes with zero. The legacy apps leave their
@@ -19,7 +19,7 @@ from scripts.wire_calls import method
 
 from . import FiniteProbe, Notify, Recipe, Route
 
-BED_TYPES = ("mattress1st", "reverie_remote", "reverie", "reverie_nightstand", "reverie_pairlink")
+BED_TYPES = ("mattress1st", "serta_motion_signature", "reverie_remote", "reverie", "reverie_nightstand", "reverie_pairlink")
 _CHAR = "6af87926-dc79-412e-a3e0-5f85c2d55de2"
 _BASE = "db8010{:02x}-f324-29c3-38d1-85c0c2e86885"
 _POSITIONS = (0x41, 0x42, 0x40)
@@ -85,8 +85,10 @@ class Motion:
 
 
 class Service108(Motion):
-    def __init__(self, *, feedback: bool, blocked: bool = False) -> None:
-        super().__init__(feedback=feedback)
+    def __init__(self, *, feedback: bool, blocked: bool = False, opaque: bool = False) -> None:
+        super().__init__(feedback=feedback or opaque)
+        self.remote = not feedback
+        self.opaque = opaque
         self.blocked = blocked
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
@@ -101,7 +103,10 @@ class Service108(Motion):
         return None
 
     def report(self, axis: int, notify: Notify) -> None:
-        if self.feedback:
+        if self.opaque:
+            # Serta logs a string. Exercise the callback without claiming a response format.
+            notify(_CHAR, str(self.levels[:2]).encode())
+        elif self.feedback:
             notify(_CHAR, bytes([0, 0, *self.levels[:2], *self.massage, 0, 0, 0]))
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
@@ -117,7 +122,7 @@ class Service108(Motion):
         if uuid != _CHAR or len(data) < 2 or data[0] != 0x55:
             raise ValueError("wrong 108 characteristic or header")
         op = data[1]
-        remote = not self.feedback
+        remote = self.remote
         if remote and op in {0x5A, 0x5F} and len(data) == 4:
             # The legacy remote sends a full u16 for brightness and timeout.
             return b""
@@ -287,6 +292,17 @@ def build(route: Route) -> Recipe | None:
             blocked_hold=blocked,
             extra={"probe:blocked_hold": probe} if blocked else {},
             renew=None if blocked else (1200, 800),
+        )
+    if route.bed_type == "serta_motion_signature":
+        return Recipe(
+            Service108(feedback=False, opaque=True),
+            renew=(1200, 800),
+            extra={
+                "probe:wake_up": method(
+                    "run_wake_up", head_massage=5, foot_massage=5,
+                    head_target=25, foot_target=10, auto_off_seconds=3,
+                ),
+            },
         )
     if route.bed_type == "reverie_remote":
         return Recipe(Service108(feedback=False), renew=(1200, 800))

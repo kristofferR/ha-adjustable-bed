@@ -60,6 +60,27 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+def ictrl_x1_cases() -> Iterator[Case]:
+    """The entry reply picks the controls. Stored local slots supply the recall targets."""
+    from dataclasses import replace
+
+    from tests.ictrl_x1_vectors import DIRECTIONS, LAYOUTS, MEMORIES, QUERY, STOP
+
+    for number, (_, motors, home) in LAYOUTS.items():
+        setup = scenario(f"ictrl_x1:{number}" if number else "ictrl_x1")
+        rows = {"query": bytes.fromhex(QUERY), "stop": bytes.fromhex(STOP)}
+        rows.update({
+            key: bytes.fromhex(frame) for key, frame in DIRECTIONS.items()
+            if key.split("_")[0] in motors
+        })
+        if home:
+            rows["home"] = bytes.fromhex(home)
+        if number < 10:
+            setup = replace(setup, restored_state={str(n): v[0] for n, v in MEMORIES.items()})
+            rows.update({f"recall_{n}": bytes.fromhex(v[1]) for n, v in MEMORIES.items()})
+        yield Case("ictrl_x1", str(number), setup, rows)
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -246,6 +267,17 @@ def casper_hush_cases() -> Iterator[Case]:
                 ),
                 _richmat_product_rows(catalog.ACTIONS, (i for g in groups for i in g)),
             )
+
+
+def serta_motion_signature_cases() -> Iterator[Case]:
+    """The same commands reach each selected receiver in Normal and King mode."""
+    vectors = json.loads((FIXTURES / "serta_motion_signature.json").read_text())["vectors"]
+    rows = {
+        f"{site}:{index}": bytes.fromhex(frame)
+        for index, (site, _, frame) in enumerate(vectors, 1)
+    }
+    for sid in sorted(scenario_ids("serta_motion_signature")):
+        yield Case("serta_motion_signature", sid, scenario(sid), rows)
 
 
 def keeson_cases() -> Iterator[Case]:
@@ -483,6 +515,7 @@ def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    ictrl_x1_cases,
     stawett_cases,
     bedtech_cases,
     keeson_layout_app_cases,
@@ -494,6 +527,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     mlily_remote_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
+    serta_motion_signature_cases,
     keeson_cases,
 )
 

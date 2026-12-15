@@ -188,6 +188,9 @@
  "binary_sensor:hugel_massage_active": {
   "card_section": "massage"
  },
+ "binary_sensor:ictrl_preset_pending": {
+  "card_section": "hidden"
+ },
  "binary_sensor:jobs_sleep_enabled": {
   "card_section": "hidden"
  },
@@ -1952,6 +1955,32 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "hjbed_sofa_travel"
+ },
+ "button:ictrl_headrest_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ictrl_headrest"
+ },
+ "button:ictrl_headrest_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ictrl_headrest"
+ },
+ "button:ictrl_home": {
+  "card_section": "presets"
+ },
+ "button:ictrl_reclining_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "ictrl_reclining"
+ },
+ "button:ictrl_reclining_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "ictrl_reclining"
+ },
+ "button:ictrl_snapshot": {
+  "card_section": "hidden"
  },
  "button:ifit_release": {
   "card_section": "hidden"
@@ -5034,6 +5063,14 @@
   "card_section": "motors",
   "card_motor": "hjbed_sofa_travel"
  },
+ "cover:ictrl_headrest": {
+  "card_section": "motors",
+  "card_motor": "ictrl_headrest"
+ },
+ "cover:ictrl_reclining": {
+  "card_section": "motors",
+  "card_motor": "ictrl_reclining"
+ },
  "cover:junasleep_lumbar": {
   "card_section": "motors",
   "card_motor": "junasleep_lumbar"
@@ -7643,6 +7680,9 @@
   "card_section": "massage"
  },
  "sensor:hush_sleep_settings": {
+  "card_section": "hidden"
+ },
+ "sensor:ictrl_position_received": {
   "card_section": "hidden"
  },
  "sensor:innova_massage_timer": {

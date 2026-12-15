@@ -2593,6 +2593,50 @@ okimiki:
       selector:
         color_rgb:
 
+serta_wake_up:
+  fields:
+    device_id:
+      required: true
+      selector:
+        device:
+          integration: adjustable_bed
+    side:
+      selector:
+        select:
+          options: [both, left, right]
+          translation_key: side
+    head_massage:
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+    foot_massage:
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+    head_target:
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: box
+    foot_target:
+      selector:
+        number:
+          min: 0
+          max: 100
+          mode: box
+    auto_off_seconds:
+      selector:
+        number:
+          min: 0
+          max: 1439
+          unit_of_measurement: s
+          mode: box
+
 reverie_pairlink_alarm_comfort:
   fields:
     device_id:
