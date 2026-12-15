@@ -932,7 +932,8 @@
       "easyctrl:310",
       "easyctrl:311",
       "easyctrl:312",
-      "easyctrl:324"
+      "easyctrl:324",
+      "easyctrl:324:indicate"
     ],
     "electrobed": [
       "electrobed",

@@ -196,6 +196,15 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
             await ctrl.acknowledge_history(history["transfer"])
 
         return acknowledge
+    if name == "cheerssleep.request":
+        from custom_components.adjustable_bed.beds.cheerssleep.controller import (
+            Request as CheersRequest,
+        )
+
+        if "rgb" in data:
+            data["rgb"] = tuple(data["rgb"])
+        cheers = CheersRequest(**data)
+        return lambda ctrl: ctrl.execute_request(cheers)
     if name == "ai_bed.request":
         from custom_components.adjustable_bed.beds.ai_bed.requests import Request
 
