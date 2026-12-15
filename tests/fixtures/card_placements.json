@@ -17,6 +17,12 @@
  "binary_sensor:aminach_control_light_available": {
   "card_section": "hidden"
  },
+ "binary_sensor:ativita_infinite": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:ativita_light_prompt": {
+  "card_section": "hidden"
+ },
  "binary_sensor:banville_massage_active": {
   "card_section": "hidden"
  },
@@ -736,6 +742,24 @@
   "card_section": "presets"
  },
  "button:apex_tilt": {
+  "card_section": "presets"
+ },
+ "button:ativita_anti_stress": {
+  "card_section": "presets"
+ },
+ "button:ativita_current": {
+  "card_section": "presets"
+ },
+ "button:ativita_despertar": {
+  "card_section": "presets"
+ },
+ "button:ativita_dormir_bem": {
+  "card_section": "presets"
+ },
+ "button:ativita_free": {
+  "card_section": "presets"
+ },
+ "button:ativita_meditacao": {
   "card_section": "presets"
  },
  "button:auxiliary_1_down": {
@@ -5006,6 +5030,10 @@
   "card_section": "motors",
   "card_motor": "head_feet"
  },
+ "cover:head_left": {
+  "card_section": "motors",
+  "card_motor": "head_left"
+ },
  "cover:head_tilt": {
   "card_section": "motors",
   "card_motor": "head_tilt"
@@ -5645,6 +5673,24 @@
  },
  "number:ambient_shoulder_massage": {
   "card_section": "massage"
+ },
+ "number:ativita_audio_power": {
+  "card_section": "audio"
+ },
+ "number:ativita_channel": {
+  "card_section": "audio"
+ },
+ "number:ativita_intensity": {
+  "card_section": "audio"
+ },
+ "number:ativita_massage_power": {
+  "card_section": "massage"
+ },
+ "number:ativita_program": {
+  "card_section": "massage"
+ },
+ "number:ativita_sensitivity": {
+  "card_section": "audio"
  },
  "number:auxiliary_1_position": {
   "card_section": "motors",
@@ -6444,6 +6490,27 @@
  "select:ar_headboard_mood_delay": {
   "card_section": "lighting"
  },
+ "select:ativita_audio_side": {
+  "card_section": "audio"
+ },
+ "select:ativita_audio_timer": {
+  "card_section": "audio"
+ },
+ "select:ativita_color": {
+  "card_section": "lighting"
+ },
+ "select:ativita_heat_side": {
+  "card_section": "climate"
+ },
+ "select:ativita_heat_timer": {
+  "card_section": "climate"
+ },
+ "select:ativita_quantum_timer": {
+  "card_section": "utility"
+ },
+ "select:ativita_side": {
+  "card_section": "massage"
+ },
  "select:bedsmart_side": {
   "card_section": "motors"
  },
@@ -7120,6 +7187,18 @@
  },
  "sensor:ar_headboard_status": {
   "card_section": "lighting"
+ },
+ "sensor:ativita_alarm_time": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_left_movement": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_movement": {
+  "card_section": "hidden"
+ },
+ "sensor:ativita_routine": {
+  "card_section": "hidden"
  },
  "sensor:back_angle": {
   "card_section": "motors",
@@ -8738,6 +8817,93 @@
  },
  "switch:ar_headboard_repeat": {
   "card_section": "lighting"
+ },
+ "switch:ativita_alarm": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_friday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_monday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_saturday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_sunday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_thursday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_tuesday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_alarm_wednesday": {
+  "card_section": "utility"
+ },
+ "switch:ativita_audio_calves": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_lumbar": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_neck": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_point_1": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_point_2": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_point_3": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_point_4": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audio_thighs": {
+  "card_section": "audio"
+ },
+ "switch:ativita_audiovibe": {
+  "card_section": "audio"
+ },
+ "switch:ativita_automatic": {
+  "card_section": "massage"
+ },
+ "switch:ativita_calves": {
+  "card_section": "massage"
+ },
+ "switch:ativita_heat": {
+  "card_section": "climate"
+ },
+ "switch:ativita_lumbar": {
+  "card_section": "massage"
+ },
+ "switch:ativita_massage": {
+  "card_section": "massage"
+ },
+ "switch:ativita_neck": {
+  "card_section": "massage"
+ },
+ "switch:ativita_point_1": {
+  "card_section": "massage"
+ },
+ "switch:ativita_point_2": {
+  "card_section": "massage"
+ },
+ "switch:ativita_point_3": {
+  "card_section": "massage"
+ },
+ "switch:ativita_point_4": {
+  "card_section": "massage"
+ },
+ "switch:ativita_quantica": {
+  "card_section": "utility"
+ },
+ "switch:ativita_thighs": {
+  "card_section": "massage"
  },
  "switch:automatic_light": {
   "card_section": "utility"

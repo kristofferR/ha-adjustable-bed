@@ -230,6 +230,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     offline configuration reaches.
     """
     from custom_components.adjustable_bed.beds.active_sleep.controller import ActiveSleepController
+    from custom_components.adjustable_bed.beds.ativita.controller import AtivitaController
     from custom_components.adjustable_bed.beds.baseremote.controller import BaseRemoteController
     from custom_components.adjustable_bed.beds.cheers_smart_butler.controller import (
         CheersSmartButlerController,
@@ -332,6 +333,11 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
 
     dorsal_catalog_covered = False
     for controller in controllers:
+        if isinstance(controller, AtivitaController):
+            status = controller.profile.new_status()
+            for frame in (b"MECC0CB0PC0PB0", b"V2", b"#P1"):
+                status.receive(frame)
+            yield variant(controller, status=status)
         if isinstance(controller, ErgoSportiveController):
             yield ErgoSportiveController(
                 controller._coordinator,

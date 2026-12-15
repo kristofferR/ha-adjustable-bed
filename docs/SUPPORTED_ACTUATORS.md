@@ -21,6 +21,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Amada | [SmartBed app](beds/smartbed.md), [Amada Smart](beds/okin-nframe.md#amada-smart) |
 | AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
+| Ativitá | [Ativitá](beds/ativita.md#ativitá) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
 | Avocado | [Richmat](beds/richmat.md) |
 | Axis / Corsicana Mancini | [Axis Adjustable Base](beds/keeson.md#axis-adjustable-base) (Rio 5.0 and Rio 6.0) |
@@ -162,6 +163,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Smart Zone Bed | [Smart Zone Bed](beds/smart-zone-bed.md) (2ZONE, iZONE, 6ZONE) |
 | Smartbed | [SmartBed app](beds/smartbed.md) |
 | Solace | [Solace](beds/ff_frame.md) |
+| Sono Quality | [Sono Quality](beds/ativita.md#sono-quality) |
 | Star International | [Galaxy Bed Control](beds/richmat.md#galaxy-bed-control) |
 | StarCode | [StarCode](beds/okin-nframe.md#adjustablem5x4) |
 | Stareep | [Stareep](beds/stareep.md) |

@@ -850,6 +850,8 @@ BED_TYPE_RIZE_HOME: Final = "rize_home"
 BED_TYPE_FLEX_REMOTE: Final = "flex_remote"
 BED_TYPE_AIRELOOM_REMOTE: Final = "aireloom_remote"
 OKIN_KEY_REMOTE_BED_TYPES: Final = (BED_TYPE_FLEX_REMOTE, BED_TYPE_AIRELOOM_REMOTE)
+BED_TYPE_ATIVITA: Final = "ativita"
+BED_TYPE_SONO_QUALITY: Final = "sono_quality"
 BED_TYPE_OKIN_MOTIONBED: Final = "okin_motionbed"
 BED_TYPE_OKIMATTMOTION: Final = "okimattmotion"
 BED_TYPE_COMFORT_ENHANCEMENT3: Final = "comfort_enhancement3"
@@ -1273,6 +1275,8 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ULTRAMATIC_SMART_BED,
     *OKIN_KEY_REMOTE_BED_TYPES,
     BED_TYPE_LUNA,
+    BED_TYPE_ATIVITA,
+    BED_TYPE_SONO_QUALITY,
     BED_TYPE_OKIN_MOTIONBED,
     BED_TYPE_OKIMATTMOTION,
     BED_TYPE_COMFORT_ENHANCEMENT3,
@@ -3544,6 +3548,8 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_OKIN_REMOTE_BTS: (1, 90),
     BED_TYPE_RIZE_HOME: (3, 200),  # Rize Home fixed 200 ms refresh; bounded HA tap.
     **dict.fromkeys(OKIN_KEY_REMOTE_BED_TYPES, (2, 90)),  # 90 ms app refresh.
+    BED_TYPE_ATIVITA: (1, 300),  # One latched start and a separate clear.
+    BED_TYPE_SONO_QUALITY: (1, 300),  # One latched start and a separate clear.
     BED_TYPE_OKIN_MOTIONBED: (5, 200),  # Fixed 200 ms app refresh, ~1 s HA tap.
     BED_TYPE_COMFORT_ENHANCEMENT3: (10, 100),
     BED_TYPE_AMADA: (10, 100),

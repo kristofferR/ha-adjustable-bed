@@ -568,7 +568,17 @@ class AdjustableBedControllerNumber(AdjustableBedEntity, NumberEntity):
 
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
-        if self._spec.state_key in state:
+        controller = self._coordinator.capability_controller
+        if controller is not None and controller.has_dynamic_controller_entities:
+            with self._side_scope():
+                live = next(
+                    (spec for spec in controller.controller_number_specs if spec.key == self._spec.key), None
+                )
+            if live is not None:
+                self._spec = live
+                self._attr_native_max_value = live.native_max_value
+            self.async_write_ha_state()
+        elif self._spec.state_key in state:
             self.async_write_ha_state()
 
     @property

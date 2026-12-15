@@ -1371,7 +1371,7 @@ class AdjustableBedCoordinator(
             )
             self._offline_controller = None
 
-    def cache_capability_controller(self) -> None:
+    def cache_capability_controller(self, *, allow_partial: bool = False) -> None:
         """Retain the current live controller as the client-free offline
         capability controller, so its discovered capabilities survive a
         disconnect.
@@ -1383,10 +1383,12 @@ class AdjustableBedCoordinator(
         discovery replaces an older cache, while an incomplete discovery only
         fills an empty cache. This preserves known capabilities across transient
         probe failures while allowing a later successful fallback connection to
-        refresh them.
+        refresh them. A stream without a final report can opt into caching
+        the current connection while its controls are still arriving.
         """
         if self._controller is not None and (
-            self._offline_controller is None
+            allow_partial
+            or self._offline_controller is None
             or self._controller.controller_entity_discovery_complete
         ):
             self._offline_controller = self._controller

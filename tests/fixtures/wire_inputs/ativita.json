@@ -1,0 +1,14 @@
+{
+  "layouts": {
+    "ativita": {
+      "services": {"0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"0000ffe1-0000-1000-8000-00805f9b34fb": ["notify", "write-without-response"]}
+    }
+  },
+  "scenarios": {
+    "ativita": {"bed_type":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "ativita:dual": {"bed_type":"ativita", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]},
+    "sono_quality": {"bed_type":"sono_quality", "layout_id":"ativita", "startup":["async_discover_capabilities","async_on_connect"]},
+    "sono_quality:dual": {"bed_type":"sono_quality", "layout_id":"ativita", "receiver_options":{"dual":true}, "startup":["async_discover_capabilities","async_on_connect"]}
+  }
+}

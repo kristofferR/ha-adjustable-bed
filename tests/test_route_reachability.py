@@ -60,6 +60,38 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+def ativita_cases() -> Iterator[Case]:
+    """Both app choices, both motor layouts and their live control menus."""
+    from custom_components.adjustable_bed.codec import ativita as wire
+    from custom_components.adjustable_bed.profiles import ativita as app
+
+    for profile in app.PROFILES:
+        for dual in (False, True):
+            name = profile + (":dual" if dual else "")
+            rows = {
+                f"{bank}:{code}": wire.motion(bank, code)
+                for bank in app.BANKS if dual or bank == "M"
+                for code in ("", *wire.DIRECTIONS)
+            }
+            for key, options in {
+                **app.TIMERS,
+                "L": app.QUANTICA["M" if dual else "H"],
+                "F": range(1, len(app.SIDES) + 1),
+                "@U": range(1, len(app.SIDES) + 1),
+                "O": range(1, len(app.COLORS) + 1),
+                "B": (1, app.MODES["X" if dual else ""]),
+                "H": (1, 10), "I": (1, 4), "D": (10,),
+                **({"T": (1, 10)} if dual else {}),
+                **dict.fromkeys(("N", "WB", "WV", "WU", "WO", "WL"), (0, 1)),
+            }.items():
+                for option in options:
+                    rows[f"{key}{option}"] = wire.setting(key, option)
+            for routine, card in app.ROUTINES.items():
+                for frame in app.routine_frames(card, set()):
+                    rows[f"{routine}:{frame.decode()}"] = frame
+            yield Case("ativita", name, scenario(name), rows)
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -321,6 +353,7 @@ def mlily_remote_cases() -> Iterator[Case]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    ativita_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,

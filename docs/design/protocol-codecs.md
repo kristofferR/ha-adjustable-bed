@@ -37,6 +37,7 @@ docstring names its routes and their evidence.
 
 | Family (#745) | Codec | Profiles | Guide | Vectors |
 | --- | --- | --- | --- | --- |
+| Ativitá text | `codec/ativita.py` | `profiles/ativita.py` | [Ativitá and Sono Quality](../beds/ativita.md) | `tests/fixtures/ativita_vectors.json`, `tests/fixtures/sono_quality_vectors.json` |
 | J1 Jiecang F1 | `codec/jiecang.py` | `profiles/jiecang.py` | [Jiecang](../beds/jiecang.md) | `tests/jiecang_vectors.py` |
 | J1 LOGICDATA app | `codec/jiecang.py` | `profiles/logicdata.py` | [Jiecang](../beds/jiecang.md#logicdata-app-family) | `tests/logicdata_vectors.py` |
 | K1 Keeson E5/E6 | `codec/keeson.py` | `profiles/keeson.py` | [Keeson](../beds/keeson.md) | `tests/keeson_vectors.py` |
@@ -659,6 +660,14 @@ the app's independent handle-selection and encoding order to unknown hardware.
 See [Thrive Sleep](../beds/richmat.md#thrive-sleep).
 
 <a id="aminach-platinum"></a>
+
+## Ativitá and Sono Quality
+
+No existing codec reproduced the low-byte UTF-16 records with M and ME
+direction flags, layout-dependent E records and a combined alarm time and
+enable suffix. The Ativitá codec reproduces the literals of both apps
+independently. Their profiles share the timing and routine tables. Each
+keeps its setup identity and its own point labels.
 
 ## AMINACH Basic and Platinum
 
