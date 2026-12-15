@@ -126,6 +126,7 @@ from .const import (
     BED_TYPE_HJBED,
     BED_TYPE_HUGEL,
     BED_TYPE_IFIT,
+    BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -822,6 +823,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SEALY_SMART_LIFE: "Sealy Smart Life China app",
     "onlysnore": "Snore Monitor app",
     BED_TYPE_AEROFLEX: "Aeroflex app",
+    BED_TYPE_INTEX: "INTEX Air Mattress Remote",
     "smart_zone_bed": "Smart Zone Bed app",
     "tsi_rfp": "TSI RFP app",
     BED_TYPE_ZINUS: "Zinus智能 app",
@@ -1925,6 +1927,11 @@ def _detect_with_first_pass(
 ) -> DetectionResult:
     """Offer Good Vibe Sleep without changing an existing receiver/app choice."""
     service_data = getattr(service_info, "service_data", None) or {}
+    if first.name(BED_TYPE_INTEX):
+        from .profiles.intex import identify
+
+        if identify(service_info) is not None:
+            return DetectionResult(BED_TYPE_INTEX, 0.99, ["manufacturer:intex", "name:intex"])
     identity = service_data.get(ERGOBQ_IDENTITY_SERVICE, b"")
     if ergobq_product(identity, service_info.name) is not None:
         signals = ["service_data:ergobq_bed"]

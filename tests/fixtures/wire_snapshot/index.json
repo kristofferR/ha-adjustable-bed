@@ -1171,6 +1171,11 @@
       "intellibed:hhc",
       "intellibed:remote_required"
     ],
+    "intex": [
+      "intex",
+      "intex:bed",
+      "intex:medium"
+    ],
     "isleep": [
       "isleep",
       "isleep:enrollment",

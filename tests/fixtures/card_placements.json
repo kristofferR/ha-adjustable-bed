@@ -5849,6 +5849,9 @@
  "number:instant_comfort_right_lumbar_firmness": {
   "card_section": "firmness"
  },
+ "number:intex_target_pressure": {
+  "card_section": "firmness"
+ },
  "number:jerome_aroma_0": {
   "card_section": "utility"
  },
@@ -7612,6 +7615,27 @@
  "sensor:innova_massage_timer": {
   "card_section": "massage",
   "card_role": "timer"
+ },
+ "sensor:intex_activity": {
+  "card_section": "hidden"
+ },
+ "sensor:intex_left_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:intex_left_target": {
+  "card_section": "firmness"
+ },
+ "sensor:intex_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:intex_pressure_side": {
+  "card_section": "firmness"
+ },
+ "sensor:intex_right_pressure": {
+  "card_section": "firmness"
+ },
+ "sensor:intex_right_target": {
+  "card_section": "firmness"
  },
  "sensor:jalon_alarm": {
   "card_section": "hidden"
