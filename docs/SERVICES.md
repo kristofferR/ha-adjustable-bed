@@ -467,6 +467,7 @@ entities, including the light colors, are separate.
 | [Caresse / Werkmeister](beds/vibradorm.md#caresse-and-werkmeister) | Motor directions, `all_up`, `all_down`, `memory_1` to `memory_6`, Werkmeister `sync` | All down is a held direction, not a flat preset. Save memories with the Save buttons |
 | [V-MAT Basic](beds/vibradorm.md#v-mat-basic) | `all_up`, `all_down`, `back_up`, `back_down`, `legs_up`, `legs_down`, XT-only `floor_hold` | Both sides need two ready receivers. `floor_hold` acts on one receiver |
 | [OCTO Smart Control](beds/octo.md) | The bed's motor directions and `memory_1` up to its memory count | At most 60 seconds per call. The card starts another call only while you still hold the control |
+| [Sleeptone](beds/okin-nframe.md#sleeptone) | `back_up`, `back_down`, `legs_up`, `legs_down`, `neck_up`, `neck_down`, `flat`, `zero_g`, `anti_snore`, `tv`, `lounge`, `light_toggle`, `massage_head`, `massage_foot`, `massage_wave`, `massage_timer` | A motor or massage hold shorter than 200 ms sends only STOP. |
 | [Shuda](beds/okin-nframe.md#shuda) | `head_up`, `head_down`, `feet_up`, `feet_down`, `flat`, `light`, `zero_g`, `tv`, `memory_1` | Hold zero gravity, TV and memory 1 for less than five seconds. Use their Save buttons to store a position |
 | [Superior sleep](beds/okin-nframe.md#superior-sleep-ss350--ss650) | The SS350/SS650 button controls that can be held | Saves, reset and the five-second motion activation are separate buttons |
 | [Svane Remote](beds/svane.md) | `head_up`, `head_down`, `feet_up`, `feet_down`, the four `head_*_feet_*` combinations, `light_adjust` | See [Svane Remote held controls](#svane-remote-held-controls) |
@@ -549,6 +550,7 @@ receiver), Dream Sense Bed, Luuna +, [ErgoBed Control](beds/motomotion.md#ergobe
 [Leva Bed Remote on the Ascent route](beds/okin-nframe.md#leva-bed-remote) set
 their clock here too. On a Motion Bed it sets the clock of the motor or heating
 module; on a hub, select the module first.
+[Sleeptone](beds/okin-nframe.md#sleeptone) sets the local clock on request on either Bluetooth route.
 [Shuda](beds/okin-nframe.md#shuda) also sets the bed clock on connection.
 [SHUS](beds/shus.md) sets the guest clock when the connection opens and offers
 this action to resynchronize it.
@@ -606,7 +608,7 @@ refused with a message naming it. An empty `weekdays` list, `massage: false`
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
 | `gentle_wake` | Use gentle wake where the receiver supports it |
 | `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's |
-| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Jerome's power base, Dream Sense Bed and OrmatekSmartBed |
+| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Sleeptone, Jerome's power base, Dream Sense Bed and OrmatekSmartBed |
 | `side` | Side of a combined bed |
 
 ```yaml
@@ -684,6 +686,7 @@ data:
 | Dorsal saved projects with alarm modes | [From the project’s wake actions](beds/richmat.md#dorsal--roomi) | `slot` 1–7, `weekdays` or once. Turning off preserves the stored time, mode and weekdays. |
 | Richmat app calendar models | From the model's alarm list | `slot` 1–7, `weekdays`; `mattress_side` for the vibrating mattress |
 | RMControl | From the product's alarm list; required to turn an alarm on | Repeating products: `slot` 1–7 with at least one weekday. Others: once, as a countdown |
+| [Sleeptone](beds/okin-nframe.md#sleeptone) | `memory_1`, `memory_2`, `massage` | Choose one when enabling the alarm. Both memory choices require `confirm_custom_position: true`. No weekday or slot choice. |
 | Shuda | `memory_1`, `flat`, `zero_g` (required to turn on) | Slots 1 and 2, optionally repeating on `weekdays`. Memory 1 needs `confirm_custom_position: true`. Turning off keeps the reported schedule |
 | SIMMONS | `custom_position`, `flat`, `anti_snore` (regular bed) | `slot` 1–2, `weekdays`, `confirm_custom_position`. Both alarms are read from the bed first |
 | Solace | `none`, `zero_g`, `memory_1` | `weekdays`, `massage`, `sound` |

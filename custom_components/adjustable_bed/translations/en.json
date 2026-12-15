@@ -1251,6 +1251,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "setup_connection_still_connected": "Home Assistant could not close the previous Bluetooth connection to the bed. Close the connection and try setup again.",
       "cheers_smart_butler_gatt": "Home Assistant could not verify the Bluetooth command channels for the selected CHEERS Smart Butler receiver.",
       "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
       "stareep_verification_required": "Home Assistant could not verify the Bluetooth connection for the selected Stareep model and address.",
@@ -1462,6 +1463,7 @@
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "calma_gatt": "The Bluetooth device lacks the write and notification channels Calma needs. Check the device and selected app.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
+      "sleeptone_gatt": "The selected Sleeptone connection needs a writable control channel and a status channel. Check the Bluetooth name in setup.",
       "sleeptime_gatt": "The Bluetooth device lacks the write and status channels Sleeptime needs. Check the device and selected app.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
@@ -3612,6 +3614,12 @@
       },
       "sleeptime_massage_mode_previous": {
         "name": "Previous massage mode"
+      },
+      "sleeptone_query_massage": {
+        "name": "Refresh massage"
+      },
+      "sleeptone_query_alarm": {
+        "name": "Refresh alarm"
       },
       "sleeptime_query_massage": {
         "name": "Refresh massage"
@@ -9720,6 +9728,9 @@
       },
       "lp_control_audio_playing": {
         "name": "Music playing"
+      },
+      "sleeptone_alarm": {
+        "name": "Alarm enabled"
       },
       "morpheus_alarm_enabled": {
         "name": "Alarm enabled"
@@ -20533,6 +20544,12 @@
     },
     "harlequin_alarm_conflict": {
       "message": "The other side already has an alarm at that time. Choose a different time."
+    },
+    "setup_connection_still_connected": {
+      "message": "Home Assistant could not close the Bluetooth connection after checking the bed. Try again to close it and repeat the check."
+    },
+    "sleeptone_gatt": {
+      "message": "The selected Sleeptone connection needs a writable control channel and a status channel. Check the Bluetooth name in setup."
     },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."
