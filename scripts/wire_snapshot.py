@@ -2605,6 +2605,7 @@ def deterministic_process_state(
         ))
         stack.enter_context(patch.object(APP_SEQUENCE, "value", 0))
         stack.enter_context(patch.object(caresse, "_COUNTER", count()))
+        stack.enter_context(patch.object(caresse, "_STAWETT_COUNTER", count()))
         # Start with an empty Bluetooth view. Scenarios can register their
         # simulated scanner for the lifetime of a connected receiver.
         from homeassistant.components import bluetooth

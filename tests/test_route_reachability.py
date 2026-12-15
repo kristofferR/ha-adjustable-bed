@@ -152,6 +152,88 @@ def flexispot_cases() -> Iterator[Case]:
         )
 
 
+def gmmotors_302_cases() -> Iterator[Case]:
+    """Check the frozen branches independently of the profile's command table."""
+    vectors = json.loads((FIXTURES / "gmmotors_302.json").read_text())
+    for route, column in (("p1", 0), ("p2", 1)):
+        for model, keys in {**vectors, "TE00": []}.items():
+            if not isinstance(keys, list):
+                continue
+            rows: dict[str, Frames] = {}
+            for number, (mode, downs, _, up) in enumerate(keys, 1):
+                for branch, down in enumerate(downs):
+                    if down[column] is not None:  # Stale worker slots have no command.
+                        rows[f"{number}.{branch}"] = bytes.fromhex(down[column])
+                    if mode == 7 and route == "p1":
+                        rows["prefix"] = b"m"
+                rows[f"{number}.up"] = bytes.fromhex(up[column])
+            if model == "TE00":
+                rows.update({
+                    name: bytes.fromhex(pair[column])
+                    for name, pair in vectors["playback"].items()
+                })
+            alarms = vectors["alarms"].get(model, ())
+            if alarms:
+                rows["alarm:probe"] = bytes.fromhex("6e08010178")
+                rows["alarm:clear:low"] = bytes.fromhex("6e05000073")
+                rows["alarm:clear:high"] = bytes.fromhex("6e06000074")
+                for _, _, wake, massage, _, low, high in alarms:
+                    rows[f"alarm:{wake}:{massage}:low"] = bytes.fromhex(low)
+                    rows[f"alarm:{wake}:{massage}:high"] = bytes.fromhex(high)
+            yield Case(
+                "gmmotors_302", f"{route}:{model}",
+                scenario(
+                    "gmmotors_302:p1:b8tt", layout_id=f"gmmotors_302:{route}", protocol_variant=model,
+                    entry_data={"ble_device_name": model}, factory_kwargs={"device_name": model},
+                    pulse=(1, 100),
+                ),
+                rows,
+                family_actions=functools.partial(_gmmotors_302_actions, alarms=alarms),
+            )
+
+
+def _gmmotors_302_actions(controller: Any, *, alarms: Iterable[list[Any]]) -> Iterator[Operation]:
+    """Numbered keys, the local selectors and the recording action."""
+    from datetime import timedelta
+
+    from homeassistant.util import dt as dt_util
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+    from custom_components.adjustable_bed.profiles.gmmotors_302 import PLAYBACK
+
+    async def set_alarm(wake: str = "none", massage: bool = False, minutes: int = 0) -> None:
+        now = dt_util.now()
+        target = now + timedelta(minutes=minutes)
+        await controller.configure_alarm(AlarmRequest(
+            enabled=bool(minutes), hour=target.hour, minute=target.minute, reference_time=now,
+            wake_action=wake, massage=massage, time_provided=bool(minutes),
+        ))
+
+    if controller.alarm_capability:
+        for _, _, wake, massage, minutes, _, _ in alarms:
+            yield f"set_alarm:{wake}:{massage}", functools.partial(set_alarm, wake, massage, minutes)
+        yield "set_alarm:clear", set_alarm
+
+    if controller.layout == "TE00":
+        for step in ("record", *list(PLAYBACK)[1:], "finish", "play"):
+            yield f"record:{step}", functools.partial(controller.recording, step, 28 if step == "play" else 0)
+        return
+
+    buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    for i, key in controller.keys.items():
+        if key.raw_only and not controller.raw:
+            continue
+        for branch in range(len(key.tokens)):
+            if controller.layout == "GVRM":
+                select = buttons[f"gm_select_{branch}"]
+                yield f"select:{branch}", functools.partial(select.press_fn, controller)
+            elif controller.layout == "U3RM" and i in (3, 6):
+                yield f"select:{branch}", functools.partial(controller.preset_memory, (5, 3, 1)[branch])
+            elif key.mode == "choice" and branch:
+                yield "arm", functools.partial(buttons["gm_arm"].press_fn, controller)
+            yield f"gmmotors_302_key:{i}.{branch}", functools.partial(controller.press, i)
+
+
 def alya_cases() -> Iterator[Case]:
     """Alya: each layout's command table, which the reachability fixture checks against the report.
 
@@ -320,96 +402,111 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
-def gmmotors_302_cases() -> Iterator[Case]:
-    """Check the frozen branches independently of the profile's command table."""
-    vectors = json.loads((FIXTURES / "gmmotors_302.json").read_text())
-    for route, column in (("p1", 0), ("p2", 1)):
-        for model, keys in {**vectors, "TE00": []}.items():
-            if not isinstance(keys, list):
-                continue
-            rows: dict[str, Frames] = {}
-            for number, (mode, downs, _, up) in enumerate(keys, 1):
-                for branch, down in enumerate(downs):
-                    if down[column] is not None:  # Stale worker slots have no command.
-                        rows[f"{number}.{branch}"] = bytes.fromhex(down[column])
-                    if mode == 7 and route == "p1":
-                        rows["prefix"] = b"m"
-                rows[f"{number}.up"] = bytes.fromhex(up[column])
-            if model == "TE00":
-                rows.update({
-                    name: bytes.fromhex(pair[column])
-                    for name, pair in vectors["playback"].items()
-                })
-            alarms = vectors["alarms"].get(model, ())
-            if alarms:
-                rows["alarm:probe"] = bytes.fromhex("6e08010178")
-                rows["alarm:clear:low"] = bytes.fromhex("6e05000073")
-                rows["alarm:clear:high"] = bytes.fromhex("6e06000074")
-                for _, _, wake, massage, _, low, high in alarms:
-                    rows[f"alarm:{wake}:{massage}:low"] = bytes.fromhex(low)
-                    rows[f"alarm:{wake}:{massage}:high"] = bytes.fromhex(high)
-            yield Case(
-                "gmmotors_302", f"{route}:{model}",
-                scenario(
-                    "gmmotors_302:p1:b8tt", layout_id=f"gmmotors_302:{route}", protocol_variant=model,
-                    entry_data={"ble_device_name": model}, factory_kwargs={"device_name": model},
-                    pulse=(1, 100),
-                ),
-                rows,
-                family_actions=functools.partial(_gmmotors_302_actions, alarms=alarms),
-            )
+def intex_cases() -> Iterator[Case]:
+    """Run every key pair for each screen, including the shared Stop route."""
+    from custom_components.adjustable_bed.profiles.intex import PROFILES
+
+    for sid in scenario_ids("intex"):
+        setup = scenario(sid)
+        profile = PROFILES[setup.entry_data["product_type"]]
+        yield Case(
+            "intex", profile.screen.name, setup,
+            {
+                f"{control}:{'hold' if held else 'tap'}": profile.frame(control, held=held)
+                for control in profile.keys for held in (False, True)
+            },
+        )
 
 
-def _gmmotors_302_actions(controller: Any, *, alarms: Iterable[list[Any]]) -> Iterator[Operation]:
-    """Numbered keys, the local selectors and the recording action."""
-    from datetime import timedelta
+def stawett_cases() -> Iterator[Case]:
+    """Every keyboard and memory body with any low byte of the app counter."""
+    from scripts.wire_beds.fsm_relax import STAWETT_LAYOUTS
+    from scripts.wire_beds.limoss import dd_frame
 
-    from homeassistant.util import dt as dt_util
+    @functools.cache
+    def frames(body: bytes) -> tuple[bytes, ...]:
+        return tuple(dd_frame(body, sequence) for sequence in range(256))
 
-    from custom_components.adjustable_bed.alarm import AlarmRequest
-    from custom_components.adjustable_bed.profiles.gmmotors_302 import PLAYBACK
+    for layout, keys in STAWETT_LAYOUTS.items():
+        product, count, *options = layout.split("/")
+        features = int(options[0]) if options else 0
+        settings = {
+            "product_type": "chair" if product == "chair" else "bed",
+            "has_light": bool(features & 1),
+            "has_massage": bool(features & 2),
+        }
+        rows = {
+            f"key {op:02x}": frames(bytes((op, 0, 0, 0, 0)))
+            for op in (*keys, 0x80, 0x03, 0x05) if op is not None
+        }
+        for index, position in enumerate((48, -96, 144, 192)[:int(count) // 2], 1):
+            axis = index * 16
+            rows[f"save {index}"] = frames(bytes((axis,)) + bytes(4))
+            rows[f"recall {index}"] = frames(bytes((axis + 1,)) + position.to_bytes(4, "big", signed=True))
+        yield Case(
+            "stawett_remote", layout,
+            scenario("stawett_remote", entry_data=settings, receiver_options={"key_count": int(count)}),
+            rows,
+        )
 
-    async def set_alarm(wake: str = "none", massage: bool = False, minutes: int = 0) -> None:
-        now = dt_util.now()
-        target = now + timedelta(minutes=minutes)
-        await controller.configure_alarm(AlarmRequest(
-            enabled=bool(minutes), hour=target.hour, minute=target.minute, reference_time=now,
-            wake_action=wake, massage=massage, time_provided=bool(minutes),
-        ))
 
-    if controller.alarm_capability:
-        for _, _, wake, massage, minutes, _, _ in alarms:
-            yield f"set_alarm:{wake}:{massage}", functools.partial(set_alarm, wake, massage, minutes)
-        yield "set_alarm:clear", set_alarm
+def ormatek_smartbed_cases() -> Iterator[Case]:
+    """Touch the immediate entity routes using the frozen layout's literal controls."""
+    from scripts.wire_beds.ormatek_smartbed import layouts, vectors
 
-    if controller.layout == "TE00":
-        for step in ("record", *list(PLAYBACK)[1:], "finish", "play"):
-            yield f"record:{step}", functools.partial(controller.recording, step, 28 if step == "play" else 0)
-        return
+    frames = vectors()
+    groups = {
+        "head": "head", "foot": "foot", "head_foot": "m1m2", "lumbar": "m3",
+        "flat_column": "m3m4", "midbody_combined": "m3m4", "midbody_solo": "m3",
+        "head_tilt_combined": "m3m4", "head_tilt_solo": "m4", "tflat": "m4",
+    }
+    for layout in layouts():
+        commands = {"release"}
+        for group in layout["system_top"]:
+            commands.update(f"{groups[group]}_{direction}" for direction in ("up", "down"))
+        commands.update("qs" if key == "zz" else key for key in layout["favorites_presets"])
+        commands.update(key for key in ("flat", "tilt") if key in layout["system_bottom"])
+        if layout["system_underbed"]:
+            commands.add("bed_light")
+        if layout["favorites_recall_and_save"]:
+            commands.add("memory_store")
+            commands.update(key.replace("memory_", "m") for key in layout["favorites_recall_and_save"])
+        if layout["massage_tab"]:
+            commands.update(("massage_timer_kick", "massage_head", "massage_foot",
+                             "massage_wave", "massage_off", "massage_off_sequence"))
+        model = f"ormatek_{layout['index']}"
+        yield Case(
+            "ormatek_smartbed", model, scenario(f"ormatek_smartbed:{model}"),
+            {key: frames[key][0] for key in sorted(commands)},
+            family_actions=_ormatek_massage_modes if layout["massage_tab"] else None,
+        )
 
-    buttons = {spec.key: spec for spec in controller.controller_button_specs}
-    for i, key in controller.keys.items():
-        if key.raw_only and not controller.raw:
-            continue
-        for branch in range(len(key.tokens)):
-            if controller.layout == "GVRM":
-                select = buttons[f"gm_select_{branch}"]
-                yield f"select:{branch}", functools.partial(select.press_fn, controller)
-            elif controller.layout == "U3RM" and i in (3, 6):
-                yield f"select:{branch}", functools.partial(controller.preset_memory, (5, 3, 1)[branch])
-            elif key.mode == "choice" and branch:
-                yield "arm", functools.partial(buttons["gm_arm"].press_fn, controller)
-            yield f"gmmotors_302_key:{i}.{branch}", functools.partial(controller.press, i)
+
+def _ormatek_massage_modes(controller: Any) -> Iterator[Operation]:
+    select, = controller.controller_select_specs
+    switch, = controller.controller_switch_specs
+    assert set(select.options) == {"head", "feet", "both", "wave"}
+
+    for mode in select.options:
+        async def run(mode: str = mode) -> None:
+            await select.select_fn(controller, mode)
+            await switch.set_fn(controller, True)
+            await switch.set_fn(controller, False)
+
+        yield f"massage_mode:{mode}", run
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
-    gmmotors_302_cases,
+    stawett_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,
+    gmmotors_302_cases,
+    intex_cases,
     alya_cases,
     axisdrive_cases,
     mlily_remote_cases,
+    ormatek_smartbed_cases,
     casper_hush_cases,
     keeson_cases,
 )
@@ -441,6 +538,8 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
 @pytest.mark.parametrize("case", cases(), ids=lambda case: case.id)
 def test_every_table_row_reaches_the_wire(case: Case) -> None:
     missing, failures = asyncio.run(unreached(case))
+    mode_failures = [failure for failure in failures if failure.startswith("massage_mode:")]
+    assert not mode_failures, f"{case.id}: {', '.join(mode_failures)}"
     assert not missing, (
         f"{case.id}: no entity or action sends these rows the table gives this model: "
         f"{', '.join(missing)}. Operations that failed: {', '.join(failures) or 'none'}"

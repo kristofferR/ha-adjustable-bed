@@ -40,11 +40,11 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Caresse | [Vibradorm](beds/vibradorm.md) |
 | Carpe Diem Beds | [Linak](beds/linak.md), [Vindö](beds/vindo.md) |
 | Casper | [Casper Base](beds/casper-base.md), [Richmat](beds/richmat.md) |
-| CHEERS | [CHEERS Smart Bed](beds/cheers-smart-bed.md), [CHEERS Smart Butler](beds/cheers-smart-butler.md) |
+| CHEERS | [CHEERS 5-Star Mattress](beds/cheers-smart-bed.md#cheers-5-star-mattress), [CHEERS Smart Bed](beds/cheers-smart-bed.md), [CHEERS Smart Butler](beds/cheers-smart-butler.md) |
 | CheersSleep | [CheersSleep](beds/cheerssleep.md) |
 | Costco | [Keeson](beds/keeson.md) |
 | Cosyworld | [OCTO Smart Control](beds/octo.md#cosyworld-smart-control) |
-| Customatic | [Customatic](beds/okin-nframe.md#customatic-family), [Independence (Customatic Demo)](beds/okin-nframe.md#independence-customatic-demo) |
+| Customatic | [Customatic](beds/okin-nframe.md#customatic-family), [Independence (Customatic Demo)](beds/okin-nframe.md#independence-customatic-demo), [LowRider](beds/lowrider.md) |
 | CVB | [Okin](beds/okin-nframe.md) |
 | DAUPHIN / FJORA | [DAUPHIN SMART CONTROL](beds/dauphin.md) (FJORA, FJORA CONFORT, FJORA SIGNATURE, FJORA DUO) |
 | Dawn House | [Aging in Place / Dawn House](beds/keeson.md#aging-in-place--dawn-house) |
@@ -79,6 +79,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | iFlex | [Mattress Firm 900 / iFlex](beds/okin-5a.md#mattress-firm-900--iflex) |
 | Instant Comfort | [Personal Comfort / Instant Comfort](beds/personal-comfort.md#instant-comfort) |
 | Intellibed | [Intellibed Sleep Genius OLD](beds/keeson.md#intellibed-sleep-genius-old), [Intellibed Sleep Genius HHC](beds/motomotion.md#intellibed-sleep-genius-hhc) |
+| INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
 | Jensen | [Jensen / Svane](beds/jensen.md) (JMC400, LinON Entry, LinOn), [Linak](beds/linak.md) |
 | Jerome's | [Customatic](beds/okin-nframe.md#customatic-family), [Remacro](beds/remacro.md), [Richmat](beds/richmat.md) |
 | Jiecang | [Jiecang](beds/jiecang.md) |
@@ -294,6 +295,7 @@ Community contributors who helped reverse-engineer specific protocols:
 | Okin 64-bit | [kristofferR](https://github.com/kristofferR) |
 | Sleepy's Elite | [kristofferR](https://github.com/kristofferR) |
 | SleepSpa S9000AI | [kristofferR](https://github.com/kristofferR) |
+| INTEX | [INTEX Air Mattress Remote](beds/intex.md) |
 | Jensen | [kristofferR](https://github.com/kristofferR) |
 | Svane | [kristofferR](https://github.com/kristofferR) |
 | Vibradorm | [kristofferR](https://github.com/kristofferR) |

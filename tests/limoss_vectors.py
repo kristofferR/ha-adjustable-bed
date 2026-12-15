@@ -17,6 +17,58 @@ CARESSE_VECTORS = json.loads((Path(__file__).parent / "fixtures/limoss-caresse-v
 
 WIRE_FRAMES: dict[str, tuple[tuple[str, int, str], ...]] = {
     "caresse_limoss": tuple((body, counter, frame) for _, body, counter, frame in CARESSE_VECTORS),
+    # stawett Remote 1.3, including wraparound and signed position bit patterns.
+    "stawett_remote": (
+        ("1200000000", 0, "dd87610d9cee77514c70"),
+        ("1300000000", 0, "ddc3b9c927df2feb1658"),
+        ("2200000000", 0, "ddf3a3c24d63a6589a7d"),
+        ("2300000000", 0, "ddbcb314ee4e3a55042f"),
+        ("3200000000", 0, "dd55b8b3a3983a077a93"),
+        ("3300000000", 0, "dda5574de5751bfc952c"),
+        ("5000000000", 0, "dd8b160e24e85deb2f0f"),
+        ("5100000000", 0, "dd28442db1972f8e128d"),
+        ("5200000000", 0, "dd7cdb58a23b790eb9a9"),
+        ("5300000000", 0, "ddce29c50b6348d30123"),
+        ("5400000000", 0, "dd73fdbfcc066b7f02ca"),
+        ("5500000000", 0, "dd111d54078eaa3511e4"),
+        ("6000000000", 0, "dd8b62cd3a4ac9ec9161"),
+        ("6100000000", 0, "dd42967ae4c2f9c4b84a"),
+        ("6200000000", 0, "dd8a77f2896ad255d0ba"),
+        ("6300000000", 0, "dd75625876f02cf5ab3e"),
+        ("6400000000", 0, "ddeea4bec260c617cbf7"),
+        ("6500000000", 0, "dd2bb87465ea60612f73"),
+        ("7000000000", 0, "ddbf5bd2b54bc085a2b0"),
+        ("0200000003", 1, "dd9e68bf461bb7227450"),
+        ("0000000003", 1, "dd85170abaee6afe41d4"),
+        ("0100000003", 1, "dd8fe3b94f8267bd9895"),
+        ("8000000000", 1, "dde444dcde5c79975782"),
+        ("0300000000", 1, "dd61bbd73b24da25fd2b"),
+        ("6600000000", 1, "dd0c97c617d2ce21f412"),
+        ("7100000000", 1, "dd470a62c64e1bc521a5"),
+        ("0500000000", 1, "dd7c2b1c7cc6bca889cf"),
+        ("1201000101", 1, "dd563d1312a6af671465"),
+        ("0501010001", 1, "dd19ca6d55364880ac2c"),
+        ("1000000000", 255, "dde88fdada4aae6ef462"),
+        ("1100000000", 256, "dd3c56a33a5594a3724a"),
+        ("1112345678", 256, "ddf647b993efbdc800da"),
+        ("1180000001", 256, "ddd7e49f6606d34d6225"),
+        ("11ffffffff", 256, "dd5fe929f83dcda8241c"),
+        ("2000000000", 255, "ddde9f1afd4780cad4d6"),
+        ("2100000000", 257, "dd7a41fe3be3b67e6951"),
+        ("2112345678", 257, "dd2e871588bdf7ec5a29"),
+        ("2180000001", 257, "ddd1d5d87aaa819313a6"),
+        ("21ffffffff", 257, "dd3ab4a634529f4af4d4"),
+        ("3000000000", 255, "dd0794a5a00e0c2bacae"),
+        ("3100000000", 258, "dd6f00d5661124e7973a"),
+        ("3112345678", 258, "dde444ad808cc1d465b8"),
+        ("3180000001", 258, "dd9dbafc7e107ca1d4af"),
+        ("31ffffffff", 258, "ddbb817e8bd0f010998b"),
+        ("4000000000", 255, "dd1596730441724a7e7a"),
+        ("4100000000", 259, "ddd02107309a8715d20d"),
+        ("4112345678", 259, "dddc40d4d08dcada6634"),
+        ("4180000001", 259, "dd481229b9592c5fd1ce"),
+        ("41ffffffff", 259, "ddbb716f5d068130e36f"),
+    ),
     # pre-v5 LimossController
     "legacy": (
         ("1200000000", 0, "dd87610d9cee77514c70"),
@@ -117,6 +169,10 @@ WIRE_FRAMES: dict[str, tuple[tuple[str, int, str], ...]] = {
 }
 
 FROZEN_BODIES: dict[str, frozenset[str]] = {
+    "stawett_remote": frozenset(
+        body for body, _, _ in WIRE_FRAMES["stawett_remote"]
+        if body[2:] == "00000000" or body[:2] in {"00", "01", "02"}
+    ),
     "caresse_limoss": frozenset(
         hex_body[:2] + "00000000" if hex_body[:2] in {"05", "11", "21", "31", "41", "80"} else hex_body
         for name, body, _, _ in CARESSE_VECTORS
