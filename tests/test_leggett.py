@@ -1150,6 +1150,47 @@ class TestLeggettLights:
         )
         assert LeggettGen2Commands.LIGHT_TOGGLE == b"UBL TOGGLE"
 
+    @pytest.mark.parametrize("early", [True, False])
+    async def test_report_during_or_after_toggle_wins(
+        self, hass, mock_leggett_gen2_config_entry, mock_coordinator_connected, early
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        ctrl = coordinator.controller
+        ctrl._handle_state_notification(None, bytearray.fromhex("00000000000001ff0000ff"))
+        off = bytearray.fromhex("00000000000004ffffffff")
+
+        async def send(command):
+            assert command == b"UBL TOGGLE"
+            if early:
+                ctrl._handle_state_notification(None, off)
+
+        with patch.object(ctrl, "write_command", side_effect=send) as write:
+            await ctrl.lights_toggle()
+            if not early:
+                ctrl._handle_state_notification(None, off)
+            await ctrl.lights_off()
+            assert write.await_count == 1
+            # A repeated OFF report during ON must still allow the next retry.
+            await ctrl.lights_on()
+            write.side_effect = None
+            await ctrl.lights_on()
+            await ctrl.lights_on()
+            assert write.await_args_list == [call(b"UBL TOGGLE")] * (3 if early else 2)
+
+    async def test_failed_toggle_does_not_change_the_cached_state(
+        self, hass, mock_leggett_gen2_config_entry, mock_coordinator_connected
+    ):
+        coordinator = AdjustableBedCoordinator(hass, mock_leggett_gen2_config_entry)
+        await coordinator.async_connect()
+        ctrl = coordinator.controller
+        ctrl._handle_state_notification(None, bytearray.fromhex("00000000000004ffffffff"))
+        with patch.object(ctrl, "write_command", side_effect=ConnectionError) as write:
+            with pytest.raises(ConnectionError):
+                await ctrl.lights_toggle()
+            await ctrl.lights_off()
+            write.assert_awaited_once_with(b"UBL TOGGLE")
+
     async def test_lights_on_gen2(
         self,
         hass: HomeAssistant,
