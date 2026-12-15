@@ -197,6 +197,15 @@ async def test_task_cancellation_still_sends_stop():
     assert c.write_command.call_args.args[0].hex() == "6e01006edd"
 
 
+@pytest.mark.parametrize("version", ["0000", "0002"])
+async def test_bailey_2i_flat_is_a_single_press_on_both_motor_pages(version, delays):
+    c = make("bailey2", "2i", version)
+    assert c.supports_preset_flat
+    await c.preset_flat()
+    assert frames(c) == ["6e010031a0", "6e01006edd"]
+    assert delays == [0.1]
+
+
 async def test_bailey_once_uses_100ms_and_exact_memory_save(delays):
     c = make("bailey2", "3i")
     await c.tap(0x2E)

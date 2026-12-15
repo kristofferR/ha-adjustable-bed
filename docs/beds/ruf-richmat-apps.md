@@ -326,6 +326,11 @@ completion is separate. No Wi-Fi or firmware administration action is exposed.
 | Angle queries after a one-frame move | VER1: the four motor queries, 400 ms apart; VER2: motor 1 and the extended angle record, 300 ms apart |
 | Separate sleep receiver | Subscribe after 1 second; heartbeat immediately after subscription, then every 5 seconds; 300 ms setting pacing |
 
+Bailey 2i exposes Flat on the legacy and VER2 motor pages. Home Assistant sends
+one Flat frame and schedules END 100 ms later. In the VER2 app, releasing a
+tap while it is still queued sends the key once and schedules END after 120 ms.
+Releasing a tap the worker already picked up adds no second command.
+
 W.Silver legacy initialization sends only Exit One Minute and Diagnostics.
 TX omits Music USB from both initialization lists. Other apps include that
 query in legacy/VER1 lists. Query completion is not a semantic acknowledgment.
