@@ -17,19 +17,32 @@ if TYPE_CHECKING:
 _LOGGER = logging.getLogger(__name__)
 
 
+class ReplyAfterStop(Exception):
+    """An admitted STOP needs the writer before this unsent reply."""
+
+
 def queue_clock_reply(
     coordinator: AdjustableBedCoordinator,
     current: Callable[[], bool],
     reply: Callable[[BedController], Coroutine[Any, Any, None]],
     delay: float = 0,
+    *,
+    preemptible: bool = True,
 ) -> asyncio.Task[None]:
     async def answer() -> None:
         if delay:
             await asyncio.sleep(delay)
         try:
-            await coordinator.async_execute_controller_query(
-                reply, run_if=current, skip_disconnect=True, preserve_idle_deadline=True
-            )
+            while current():
+                try:
+                    await coordinator.async_execute_controller_query(
+                        reply, run_if=current, skip_disconnect=True, preserve_idle_deadline=True,
+                        preemptible=preemptible,
+                    )
+                    return
+                except ReplyAfterStop:
+                    # Release the query lock before waiting for the safety operation.
+                    await coordinator.command_scheduler.async_drain_admitted_stops()
         except asyncio.CancelledError, OSError, BleakError:
             _LOGGER.debug("Receiver clock reply did not complete", exc_info=True)
 

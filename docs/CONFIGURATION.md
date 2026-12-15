@@ -499,11 +499,13 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | meise.motion app | `meise_motion` | 1 | 200 ms |
 | Morpheus Bed app | `morpheus` | 1 | 300 ms |
 | MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
+| myisense app (adjustable base) | `myisense` | 1 | 150 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
 | NeomotionF app | `neomotion` | 1 | 100 ms |
 | OCTO Smart Control | `octo` | 3 | 350 ms |
 | OCTO Smart Control: Octo Remote Star2 | `octo` `star2` | 3 | 50 ms |
 | OKIN Motion Bed app | `okin_motionbed` | 5 | 200 ms |
+| OKIN motion Bed app (Coway, 1.1) | `okin_coway` | 1 | 100 ms |
 | OKIN smart remote app (DewertOkin) | `okin_remote_bts` | 1 | 90 ms |
 | Older ORE remote | `okin_ore` | 1 | 300 ms |
 | OrmatekSmartBed app | `ormatek_smartbed` | 1 | 100 ms |
@@ -528,6 +530,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Simmons Blue app | `simmons_blue` | 5 | 200 ms |
 | Sleep Assist Pro | `sleep_assist_pro` | 10 | 200 ms |
 | Sleeptime Australia app | `sleeptime` | 4 | 300 ms |
+| Sleeptone app (S5000) | `sleeptone` | 3 | 200 ms |
 | Smartrest Motion Bed app | `smartrest` | 1 | 100 ms |
 | Soflier app | `soflier` | 1 | 100 ms |
 | Softide (舒福德) app | `softide_335` | 3 | 300 ms |
@@ -793,6 +796,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Motion Bed | [Layout and saved app settings](beds/ff_frame.md#motion-bed), and the bed's exact Bluetooth name. |
 | MotoMotion | [The exact Bluetooth name](beds/motomotion.md#motomotion), which selects the panel and its feature flags; preserve its case. |
 | My Side | Choose **My Side app** and the Deep Relax Smart product (standard, with Sleep, with Coaxing, or with Coaxing and Sleep). Each receiver in a two-address pair keeps its own product choice. See [My Side](beds/richmat.md#my-side). |
+| myisense | Pick the [base layout](beds/keeson.md#myisense-base) explicitly. Add the [pump](beds/myisense.md) separately for both chambers. |
 | Nerum | See the [setup steps](beds/nerum.md#detection--setup). |
 | Nisco / MLILY Supreme | Select the app, then its model, or **Automatic (recommended)** from the Bluetooth name. MLILY Supreme also offers six short model names and a normal-mattress option. Add the separate HJ_Bed sleep receiver for sleep sensing. Which side the app sends to is set with the `richmat_mh_control` action. See [Nisco](beds/richmat.md#nisco) and [MLILY Supreme](beds/richmat.md#mlily-supreme). |
 | OkimattMotion | [Choose the app manually and select its layout](beds/keeson.md#okimattmotion). The extended layout adds combined movement and Book. |
@@ -828,6 +832,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Sleep Number | [Setup confirms the transport](beds/sleep_number.md#detection) from its advertised service (Fuzion or BAM/MCR), then a Fuzion entry asks its side. Reconfigure lists both transports. |
 | Sleep Sophie | Keep the exact Bluetooth name to select the [startup queries](beds/ff_frame.md#sleep-sophie). |
 | SleepEvolution / W.Silver Products 3.x | See the [setup steps](beds/richmat.md#sleepevolution--wsilver-products-3x). |
+| Sleeptone app (S5000) | [Confirm the connection](beds/okin-nframe.md#sleeptone) by checking whether the Bluetooth device name begins with `Smartbed`, including the exact capitalization. Each side can use its own connection. |
 | Sleepy's Elite | [One question](beds/sleepys.md#home-assistant-setup) for the MFRM Sleepy's Elite app or the BOX15, BOX24 or BOX25 receiver. The [app profile](beds/sleepys.md#explicit-sleepys-elite-app-profile) asks the control box the app lists, for each physical receiver. Change an existing bed's app, control box or BOX25 dialect with **Reconfigure**. |
 | Smart Base | Choose the layout shown in the app. Refresh bed settings to check for optional light, alarm and aroma controls on the current connection. See the [Smart Base guide](beds/richmat.md#smart-base). |
 | SmartBed app | The receiver, the motor count and the bed's Bluetooth name. A CB24AB receiver also asks which side of a split bed the entry controls. See [choosing a profile](beds/smartbed.md#choosing-a-profile). |

@@ -74,6 +74,7 @@ from .const import (
     BED_TYPE_MOTOMOTION,
     BED_TYPE_OCTO,
     BED_TYPE_OKIMIKI,
+    BED_TYPE_OKIN_COWAY,
     BED_TYPE_ORMATEK_SMARTBED,
     BED_TYPE_QPLUS_APP,
     BED_TYPE_RESTONIC,
@@ -155,6 +156,8 @@ from .profiles.comfortbase import PRODUCTS as COMFORTBASE_PRODUCTS
 from .profiles.majestichome import PROFILE_CHOICES as MAJESTICHOME_PROFILES
 from .profiles.mlily_choices import PROFILE_CHOICES as MLILY_PROFILES
 from .profiles.mlily_remote import VARIANTS as MLILY_REMOTE_PROFILES
+from .profiles.myisense import LAYOUTS as MYISENSE_LAYOUTS
+from .profiles.myisense import PAIRED as MYISENSE_PAIRED
 from .profiles.okimiki import PROFILE_CHOICES as OKIMIKI_PROFILES
 from .profiles.saatva import CHOICES as SAATVA_PROFILES
 from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFILES
@@ -165,6 +168,7 @@ from .profiles.saatva import TWO_RECEIVER_PROFILES as SAATVA_TWO_RECEIVER_PROFIL
 # offline. Each bed type contributes its own frozenset, so profiles extend this
 # independently; every member must build its controller without a client.
 OFFLINE_CAPABILITY_SAFE_VARIANTS: Final[dict[str, frozenset[str]]] = {
+    "myisense": frozenset(MYISENSE_LAYOUTS),
     "instant_comfort": frozenset({"malouf", "reverie_v1", "reverie_v2"}),
     BED_TYPE_ADJUSTAMATTRESS: frozenset(v for v in ADJUSTAMATTRESS_VARIANTS if v != VARIANT_AUTO),
     BED_TYPE_COMFORT_ENHANCEMENTS: frozenset(COMFORT_ENHANCEMENTS_VARIANTS),
@@ -257,6 +261,7 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
+    "myisense_pump": "myisense mattress pump",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave",
@@ -273,6 +278,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_SOFLIER: "Soflier",
     BED_TYPE_GARDAFLEX: "Gardaflex",
     BED_TYPE_HUGEL: "Hugel / Motion Plus",
+    BED_TYPE_OKIN_COWAY: "OKIN motion Bed (Coway)",
     BED_TYPE_LUFFABENZPRO3: "LUFFABENZPRO3",
     BED_TYPE_TEMPUR_CHINA: "Tempur China",
     BED_TYPE_SHERWOOD: "Sherwood Bedding",
@@ -859,6 +865,12 @@ def build_pair_entry_data(
     for item in (left_data, right_data):
         if (app := standalone_only_app(item.get(CONF_BED_TYPE))) is not None:
             raise ValueError(f"{app} supports standalone entries only")
+    if "myisense" in (left_data.get(CONF_BED_TYPE), right_data.get(CONF_BED_TYPE)) and (
+        left_data.get(CONF_BED_TYPE) != right_data.get(CONF_BED_TYPE)
+        or left_data.get(CONF_PROTOCOL_VARIANT) not in MYISENSE_PAIRED
+        or left_data.get(CONF_PROTOCOL_VARIANT) != right_data.get(CONF_PROTOCOL_VARIANT)
+    ):
+        raise invalid("myisense_pair")
     if any(item.get(CONF_BED_TYPE) == "personal_comfort" for item in (left_data, right_data)) and any(
         item.get(CONF_BED_TYPE) != "personal_comfort"
         or item.get(CONF_PROTOCOL_VARIANT) not in {"malouf", "reverie_v1", "reverie_v2"}

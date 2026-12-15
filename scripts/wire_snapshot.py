@@ -1144,6 +1144,16 @@ def plan_commands(
                 enabled=False, slot=2, reference_time=wall,
             )), True),
         ))
+    if controller._coordinator.bed_type == "sleeptone":
+        from custom_components.adjustable_bed.alarm import AlarmRequest
+
+        for effect in ("memory_1", "memory_2", "massage", "off"):
+            alarm = AlarmRequest(
+                enabled=effect != "off", hour=6, minute=45,
+                wake_action=effect if effect != "off" else "none", reference_time=wall,
+                confirm_custom_position=effect in {"memory_1", "memory_2"},
+            )
+            plan.append(Command(f"set_alarm:{effect}", _method("configure_alarm", alarm), True))
     if controller._coordinator.bed_type == "sleeptime":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
