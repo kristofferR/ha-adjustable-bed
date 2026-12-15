@@ -10,6 +10,7 @@ from custom_components.adjustable_bed.const import (
     BED_TYPE_FSM_RELAX,
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
+    BED_TYPE_STAWETT_REMOTE,
     get_motor_pulse_defaults,
 )
 from custom_components.adjustable_bed.profiles import limoss as limoss_profiles
@@ -22,6 +23,7 @@ LIMOSS_BED_TYPES: dict[str, str] = {
     "limoss_remote": BED_TYPE_LIMOSS_REMOTE,
     "fsm_relax": BED_TYPE_FSM_RELAX,
     "caresse_limoss": BED_TYPE_CARESSE_LIMOSS,
+    "stawett_remote": BED_TYPE_STAWETT_REMOTE,
 }
 
 
@@ -31,7 +33,7 @@ def bed_types() -> dict[str, tuple[str, ...]]:
 
 _LIMOSS_NAMES = {
     "legacy": "Legacy route", "limoss_remote": "Limoss Remote", "fsm_relax": "FSM Relax",
-    "caresse_limoss": "Caresse",
+    "caresse_limoss": "Caresse", "stawett_remote": "stawett Remote",
 }
 _LIMOSS_COUNTERS = {
     "controller": "per controller; repeats resend one frame",
@@ -151,7 +153,24 @@ def render_limoss_profiles() -> str:
         "features is 0 none, 1 light, 2 massage, 3 both.",
         layouts(limoss_profiles.FSM_RELAX),
         "### Caresse key tables",
+        "Caresse and stawett Remote use the same key tables. The last number on bed "
+        "rows selects neither accessory (0), light (1), massage (2) or both (3).",
         layouts(limoss_profiles.CARESSE),
+        "### stawett Remote controls",
+        "Use the keys below with `hold_control`. On two-key beds, the bed up and "
+        "down keys replace the back keys. Accessory keys keep their usual names.",
+        _table(
+            ("Layout", "Opcode", "Button", "Held control"),
+            (
+                (layout, f"`{opcode:02X}`", label, f"`{key}`")
+                for layout, controls in (
+                    ("Bed", limoss_profiles.STAWETT_CONTROLS),
+                    ("Two-key bed", limoss_profiles.STAWETT_TWO_KEY_BED),
+                    ("Chair", limoss_profiles.STAWETT_CHAIR_CONTROLS),
+                )
+                for opcode, (key, label) in controls.items()
+            ),
+        ),
     )
 
 
