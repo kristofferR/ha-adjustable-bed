@@ -4,8 +4,8 @@
   },
   "scenarios": {
     "shus": {"bed_type": "shus", "entry_data": {"product_type": "shus_heat"}, "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 1014}], "environment": {"queue_empty": true}},
-    "shus:lift-split": {"bed_type": "shus", "entry_data": {"product_type": "shus_one", "shus_lift_layout": "split"}, "layout_id": "shus", "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 1014}], "environment": {"queue_empty": true}},
-    "shus:lift-whole": {"bed_type": "shus", "entry_data": {"product_type": "shus_one", "shus_lift_layout": "whole"}, "layout_id": "shus", "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 1014}], "environment": {"queue_empty": true}},
+    "shus:lift-split": {"bed_type": "shus", "entry_data": {"product_type": "shus_one", "shus_lift_layout": "split"}, "layout_id": "shus", "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 1014}], "environment": {"queue_empty": true, "disable_angle_sensing": false, "reconnect_on_disconnect": true}},
+    "shus:lift-whole": {"bed_type": "shus", "entry_data": {"product_type": "shus_one", "shus_lift_layout": "whole"}, "layout_id": "shus", "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 1014}], "environment": {"queue_empty": true, "disable_angle_sensing": false}},
     "shus:one": {"bed_type": "shus", "entry_data": {"product_type": "shus_one"}, "layout_id": "shus", "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 1014}], "environment": {"queue_empty": true}},
     "shus:three": {"bed_type": "shus", "entry_data": {"product_type": "shus_three"}, "layout_id": "shus", "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 1014}], "environment": {"queue_empty": true}},
     "shus:two": {"bed_type": "shus", "entry_data": {"product_type": "shus_two"}, "layout_id": "shus", "startup": ["async_discover_capabilities", "start_notify", {"wait_ms": 1014}], "environment": {"queue_empty": true}}

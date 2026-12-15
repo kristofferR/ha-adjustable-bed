@@ -1483,6 +1483,7 @@
       "yuanfang_luna:aidi",
       "yuanfang_luna:jinyatu",
       "yuanfang_luna:meimeng",
+      "yuanfang_luna:okin_two",
       "yuanfang_luna:sino_frame",
       "yuanfang_luna:sino_mattress",
       "yuanfang_luna:xiaomeng"
@@ -2821,7 +2822,8 @@
     ],
     "secret_motionbed": [
       "secret_motionbed",
-      "secret_motionbed:retry"
+      "secret_motionbed:retry",
+      "secret_motionbed:secondary"
     ],
     "serenity": [
       "customatic_zseries",
