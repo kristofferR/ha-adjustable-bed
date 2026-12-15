@@ -403,6 +403,8 @@ class ControllerStateSensorSpec:
     # Retain last reported value across BLE disconnects for this many seconds
     # before expiring to unknown (None clears immediately on disconnect).
     retention_seconds: float | None = field(default=None, kw_only=True)
+    # Optional fallback poll interval (seconds) when no other entity refreshed the sensor.
+    poll_interval_seconds: float | None = field(default=None, kw_only=True)
     # Count down integer minutes every 60 s between coarse bucket reports
     # (e.g. 30/20/10/0) until a new bucket or 0 arrives.
     countdown_bucket_minutes: int | None = field(default=None, kw_only=True)
@@ -547,6 +549,7 @@ def massage_timer_sensor_spec(
     card: CardPlacement = CARD_HIDDEN,
     attribute_keys: tuple[AnyStateKey, ...] = (),
     retention_seconds: float | None = None,
+    poll_interval_seconds: float | None = None,
     countdown_bucket_minutes: int | None = None,
     refresh_trigger_key: AnyStateKey | None = None,
 ) -> ControllerStateSensorSpec:
@@ -567,6 +570,7 @@ def massage_timer_sensor_spec(
         entity_category=None,
         device_class=SensorDeviceClass.DURATION,
         retention_seconds=retention_seconds,
+        poll_interval_seconds=poll_interval_seconds,
         countdown_bucket_minutes=countdown_bucket_minutes,
         refresh_trigger_key=refresh_trigger_key,
     )

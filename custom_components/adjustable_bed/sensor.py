@@ -52,6 +52,7 @@ _LOGGER = logging.getLogger(__name__)
 UNIT_DEGREES = "°"
 _COUNTDOWN_TICK_SECONDS: Final = 60.0
 _POST_ACTION_REFRESH_DEBOUNCE_SECONDS: Final = 0.5
+_INITIAL_SENSOR_POLL_DELAY: Final = 4.0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -346,6 +347,11 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
             if spec.retention_seconds is not None and spec.retention_seconds > 0
             else None
         )
+        self._poll_interval: float | None = (
+            float(spec.poll_interval_seconds)
+            if spec.poll_interval_seconds is not None and spec.poll_interval_seconds > 0
+            else None
+        )
         self._countdown_bucket_minutes: int | None = (
             spec.countdown_bucket_minutes
             if spec.countdown_bucket_minutes is not None and spec.countdown_bucket_minutes > 0
@@ -355,10 +361,12 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
         self._retained_value: str | int | float | datetime | None = None
         self._reported_bucket: int | None = None
         self._countdown_value: int | None = None
+        self._last_fresh_report_at: float | None = None
         self._retention_timer: asyncio.TimerHandle | None = None
         self._countdown_timer: asyncio.TimerHandle | None = None
         self._refresh_timer: asyncio.TimerHandle | None = None
         self._refresh_task: asyncio.Task[None] | None = None
+        self._poll_task: asyncio.Task[None] | None = None
         self._seen_refresh_trigger: object = (
             coordinator.controller_state.get(spec.refresh_trigger_key)
             if spec.refresh_trigger_key is not None
@@ -372,9 +380,17 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
         self._unregister_callback = self._coordinator.register_controller_state_callback(
             self._handle_controller_state_update
         )
+        if self._poll_interval is not None:
+            self._poll_task = self.hass.async_create_background_task(
+                self._async_sensor_poll_loop(),
+                name=f"adjustable_bed_sensor_poll_{self._coordinator.address}_{self._spec.key}",
+            )
 
     async def async_will_remove_from_hass(self) -> None:
         """Unsubscribe from controller-state changes."""
+        poll_task, self._poll_task = self._poll_task, None
+        if poll_task is not None:
+            poll_task.cancel()
         self._cancel_retention_timer()
         self._cancel_countdown_timer()
         self._cancel_refresh_timer()
@@ -500,12 +516,66 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
             if self._refresh_task is asyncio.current_task():
                 self._refresh_task = None
 
+    def _loop_time(self) -> float | None:
+        hass = getattr(self, "hass", None)
+        return hass.loop.time() if hass is not None else None
+
+    async def _async_sensor_poll_loop(self) -> None:
+        """Fallback periodic poll when no other entity refreshed telemetry recently."""
+        assert self._poll_interval is not None
+        delay = _INITIAL_SENSOR_POLL_DELAY
+        try:
+            while True:
+                await asyncio.sleep(delay)
+                delay = self._poll_interval
+                await self._async_poll_sensor_once()
+        except asyncio.CancelledError:
+            raise
+        finally:
+            if self._poll_task is asyncio.current_task():
+                self._poll_task = None
+
+    async def _async_poll_sensor_once(self) -> None:
+        """Poll telemetry only if no fresh report arrived within the poll interval."""
+        if self._poll_interval is None or self._coordinator.is_connecting:
+            return
+        now = self._loop_time()
+        if (
+            now is not None
+            and self._last_fresh_report_at is not None
+            and (now - self._last_fresh_report_at) < self._poll_interval
+        ):
+            return
+        already_connected = self._coordinator.is_connected
+        try:
+            await self._coordinator.async_execute_controller_query(
+                lambda ctrl: ctrl.async_poll_light_state(),
+                cancel_running=False,
+                skip_disconnect=already_connected,
+                preemptible=True,
+                preserve_idle_deadline=already_connected,
+            )
+        except asyncio.CancelledError:
+            task = asyncio.current_task()
+            if task is not None and task.cancelling():
+                raise
+            _LOGGER.debug("Background sensor poll preempted for %s", self._coordinator.address)
+            return
+        except (HomeAssistantError, BleakError, ConnectionError, TimeoutError, RuntimeError) as err:
+            _LOGGER.debug("Background sensor poll skipped for %s: %s", self._coordinator.address, err)
+            return
+        live = self._coordinator.controller_state.get(self._spec.state_key)
+        if isinstance(live, (str, int, float, datetime)) and not isinstance(live, bool):
+            self._last_fresh_report_at = self._loop_time()
+            if self._retention_seconds is not None:
+                self._arm_retention_timer()
+
     @callback
     def _handle_controller_state_update(self, state: ControllerState) -> None:
         """Refresh when this sensor or one of its attributes changed."""
         if self._refresh_trigger_key is not None and self._refresh_trigger_key in state:
             trigger = state[self._refresh_trigger_key]
-            if trigger != self._seen_refresh_trigger:
+            if type(trigger) is int and trigger != self._seen_refresh_trigger:
                 self._seen_refresh_trigger = trigger
                 self._schedule_post_action_refresh()
         watched = {self._spec.state_key, *self._spec.attribute_keys}
@@ -529,6 +599,7 @@ class AdjustableBedControllerStateSensor(AdjustableBedEntity, SensorEntity):
                     self._reported_bucket = None
                     self._countdown_value = None
             else:
+                self._last_fresh_report_at = self._loop_time()
                 if self._retention_seconds is not None:
                     self._arm_retention_timer()
                 if self._countdown_bucket_minutes is not None and type(value) is int:

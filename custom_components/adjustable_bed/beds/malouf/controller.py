@@ -39,6 +39,7 @@ from ...const import (
     MALOUF_MEMORY_SLOTS_AUTO,
 )
 from ...controller_state import StateUpdate
+from ...errors import invalid
 from ...profiles import keeson as keeson_profiles
 from ...profiles.malouf import NEW_OKIN, MaloufRouteProfile
 from ...state_keys import UNDER_BED_LIGHTS_ON, UNDER_BED_LIGHTS_TOGGLED
@@ -364,6 +365,7 @@ class _MaloufOkinFeedbackController(BedController):
                     "malouf_massage_remaining",
                     MASSAGE_REMAINING_MINUTES,
                     retention_seconds=retention,
+                    poll_interval_seconds=self.light_state_poll_interval,
                     countdown_bucket_minutes=(
                         malouf_state.MASSAGE_COUNTDOWN_BUCKET_MINUTES
                         if retention is not None
@@ -419,31 +421,37 @@ class _MaloufOkinFeedbackController(BedController):
                 and getattr(self._coordinator, "connection_generation", None) == conn_generation
             )
 
-        def show(delivery: Delivery) -> None:
-            if delivery is not Delivery.SENT or not is_current():
+        updates: tuple[StateUpdate, ...]
+        if not self.supports_light_state_feedback:
+            updates = ()
+        elif turns_off:
+            updates = (MASSAGE_REMAINING_MINUTES(0),)
+        elif (
+            self._transport_key == "okin_legacy"
+            and self.light_state_retention_seconds is not None
+        ):
+            prev_seq = self._coordinator.controller_state.get(
+                malouf_state.MASSAGE_ACTION_SEQUENCE
+            )
+            next_seq = prev_seq + 1 if type(prev_seq) is int else 1
+            updates = (malouf_state.MASSAGE_ACTION_SEQUENCE(next_seq),)
+        else:
+            updates = ()
+
+        def remember(delivery: Delivery) -> None:
+            if not turns_off or not self.supports_light_state_feedback or not is_current():
                 return
-            if not self.supports_light_state_feedback:
-                return
-            if turns_off:
+            if delivery is Delivery.SENT:
                 self._massage_remaining = 0
                 if self._transport_key == "okin_legacy":
                     self._massage_off_settle_until = (
                         self._loop_time() + malouf_state.LEGACY_LIGHT_TOGGLE_SETTLE_SECONDS
                     )
-                self.forward_controller_state_updates(MASSAGE_REMAINING_MINUTES(0))
-            elif (
-                self._transport_key == "okin_legacy"
-                and self.light_state_retention_seconds is not None
-            ):
-                prev_seq = self._coordinator.controller_state.get(
-                    malouf_state.MASSAGE_ACTION_SEQUENCE
-                )
-                next_seq = prev_seq + 1 if type(prev_seq) is int else 1
-                self.forward_controller_state_updates(
-                    malouf_state.MASSAGE_ACTION_SEQUENCE(next_seq)
-                )
+            elif delivery is Delivery.PARTIAL:
+                self._massage_remaining = None
+                self._massage_off_settle_until = 0.0
 
-        with delivered(show):
+        with self.sent_state(*updates, is_current=is_current), delivered(remember):
             await write_action()
 
     async def _light_known(self) -> bool:
@@ -460,14 +468,18 @@ class _MaloufOkinFeedbackController(BedController):
         ):
             return False
         if self._light_status is None:
-            raise ValueError("Light state is unknown; use the native light toggle")
+            raise invalid("light_state_unknown")
         return True
 
     async def _write_light_toggle_with_state(
-        self, write_toggle: Callable[[], Awaitable[None]]
+        self,
+        write_toggle: Callable[[], Awaitable[None]],
+        *,
+        expected_target: bool | None = None,
     ) -> None:
         """Deliver one light toggle and synchronize cached state on delivery."""
         previous = self._light_status
+        target = (not previous) if previous is not None else expected_target
         generation = self._light_state_generation
         client = self.client
         conn_generation = getattr(self._coordinator, "connection_generation", None)
@@ -480,30 +492,30 @@ class _MaloufOkinFeedbackController(BedController):
                 and getattr(self._coordinator, "connection_generation", None) == conn_generation
             )
 
-        def show(delivery: Delivery) -> None:
-            if not is_current():
-                return
-            if previous is None:
-                if delivery is Delivery.SENT and self.light_state_retention_seconds is not None:
-                    prev_seq = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
-                    next_seq = prev_seq + 1 if type(prev_seq) is int else 1
-                    self.forward_controller_state_updates(UNDER_BED_LIGHTS_TOGGLED(next_seq))
+        updates: tuple[StateUpdate, ...]
+        if target is not None:
+            updates = (UNDER_BED_LIGHTS_ON(target),)
+        elif self.light_state_retention_seconds is not None:
+            prev_seq = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
+            next_seq = prev_seq + 1 if type(prev_seq) is int else 1
+            updates = (UNDER_BED_LIGHTS_TOGGLED(next_seq),)
+        else:
+            updates = ()
+
+        def remember(delivery: Delivery) -> None:
+            if target is None or not is_current():
                 return
             if delivery is Delivery.SENT:
-                self._light_status = 0 if previous else 1
+                self._light_status = 1 if target else 0
                 if self._transport_key == "okin_legacy":
                     self._light_toggle_settle_until = (
                         self._loop_time() + malouf_state.LEGACY_LIGHT_TOGGLE_SETTLE_SECONDS
                     )
-                self.forward_controller_state_updates(
-                    UNDER_BED_LIGHTS_ON(bool(self._light_status))
-                )
             elif delivery is Delivery.PARTIAL:
                 self._light_status = None
                 self._light_toggle_settle_until = 0.0
-                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
 
-        with delivered(show):
+        with self.sent_state(*updates, is_current=is_current), delivered(remember):
             await write_toggle()
 
     async def lights_on(self) -> None:
@@ -907,8 +919,10 @@ class MaloufNewOkinController(ProfileExecution[MaloufRouteProfile], _MaloufOkinF
 
     async def massage_off(self) -> None:
         await self._write_massage_action(
-            lambda: self._write_status_action("massage_off"), turns_off=True
+            lambda: self.write_command(self._frame("massage_off")), turns_off=True
         )
+        if self.profile.status_query and self.supports_light_state_feedback:
+            await self.write_command(malouf_codec.STATUS_QUERY)
 
     async def massage_toggle(self) -> None:
         """Step the massage timer."""
@@ -1197,6 +1211,13 @@ class MaloufLegacyOkinController(
         """Toggle lights."""
         await self._write_light_toggle_with_state(
             lambda: self.write_command(self._build_command(MaloufCommands.LIGHT_SWITCH))
+        )
+
+    async def lights_set_from_retained(self, target: bool) -> None:
+        """Toggle lights immediately toward retained target state."""
+        await self._write_light_toggle_with_state(
+            lambda: self.write_command(self._build_command(MaloufCommands.LIGHT_SWITCH)),
+            expected_target=target,
         )
 
     # Massage control

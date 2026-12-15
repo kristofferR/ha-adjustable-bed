@@ -1169,6 +1169,11 @@ class BedController(GattWriter):
         """Toggle immediately from retained state on slow passive feedback links."""
         return False
 
+    async def lights_set_from_retained(self, target: bool) -> None:
+        """Toggle immediately toward ``target`` using retained entity state."""
+        del target
+        await self.lights_toggle()
+
     async def async_poll_light_state(self) -> None:
         """Refresh reported light state on the current connection."""
         state = self._coordinator.controller_state

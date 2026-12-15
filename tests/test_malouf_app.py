@@ -1184,3 +1184,16 @@ async def test_legacy_app_reassembles_split_f4_frames_during_lights_off() -> Non
     assert ctrl.light_state_retention_seconds == 180.0
     assert make_controller("richmat_framed", "S750").light_state_poll_interval is None
     assert make_controller("okin_custom", "S750").light_state_retention_seconds is None
+
+    # Retained-state fast toggle synchronizes controller _light_status and settle window
+    # so a stale OFF notification does not cause a follow-up lights_on() to double-toggle.
+    ctrl.on_disconnect()
+    ctrl.client.write_gatt_char.reset_mock()
+    await ctrl.lights_set_from_retained(True)
+    assert written(ctrl) == [bytes.fromhex("e6fe16000002000003")]
+    ctrl._notification_handler(
+        sender, bytearray.fromhex("f4fe1600000000000000001000000000000000ff")
+    )
+    ctrl.client.write_gatt_char.reset_mock()
+    await ctrl.lights_on()
+    assert written(ctrl) == []

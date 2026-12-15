@@ -880,14 +880,17 @@ class TestMaloufStateFeedback:
         coordinator = AdjustableBedCoordinator(hass, mock_malouf_legacy_config_entry)
         assert await coordinator.async_connect() is True
 
+        from homeassistant.exceptions import ServiceValidationError
+
         with (
             patch(
                 "custom_components.adjustable_bed.beds.malouf.state.LEGACY_LIGHT_REPORT_WAIT_SECONDS",
                 0,
             ),
-            pytest.raises(ValueError, match="Light state is unknown"),
+            pytest.raises(ServiceValidationError) as err,
         ):
             await coordinator.controller.lights_off()
+        assert err.value.translation_key == "light_state_unknown"
 
         coordinator.cancel_command.set()
         await coordinator.controller.lights_on()
@@ -1110,11 +1113,14 @@ class TestMaloufStateFeedback:
         ]
 
         # If the BLE link drops mid-wait, await_report returns immediately instead of waiting 6s.
+        from homeassistant.exceptions import ServiceValidationError
+
         coordinator.controller.on_disconnect()
         mock_bleak_client.is_connected = False
         async with asyncio.timeout(0.5):
-            with pytest.raises(ValueError, match="Light state is unknown"):
+            with pytest.raises(ServiceValidationError) as err:
                 await coordinator.controller.lights_on()
+        assert err.value.translation_key == "light_state_unknown"
 
     async def test_legacy_okin_poll_capabilities_and_stale_toggle_bounce_suppression(
         self,
@@ -1200,4 +1206,16 @@ class TestMaloufStateFeedback:
             sender, bytearray.fromhex("f4fe160000000000000000100000000000000001")
         )
         assert coordinator.controller_state[MASSAGE_REMAINING_MINUTES] == 10
+
+        # Retained-state fast toggle synchronizes controller _light_status and settle window
+        # so an immediate stale OFF frame does not cause a second turn_on to double-toggle.
+        ctrl.on_disconnect()
+        mock_bleak_client.write_gatt_char.reset_mock()
+        await ctrl.lights_set_from_retained(True)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        ctrl._notification_handler(sender, off_chunk)
+        assert coordinator.controller_state[UNDER_BED_LIGHTS_ON] is True
+        mock_bleak_client.write_gatt_char.reset_mock()
+        await ctrl.lights_on()
+        assert mock_bleak_client.write_gatt_char.call_args_list == []
 

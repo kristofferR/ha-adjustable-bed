@@ -1031,6 +1031,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
                 cancel_running=False,
                 skip_disconnect=already_connected,
                 preemptible=True,
+                preserve_idle_deadline=already_connected,
             )
         except asyncio.CancelledError:
             task = asyncio.current_task()
@@ -1178,7 +1179,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             generation = self._state_generation
             if self._can_fast_toggle(ctrl, True):
                 fast_toggled = True
-                await ctrl.lights_toggle()
+                await ctrl.lights_set_from_retained(True)
             else:
                 await ctrl.lights_on()
 
@@ -1219,7 +1220,7 @@ class AdjustableBedOnOffLight(AdjustableBedEntity, RestoreEntity, LightEntity):
             generation = self._state_generation
             if self._can_fast_toggle(ctrl, False):
                 fast_toggled = True
-                await ctrl.lights_toggle()
+                await ctrl.lights_set_from_retained(False)
             else:
                 await ctrl.lights_off()
 

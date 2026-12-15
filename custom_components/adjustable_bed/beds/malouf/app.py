@@ -235,23 +235,21 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
             client = self.client
             conn_generation = getattr(self._coordinator, "connection_generation", None)
 
-            def show(delivery: Delivery) -> None:
-                if (
-                    delivery is Delivery.SENT
-                    and self.client is client
+            def is_current() -> bool:
+                return (
+                    self.client is client
                     and (client is None or client.is_connected)
                     and getattr(self._coordinator, "connection_generation", None)
                     == conn_generation
-                ):
-                    prev_seq = self._coordinator.controller_state.get(
-                        malouf_state.MASSAGE_ACTION_SEQUENCE
-                    )
-                    next_seq = prev_seq + 1 if type(prev_seq) is int else 1
-                    self.forward_controller_state_updates(
-                        malouf_state.MASSAGE_ACTION_SEQUENCE(next_seq)
-                    )
+                )
 
-            with delivered(show):
+            prev_seq = self._coordinator.controller_state.get(
+                malouf_state.MASSAGE_ACTION_SEQUENCE
+            )
+            next_seq = prev_seq + 1 if type(prev_seq) is int else 1
+            with self.sent_state(
+                malouf_state.MASSAGE_ACTION_SEQUENCE(next_seq), is_current=is_current
+            ):
                 await self.write_command(self._frame(action))
         else:
             await self.write_command(self._frame(action))
@@ -740,11 +738,12 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
         if await self._light_known() and self._light_status:
             await self.lights_toggle()
 
-    async def lights_toggle(self) -> None:
+    async def _lights_toggle(self, *, expected_target: bool | None = None) -> None:
         self._require_function("light")
         frame = self._frame("light")
         query_after = self._route.status_query and "light" in self.profile.status_actions
         previous = self._light_status
+        target = (not previous) if previous is not None else expected_target
         generation = self._light_state_generation
         client = self.client
         conn_generation = getattr(self._coordinator, "connection_generation", None)
@@ -757,33 +756,39 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
                 and getattr(self._coordinator, "connection_generation", None) == conn_generation
             )
 
-        def show(delivery: Delivery) -> None:
-            if not is_current():
-                return
-            if previous is None:
-                if delivery is Delivery.SENT and self.light_state_retention_seconds is not None:
-                    prev_seq = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
-                    next_seq = prev_seq + 1 if type(prev_seq) is int else 1
-                    self.forward_controller_state_updates(UNDER_BED_LIGHTS_TOGGLED(next_seq))
+        updates: tuple[StateUpdate, ...]
+        if target is not None:
+            updates = (UNDER_BED_LIGHTS_ON(target),)
+        elif self.light_state_retention_seconds is not None:
+            prev_seq = self._coordinator.controller_state.get(UNDER_BED_LIGHTS_TOGGLED)
+            next_seq = prev_seq + 1 if type(prev_seq) is int else 1
+            updates = (UNDER_BED_LIGHTS_TOGGLED(next_seq),)
+        else:
+            updates = ()
+
+        def remember(delivery: Delivery) -> None:
+            if target is None or not is_current():
                 return
             if delivery is Delivery.SENT:
-                self._light_status = 0 if previous else 1
+                self._light_status = 1 if target else 0
                 if self._transport == "okin_legacy":
                     self._light_toggle_settle_until = (
                         self._loop_time() + malouf_state.LEGACY_LIGHT_TOGGLE_SETTLE_SECONDS
                     )
-                self.forward_controller_state_updates(
-                    UNDER_BED_LIGHTS_ON(bool(self._light_status))
-                )
             elif delivery is Delivery.PARTIAL:
                 self._light_status = None
                 self._light_toggle_settle_until = 0.0
-                self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(None))
 
-        with delivered(show):
+        with self.sent_state(*updates, is_current=is_current), delivered(remember):
             await self.write_command(frame)
         if query_after:
             await self.write_command(codec.STATUS_QUERY)
+
+    async def lights_toggle(self) -> None:
+        await self._lights_toggle()
+
+    async def lights_set_from_retained(self, target: bool) -> None:
+        await self._lights_toggle(expected_target=target)
 
     @property
     def supports_massage(self) -> bool:
@@ -949,6 +954,7 @@ class MaloufAppController(ProfileExecution[MaloufAppProfile], BedController):
                     "malouf_massage_remaining",
                     MASSAGE_REMAINING_MINUTES,
                     retention_seconds=retention,
+                    poll_interval_seconds=self.light_state_poll_interval,
                     countdown_bucket_minutes=(
                         malouf_state.MASSAGE_COUNTDOWN_BUCKET_MINUTES
                         if retention is not None

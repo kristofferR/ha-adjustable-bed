@@ -194,6 +194,21 @@ async def test_retained_feedback_light_poll_updates_state_and_handles_contention
     await light._async_poll_light_once()
     assert light.is_on is False
     assert runtime.async_execute_controller_query.await_args.kwargs["skip_disconnect"] is False
+    assert (
+        runtime.async_execute_controller_query.await_args.kwargs["preserve_idle_deadline"]
+        is False
+    )
+
+    # Polling on an already-open link preserves the existing idle disconnect deadline.
+    runtime.is_connected = True
+    runtime.controller = controller
+    await light._async_poll_light_once()
+    assert runtime.async_execute_controller_query.await_args.kwargs["skip_disconnect"] is True
+    assert (
+        runtime.async_execute_controller_query.await_args.kwargs["preserve_idle_deadline"] is True
+    )
+    runtime.is_connected = False
+    runtime.controller = None
 
     # Contention (e.g. vendor phone app connected) is swallowed quietly while retaining state.
     runtime.async_execute_controller_query.side_effect = BleakError("Device busy")
@@ -217,6 +232,7 @@ async def test_retained_fast_toggle_flips_immediately_without_waiting_for_teleme
         light_state_uses_retained_fast_toggle=True,
     )
     controller.lights_toggle = AsyncMock()
+    controller.lights_set_from_retained = AsyncMock()
     controller.lights_on = AsyncMock()
     controller.lights_off = AsyncMock()
     runtime = MagicMock(
@@ -249,9 +265,9 @@ async def test_retained_fast_toggle_flips_immediately_without_waiting_for_teleme
     light._handle_connection_state_update(False)
     assert light.is_on is False
 
-    # Turning ON while retained OFF toggles immediately without calling lights_on().
+    # Turning ON while retained OFF toggles immediately via lights_set_from_retained(True).
     await light.async_turn_on()
-    assert controller.lights_toggle.await_count == 1
+    controller.lights_set_from_retained.assert_awaited_once_with(True)
     assert controller.lights_on.await_count == 0
     assert light.is_on is True
 
@@ -272,9 +288,10 @@ async def test_retained_fast_toggle_flips_immediately_without_waiting_for_teleme
     await light.async_turn_on()
     assert controller.lights_on.await_count == 1
 
-    # Turning OFF while retained ON toggles immediately without calling lights_off().
+    # Turning OFF while retained ON toggles immediately via lights_set_from_retained(False).
     await light.async_turn_off()
-    assert controller.lights_toggle.await_count == 2
+    assert controller.lights_set_from_retained.await_count == 2
+    assert controller.lights_set_from_retained.await_args.args == (False,)
     assert controller.lights_off.await_count == 0
     assert light.is_on is False
 
