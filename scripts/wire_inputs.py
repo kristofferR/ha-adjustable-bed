@@ -34,6 +34,8 @@ class Scenario:
     factory_kwargs: dict[str, Any] = field(default_factory=dict)
     # Exact ValueError detail and evidence for a deliberate invalid selection.
     rejected_selection: dict[str, str] | None = None
+    # A notify-capable layout that lacks the app's required acknowledged writer.
+    rejected_writer: dict[str, str] | None = None
     # Scripted notifications, see ``FakeClient``.
     # ``before:<action>`` delivers a fresh report for an independent action.
     replies: dict[str, str] = field(default_factory=dict)

@@ -140,6 +140,9 @@ Schema 4 adds these replay inputs and outputs:
   may retain downstream probes without traffic. ``detach_client`` clears the
   coordinator link after the exact setup failure. A connect_only refusal
   records exactly the stated number of rejected reads at the given UUID.
+  An explicit ``setup.rejected_writer`` instead requires successful subscription
+  and the exact write-property refusal on all controls, including both lease
+  attempts. No command frame can reach that layout.
   ``call.start`` lists ordered startup actions. Session hooks use the active
   link, :none passes no session, and :subscribed acknowledges a preexisting
   subscription. next_generation increments the connection generation.
@@ -2492,6 +2495,7 @@ def _setup(scenario: Scenario, layout: dict[str, Any]) -> dict[str, Any]:
         "factory_kwargs": kwargs,
         **({"rejected_selection": scenario.rejected_selection}
            if scenario.rejected_selection is not None else {}),
+        **({"rejected_writer": scenario.rejected_writer} if scenario.rejected_writer is not None else {}),
         "gatt": gatt,
         **({"environment": scenario.environment} if scenario.environment else {}),
         "layout_id": scenario.layout_id,
@@ -3513,7 +3517,7 @@ async def replay(
                 entry = snapshot["scenarios"][sid]
                 info = entry["info"]
                 if require_full:
-                    wire_store.require_full(entry)
+                    wire_store.require_full(entry, snapshot)
                 for instant in (0, 1):
                     wire_contract.timeline(entry, snapshot["chars"], instant, write_ms=settings["write_ms"])
                 scenario, layout = _restore(sid, info)

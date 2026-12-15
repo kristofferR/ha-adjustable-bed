@@ -80,6 +80,12 @@ harness. Never patch the production controller to get a passing capture.
    `rejected_selection` in its scenario input with the exact ValueError
    `detail` and a `reason` supported by the app. Both attempts must fail
    before any activity. Preserve positive scenarios for selectable products.
+   When subscription succeeds but the target only offers unacknowledged
+   writes, an app that explicitly requires WRITE can exercise a
+   `rejected_writer` layout. Record its `uuid`, exact BleakError `detail`
+   and evidence-backed `reason`. Both lease attempts stay in the plan.
+   Pair every rejected control with the same working call on a compatible
+   layout and test both passes. A silent device alone is insufficient.
 6. Test a valid exchange and an altered input. Check independent bytes,
    response mode, characteristic, time, decoded publications and cleanup
    as applicable. If a write-only protocol has no receive parser, change a
