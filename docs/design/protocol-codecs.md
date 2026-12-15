@@ -79,6 +79,16 @@ The standalone `svane` bed type builds its JMC400 route and both of its routes'
 lamp frames through `codec/jmc.py`, from the Svane Remote profile; its default
 route writes LinonPI frames, so its controller is not a profile over the codec.
 
+## iCtrl X1
+
+The [iCtrl X1](../beds/ictrl-x1.md) profile uses `codec/ictrl_x1.py`.
+Its query, key and target frames start with a single FF and a count of
+remaining bytes. Only the payload contributes to the one-byte sum.
+The FFFF frame encoder adds a different header and length, and Richmat's
+sum includes the header. Neither reproduces the X1 literals in
+`tests/ictrl_x1_vectors.py`. The profile owns the entry selectors and
+Home values, including the distinct layout 20 selector and target.
+
 ## Snore Monitor BED records
 
 Snore Monitor 2.3.8's literals require `codec/onlysnore.py`.

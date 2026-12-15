@@ -60,6 +60,27 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+def ictrl_x1_cases() -> Iterator[Case]:
+    """The entry reply picks the controls. Stored local slots supply the recall targets."""
+    from dataclasses import replace
+
+    from tests.ictrl_x1_vectors import DIRECTIONS, LAYOUTS, MEMORIES, QUERY, STOP
+
+    for number, (_, motors, home) in LAYOUTS.items():
+        setup = scenario(f"ictrl_x1:{number}" if number else "ictrl_x1")
+        rows = {"query": bytes.fromhex(QUERY), "stop": bytes.fromhex(STOP)}
+        rows.update({
+            key: bytes.fromhex(frame) for key, frame in DIRECTIONS.items()
+            if key.split("_")[0] in motors
+        })
+        if home:
+            rows["home"] = bytes.fromhex(home)
+        if number < 10:
+            setup = replace(setup, restored_state={str(n): v[0] for n, v in MEMORIES.items()})
+            rows.update({f"recall_{n}": bytes.fromhex(v[1]) for n, v in MEMORIES.items()})
+        yield Case("ictrl_x1", str(number), setup, rows)
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -321,6 +342,7 @@ def mlily_remote_cases() -> Iterator[Case]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    ictrl_x1_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,

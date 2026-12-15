@@ -92,6 +92,7 @@ from .const import (
     BED_TYPE_HUSH_BASE,
     BED_TYPE_HUSH_SLEEP_MM,
     BED_TYPE_HUSH_SLEEP_SXB,
+    BED_TYPE_ICTRL_X1,
     BED_TYPE_ISLEEP,
     BED_TYPE_JALON,
     BED_TYPE_JALON_BED,
@@ -363,6 +364,10 @@ _BED_TRAITS: Final[dict[str, BedTraits]] = {
     "ormatek": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
     "dorsal": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5.0),
     "berun": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, connection_timeout=5),
+    BED_TYPE_ICTRL_X1: replace(
+        _NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False,
+        session_bound_stop=True, scoped_hold_release=True, single_command_target=True,
+    ),
     "nerum": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True),
     "relax_motion": _NO_ANGLES_SCOPED,
     "easyctrl": replace(_NO_ANGLES_SCOPED, owns_device_info_reads=True, single_address_native_both=False),

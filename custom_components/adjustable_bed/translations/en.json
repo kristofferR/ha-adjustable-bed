@@ -4836,6 +4836,24 @@
       "adjustable_bed_speech": {
         "name": "{action}"
       },
+      "ictrl_reclining_up": {
+        "name": "Recline"
+      },
+      "ictrl_reclining_down": {
+        "name": "Sit upright"
+      },
+      "ictrl_headrest_up": {
+        "name": "Raise headrest"
+      },
+      "ictrl_headrest_down": {
+        "name": "Lower headrest"
+      },
+      "ictrl_home": {
+        "name": "Home"
+      },
+      "ictrl_snapshot": {
+        "name": "Stop and refresh position"
+      },
       "smart_comfort_home": {
         "name": "Home"
       },
@@ -6575,6 +6593,12 @@
       "paramount_gearing": {
         "name": "Linked motion"
       },
+      "ictrl_reclining": {
+        "name": "Reclining"
+      },
+      "ictrl_headrest": {
+        "name": "Headrest"
+      },
       "smart_comfort_reclining": {
         "name": "Reclining"
       },
@@ -6841,6 +6865,9 @@
       }
     },
     "sensor": {
+      "ictrl_position_received": {
+        "name": "Last position received"
+      },
       "shus_left_current_firmness": {
         "name": "Left current firmness"
       },
@@ -9818,6 +9845,9 @@
       },
       "ergobq_fault_foot_motor": {
         "name": "Foot motor fault"
+      },
+      "ictrl_preset_pending": {
+        "name": "Preset in progress"
       },
       "ergobq_fault_headrest_motor": {
         "name": "Headrest motor fault"
@@ -18350,6 +18380,15 @@
     },
     "memory_programming_not_supported": {
       "message": "{device_name} cannot save memory presets."
+    },
+    "ictrl_gatt_missing": {
+      "message": "The selected device lacks the Bluetooth controls required by iCtrl X1."
+    },
+    "ictrl_no_reply": {
+      "message": "The bed did not send a position report. Reconnect the bed and try again."
+    },
+    "ictrl_save_failed": {
+      "message": "Home Assistant could not save memory {preset}. Check the available storage and try again."
     },
     "memory_slot_empty": {
       "message": "Memory {preset} on {device_name} is empty. Save a position to it first."
