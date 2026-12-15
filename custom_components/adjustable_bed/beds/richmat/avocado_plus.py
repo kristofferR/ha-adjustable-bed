@@ -66,7 +66,8 @@ async def _press(controller: BedController, *, code: int, long: bool = False) ->
 
 
 async def _refresh(controller: BedController) -> None:
-    await require_controller(controller, AvocadoPlusController).refresh_alarms()
+    # A sequential pair releases this side as soon as the button returns.
+    await require_controller(controller, AvocadoPlusController).refresh_alarms(collect=True)
 
 
 class AvocadoPlusController(FixedRichmatAppController):
@@ -459,7 +460,7 @@ class AvocadoPlusController(FixedRichmatAppController):
             for slot, record in previous.items():
                 if self._records.get(slot) is record:
                     del self._records[slot]
-            if previous or collect:
+            if previous or (collect and not self._records):
                 self._publish_records()
 
         with delivered(refreshed):

@@ -16,7 +16,7 @@ from homeassistant.const import CONF_ADDRESS, CONF_NAME
 from homeassistant.data_entry_flow import FlowResultType
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import const
+from custom_components.adjustable_bed import _async_ensure_paired_device_registry, const
 from custom_components.adjustable_bed.bed_traits import reads_positions
 from custom_components.adjustable_bed.beds.richmat import avocado_plus, avocado_services, fixed
 from custom_components.adjustable_bed.beds.richmat.avocado_plus import AvocadoPlusController
@@ -26,7 +26,10 @@ from custom_components.adjustable_bed.codec import richmat as codec
 from custom_components.adjustable_bed.config_flow import AdjustableBedConfigFlow
 from custom_components.adjustable_bed.coordinator import AdjustableBedCoordinator
 from custom_components.adjustable_bed.detection import detect_bed_type_detailed
-from custom_components.adjustable_bed.paired_coordinator import PairedBedCoordinator
+from custom_components.adjustable_bed.paired_coordinator import (
+    PairedBedCoordinator,
+    entity_runtimes,
+)
 from custom_components.adjustable_bed.pairing import build_pair_entry_data
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import avocado_plus as app
@@ -472,13 +475,13 @@ async def sequential_pair(hass, runtime):
         await pair.async_shutdown()
 
 
-@pytest.mark.parametrize("fallback", [False, True])
+@pytest.mark.parametrize("via", ["service", "fallback", "button", "button_during_write"])
 async def test_listing_collects_each_sequential_side_without_reusing_it_for_edits(
-    hass, sequential_pair, monkeypatch, fallback
+    hass, sequential_pair, monkeypatch, via
 ):
     left, client, call, pair = sequential_pair
     right = pair.children["right"]
-    if fallback:
+    if via == "fallback":
         pair._connection_mode = const.PAIR_CONNECTION_MODE_AUTO
         original = avocado_services._preflight_each
 
@@ -498,7 +501,10 @@ async def test_listing_collects_each_sequential_side_without_reusing_it_for_edit
         if frame == query:
             slot = next(slots)
             record = codec.record_20_len(5, 1, 2, (slot, 0, 7, 30, 88, 1))
-            asyncio.get_running_loop().call_later(0.1, emit, client, record)
+            if via == "button_during_write":
+                emit(client, record)
+            else:
+                asyncio.get_running_loop().call_later(0.1, emit, client, record)
 
     client.write_gatt_char.side_effect = reply
     with (
@@ -508,7 +514,17 @@ async def test_listing_collects_each_sequential_side_without_reusing_it_for_edit
         ),
         virtual_clock(),
     ):
-        await call("avocado_alarm", operation="list")
+        if via.startswith("button"):
+            _async_ensure_paired_device_registry(hass, pair.entry, pair)
+            for runtime in entity_runtimes(pair):
+                refresh = next(
+                    button
+                    for button in _button_entities_for(hass, runtime)
+                    if button.unique_id.endswith("avocado_refresh_alarms")
+                )
+                await refresh.async_press()
+        else:
+            await call("avocado_alarm", operation="list")
         await call("goto_preset", preset=1)
     assert frames(client).count(query) == 2
     for child, slot in ((left, 3), (right, 6)):
