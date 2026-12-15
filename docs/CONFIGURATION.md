@@ -499,6 +499,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | meise.motion app | `meise_motion` | 1 | 200 ms |
 | Morpheus Bed app | `morpheus` | 1 | 300 ms |
 | MOTECK TBA5 | `moteck_tba5` | 10 | 80 ms |
+| myisense app (adjustable base) | `myisense` | 1 | 150 ms |
 | N32 Motion Bed app | `n32_motion_bed` | 5 | 200 ms |
 | NeomotionF app | `neomotion` | 1 | 100 ms |
 | OCTO Smart Control | `octo` | 3 | 350 ms |
@@ -794,6 +795,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Motion Bed | [Layout and saved app settings](beds/ff_frame.md#motion-bed), and the bed's exact Bluetooth name. |
 | MotoMotion | [The exact Bluetooth name](beds/motomotion.md#motomotion), which selects the panel and its feature flags; preserve its case. |
 | My Side | Choose **My Side app** and the Deep Relax Smart product (standard, with Sleep, with Coaxing, or with Coaxing and Sleep). Each receiver in a two-address pair keeps its own product choice. See [My Side](beds/richmat.md#my-side). |
+| myisense | Pick the [base layout](beds/keeson.md#myisense-base) explicitly. Add the [pump](beds/myisense.md) separately for both chambers. |
 | Nerum | See the [setup steps](beds/nerum.md#detection--setup). |
 | Nisco / MLILY Supreme | Select the app, then its model, or **Automatic (recommended)** from the Bluetooth name. MLILY Supreme also offers six short model names and a normal-mattress option. Add the separate HJ_Bed sleep receiver for sleep sensing. Which side the app sends to is set with the `richmat_mh_control` action. See [Nisco](beds/richmat.md#nisco) and [MLILY Supreme](beds/richmat.md#mlily-supreme). |
 | OkimattMotion | [Choose the app manually and select its layout](beds/keeson.md#okimattmotion). The extended layout adds combined movement and Book. |

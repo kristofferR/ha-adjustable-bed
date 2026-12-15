@@ -4229,6 +4229,14 @@ SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
                              CONF_MOTOR_PULSE_DELAY_MS: 100 if data[CONF_PRODUCT_TYPE] == "2" else 200},
         title=lambda _data: "BetterLiving2",
     ),
+    "myisense": SetupProfile(
+        questions=(Question(CONF_PROTOCOL_VARIANT, _routes("myisense")),),
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: True, CONF_DISABLE_ANGLE_SENSING: True},
+    ),
+    "myisense_pump": SetupProfile(
+        owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: False, CONF_DISABLE_ANGLE_SENSING: True,
+              CONF_MOTOR_PULSE_COUNT: 1},
+    ),
     "ormatek": SetupProfile(
         owns={CONF_MOTOR_COUNT: 2, CONF_HAS_MASSAGE: SET_BY_PROFILE,
               CONF_DISABLE_ANGLE_SENSING: True},

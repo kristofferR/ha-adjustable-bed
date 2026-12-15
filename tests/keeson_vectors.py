@@ -2029,3 +2029,11 @@ FROZEN_FRAMES["leva_sleep"] = frozenset(
     for row in json.loads((Path(__file__).parent / "fixtures/leva_sleep/vectors.json").read_text())
     if row["inputs"]["kind"] != "parser"
 )
+
+# com.isensesleep 5.0.3, P1-001 through P1-016, in report order.
+MYISENSE_FRAMES = (
+    "e5fe160100000005", "e5fe160200000004", "e5fe160400000002", "e5fe1608000000fe",
+    "e5fe1600100000f6", "e5fe1600400000c6", "e5fe160080000086", "e5fe1600000008fe",
+    "e5fe1600100008ee", "e5fe1600080000fe", "e5fe160000800086", "e5fe160004000002",
+    "e5fe160000000105", "e5fe160000020004", "e5fe160002000004", "e5fe160000000006",
+)

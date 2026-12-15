@@ -1044,6 +1044,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_ORTHO_TITAN: "Ortho Titan app",
     BED_TYPE_ORTHO_TITAN_10: "Ortho Titan app (older)",
     BED_TYPE_SYMPHONY: "Symphony Sleep Sense app",
+    "myisense": "myisense app (adjustable base)",
+    "myisense_pump": "myisense app (mattress pump)",
     BED_TYPE_ORMATEK: "OrmatekTechnoSmart app",
     BED_TYPE_JEROME_ADJUSTABLE_BASE: "Jerome's Adjustable Base app",
     BED_TYPE_MYSIDE: "My Side app",
@@ -1351,6 +1353,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_QMS_TRIMIX,
         BED_TYPE_BANVILLE,
         BED_TYPE_FLEXX_LINK,
+        "myisense",
         BED_TYPE_HASTENS,
         BED_TYPE_ZINUS,
         BED_TYPE_DAUPHIN,
@@ -2186,6 +2189,16 @@ def _detect_with_first_pass(
         for signal in result.signals
     ):
         result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "instant_comfort"]))
+    # Neither a shared air service nor an i4/i5 name identifies this app.
+    if not any(signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals):
+        for app, found in (("myisense", first.name("myisense")),
+                           ("myisense_pump", first.service("myisense_pump"))):
+            if not found or result.bed_type == app:
+                continue
+            if result.bed_type is None:
+                result = DetectionResult(app, 0.3, [f"{app}:app_candidate", *result.signals])
+            else:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), app]))
     # Resident's platform-name filter admits these shared receiver names. Keep
     # existing protocol detection and ask the user to identify the app.
     device_name = getattr(getattr(service_info, "device", None), "name", None)
