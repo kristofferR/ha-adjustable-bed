@@ -3535,6 +3535,15 @@
       "shuda_refresh_alarms": {
         "name": "Refresh alarms"
       },
+      "avanti_automatic_light": {
+        "name": "Toggle automatic light"
+      },
+      "avanti_refresh": {
+        "name": "Refresh bed settings"
+      },
+      "avanti_refresh_light": {
+        "name": "Refresh light settings"
+      },
       "toggle_light": {
         "name": "Toggle light"
       },
@@ -3669,6 +3678,9 @@
       },
       "remote_action": {
         "name": "Remote action"
+      },
+      "myisense_firmness_action": {
+        "name": "{action}"
       },
       "catalog_action": {
         "name": "{action}"
@@ -6938,6 +6950,15 @@
       }
     },
     "sensor": {
+      "myisense_head_level": {
+        "name": "Head massage intensity"
+      },
+      "myisense_foot_level": {
+        "name": "Foot massage intensity"
+      },
+      "myisense_remaining": {
+        "name": "Massage time remaining"
+      },
       "ictrl_position_received": {
         "name": "Last position received"
       },
@@ -8948,6 +8969,9 @@
           }
         }
       },
+      "avanti_alarm_time": {
+        "name": "Wake alarm"
+      },
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -9685,6 +9709,9 @@
       }
     },
     "binary_sensor": {
+      "myisense_adjusting": {
+        "name": "Adjusting firmness"
+      },
       "tsi_rfp_music_massage": {
         "name": "Music massage"
       },
@@ -10164,6 +10191,18 @@
       }
     },
     "number": {
+      "myisense_left_firmness_shortcut": {
+        "name": "Left firmness shortcut"
+      },
+      "myisense_right_firmness_shortcut": {
+        "name": "Right firmness shortcut"
+      },
+      "myisense_left_firmness": {
+        "name": "Left firmness"
+      },
+      "myisense_right_firmness": {
+        "name": "Right firmness"
+      },
       "intex_target_pressure": {
         "name": "Target pressure"
       },
@@ -17886,6 +17925,33 @@
     }
   },
   "exceptions": {
+    "myisense_both": {
+      "message": "Use the combined bed controls to move the shared foot of a Flex bed."
+    },
+    "myisense_pair": {
+      "message": "Combine two myisense bases with the same Flex or Split layout."
+    },
+    "myisense_layout": {
+      "message": "Choose the layout of your myisense base."
+    },
+    "myisense_disconnect": {
+      "message": "Flat was sent, but Home Assistant couldn't release the original Bluetooth connection. Check the connection before combining the bases."
+    },
+    "myisense_roles": {
+      "message": "This device lacks the Bluetooth controls for the selected myisense product."
+    },
+    "myisense_status": {
+      "message": "Wait for a fresh reading from the bed and try again."
+    },
+    "myisense_unsaved": {
+      "message": "Save a favorite on this side before recalling it."
+    },
+    "myisense_busy": {
+      "message": "Wait for the pump to finish adjusting the mattress."
+    },
+    "myisense_pressure": {
+      "message": "Choose a firmness from 10 to 100."
+    },
     "bedtech_usb_music_unknown": {
       "message": "The bed has not reported its USB music mode on this connection yet."
     },
@@ -18008,6 +18074,18 @@
     },
     "duroflex_address": {
       "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
+    },
+    "avanti_address": {
+      "message": "Bluetooth connected to a different address than the Avanti Motion receiver you selected."
+    },
+    "avanti_gatt": {
+      "message": "Select the Avanti Motion receiver with the complete Bluetooth service for your bed."
+    },
+    "avanti_model": {
+      "message": "Choose the model shown in Avanti Motion."
+    },
+    "avanti_layout_report": {
+      "message": "The Avanti Motion receiver did not report that it was ready. Close the app, wake the bed and try again."
     },
     "neomotion_address": {
       "message": "The Bluetooth connection did not reach the selected NeomotionF address."
@@ -21330,6 +21408,7 @@
     },
     "jiecang_family_choice": {
       "options": {
+        "avanti_motion": "Avanti Motion app",
         "beyosa": "Beyosa app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app",

@@ -272,6 +272,9 @@
  "binary_sensor:movita_massage_active": {
   "card_section": "hidden"
  },
+ "binary_sensor:myisense_adjusting": {
+  "card_section": "firmness"
+ },
  "binary_sensor:nerum_massage": {
   "card_section": "hidden"
  },
@@ -785,6 +788,15 @@
  "button:auxiliary_action": {
   "card_section": "utility"
  },
+ "button:avanti_automatic_light": {
+  "card_section": "lighting"
+ },
+ "button:avanti_refresh": {
+  "card_section": "hidden"
+ },
+ "button:avanti_refresh_light": {
+  "card_section": "hidden"
+ },
  "button:avek_release": {
   "card_section": "hidden"
  },
@@ -990,6 +1002,16 @@
  "button:bf_query_alarm": {
   "card_section": "hidden"
  },
+ "button:both_backs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "both_backs"
+ },
+ "button:both_backs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "both_backs"
+ },
  "button:both_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -1004,6 +1026,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "both_heads"
+ },
+ "button:both_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "both_legs"
+ },
+ "button:both_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "both_legs"
  },
  "button:both_tilts_down": {
   "card_section": "motors",
@@ -2897,6 +2929,9 @@
  "button:mpe_read_settings": {
   "card_section": "hidden"
  },
+ "button:myisense_firmness_action": {
+  "card_section": "utility"
+ },
  "button:n32_cervical_down": {
   "card_section": "motors",
   "card_role": "down",
@@ -3476,6 +3511,16 @@
   "card_section": "motors",
   "card_role": "up",
   "card_motor": "right_head"
+ },
+ "button:right_legs_down": {
+  "card_section": "motors",
+  "card_role": "down",
+  "card_motor": "right_legs"
+ },
+ "button:right_legs_up": {
+  "card_section": "motors",
+  "card_role": "up",
+  "card_motor": "right_legs"
  },
  "button:right_tilt_down": {
   "card_section": "motors",
@@ -4869,9 +4914,17 @@
   "card_section": "motors",
   "card_motor": "both"
  },
+ "cover:both_backs": {
+  "card_section": "motors",
+  "card_motor": "both_backs"
+ },
  "cover:both_heads": {
   "card_section": "motors",
   "card_motor": "both_heads"
+ },
+ "cover:both_legs": {
+  "card_section": "motors",
+  "card_motor": "both_legs"
  },
  "cover:both_tilts": {
   "card_section": "motors",
@@ -5416,6 +5469,10 @@
  "cover:right_head": {
   "card_section": "motors",
   "card_motor": "right_head"
+ },
+ "cover:right_legs": {
+  "card_section": "motors",
+  "card_motor": "right_legs"
  },
  "cover:right_tilt": {
   "card_section": "motors",
@@ -6221,6 +6278,18 @@
  },
  "number:mpe_right_waist_firmness": {
   "card_section": "utility"
+ },
+ "number:myisense_left_firmness": {
+  "card_section": "firmness"
+ },
+ "number:myisense_left_firmness_shortcut": {
+  "card_section": "firmness"
+ },
+ "number:myisense_right_firmness": {
+  "card_section": "firmness"
+ },
+ "number:myisense_right_firmness_shortcut": {
+  "card_section": "firmness"
  },
  "number:neomotion_split_left_massage_intensity": {
   "card_section": "massage"
@@ -7281,6 +7350,9 @@
  "sensor:ar_headboard_status": {
   "card_section": "lighting"
  },
+ "sensor:avanti_alarm_time": {
+  "card_section": "hidden"
+ },
  "sensor:back_angle": {
   "card_section": "motors",
   "card_motor": "back"
@@ -8133,6 +8205,15 @@
  },
  "sensor:mpe_right_adaptive_countdown": {
   "card_section": "hidden"
+ },
+ "sensor:myisense_foot_level": {
+  "card_section": "massage"
+ },
+ "sensor:myisense_head_level": {
+  "card_section": "massage"
+ },
+ "sensor:myisense_remaining": {
+  "card_section": "massage"
  },
  "sensor:n32_alarm_1": {
   "card_section": "utility"

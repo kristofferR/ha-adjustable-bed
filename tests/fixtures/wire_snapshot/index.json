@@ -2215,6 +2215,15 @@
       "motosleep:power_bob_a15",
       "motosleep:power_bob_wr1140"
     ],
+    "myisense": [
+      "myisense",
+      "myisense:flex",
+      "myisense:king",
+      "myisense:queen",
+      "myisense:split",
+      "myisense:twin",
+      "myisense_pump"
+    ],
     "myside": [
       "myside",
       "myside:76:n1",

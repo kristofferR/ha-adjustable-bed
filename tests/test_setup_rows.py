@@ -143,7 +143,7 @@ async def test_configure_keeps_a_saved_good_vibe_product(hass):
 
 @pytest.mark.parametrize(
     ("bed_type", "variant"),
-    [(const.BED_TYPE_CASPER_BASE, "caspermax"), (const.BED_TYPE_COMFORT_ENHANCEMENTS, "mc3")],
+    [(const.BED_TYPE_CASPER_BASE, "caspermax"), (const.BED_TYPE_COMFORT_ENHANCEMENTS, "mc3"), (const.BED_TYPE_MYISENSE, "flex")],
 )
 async def test_an_app_whose_route_is_its_product_is_reachable_from_the_app_list(
     hass, bed_type, variant
