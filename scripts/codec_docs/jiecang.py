@@ -13,7 +13,7 @@ from custom_components.adjustable_bed.const import (
     JIECANG_APP_PROFILES,
 )
 from custom_components.adjustable_bed.profiles import jiecang as jiecang_profiles
-from scripts.codec_docs import _a80, _dreamotion_smart, _duroflex, _neomotion
+from scripts.codec_docs import _a80, _avanti, _dreamotion_smart, _duroflex, _neomotion
 from scripts.codec_docs._common import Block, _block, _hex, _table
 
 GUIDE = "docs/beds/jiecang.md"
@@ -612,6 +612,7 @@ BLOCKS: list[Block] = [
     (GUIDE, "jiecang-queries", render_jiecang_queries),
     (GUIDE, "jiecang-wake", render_jiecang_wake),
     (GUIDE, "beyosa", render_beyosa),
+    (GUIDE, "avanti-motion", _avanti.render),
 ]
 
 BLOCKS.append((GUIDE, 'dreamotion-smart', _dreamotion_smart.render))

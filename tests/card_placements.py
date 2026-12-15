@@ -245,6 +245,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.fsm_relax.caresse import CaresseController
     from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxSetup
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
+    from custom_components.adjustable_bed.beds.jiecang.avanti import AvantiController
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
     from custom_components.adjustable_bed.beds.keeson.ergosportive import ErgoSportiveController
     from custom_components.adjustable_bed.beds.langjue import LangjueController
@@ -332,6 +333,8 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
 
     dorsal_catalog_covered = False
     for controller in controllers:
+        if isinstance(controller, AvantiController):
+            yield variant(controller, _layout_verified=True, _alarm_visible=True, _human_visible=controller.model.human)
         if isinstance(controller, ErgoSportiveController):
             yield ErgoSportiveController(
                 controller._coordinator,

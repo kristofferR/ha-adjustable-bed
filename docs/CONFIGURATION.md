@@ -446,6 +446,7 @@ actions; its bounded `hold_control` behavior has separate timing in the
 | Alya Smart Furnishing app | `alya` | 10 | 300 ms |
 | AMINACH Basic | `aminach_basic` | 10 | 170 ms |
 | AMINACH Platinum | `aminach` | 10 | 170 ms |
+| Avanti Motion app | `avanti_motion` | 1 | 100 ms |
 | AVEK Ergo System | `avek` | 10 | 90 ms |
 | BANVILLE SMART CONTROL app | `banville` | 1 | 200 ms |
 | BicoFlex (OKIN smart remote) | `bicoflex` | 4 | 90 ms |
@@ -724,6 +725,7 @@ app, separate the beds, Reconfigure that bed, then combine them again.
 | Adjustable Lift Bed | Choose the app, enter the Bluetooth address you confirmed in the app and copy the exact Bluetooth name from its device picker. Use an adapter or proxy that supplies the raw advertisement for the live receiver check. See [Adjustable Lift Bed setup](beds/motomotion.md#adjustable-lift-bed). |
 | AdjustaMattress | [Choose the app, BLE model and product layout](beds/keeson.md#adjustamattress). Four models and seven layouts; the layout sets the controls. Each bed of a combined pair keeps its own. |
 | AR Connect | Choose Adjustable bed or Headboard, then the bed's actual sections. Native beds require a bond on the active Bluetooth route; headboards have their own light/routine capability read. See [AR Connect setup](beds/linak.md#ar-connect). |
+| Avanti Motion | [Choose the model shown in the app](beds/jiecang.md#avanti-motion). The model sets the motors, massage and lighting. Choose direct entry only for the address-only screen with four motors and massage. |
 | BedSense | [Layout, or the Bluetooth-name layout rule](beds/ff_frame.md#bedsense). |
 | BedTech | [The exact model, or **Older BedTech controls, without a model**](beds/richmat.md#bedtech). Existing entries keep the legacy controls until you choose a model. |
 | Bedtech Bed Control | Choose Bedtech Bed Control, then the layout matching the receiver or the layout selected in the app. Setup verifies the receiver's name and GATT routes. Refresh bed settings to enable RGB and timeout when the bed responds. See the [Bedtech Bed Control guide](beds/richmat.md#bedtech-bed-control). |

@@ -26,6 +26,7 @@ Layout = Literal[
     "standard_3_split_upper",
     "standard_4_legacy",
     "standard_4_bilateral",
+    "standard_4_independent_feet",
     "split_series",
     "split_after_bilateral",
 ]
@@ -124,7 +125,7 @@ APP_LAYOUT_AXES: Final[dict[Layout, tuple[Axis, ...]]] = {
     "split_after_bilateral": ("back", "legs", "right_back", "both_backs"),
 }
 BILATERAL_LAYOUTS: Final[frozenset[Layout]] = frozenset(
-    {"standard_4_bilateral", "split_after_bilateral"}
+    {"standard_4_bilateral", "standard_4_independent_feet", "split_after_bilateral"}
 )
 
 
@@ -171,9 +172,9 @@ NEOMOTION_TRANSPORT_CHOICES: Final = {
     "g3": "Lierda (FE60)",
     "g2": "Shared 8812 endpoint",
 }
-NEOMOTION_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 100, 0, False)
+MOTION_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 100, 0, False)
 NEOMOTION_LIGHT_FALLBACK: Final = codec.light_toggle(BILATERAL)
-NEOMOTION_LIGHT_TIMERS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
+MOTION_LIGHT_TIMERS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
 NEOMOTION_MOTOR_COUNTS: Final[dict[Layout, int]] = {
     "split_after_bilateral": 4,
     "standard_2": 2,
@@ -285,6 +286,51 @@ BEYOSA_LIGHT_TIMEOUTS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500,
 BEYOSA_RELAY_TOGGLE: Final = codec.light_toggle(BILATERAL)
 BEYOSA_RELAY_RELEASE_MS: Final = 80
 BEYOSA_WAKE_CODES: Final[dict[str, int]] = {**codec.WAKE_CODES, "tv": 5, "memory_3": 9}
+
+
+@dataclass(frozen=True, slots=True)
+class AvantiModel:
+    label: str
+    layout: Layout
+    light: bool = False
+    massage: bool = False
+    human: bool = False
+
+
+# Avanti Motion 1.2.9. The direct-address screen has its own controls even
+# though it shares picker index zero with LivPosition.
+AVANTI_MODELS: Final = {
+    "livposition": AvantiModel("LivPosition", "standard_2"),
+    "livlt": AvantiModel("Livlt", "standard_2", light=True, massage=True),
+    "livwell": AvantiModel("LivWell", "standard_4_legacy", light=True, massage=True, human=True),
+    "livposition_head_split": AvantiModel("LivPosition Head Split", "standard_3_split_upper"),
+    "livlt_head_split": AvantiModel("Livlt Head Split", "standard_3_split_upper", light=True, massage=True),
+    "livposition_split": AvantiModel("LivPosition Head and Foot Split", "standard_4_bilateral"),
+    "livlt_split": AvantiModel("Livlt Head and Foot Split", "standard_4_independent_feet", light=True, massage=True),
+    "direct": AvantiModel("Direct entry without a model (neck, back, lumbar, legs and massage)", "standard_4_legacy", massage=True),
+}
+AVANTI_MOTION: Final = JiecangProfile(
+    key="avanti_motion",
+    execution=STREAM_HOLD,
+    layouts={
+        "standard_2": ("back", "legs"),
+        "standard_3_split_upper": ("back", "both_backs", "right_back", "legs"),
+        "standard_4_legacy": ("head", "back", "lumbar", "legs"),
+        "standard_4_bilateral": ("back", "both_backs", "right_back", "legs", "both_legs", "right_legs"),
+        "standard_4_independent_feet": ("back", "both_backs", "right_back", "legs", "right_legs"),
+    },
+    transports=("g1", "g3", "g2"),
+    hold=Hold(repeat_ms=100, final_frame=True, releases=((100, codec.SHORT_RELEASE),)),
+    recall=Tap(),
+    memory_save=Tap(repeats=3, repeat_ms=30),
+    memory_slots=2, memory_payload=BILATERAL, massage_levels=(0, 2, 3, 4),
+    bootstrap=_DREAM_BOOTSTRAP,
+    name_rule=_DREAM_NAME,
+)
+AVANTI_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
+AVANTI_TOGGLE: Final = (200, codec.light_toggle(BILATERAL))
+
+
 DREAMASK: Final = JiecangProfile(
     key="dreamask",
     execution=STREAM_HOLD,
@@ -427,7 +473,7 @@ def is_bilateral(layout: Layout) -> bool:
 
 def motion_payload(layout: Layout | None) -> bytes:
     """Only the fully bilateral layout moves motors with the two-byte payload."""
-    return BILATERAL if layout == "standard_4_bilateral" else STANDARD
+    return BILATERAL if layout in ("standard_4_bilateral", "standard_4_independent_feet") else STANDARD
 
 
 def motion_command(profile: JiecangProfile, layout: Layout, axis: Axis, up: bool) -> bytes:
@@ -510,7 +556,7 @@ def wake_schedule(
     else:
         command = preset_command(layout, wake)
     result.extend((offset, command) for offset in (800, 830, 860, 890, 920))
-    if not dreamhd:
+    if not dreamhd and profile is not AVANTI_MOTION:
         if wake == "memory_2" and not split:
             result.append((1600, codec.LONG_RELEASE))
         result.extend((offset, codec.LONG_RELEASE) for offset in (1690, 1720))

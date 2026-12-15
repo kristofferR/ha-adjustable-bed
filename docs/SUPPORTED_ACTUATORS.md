@@ -21,6 +21,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | Amada | [SmartBed app](beds/smartbed.md), [Amada Smart](beds/okin-nframe.md#amada-smart) |
 | AMINACH | [AMINACH Basic and Platinum](beds/aminach.md), [Aminach Control](beds/richmat.md#aminach-control) |
 | AR Connect | [Linak](beds/linak.md#ar-connect) |
+| Avanti | [Avanti Motion](beds/jiecang.md#avanti-motion), [Avanti Bases](beds/keeson.md#ore-comfort-bed-profiles) |
 | AVEK | [AVEK Ergo System](beds/avek.md) |
 | Avocado | [Richmat](beds/richmat.md) |
 | Axis / Corsicana Mancini | [Axis Adjustable Base](beds/keeson.md#axis-adjustable-base) (Rio 5.0 and Rio 6.0) |

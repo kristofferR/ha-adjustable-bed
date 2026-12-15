@@ -3489,6 +3489,15 @@
       "shuda_refresh_alarms": {
         "name": "Refresh alarms"
       },
+      "avanti_automatic_light": {
+        "name": "Toggle automatic light"
+      },
+      "avanti_refresh": {
+        "name": "Refresh bed settings"
+      },
+      "avanti_refresh_light": {
+        "name": "Refresh light settings"
+      },
       "toggle_light": {
         "name": "Toggle light"
       },
@@ -8823,6 +8832,9 @@
             "name": "Alarm enabled"
           }
         }
+      },
+      "avanti_alarm_time": {
+        "name": "Wake alarm"
       },
       "calma_alarm_time": {
         "name": "Bed alarm time"
@@ -17489,6 +17501,18 @@
     },
     "duroflex_address": {
       "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
+    },
+    "avanti_address": {
+      "message": "Bluetooth connected to a different address than the Avanti Motion receiver you selected."
+    },
+    "avanti_gatt": {
+      "message": "Select the Avanti Motion receiver with the complete Bluetooth service for your bed."
+    },
+    "avanti_model": {
+      "message": "Choose the model shown in Avanti Motion."
+    },
+    "avanti_layout_report": {
+      "message": "The Avanti Motion receiver did not report that it was ready. Close the app, wake the bed and try again."
     },
     "neomotion_address": {
       "message": "The Bluetooth connection did not reach the selected NeomotionF address."

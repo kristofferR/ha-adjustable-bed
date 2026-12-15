@@ -225,17 +225,23 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                 if any(sender is channel for channel in channels) and self._current(session):
                     payload = bytes(data)
                     self.forward_raw_notification(sender.uuid, payload)
-                    report = codec.parse_notification(payload, massage_levels=self.profile.massage_levels)
-                    if report is not None and report.reapply_layout:
-                        session.layout_seen.set()
-                    if report is not None:
-                        self._on_report(session, report)
+                    self._receive_report(session, payload)
 
             for channel in channels:
                 await self._subscribe(session, channel, receive, timeout=_GATT_TIMEOUT)
                 if not self._current(session):
                     raise BedNotConnectedError()
             session.subscribed = True
+
+    def _receive_report(self, session: SessionT, payload: bytes) -> None:
+        report = codec.parse_notification(payload, massage_levels=self.profile.massage_levels)
+        if report is not None:
+            if report.reapply_layout:
+                session.layout_seen.set()
+            self._on_report(session, report)
+
+    def _receive_name(self, session: SessionT, payload: bytes) -> None:
+        """Most profiles use the late name subscription for housekeeping only."""
 
     def _on_report(self, session: SessionT, report: codec.Notification) -> None:
         """Handle an app-specific report from the selected data channel."""
@@ -311,15 +317,18 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         await settled(subscribe(), eager_start=True)
 
     async def _subscribe_name(
-        self, session: _Session, name: BleakGATTCharacteristic, cancel: asyncio.Event,
+        self, session: SessionT, name: BleakGATTCharacteristic, cancel: asyncio.Event,
     ) -> None:
         async with self._ble_lock:
             if not self._current(session) or cancel.is_set():
                 return
             session.name_requested = True
+            def receive(sender: BleakGATTCharacteristic, data: bytearray) -> None:
+                if sender is name and self._current(session):
+                    self._receive_name(session, bytes(data))
+
             try:
-                # The name channel is housekeeping. It has no layout parser.
-                await self._subscribe(session, name, lambda *_: None, timeout=0.75)
+                await self._subscribe(session, name, receive, timeout=0.75)
             except (BleakError, TimeoutError):
                 pass
 
