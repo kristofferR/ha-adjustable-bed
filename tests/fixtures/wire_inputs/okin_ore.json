@@ -1,6 +1,9 @@
 {
   "layouts": {
-    "okin_ore": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["00001001-0000-1000-8000-00805f9b34fb"]}}
+    "okin_ore": {
+      "services": {"00001000-0000-1000-8000-00805f9b34fb": ["00001001-0000-1000-8000-00805f9b34fb"]},
+      "properties": {"00001001-0000-1000-8000-00805f9b34fb": ["write"]}
+    }
   },
   "scenarios": {
     "okin_ore": {"bed_type": "okin_ore"}

@@ -4,8 +4,10 @@
 "chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b"},
 "scenarios": {
 "okin_7byte": {
-"info": {"bed_type":"okin_7byte","controller":"Okin7ByteController","module":"okin_7byte","no_lease":"Controller declares no renewable hold","plan_end_ms":230610,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["6e400002-b5a3-f393-e0a9-e50e24dcca9e","62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
-"device": [],
+"info": {"bed_type":"okin_7byte","controller":"Okin7ByteController","module":"okin_7byte","no_lease":"Controller declares no renewable hold","plan_end_ms":236529,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"factory_kwargs":{},"gatt":{"properties":{"62741525-52f9-8864-b1ab-3b3a8d65950b":["write-without-response"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"device": [
+[235486,"before:fault:link_loss","disconnect","-","","link_loss"]
+],
 "published": []},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"no_writes","step":0},
@@ -54,6 +56,12 @@
 "stop:legs_close": {"at_ms":199198,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"legs"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":43,"writes":[[0,"62741525",false,"5a0103103003a5",3,107],[321,"62741525",false,"5a010310300fa5",2,7]]},
 "stop:lumbar_open": {"at_ms":199533,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"lumbar"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":44,"writes":[[0,"62741525",false,"5a0103103004a5",3,107],[321,"62741525",false,"5a010310300fa5",2,7]]},
 "stop:lumbar_close": {"at_ms":199868,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"lumbar"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":45,"writes":[[0,"62741525",false,"5a0103103007a5",3,107],[321,"62741525",false,"5a010310300fa5",2,7]]},
-"preset_lounge": {"at_ms":200203,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":46,"writes":[[0,"62741525",false,"5a0103103011a5",100,307],[30400,"62741525",false,"5a010310300fa5",1,0]]}
+"preset_lounge": {"at_ms":200203,"call":{"args":[],"kwargs":{},"method":"preset_lounge"},"status":"ok","step":46,"writes":[[0,"62741525",false,"5a0103103011a5",100,307],[30400,"62741525",false,"5a010310300fa5",1,0]]},
+"lease:expire": {"at_ms":230610,"before_release":5,"call":{"action":"up","ceiling_ms":null,"duration_ms":450,"end_after_ms":450,"expect":"write","lease":"expire","mode":"finite_probe","move":{"action":"open","entity":"cover","key":"back"}},"ended_ms":450,"status":"ok","step":47,"writes":[[0,"62741525",false,"5a0103103000a5",5,107],[450,"62741525",false,"5a010310300fa5",1,0]]},
+"lease:stop": {"at_ms":233067,"before_release":3,"call":{"action":"up","ceiling_ms":null,"duration_ms":450,"end_after_ms":250,"expect":"write","lease":"stop","mode":"finite_probe","move":{"action":"open","entity":"cover","key":"back"}},"ended_ms":250,"status":"ok","step":48,"writes":[[0,"62741525",false,"5a0103103000a5",3,107],[250,"62741525",false,"5a010310300fa5",2,7]]},
+"fault:link_loss": {"at_ms":235331,"call":{"action":"open","entity":"cover","expect":"supported","key":"lumbar"},"detail":"Not connected to bed","elapsed_ms":214,"error":"ConnectionError","intended":"The synthetic link loss after two lumbar-up pulses prevents the cleanup STOP.","status":"error","step":49,"writes":[[0,"62741525",false,"5a0103103004a5",2,107]]},
+"reconnect:fault:link_loss": {"at_ms":235545,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"62741525-52f9-8864-b1ab-3b3a8d65950b"]],"status":"no_writes","step":50},
+"after_reconnect:lumbar_up": {"at_ms":235545,"call":{"action":"open","entity":"cover","expect":"supported","key":"lumbar"},"status":"ok","step":51,"writes":[[0,"62741525",false,"5a0103103004a5",10,107],[970,"62741525",false,"5a010310300fa5",1,0]]},
+"probe:massage_on": {"at_ms":236522,"call":{"args":[],"expect":"supported","kwargs":{},"method":"massage_on"},"status":"ok","step":52,"writes":[[0,"62741525",false,"5a0103103058a5",1,0]]}
 }}
 }}
