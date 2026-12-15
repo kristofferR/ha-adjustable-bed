@@ -49,12 +49,13 @@ docstring names its routes and their evidence.
 
 | Family (#745) | Codec | Profiles | Guide | Vectors |
 | --- | --- | --- | --- | --- |
+| Ativitá text | `codec/ativita.py` | `profiles/ativita.py` | [Ativitá family](../beds/ativita.md) | [Per-app fixtures](../beds/ativita.md#vectors) and `tests/test_ativita_vectors.py` |
 | J1 Jiecang F1 | `codec/jiecang.py` | `profiles/jiecang.py` | [Jiecang](../beds/jiecang.md) | `tests/jiecang_vectors.py` |
 | J1 LOGICDATA app | `codec/jiecang.py` | `profiles/logicdata.py` | [Jiecang](../beds/jiecang.md#logicdata-app-family) | `tests/logicdata_vectors.py` |
 | K1 Keeson E5/E6 | `codec/keeson.py` | `profiles/keeson.py` | [Keeson](../beds/keeson.md) | `tests/keeson_vectors.py` |
 | O1 Okin N-frame | `codec/okin_nframe.py` | `profiles/okin_nframe.py` | [Okin N-frame](../beds/okin-nframe.md) | `tests/okin_nframe_vectors.py` |
 | O2 Okin 5A | `codec/okin_5a.py` | `profiles/okin_5a.py` | [Okin 5A](../beds/okin-5a.md) | `tests/okin_5a_vectors.py` |
-| R1 Richmat 6E | `codec/richmat.py` | `profiles/richmat.py`, `profiles/casper.py`, `profiles/hush.py` | [Richmat](../beds/richmat.md) | `tests/richmat_vectors.py`, `tests/casper_base_vectors.py`, `tests/hush_vectors.py` |
+| R1 Richmat 6E | `codec/richmat.py` | `profiles/richmat.py`, `profiles/gmcontrol.py`, `profiles/casper.py`, `profiles/hush.py` | [Richmat](../beds/richmat.md) | `tests/richmat_vectors.py`, `tests/gmcontrol_vectors.py`, `tests/casper_base_vectors.py`, `tests/hush_vectors.py` |
 | Taly Sleep | `codec/taly.py` | `profiles/taly.py` | [Taly Sleep](../beds/taly.md) | `tests/fixtures/taly_vectors.json` |
 | S1 FFFF frame | `codec/ff_frame.py` | `profiles/ff_frame.py` | [FFFF frame](../beds/ff_frame.md) | `tests/ff_frame_vectors.py` |
 | L1 Limoss DD | `codec/limoss.py` | `profiles/limoss.py` | [Limoss](../beds/limoss.md) | `tests/limoss_vectors.py` |
@@ -236,6 +237,14 @@ reproduces the complete headboard model and parser contract; it is not a Linak
 binary protocol. The two controllers share concrete-session fencing and GATT
 plumbing, while keeping transports/security/state machines separate. See
 [AR Connect](../beds/linak.md#ar-connect).
+
+## GM Bed Control
+
+GM Bed Control 3.0.0 uses the Richmat bare-byte encoder through
+`beds/richmat_legacy/protocol.packet`. All 1,772 frozen batches replay as
+separate single-byte writes. Its profile owns screen selection and timing.
+It shares the single-link writer with the legacy apps, with a live ordered
+GATT lookup in place of a fixed Nordic UART service.
 
 ## Registering a family
 
@@ -704,6 +713,18 @@ the app's independent handle-selection and encoding order to unknown hardware.
 See [Thrive Sleep](../beds/richmat.md#thrive-sleep).
 
 <a id="aminach-platinum"></a>
+
+## Ativitá and Sono Quality
+
+No existing codec reproduced the low-byte UTF-16 records with M and ME
+direction flags, layout-dependent E records and a combined alarm time and
+enable suffix. The Ativitá codec reproduces each app's literals independently,
+including Kenko Light, NipponBrasil, Probel Controle and Kenko Patto Relax.
+All six share timing and built-in routines. The profile chooses point labels,
+manual light access and whether current settings can be applied as a routine.
+Kenko Patto Relax can report light settings even though only its built-in
+routines write them. The manual gate stays separate from the receiver flags
+that filter routine writes.
 
 ## AMINACH Basic and Platinum
 

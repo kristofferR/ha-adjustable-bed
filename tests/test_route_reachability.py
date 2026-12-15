@@ -60,6 +60,40 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+def ativita_cases() -> Iterator[Case]:
+    """Every Ativitá app, both motor layouts and their live control menus."""
+    from custom_components.adjustable_bed.codec import ativita as wire
+    from custom_components.adjustable_bed.profiles import ativita as app
+
+    for profile, settings in app.PROFILES.items():
+        for dual in (False, True):
+            name = profile + (":dual" if dual else "")
+            rows = {
+                f"{bank}:{code}": wire.motion(bank, code)
+                for bank in app.BANKS if dual or bank == "M"
+                for code in ("", *wire.DIRECTIONS)
+            }
+            for key, options in {
+                **app.TIMERS,
+                "L": app.QUANTICA["M" if dual else "H"],
+                "F": range(1, len(app.SIDES) + 1),
+                "@U": range(1, len(app.SIDES) + 1),
+                "O": range(1, len(app.COLORS) + 1),
+                "B": (1, app.MODES["X" if dual else ""]),
+                "H": (1, 10), "I": (1, 4), "D": (10,),
+                **({"T": (1, 10)} if dual else {}),
+                **dict.fromkeys(("N", "WB", "WV", "WU", "WO", "WL"), (0, 1)),
+            }.items():
+                if key in ("WO", "O", "P") and not settings.manual_light:
+                    continue  # Only the routine rows below can write these settings.
+                for option in options:
+                    rows[f"{key}{option}"] = wire.setting(key, option)
+            for routine, card in app.ROUTINES.items():
+                for frame in app.routine_frames(card, set()):
+                    rows[f"{routine}:{frame.decode()}"] = frame
+            yield Case("ativita", name, scenario(name), rows)
+
+
 def ictrl_x1_cases() -> Iterator[Case]:
     """The entry reply picks the controls. Stored local slots supply the recall targets."""
     from dataclasses import replace
@@ -150,6 +184,26 @@ def keeson_layout_app_cases() -> Iterator[Case]:
             layout,
             scenario(app, id=f"{app}:{layout}", entry_data={CONF_PRODUCT_TYPE: layout}, layout_id=app),
             rows,
+        )
+
+
+def gmcontrol_cases() -> Iterator[Case]:
+    """All GM Bed Control screens, including the second press of the local light toggle."""
+    from tests.gmcontrol_vectors import EVENTS, SCREENS, sid
+
+    def alternate_light(controller: Any) -> Iterator[Operation]:
+        light = next(s for s in controller.controller_button_specs if s.key == "gmcontrol_under_bed_light")
+        yield "button:light_again", lambda: light.press_fn(controller)
+
+    for code, controls in SCREENS.items():
+        yield Case(
+            "gmcontrol", code, scenario(sid(code)),
+            {
+                f"{key}:{ref}:{byte}": bytes.fromhex(byte)
+                for key, refs in controls.items()
+                for ref in refs for byte in EVENTS[ref][2].split()
+            },
+            family_actions=alternate_light if code in {"I1RM", "U5RM"} else None,
         )
 
 
@@ -630,9 +684,11 @@ def myisense_cases() -> Iterator[Case]:
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     ictrl_x1_cases,
     stawett_cases,
+    ativita_cases,
     myisense_cases,
     bedtech_cases,
     keeson_layout_app_cases,
+    gmcontrol_cases,
     flexispot_cases,
     gmmotors_302_cases,
     intex_cases,

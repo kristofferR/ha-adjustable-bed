@@ -25,6 +25,7 @@ from .adapter import discover_services
 from .bed_traits import bed_traits
 from .beds.builder import BuildContext, ControllerBuilder
 from .const import (
+    ATIVITA_BED_TYPES,
     BED_TYPE_ADJUSTABLE_BED,
     BED_TYPE_ADJUSTABLE_LIFT_BED,
     BED_TYPE_ADJUSTABLE_LUMBAR,
@@ -96,6 +97,7 @@ from .const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GHOSTBED,
     BED_TYPE_GLIDEAWAY_MOTION,
+    BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
@@ -409,6 +411,10 @@ _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
     BED_TYPE_VINDO: _ControllerSpec("vindo", "VindoController"),
     BED_TYPE_FLEX_REMOTE: _ControllerSpec("flex_remote.controller", "FlexRemoteController"),
     BED_TYPE_AIRELOOM_REMOTE: _ControllerSpec("flex_remote.controller", "AireloomRemoteController"),
+    **{
+        key: _ControllerSpec("ativita.controller", "AtivitaController", {"profile": key})
+        for key in ATIVITA_BED_TYPES
+    },
     BED_TYPE_OKIN_MOTIONBED: _ControllerSpec("okin_motionbed", "OkinMotionBedController"),
     BED_TYPE_OKIMATTMOTION: _ControllerSpec("okimattmotion", "OkimattMotionController"),
     "luniosmart": _ControllerSpec("luniosmart.controller", "LunioSmartController"),
@@ -648,6 +654,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_OKIN_REMOTE_BTS: _BuilderSpec("okin_remote_bts"),
     BED_TYPE_JALON: _BuilderSpec("keeson.jalon"),
     BED_TYPE_GLIDEAWAY_MOTION: _BuilderSpec("glideaway_motion.controller"),
+    BED_TYPE_GMCONTROL: _BuilderSpec("richmat_legacy.gmcontrol"),
     BED_TYPE_GMMOTOR: _BuilderSpec("gmmotor.controller"),
     BED_TYPE_GALAXY: _BuilderSpec("galaxy.controller"),
     BED_TYPE_GOODVIBE: _BuilderSpec("goodvibe.controller"),
