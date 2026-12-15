@@ -12,8 +12,10 @@ from ...codec import jiecang as codec
 from ...command_scheduler import current_command_context, note_frame_skipped
 from ...errors import BedNotConnectedError, invalid
 from ...profiles.jiecang import (
+    AVANTI_DATA_NOTIFY_MS,
     AVANTI_MODELS,
     AVANTI_MOTION,
+    AVANTI_PICKER_DELAY_MS,
     AVANTI_RESUME,
     AVANTI_TOGGLE,
     MOTION_LIGHT_DEFAULT,
@@ -24,7 +26,14 @@ from ...profiles.jiecang import (
     preset_command,
     wake_schedule,
 )
-from ...state_keys import AUTOMATIC_LIGHT, UNDER_BED_LIGHTS_ON, StateKey
+from ...state_keys import (
+    AUTOMATIC_LIGHT,
+    LIGHT_LEVEL,
+    LIGHT_TIMER_OPTION,
+    UNDER_BED_LIGHTS_ON,
+    UNDER_BED_LIGHTS_RGB,
+    StateKey,
+)
 from ..base import require_controller
 from ..entity_specs import ControllerButtonSpec, ControllerStateSensorSpec
 from .neomotion import MotionController
@@ -77,6 +86,7 @@ class AvantiController(MotionController):
     def __init__(self, coordinator: AdjustableBedCoordinator, model: AvantiModel) -> None:
         super().__init__(coordinator, model.layout, light=model.light, massage=model.massage)
         self.model = model
+        self._power_revision = 0
         self._picker_suppressed = False
         self._human_visible = self._human_reported = False
 
@@ -89,7 +99,7 @@ class AvantiController(MotionController):
 
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         if self._session is None or not self._current(self._session):
-            if await self._pause(1000, self._coordinator.cancel_command):
+            if await self._pause(AVANTI_DATA_NOTIFY_MS, self._coordinator.cancel_command):
                 raise BedNotConnectedError(self.readiness_error)
         await super().start_notify(callback)
 
@@ -120,12 +130,15 @@ class AvantiController(MotionController):
     async def _write_alarm(self, state: codec.AlarmState, frame: bytes) -> None:
         session = self._live()
         previous = self._alarm
+
+        def written() -> None:
+            if self._current(session) and self._alarm is previous:
+                self._alarm = state
+
         with self.sent_state(
             *self._alarm_updates(state), is_current=lambda: self._current(session) and self._alarm is state,
         ):
-            if await self._write(session, frame, self._coordinator.cancel_command):
-                if self._current(session) and self._alarm is previous:
-                    self._alarm = state
+            await self._write(session, frame, self._coordinator.cancel_command, on_written=written)
 
     @property
     def controller_state_sensor_specs(self) -> tuple[ControllerStateSensorSpec, ...]:
@@ -257,6 +270,7 @@ class AvantiController(MotionController):
                 self._light_on = rgb.on
                 self._publish_rgb(self._rgb)
         elif report.legacy_light is not None:
+            self._power_revision += 1
             self._light_on = report.legacy_light
             self.forward_controller_state_updates(UNDER_BED_LIGHTS_ON(self._light_on))
 
@@ -310,12 +324,42 @@ class AvantiController(MotionController):
 
     async def _write_picker(self, rgb: codec.RGBState, *, repeat: bool = False) -> None:
         session = self._live()
-        if repeat and await self._pause(100, self._coordinator.cancel_command):
+        if repeat and await self._pause(AVANTI_PICKER_DELAY_MS, self._coordinator.cancel_command):
             note_frame_skipped()
             return
         if not self._current(session) or not self.supports_light_color_control:
             raise invalid("neomotion_light_state")
-        await super()._write_picker(rgb)
+        previous = self._rgb
+        power_revision = self._power_revision
+
+        def written() -> None:
+            # A power-only report supersedes only the power part of this write.
+            if self._current(session) and self._rgb is previous:
+                self._rgb = rgb
+                if self._power_revision == power_revision:
+                    self._light_on = True
+
+        def current() -> bool:
+            return self._current(session) and self._rgb is rgb
+
+        picker = (
+            UNDER_BED_LIGHTS_RGB((rgb.red, rgb.green, rgb.blue)),
+            LIGHT_LEVEL(rgb.brightness),
+            LIGHT_TIMER_OPTION(str(rgb.seconds)),
+        )
+        # Publish a single coherent update even when a power report won the race.
+        with (
+            self.sent_state(
+                UNDER_BED_LIGHTS_ON(True), *picker,
+                is_current=lambda: current() and self._power_revision == power_revision,
+            ),
+            self.sent_state(
+                *picker, is_current=lambda: current() and self._power_revision != power_revision,
+            ),
+        ):
+            await self._write(
+                session, self._rgb_frame(rgb), self._coordinator.cancel_command, on_written=written,
+            )
 
     def controller_button_available(self, key: str) -> bool:
         if key == "avanti_automatic_light":

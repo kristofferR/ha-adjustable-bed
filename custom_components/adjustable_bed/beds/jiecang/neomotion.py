@@ -19,6 +19,7 @@ from ...errors import BedNotConnectedError, invalid
 from ...profiles.jiecang import (
     MOTION_LIGHT_DEFAULT,
     MOTION_LIGHT_TIMERS,
+    MOTION_RENAME_REPEAT_MS,
     NEOMOTION,
     NEOMOTION_LIGHT_FALLBACK,
     NEOMOTION_TRANSPORT_CHOICES,
@@ -644,7 +645,8 @@ class MotionController(QualifiedJiecangController[_Session], YogaPresetActions):
         cancel = self._coordinator.cancel_command
         started = asyncio.get_running_loop().time()
         if await self._write(link, frame, cancel, characteristic=target):
-            if await self._pause(500 - (asyncio.get_running_loop().time() - started) * 1000, cancel):
+            elapsed_ms = (asyncio.get_running_loop().time() - started) * 1000
+            if await self._pause(MOTION_RENAME_REPEAT_MS - elapsed_ms, cancel):
                 note_frame_skipped()
                 return
             await self._write(link, frame, cancel, characteristic=target)

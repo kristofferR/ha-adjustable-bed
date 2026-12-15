@@ -69,6 +69,8 @@ def _profiles() -> dict[str, jiecang_profiles.JiecangProfile]:
 
 
 def _name(key: str) -> str:
+    if key == jiecang_profiles.AVANTI_MOTION.key:
+        return "Avanti Motion"
     return "Legacy route" if key == "legacy" else JIECANG_APP_PROFILES[key]
 
 
@@ -250,6 +252,8 @@ def render_jiecang_profiles() -> str:
 
 def render_jiecang_transports() -> str:
     profiles = _profiles()
+    avanti = jiecang_profiles.AVANTI_MOTION
+    profiles[avanti.key] = avanti
     return _block(
         _table(
             ("Selection", "Service", "Write", "Notify", "Name", "Profiles"),

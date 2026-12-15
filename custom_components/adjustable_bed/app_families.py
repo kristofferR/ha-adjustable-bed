@@ -787,7 +787,7 @@ def _jiecang_answers(visit: Visit) -> Mapping[str, Answer]:
         answers["legacy_jiecang"] = replace(
             answers["legacy_jiecang"], ask=_LEGACY_MOTORS, data={CONF_MOTOR_COUNT: REMOVED}
         )
-    for app in suggested_apps(visit.hass, visit.data):
+    for app in suggested_apps(visit.hass, visit.data, info=visit.discovery):
         bed_type, variant = resolve_bed_type_choice(app)
         if bed_type not in JIECANG_FAMILY.asks:
             answers[app] = Answer(bed_type, variant, then=Then.OWN_STEP)

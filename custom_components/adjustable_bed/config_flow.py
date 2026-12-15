@@ -4546,12 +4546,22 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         question already settled continues; Keep keeps the saved or detected
         route; an answer stages its route and the settings it names.
         """
+        shown, self._jiecang_choices = self._jiecang_choices, None
         if (another := await self._async_another_app(user_input)) is not None:
             return another
         visit = self._visit(family)
         if family.settled(visit):
             return await self._async_continue_route()
         offered = family.offered(visit)
+        # A redraw can add new matches, but a name-only advertisement must not
+        # invalidate app choices already displayed for this receiver.
+        address = str(visit.data.get(CONF_ADDRESS, "")).upper()
+        if family is JIECANG_FAMILY and shown and shown[0] == address:
+            for key, answer in shown[1].items():
+                if answer.then is Then.OWN_STEP:
+                    offered.setdefault(key, answer)
+            if "keep" in offered:
+                offered["keep"] = offered.pop("keep")
         choice = (user_input or {}).get("choice")
         if choice is None:
             choice = family.preselect(visit)
@@ -4601,6 +4611,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             if family.suggest is not None
             else vol.Required("choice")
         )
+        if family is JIECANG_FAMILY and address:
+            self._jiecang_choices = (address, offered)
         return self.async_show_form(
             step_id=family.step,
             data_schema=vol.Schema({marker: selector}),
@@ -4806,6 +4818,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         self._migration_endpoints_checked = False
         # The route each family question started from, by its step.
         self._family_incoming: dict[str, tuple[str, str]] = {}
+        self._jiecang_choices: tuple[str, dict[str, Answer]] | None = None
         # The family and answer a narrowing step, such as keeson_app, expands.
         self._narrowing: tuple[AppFamily, Answer] | None = None
         # What the connection check resolved for the staged route, for the
@@ -5562,6 +5575,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         if self._iflex_confirmation is not None and self._iflex_confirmation[0] == BED_TYPE_RIZE_AVIADA:
             self._iflex_confirmation = None
         self._family_incoming.clear()
+        self._jiecang_choices = None
         self._narrowing = None
         self._asking = None
 

@@ -4,11 +4,15 @@ from datetime import datetime
 
 from custom_components.adjustable_bed.codec import jiecang as codec
 from custom_components.adjustable_bed.profiles.jiecang import (
+    AVANTI_DATA_NOTIFY_MS,
     AVANTI_MODELS,
     AVANTI_MOTION,
+    AVANTI_PICKER_DELAY_MS,
     AVANTI_RESUME,
     AVANTI_TOGGLE,
     MOTION_LIGHT_TIMERS,
+    MOTION_NAME_NOTIFY_MS,
+    MOTION_RENAME_REPEAT_MS,
     is_bilateral,
     massage_command,
     memory_command,
@@ -81,6 +85,10 @@ def render() -> str:
         )
     ))
     timing = _table(("Control", "Milliseconds"), (
+        ("Subscribe to data after discovery", str(AVANTI_DATA_NOTIFY_MS)),
+        ("Subscribe to the name channel after data subscription", str(MOTION_NAME_NOTIFY_MS)),
+        ("Send a brightness or timer change", str(AVANTI_PICKER_DELAY_MS)),
+        ("Repeat the Bluetooth name write", str(MOTION_RENAME_REPEAT_MS)),
         ("Motor or Flat repeat interval", str(profile.hold.repeat_ms)),
         ("Motor release after last movement", str(profile.hold.releases[0][0])),
         ("Memory save", ", ".join(str(i * profile.memory_save.repeat_ms) for i in range(profile.memory_save.repeats))),

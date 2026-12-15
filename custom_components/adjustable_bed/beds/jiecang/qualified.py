@@ -22,6 +22,7 @@ from ...command_scheduler import (
 )
 from ...errors import BedNotConnectedError, invalid
 from ...profiles.jiecang import (
+    MOTION_NAME_NOTIFY_MS,
     JiecangProfile,
     Layout,
     Schedule,
@@ -164,7 +165,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
     gatt_error: str
     layout_error: str
     readiness_error: str
-    name_notify_ms = 3000
+    name_notify_ms = MOTION_NAME_NOTIFY_MS
     use_android_write_type = False
 
     def __init__(
@@ -370,6 +371,7 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
         *,
         command_frame: bool = True,
         on_submit: Callable[[], None] | None = None,
+        on_written: Callable[[], None] | None = None,
         deadline: float | None = None,
         characteristic: BleakGATTCharacteristic | None = None,
     ) -> bool:
@@ -412,6 +414,9 @@ class QualifiedJiecangController[SessionT: _Session](JiecangProfileController):
                     note_frame_written(cancel)
                 else:
                     note_write_not_counted()
+                # Update session state before settled propagates caller cancellation.
+                if on_written is not None:
+                    on_written()
 
             await settled(send(), eager_start=True)
             return True

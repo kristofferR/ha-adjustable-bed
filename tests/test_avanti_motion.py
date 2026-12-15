@@ -10,9 +10,11 @@ import pytest
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.event import async_track_state_change_event
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.adjustable_bed import config_flow, const, services
+from custom_components.adjustable_bed import command_scheduler, config_flow, const, services
+from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.beds.jiecang import neomotion
 from custom_components.adjustable_bed.beds.jiecang.avanti import (
     AvantiController,
@@ -25,18 +27,22 @@ from custom_components.adjustable_bed.detection import detect_bed_type_detailed
 from custom_components.adjustable_bed.errors import BedNotConnectedError
 from custom_components.adjustable_bed.runtime_data import entry_runtime
 from custom_components.adjustable_bed.state_keys import (
+    LIGHT_LEVEL,
     LIGHT_TIMER_OPTION,
     UNDER_BED_LIGHTS_ON,
     UNDER_BED_LIGHTS_RGB,
 )
+from tests import test_neomotion as neo
 from tests.error_helpers import raises_key
 from tests.hold_lease_wire import virtual_clock
 from tests.jiecang_vectors import AVANTI_VECTORS
 from tests.state_helpers import massage_levels, state_writer
-from tests.test_config_flow import _advance_progress, _fresh_gate, _settings
+from tests.test_config_flow import _advance_progress, _discover, _fresh_gate, _settings
 from tests.test_controller_contract import _FactoryCoordinator
+from tests.test_detection import _make_service_info
 from tests.test_duroflex_wave import receiver, wire
 from tests.test_hold_lease_service import _timed
+from tests.test_jiecang_family_flow import setup_flow
 from tests.test_neomotion import admit, entity_id, mixed_receiver, service_wire
 from tests.test_setup_routes import ADDRESS, _typed
 
@@ -65,13 +71,76 @@ async def make_controller(client, model="livwell"):
 
 
 @pytest.mark.parametrize("key", ["g1", "g3"])
-def test_discovery_is_an_app_choice(key, mock_bluetooth_service_info):
+@pytest.mark.parametrize("discovery", ["flow", "cached", "name_only", "lowercase"])
+async def test_discovery_is_an_app_choice(hass, key, discovery, mock_bluetooth_service_info):
     info = mock_bluetooth_service_info
     info.name = info.device.name = "Receiver"
     info.service_uuids = [codec.TRANSPORTS[key].service_uuid]
     result = detect_bed_type_detailed(info)
     assert config_flow._confident_auto_detect(result) == const.BED_TYPE_JIECANG
     assert BED in result.ambiguous_types
+
+    flow = setup_flow(hass, result.bed_type)
+    info.address = ADDRESS
+    if discovery == "lowercase":
+        info.address = "aa:bb:cc:dd:ee:ff"
+        flow._manual_data[CONF_ADDRESS] = info.address.upper()
+    if discovery == "name_only":
+        flow._discovery_info = _make_service_info("Glide 1234", ADDRESS)
+    elif discovery in ("flow", "lowercase"):
+        flow._discovery_info = info
+    with patch(
+        "homeassistant.components.bluetooth.async_last_service_info",
+        return_value=None if discovery in ("flow", "lowercase") else info,
+    ) as cached:
+        form = await flow.async_step_jiecang_family()
+        options = form["data_schema"].schema["choice"].config["options"]
+        assert {BED, const.BED_TYPE_LOGICDATA_APP}.issubset(options)
+        if discovery == "name_only":
+            cached.return_value = _make_service_info("Glide 1234", ADDRESS)
+        model = await flow.async_step_jiecang_family({"choice": BED})
+    assert model["step_id"] == "profile_questions"
+    assert const.CONF_PROTOCOL_VARIANT in model["data_schema"].schema
+
+
+@pytest.mark.parametrize("key", ["g1", "g3"])
+async def test_redrawing_the_form_keeps_suggestions_for_the_same_bed(
+    hass, enable_custom_integrations, key,
+):
+    manager = hass.config_entries.flow
+    name = "Glide 1234"
+    address = "AA:BB:CC:DD:EE:01"
+    with patch("homeassistant.components.bluetooth.async_last_service_info") as cached:
+        cached.return_value = _make_service_info(name, address)
+        form = await _discover(hass, name)
+        flow_id = form["flow_id"]
+        if form["step_id"] == "bluetooth_disambiguate":
+            form = await manager.async_configure(flow_id, {"bed_type_choice": const.BED_TYPE_JIECANG})
+        assert form["step_id"] == "jiecang_family"
+        assert BED not in form["data_schema"].schema["choice"].config["options"]
+        cached.return_value = _make_service_info(name, address, [codec.TRANSPORTS[key].service_uuid])
+        shown = await manager.async_configure(flow_id)
+        options = shown["data_schema"].schema["choice"].config["options"]
+        assert {BED, const.BED_TYPE_LOGICDATA_APP}.issubset(options)
+        cached.return_value = _make_service_info(name, address)
+        refreshed = await manager.async_configure(flow_id)
+        assert refreshed["data_schema"].schema["choice"].config["options"] == options
+        model = await manager.async_configure(flow_id, {"choice": BED})
+        assert model["step_id"] == "profile_questions"
+
+
+async def test_discovery_choices_belong_to_the_displayed_receiver(hass):
+    flow = setup_flow(hass, const.BED_TYPE_JIECANG)
+    flow._discovery_info = _make_service_info(
+        "Glide 1234", ADDRESS, [codec.TRANSPORTS["g1"].service_uuid]
+    )
+    with patch("homeassistant.components.bluetooth.async_last_service_info", return_value=None):
+        first = await flow.async_step_jiecang_family()
+        assert BED in first["data_schema"].schema["choice"].config["options"]
+        flow._manual_data[CONF_ADDRESS] = "AB:CD:EF:12:34:56"
+        result = await flow.async_step_jiecang_family({"choice": BED})
+        assert result["step_id"] == "jiecang_family"
+        assert BED not in result["data_schema"].schema["choice"].config["options"]
 
 
 @pytest.mark.parametrize(("model", "motors", "massage", "light"), [
@@ -377,6 +446,114 @@ async def test_interrupted_wake_finishes_only_the_started_zone():
         assert wire(client, start) == [
             (0, WIRE["wake18_2"]), *((t, WIRE["release"]) for t in (0, 30, 60)),
         ]
+
+
+async def cancel_during_write(co, client, command, *, feedback=None):
+    async def interrupt(_char, _frame):
+        caller.cancel()
+        await asyncio.sleep(0)
+        if feedback is not None:
+            feedback()
+
+    client.emit = interrupt
+    context = command_scheduler.CommandContext(
+        scheduler_token=object(), cancel_event=co.cancel_command, admitted_stop_epoch=0,
+        intent_id="avanti", kind=command_scheduler.CommandKind.COMMAND,
+        group_id=None, resources=frozenset(),
+    )
+    with command_scheduler._CURRENT_COMMAND_CONTEXT.set(context):
+        caller = asyncio.create_task(command, eager_start=False)
+        with pytest.raises(asyncio.CancelledError):
+            await caller
+    client.emit = None
+
+
+@pytest.mark.parametrize("new_report", [False, True])
+async def test_cancelled_alarm_write_disables_the_latest_alarm(new_report):
+    client, _, data, _ = receiver()
+    co, controller = await make_controller(client)
+    with virtual_clock():
+        await admit(controller)
+        report(client, data, "F2F25108010082061E0300000000")
+        client.writes.clear()
+        now = datetime(2026, 12, 1, 6)
+        alarm = AlarmRequest(enabled=True, hour=7, wake_action="zero_g", reference_time=now)
+        await cancel_during_write(
+            co, client, controller.configure_alarm(alarm),
+            feedback=(lambda: report(client, data, "F2F2510801000008000200000000")) if new_report else None,
+        )
+        await controller.configure_alarm(
+            AlarmRequest(enabled=False, time_provided=False, reference_time=now)
+        )
+        assert len(client.writes) == 2
+        assert client.writes[-1][2] == (
+            "f1f151080000000800020000637e" if new_report else "f1f151080000000700020000627e"
+        )
+
+
+@pytest.mark.parametrize(("feedback", "power", "color"), [
+    (None, True, (255, 255, 255)),
+    ("F2F25207563412640258000000", False, (18, 52, 86)),
+    ("000005000000000000", False, (255, 255, 255)),
+    ("F2F2520756341264FFFF000000", True, (255, 255, 255)),
+])
+async def test_cancelled_color_write_preserves_newer_light_feedback(feedback, power, color):
+    client, _, data, _ = receiver()
+    co, controller = await make_controller(client)
+    with virtual_clock():
+        await admit(controller)
+        report(client, data, "F2F25207563412640258000000")
+        client.writes.clear()
+        await cancel_during_write(
+            co, client, controller.set_light_color((255, 255, 255)),
+            feedback=(lambda: report(client, data, feedback)) if feedback else None,
+        )
+        assert co.controller_state[UNDER_BED_LIGHTS_ON] is power
+        assert co.controller_state[UNDER_BED_LIGHTS_RGB] == color
+        await controller.lights_off()
+        assert len(client.writes) == (3 if power else 1)
+        if power:
+            assert client.writes[-1][2] == WIRE["toggle2"]
+        await controller.set_light_level(63)
+        assert client.writes[-1][2] == codec.rgb(*color, 63, 600, True).hex()
+
+
+async def test_picker_publishes_power_and_new_color_together(hass, live):
+    client, data = live
+    report(client, data, "F2F25207563412640258000000")
+    await hass.async_block_till_done()
+    light = entity_id(hass, "light", "under_bed_lights")
+    assert hass.states.get(light).state == "off"
+    changes = []
+
+    async def changed(event):
+        state = event.data["new_state"]
+        changes.append((state.state, state.attributes.get("rgb_color")))
+
+    remove = async_track_state_change_event(hass, [light], changed)
+    try:
+        await service_wire(hass, client, "light", "turn_on", {
+            "entity_id": light, "rgb_color": [255, 255, 255],
+        })
+        await hass.async_block_till_done()
+    finally:
+        remove()
+    assert changes == [("on", (255, 255, 255))]
+
+
+async def test_neomotion_first_picker_write_alone_does_not_publish_the_new_level():
+    client, _, data, _ = receiver()
+    co, controller = await neo.make_controller(client)
+    co.handle_controller_state_updates = state_writer(co.controller_state)
+    with virtual_clock():
+        await admit(controller)
+        neo.report(client, data, "rx-human")
+        neo.report(client, data, "rx-rgb")
+        assert co.controller_state[LIGHT_LEVEL] == 25
+        client.writes.clear()
+        await cancel_during_write(co, client, controller.set_light_level(63))
+        assert len(client.writes) == 1
+        assert co.controller_state[LIGHT_LEVEL] == 25
 
 
 @pytest.mark.parametrize("live", ["livwell", "livlt", "livlt_head_split", "livlt_split"], indirect=True)

@@ -174,6 +174,8 @@ NEOMOTION_TRANSPORT_CHOICES: Final = {
 }
 MOTION_LIGHT_DEFAULT: Final = codec.RGBState(255, 255, 255, 100, 0, False)
 NEOMOTION_LIGHT_FALLBACK: Final = codec.light_toggle(BILATERAL)
+MOTION_NAME_NOTIFY_MS: Final = 3000
+MOTION_RENAME_REPEAT_MS: Final = 500
 MOTION_LIGHT_TIMERS: Final = (0, 60, 120, 180, 240, 300, 600, 900, 1200, 1500, 1800)
 NEOMOTION_MOTOR_COUNTS: Final[dict[Layout, int]] = {
     "split_after_bilateral": 4,
@@ -327,6 +329,8 @@ AVANTI_MOTION: Final = JiecangProfile(
     bootstrap=_DREAM_BOOTSTRAP,
     name_rule=_DREAM_NAME,
 )
+AVANTI_DATA_NOTIFY_MS: Final = 1000
+AVANTI_PICKER_DELAY_MS: Final = 100
 AVANTI_RESUME: Final = _repeat_pairs((0, QUERY_SOFTWARE), (200, QUERY_LIGHT))
 AVANTI_TOGGLE: Final = (200, codec.light_toggle(BILATERAL))
 
