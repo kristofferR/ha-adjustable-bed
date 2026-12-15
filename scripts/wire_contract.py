@@ -200,6 +200,23 @@ def _time_control(call: dict) -> str | None:
         request = args[0].get("alarm")
     elif method == "configure_clock_alarm":
         request = call.get("kwargs")
+    elif method == "operation" and call.get("args") in (["add"], ["edit"]):
+        request = call.get("kwargs")
+        if not isinstance(request, dict):
+            return None
+        weekdays = request.get("weekdays")
+        if (
+            request.get("mode") not in (
+                "anti_snoring", "zero_gravity", "tv_position", "memory1", "memory2", "memory3",
+            )
+            or not isinstance(weekdays, dict) or weekdays.keys() != {"tuple"}
+            or not isinstance(weekdays["tuple"], list)
+            or any(type(day) is not int or not 0 <= day <= 6 for day in weekdays["tuple"])
+            or (call["args"] == ["edit"] and (
+                type(request.get("alarm_id")) is not int or not 1 <= request["alarm_id"] <= 7
+            ))
+        ):
+            return None
     elif method == "set_alarm":
         # Symphony programs its local schedule after a separate prepare_alarm.
         request = call.get("kwargs")
