@@ -878,6 +878,7 @@ BED_TYPE_HUSH_BASE: Final = "hush_base"
 BED_TYPE_HUSH_SLEEP_MM: Final = "hush_sleep_mm"
 BED_TYPE_HUSH_SLEEP_SXB: Final = "hush_sleep_sxb"
 BED_TYPE_CASPER_BASE: Final = "casper_base"
+BED_TYPE_GMMOTORS_302: Final = "gmmotors_302"
 BED_TYPE_GMMOTOR: Final = "gmmotor"
 BED_TYPE_GMMOTOR_SLEEP_MM: Final = "gmmotor_sleep_mm"
 BED_TYPE_GMMOTOR_SLEEP_SXB: Final = "gmmotor_sleep_sxb"
@@ -1138,6 +1139,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_PARAMOUNT,
     BED_TYPE_RICHMAT_CLASSIC_APPS,
     BED_TYPE_ERGOMOTION_4,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GMMOTOR, BED_TYPE_GMMOTOR_SLEEP_MM, BED_TYPE_GMMOTOR_SLEEP_SXB,
     *sorted(KEESON_LAYOUT_APP_BED_TYPES),
     BED_TYPE_GALAXY,
@@ -3555,6 +3557,7 @@ BED_MOTOR_PULSE_DEFAULTS: Final = {
     BED_TYPE_VISPRING: (2, 90),
     BED_TYPE_LANGJUE: (2, 500),  # HA tap at the app's refresh rate.
     BED_TYPE_GHOSTBED: (5, 200),
+    BED_TYPE_GMMOTORS_302: (10, 100),
     BED_TYPE_FLEXISPOT: (5, 200),
     BED_TYPE_MYSIDE: (10, 100),  # Finite HA tap; My Side refreshes directions every 100 ms.
     BED_TYPE_LINX: (334, 3),  # HA finite tap bound; Linx attempts held refresh every 3 ms.

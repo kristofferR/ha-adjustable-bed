@@ -119,6 +119,7 @@ from .const import (
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTOR_SLEEP_MM,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
@@ -846,6 +847,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     },
     "richmat_sleep_receiver": "W.Silver / AMERICANSTAR / Bailey / TX sleep receiver",
     BED_TYPE_RICHMAT_THOMAS: "Thomas Cole Sleep app",
+    BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "gmmotor": "GM Control app",
     "gmmotor_sleep_mm": "GM Control sleep module (name starts with RM-)",
     "gmmotor_sleep_sxb": "GM Control sleep module (name starts with HJ-)",
@@ -3087,6 +3089,17 @@ def _detect_bed_type_with_app_candidates(
                 [*(result.ambiguous_types or ()), BED_TYPE_ENSO2]
             ))
             result.signals.append(signal)
+    if first.name(BED_TYPE_GMMOTORS_302) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        if result.bed_type is None:
+            result.bed_type = BED_TYPE_GMMOTORS_302
+            result.confidence = 0.3
+        elif result.bed_type != BED_TYPE_GMMOTORS_302:
+            result.ambiguous_types = list(dict.fromkeys(
+                [*(result.ambiguous_types or ()), BED_TYPE_GMMOTORS_302]
+            ))
+        result.signals.append("name:gmmotors_302_app_candidate")
     if (first.name("softide") or first.service("softide")) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):

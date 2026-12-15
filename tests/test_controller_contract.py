@@ -471,6 +471,10 @@ async def _create_controller_for_bed_type(
     if bed_type == "sealy_posturematic":
         coordinator.entry.data[const.CONF_PRODUCT_TYPE] = "0"
 
+    if bed_type == const.BED_TYPE_GMMOTORS_302:
+        variant = variant or "B8TT"
+        coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant
+
     if bed_type == const.BED_TYPE_ENSO2:
         variant = variant or "E3RM"
         coordinator.entry.data[const.CONF_PROTOCOL_VARIANT] = variant

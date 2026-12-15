@@ -3083,8 +3083,8 @@ async def _capture(
                 hush_clock and (controller.product[4] or controller.product[10])
             ):
                 time_controls.append("clock")
-            # Linx can only clear slots. Fresh S&S profiles have no wake actions.
-            alarm = None if scenario.bed_type == "linx" else controller.alarm_capability
+            # Linx and GM Bed Control 3.0.2 can only clear alarms. Fresh S&S profiles have no wake actions.
+            alarm = None if scenario.bed_type in ("linx", "gmmotors_302") else controller.alarm_capability
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
                 or scenario.bed_type in ("sonicsleep", "onlysnore")

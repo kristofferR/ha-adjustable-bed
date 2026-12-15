@@ -320,7 +320,62 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def gmmotors_302_cases() -> Iterator[Case]:
+    """Check the frozen branches independently of the profile's command table."""
+    vectors = json.loads((FIXTURES / "gmmotors_302.json").read_text())
+    for route, column in (("p1", 0), ("p2", 1)):
+        for model, keys in {**vectors, "TE00": []}.items():
+            if not isinstance(keys, list):
+                continue
+            rows: dict[str, Frames] = {}
+            for number, (mode, downs, _, up) in enumerate(keys, 1):
+                for branch, down in enumerate(downs):
+                    if down[column] is not None:  # Stale worker slots have no command.
+                        rows[f"{number}.{branch}"] = bytes.fromhex(down[column])
+                    if mode == 7 and route == "p1":
+                        rows["prefix"] = b"m"
+                rows[f"{number}.up"] = bytes.fromhex(up[column])
+            if model == "TE00":
+                rows.update({
+                    name: bytes.fromhex(pair[column])
+                    for name, pair in vectors["playback"].items()
+                })
+            yield Case(
+                "gmmotors_302", f"{route}:{model}",
+                scenario(
+                    "gmmotors_302:p1:b8tt", layout_id=f"gmmotors_302:{route}", protocol_variant=model,
+                    entry_data={"ble_device_name": model}, pulse=(1, 100),
+                ),
+                rows, family_actions=_gmmotors_302_actions,
+            )
+
+
+def _gmmotors_302_actions(controller: Any) -> Iterator[Operation]:
+    """Numbered keys, the local selectors and the recording action."""
+    from custom_components.adjustable_bed.profiles.gmmotors_302 import PLAYBACK
+
+    if controller.layout == "TE00":
+        for step in ("record", *list(PLAYBACK)[1:], "finish", "play"):
+            yield f"record:{step}", functools.partial(controller.recording, step, 28 if step == "play" else 0)
+        return
+
+    buttons = {spec.key: spec for spec in controller.controller_button_specs}
+    for i, key in controller.keys.items():
+        if key.raw_only and not controller.raw:
+            continue
+        for branch in range(len(key.tokens)):
+            if controller.layout == "GVRM":
+                select = buttons[f"gm_select_{branch}"]
+                yield f"select:{branch}", functools.partial(select.press_fn, controller)
+            elif controller.layout == "U3RM" and i in (3, 6):
+                yield f"select:{branch}", functools.partial(controller.preset_memory, (5, 3, 1)[branch])
+            elif key.mode == "choice" and branch:
+                yield "arm", functools.partial(buttons["gm_arm"].press_fn, controller)
+            yield f"gmmotors_302_key:{i}.{branch}", functools.partial(controller.press, i)
+
+
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    gmmotors_302_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,

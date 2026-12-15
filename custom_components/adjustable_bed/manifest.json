@@ -267,6 +267,9 @@
       "local_name": "6br[mM]*"
     },
     {
+      "local_name": "6brm*"
+    },
+    {
       "local_name": "7IRM*"
     },
     {
@@ -3632,6 +3635,9 @@
       "local_name": "TDRM*"
     },
     {
+      "local_name": "TE00*"
+    },
+    {
       "local_name": "TERM*"
     },
     {
@@ -4484,10 +4490,46 @@
       "local_name": "a1r[mM]*"
     },
     {
+      "local_name": "a2rm*"
+    },
+    {
+      "local_name": "a3rm*"
+    },
+    {
+      "local_name": "a6rm*"
+    },
+    {
       "local_name": "a7R[mM]*"
     },
     {
       "local_name": "a7r[mM]*"
+    },
+    {
+      "local_name": "a7rm*"
+    },
+    {
+      "local_name": "b1rm*"
+    },
+    {
+      "local_name": "b2rm*"
+    },
+    {
+      "local_name": "b6rm*"
+    },
+    {
+      "local_name": "b6ru*"
+    },
+    {
+      "local_name": "b7rm*"
+    },
+    {
+      "local_name": "b8rm*"
+    },
+    {
+      "local_name": "b8tt*"
+    },
+    {
+      "local_name": "b9tt*"
     },
     {
       "local_name": "bAS[eE]*",
@@ -4512,6 +4554,12 @@
     {
       "local_name": "base-i5*",
       "connectable": true
+    },
+    {
+      "local_name": "berm*"
+    },
+    {
+      "local_name": "bzrm*"
     },
     {
       "local_name": "c1-1-*",
@@ -4552,6 +4600,12 @@
       "local_name": "d1r[mM]*"
     },
     {
+      "local_name": "d2rm*"
+    },
+    {
+      "local_name": "d4rm*"
+    },
+    {
       "local_name": "d9R[mM]*"
     },
     {
@@ -4583,6 +4637,12 @@
       "local_name": "fc200*"
     },
     {
+      "local_name": "gmrm*"
+    },
+    {
+      "local_name": "gvrm*"
+    },
+    {
       "local_name": "hHC*"
     },
     {
@@ -4595,6 +4655,33 @@
       "local_name": "hhc*"
     },
     {
+      "local_name": "i1rm*"
+    },
+    {
+      "local_name": "i2rm*"
+    },
+    {
+      "local_name": "i3rm*"
+    },
+    {
+      "local_name": "i4rm*"
+    },
+    {
+      "local_name": "i5rm*"
+    },
+    {
+      "local_name": "i6rm*"
+    },
+    {
+      "local_name": "i7rm*"
+    },
+    {
+      "local_name": "i8rm*"
+    },
+    {
+      "local_name": "i9rm*"
+    },
+    {
       "local_name": "iFL[eE][xX]*"
     },
     {
@@ -4605,6 +4692,21 @@
     },
     {
       "local_name": "iZONE*"
+    },
+    {
+      "local_name": "iarm*"
+    },
+    {
+      "local_name": "ibrm*"
+    },
+    {
+      "local_name": "icrm*"
+    },
+    {
+      "local_name": "idrm*"
+    },
+    {
+      "local_name": "ierm*"
     },
     {
       "local_name": "ifL[eE][xX]*"
@@ -4678,6 +4780,15 @@
     },
     {
       "local_name": "limos*"
+    },
+    {
+      "local_name": "m3rm*"
+    },
+    {
+      "local_name": "m5rm*"
+    },
+    {
+      "local_name": "m9rm*"
     },
     {
       "local_name": "mAN[wW][aA][hH]*",
@@ -4766,6 +4877,12 @@
       "local_name": "mlr[mM]*"
     },
     {
+      "local_name": "mlrm*"
+    },
+    {
+      "local_name": "mmrm*"
+    },
+    {
       "local_name": "motob*"
     },
     {
@@ -4826,6 +4943,9 @@
       "local_name": "mpe_[hH][jJ]012*"
     },
     {
+      "local_name": "mrrm*"
+    },
+    {
       "local_name": "mw-[zZ][nN][cC]*",
       "connectable": true
     },
@@ -4834,6 +4954,18 @@
     },
     {
       "local_name": "n32 motionbed*"
+    },
+    {
+      "local_name": "o1rm*"
+    },
+    {
+      "local_name": "o2rm*"
+    },
+    {
+      "local_name": "o3rm*"
+    },
+    {
+      "local_name": "o4rm*"
     },
     {
       "local_name": "oKI[nN] *",
@@ -4869,6 +5001,18 @@
     },
     {
       "local_name": "okin*"
+    },
+    {
+      "local_name": "omrm*"
+    },
+    {
+      "local_name": "onrm*"
+    },
+    {
+      "local_name": "oorm*"
+    },
+    {
+      "local_name": "p9rm*"
     },
     {
       "local_name": "qRR[mM]*"
@@ -4913,7 +5057,22 @@
       "local_name": "qrr[mM]*"
     },
     {
+      "local_name": "qrrm*"
+    },
+    {
+      "local_name": "r2rm*"
+    },
+    {
+      "local_name": "r5rm*"
+    },
+    {
+      "local_name": "r6rm*"
+    },
+    {
       "local_name": "s4-y-*"
+    },
+    {
+      "local_name": "s9rm*"
     },
     {
       "local_name": "sMA[rR][tT][bB][eE][dD]*",
@@ -4945,6 +5104,9 @@
       "local_name": "star*"
     },
     {
+      "local_name": "t1rm*"
+    },
+    {
       "local_name": "t3R[mM]*"
     },
     {
@@ -4973,6 +5135,12 @@
       "local_name": "tWr[mM]*"
     },
     {
+      "local_name": "te00*"
+    },
+    {
+      "local_name": "thrm*"
+    },
+    {
       "local_name": "tl-[aA]-*",
       "connectable": true
     },
@@ -4989,10 +5157,28 @@
       "connectable": true
     },
     {
+      "local_name": "tlrm*"
+    },
+    {
       "local_name": "twR[mM]*"
     },
     {
       "local_name": "twr[mM]*"
+    },
+    {
+      "local_name": "twrm*"
+    },
+    {
+      "local_name": "tzrm*"
+    },
+    {
+      "local_name": "u1rm*"
+    },
+    {
+      "local_name": "u2rm*"
+    },
+    {
+      "local_name": "u3rm*"
     },
     {
       "local_name": "u5R[mM]*"
@@ -5001,16 +5187,94 @@
       "local_name": "u5r[mM]*"
     },
     {
+      "local_name": "u5rm*"
+    },
+    {
+      "local_name": "u7rm*"
+    },
+    {
+      "local_name": "u8rm*"
+    },
+    {
+      "local_name": "u9rm*"
+    },
+    {
       "local_name": "uFR[mM]*"
     },
     {
       "local_name": "uFr[mM]*"
     },
     {
+      "local_name": "uarm*"
+    },
+    {
+      "local_name": "ubrm*"
+    },
+    {
+      "local_name": "ucrm*"
+    },
+    {
+      "local_name": "uerm*"
+    },
+    {
       "local_name": "ufR[mM]*"
     },
     {
       "local_name": "ufr[mM]*"
+    },
+    {
+      "local_name": "ufrm*"
+    },
+    {
+      "local_name": "ugrm*"
+    },
+    {
+      "local_name": "uhrm*"
+    },
+    {
+      "local_name": "uirm*"
+    },
+    {
+      "local_name": "ujrm*"
+    },
+    {
+      "local_name": "ukrm*"
+    },
+    {
+      "local_name": "ulrm*"
+    },
+    {
+      "local_name": "umrm*"
+    },
+    {
+      "local_name": "unrm*"
+    },
+    {
+      "local_name": "v1rm*"
+    },
+    {
+      "local_name": "v2rm*"
+    },
+    {
+      "local_name": "v3rm*"
+    },
+    {
+      "local_name": "v4rm*"
+    },
+    {
+      "local_name": "v5rm*"
+    },
+    {
+      "local_name": "v6rm*"
+    },
+    {
+      "local_name": "v7rm*"
+    },
+    {
+      "local_name": "v8rm*"
+    },
+    {
+      "local_name": "v9rm*"
     },
     {
       "local_name": "vCR[mM]*"
@@ -5025,10 +5289,25 @@
       "local_name": "vFr[mM]*"
     },
     {
+      "local_name": "varm*"
+    },
+    {
+      "local_name": "vbrm*"
+    },
+    {
       "local_name": "vcR[mM]*"
     },
     {
       "local_name": "vcr[mM]*"
+    },
+    {
+      "local_name": "vcrm*"
+    },
+    {
+      "local_name": "vdrm*"
+    },
+    {
+      "local_name": "verm*"
     },
     {
       "local_name": "vfR[mM]*"
@@ -5037,10 +5316,67 @@
       "local_name": "vfr[mM]*"
     },
     {
+      "local_name": "vfrm*"
+    },
+    {
+      "local_name": "vgrm*"
+    },
+    {
+      "local_name": "vhrm*"
+    },
+    {
+      "local_name": "virm*"
+    },
+    {
+      "local_name": "vjrm*"
+    },
+    {
+      "local_name": "vkrm*"
+    },
+    {
+      "local_name": "vlrm*"
+    },
+    {
+      "local_name": "vmrm*"
+    },
+    {
+      "local_name": "vnrm*"
+    },
+    {
+      "local_name": "w2rm*"
+    },
+    {
+      "local_name": "x1rm*"
+    },
+    {
+      "local_name": "y2rm*"
+    },
+    {
+      "local_name": "y3rm*"
+    },
+    {
       "local_name": "y6R[mM]*"
     },
     {
       "local_name": "y6r[mM]*"
+    },
+    {
+      "local_name": "zr10*"
+    },
+    {
+      "local_name": "zr20*"
+    },
+    {
+      "local_name": "zr30*"
+    },
+    {
+      "local_name": "zri0*"
+    },
+    {
+      "local_name": "zrs0*"
+    },
+    {
+      "local_name": "zrs1*"
     }
   ],
   "categories": [
