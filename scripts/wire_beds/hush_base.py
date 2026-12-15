@@ -8,6 +8,8 @@ delivery times and repeat-alarm storage are synthetic. Neither route's
 controls consume measured motor feedback, so the model tracks active keys
 and release without emitting positions. The capture uses finite movement
 probes because the integration exposes no renewable hold on these routes.
+The L400 drop retires the synthetic held key; physical behavior on link loss
+is unverified.
 """
 
 from __future__ import annotations
@@ -73,12 +75,24 @@ def _checked(data: bytes) -> bool:
 
 
 class HushBase:
+    loss_deadline_ms = 314
+    loss_write_count = 2
+
     def __init__(
-        self, *, compact: bool, tx: str, rx: str, properties: list[str], l400: bool
+        self,
+        *,
+        compact: bool,
+        tx: str,
+        rx: str,
+        properties: list[str],
+        l400: bool,
+        movement_link_loss: bool = False,
     ) -> None:
         self.tx, self.rx = tx, rx
         self.refusal = None if "write" in properties else _REFUSAL
         self.l400 = l400
+        self.movement_link_loss = movement_link_loss
+        self.lost_moving = False
         self.startup = (
             ("00", "01", "01", "01")
             if compact
@@ -104,6 +118,10 @@ class HushBase:
 
     def respond(self, action: str, uuid: str, data: bytes, now_ms: int, notify: Notify) -> bytes:
         if action in {"before", "disconnect"}:
+            if action == "disconnect" and self.movement_link_loss and self.active_key == 0x24:
+                self.active_key = None
+                self.movement_link_loss = False
+                self.lost_moving = True
             if self.active_key is not None or self.alarm_low is not None:
                 raise ValueError("Hush command ended without release or a complete alarm")
             if action == "disconnect":
@@ -218,6 +236,17 @@ class HushBase:
         return True
 
     def intended(self, name: str, error: str, detail: str, *, declared: bool) -> str | None:
+        if (
+            declared
+            and name == "fault:link_loss"
+            and self.lost_moving
+            and (error, detail)
+            == (
+                "ConnectionError",
+                "Hush operation belongs to a previous connection",
+            )
+        ):
+            return "The L400 tap lost its connection after two back-up writes."
         if self.refusal:
             if name == "connect" and {"error": error, "detail": detail} == self.refusal:
                 return "Hush discovery requires the configured characteristic to advertise write"
@@ -241,7 +270,9 @@ class HushBase:
             and name == "light:strip_unavailable"
             and (error, detail) == ("ValueError", "This bed has no color light")
         ):
-            return "L400 index 46 exposes ordinary light (off38=true) without RGB strip (off3c=false)"
+            return (
+                "L400 index 46 exposes ordinary light (off38=true) without RGB strip (off3c=false)"
+            )
         if (
             not self.l400
             and name == "alarm:invalid_mode"
@@ -277,7 +308,10 @@ def build(route: Route) -> Recipe | None:
     if route.layout.get("services", {}).get(service) != [tx, rx]:
         return None
     properties = route.layout["properties"][tx]
-    bed = HushBase(compact=l400, tx=tx, rx=rx, properties=properties, l400=l400)
+    loss = l400 and route.receiver_options.get("movement_link_loss") is True
+    bed = HushBase(
+        compact=l400, tx=tx, rx=rx, properties=properties, l400=l400, movement_link_loss=loss
+    )
     if bed.refusal:
         return Recipe(bed)
     extra = {"clock:sync": _request("time_sync")}
@@ -312,5 +346,13 @@ def build(route: Route) -> Recipe | None:
                 "alarm:repeat_empty": _request("repeat_query"),
             }
         )
+    if loss:
+        extra["fault:link_loss"] = method("move_back_up")
+        extra["after_reconnect:back"] = method("move_back_down")
     extra["session:unsubscribe"] = method("stop_notify")
-    return Recipe(bed, extra=extra, finite=FiniteProbe(cover("back", "open"), 375, 475))
+    return Recipe(
+        bed,
+        extra=extra,
+        finite=FiniteProbe(cover("back", "open"), 375, 475),
+        loss_after_ms=260 if loss else None,
+    )
