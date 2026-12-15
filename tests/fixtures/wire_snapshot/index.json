@@ -951,7 +951,8 @@
       "ergo_slim:C"
     ],
     "ergobq": [
-      "ergobq"
+      "ergobq",
+      "ergobq:four_motor"
     ],
     "ergomotion4": [
       "ergomotion_4",
