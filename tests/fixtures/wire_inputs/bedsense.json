@@ -9,7 +9,15 @@
     "bedsense:bedsense_6": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
     "bedsense:bedsense_7": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
     "bedsense:bedsense_8": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
-    "bedsense:bedsense_9": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}}
+    "bedsense:bedsense_9": {"services": {"0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]}},
+    "bedsense:jq_d": {
+      "service_scoped": true,
+      "services": {
+        "0000fff0-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"],
+        "0000ffff-0000-1000-8000-00805f9b34fb": ["0000ffe1-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {"*": ["read", "write-without-response", "notify"]}
+    }
   },
   "scenarios": {
     "bedsense": {"bed_type": "bedsense"},
@@ -22,6 +30,7 @@
     "bedsense:bedsense_7": {"bed_type": "bedsense", "protocol_variant": "bedsense_7"},
     "bedsense:bedsense_8": {"bed_type": "bedsense", "protocol_variant": "bedsense_8"},
     "bedsense:bedsense_9": {"bed_type": "bedsense", "protocol_variant": "bedsense_9"},
+    "bedsense:jq_d": {"bed_type": "bedsense", "entry_data": {"ble_device_name": "JQ-D"}, "factory_kwargs": {"device_name": "JQ-D"}, "receiver_options": {"m1_saved": true}},
     "bedsense:props_write": {"bed_type": "bedsense", "layout_id": "bedsense", "properties": ["read", "write", "notify", "indicate"]},
     "bedsense:props_wwr": {"bed_type": "bedsense", "layout_id": "bedsense", "properties": ["read", "write-without-response", "notify", "indicate"]}
   }

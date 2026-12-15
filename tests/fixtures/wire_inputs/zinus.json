@@ -4,7 +4,7 @@
     "zinus:b800_b900": {"properties": {"68880020-04bd-4e92-b291-ace42cae55fd": ["write"], "68880021-04bd-4e92-b291-ace42cae55fd": ["indicate"]}, "services": {"0000ff00-0000-1000-8000-00805f9b34fb": ["68880020-04bd-4e92-b291-ace42cae55fd", "68880021-04bd-4e92-b291-ace42cae55fd"]}}
   },
   "scenarios": {
-    "zinus": {"bed_type": "zinus", "protocol_variant": "m666", "entry_data": {"zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 2}, "replies": {"*": "4F4B0D0A"}},
-    "zinus:b800_b900": {"bed_type": "zinus", "protocol_variant": "b800_b900", "entry_data": {"zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 4}, "replies": {"write:0400020000": "0501"}, "environment": {"motor_count": 4}}
+    "zinus": {"bed_type": "zinus", "protocol_variant": "m666", "entry_data": {"ble_device_name": "SUTA-B212D sample", "zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 2}, "environment": {"preserve_hass_data": true}},
+    "zinus:b800_b900": {"bed_type": "zinus", "protocol_variant": "b800_b900", "entry_data": {"ble_device_name": "SUTA 900i", "zinus_receiver": "AA:BB:CC:DD:EE:FF", "motor_count": 4}, "environment": {"motor_count": 4}}
   }
 }

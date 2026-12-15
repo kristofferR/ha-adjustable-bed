@@ -6,12 +6,12 @@
   },
   "scenarios": {
     "restonic": {"bed_type": "restonic", "protocol_variant": "box15", "entry_data": {"product_type": "prime"}},
-    "restonic:box1220:infinity": {"bed_type": "restonic", "protocol_variant": "box1220", "entry_data": {"product_type": "infinity"}, "layout_id": "restonic:box1220"},
+    "restonic:box1220:infinity": {"bed_type": "restonic", "protocol_variant": "box1220", "entry_data": {"product_type": "infinity"}, "layout_id": "restonic:box1220", "receiver_options": {"link_loss": true}},
     "restonic:box1220:lombar": {"bed_type": "restonic", "protocol_variant": "box1220", "entry_data": {"product_type": "lombar"}, "layout_id": "restonic:box1220"},
     "restonic:box1220:prime": {"bed_type": "restonic", "protocol_variant": "box1220", "entry_data": {"product_type": "prime"}, "layout_id": "restonic:box1220"},
-    "restonic:box15:infinity": {"bed_type": "restonic", "protocol_variant": "box15", "entry_data": {"product_type": "infinity"}, "layout_id": "restonic"},
+    "restonic:box15:infinity": {"bed_type": "restonic", "protocol_variant": "box15", "entry_data": {"product_type": "infinity"}, "layout_id": "restonic", "receiver_options": {"link_loss": true, "refresh_reports": ["f4fe160000000000000000", "030600000000000021001e00"]}},
     "restonic:box15:lombar": {"bed_type": "restonic", "protocol_variant": "box15", "entry_data": {"product_type": "lombar"}, "layout_id": "restonic"},
-    "restonic:box24:infinity": {"bed_type": "restonic", "protocol_variant": "box24", "entry_data": {"product_type": "infinity"}, "layout_id": "restonic:box24"},
+    "restonic:box24:infinity": {"bed_type": "restonic", "protocol_variant": "box24", "entry_data": {"product_type": "infinity"}, "layout_id": "restonic:box24", "receiver_options": {"link_loss": true, "refresh_reports": ["a50b0e002f00030306"]}},
     "restonic:box24:lombar": {"bed_type": "restonic", "protocol_variant": "box24", "entry_data": {"product_type": "lombar"}, "layout_id": "restonic:box24"},
     "restonic:box24:prime": {"bed_type": "restonic", "protocol_variant": "box24", "entry_data": {"product_type": "prime"}, "layout_id": "restonic:box24"}
   }

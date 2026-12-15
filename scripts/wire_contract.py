@@ -211,6 +211,10 @@ def _time_control(call: dict) -> str | None:
             return None
         if request["operation"] == "repeat_alarm" and request.get("status", 1) != 1:
             return None
+    elif call.get("service") == "majestichome.request":
+        request = call.get("data")
+        if not isinstance(request, dict) or request.get("operation") not in ("new", "set"):
+            return None
     elif call.get("service") == "sonicsleep.request":
         request = call.get("data")
         if not isinstance(request, dict) or request.get("operation") not in ("new", "edit"):
@@ -248,7 +252,9 @@ def _time_control(call: dict) -> str | None:
         return None
     if (
         isinstance(request, dict) and request.get("enabled") is True
-        and request.get("time_provided", True) and {"hour", "minute"} <= request.keys()
+        and request.get("time_provided", True)
+        and type(request.get("hour")) is int and 0 <= request["hour"] < 24
+        and type(request.get("minute")) is int and 0 <= request["minute"] < 60
     ):
         return "alarm"
     return None

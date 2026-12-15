@@ -4,28 +4,37 @@
 "chars": {"68880010": "68880010-04bd-4e92-b291-ace42cae55fd", "68880011": "68880011-04bd-4e92-b291-ace42cae55fd", "68880020": "68880020-04bd-4e92-b291-ace42cae55fd", "68880021": "68880021-04bd-4e92-b291-ace42cae55fd"},
 "scenarios": {
 "zinus": {
-"info": {"bed_type":"zinus","controller":"ZinusController","module":"zinus","plan_end_ms":22570,"pulse":[1,150],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":2,"zinus_receiver":"AA:BB:CC:DD:EE:FF"},"factory_kwargs":{},"gatt":{"properties":{"68880010-04bd-4e92-b291-ace42cae55fd":["notify"],"68880011-04bd-4e92-b291-ace42cae55fd":["write-without-response"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["68880010-04bd-4e92-b291-ace42cae55fd","68880011-04bd-4e92-b291-ace42cae55fd"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"m666","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"zinus","controller":"ZinusController","module":"zinus","plan_end_ms":35000,"pulse":[1,150],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"SUTA-B212D sample","motor_count":2,"zinus_receiver":"AA:BB:CC:DD:EE:FF"},"environment":{"preserve_hass_data":true},"factory_kwargs":{},"gatt":{"properties":{"68880010-04bd-4e92-b291-ace42cae55fd":["notify"],"68880011-04bd-4e92-b291-ace42cae55fd":["write-without-response"]},"services":[["0000fff0-0000-1000-8000-00805f9b34fb",["68880010-04bd-4e92-b291-ace42cae55fd","68880011-04bd-4e92-b291-ace42cae55fd"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"m666","stop_during_timed_move":false},"time_controls":[],
 "device": [
-[1000,1,"notify","68880010-04bd-4e92-b291-ace42cae55fd","4f4b0d0a",0]
+[1000,1,"notify","68880010-04bd-4e92-b291-ace42cae55fd","4f4b0d0a",0],
+[21792,207,"notify","68880010-04bd-4e92-b291-ace42cae55fd","6f6e650d0a74776f0d",0],
+[21792,207,"notify","68880010-04bd-4e92-b291-ace42cae55fd","0a",0],
+[31334,"before:fault:link_loss","disconnect","-","","link_loss"],
+[32509,250,"notify","68880010-04bd-4e92-b291-ace42cae55fd","4f4b0d0a",1]
 ],
 "published": [
+[1000,1,"diagnostic","text_reply_length",4],
 [4826,1,"state","under_bed_lights_on",true],
-[5033,1,"state","under_bed_lights_on",false]
+[5033,1,"state","under_bed_lights_on",false],
+[21792,2,"diagnostic","text_reply_length",4],
+[21792,3,"diagnostic","text_reply_length",10],
+[31509,4,"diagnostic","text_reply_length",null],
+[32509,5,"diagnostic","text_reply_length",4]
 ]},
 "commands": {
-"connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[1000,"68880010","notify","",1,0]]},
-"head_up": {"at_ms":1000,"call":{"args":[],"kwargs":{},"method":"move_head_up"},"detail":"Contract Test Bed does not support head_up.","error":"ServiceValidationError","status":"error","step":1,"writes":[]},
-"head_down": {"at_ms":1000,"call":{"args":[],"kwargs":{},"method":"move_head_down"},"detail":"Contract Test Bed does not support head_down.","error":"ServiceValidationError","status":"error","step":2,"writes":[]},
-"head_stop": {"at_ms":1000,"call":{"args":[],"kwargs":{},"method":"move_head_stop"},"detail":"Contract Test Bed does not support head tilt.","error":"ServiceValidationError","status":"error","step":3,"writes":[]},
+"connect": {"at_ms":0,"call":{"observe_after_notify":["text_reply_length"],"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[1000,"68880010","notify","",1,0]]},
+"head_up": {"at_ms":1000,"call":{"args":[],"kwargs":{},"method":"move_head_up"},"detail":"Contract Test Bed does not support head_up.","error":"ServiceValidationError","intended":"The M666 panel has no head_up command.","status":"error","step":1,"writes":[]},
+"head_down": {"at_ms":1000,"call":{"args":[],"kwargs":{},"method":"move_head_down"},"detail":"Contract Test Bed does not support head_down.","error":"ServiceValidationError","intended":"The M666 panel has no head_down command.","status":"error","step":2,"writes":[]},
+"head_stop": {"at_ms":1000,"call":{"args":[],"kwargs":{},"method":"move_head_stop"},"detail":"Contract Test Bed does not support head tilt.","error":"ServiceValidationError","intended":"The M666 panel has no head tilt command.","status":"error","step":3,"writes":[]},
 "back_up": {"at_ms":1000,"call":{"args":[],"kwargs":{},"method":"move_back_up"},"status":"ok","step":4,"writes":[[0,"68880011",false,"41542b4354524c3d424f5448204241434b2055500d0a",1,0],[107,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
 "back_down": {"at_ms":1514,"call":{"args":[],"kwargs":{},"method":"move_back_down"},"status":"ok","step":5,"writes":[[0,"68880011",false,"41542b4354524c3d424f5448204241434b20444f574e0d0a",1,0],[107,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
 "back_stop": {"at_ms":2028,"call":{"args":[],"kwargs":{},"method":"move_back_stop"},"status":"ok","step":6,"writes":[[100,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
 "legs_up": {"at_ms":2535,"call":{"args":[],"kwargs":{},"method":"move_legs_up"},"status":"ok","step":7,"writes":[[0,"68880011",false,"41542b4354524c3d424f544820464f4f542055500d0a",1,0],[107,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
 "legs_down": {"at_ms":3049,"call":{"args":[],"kwargs":{},"method":"move_legs_down"},"status":"ok","step":8,"writes":[[0,"68880011",false,"41542b4354524c3d424f544820464f4f5420444f574e0d0a",1,0],[107,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
 "legs_stop": {"at_ms":3563,"call":{"args":[],"kwargs":{},"method":"move_legs_stop"},"status":"ok","step":9,"writes":[[100,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
-"feet_up": {"at_ms":4070,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"detail":"Contract Test Bed does not support feet_up.","error":"ServiceValidationError","status":"error","step":10,"writes":[]},
-"feet_down": {"at_ms":4070,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"detail":"Contract Test Bed does not support feet_down.","error":"ServiceValidationError","status":"error","step":11,"writes":[]},
-"feet_stop": {"at_ms":4070,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"detail":"Contract Test Bed does not support head tilt.","error":"ServiceValidationError","status":"error","step":12,"writes":[]},
+"feet_up": {"at_ms":4070,"call":{"args":[],"kwargs":{},"method":"move_feet_up"},"detail":"Contract Test Bed does not support feet_up.","error":"ServiceValidationError","intended":"The M666 panel has no feet_up command.","status":"error","step":10,"writes":[]},
+"feet_down": {"at_ms":4070,"call":{"args":[],"kwargs":{},"method":"move_feet_down"},"detail":"Contract Test Bed does not support feet_down.","error":"ServiceValidationError","intended":"The M666 panel has no feet_down command.","status":"error","step":11,"writes":[]},
+"feet_stop": {"at_ms":4070,"call":{"args":[],"kwargs":{},"method":"move_feet_stop"},"detail":"Contract Test Bed does not support head tilt.","error":"ServiceValidationError","intended":"The M666 panel has no head tilt command.","status":"error","step":12,"writes":[]},
 "stop_all": {"at_ms":4070,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"ok","step":13,"writes":[[100,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
 "preset_flat": {"at_ms":4577,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"68880011",false,"41542b4d4f44453d424f544820464c41540d0a",1,0]]},
 "preset_zero_g": {"at_ms":4584,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"68880011",false,"41542b4d4f44453d424f5448205a45524f470d0a",1,0]]},
@@ -33,7 +42,7 @@
 "preset_tv": {"at_ms":4598,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_tv"},"status":"ok","step":17,"writes":[[0,"68880011",false,"41542b4d4f44453d424f54482054560d0a",1,0]]},
 "memory_recall_1": {"at_ms":4605,"call":{"args":[1],"expect":"supported","kwargs":{},"method":"preset_memory"},"status":"ok","step":18,"writes":[[0,"68880011",false,"41542b4d4f44453d424f5448204d310d0a",1,0]]},
 "memory_program_1": {"at_ms":4612,"call":{"args":[1],"expect":"supported","kwargs":{},"method":"program_memory_confirmed"},"status":"ok","step":19,"writes":[[0,"68880011",false,"41542b5345544d4f44453d424f5448204d310d0a",1,0]]},
-"lights_toggle": {"at_ms":4619,"call":{"args":[],"kwargs":{},"method":"lights_toggle"},"detail":"Contract Test Bed does not support light_toggle.","error":"ServiceValidationError","status":"error","step":20,"writes":[]},
+"lights_toggle": {"at_ms":4619,"call":{"args":[],"kwargs":{},"method":"lights_toggle"},"detail":"Contract Test Bed does not support light_toggle.","error":"ServiceValidationError","intended":"The M666 panel has no light_toggle command.","status":"error","step":20,"writes":[]},
 "lights_on": {"at_ms":4619,"call":{"args":[],"expect":"supported","kwargs":{},"method":"lights_on"},"status":"ok","step":21,"writes":[[100,"68880011",false,"41542b454e41424c453d4c494748540d0a",2,100]]},
 "lights_off": {"at_ms":4826,"call":{"args":[],"expect":"supported","kwargs":{},"method":"lights_off"},"status":"ok","step":22,"writes":[[100,"68880011",false,"41542b44495341424c453d4c494748540d0a",2,100]]},
 "cover:back_open": {"as":"back_up","at_ms":5033,"call":{"action":"open","entity":"cover","expect":"write","key":"back"},"ok":"ok","status":"same","step":23},
@@ -63,15 +72,35 @@
 "button:zinus_beep": {"at_ms":21785,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_beep"},"status":"ok","step":47,"writes":[[0,"68880011",false,"41542b454e41424c453d424545500d0a",1,0]]},
 "button:zinus_head_timer": {"at_ms":21792,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_head_timer"},"status":"ok","step":48,"writes":[[100,"68880011",false,"41542b4d4153533d424f5448204845414420445432300d0a",3,100]]},
 "button:zinus_foot_timer": {"at_ms":22099,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_foot_timer"},"status":"ok","step":49,"writes":[[100,"68880011",false,"41542b4d4153533d424f544820464f4f5420445432300d0a",3,100]]},
-"button:zinus_massage_levels": {"at_ms":22406,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_massage_levels"},"status":"ok","step":50,"writes":[[0,"68880011",false,"41542b4d4153533d424f54482048454144204c5631300d0a",1,0],[157,"68880011",false,"41542b4d4153533d424f544820464f4f54204c5631300d0a",1,0]]}
+"button:zinus_massage_levels": {"at_ms":22406,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_massage_levels"},"status":"ok","step":50,"writes":[[0,"68880011",false,"41542b4d4153533d424f54482048454144204c5631300d0a",1,0],[157,"68880011",false,"41542b4d4153533d424f544820464f4f54204c5631300d0a",1,0]]},
+"lease:expire": {"at_ms":22570,"before_release":13,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":51,"writes":[[150,"68880011",false,"41542b4354524c3d424f5448204241434b2055500d0a",13,150],[2100,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
+"lease:stop": {"at_ms":27077,"before_release":9,"call":{"action":"up","ceiling_ms":30000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"stream","move":{"args":["back_up",30000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":52,"writes":[[150,"68880011",false,"41542b4354524c3d424f5448204241434b2055500d0a",9,150],[1475,"68880011",false,"41542b4354524c3d424f54482053544f500d0a",5,100]]},
+"fault:link_loss": {"at_ms":30959,"call":{"args":["back_down",1000],"expect":"supported","kwargs":{},"method":"hold_control","observe_after":["text_reply_length"]},"detail":"The bed is not connected. Check that it is powered on and in range, then try again.","elapsed_ms":550,"error":"BedNotConnectedError","intended":"The link dropped while back down was held, before release.","status":"error","step":53,"writes":[[150,"68880011",false,"41542b4354524c3d424f5448204241434b20444f574e0d0a",2,150]]},
+"reconnect:fault:link_loss": {"at_ms":31509,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"68880010-04bd-4e92-b291-ace42cae55fd"],[259,"68880011-04bd-4e92-b291-ace42cae55fd"]],"status":"ok","step":54,"writes":[[1000,"68880010","notify","",1,0]]},
+"after_reconnect:levels": {"at_ms":32509,"call":{"expect":"supported","steps":[{"action":"press","entity":"button","key":"zinus_massage_levels"},{"action":"press","entity":"button","key":"zinus_massage_levels"},{"action":"press","entity":"button","key":"zinus_massage_levels"}]},"status":"ok","step":55,"step_starts":[[0,0],[164,2],[328,4]],"writes":[[0,"68880011",false,"41542b4d4153533d424f54482048454144204c5632300d0a",1,0],[157,"68880011",false,"41542b4d4153533d424f544820464f4f54204c5632300d0a",1,0],[164,"68880011",false,"41542b4d4153533d424f54482048454144204c5633300d0a",1,0],[321,"68880011",false,"41542b4d4153533d424f544820464f4f54204c5633300d0a",1,0],[328,"68880011",false,"41542b4d4153533d424f54482048454144204c5630300d0a",1,0],[485,"68880011",false,"41542b4d4153533d424f544820464f4f54204c5630300d0a",1,0]]},
+"massage:foot_only": {"at_ms":33001,"call":{"expect":"supported","steps":[{"action":"press","entity":"button","key":"zinus_head_timer"},{"action":"press","entity":"button","key":"zinus_head_timer"},{"action":"press","entity":"button","key":"zinus_head_timer"},{"action":"press","entity":"button","key":"zinus_massage_levels"}]},"status":"ok","step":56,"step_starts":[[0,0],[307,3],[614,6],[921,9]],"writes":[[100,"68880011",false,"41542b4d4153533d424f5448204845414420445433330d0a",3,100],[407,"68880011",false,"41542b4d4153533d424f5448204845414420445435300d0a",3,100],[714,"68880011",false,"41542b4d4153533d424f5448204845414420445430300d0a",3,100],[1071,"68880011",false,"41542b4d4153533d424f544820464f4f54204c5631300d0a",1,0]]},
+"massage:timers_off": {"at_ms":34079,"call":{"expect":"supported","steps":[{"action":"press","entity":"button","key":"zinus_foot_timer"},{"action":"press","entity":"button","key":"zinus_foot_timer"},{"action":"press","entity":"button","key":"zinus_foot_timer"}]},"status":"ok","step":57,"step_starts":[[0,0],[307,3],[614,6]],"writes":[[100,"68880011",false,"41542b4d4153533d424f544820464f4f5420445433330d0a",3,100],[407,"68880011",false,"41542b4d4153533d424f544820464f4f5420445435300d0a",3,100],[714,"68880011",false,"41542b4d4153533d424f544820464f4f5420445430300d0a",3,100]]},
+"probe:inactive_level": {"at_ms":35000,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_massage_levels"},"detail":"Start a head or foot massage timer before cycling intensity.","error":"ServiceValidationError","intended":"Both M666 timers are off. The shared level needs an active zone.","status":"error","step":58,"writes":[]}
 }},
 "zinus:b800_b900": {
-"info": {"bed_type":"zinus","controller":"ZinusController","module":"zinus","plan_end_ms":11717,"pulse":[1,150],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{"motor_count":4,"zinus_receiver":"AA:BB:CC:DD:EE:FF"},"environment":{"motor_count":4},"factory_kwargs":{},"gatt":{"properties":{"68880020-04bd-4e92-b291-ace42cae55fd":["write"],"68880021-04bd-4e92-b291-ace42cae55fd":["indicate"]},"services":[["0000ff00-0000-1000-8000-00805f9b34fb",["68880020-04bd-4e92-b291-ace42cae55fd","68880021-04bd-4e92-b291-ace42cae55fd"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"b800_b900","stop_during_timed_move":false},"time_controls":[],
+"info": {"bed_type":"zinus","controller":"ZinusController","module":"zinus","plan_end_ms":20148,"pulse":[1,150],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{"ble_device_name":"SUTA 900i","motor_count":4,"zinus_receiver":"AA:BB:CC:DD:EE:FF"},"environment":{"motor_count":4},"factory_kwargs":{},"gatt":{"properties":{"68880020-04bd-4e92-b291-ace42cae55fd":["write"],"68880021-04bd-4e92-b291-ace42cae55fd":["indicate"]},"services":[["0000ff00-0000-1000-8000-00805f9b34fb",["68880020-04bd-4e92-b291-ace42cae55fd","68880021-04bd-4e92-b291-ace42cae55fd"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":"b800_b900","stop_during_timed_move":false},"time_controls":[],
 "device": [
-[11689,136,"notify","68880021-04bd-4e92-b291-ace42cae55fd","0501",0]
+[11689,136,"notify","68880021-04bd-4e92-b291-ace42cae55fd","0501",0],
+[19113,145,"notify","68880021-04bd-4e92-b291-ace42cae55fd","0502",0],
+[19120,146,"notify","68880021-04bd-4e92-b291-ace42cae55fd","0500",0],
+[19495,"before:fault:link_loss","disconnect","-","","link_loss"],
+[20134,149,"notify","68880021-04bd-4e92-b291-ace42cae55fd","1001",1],
+[20141,150,"notify","68880021-04bd-4e92-b291-ace42cae55fd","1002",1],
+[20148,151,"notify","68880021-04bd-4e92-b291-ace42cae55fd","1000",1]
 ],
 "published": [
-[11689,1,"state","zinus_massage_timer","20"]
+[11689,1,"state","zinus_massage_timer","20"],
+[19113,2,"state","zinus_massage_timer","30"],
+[19120,3,"state","zinus_massage_timer","10"],
+[19495,4,"state","zinus_massage_timer",null],
+[20134,5,"state","zinus_massage_timer","20"],
+[20141,6,"state","zinus_massage_timer","30"],
+[20148,7,"state","zinus_massage_timer","10"]
 ]},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"ok","step":0,"writes":[[0,"68880021","notify","",1,0]]},
@@ -90,13 +119,13 @@
 "stop_all": {"at_ms":1452,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"ok","step":13,"writes":[[0,"68880020",true,"0100000000",1,0]]},
 "preset_flat": {"at_ms":1459,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_flat"},"status":"ok","step":14,"writes":[[0,"68880020",true,"0100001000",1,0]]},
 "preset_zero_g": {"at_ms":1466,"call":{"args":[],"expect":"supported","kwargs":{},"method":"preset_zero_g"},"status":"ok","step":15,"writes":[[0,"68880020",true,"0100000800",1,0]]},
-"preset_anti_snore": {"at_ms":1473,"call":{"args":[],"kwargs":{},"method":"preset_anti_snore"},"detail":"Contract Test Bed does not support anti_snore.","error":"ServiceValidationError","status":"error","step":16,"writes":[]},
-"preset_tv": {"at_ms":1473,"call":{"args":[],"kwargs":{},"method":"preset_tv"},"detail":"Contract Test Bed does not support tv.","error":"ServiceValidationError","status":"error","step":17,"writes":[]},
+"preset_anti_snore": {"at_ms":1473,"call":{"args":[],"kwargs":{},"method":"preset_anti_snore"},"detail":"Contract Test Bed does not support anti_snore.","error":"ServiceValidationError","intended":"The B800/B900 panel has no anti_snore command.","status":"error","step":16,"writes":[]},
+"preset_tv": {"at_ms":1473,"call":{"args":[],"kwargs":{},"method":"preset_tv"},"detail":"Contract Test Bed does not support tv.","error":"ServiceValidationError","intended":"The B800/B900 panel has no tv command.","status":"error","step":17,"writes":[]},
 "memory_recall_1": {"at_ms":1473,"call":{"args":[1],"expect":"supported","kwargs":{},"method":"preset_memory"},"status":"ok","step":18,"writes":[[0,"68880020",true,"0100002000",1,0]]},
 "memory_program_1": {"at_ms":1480,"call":{"args":[1],"expect":"supported","kwargs":{},"method":"program_memory_confirmed"},"status":"ok","step":19,"writes":[[0,"68880020",true,"0100008000",1,0]]},
 "lights_toggle": {"at_ms":1487,"call":{"args":[],"expect":"supported","kwargs":{},"method":"lights_toggle"},"status":"ok","step":20,"writes":[[0,"68880020",true,"0100040000",1,0]]},
-"lights_on": {"at_ms":1494,"call":{"args":[],"kwargs":{},"method":"lights_on"},"detail":"Contract Test Bed does not support light on and off.","error":"ServiceValidationError","status":"error","step":21,"writes":[]},
-"lights_off": {"at_ms":1494,"call":{"args":[],"kwargs":{},"method":"lights_off"},"detail":"Contract Test Bed does not support light on and off.","error":"ServiceValidationError","status":"error","step":22,"writes":[]},
+"lights_on": {"at_ms":1494,"call":{"args":[],"kwargs":{},"method":"lights_on"},"detail":"Contract Test Bed does not support light on and off.","error":"ServiceValidationError","intended":"The B800/B900 panel has no light on and off command.","status":"error","step":21,"writes":[]},
+"lights_off": {"at_ms":1494,"call":{"args":[],"kwargs":{},"method":"lights_off"},"detail":"Contract Test Bed does not support light on and off.","error":"ServiceValidationError","intended":"The B800/B900 panel has no light on and off command.","status":"error","step":22,"writes":[]},
 "memory_program_2": {"at_ms":1494,"call":{"args":[2],"expect":"supported","kwargs":{},"method":"program_memory_confirmed"},"status":"ok","step":23,"writes":[[0,"68880020",true,"0100010000",1,0]]},
 "memory_recall_2": {"at_ms":1501,"call":{"args":[2],"expect":"supported","kwargs":{},"method":"preset_memory"},"status":"ok","step":24,"writes":[[0,"68880020",true,"0100004000",1,0]]},
 "cover:back_open": {"as":"back_up","at_ms":1508,"call":{"action":"open","entity":"cover","expect":"write","key":"back"},"ok":"ok","status":"same","step":25},
@@ -111,7 +140,7 @@
 "cover:feet_open": {"as":"feet_up","at_ms":2583,"call":{"action":"open","entity":"cover","expect":"write","key":"feet"},"ok":"ok","status":"same","step":34},
 "cover:feet_close": {"as":"feet_down","at_ms":2761,"call":{"action":"close","entity":"cover","expect":"write","key":"feet"},"ok":"ok","status":"same","step":35},
 "cover:feet_stop": {"as":"feet_stop","at_ms":2939,"call":{"action":"stop","entity":"cover","expect":"supported","key":"feet"},"ok":"ok","status":"same","step":36},
-"preset_reading": {"at_ms":2960,"call":{"args":[],"kwargs":{},"method":"preset_reading"},"detail":"Contract Test Bed does not support reading.","error":"ServiceValidationError","status":"error","step":37,"writes":[]},
+"preset_reading": {"at_ms":2960,"call":{"args":[],"kwargs":{},"method":"preset_reading"},"detail":"Contract Test Bed does not support reading.","error":"ServiceValidationError","intended":"The B800/B900 panel has no reading command.","status":"error","step":37,"writes":[]},
 "hold_back_up": {"at_ms":2960,"call":{"args":["back_up",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":38,"writes":[[0,"68880020",true,"0100000040",1,0],[1007,"68880020",true,"0100000000",2,7]]},
 "hold_back_down": {"at_ms":3981,"call":{"args":["back_down",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":39,"writes":[[0,"68880020",true,"0100000080",1,0],[1007,"68880020",true,"0100000000",2,7]]},
 "hold_legs_up": {"at_ms":5002,"call":{"args":["legs_up",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"status":"ok","step":40,"writes":[[0,"68880020",true,"0100000004",1,0],[1007,"68880020",true,"0100000000",2,7]]},
@@ -134,6 +163,12 @@
 "button:zinus_head_massage": {"at_ms":11689,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_head_massage"},"status":"ok","step":57,"writes":[[0,"68880020",true,"0100000100",1,0]]},
 "button:zinus_foot_massage": {"at_ms":11696,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_foot_massage"},"status":"ok","step":58,"writes":[[0,"68880020",true,"0100000200",1,0]]},
 "button:zinus_massage_mode": {"at_ms":11703,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_massage_mode"},"status":"ok","step":59,"writes":[[0,"68880020",true,"0100000400",1,0]]},
-"button:zinus_save_zero_g": {"at_ms":11710,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_save_zero_g"},"status":"ok","step":60,"writes":[[0,"68880020",true,"0100200000",1,0]]}
+"button:zinus_save_zero_g": {"at_ms":11710,"call":{"action":"press","entity":"button","expect":"supported","key":"zinus_save_zero_g"},"status":"ok","step":60,"writes":[[0,"68880020",true,"0100200000",1,0]]},
+"lease:expire": {"at_ms":11717,"before_release":1,"call":{"action":"up","ceiling_ms":10000,"duration_ms":1200,"end_after_ms":2000,"expect":"write","lease":"expire","mode":"latched","move":{"args":["back_up",10000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800},"ended_ms":2000,"status":"ok","step":61,"writes":[[0,"68880020",true,"0100000040",1,0],[2000,"68880020",true,"0100000000",1,0]]},
+"lease:stop": {"at_ms":15724,"before_release":1,"call":{"action":"up","ceiling_ms":10000,"duration_ms":1200,"end_after_ms":1375,"expect":"write","lease":"stop","mode":"latched","move":{"args":["back_up",10000],"kwargs":{},"method":"hold_control"},"renew_after_ms":800},"ended_ms":1375,"status":"ok","step":62,"writes":[[0,"68880020",true,"0100000040",1,0],[1375,"68880020",true,"0100000000",1,0]]},
+"timer:next_two": {"at_ms":19106,"call":{"expect":"supported","steps":[{"action":"press","entity":"button","key":"zinus_massage_timer"},{"action":"press","entity":"button","key":"zinus_massage_timer"}]},"status":"ok","step":63,"step_starts":[[0,0],[7,1]],"writes":[[0,"68880020",true,"0400020000",2,7]]},
+"fault:link_loss": {"at_ms":19120,"call":{"args":["back_down",1000],"expect":"supported","kwargs":{},"method":"hold_control"},"detail":"The bed is not connected. Check that it is powered on and in range, then try again.","elapsed_ms":1007,"error":"BedNotConnectedError","intended":"The link dropped while back down was held, before release.","status":"error","step":64,"writes":[[0,"68880020",true,"0100000080",1,0]]},
+"reconnect:fault:link_loss": {"at_ms":20127,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"68880020-04bd-4e92-b291-ace42cae55fd"],[259,"68880021-04bd-4e92-b291-ace42cae55fd"]],"status":"ok","step":65,"writes":[[0,"68880021","notify","",1,0]]},
+"after_reconnect:timer": {"at_ms":20127,"call":{"expect":"supported","steps":[{"action":"press","entity":"button","key":"zinus_massage_timer"},{"action":"press","entity":"button","key":"zinus_massage_timer"},{"action":"press","entity":"button","key":"zinus_massage_timer"}]},"status":"ok","step":66,"step_starts":[[0,0],[7,1],[14,2]],"writes":[[0,"68880020",true,"0400020000",3,7]]}
 }}
 }}

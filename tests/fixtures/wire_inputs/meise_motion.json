@@ -1,6 +1,8 @@
 {
   "scenarios": {
-    "meise_motion": {"bed_type": "meise_motion", "entry_data": {"product_type": "four", "has_light": true, "has_massage": true}, "factory_kwargs": {"device_name": "SLEEP"}, "layout_id": "mline", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
-    "meise_motion:okin:six": {"bed_type": "meise_motion", "entry_data": {"product_type": "six"}, "factory_kwargs": {"device_name": "OKIN"}, "layout_id": "mline:ffe", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
+    "meise_motion": {"bed_type": "meise_motion", "entry_data": {"product_type": "four", "ble_device_name": "SLEEP", "has_light": true, "has_massage": true}, "factory_kwargs": {"device_name": "SLEEP"}, "layout_id": "mline", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "meise_motion:okin:four": {"bed_type": "meise_motion", "entry_data": {"product_type": "four", "ble_device_name": "OKIN", "has_light": true, "has_massage": true}, "factory_kwargs": {"device_name": "OKIN"}, "layout_id": "mline", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "meise_motion:okin:six": {"bed_type": "meise_motion", "entry_data": {"product_type": "six", "ble_device_name": "OKIN"}, "factory_kwargs": {"device_name": "OKIN"}, "layout_id": "mline:ffe", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]},
+    "meise_motion:sleep:six": {"receiver_options": {"legacy_sensor": true, "loss_during_hold": true, "fragment": true}, "bed_type": "meise_motion", "entry_data": {"product_type": "six", "ble_device_name": "SLEEP"}, "factory_kwargs": {"device_name": "SLEEP"}, "layout_id": "mline:overwrite", "startup": ["async_discover_capabilities", "async_on_connect", "async_after_connect"]}
   }
 }

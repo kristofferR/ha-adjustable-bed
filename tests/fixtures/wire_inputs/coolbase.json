@@ -1,10 +1,31 @@
 {
   "layouts": {
-    "coolbase": {"services": {"0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb", "0000ffe4-0000-1000-8000-00805f9b34fb"]}}
+    "coolbase": {
+      "services": {
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write", "write-without-response"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    },
+    "coolbase:no_status": {
+      "service_scoped": true,
+      "services": {
+        "0000ffe0-0000-1000-8000-00805f9b34fb": ["0000ffe4-0000-1000-8000-00805f9b34fb", "0000ffe9-0000-1000-8000-00805f9b34fb"],
+        "0000ffe5-0000-1000-8000-00805f9b34fb": ["0000ffe9-0000-1000-8000-00805f9b34fb"]
+      },
+      "properties": {
+        "0000ffe9-0000-1000-8000-00805f9b34fb": ["write"],
+        "0000ffe4-0000-1000-8000-00805f9b34fb": ["notify"]
+      }
+    }
   },
   "scenarios": {
-    "coolbase": {"bed_type": "coolbase"},
-    "coolbase:props_write": {"bed_type": "coolbase", "layout_id": "coolbase", "properties": ["read", "write", "notify", "indicate"]},
-    "coolbase:props_wwr": {"bed_type": "coolbase", "layout_id": "coolbase", "properties": ["read", "write-without-response", "notify", "indicate"]}
+    "coolbase": {"bed_type": "coolbase", "factory_kwargs": {"device_name": "base-i5000000000"}, "receiver_options": {"link_loss": true}},
+    "coolbase:props_write": {"bed_type": "coolbase", "layout_id": "coolbase", "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb", "properties": ["write"], "receiver_options": {"initially_off": true}},
+    "coolbase:props_wwr": {"bed_type": "coolbase", "layout_id": "coolbase", "property_target": "0000ffe9-0000-1000-8000-00805f9b34fb", "properties": ["write-without-response"], "receiver_options": {"invalid_second_sample": true}},
+    "coolbase:no_status": {"bed_type": "coolbase", "receiver_options": {"silent": true}}
   }
 }

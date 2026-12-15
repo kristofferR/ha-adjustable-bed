@@ -495,6 +495,7 @@
       "bedsense:bedsense_7",
       "bedsense:bedsense_8",
       "bedsense:bedsense_9",
+      "bedsense:jq_d",
       "bedsense:props_write",
       "bedsense:props_wwr"
     ],
@@ -580,6 +581,7 @@
       "cheers_smart_butler:45",
       "cheers_smart_butler:500",
       "cheers_smart_butler:725",
+      "cheers_smart_butler:9",
       "cheers_smart_butler:mattress"
     ],
     "cheerssleep": [
@@ -661,6 +663,7 @@
     ],
     "coolbase": [
       "coolbase",
+      "coolbase:no_status",
       "coolbase:props_write",
       "coolbase:props_wwr"
     ],
@@ -759,9 +762,12 @@
       "dreamsense:gatt:5",
       "dreamsense:green",
       "dreamsense:orange",
+      "dreamsense:orange:write",
       "dreamsense:yellow",
       "flexx_link",
+      "flexx_link:QSRN-SH:gatt:0",
       "flexx_link:QSRN-SH:gatt:1",
+      "flexx_link:QSRN-SH:gatt:2",
       "flexx_link:QSRN:gatt:0",
       "flexx_link:QSRN:gatt:1",
       "flexx_link:RFRN:gatt:0",
@@ -919,6 +925,7 @@
       "electrobed",
       "electrobed:w13",
       "electrobed:w3",
+      "electrobed:w3_qms2",
       "electrobed:w3_qms3",
       "electrobed:w4"
     ],
@@ -929,8 +936,12 @@
     ],
     "enso2": [
       "enso2",
+      "enso2:bcrm",
+      "enso2:btrm",
+      "enso2:framed",
       "enso2:property",
       "enso2:raw",
+      "enso2:twrm",
       "enso2:w2",
       "enso2:w4"
     ],
@@ -1392,6 +1403,7 @@
       "leva:ascent:dual",
       "leva:elite250:dual",
       "leva:elite250:nordic",
+      "leva:elite500:dual",
       "leva:elite500:nordic",
       "leva:elite500:okin",
       "leva:evolutionlx:nordic",
@@ -1432,12 +1444,14 @@
       "logicdata_air_pump",
       "logicdata_app",
       "logicdata_app:massage_light",
+      "logicdata_app:phone:p1:split_series:t1",
       "logicdata_app:phone:p1:standard_2:t1",
       "logicdata_app:phone:p1:standard_2:t3",
       "logicdata_app:phone:p2:middle:t1",
       "logicdata_app:sleep_smart:p1:standard_2:t1",
       "logicdata_app:sleep_smart:p1:standard_2:t2",
       "logicdata_app:sleep_smart:p1:standard_2:t3",
+      "logicdata_app:tablet:p1:split_series:t3",
       "logicdata_app:tablet:p1:standard_2:t1",
       "logicdata_app:tablet:p2:middle:t1"
     ],
@@ -1497,7 +1511,8 @@
       "majestichome:none:w2",
       "majestichome:none:w3",
       "majestichome:none:w4",
-      "majestichome:none:w5"
+      "majestichome:none:w5",
+      "majestichome:props_wwr"
     ],
     "malouf": [
       "dr_oz:p1",
@@ -1519,7 +1534,9 @@
     ],
     "meise_motion": [
       "meise_motion",
-      "meise_motion:okin:six"
+      "meise_motion:okin:four",
+      "meise_motion:okin:six",
+      "meise_motion:sleep:six"
     ],
     "meisemobell": [
       "meisemobell",
@@ -2110,11 +2127,14 @@
       "motionflex:series_1:w4",
       "motionflex:series_1:w5",
       "motionflex:series_2:n1",
+      "motionflex:series_2:n1-w4",
       "motionflex:series_2:w1",
       "motionflex:series_2:w2",
       "motionflex:series_2:w3",
       "motionflex:series_2:w4",
+      "motionflex:series_2:w4-n1",
       "motionflex:series_2:w5",
+      "motionflex:series_3:malformed",
       "motionflex:series_3:n1",
       "motionflex:series_3:w1",
       "motionflex:series_3:w2",
@@ -2305,15 +2325,23 @@
       "leva_sleep:P1:2",
       "leva_sleep:P1:3",
       "leva_sleep:P1:4",
+      "leva_sleep:P1:bedding3",
+      "leva_sleep:P1:bedding4",
       "leva_sleep:P2:2",
       "leva_sleep:P2:3",
       "leva_sleep:P2:4",
+      "leva_sleep:P2:bedding3",
+      "leva_sleep:P2:bedding4",
       "ore_ultramatic:P1:2",
       "ore_ultramatic:P1:3",
       "ore_ultramatic:P1:4",
+      "ore_ultramatic:P1:bedding3",
+      "ore_ultramatic:P1:bedding4",
       "ore_ultramatic:P2:2",
       "ore_ultramatic:P2:3",
-      "ore_ultramatic:P2:4"
+      "ore_ultramatic:P2:4",
+      "ore_ultramatic:P2:bedding3",
+      "ore_ultramatic:P2:bedding4"
     ],
     "ortho_falcon": [
       "ortho_falcon",
@@ -2358,6 +2386,7 @@
       "relax_motion:legacy:500",
       "relax_motion:relax:14",
       "relax_motion:relax:31",
+      "relax_motion:relax:32:dual_notify",
       "relax_motion:relax:500",
       "relax_motion:relax:725"
     ],
@@ -2789,7 +2818,8 @@
       "shus:two"
     ],
     "silvermotion": [
-      "silvermotion"
+      "silvermotion",
+      "silvermotion:no_ack"
     ],
     "simmons": [
       "simmons",
@@ -2950,6 +2980,11 @@
     ],
     "solace": [
       "solace",
+      "solace:auto:common",
+      "solace:auto:home_k1",
+      "solace:auto:home_k2_q1",
+      "solace:auto:home_k2_q2",
+      "solace:auto:motion_flex",
       "solace:flexirest:fault",
       "solace:flexirest:qms2",
       "solace:flexirest:standard",
@@ -2965,7 +3000,8 @@
       "solace:sophie:fallback",
       "solace:sophie:named",
       "solace:sophie:qms2",
-      "solace:sophie:side_alarm"
+      "solace:sophie:side_alarm",
+      "solace:sophie:unreported"
     ],
     "sonicsleep": [
       "sonicsleep",
@@ -2987,6 +3023,7 @@
     "stareep": [
       "stareep",
       "stareep:fi10",
+      "stareep:fi11",
       "stareep:fi21",
       "stareep:mi30",
       "stareep:mi70",

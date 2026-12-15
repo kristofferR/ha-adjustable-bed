@@ -171,6 +171,12 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         from custom_components.adjustable_bed.beds.taly.temperature import TemperatureAction
 
         return TemperatureAction(**data).execute
+    if name == "mline.history_ack":
+        async def acknowledge(ctrl: Any) -> None:
+            history = await ctrl.read_history(**data)
+            await ctrl.acknowledge_history(history["transfer"])
+
+        return acknowledge
     if name == "ai_bed.request":
         from custom_components.adjustable_bed.beds.ai_bed.requests import Request
 
@@ -206,6 +212,18 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
 
         action = DiagnosticAction(data["action"])
         return lambda ctrl: execute_diagnostic_action(require(ctrl), action)
+    if name == "majestichome.request":
+        from custom_components.adjustable_bed.beds.majestichome.requests import (
+            Request as MajesticRequest,
+        )
+
+        data["weekdays"] = tuple(data.get("weekdays", ()))
+        majestic = MajesticRequest(**data)
+
+        async def send_majestic(ctrl: Any) -> None:
+            await ctrl.execute_prepared(await ctrl.prepare_live(majestic))
+
+        return send_majestic
     if name == "gmmotor.request":
         from custom_components.adjustable_bed.beds.gmmotor.requests import Request as GMRequest
 
@@ -217,7 +235,7 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         settings = AlarmSettings(**data)
         return lambda ctrl: ctrl.set_alarm(ctrl.prepare_alarm(settings))
     if name == "ultramatic.disable_alarm":
-        return _disable_ultramatic_alarm
+        return lambda ctrl: _disable_ultramatic_alarm(ctrl, **data)
     if name in ("hush_base.request", "luuna.request", "mlily_remote.request"):
         from custom_components.adjustable_bed.beds.casper_base.protocol import Request
 
@@ -274,10 +292,13 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
     raise ValueError(f"unknown service operation {name!r}")
 
 
-async def _disable_ultramatic_alarm(ctrl: Any) -> None:
+async def _disable_ultramatic_alarm(ctrl: Any, *, expect_unequal: bool | None = None) -> None:
     from custom_components.adjustable_bed.alarm import AlarmError
 
-    if ctrl._side() == "AB":
+    if expect_unequal is None:
+        # Earlier captures omitted the flag and only probed unequal AB records.
+        expect_unequal = ctrl._side() == "AB"
+    if expect_unequal:
         # The selected AB fixture has unequal records. A display fallback must
         # never authorize a combined overwrite.
         try:

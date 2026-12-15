@@ -1111,14 +1111,20 @@ def plan_commands(
     if controller._coordinator.bed_type == "ultramatic_smart_bed":
         from custom_components.adjustable_bed.beds.ultramatic.state import AlarmSettings
 
+        # Probe the reported records before setting identical alarms on both halves.
+        combined = controller._side() == "AB"
+        plan.append(Command("ultramatic_alarm_disable", {
+            "service": "ultramatic.disable_alarm", "data": {"expect_unequal": True} if combined else {},
+        }, True))
         for wake_type in (1, 2, 3):
             plan.append(Command(f"ultramatic_alarm_type_{wake_type}", {
                 "service": "ultramatic.set_alarm",
                 "data": asdict(AlarmSettings(6, 30, 127, wake_type, True)),
             }, True))
-        plan.append(Command("ultramatic_alarm_disable", {
-            "service": "ultramatic.disable_alarm", "data": {},
-        }, True))
+        if combined:
+            plan.append(Command("ultramatic_disable_equal", {
+                "service": "ultramatic.disable_alarm", "data": {"expect_unequal": False},
+            }, True))
     if controller._coordinator.bed_type == "shuda":
         from custom_components.adjustable_bed.alarm import AlarmRequest
 
@@ -3083,11 +3089,15 @@ async def _capture(
                 hush_clock and (controller.product[4] or controller.product[10])
             ):
                 time_controls.append("clock")
-            # Fresh S&S profiles can cancel an alarm but have no wake action to set one.
-            alarm = controller.alarm_capability
+            # Linx can only clear slots. Fresh S&S profiles have no wake actions.
+            alarm = None if scenario.bed_type == "linx" else controller.alarm_capability
             if (
                 (alarm and (scenario.bed_type != "silksnow" or alarm.wake_actions))
                 or scenario.bed_type == "sonicsleep"
+                or (
+                    scenario.bed_type == "majestichome" and controller.supports_clock_sync
+                    and controller.observations.get("clock_available")
+                )
                 or (hush_clock and controller.product[4])
                 or (
                     scenario.bed_type == "gmmotor" and controller.supports_clock_sync
@@ -3362,8 +3372,13 @@ async def _capture(
                 name, result.get("error", result["status"]), result.get("detail", ""), declared=name in declared
             )
             if name == "fault:link_loss":
-                if (result.get("elapsed_ms") != getattr(model, "loss_deadline_ms", None)
-                        or len(result.get("writes", [])) != 1):
+                runs = result.get("writes", [])
+                expected = getattr(model, "loss_write_count", None)
+                # Older probes expect one run, which may contain repeated writes.
+                valid = len(runs) == 1 if expected is None else (
+                    sum(run[4] for run in runs if isinstance(run[2], bool)) == expected
+                )
+                if not valid or result.get("elapsed_ms") != getattr(model, "loss_deadline_ms", None):
                     reason = None
             if reason:
                 result["intended"] = reason
