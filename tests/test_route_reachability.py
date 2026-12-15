@@ -248,6 +248,17 @@ def casper_hush_cases() -> Iterator[Case]:
             )
 
 
+def serta_motion_signature_cases() -> Iterator[Case]:
+    """The same commands reach each selected receiver in Normal and King mode."""
+    vectors = json.loads((FIXTURES / "serta_motion_signature.json").read_text())["vectors"]
+    rows = {
+        f"{site}:{index}": bytes.fromhex(frame)
+        for index, (site, _, frame) in enumerate(vectors, 1)
+    }
+    for sid in sorted(scenario_ids("serta_motion_signature")):
+        yield Case("serta_motion_signature", sid, scenario(sid), rows)
+
+
 def keeson_cases() -> Iterator[Case]:
     """Keeson receivers: each variant's preset, memory and held-control words.
 
@@ -425,6 +436,7 @@ FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     mlily_remote_cases,
     ormatek_smartbed_cases,
     casper_hush_cases,
+    serta_motion_signature_cases,
     keeson_cases,
 )
 

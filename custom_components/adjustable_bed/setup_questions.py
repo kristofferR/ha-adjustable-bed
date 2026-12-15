@@ -199,6 +199,7 @@ from .const import (
     BED_TYPE_SEALY_SMART_LIFE,
     BED_TYPE_SECRET_MOTIONBED,
     BED_TYPE_SERENITY,
+    BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_SHERWOOD,
     BED_TYPE_SHUDA,
     BED_TYPE_SHUS,
@@ -4164,14 +4165,14 @@ _MPE_COMFORT: Final[FieldCondition] = {
 
 
 SETUP_PROFILES: Final[dict[str, SetupProfile]] = {
-    BED_TYPE_REVERIE_REMOTE: SetupProfile(
+    **dict.fromkeys((BED_TYPE_REVERIE_REMOTE, BED_TYPE_SERTA_MOTION_SIGNATURE), SetupProfile(
         owns={
             CONF_MOTOR_COUNT: 2,
             CONF_HAS_MASSAGE: True,
             CONF_DISABLE_ANGLE_SENSING: True,
             CONF_MOTOR_PULSE_COUNT: 1,
         },
-    ),
+    )),
     "active_sleep": SetupProfile(
         questions=(Question("active_sleep_auth_id", default="",
             validator=TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))),),

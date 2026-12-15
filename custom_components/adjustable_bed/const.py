@@ -602,6 +602,7 @@ BED_TYPE_MOTOSLEEP: Final = "motosleep"
 
 BED_TYPE_REVERIE: Final = "reverie"
 BED_TYPE_REVERIE_REMOTE: Final = "reverie_remote"
+BED_TYPE_SERTA_MOTION_SIGNATURE: Final = "serta_motion_signature"
 BED_TYPE_MATTRESS1ST: Final = "mattress1st"
 CONF_MATTRESS1ST_CONFIRMED_ADDRESS: Final = "mattress1st_confirmed_address"
 BED_TYPE_LEGGETT_PLATT: Final = "leggett_platt"  # Finds Gen2 or MlRM when it connects
@@ -1240,6 +1241,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_MOTOSLEEP, BED_TYPE_RONCO_MOTION,
     BED_TYPE_REVERIE,
     BED_TYPE_REVERIE_REMOTE,
+    BED_TYPE_SERTA_MOTION_SIGNATURE,
     BED_TYPE_MATTRESS1ST,
     BED_TYPE_KEESON,
     BED_TYPE_JIECANG,
