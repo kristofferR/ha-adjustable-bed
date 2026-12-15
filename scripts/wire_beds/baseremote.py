@@ -105,9 +105,7 @@ class BaseRemote:
                 self.low = high
             elif op == 11 and self.led:
                 word = int.from_bytes(data[2:4])
-                # LedLampActivity encodes zero as 0000. FFFF is observed HA
-                # traffic only, with no assumed interpretation by firmware.
-                if word > 300 and word != 0xFFFF:
+                if word > 300:
                     raise ValueError("Invalid Base Remote lamp duration")
                 self.lamp_word = word
             elif op not in (27, 28, 29) or high or not 1 <= low <= (12 if op == 29 else 60):
