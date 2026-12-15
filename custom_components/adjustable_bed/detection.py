@@ -122,6 +122,7 @@ from .const import (
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HEKA,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
     BED_TYPE_HUGEL,
@@ -924,6 +925,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_AMADA: "Amada Smart app",
     BED_TYPE_N32_MOTION_BED: "N32 Motion Bed app",
     BED_TYPE_SHUDA: "Shuda app",
+    BED_TYPE_HEKA: "HEKA app (electric base or mattress)",
     BED_TYPE_SHUS: "SHUS app (mattress comfort)",
     BED_TYPE_SIMMONS_BLUE: "Simmons Blue app",
     BED_TYPE_RESIDENT: "Resident Adjustable Base app",
@@ -1332,6 +1334,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 # Bed types whose one row asks for the product, although each product is an app entry.
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
+        BED_TYPE_HEKA,
         BED_TYPE_LUNA,
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_QMS_TRIMIX,
@@ -1936,6 +1939,12 @@ def _detect_with_first_pass(
         confidence = 0.9 if TALY_SERVICE in service_info.service_uuids else 0.65
         return DetectionResult(BED_TYPE_TALY, confidence, ["name:taly_sleep"])
     result = _detect_bed_type_with_app_candidates(service_info, first)
+    if first.name(BED_TYPE_HEKA) and not any(s.startswith("excluded:") for s in result.signals):
+        if result.bed_type is None:
+            result = DetectionResult(BED_TYPE_HEKA, 0.3, result.signals)
+        elif result.bed_type != BED_TYPE_HEKA:
+            result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), BED_TYPE_HEKA]))
+        result.signals.append("name:heka")
     luna_name = service_info.name or ""
     luna_route = advertised_luna_route(
         luna_name, service_info.service_uuids or (), service_data,

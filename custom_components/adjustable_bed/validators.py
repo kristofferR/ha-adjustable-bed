@@ -50,6 +50,7 @@ from .const import (
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
+    BED_TYPE_HEKA,
     BED_TYPE_HJBED,
     BED_TYPE_JOBS,
     BED_TYPE_JUNASLEEP,
@@ -153,6 +154,7 @@ from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
+from .profiles.heka import CHOICES as HEKA_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
 from .profiles.jiecang import DUROFLEX_LAYOUT_CHOICES, NEOMOTION
@@ -298,6 +300,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     BED_TYPE_DOUBLESLEEP: DOUBLESLEEP_VARIANTS,
     BED_TYPE_BANVILLE: BANVILLE_VARIANTS,
     BED_TYPE_HARLEQUIN: HARLEQUIN_VARIANTS,
+    BED_TYPE_HEKA: HEKA_VARIANTS,
     BED_TYPE_STAREEP: STAREEP_VARIANTS,
     "symphony": {"auto": AUTOMATIC_LABEL, **SYMPHONY_SELECTORS},
     BED_TYPE_GLIDEAWAY_MOTION: GLIDEAWAY_MOTION_MODELS,

@@ -51,3 +51,32 @@ def angles(data: bytes) -> tuple[int, int, int, int] | None:
     if int.from_bytes(data[18:20], "little") != sum(data[:18]) & 0xFFFF:
         return None
     return data[9], data[10], data[11], data[12]
+
+
+# HEKA's level keys are literal records too. Frequency zero has no UI path.
+_LEVELS: Final = {
+    "back": ("4f96f4", "50d73c", "5116fc", "5256fd"),
+    "legs": ("53973d", "54d6ff", "55173f", "56573e"),
+    "frequency": ("", "58d6fa", "59173a", "5a573b"),
+}
+
+
+def massage_level(zone: str, level: int) -> bytes:
+    if not 0 <= level <= 3 or not (suffix := _LEVELS[zone][level]):
+        raise ValueError("Invalid massage level")
+    return bytes.fromhex("ffffffff05000000" + suffix)
+
+
+def massage(back: int, legs: int, frequency: int, timer: int) -> bytes:
+    return angle_frame(0x1C, bytes((5, back, legs, frequency, timer & 255)) + bytes(5))
+
+
+def heka_positions(data: bytes, offsets: dict[str, int]) -> dict[str, tuple[int, bool]]:
+    """HEKA checks only the length and operation, and remaps the L5 waist."""
+    if len(data) < 20 or data[6] != 0x18:
+        return {}
+    return {key: (data[i], data[i + 4] == 53) for key, i in offsets.items()}
+
+
+def massage_stopped(data: bytes) -> bool:
+    return len(data) >= 20 and data[6] == 0x1C and data[9:11] == bytes(2)

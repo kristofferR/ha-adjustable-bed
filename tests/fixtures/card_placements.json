@@ -1911,6 +1911,9 @@
   "card_role": "up",
   "card_motor": "headrest"
  },
+ "button:heka_refresh": {
+  "card_section": "hidden"
+ },
  "button:hestia_cancel_preset": {
   "card_section": "utility"
  },
@@ -5834,6 +5837,15 @@
   "card_role": "estimate",
   "card_motor": "head"
  },
+ "number:heka_back": {
+  "card_section": "massage"
+ },
+ "number:heka_frequency": {
+  "card_section": "massage"
+ },
+ "number:heka_legs": {
+  "card_section": "massage"
+ },
  "number:innova_control_aroma_pause_3": {
   "card_section": "utility"
  },
@@ -6590,6 +6602,9 @@
  },
  "select:heat_level": {
   "card_section": "climate"
+ },
+ "select:heka_waist": {
+  "card_section": "utility"
  },
  "select:hestia_hour": {
   "card_section": "utility"
@@ -7592,6 +7607,12 @@
  },
  "sensor:heart_rate_right": {
   "card_section": "utility"
+ },
+ "sensor:heka_activation": {
+  "card_section": "hidden"
+ },
+ "sensor:heka_version": {
+  "card_section": "hidden"
  },
  "sensor:hjbed_status": {
   "card_section": "hidden"
@@ -8834,6 +8855,15 @@
  },
  "switch:harlequin_massage": {
   "card_section": "massage"
+ },
+ "switch:heka_side_1": {
+  "card_section": "utility"
+ },
+ "switch:heka_side_2": {
+  "card_section": "utility"
+ },
+ "switch:heka_work": {
+  "card_section": "utility"
  },
  "switch:hestia_alarm": {
   "card_section": "utility"

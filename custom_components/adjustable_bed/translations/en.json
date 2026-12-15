@@ -6170,6 +6170,9 @@
       },
       "lumbar_lower_down": {
         "name": "Lower lower lumbar"
+      },
+      "heka_refresh": {
+        "name": "Refresh mattress"
       }
     },
     "cover": {
@@ -8892,6 +8895,18 @@
       },
       "langjue_alarm_time": {
         "name": "Alarm time"
+      },
+      "heka_version": {
+        "name": "Firmware version"
+      },
+      "heka_activation": {
+        "name": "Activation status",
+        "state": {
+          "inactive": "Inactive",
+          "active": "Active",
+          "closed": "Closed",
+          "locked": "Locked"
+        }
       }
     },
     "light": {
@@ -9414,6 +9429,15 @@
       },
       "langjue_massage_power": {
         "name": "Massage"
+      },
+      "heka_work": {
+        "name": "Automatic adjustment"
+      },
+      "heka_side_1": {
+        "name": "First side automatic adjustment"
+      },
+      "heka_side_2": {
+        "name": "Second side automatic adjustment"
       }
     },
     "binary_sensor": {
@@ -10720,6 +10744,15 @@
       },
       "mpe_right_leg_firmness": {
         "name": "Right leg firmness"
+      },
+      "heka_back": {
+        "name": "Back massage intensity"
+      },
+      "heka_legs": {
+        "name": "Leg massage intensity"
+      },
+      "heka_frequency": {
+        "name": "Massage frequency"
       }
     },
     "select": {
@@ -12311,6 +12344,14 @@
           "2": "Mode 2",
           "3": "Mode 3",
           "4": "Mode 4"
+        }
+      },
+      "heka_waist": {
+        "name": "Waist support",
+        "state": {
+          "gentle": "Gentle",
+          "balanced": "Balanced",
+          "power": "Power"
         }
       }
     },
@@ -17373,6 +17414,29 @@
           "name": "End time"
         }
       }
+    },
+    "heka_mattress": {
+      "name": "HEKA mattress",
+      "description": "Run a confirmed setup or sleep operation on a connected mattress. Private data is returned only to the caller.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "operation": {
+          "name": "Operation"
+        },
+        "settings": {
+          "name": "Settings",
+          "description": "Enter only the settings for this operation, as listed in the HEKA guide."
+        },
+        "confirmed": {
+          "name": "Confirm operation",
+          "description": "Confirm permission, clearance for movement and any changes or deletion of stored data."
+        }
+      }
     }
   },
   "exceptions": {
@@ -20180,6 +20244,30 @@
     },
     "langjue_control_cooldown": {
       "message": "Wait half a second before using this control again."
+    },
+    "heka_receiver": {
+      "message": "Check the selected HEKA receiver, model and Bluetooth connection."
+    },
+    "heka_cancelled": {
+      "message": "The mattress operation was interrupted. Check its state before trying again."
+    },
+    "heka_reply": {
+      "message": "The mattress did not return a valid response in time."
+    },
+    "heka_settings": {
+      "message": "Check the selected mattress, firmware, activation and operation settings."
+    },
+    "heka_clock": {
+      "message": "Check the mattress clock before reading the report. Use Sync clock to correct it."
+    },
+    "heka_binding": {
+      "message": "This operation needs an active compatible mattress and a ready sleep setup."
+    },
+    "heka_occupied": {
+      "message": "The mattress detected someone on the bed. Clear the bed before trying again."
+    },
+    "heka_posture": {
+      "message": "The study stopped. Check your position and confirm the requested adjustment before restarting."
     }
   },
   "issues": {
@@ -22517,6 +22605,28 @@
         "low": "Low",
         "medium": "Medium",
         "high": "High"
+      }
+    },
+    "heka_operation": {
+      "options": {
+        "bind": "Calibrate bound mattress",
+        "check_clock": "Check clock",
+        "read_report": "Read report",
+        "clear_report": "Clear report",
+        "monitor": "Monitor",
+        "scene": "Scene",
+        "activate": "Level and activate",
+        "prepare": "Level and prepare without activation",
+        "calibrate": "Calibrate mattress",
+        "exchange": "Exchange profiles",
+        "resume": "Restart after an update",
+        "lock": "Lock",
+        "unlock": "Unlock",
+        "profile": "Save profile",
+        "lumbar": "Apply lumbar settings",
+        "temperature": "Apply temperature setting",
+        "study": "Run posture study",
+        "status": "Check status"
       }
     }
   }

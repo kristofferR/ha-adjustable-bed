@@ -113,6 +113,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [ErgoBQ BED](docs/beds/ergobq.md) | ErgoBQ BED | ErgoBQ |
 | [Flexispot](docs/beds/flexispot.md) | Flexispot, [GhostBed](docs/beds/flexispot.md#ghostbed) | Flexispot, GhostBed |
 | [GM Control](docs/beds/gmmotor.md) | GM Control, [GM Control sleep module](docs/beds/gmmotor.md#sleep-modules) | GM Control |
+| [HEKA](docs/beds/heka.md) | HEKA | HEKA electric bases and mattresses |
 | [Hush Base](docs/beds/hush-base.md) | Hush Base, [Hush Base remote finder](docs/beds/hush-base.md#remote-finder), [Hush Base sleep sensor](docs/beds/hush-base.md#sleep-transport) | Hush |
 | [Intellibed Sleep Genius](docs/beds/keeson.md#intellibed-sleep-genius-old) | [Silver remote](docs/beds/motomotion.md#intellibed-sleep-genius-hhc), White remote | Intellibed |
 | [Jensen / Svane](docs/beds/jensen.md) | Jensen Adjustable Sleep, [Svane Remote](docs/beds/svane.md) | Jensen, Svane |

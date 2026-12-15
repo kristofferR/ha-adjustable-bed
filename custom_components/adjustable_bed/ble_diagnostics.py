@@ -29,6 +29,7 @@ from .adapter import (
 )
 from .address_lock import async_get_connect_lock
 from .beds.kaidi.protocol import extract_kaidi_advertisement, kaidi_advertisement_to_dict
+from .codec import heka as heka_codec
 from .codec import mline as mline_codec
 from .codec import shus as shus_codec
 from .codec import sleep_assistant as sleep_assistant_codec
@@ -69,7 +70,7 @@ from .diagnostic_payloads import (
     payload_ascii_preview,
     summarize_repeated_payloads,
 )
-from .profiles import ergo_wellness, smart_zone_bed
+from .profiles import ergo_wellness, heka, smart_zone_bed
 from .redaction import (
     CREDENTIAL_PAYLOAD,
     REDACTED,
@@ -803,7 +804,7 @@ class BLEDiagnosticRunner:
                 else raw_value
             )
             control_uuid = controller.control_characteristic_uuid.lower() if controller else None
-            if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (
+            if uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS or (uuid == heka.IO and heka_codec.private(bytes(value))) or (
                 uuid in {KEESON_JSON_WRITE_CHAR_UUID, KEESON_JSON_NOTIFY_CHAR_UUID}
                 and self._ergo_wellness_capture
             ):
@@ -1137,6 +1138,7 @@ class BLEDiagnosticRunner:
         uuid = characteristic_uuid.lower()
         sensitive = (
             uuid in SLEEPTRACKER_SECRET_CHARACTERISTICS
+            or (uuid == heka.IO and heka_codec.private(payload))
             or (uuid == sleep_assistant_codec.NOTIFY and sleep_assistant_codec.private_notification(payload))
             # SHUS state reports, split or joined freely, carry both sleepers' heart and breathing rates.
             or uuid == shus_codec.NOTIFY_UUID.lower()

@@ -376,6 +376,7 @@ class PositionNumberSpec:
     stop_fn: MotorCommandCallable
     # The motor (its cover's translation key) the slider sits with in the card.
     motor: str = field(kw_only=True)
+    native_step: int = field(default=1, kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -604,6 +605,7 @@ def build_position_number_spec(
     *,
     max_value: float,
     unit: str,
+    step: int = 1,
     position_key: str | None = None,
     key: str | None = None,
     icon: str | None = None,
@@ -626,4 +628,5 @@ def build_position_number_spec(
         close_fn=close_fn,
         stop_fn=stop_fn,
         motor=axis,
+        native_step=step,
     )

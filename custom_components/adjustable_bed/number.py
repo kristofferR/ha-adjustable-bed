@@ -313,7 +313,7 @@ def _build_position_description(
         icon=spec.icon,
         native_min_value=0,
         native_max_value=spec.native_max_value,
-        native_step=1,
+        native_step=spec.native_step,
         native_unit_of_measurement=spec.native_unit_of_measurement,
         mode=NumberMode.SLIDER,
         position_key=spec.position_key,
