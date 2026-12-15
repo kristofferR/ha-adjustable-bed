@@ -149,7 +149,14 @@ async def run_lease(
     done, _ = await asyncio.wait({task}, timeout=end_after_s - renew_after_s)
     if require_active and done:
         await task
-        raise RuntimeError("held operation finished before the lease ended")
+        # A controller can stop itself at the renewed deadline on the same
+        # virtual tick as the timeout. A STOP must still preempt a live task.
+        if not (
+            end == "expire"
+            and renew_after_s
+            and asyncio.get_running_loop().time() == context.hold_deadline
+        ):
+            raise RuntimeError("held operation finished before the lease ended")
     ended = clock.elapsed
     split = len(recorder.events)
     if end == "expire":
