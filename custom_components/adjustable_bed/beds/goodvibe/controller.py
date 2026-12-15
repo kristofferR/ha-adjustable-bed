@@ -203,8 +203,12 @@ def _is_flat(action: Action) -> bool:
     )
 
 
+GOODVIBE_CATALOG = Catalog("goodvibe", "Good Vibe Sleep", GOODVIBE, ACTIONS, PRODUCTS, ACTION_EXPANSIONS)
+
+
 def select_link(
     client: BleakClient, kind: int, profile: RichmatProfile = GOODVIBE, *,
+    app_name: str = GOODVIBE_CATALOG.name,
     strict_sleep: bool = False, bind_framing: bool = False, coherent_service: bool = False,
 ) -> Link:
     tx = rx = None
@@ -252,11 +256,9 @@ def select_link(
         if (coherent_service or strict_sleep and kind != 1) and tx is not None and rx is not None:
             break
     if tx is None or rx is None:
-        raise ValueError("Good Vibe Sleep requires its selected write and notify characteristics")
+        raise ValueError(f"{app_name} requires its selected write and notify characteristics")
     return Link(client, tx, rx, legacy)
 
-
-GOODVIBE_CATALOG = Catalog("goodvibe", "Good Vibe Sleep", GOODVIBE, ACTIONS, PRODUCTS, ACTION_EXPANSIONS)
 
 _RATE_FIELDS: Final[tuple[tuple[str, SleepRate], ...]] = (
     ("heart", "heart_rate"),
@@ -284,7 +286,7 @@ class GoodVibeController(BedController):
         if profile not in catalog.products and (
             catalog.key not in ("goodvibe", "mlily") or profile not in ("sleep_rm", "sleep_hj")
         ):
-            raise ValueError("Choose the exact product in Good Vibe Sleep")
+            raise ValueError(f"Choose the exact product in {catalog.name}")
         self.profile = self.catalog.wire
         self.product_key = profile
         self.kind = 2 if profile == "sleep_rm" else 3 if profile == "sleep_hj" else 1
@@ -610,7 +612,7 @@ class GoodVibeController(BedController):
             or self._coordinator.address != self._address
             or self.catalog.bed is not None and self._coordinator.controller is not self
         ):
-            raise ConnectionError("Good Vibe Sleep session changed")
+            raise ConnectionError(f"{self.catalog.name} session changed")
         return link
 
     async def _pace(self, cleanup: bool) -> bool:
@@ -645,7 +647,7 @@ class GoodVibeController(BedController):
             ):
                 return False
             if self._current_link() is not link:
-                raise ConnectionError("Good Vibe Sleep link was replaced")
+                raise ConnectionError(f"{self.catalog.name} link was replaced")
             if cancel.is_set():
                 note_frame_skipped()
                 return False
@@ -854,13 +856,14 @@ class GoodVibeController(BedController):
     async def start_notify(self, callback: Callable[[str, float], None] | None = None) -> None:
         client = self.client
         if client is None or not client.is_connected:
-            raise ConnectionError("Good Vibe Sleep is disconnected")
+            raise ConnectionError(f"{self.catalog.name} is disconnected")
         if self._link is not None:
             await self.stop_notify()
         else:
             self.on_disconnect()
         link = select_link(
-            client, self.kind, self.profile, strict_sleep=self.catalog.reply_gated_menus,
+            client, self.kind, self.profile, app_name=self.catalog.name,
+            strict_sleep=self.catalog.reply_gated_menus,
             bind_framing=self.catalog.notification_menus or self.catalog.bed is not None,
         )
         self._link = link

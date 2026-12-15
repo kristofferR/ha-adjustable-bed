@@ -93,7 +93,7 @@ def test_receiver_requires_setup_order_countdown_pair_and_release() -> None:
         bed.respond("before", "-", b"", 0, notify)
     assert (
         bed.intended(
-            "fault:link_loss", "ConnectionError", "Good Vibe Sleep session changed", declared=True
+            "fault:link_loss", "ConnectionError", "Okimiki session changed", declared=True
         )
         is None
     )
@@ -332,6 +332,7 @@ def test_kwrn_saved_record_survives_edit_disconnect_and_reload_until_delete(
         )
         fault = c.rows["fault:link_loss"]
         assert fault["error"] == "ConnectionError" and fault["intended"]
+        assert fault["detail"] == "Okimiki session changed"
         assert c.writes("fault:link_loss") == [(101, "6e01002493")]
         assert c.stream.device[5] == [
             fault["at_ms"] + 150,

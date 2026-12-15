@@ -190,6 +190,9 @@ async def test_gatt_binds_to_first_complete_service_and_ignores_indicate():
     assert controller.supports_single_address_pairing
     assert all(call.kwargs["response"] is True for call in c.client.write_gatt_char.call_args_list)
     await controller.stop_notify()
+    c.client.services = c.client.services[:1]
+    with pytest.raises(ValueError, match="MLILY Remote requires its selected write and notify"):
+        await controller.start_notify()
 
 
 async def test_powercool_labels_and_no_massage_release():

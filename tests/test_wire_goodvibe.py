@@ -296,6 +296,7 @@ def test_product_selection_sleep_roles_and_light_gate(instant: int) -> None:
     _, commands, negative = _capture(_MLILY_RM_NEGATIVE, instant)
     assert negative.operations == negative.device == []
     assert commands["connect"]["intended"]
+    assert commands["connect"]["detail"].startswith("MLILY Control requires ")
     assert commands["button:goodvibe_monitor"]["intended"]
     assert commands["sync_clock"]["intended"]
     _, _, positive = _capture(_MLILY_RM_POSITIVE, instant)
@@ -336,6 +337,7 @@ def test_link_loss_during_motion_rebinds_before_a_fresh_press(instant: int) -> N
     name = "fault:link_loss"
     stopped = commands[name]
     assert stopped["status"] == "error"
+    assert stopped["detail"] == "Power Bob Base session changed"
     assert stopped["intended"] and stopped["elapsed_ms"] == 207
     [move] = _traffic(timeline, name)
     assert (move.characteristic, move.kind, move.payload.hex()) == (_W1_TX, False, "6e01002493")
