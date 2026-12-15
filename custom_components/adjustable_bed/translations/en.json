@@ -368,6 +368,7 @@
           "check_not_advertising": "Check: not advertising",
           "check_not_found": "Check: not found",
           "check_found": "Check: found",
+          "check_disconnect_failed": "Could not disconnect",
           "check_not_connected": "Check: not connected",
           "check_pairing_window": "Check: not paired",
           "check_connected": "Check: connected",
@@ -401,6 +402,7 @@
           "check_not_advertising": "❌ The bed isn't advertising, so no connection was attempted. Wake it with its remote, or move it closer to a Bluetooth adapter or proxy, then select **Check again**.",
           "check_not_found": "❌ The bed wasn't found. It may be out of range or asleep.",
           "check_found": "✅ Bed found over Bluetooth",
+          "check_disconnect_failed": "❌ Home Assistant connected to the bed but couldn't disconnect after the check. Wait for the connection to close, then try again.",
           "check_not_connected": "❌ Couldn't connect. Beds allow one connection at a time, so close the bed's app and put the remote down, or move the bed closer.",
           "check_pairing_window": "❌ The bed is advertising but did not accept the connection, which usually means it has not paired with this Bluetooth adapter. It pairs only during the first 3 minutes after power-on: unplug the bed for 60 seconds, plug it back in, then select **Check again** and finish setup within 3 minutes.",
           "check_connected": "✅ Connected",
@@ -1357,6 +1359,7 @@
       "homelink_new_entry": "To change the local adapter, remove this entry and set up the same bed again with its family and network address."
     },
     "error": {
+      "sensai_name": "Enter the exact Bluetooth name in TSC SensAI Mattress. It must start with H, M or D.",
       "intex_receiver": "Wake the mattress and select the Bluetooth device that advertises the matching INTEX model.",
       "stareep_confirmation_required": "Confirm the address that the Stareep app uses to control your standalone bed.",
       "svenson_probe_release": "The last Bluetooth check still owns the connection to this bed. Select an app again to retry the release.",
@@ -2803,6 +2806,18 @@
   },
   "entity": {
     "button": {
+      "sensai_lock": {
+        "name": "Enable child lock"
+      },
+      "sensai_unlock": {
+        "name": "Disable child lock"
+      },
+      "sensai_settings": {
+        "name": "Refresh settings"
+      },
+      "sensai_versions": {
+        "name": "Refresh versions"
+      },
       "emons_stop_alarm": {
         "name": "Stop alarm"
       },
@@ -7055,6 +7070,81 @@
       }
     },
     "sensor": {
+      "sensai_firmware": {
+        "name": "Firmware version"
+      },
+      "sensai_bluetooth": {
+        "name": "Bluetooth version"
+      },
+      "sensai_motor_count": {
+        "name": "Motor count"
+      },
+      "sensai_left_shoulder_pressure": {
+        "name": "Left shoulder pressure"
+      },
+      "sensai_left_back_pressure": {
+        "name": "Left back pressure"
+      },
+      "sensai_left_waist_pressure": {
+        "name": "Left waist pressure"
+      },
+      "sensai_left_spine_pressure": {
+        "name": "Left spine pressure"
+      },
+      "sensai_left_hip_pressure": {
+        "name": "Left hip pressure"
+      },
+      "sensai_left_leg_pressure": {
+        "name": "Left leg pressure"
+      },
+      "sensai_left_alarm_1": {
+        "name": "Left alarm 1 schedule"
+      },
+      "sensai_left_alarm_2": {
+        "name": "Left alarm 2 schedule"
+      },
+      "sensai_left_alarm_3": {
+        "name": "Left alarm 3 schedule"
+      },
+      "sensai_left_preset": {
+        "name": "Left preset"
+      },
+      "sensai_left_sleep_window": {
+        "name": "Left sleep window"
+      },
+      "sensai_right_shoulder_pressure": {
+        "name": "Right shoulder pressure"
+      },
+      "sensai_right_back_pressure": {
+        "name": "Right back pressure"
+      },
+      "sensai_right_waist_pressure": {
+        "name": "Right waist pressure"
+      },
+      "sensai_right_spine_pressure": {
+        "name": "Right spine pressure"
+      },
+      "sensai_right_hip_pressure": {
+        "name": "Right hip pressure"
+      },
+      "sensai_right_leg_pressure": {
+        "name": "Right leg pressure"
+      },
+      "sensai_right_alarm_1": {
+        "name": "Right alarm 1 schedule"
+      },
+      "sensai_right_alarm_2": {
+        "name": "Right alarm 2 schedule"
+      },
+      "sensai_right_alarm_3": {
+        "name": "Right alarm 3 schedule"
+      },
+      "sensai_right_preset": {
+        "name": "Right preset"
+      },
+      "sensai_right_sleep_window": {
+        "name": "Right sleep window"
+      },
       "myisense_head_level": {
         "name": "Head massage intensity"
       },
@@ -9413,6 +9503,48 @@
       }
     },
     "switch": {
+      "sensai_left_auto": {
+        "name": "Left automatic firmness"
+      },
+      "sensai_left_anti_snore": {
+        "name": "Left anti-snore"
+      },
+      "sensai_left_calm": {
+        "name": "Left calming massage"
+      },
+      "sensai_left_vibration": {
+        "name": "Left vibration"
+      },
+      "sensai_left_alarm_1": {
+        "name": "Left alarm 1"
+      },
+      "sensai_left_alarm_2": {
+        "name": "Left alarm 2"
+      },
+      "sensai_left_alarm_3": {
+        "name": "Left alarm 3"
+      },
+      "sensai_right_auto": {
+        "name": "Right automatic firmness"
+      },
+      "sensai_right_anti_snore": {
+        "name": "Right anti-snore"
+      },
+      "sensai_right_calm": {
+        "name": "Right calming massage"
+      },
+      "sensai_right_vibration": {
+        "name": "Right vibration"
+      },
+      "sensai_right_alarm_1": {
+        "name": "Right alarm 1"
+      },
+      "sensai_right_alarm_2": {
+        "name": "Right alarm 2"
+      },
+      "sensai_right_alarm_3": {
+        "name": "Right alarm 3"
+      },
       "bedtech_usb_music": {
         "name": "USB music"
       },
@@ -10048,6 +10180,27 @@
       }
     },
     "binary_sensor": {
+      "sensai_left_water_alert": {
+        "name": "Left water alert"
+      },
+      "sensai_right_water_alert": {
+        "name": "Right water alert"
+      },
+      "sensai_child_lock": {
+        "name": "Child lock"
+      },
+      "sensai_left_zone_1_heating": {
+        "name": "Left zone 1 heating"
+      },
+      "sensai_left_zone_2_heating": {
+        "name": "Left zone 2 heating"
+      },
+      "sensai_right_zone_1_heating": {
+        "name": "Right zone 1 heating"
+      },
+      "sensai_right_zone_2_heating": {
+        "name": "Right zone 2 heating"
+      },
       "myisense_adjusting": {
         "name": "Adjusting firmness"
       },
@@ -10542,6 +10695,90 @@
       }
     },
     "number": {
+      "sensai_left_head": {
+        "name": "Left head level"
+      },
+      "sensai_left_foot": {
+        "name": "Left foot level"
+      },
+      "sensai_left_vibration_level": {
+        "name": "Left vibration level"
+      },
+      "sensai_left_pad_timer": {
+        "name": "Left water pad timer"
+      },
+      "sensai_left_shoulder_firmness": {
+        "name": "Left shoulder firmness"
+      },
+      "sensai_left_back_firmness": {
+        "name": "Left back firmness"
+      },
+      "sensai_left_waist_firmness": {
+        "name": "Left waist firmness"
+      },
+      "sensai_left_spine_firmness": {
+        "name": "Left spine firmness"
+      },
+      "sensai_left_hip_firmness": {
+        "name": "Left hip firmness"
+      },
+      "sensai_left_leg_firmness": {
+        "name": "Left leg firmness"
+      },
+      "sensai_left_zone_1_temperature": {
+        "name": "Left heating zone 1 temperature"
+      },
+      "sensai_left_zone_1_timer": {
+        "name": "Left heating zone 1 timer"
+      },
+      "sensai_left_zone_2_temperature": {
+        "name": "Left heating zone 2 temperature"
+      },
+      "sensai_left_zone_2_timer": {
+        "name": "Left heating zone 2 timer"
+      },
+      "sensai_right_head": {
+        "name": "Right head level"
+      },
+      "sensai_right_foot": {
+        "name": "Right foot level"
+      },
+      "sensai_right_vibration_level": {
+        "name": "Right vibration level"
+      },
+      "sensai_right_pad_timer": {
+        "name": "Right water pad timer"
+      },
+      "sensai_right_shoulder_firmness": {
+        "name": "Right shoulder firmness"
+      },
+      "sensai_right_back_firmness": {
+        "name": "Right back firmness"
+      },
+      "sensai_right_waist_firmness": {
+        "name": "Right waist firmness"
+      },
+      "sensai_right_spine_firmness": {
+        "name": "Right spine firmness"
+      },
+      "sensai_right_hip_firmness": {
+        "name": "Right hip firmness"
+      },
+      "sensai_right_leg_firmness": {
+        "name": "Right leg firmness"
+      },
+      "sensai_right_zone_1_temperature": {
+        "name": "Right heating zone 1 temperature"
+      },
+      "sensai_right_zone_1_timer": {
+        "name": "Right heating zone 1 timer"
+      },
+      "sensai_right_zone_2_temperature": {
+        "name": "Right heating zone 2 temperature"
+      },
+      "sensai_right_zone_2_timer": {
+        "name": "Right heating zone 2 timer"
+      },
       "myisense_left_firmness_shortcut": {
         "name": "Left firmness shortcut"
       },
@@ -11477,6 +11714,86 @@
       }
     },
     "select": {
+      "sensai_left_intensity": {
+        "name": "Left automatic firmness intensity",
+        "state": {
+          "standard": "Standard",
+          "soft": "Soft",
+          "experience": "Experience"
+        }
+      },
+      "sensai_left_air_mode": {
+        "name": "Left firmness mode",
+        "state": {
+          "off": "Off",
+          "sleep_aid": "Sleep aid",
+          "floating": "Floating"
+        }
+      },
+      "sensai_left_knead": {
+        "name": "Left kneading mode",
+        "state": {
+          "off": "Off",
+          "massage": "Massage",
+          "traction": "Traction"
+        }
+      },
+      "sensai_left_pad_mode": {
+        "name": "Left water pad program",
+        "state": {
+          "sleep": "Sleep",
+          "pre_warming": "Pre warming",
+          "period_warmth": "Period warmth",
+          "spinal_care": "Spinal care"
+        }
+      },
+      "sensai_left_pad_direction": {
+        "name": "Left water pad mode",
+        "state": {
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
+      "sensai_right_intensity": {
+        "name": "Right automatic firmness intensity",
+        "state": {
+          "standard": "Standard",
+          "soft": "Soft",
+          "experience": "Experience"
+        }
+      },
+      "sensai_right_air_mode": {
+        "name": "Right firmness mode",
+        "state": {
+          "off": "Off",
+          "sleep_aid": "Sleep aid",
+          "floating": "Floating"
+        }
+      },
+      "sensai_right_knead": {
+        "name": "Right kneading mode",
+        "state": {
+          "off": "Off",
+          "massage": "Massage",
+          "traction": "Traction"
+        }
+      },
+      "sensai_right_pad_mode": {
+        "name": "Right water pad program",
+        "state": {
+          "sleep": "Sleep",
+          "pre_warming": "Pre warming",
+          "period_warmth": "Period warmth",
+          "spinal_care": "Spinal care"
+        }
+      },
+      "sensai_right_pad_direction": {
+        "name": "Right water pad mode",
+        "state": {
+          "heating": "Heating",
+          "cooling": "Cooling"
+        }
+      },
       "emons_sleep_timer": {
         "name": "Sleep timer",
         "state": {
@@ -13166,6 +13483,12 @@
       }
     },
     "climate": {
+      "sensai_left_pad": {
+        "name": "Left water pad"
+      },
+      "sensai_right_pad": {
+        "name": "Right water pad"
+      },
       "softide_335_waist_heat": {
         "name": "Waist heating"
       },
@@ -13199,6 +13522,45 @@
     }
   },
   "services": {
+    "sensai_set_sleep_window": {
+      "name": "Set SensAI sleep window",
+      "description": "Set the start and end of sleep for one side of the mattress.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "mattress_side": {
+          "name": "Mattress side"
+        },
+        "start_time": {
+          "name": "Start time"
+        },
+        "end_time": {
+          "name": "End time"
+        }
+      }
+    },
+    "sensai_set_firmness": {
+      "name": "Set SensAI mattress firmness",
+      "description": "Apply one level to selected mattress zones in a single adjustment.",
+      "fields": {
+        "device_id": {
+          "name": "Bed"
+        },
+        "side": {
+          "name": "Side"
+        },
+        "zones": {
+          "name": "Zones"
+        },
+        "level": {
+          "name": "Firmness"
+        }
+      }
+    },
     "sleep_assist_pro_timed_flat": {
       "name": "Schedule flat position",
       "description": "Lower the bed after the selected delay. Use 0 to cancel.",
@@ -18552,6 +18914,30 @@
     }
   },
   "exceptions": {
+    "sensai_receiver": {
+      "message": "Check the selected Bluetooth name and address. The mattress must expose the SensAI control and notification channels."
+    },
+    "sensai_payload": {
+      "message": "This Bluetooth adapter cannot send the complete mattress command. Use a connection that supports larger writes."
+    },
+    "sensai_volume": {
+      "message": "Wait for the mattress to report its firmness before changing zones."
+    },
+    "sensai_warmth": {
+      "message": "Refresh settings and wait for this zone’s temperature and timer before changing either one."
+    },
+    "sensai_zones": {
+      "message": "Select zones on this mattress and a level from 15 to 100 in steps of 5."
+    },
+    "sensai_pad_disabled": {
+      "message": "Turn on this side of the water pad before changing its settings."
+    },
+    "sensai_alarms": {
+      "message": "Refresh settings and wait for all three alarms on this side before editing one."
+    },
+    "sensai_minutes": {
+      "message": "Use whole minutes for the start and end of the sleep window."
+    },
     "myisense_both": {
       "message": "Use the combined bed controls to move the shared foot of a Flex bed."
     },
@@ -21972,6 +22358,22 @@
     }
   },
   "selector": {
+    "sensai_zone": {
+      "options": {
+        "left_shoulder": "Left shoulder",
+        "left_back": "Left back",
+        "left_waist": "Left waist",
+        "left_spine": "Left spine",
+        "left_hip": "Left hip",
+        "left_leg": "Left leg",
+        "right_shoulder": "Right shoulder",
+        "right_back": "Right back",
+        "right_waist": "Right waist",
+        "right_spine": "Right spine",
+        "right_hip": "Right hip",
+        "right_leg": "Right leg"
+      }
+    },
     "ai_bed_qc_item": {
       "options": {
         "head_lift": "Head lift",

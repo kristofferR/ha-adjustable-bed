@@ -588,6 +588,131 @@ def mlily_remote_cases() -> Iterator[Case]:
         )
 
 
+def sensai_cases() -> Iterator[Case]:
+    """Exercise each catalog row, including both pressure formats and all visible sides."""
+    from scripts.wire_beds.sensai import MODELS, SLOTS, _mi_report
+    from tests.sensai_vectors import VECTORS
+
+    literals: dict[int, list[bytes]] = {}
+    for command, _, wire in VECTORS:
+        literals.setdefault(command, []).append(bytes.fromhex(wire))
+    for model, flags in MODELS.items():
+        name = {"other": "H-other", "MM": "MM_012"}.get(model, model + "-123")
+        single = "a" in flags
+        air = "b" in flags or model == "other"
+        kneading = "g" in flags or "h" in flags
+        alarms = not kneading and model != "MM"
+        # Restore all three slots before each independent edit or enable/disable.
+        alarm_state = _mi_report(b"\x6a" + SLOTS, b"\x6b" + SLOTS)
+        before = (
+            tuple(alarm_state[i : i + 20] for i in range(0, len(alarm_state), 20)) if alarms else ()
+        )
+        for volume in (98, 139) if air else (98,):
+            expected = [1, 2, *range(108, 121)]
+            if "c" in flags:
+                expected += [106, 107]
+            for offset in (0,) if single else (0, 51):
+                rows = [21, 22, 23, 35]
+                if "c" in flags:
+                    rows.extend(range(4, 13))
+                if air:
+                    rows.extend(range(13, 21))
+                if "d" in flags:
+                    rows.extend((24, 25))
+                if kneading:
+                    rows.extend(range(26, 35 if "g" in flags else 32))
+                if alarms:
+                    rows.extend(range(36, 45))
+                if model == "MM":
+                    rows.extend(range(45, 55))
+                expected.extend(offset + n for n in rows)
+            commands = {f"C{n:03}": tuple(literals[n]) for n in expected}
+            if air:
+                six = single == ("f" in flags)
+                pressure = 122 + int(not single) + 2 * six + 4 * (volume == 139)
+                # Every individual slider and one combined action. The empty edit changes no zone.
+                commands.update(
+                    {f"zone {i}": (frame,) for i, frame in enumerate(literals[pressure][1:])}
+                )
+            yield Case(
+                "sensai",
+                f"{model}-{volume:02x}",
+                scenario(
+                    "sensai",
+                    entry_data={"ble_device_name": name},
+                    factory_kwargs={"device_name": name},
+                    receiver_options={"motors": 4, "volume": volume},
+                    cache_feedback=True,
+                ),
+                commands,
+                before=before,
+                family_actions=_sensai_actions,
+            )
+
+
+def _sensai_actions(controller: Any) -> Iterator[Operation]:
+    from datetime import datetime, time
+
+    from custom_components.adjustable_bed.alarm import AlarmRequest
+    from scripts.wire_beds.sensai import SLOTS
+
+    # The receiver's initial reports must reach the states used by each model's controls.
+    profile = controller.profile
+    reported = controller._coordinator.controller_state
+    for i, side in enumerate(profile.sides):
+        prefix = f"sensai_{side}_"
+        assert reported[prefix + "intensity"] == ("standard", "soft")[i]
+        assert reported[prefix + "sleep_window"] == ("22:15 – 07:30", "22:00 – 08:00")[i]
+        if profile.motors:
+            assert reported[prefix + "head"] == 8 + i * 2
+            assert reported[prefix + "foot"] == 9 + i * 2
+            assert reported[prefix + "preset"] == ("Zero gravity", "Cradle")[i]
+        if profile.zones:
+            for j, zone in enumerate(profile.zones):
+                word = i * len(profile.zones) + (
+                    (0, 1, 3, 4, 5, 2)[j] if len(profile.zones) == 6 else j
+                )
+                assert reported[f"{prefix}{zone}_firmness"] == 25 + 5 * word
+                assert reported[f"{prefix}{zone}_pressure"] == 514 * word + 1
+            assert reported[prefix + "air_mode"] == "off"
+        if profile.rates:
+            assert reported[prefix + "heart_rate"] == (66, 65)[i]
+            assert reported[prefix + "breathing_rate"] == (18, 14)[i]
+        if profile.heat:
+            assert reported[prefix + "zone_1_temperature"] == 30
+            assert reported[prefix + "zone_2_heating"] == bool(i)
+        if profile.knead:
+            assert reported[prefix + "knead"] == "off"
+            assert (prefix + "vibration_level" in reported) == profile.vibration
+        if profile.pad:
+            assert reported[prefix + "pad_temperature"] == 25 + 2 * i
+            assert reported[prefix + "water_alert"] == (i == 0)
+            assert reported[prefix + "pad_mode"] == ("sleep", "pre_warming")[i]
+        if profile.alarms:
+            assert reported[prefix + "alarm_2"] == "08:00 Sat Sun"
+            assert reported[prefix + "alarm_2_enabled"] is True
+            for i in range(3):
+                alarm = AlarmRequest(
+                    enabled=bool(SLOTS[4 * i]),
+                    slot=i + 1,
+                    hour=21,
+                    minute=45,
+                    weekdays=(0, 6),
+                    reference_time=datetime.now(),
+                    mattress_side=side,
+                )
+                yield f"alarm:{side}:{i}", functools.partial(controller.configure_alarm, alarm)
+    # The window echo requests live settings, which would replace the independent slot fixtures.
+    for side in profile.sides:
+        yield (
+            f"window:{side}",
+            functools.partial(controller.sleep_window, side, time(22, 15), time(7, 30)),
+        )
+    zones = [f"{side}_{z}" for side in profile.sides for z in profile.zones]
+    if zones:
+        yield "combined firmness", functools.partial(controller.firmness, zones, 15)
+
+
 def intex_cases() -> Iterator[Case]:
     """Run every key pair for each screen, including the shared Stop route."""
     from custom_components.adjustable_bed.profiles.intex import PROFILES
@@ -722,6 +847,7 @@ def myisense_cases() -> Iterator[Case]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    sensai_cases,
     ictrl_x1_cases,
     stawett_cases,
     ativita_cases,

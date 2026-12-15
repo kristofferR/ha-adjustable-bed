@@ -335,6 +335,27 @@
  "binary_sensor:roewa_memory_store": {
   "card_section": "hidden"
  },
+ "binary_sensor:sensai_child_lock": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_left_water_alert": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_left_zone_1_heating": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_left_zone_2_heating": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_right_water_alert": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_right_zone_1_heating": {
+  "card_section": "hidden"
+ },
+ "binary_sensor:sensai_right_zone_2_heating": {
+  "card_section": "hidden"
+ },
  "binary_sensor:sinca_alarm_enabled": {
   "card_section": "hidden"
  },
@@ -3661,6 +3682,18 @@
   "card_role": "up",
   "card_motor": "selected_motor"
  },
+ "button:sensai_lock": {
+  "card_section": "utility"
+ },
+ "button:sensai_settings": {
+  "card_section": "hidden"
+ },
+ "button:sensai_unlock": {
+  "card_section": "utility"
+ },
+ "button:sensai_versions": {
+  "card_section": "hidden"
+ },
  "button:set_back_reference": {
   "card_section": "motors",
   "card_role": "reference",
@@ -4835,6 +4868,12 @@
   "card_section": "climate"
  },
  "climate:footwarming_climate_right": {
+  "card_section": "climate"
+ },
+ "climate:sensai_left_pad": {
+  "card_section": "climate"
+ },
+ "climate:sensai_right_pad": {
   "card_section": "climate"
  },
  "climate:sleep_number_thermal_climate": {
@@ -6455,6 +6494,90 @@
   "card_section": "motors",
   "card_motor": "right_back"
  },
+ "number:sensai_left_back_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_foot": {
+  "card_section": "utility"
+ },
+ "number:sensai_left_head": {
+  "card_section": "utility"
+ },
+ "number:sensai_left_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_pad_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_left_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_spine_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_vibration_level": {
+  "card_section": "massage"
+ },
+ "number:sensai_left_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_left_zone_1_temperature": {
+  "card_section": "climate"
+ },
+ "number:sensai_left_zone_1_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_left_zone_2_temperature": {
+  "card_section": "climate"
+ },
+ "number:sensai_left_zone_2_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_back_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_foot": {
+  "card_section": "utility"
+ },
+ "number:sensai_right_head": {
+  "card_section": "utility"
+ },
+ "number:sensai_right_hip_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_leg_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_pad_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_shoulder_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_spine_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_vibration_level": {
+  "card_section": "massage"
+ },
+ "number:sensai_right_waist_firmness": {
+  "card_section": "firmness"
+ },
+ "number:sensai_right_zone_1_temperature": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_zone_1_timer": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_zone_2_temperature": {
+  "card_section": "climate"
+ },
+ "number:sensai_right_zone_2_timer": {
+  "card_section": "climate"
+ },
  "number:shus_heat": {
   "card_section": "climate"
  },
@@ -7148,6 +7271,36 @@
  },
  "select:ruf_richmat_sleep_mode": {
   "card_section": "utility"
+ },
+ "select:sensai_left_air_mode": {
+  "card_section": "firmness"
+ },
+ "select:sensai_left_intensity": {
+  "card_section": "utility"
+ },
+ "select:sensai_left_knead": {
+  "card_section": "massage"
+ },
+ "select:sensai_left_pad_direction": {
+  "card_section": "climate"
+ },
+ "select:sensai_left_pad_mode": {
+  "card_section": "climate"
+ },
+ "select:sensai_right_air_mode": {
+  "card_section": "firmness"
+ },
+ "select:sensai_right_intensity": {
+  "card_section": "utility"
+ },
+ "select:sensai_right_knead": {
+  "card_section": "massage"
+ },
+ "select:sensai_right_pad_direction": {
+  "card_section": "climate"
+ },
+ "select:sensai_right_pad_mode": {
+  "card_section": "climate"
  },
  "select:shus_mode": {
   "card_section": "utility"
@@ -8672,6 +8825,81 @@
  "sensor:self_check_status": {
   "card_section": "hidden"
  },
+ "sensor:sensai_bluetooth": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_firmware": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_alarm_1": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_alarm_2": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_alarm_3": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_back_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_preset": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_sleep_window": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_spine_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_left_waist_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_motor_count": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_alarm_1": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_alarm_2": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_alarm_3": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_back_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_hip_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_leg_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_preset": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_shoulder_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_sleep_window": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_spine_pressure": {
+  "card_section": "hidden"
+ },
+ "sensor:sensai_right_waist_pressure": {
+  "card_section": "hidden"
+ },
  "sensor:shuda_alarm_1": {
   "card_section": "utility"
  },
@@ -9697,6 +9925,48 @@
   "card_section": "utility"
  },
  "switch:sealy_massage": {
+  "card_section": "massage"
+ },
+ "switch:sensai_left_alarm_1": {
+  "card_section": "utility"
+ },
+ "switch:sensai_left_alarm_2": {
+  "card_section": "utility"
+ },
+ "switch:sensai_left_alarm_3": {
+  "card_section": "utility"
+ },
+ "switch:sensai_left_anti_snore": {
+  "card_section": "firmness"
+ },
+ "switch:sensai_left_auto": {
+  "card_section": "firmness"
+ },
+ "switch:sensai_left_calm": {
+  "card_section": "massage"
+ },
+ "switch:sensai_left_vibration": {
+  "card_section": "massage"
+ },
+ "switch:sensai_right_alarm_1": {
+  "card_section": "utility"
+ },
+ "switch:sensai_right_alarm_2": {
+  "card_section": "utility"
+ },
+ "switch:sensai_right_alarm_3": {
+  "card_section": "utility"
+ },
+ "switch:sensai_right_anti_snore": {
+  "card_section": "firmness"
+ },
+ "switch:sensai_right_auto": {
+  "card_section": "firmness"
+ },
+ "switch:sensai_right_calm": {
+  "card_section": "massage"
+ },
+ "switch:sensai_right_vibration": {
   "card_section": "massage"
  },
  "switch:shus_left_traction": {

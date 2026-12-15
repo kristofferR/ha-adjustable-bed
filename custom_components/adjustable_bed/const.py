@@ -780,6 +780,7 @@ BED_TYPE_DANDY_HOME: Final = "dandy_home"
 CONF_DANDY_HOME_CONFIRMED_ADDRESS: Final = "dandy_home_confirmed_address"
 BED_TYPE_MPE_V2: Final = "mpe_v2"
 BED_TYPE_HARLEQUIN: Final = "harlequin"
+BED_TYPE_SENSAI: Final = "sensai"
 BED_TYPE_STAREEP: Final = "stareep"
 CONF_STAREEP_APP_PROFILE: Final = "stareep_app_profile"
 STAREEP_APP_PROFILE_106: Final = "v106"
@@ -1426,6 +1427,7 @@ SUPPORTED_BED_TYPES: Final = [
     BED_TYPE_ELECTROBED,
     BED_TYPE_DOUBLESLEEP,
     BED_TYPE_HARLEQUIN,
+    BED_TYPE_SENSAI,
     BED_TYPE_STAREEP,
     BED_TYPE_SLEEPTRACKER,
     # Rondure / 1500 Tilt Base

@@ -168,7 +168,7 @@ open its guide. Each guide says whether the bed has been tested.
 | [Softide BLE remotes](docs/beds/softide-eebb.md) | Luxury 2.0 Remote, Softide BLE H, Softide BLE M | Softide |
 | [Solace](docs/beds/ff_frame.md) | [Adjustable bed](docs/beds/ff_frame.md#adjustable-bed-80), [BedSense](docs/beds/ff_frame.md#bedsense), [ELECTROBED](docs/beds/ff_frame.md#electrobed-s3-4), [HomeKobo](docs/beds/ff_frame.md#solace-name-routes), [Motion Bed](docs/beds/ff_frame.md#motion-bed), [Sealy FlexiRest](docs/beds/ff_frame.md#sealy-flexirest), [Sealy MotionFlex](docs/beds/ff_frame.md#solace-name-routes), [Sleep Sophie](docs/beds/ff_frame.md#sleep-sophie), [Solace remotes](docs/beds/ff_frame.md#solace-name-routes), [Sophie](docs/beds/ff_frame.md#sophie), [Sweet Night](docs/beds/ff_frame.md#solace-name-routes), [Woosa Sleep](docs/beds/ff_frame.md#woosa-sleep) | Sealy, Solace, Woosa |
 | [StarCode](docs/beds/okin-nframe.md#adjustablem5x4) | [Adjustable Comfort M1X12](docs/beds/starcode-m1x12.md), AdjustableM5X4, [AdjustableM5X5](docs/beds/starcode-m5x5.md) | StarCode |
-| [Stareep](docs/beds/stareep.md) | Stareep | Stareep |
+| [Stareep](docs/beds/stareep.md) | Stareep, [TSC SensAI Mattress](docs/beds/stareep.md#tsc-sensai-mattress) | Stareep, TSC |
 | [SUTA](docs/beds/suta.md) | [King Koil](docs/beds/suta.md#king-koil-suta), SUTA Smart Home, [trueMotion](docs/beds/suta.md#truemotion), [Zinus智能](docs/beds/suta.md#zinus-m666) | King Koil, SUTA, Zinus |
 | [Taly Sleep](docs/beds/taly.md) | Taly Sleep | Sealy, Taly Sleep, Trimix |
 | [Tempur Sleeptracker-AI](docs/beds/sleeptracker.md) | Sleeptracker-AI | ActiveBreeze, Tempur ProSmart |
