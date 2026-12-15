@@ -2112,7 +2112,8 @@
       "mline:unknown:two"
     ],
     "morpheus": [
-      "morpheus"
+      "morpheus",
+      "morpheus:two_records"
     ],
     "moteck_tba3": [
       "moteck_tba3",
