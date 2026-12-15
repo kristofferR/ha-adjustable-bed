@@ -55,7 +55,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [iCtrl X1](beds/ictrl-x1.md) | Reclining, headrest and lumbar controls, Home and local memory positions | |
 | [INTEX Air Mattress Remote](beds/intex.md) | Simple, two-sided and Medium air mattresses | Shared |
 | [Jensen](beds/jensen.md) | The Jensen Adjustable Sleep app | |
-| [Jiecang](beds/jiecang.md) | Jiecang remotes, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, and NeomotionF | Shared |
+| [Jiecang](beds/jiecang.md) | Jiecang remotes, Avanti Motion, Beyosa, Comfort Motion, the Dream and LOGICDATA apps, and NeomotionF | Shared |
 | [JMC400](beds/jmc.md) | Jensen JMC400 beds, from the Jensen and Svane Remote apps | Shared |
 | [Kaidi](beds/kaidi.md) | Rize Beds, Rize Seat, Floyd Home, ISleep, KomfyD and ComfyDS | Shared |
 | [Keeson](beds/keeson.md) | KONFURT, Keeson remotes, Ergomotion, Serta, Tempur, Purple, Sino, [OKIN motion Bed (Coway)](beds/keeson.md#okin-motion-bed-coway), the ORE apps including SIALIY, Ortho Falcon, Ortho Titan, Ergomotion 4.0, Sherwood Bedding, OrmatekTechnoSmart, Somos, Yamada, Axis Adjustable Base and other Keeson-based apps | Shared |
@@ -87,7 +87,7 @@ app. Every guide follows the [bed guide format](BED_GUIDE_FORMAT.md).
 | [Restonic](beds/restonic.md) | The Restonic app, Prime, Lombar and Infinity layouts | |
 | [Reverie](beds/reverie.md) | Reverie Nightstand, Reverie Remote, Mattress1st Remote and Serta Motion Signature | Shared |
 | [Reverie Pairlink](beds/reverie-pairlink-sdk.md) | Reverie Pairlink (R510L / Harmoniq) | |
-| [Richmat](beds/richmat.md) | Sven & Son (Classic, Harmony, Bliss, Platinum), Richmat remotes, RMControl, Smart Base and Bedtech Bed Control (200IV2 / A8RM), Richmat Easy Rest (A8RM), Maxprime, BedTech and Bed Tech, BedSmart / X-Series, L&P MlRM and both L&P Adjustable Base apps, the Richmat MH apps, Thomas Cole Sleep, ENSO Sleep Control, HJBed, eShine E6000, Good Vibe Sleep, Lunio, Luuna, Majestic Home, MLILY, Saatva, Dream Sense Bed, Dreamlab Control, TSS Remote, Super Colchones, SleepEvolution, S&S Base (Silk & Snow), Likimio, FLEXX LINK, Germany Motions GM Bed Control, Nordic-Ergo, Dorsal / Roomi and other Richmat-based apps | Shared |
+| [Richmat](beds/richmat.md) | Sven & Son (Classic, Harmony, Bliss, Platinum), Richmat remotes, RMControl, Avocado Adjustable Base (Plus), Avocado Eco Base, Smart Base and Bedtech Bed Control (200IV2 / A8RM), Richmat Easy Rest (A8RM), Maxprime, BedTech and Bed Tech, BedSmart / X-Series, L&P MlRM and both L&P Adjustable Base apps, the Richmat MH apps, Thomas Cole Sleep, ENSO Sleep Control, HJBed, eShine E6000, Good Vibe Sleep, Lunio, Luuna, Majestic Home, MLILY, Saatva, Dream Sense Bed, Dreamlab Control, TSS Remote, Super Colchones, SleepEvolution, S&S Base (Silk & Snow), Likimio, FLEXX LINK, Germany Motions GM Bed Control, Nordic-Ergo, Dorsal / Roomi and other Richmat-based apps | Shared |
 | [RUF and related apps](beds/ruf-richmat-apps.md) | RUF Betten, W.Silver Products, AMERICANSTAR, Bailey's Bed Control and TX | |
 | [Sealy Smart Life China](beds/sealy-smart-life.md) | The Sealy Smart Life China direct Bluetooth remote | |
 | [SHUS](beds/shus.md) | The SHUS Android app and its mattress comfort layouts | |

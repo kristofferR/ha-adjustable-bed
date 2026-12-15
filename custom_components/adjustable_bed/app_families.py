@@ -24,6 +24,7 @@ from .beds.richmat_classic.profiles import APP_NAMES as RICHMAT_CLASSIC_APP_NAME
 from .const import (
     APP_PROFILE_DR_OZ,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_BEDSENSE,
     BED_TYPE_BEDTECH_BED_CONTROL,
     BED_TYPE_BEYOSA,
@@ -788,7 +789,7 @@ def _jiecang_answers(visit: Visit) -> Mapping[str, Answer]:
         answers["legacy_jiecang"] = replace(
             answers["legacy_jiecang"], ask=_LEGACY_MOTORS, data={CONF_MOTOR_COUNT: REMOVED}
         )
-    for app in suggested_apps(visit.hass, visit.data):
+    for app in suggested_apps(visit.hass, visit.data, info=visit.discovery):
         bed_type, variant = resolve_bed_type_choice(app)
         if bed_type not in JIECANG_FAMILY.asks:
             answers[app] = Answer(bed_type, variant, then=Then.OWN_STEP)
@@ -1487,6 +1488,7 @@ RICHMAT_FAMILY: Final = AppFamily(
         "bedtech_bed_control": Answer(BED_TYPE_BEDTECH_BED_CONTROL, data=_NO_RMCONTROL),
         BED_TYPE_RICHMAT_EASY_REST: Answer(BED_TYPE_RICHMAT_EASY_REST, data=_NO_RMCONTROL),
         "comfort_bed": Answer(BED_TYPE_COMFORT_BED, data=_NO_RMCONTROL),
+        "avocado_plus": Answer(BED_TYPE_AVOCADO_PLUS, data=_NO_RMCONTROL),
         "atlas_lift": Answer(BED_TYPE_ATLAS_LIFT, data=_NO_RMCONTROL),
         "rmcontrol": Answer(BED_TYPE_RICHMAT, data={CONF_RMCONTROL_PRODUCT: None}),
         "luuna": Answer("luuna", data=_NO_RMCONTROL),
@@ -1512,7 +1514,7 @@ RICHMAT_FAMILY: Final = AppFamily(
         },
         "remote": Answer(BED_TYPE_RICHMAT, data={CONF_RMCONTROL_PRODUCT: ""}),
     },
-    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", "sleep_evolution", "wsilver_legacy", "zero_g", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
+    routes=RICHMAT_MH_BED_TYPES | {"motionflex", BED_TYPE_SMART_BASE, BED_TYPE_BEDTECH_BED_CONTROL, BED_TYPE_RICHMAT_EASY_REST, BED_TYPE_COMFORT_BED, BED_TYPE_ATLAS_LIFT, BED_TYPE_AVOCADO_PLUS, BED_TYPE_TOPCARE, "enso2", "thrivesleep", "super_colchones", "luuna", "sonicsleep", "majestichome", "luniosmart", "sleep_evolution", "wsilver_legacy", "zero_g", BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI},
     routes_show_row=False,
     lists_members=True,
     offers_keep=keep_never,

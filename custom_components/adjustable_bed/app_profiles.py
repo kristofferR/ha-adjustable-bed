@@ -36,6 +36,8 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVANTI_MOTION,
+    BED_TYPE_AVOCADO_PLUS,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDSENSE,
@@ -461,6 +463,9 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     "progressive_sleep": SideProfile(
         "Progressive Sleep", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE})
     ),
+    BED_TYPE_AVANTI_MOTION: SideProfile(
+        "Avanti Motion", frozenset({CONF_MOTOR_COUNT, CONF_HAS_MASSAGE, CONF_HAS_LIGHT}), variant_owned=True
+    ),
     BED_TYPE_NEOMOTION: SideProfile(
         "NeomotionF", frozenset({CONF_MOTOR_COUNT}), variant_owned=True
     ),
@@ -495,6 +500,7 @@ _BY_BED_TYPE: Final[dict[str, SideProfile]] = {
     ),
     BED_TYPE_PURELY_SLEEP: SideProfile("Purely Sleep", variant_owned=True),
     BED_TYPE_COMFORT_BED: SideProfile("Comfort Bed (ComfortCareBed)", frozenset({CONF_PRODUCT_TYPE})),
+    BED_TYPE_AVOCADO_PLUS: SideProfile("Avocado Adjustable Base (Plus)"),
     BED_TYPE_ATLAS_LIFT: SideProfile("Atlas Lift (Cama Lift)"),
     BED_TYPE_TOPCARE: SideProfile("TOP CARE"),
     BED_TYPE_HJBED: SideProfile("HJBed", variant_owned=True),

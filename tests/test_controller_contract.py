@@ -352,6 +352,8 @@ async def _create_controller_for_bed_type(
     if bed_type == const.BED_TYPE_DEWERT_SMART_REMOTE:
         coordinator.entry.data[const.CONF_DEWERT_SMART_REMOTE_RECEIVER] = coordinator.address
         variant = variant or "bed 4mot 10 buttons"
+    if bed_type == const.BED_TYPE_AVANTI_MOTION and variant in (None, VARIANT_AUTO):
+        variant = "livwell"
     if bed_type == const.BED_TYPE_NEOMOTION and variant in (None, VARIANT_AUTO):
         variant = "standard_2"
     if bed_type == const.BED_TYPE_DUROFLEX_WAVE and variant in (None, VARIANT_AUTO):

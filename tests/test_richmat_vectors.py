@@ -630,3 +630,37 @@ def test_gmmotors_302_frozen_frames() -> None:
     assert app.CLEAR[1].hex() == "6e06000074"
     assert codec.frame(codec.BED, 5, 0x77, 0).hex() == "6e057700ea"
     assert codec.frame(codec.BED, 6, 0x12, 0x34).hex() == "6e061234ba"
+
+
+def test_avocado_plus_vectors() -> None:
+    """All 52 cases on each encoding, including repeated gestures and switch variants."""
+    from datetime import datetime
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/avocado_plus.json").read_text())
+    for key, roles in vectors["routes"].items():
+        route = codec.TRANSPORTS[key]
+        assert [route.service_uuid, route.write_uuid, route.notify_uuid] == roles
+    assert len(vectors["commands"]) == 52
+    for action, row, nordic, framed in vectors["commands"]:
+        for single, literal in ((True, nordic), (False, framed)):
+            match row["kind"]:
+                case "function":
+                    frame = codec.function(
+                        row["opcode"], row["side"], single=single, action="deviceFunctionItem" + action
+                    )
+                case "sync":
+                    frame = codec.calendar(datetime(*row["local"]), build=codec.record_20_len)
+                case "list":
+                    frame = codec.record_20_len(5, 1, 0, (0,))
+                case "delete":
+                    frame = codec.record_20_len(5, 2, 1, (row["slot"],))
+                case "save":
+                    mask = int(row["enabled"]) | sum(0x80 >> d for d in row["days"])
+                    mode = 0 if row["type"] == 1 else row["mode"]
+                    frame = codec.record_20_len(
+                        5, 1, 1,
+                        (row["slot"], row["type"], row["hour"], row["minute"], mode, mask, *row["tail"]),
+                    )
+                case _:
+                    pytest.fail(action)
+            assert frame.hex() == literal, (action, row, single)
