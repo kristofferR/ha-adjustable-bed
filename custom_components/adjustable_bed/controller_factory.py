@@ -101,11 +101,13 @@ from .const import (
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTOR_SLEEP_MM,
     BED_TYPE_GMMOTOR_SLEEP_SXB,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT,
@@ -390,6 +392,7 @@ class _BuilderSpec:
 # Bed types whose construction is "import this class and pass the coordinator
 # plus fixed kwargs".
 _SIMPLE_CONTROLLERS: Final[dict[str, _ControllerSpec]] = {
+    BED_TYPE_HOMELINK: _ControllerSpec("homelink.controller", "HomeLinkController"),
     "myisense_pump": _ControllerSpec("myisense.pump", "Pump"),
     BED_TYPE_VISPRING: _ControllerSpec("vispring", "VispringController"),
     BED_TYPE_REVERIE_REMOTE: _ControllerSpec("reverie.remote", "ReverieRemoteController"),
@@ -631,6 +634,7 @@ _BUILDERS: Final[dict[str, _BuilderSpec]] = {
     BED_TYPE_COMFORTBASE: _BuilderSpec("keeson.comfortbase"),
     "askona": _BuilderSpec("keeson.askona"),
     "enso": _BuilderSpec("keeson.enso"),
+    BED_TYPE_GMMOTORS_302: _BuilderSpec("gmmotors_302.controller"),
     BED_TYPE_ENSO2: _BuilderSpec("enso2.controller"),
     "sealy_posturematic": _BuilderSpec("sealy.controller"),
     BED_TYPE_YAMADA: _BuilderSpec("keeson.yamada"),

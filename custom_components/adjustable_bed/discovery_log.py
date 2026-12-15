@@ -68,6 +68,11 @@ class DiscoveryLog:
             data = await self._store.async_load()
             entries = data.get("entries", []) if isinstance(data, dict) else []
             self._entries = list(entries)
+            for entry in self._entries:
+                # Older detections could include HomeLink registration or sleep data.
+                samples = entry.get("manufacturer_data")
+                if samples:
+                    samples.pop("0xFFF0", None)
         return self._entries
 
     async def async_record(
@@ -99,6 +104,7 @@ class DiscoveryLog:
                     manufacturer_data={
                         f"0x{company_id:04X}": bytes(value).hex()
                         for company_id, value in (manufacturer_data or {}).items()
+                        if company_id != 0xFFF0
                     },
                     bed_type=bed_type,
                     confidence=round(confidence, 3),

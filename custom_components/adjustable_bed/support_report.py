@@ -186,7 +186,9 @@ async def _get_bluetooth_info(
             "device_name": service_info.name,
             "rssi": getattr(service_info, "rssi", None),
             "service_uuids": [str(uuid) for uuid in service_uuids],
-            "manufacturer_data": {str(k): bytes(v).hex() for k, v in manufacturer_data.items()},
+            "manufacturer_data": {
+                str(k): bytes(v).hex() for k, v in manufacturer_data.items() if k != 0xFFF0
+            },
             "service_data": {str(k): bytes(v).hex() for k, v in service_data.items()},
             "connectable": service_info_connectable,
         }

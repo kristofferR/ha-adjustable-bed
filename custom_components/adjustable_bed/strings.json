@@ -635,6 +635,8 @@
         "title": "{profile} settings",
         "description": "Answer what Home Assistant can't learn from the bed for **{profile}**. Settings the app sets itself, such as its motor count and timing, aren't asked.",
         "data": {
+          "gmmotors_302_code": "Remote name or QR scan result",
+          "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "richmat_thomas_motor_group": "Motor group",
           "softide_sensors": "Sleep sensor selection",
           "dandy_home_confirmed_address": "Stock app compatibility",
@@ -1249,6 +1251,26 @@
         "data": {
           "choice": "App or remote"
         }
+      },
+      "homelink": {
+        "title": "Set up HomeLink",
+        "description": "Use only your LinkJapan electric bed at **{address}**. Choose a local Bluetooth adapter in Active scanning mode. Supply the key for the source family or its ID and key generation. For an existing bed, enter its network address. To register a new bed instead, leave the network address blank and enter its device ID. Registration needs a second confirmation.",
+        "data": {
+          "homelink_source": "Local Bluetooth adapter",
+          "key_type": "Key format",
+          "family": "Family key or ID",
+          "homelink_address": "Existing network address (1–4095)",
+          "homelink_did": "New bed device ID (12 hex digits)",
+          "used_addresses": "Other addresses already in use, separated by commas",
+          "owned": "I own this bed and authorize direct Bluetooth discovery and status queries"
+        }
+      },
+      "homelink_register": {
+        "title": "Register this bed?",
+        "description": "Home Assistant will advertise a discovery request and register only the matching bed at **{address}** with network address **{number}**. Registration sends family key material over Bluetooth and can change which remotes control the bed. The network address stays reserved even if setup is interrupted or the entry is removed. Only continue in a trusted location if this address is free.",
+        "data": {
+          "register": "Register this bed with the selected family"
+        }
       }
     },
     "progress": {
@@ -1286,6 +1308,7 @@
       "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks a channel ErgoGuest needs. Check the selected device, the app and its sleep sensor choice.",
+      "gmmotors_302_receiver_mismatch": "The Bluetooth device does not match the selected GM Bed Control remote. Check the address and remote name.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
       "qms_trimix_receiver": "Home Assistant could not verify the selected Adjustable bed receiver.",
       "softide_335_receiver_mismatch": "Home Assistant could not verify the connected Softide receiver's Bluetooth name and control channels.",
@@ -1312,7 +1335,11 @@
       "migration_pair_split_started": "Restoring standalone beds. When it completes, open Reconfigure on the bed you want to change.",
       "migration_verification_required": "The selected setup was not verified. Your current configuration was kept.",
       "discovery_saved": "Saved. This applies to every bed in this integration.",
-      "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device."
+      "ambient_receiver_mismatch": "This device lacks the Bluetooth write or notification channel required by M3 Ambient. Check the selected device.",
+      "homelink_adapter": "HomeLink needs a local BlueZ adapter already scanning in Active mode with support for advertising.",
+      "homelink_cancelled": "Registration cancelled.",
+      "homelink_failed": "HomeLink could not verify the selected bed. Check the local adapter, bed address and family. If registration was interrupted, check the assigned address before trying again.",
+      "homelink_new_entry": "To change the local adapter, remove this entry and set up the same bed again with its family and network address."
     },
     "error": {
       "sensai_name": "Enter the exact Bluetooth name in TSC SensAI Mattress. It must start with H, M or D.",
@@ -1484,7 +1511,9 @@
       "ergobq_identity": "Select an ErgoBQ BED product, a valid six-byte serial (or leave blank), and a valid channel stamp.",
       "mattresspoint_gatt": "The Bluetooth device lacks the write-without-response and status channels MattressPoint needs. Check the device and selected app.",
       "tempur_product_not_in_app": "This advertised SDK product is excluded by the Tempur Relax Control app. Choose the app for your device.",
-      "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed."
+      "easyctrl_model": "Choose the EasyCtrl model shown in the app or advertised by the bed.",
+      "homelink_new_entry": "Add HomeLink as a new bed to verify its Bluetooth address and family.",
+      "homelink_invalid": "Confirm ownership, check the family key or ID and enter either an unused network address for an existing bed or the device ID for registration. Check that another setup does not own this device or address."
     }
   },
   "options": {
@@ -1596,6 +1625,8 @@
           "motion_bed_movement": "Movement layout",
           "ble_device_name": "Exact Bluetooth name",
           "softide_335_yoga": "Yoga program",
+          "gmmotors_302_code": "Remote name or QR scan result",
+          "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "motion_bed_restored": "Use a profile restored by the app",
           "starcode_lift_entries": "Independently addressed lifts",
@@ -1924,6 +1955,8 @@
           "sleeptracker_restricted": "Restricted session",
           "sleeptracker_processor_type": "Processor type",
           "richmat_classic_third_service": "Bed without the app's usual connection",
+          "gmmotors_302_code": "Remote name or QR scan result",
+          "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "furnimove_remote": "FurniMove handset ID",
           "has_light": "Enable light controls",
@@ -2226,6 +2259,8 @@
           "sleeptracker_restricted": "Restricted session",
           "sleeptracker_processor_type": "Processor type",
           "richmat_classic_third_service": "Bed without the app's usual connection",
+          "gmmotors_302_code": "Remote name or QR scan result",
+          "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "furnimove_remote": "FurniMove handset ID",
           "has_light": "Enable light controls",
@@ -2585,6 +2620,17 @@
           "tv_lift_up": "TV lift, full travel up",
           "tv_lift_down": "TV lift, full travel down"
         }
+      },
+      "homelink_scenes": {
+        "title": "Saved positions",
+        "description": "A new position saves the latest back and leg angles in Home Assistant. Enter a new name to rename a saved position. Select replace to capture new angles.",
+        "data": {
+          "scene": "Saved position",
+          "name": "Position name",
+          "capture": "Replace the saved angles",
+          "delete": "Delete this position",
+          "confirm": "Confirm replacement or deletion"
+        }
       }
     },
     "error": {
@@ -2681,7 +2727,10 @@
       "invalid_idle_seconds": "Enter a number of seconds from 1 to 300.",
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
-      "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side."
+      "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
+      "homelink_confirm": "Select a saved position and confirm the change.",
+      "homelink_name": "Enter a name of up to 12 ASCII or six Japanese characters.",
+      "homelink_unavailable": "Wait until the bed reports its angles."
     },
     "progress": {
       "connecting": "Connecting over Bluetooth…",
@@ -9134,6 +9183,33 @@
       "langjue_alarm_time": {
         "name": "Alarm time"
       },
+      "homelink_weight": {
+        "name": "Weight"
+      },
+      "homelink_body_move": {
+        "name": "Body movement"
+      },
+      "homelink_sleep_depth": {
+        "name": "Sleep depth"
+      },
+      "homelink_sleep_state": {
+        "name": "Sleep state"
+      },
+      "homelink_apnea_count": {
+        "name": "Apnea count"
+      },
+      "homelink_error": {
+        "name": "Bed error"
+      },
+      "homelink_on_bed": {
+        "name": "Bed occupancy"
+      },
+      "homelink_auto_drive": {
+        "name": "Automatic movement"
+      },
+      "homelink_ota_version": {
+        "name": "Firmware version"
+      },
       "ativita_movement": {
         "name": "Movement"
       },
@@ -9959,6 +10035,9 @@
         "name": "Bed problem"
       },
       "maxprime_alarm_enabled": {
+        "name": "Alarm enabled"
+      },
+      "gmmotors_302_alarm": {
         "name": "Alarm enabled"
       },
       "enso2_light_on": {
@@ -16358,6 +16437,46 @@
         }
       }
     },
+    "gmmotors_302_key": {
+      "name": "Press a GM Bed Control remote button",
+      "description": "Press a numbered button on the selected GM Bed Control 3.0.2 remote. A memory button recalls its position.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The adjustable bed to control."
+        },
+        "key": {
+          "name": "Button number",
+          "description": "Use the number for this remote in the GM Bed Control table. A button can move the bed."
+        }
+      }
+    },
+    "gmmotors_302_recording": {
+      "name": "Control a GM Bed Control recording",
+      "description": "Build or play a TE00 movement sequence. Play resumes at the paused step and stops after the requested number of seconds.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The adjustable bed to control."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Start recording, add steps, finish the list or control playback."
+        },
+        "confirmed": {
+          "name": "Confirm replacement",
+          "description": "Required to start a new recording or erase the current one."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Whole seconds recorded for a step, or the playback limit from 1 to 30 seconds."
+        },
+        "gap": {
+          "name": "Pause before the step",
+          "description": "Seconds at rest between steps, or after the last step when finishing."
+        }
+      }
+    },
     "enso2_light_color": {
       "name": "Set bed light color",
       "description": "Set the RGB color on a bed that reports a color light.",
@@ -20234,6 +20353,24 @@
     "enso_gatt_missing": {
       "message": "The bed must expose writable and notification characteristics. Check the selected device."
     },
+    "gmmotors_302_gatt": {
+      "message": "This receiver does not expose the Bluetooth controls required by GM Bed Control 3.0.2."
+    },
+    "gmmotors_302_layout": {
+      "message": "Choose the four-character remote layout shown in GM Bed Control 3.0.2."
+    },
+    "gmmotors_302_key": {
+      "message": "This control is unavailable for the selected remote, receiver or recording state."
+    },
+    "gmmotors_302_alarm": {
+      "message": "Choose a wake action supported by the selected GM Bed Control remote."
+    },
+    "gmmotors_302_alarm_time": {
+      "message": "Choose a different minute for the alarm. The current minute cannot be scheduled."
+    },
+    "gmmotors_302_alarm_unavailable": {
+      "message": "The receiver has not confirmed alarm support on this Bluetooth connection."
+    },
     "enso2_gatt_missing": {
       "message": "The receiver does not expose the Bluetooth characteristics required by this app."
     },
@@ -21104,6 +21241,18 @@
     "langjue_control_cooldown": {
       "message": "Wait half a second before using this control again."
     },
+    "homelink_capture": {
+      "message": "HomeLink uses advertising only. GATT support capture is unavailable."
+    },
+    "homelink_unavailable": {
+      "message": "HomeLink needs a working local Bluetooth advertiser and a status reply from the selected bed."
+    },
+    "homelink_invalid": {
+      "message": "The HomeLink address or family is missing or already in use. Set up this bed again."
+    },
+    "homelink_hold": {
+      "message": "Choose a HomeLink direction and a hold of at most {limit} ms."
+    },
     "ativita_endpoint": {
       "message": "Choose the receiver that supports both bed commands and status updates."
     },
@@ -21907,6 +22056,7 @@
         "avocado_plus": "Avocado Adjustable Base (Plus)",
         "atlas_lift": "Atlas Lift (Cama Lift)",
         "purely_sleep": "Purely Sleep app",
+        "gmmotors_302": "Germany Motions GM Bed Control 3.0.2",
         "enso2": "ENSO Sleep Control (Enso 2)",
         "rmcontrol": "RMControl app",
         "revive": "Revive Control app",
@@ -22468,6 +22618,29 @@
         "lounge": "Lounge",
         "tv": "TV",
         "zero_g": "Zero gravity"
+      }
+    },
+    "gmmotors_302_operation": {
+      "options": {
+        "record": "Record",
+        "finish": "Finish",
+        "play": "Play",
+        "pause": "Pause",
+        "stop": "Stop",
+        "clear": "Clear",
+        "head_up": "Head up",
+        "head_down": "Head down",
+        "pillow_up": "Pillow up",
+        "pillow_down": "Pillow down",
+        "foot_up": "Foot up",
+        "foot_down": "Foot down",
+        "flat": "Flat",
+        "lumbar_up": "Lumbar up",
+        "lumbar_down": "Lumbar down",
+        "head_massage_up": "Head massage up",
+        "head_massage_down": "Head massage down",
+        "foot_massage_up": "Foot massage up",
+        "foot_massage_down": "Foot massage down"
       }
     },
     "gmmotor_operation": {

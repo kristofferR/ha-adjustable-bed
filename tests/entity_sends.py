@@ -359,7 +359,7 @@ def _frames(recorder: Any, source: str) -> list[Send]:
     return [
         Send(source, uuid, bytes(payload))
         for _t, uuid, kind, payload in recorder.events
-        if kind in (True, False, None)
+        if kind in (True, False, None, "advertise")
     ]
 
 
@@ -411,6 +411,11 @@ async def _drive(
                     with controller.side_scope(side):
                         await op()
 
+                if scenario.bed_type == "homelink" and controller.session.defer_poll:
+                    # Test each control after the previous advertisement expires.
+                    from custom_components.adjustable_bed.profiles.homelink import CONTROL_WINDOW_S
+
+                    await asyncio.sleep(CONTROL_WINDOW_S)
                 report()
 
                 result = await ws._run_command(
@@ -424,7 +429,7 @@ async def _drive(
         sends += [
             Send("background", uuid, bytes(payload))
             for _t, uuid, kind, payload in recorder.background
-            if kind in (True, False, None)
+            if kind in (True, False, None, "advertise")
         ]
     return Drive(sends, failures, controller)
 

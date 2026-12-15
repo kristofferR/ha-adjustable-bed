@@ -87,6 +87,7 @@ from .const import (
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
@@ -3463,6 +3464,13 @@ async def handle_generate_support_bundle(call: ServiceCall) -> None:
 
     assert address is not None
 
+    if any(
+        candidate.data.get(CONF_BED_TYPE) == BED_TYPE_HOMELINK
+        and candidate.data.get(CONF_ADDRESS) == address
+        for candidate in hass.config_entries.async_entries(DOMAIN)
+    ):
+        raise invalid("homelink_capture")
+
     # Probe the log file before capturing. The capture runs for minutes, and a
     # bundle without logs is missing the evidence that matters most for
     # connection problems, so warn while the user can still fix it and re-run
@@ -3669,6 +3677,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
     from .beds.fsm_relax.services import async_register_fsm_relax_services
     from .beds.furnimove.services import async_register_furnimove_services
     from .beds.gmmotor.services import async_register_gmmotor_services
+    from .beds.gmmotors_302.services import register_services as register_gmmotors_302_services
     from .beds.goodvibe.services import async_register_goodvibe_services
     from .beds.hjbed.services import async_register_hjbed_services
     from .beds.ifit.services import register_services as register_ifit_services
@@ -3775,6 +3784,7 @@ def _import_service_registrars() -> tuple[Callable[[HomeAssistant], None], ...]:
         register_somos_services,
         register_cheerssleep_services,
         register_enso2_services,
+        register_gmmotors_302_services,
         register_symphony_sense_services,
         async_register_motion_bed_services,
         async_register_casper_base_services,

@@ -1,0 +1,327 @@
+{
+  "layouts": {
+    "gmmotors_302:p1": {
+      "services": {
+        "00000001-0000-0000-0000-000000000000": [],
+        "00000002-0000-0000-0000-000000000000": [],
+        "00000003-0000-0000-0000-000000000000": [
+          "00000004-0000-0000-0000-000000000000",
+          "00000005-0000-0000-0000-000000000000"
+        ]
+      },
+      "properties": {
+        "00000004-0000-0000-0000-000000000000": [
+          "notify"
+        ],
+        "00000005-0000-0000-0000-000000000000": [
+          "write"
+        ]
+      }
+    },
+    "gmmotors_302:p2": {
+      "services": {
+        "00000001-0000-0000-0000-000000000000": [],
+        "00000002-0000-0000-0000-000000000000": [],
+        "00000003-0000-0000-0000-000000000000": [
+          "00000004-0000-0000-0000-000000000000",
+          "00000005-0000-0000-0000-000000000000"
+        ]
+      },
+      "properties": {
+        "00000005-0000-0000-0000-000000000000": [
+          "notify"
+        ],
+        "00000004-0000-0000-0000-000000000000": [
+          "write-without-response"
+        ]
+      }
+    }
+  },
+  "scenarios": {
+    "gmmotors_302:p1:b8tt": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "B8TT",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "B8TT"
+      },
+      "factory_kwargs": {
+        "device_name": "B8TT"
+      }
+    },
+    "gmmotors_302:p1:berm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "BERM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "BERM"
+      },
+      "factory_kwargs": {
+        "device_name": "BERM"
+      }
+    },
+    "gmmotors_302:p1:u3rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "U3RM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "U3RM"
+      },
+      "factory_kwargs": {
+        "device_name": "U3RM"
+      }
+    },
+    "gmmotors_302:p1:t1rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "T1RM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "T1RM"
+      },
+      "factory_kwargs": {
+        "device_name": "T1RM"
+      }
+    },
+    "gmmotors_302:p1:ukrm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "UKRM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "UKRM"
+      },
+      "factory_kwargs": {
+        "device_name": "UKRM"
+      }
+    },
+    "gmmotors_302:p1:i1rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "I1RM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "I1RM"
+      },
+      "factory_kwargs": {
+        "device_name": "I1RM"
+      }
+    },
+    "gmmotors_302:p1:gvrm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "GVRM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "GVRM"
+      },
+      "factory_kwargs": {
+        "device_name": "GVRM"
+      }
+    },
+    "gmmotors_302": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "B8TT",
+      "layout_id": "gmmotors_302:p2",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "B8TT"
+      },
+      "factory_kwargs": {
+        "device_name": "B8TT"
+      }
+    },
+    "gmmotors_302:p2:i4rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "I4RM",
+      "layout_id": "gmmotors_302:p2",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "I4RM"
+      },
+      "factory_kwargs": {
+        "device_name": "I4RM"
+      }
+    },
+    "gmmotors_302:p2:v8rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "V8RM",
+      "layout_id": "gmmotors_302:p2",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "V8RM"
+      },
+      "factory_kwargs": {
+        "device_name": "V8RM"
+      }
+    },
+    "gmmotors_302:p2:te00": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "TE00",
+      "layout_id": "gmmotors_302:p2",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "TE00"
+      },
+      "factory_kwargs": {
+        "device_name": "TE00"
+      }
+    },
+    "gmmotors_302:p1:idrm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "IDRM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "IDRM"
+      },
+      "factory_kwargs": {
+        "device_name": "IDRM"
+      }
+    },
+    "gmmotors_302:p1:v4rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "V4RM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "V4RM"
+      },
+      "factory_kwargs": {
+        "device_name": "V4RM"
+      }
+    },
+    "gmmotors_302:p1:x1rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "X1RM",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "X1RM"
+      },
+      "factory_kwargs": {
+        "device_name": "X1RM"
+      }
+    },
+    "gmmotors_302:p1:zr10": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "ZR10",
+      "layout_id": "gmmotors_302:p1",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "ZR10"
+      },
+      "factory_kwargs": {
+        "device_name": "ZR10"
+      }
+    },
+    "gmmotors_302:p2:idrm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "IDRM",
+      "layout_id": "gmmotors_302:p2",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "IDRM"
+      },
+      "factory_kwargs": {
+        "device_name": "IDRM"
+      }
+    },
+    "gmmotors_302:p2:v4rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "V4RM",
+      "layout_id": "gmmotors_302:p2",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "V4RM"
+      },
+      "factory_kwargs": {
+        "device_name": "V4RM"
+      }
+    },
+    "gmmotors_302:p2:x1rm": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "X1RM",
+      "layout_id": "gmmotors_302:p2",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "X1RM"
+      },
+      "factory_kwargs": {
+        "device_name": "X1RM"
+      }
+    },
+    "gmmotors_302:p2:zr10": {
+      "bed_type": "gmmotors_302",
+      "protocol_variant": "ZR10",
+      "layout_id": "gmmotors_302:p2",
+      "startup": [
+        "async_discover_capabilities",
+        "async_on_connect:none"
+      ],
+      "entry_data": {
+        "ble_device_name": "ZR10"
+      },
+      "factory_kwargs": {
+        "device_name": "ZR10"
+      }
+    }
+  }
+}

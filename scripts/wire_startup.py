@@ -213,6 +213,32 @@ async def run(
                 ):
                     raise ValueError("invalid virtual startup wait")
                 await asyncio.sleep(step["wait_ms"] / 1000)
+            elif step == "homelink_setup":
+                from custom_components.adjustable_bed.beds.homelink.transport import Session
+                from custom_components.adjustable_bed.profiles.homelink import Target
+
+                data = coordinator.entry.data
+                radio = Session(
+                    Target(
+                        coordinator.address,
+                        "local",
+                        data["homelink_address"],
+                        bytes.fromhex(data["homelink_key"]),
+                    ),
+                    client,
+                )
+                client.receive_advertisement = radio.receive
+                controller.session = radio
+                if "homelink_did" in data:
+                    pending = await radio.discover()
+                    if (
+                        pending is None
+                        or pending.did.hex() != data["homelink_did"]
+                        or not await radio.register(pending)
+                    ):
+                        raise ValueError("registration failed")
+                if not await radio.query(setup=True):
+                    raise ValueError("no setup reply")
             elif step == "start_notify":
                 await subscribe()
             elif step == "settle_notifications":

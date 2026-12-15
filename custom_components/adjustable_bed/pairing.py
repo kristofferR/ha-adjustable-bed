@@ -51,9 +51,11 @@ from .const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_INTEX,
     BED_TYPE_ISLEEP,
@@ -260,6 +262,7 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
 )
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",
@@ -269,6 +272,7 @@ _STANDALONE_ONLY_APP_NAMES: Final = {
     BED_TYPE_STAREEP: "Stareep app",
     BED_TYPE_AMBIENT: "M3 Ambient",
     BED_TYPE_DANDY_HOME: "DANDY HOME",
+    BED_TYPE_HOMELINK: "HomeLink",
     BED_TYPE_EMONS: "Emons Motion Bed",
     BED_TYPE_JD_JINGZAO: "JD Jingzao",
     BED_TYPE_LATTOFLEX: "Lattoflex",

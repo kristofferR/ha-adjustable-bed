@@ -122,11 +122,13 @@ from .const import (
     BED_TYPE_GMCONTROL,
     BED_TYPE_GMMOTOR,
     BED_TYPE_GMMOTOR_SLEEP_MM,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_ICTRL_X1,
     BED_TYPE_IFIT,
@@ -860,6 +862,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     "richmat_sleep_receiver": "W.Silver / AMERICANSTAR / Bailey / TX sleep receiver",
     BED_TYPE_RICHMAT_THOMAS: "Thomas Cole Sleep app",
     BED_TYPE_GMCONTROL: "Germany Motions GM Bed Control (3.0.0)",
+    BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "gmmotor": "GM Control app",
     "gmmotor_sleep_mm": "GM Control sleep module (name starts with RM-)",
     "gmmotor_sleep_sxb": "GM Control sleep module (name starts with HJ-)",
@@ -966,6 +969,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_FROLI_REMOTE: "Froli remote app",
     BED_TYPE_ROEWA_LEGACY: "RÖWA remote app",
     BED_TYPE_CHEERS_SMART_BED: cheers_smart_bed_app.APP_LABEL,
+    BED_TYPE_HOMELINK: "HomeLink app (LinkJapan electric bed)",
     BED_TYPE_EMONS: "Emons Motion Bed app",
     BED_TYPE_LANGJUE: "Comfort Smart Bed app",
     BED_TYPE_LINX: "Linx app",
@@ -1359,6 +1363,7 @@ HIDDEN_APP_CHOICES: Final = frozenset(bed_type_choice(*row) for row in _HIDDEN_A
 PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
     {
         BED_TYPE_GMCONTROL,
+        BED_TYPE_GMMOTORS_302,
         BED_TYPE_LUNA,
         BED_TYPE_SOFTIDE_335,
         BED_TYPE_QMS_TRIMIX,
@@ -1840,7 +1845,7 @@ def detect_bed_type(service_info: BluetoothServiceInfoBleak) -> str | None:
         For detailed detection with confidence scores, use detect_new_bed().
     """
     result = detect_new_bed(service_info)
-    if result.bed_type == BED_TYPE_IFIT:
+    if result.bed_type in (BED_TYPE_IFIT, BED_TYPE_GMMOTORS_302):
         return None  # The shared prefix only suggests the app.
     if result.bed_type == BED_TYPE_PURELY_SLEEP:
         return None  # Purely Sleep always needs an explicit product choice.
@@ -1949,6 +1954,12 @@ def _detect_with_first_pass(
     service_info: BluetoothServiceInfoBleak, first: FirstPass
 ) -> DetectionResult:
     """Offer Good Vibe Sleep without changing an existing receiver/app choice."""
+    if first.manufacturer(BED_TYPE_HOMELINK):
+        from .codec.homelink import COMPANY
+        from .profiles.homelink import pending_bed
+
+        if pending_bed(service_info.manufacturer_data[COMPANY], service_info.name):
+            return DetectionResult(BED_TYPE_HOMELINK, 0.99, ["manufacturer:homelink_bed"])
     service_data = getattr(service_info, "service_data", None) or {}
     if first.name(BED_TYPE_INTEX):
         from .profiles.intex import identify
@@ -3186,6 +3197,17 @@ def _detect_bed_type_with_app_candidates(
                 [*(result.ambiguous_types or ()), BED_TYPE_ENSO2]
             ))
             result.signals.append(signal)
+    if first.name(BED_TYPE_GMMOTORS_302) and not any(
+        signal.startswith("excluded:") for signal in result.signals
+    ):
+        if result.bed_type is None:
+            result.bed_type = BED_TYPE_GMMOTORS_302
+            result.confidence = 0.3
+        elif result.bed_type != BED_TYPE_GMMOTORS_302:
+            result.ambiguous_types = list(dict.fromkeys(
+                [*(result.ambiguous_types or ()), BED_TYPE_GMMOTORS_302]
+            ))
+        result.signals.append("name:gmmotors_302_app_candidate")
     if (first.name("softide") or first.service("softide")) and not any(
         signal.startswith("excluded:") for signal in result.signals
     ):
@@ -3339,7 +3361,7 @@ def _detect_bed_type_detailed(
         service_info.name,
     )
     _LOGGER.debug("  Service UUIDs: %s", service_uuids)
-    _LOGGER.debug("  Manufacturer data: %s", service_info.manufacturer_data)
+    _LOGGER.debug("  Manufacturer IDs: %s", list(service_info.manufacturer_data or {}))
 
     # Parse Kaidi metadata up front so validated Kaidi advertisements are not
     # discarded by the generic "mouse" exclusion before protocol detection.
