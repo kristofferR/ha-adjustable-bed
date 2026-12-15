@@ -258,6 +258,14 @@
           "action": "What next"
         }
       },
+      "retry_okin_coway_receiver": {
+        "title": "Check the OKIN motion Bed receiver",
+        "description": "Wake **{name}** and close OKIN motion Bed (Coway). Home Assistant checks the selected Bluetooth address and write channel.\n\n{capabilities}",
+        "submit": "Continue",
+        "data": {
+          "action": "What next"
+        }
+      },
       "retry_luffabenzpro3_receiver": {
         "title": "Check the LUFFABENZPRO3 receiver",
         "description": "Wake **{name}** and close LUFFABENZPRO3 before trying again. Home Assistant checks the confirmed Bluetooth address and its write channel.\n\n{capabilities}",
@@ -733,6 +741,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "okin_coway_confirmed_address": "Bluetooth address controlled by OKIN motion Bed 1.1 (Coway)",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
@@ -843,6 +852,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "okin_coway_confirmed_address": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway). Close the app before Home Assistant checks the receiver.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
@@ -1249,6 +1259,7 @@
       "verifying_pin": "Checking PIN acceptance…"
     },
     "abort": {
+      "setup_connection_still_connected": "Home Assistant could not close the previous Bluetooth connection to the bed. Close the connection and try setup again.",
       "cheers_smart_butler_gatt": "Home Assistant could not verify the Bluetooth command channels for the selected CHEERS Smart Butler receiver.",
       "aeroflex_receiver": "Home Assistant could not verify the selected Aeroflex receiver.",
       "stareep_verification_required": "Home Assistant could not verify the Bluetooth connection for the selected Stareep model and address.",
@@ -1358,6 +1369,7 @@
       "mattress1st_address_confirmation": "Enter the selected Bluetooth address to confirm that Mattress1st Remote controls this bed.",
       "titan_enso_address_confirmation": "Enter the selected Bluetooth address to confirm that Titan by Enso controls this bed.",
       "gardaflex_address_confirmation": "Enter the selected Bluetooth address to confirm that Gardaflex controls this bed.",
+      "okin_coway_address_confirmation": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway).",
       "luffabenzpro3_address_confirmation": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0.",
       "tempur_china_address_confirmation": "Enter the same Bluetooth address you selected and controlled in the Tempur China app.",
       "hugel_address_confirmation": "Enter the selected Bluetooth address to confirm that the Hugel® Smart Bed Control app controls this Motion Plus bed.",
@@ -1459,6 +1471,7 @@
       "truemotion_name": "Enter the complete Bluetooth name, starting with SUTA-.",
       "calma_gatt": "The Bluetooth device lacks the write and notification channels Calma needs. Check the device and selected app.",
       "dandy_home_confirmation_required": "Confirm that the DANDY HOME Android app already controls this exact receiver.",
+      "sleeptone_gatt": "The selected Sleeptone connection needs a writable control channel and a status channel. Check the Bluetooth name in setup.",
       "sleeptime_gatt": "The Bluetooth device lacks the write and status channels Sleeptime needs. Check the device and selected app.",
       "truemotion_gatt": "The receiver does not expose the trueMotion write and notification channels.",
       "truemotion_pair": "Choose a trueMotion receiver that supports split control as the left side.",
@@ -1497,6 +1510,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "okin_coway_confirmed_address": "Bluetooth address controlled by OKIN motion Bed 1.1 (Coway)",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
@@ -1798,6 +1812,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "okin_coway_confirmed_address": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway). Close the app before Home Assistant checks the receiver.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
@@ -1881,6 +1896,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "okin_coway_confirmed_address": "Bluetooth address controlled by OKIN motion Bed 1.1 (Coway)",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
@@ -2134,6 +2150,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "okin_coway_confirmed_address": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway). Close the app before Home Assistant checks the receiver.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
@@ -2181,6 +2198,7 @@
           "hilding_anders_receiver_address": "Bluetooth address controlled by the HILDING ANDERS app",
           "mattress1st_confirmed_address": "Bluetooth address controlled by Mattress1st Remote",
           "gardaflex_confirmed_address": "Bluetooth address controlled by Gardaflex",
+          "okin_coway_confirmed_address": "Bluetooth address controlled by OKIN motion Bed 1.1 (Coway)",
           "luffabenzpro3_confirmed_address": "Bluetooth address controlled by LUFFABENZPRO3 1.0",
           "tempur_china_confirmed_address": "Bluetooth address controlled by Tempur China",
           "hugel_confirmed_address": "Bluetooth address controlled by Hugel / Motion Plus",
@@ -2434,6 +2452,7 @@
           "hilding_anders_receiver_address": "Enter the selected Bluetooth address after confirming that HILDING ANDERS moves this bed. Close the phone app before the connection check.",
           "mattress1st_confirmed_address": "Enter the selected Bluetooth address after verifying that Mattress1st Remote moves this bed at that address.",
           "gardaflex_confirmed_address": "Enter the selected Bluetooth address after verifying that the Gardaflex app moves this bed.",
+          "okin_coway_confirmed_address": "Enter the Bluetooth address of the receiver you select in OKIN motion Bed 1.1 (Coway). Close the app before Home Assistant checks the receiver.",
           "luffabenzpro3_confirmed_address": "Enter the Bluetooth address of the receiver you select in LUFFABENZPRO3 1.0. Close the app before Home Assistant checks the receiver.",
           "tempur_china_confirmed_address": "Enter the Bluetooth address of the receiver you have already controlled with the Tempur China app. The shared BASE-I name is only a guide. Close the app before Home Assistant checks the receiver.",
           "hugel_confirmed_address": "Enter the selected address after verifying that the Hugel® Smart Bed Control app moves that Motion Plus bed. Close the app before Home Assistant checks the receiver.",
@@ -2835,6 +2854,12 @@
       },
       "combined_movement_down": {
         "name": "Lower sections together"
+      },
+      "okin_coway_refresh_alarm": {
+        "name": "Refresh alarm"
+      },
+      "okin_coway_clear_alarm_days": {
+        "name": "Clear alarm repeat days"
       },
       "falcon_refresh_alarm": {
         "name": "Refresh alarm"
@@ -3499,6 +3524,15 @@
       "shuda_refresh_alarms": {
         "name": "Refresh alarms"
       },
+      "avanti_automatic_light": {
+        "name": "Toggle automatic light"
+      },
+      "avanti_refresh": {
+        "name": "Refresh bed settings"
+      },
+      "avanti_refresh_light": {
+        "name": "Refresh light settings"
+      },
       "toggle_light": {
         "name": "Toggle light"
       },
@@ -3598,6 +3632,12 @@
       "sleeptime_massage_mode_previous": {
         "name": "Previous massage mode"
       },
+      "sleeptone_query_massage": {
+        "name": "Refresh massage"
+      },
+      "sleeptone_query_alarm": {
+        "name": "Refresh alarm"
+      },
       "sleeptime_query_massage": {
         "name": "Refresh massage"
       },
@@ -3627,6 +3667,9 @@
       },
       "remote_action": {
         "name": "Remote action"
+      },
+      "myisense_firmness_action": {
+        "name": "{action}"
       },
       "catalog_action": {
         "name": "{action}"
@@ -6887,6 +6930,15 @@
       }
     },
     "sensor": {
+      "myisense_head_level": {
+        "name": "Head massage intensity"
+      },
+      "myisense_foot_level": {
+        "name": "Foot massage intensity"
+      },
+      "myisense_remaining": {
+        "name": "Massage time remaining"
+      },
       "ictrl_position_received": {
         "name": "Last position received"
       },
@@ -7090,6 +7142,9 @@
       },
       "falcon_massage_foot_level": {
         "name": "Foot massage intensity"
+      },
+      "okin_coway_alarm_time": {
+        "name": "Alarm time"
       },
       "falcon_alarm_time": {
         "name": "Bed alarm time"
@@ -8894,6 +8949,9 @@
           }
         }
       },
+      "avanti_alarm_time": {
+        "name": "Wake alarm"
+      },
       "calma_alarm_time": {
         "name": "Bed alarm time"
       },
@@ -9520,6 +9578,9 @@
       }
     },
     "binary_sensor": {
+      "myisense_adjusting": {
+        "name": "Adjusting firmness"
+      },
       "tsi_rfp_music_massage": {
         "name": "Music massage"
       },
@@ -9592,6 +9653,9 @@
       "lp_control_audio_playing": {
         "name": "Music playing"
       },
+      "sleeptone_alarm": {
+        "name": "Alarm enabled"
+      },
       "morpheus_alarm_enabled": {
         "name": "Alarm enabled"
       },
@@ -9609,6 +9673,9 @@
       },
       "falcon_massage_on": {
         "name": "Massage running"
+      },
+      "okin_coway_alarm_enabled": {
+        "name": "Alarm enabled"
       },
       "falcon_alarm_enabled": {
         "name": "Bed alarm enabled"
@@ -9978,6 +10045,18 @@
       }
     },
     "number": {
+      "myisense_left_firmness_shortcut": {
+        "name": "Left firmness shortcut"
+      },
+      "myisense_right_firmness_shortcut": {
+        "name": "Right firmness shortcut"
+      },
+      "myisense_left_firmness": {
+        "name": "Left firmness"
+      },
+      "myisense_right_firmness": {
+        "name": "Right firmness"
+      },
       "intex_target_pressure": {
         "name": "Target pressure"
       },
@@ -17590,6 +17669,33 @@
     }
   },
   "exceptions": {
+    "myisense_both": {
+      "message": "Use the combined bed controls to move the shared foot of a Flex bed."
+    },
+    "myisense_pair": {
+      "message": "Combine two myisense bases with the same Flex or Split layout."
+    },
+    "myisense_layout": {
+      "message": "Choose the layout of your myisense base."
+    },
+    "myisense_disconnect": {
+      "message": "Flat was sent, but Home Assistant couldn't release the original Bluetooth connection. Check the connection before combining the bases."
+    },
+    "myisense_roles": {
+      "message": "This device lacks the Bluetooth controls for the selected myisense product."
+    },
+    "myisense_status": {
+      "message": "Wait for a fresh reading from the bed and try again."
+    },
+    "myisense_unsaved": {
+      "message": "Save a favorite on this side before recalling it."
+    },
+    "myisense_busy": {
+      "message": "Wait for the pump to finish adjusting the mattress."
+    },
+    "myisense_pressure": {
+      "message": "Choose a firmness from 10 to 100."
+    },
     "bedtech_usb_music_unknown": {
       "message": "The bed has not reported its USB music mode on this connection yet."
     },
@@ -17712,6 +17818,18 @@
     },
     "duroflex_address": {
       "message": "Bluetooth connected to a different address than the Duroflex Wave receiver you selected."
+    },
+    "avanti_address": {
+      "message": "Bluetooth connected to a different address than the Avanti Motion receiver you selected."
+    },
+    "avanti_gatt": {
+      "message": "Select the Avanti Motion receiver with the complete Bluetooth service for your bed."
+    },
+    "avanti_model": {
+      "message": "Choose the model shown in Avanti Motion."
+    },
+    "avanti_layout_report": {
+      "message": "The Avanti Motion receiver did not report that it was ready. Close the app, wake the bed and try again."
     },
     "neomotion_address": {
       "message": "The Bluetooth connection did not reach the selected NeomotionF address."
@@ -19357,6 +19475,18 @@
     "hugel_gatt_roles": {
       "message": "The selected Hugel receiver did not provide the expected Bluetooth write and notification channels."
     },
+    "okin_coway_gatt": {
+      "message": "The selected receiver does not have the write channel used by OKIN motion Bed (Coway)."
+    },
+    "okin_coway_management_backend": {
+      "message": "Use a BlueZ adapter or an active ESPHome proxy for OKIN motion Bed (Coway)."
+    },
+    "okin_coway_proxy_write": {
+      "message": "The Bluetooth proxy could not verify the selected OKIN motion Bed receiver. Try another adapter."
+    },
+    "okin_coway_alarm_missing": {
+      "message": "Refresh an active weekly alarm before clearing its repeat days."
+    },
     "luffabenzpro3_gatt": {
       "message": "This LUFFABENZPRO3 receiver does not expose the expected command and status channels."
     },
@@ -20212,6 +20342,12 @@
     "harlequin_alarm_conflict": {
       "message": "The other side already has an alarm at that time. Choose a different time."
     },
+    "setup_connection_still_connected": {
+      "message": "Home Assistant could not close the Bluetooth connection after checking the bed. Try again to close it and repeat the check."
+    },
+    "sleeptone_gatt": {
+      "message": "The selected Sleeptone connection needs a writable control channel and a status channel. Check the Bluetooth name in setup."
+    },
     "sleeptime_gatt": {
       "message": "The Bluetooth device lacks the write and status channels Sleeptime needs."
     },
@@ -21019,6 +21155,7 @@
     },
     "jiecang_family_choice": {
       "options": {
+        "avanti_motion": "Avanti Motion app",
         "beyosa": "Beyosa app",
         "dreamask": "ERGOBALANCE app (Dreamask)",
         "dreamotion": "Dream Motion app",
@@ -22214,6 +22351,8 @@
         "none": "None",
         "flat": "Flat",
         "flat_reset": "Flat (reset)",
+        "head_up": "Head up",
+        "foot_up": "Foot up",
         "all_up": "All motors up",
         "zero_g": "Zero gravity",
         "zero_g_2": "Zero gravity 2",

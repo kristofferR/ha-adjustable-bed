@@ -7,6 +7,7 @@ from collections.abc import Callable, Coroutine, Mapping
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, ClassVar, Final, cast
 
+from bleak.exc import BleakError
 from homeassistant.util import dt as dt_util
 
 from ...address_lock import async_get_connect_lock
@@ -72,6 +73,7 @@ class QualifiedKeesonController(BedController):
     moves: ClassVar[Mapping[str, int]]
     presets: ClassVar[Mapping[str, tuple[int, str]]]
     word_order: ClassVar[codec.ByteOrder] = "little"
+    _release_attempts: ClassVar[int] = 1
     _sync_clock_on_connect: ClassVar[bool] = True
     _skip_busy_refreshes: ClassVar[bool] = False
     _link: _Link | None = None
@@ -224,6 +226,31 @@ class QualifiedKeesonController(BedController):
             write_operation=writer,
         )
 
+    async def _attempts(
+        self,
+        link: _Link,
+        frame: bytes,
+        count: int,
+        cancel: asyncio.Event,
+        *,
+        cleanup: bool = False,
+        track: bool = True,
+        command_factory: Callable[[], bytes] | None = None,
+        on_submit: Callable[[], None] | None = None,
+    ) -> None:
+        failure: BleakError | TimeoutError | None = None
+        for _ in range(count):
+            try:
+                await self._write(
+                    link, frame, cancel, cleanup=cleanup, track=track,
+                    command_factory=command_factory, on_submit=on_submit,
+                )
+            except (BleakError, TimeoutError) as err:
+                # The other attempt is still useful on the original link.
+                failure = failure or err
+        if failure is not None:
+            raise failure
+
     async def write_command(
         self,
         command: bytes,
@@ -266,7 +293,10 @@ class QualifiedKeesonController(BedController):
             raise self.not_supported(control)
         await self._hold_word(self.moves[control], self.leased_hold_ms(duration_ms))
 
-    async def _hold_word(self, word: int, duration_ms: int) -> None:
+    def _control_frame(self, word: int) -> bytes:
+        return codec.frame(word, order=self.word_order)
+
+    async def _hold_word(self, word: int, duration_ms: int, *, motor: bool = True) -> None:
         context = current_command_context()
         if context is not None:
             context.hold_owns_release = True
@@ -275,7 +305,7 @@ class QualifiedKeesonController(BedController):
             note_frame_skipped()
             return
         link = self._connection()
-        data = codec.frame(word, order=self.word_order)
+        data = self._control_frame(word)
         loop = asyncio.get_running_loop()
         streaming = self.execution.hold == "stream"
         duration_ms = min(duration_ms, HOLD_CEILING_MS if streaming else qualified.TAP_MS)
@@ -320,7 +350,7 @@ class QualifiedKeesonController(BedController):
                 await asyncio.sleep(wait)
 
         async def release() -> None:
-            if not possibly_delivered:
+            if not motor or not possibly_delivered:
                 return
             try:
                 self._require_current(link)
@@ -339,13 +369,13 @@ class QualifiedKeesonController(BedController):
                 return
 
     async def _release_movement(self, link: _Link, *, track: bool) -> None:
-        await self._write(
-            link, self._movement_release_frame(), asyncio.Event(),
+        await self._attempts(
+            link, self._movement_release_frame(), self._release_attempts, asyncio.Event(),
             track=track, cleanup=True,
         )
 
     def _movement_release_frame(self) -> bytes:
-        return codec.frame(codec.RELEASE, order=self.word_order)
+        return self._control_frame(codec.RELEASE)
 
     async def _await_hold_refresh(
         self, refresh: Coroutine[object, object, None], cancel: asyncio.Event, deadline: float,
@@ -389,10 +419,7 @@ class QualifiedKeesonController(BedController):
             for owner in (context, *context.preempted_contexts)
         ):
             return
-        await self._write(
-            self._connection(), codec.frame(codec.RELEASE, order=self.word_order), asyncio.Event(),
-            cleanup=True,
-        )
+        await self._release_movement(self._connection(), track=True)
 
     move_back_stop = stop_all
     move_legs_stop = stop_all
@@ -422,7 +449,7 @@ class QualifiedKeesonController(BedController):
         )
 
     async def _send_word(self, word: int) -> None:
-        await self.write_command(codec.frame(word, order=self.word_order))
+        await self.write_command(self._control_frame(word))
 
     async def _preset(self, key: str) -> None:
         preset = self.presets.get(key)

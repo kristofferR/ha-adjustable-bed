@@ -68,6 +68,7 @@ class OkinUartController(OkinNFrameController):
     require_subscription_for_writes = False
     skip_busy_ticks = False
     release_unwritten_hold = False
+    release_from_hold_end = False
     respect_lease_deadline = False
     pace_from_submission = False
     refresh_ms = 300
@@ -230,7 +231,7 @@ class OkinUartController(OkinNFrameController):
                 link.write.uuid,
                 frame,
                 cancel_event=cancel,
-                response=False,
+                response=self._write_with_response,
                 characteristic=link.write,
                 expected_client=link.client,
                 before_write=validate,
@@ -271,7 +272,8 @@ class OkinUartController(OkinNFrameController):
         return self.stop_frame
 
     async def _stop_link(
-        self, link: Link, *, track: bool, on_submit: Callable[[], None] | None = None
+        self, link: Link, *, track: bool, on_submit: Callable[[], None] | None = None,
+        stop_at: float | None = None,
     ) -> None:
         release = asyncio.Event()
         frame = self._pending_stop_frame if self._pending_stop is link else None
@@ -303,7 +305,8 @@ class OkinUartController(OkinNFrameController):
 
         first_sent = False
         try:
-            await attempt(self._stop_delay(loop.time()))
+            now = loop.time()
+            await attempt(self._stop_delay(now) if stop_at is None else stop_at - now)
         except (BleakError, ConnectionError, TimeoutError):
             if repeat_ms is None or (self.allow_failed_stop_repeat and not self._is_current(link)):
                 raise
@@ -321,12 +324,13 @@ class OkinUartController(OkinNFrameController):
             self._pending_stop_frame = None
 
     async def _release(
-        self, link: Link, *, on_submit: Callable[[], None] | None = None
+        self, link: Link, *, on_submit: Callable[[], None] | None = None,
+        stop_at: float | None = None,
     ) -> None:
         if not self._is_current(link):
             return
         try:
-            await self._stop_link(link, track=False, on_submit=on_submit)
+            await self._stop_link(link, track=False, on_submit=on_submit, stop_at=stop_at)
         except BedNotConnectedError:
             # The link can drop during the release delay.
             if self._is_current(link):
@@ -362,6 +366,7 @@ class OkinUartController(OkinNFrameController):
         initial_writes: int = 1, release_delay_ms: int = 0, latched: bool = False,
         release_frame: bytes | None = None,
         wait_for_release_after_write: bool = False,
+        first_tick_ms: int = 0,
     ) -> None:
         link = self._live()
         cancel = self._coordinator.cancel_command
@@ -420,9 +425,19 @@ class OkinUartController(OkinNFrameController):
 
         async def release() -> None:
             if not released and (attempted or submitted):
+                stop_at = None
+                if self.release_from_hold_end:
+                    # An outstanding write can settle after the gesture has ended.
+                    ended = min(loop.time(), deadline())
+                    if (
+                        context is not None and context.cancel_event is cancel
+                        and context.cancellation_started_at is not None
+                    ):
+                        ended = min(ended, context.cancellation_started_at)
+                    stop_at = ended + self.release_ms / 1000
                 if release_delay_ms:
                     await asyncio.sleep(release_delay_ms / 1000)
-                await self._release(link, on_submit=mark_released)
+                await self._release(link, on_submit=mark_released, stop_at=stop_at)
                 mark_released()
 
         if (
@@ -437,7 +452,8 @@ class OkinUartController(OkinNFrameController):
 
         async with self.releasing(release):
             now = loop.time()
-            if await wait_for_refresh(now + self._refresh_delay(now, now)):
+            first = now + first_tick_ms / 1000
+            if await wait_for_refresh(now + self._refresh_delay(now, first)):
                 note_frame_skipped()
                 return
             while not cancel.is_set() and (started := loop.time()) + 1e-9 < deadline():

@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_AMINACH_BASIC,
     BED_TYPE_AMINACH_CONTROL,
     BED_TYPE_ATLAS_LIFT,
+    BED_TYPE_AVANTI_MOTION,
     BED_TYPE_AXIS,
     BED_TYPE_BANVILLE,
     BED_TYPE_BEDJET_POWERLAYER,
@@ -196,6 +197,7 @@ from .const import (
     BED_TYPE_OKIN_64BIT,
     # Protocol-based bed types (new)
     BED_TYPE_OKIN_CB35,
+    BED_TYPE_OKIN_COWAY,
     BED_TYPE_OKIN_CST,
     BED_TYPE_OKIN_HANDLE,
     BED_TYPE_OKIN_MOTIONBED,
@@ -261,6 +263,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SLEEPSTAR,
     BED_TYPE_SLEEPTIME,
+    BED_TYPE_SLEEPTONE,
     BED_TYPE_SLEEPTRACKER,
     BED_TYPE_SLEEPYS_BOX15,
     BED_TYPE_SLEEPYS_BOX24,
@@ -926,6 +929,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_POWER_BOB_ULTRA: "Power Bob Ultra app",
     BED_TYPE_FLEX_REMOTE: "Flex Remote app",
     BED_TYPE_AIRELOOM_REMOTE: "Aireloom Remote",
+    BED_TYPE_OKIN_COWAY: "OKIN motion Bed app (Coway, 1.1)",
     BED_TYPE_OKIN_MOTIONBED: "OKIN Motion Bed app",
     BED_TYPE_OKIMATTMOTION: "OkimattMotion app",
     BED_TYPE_COMFORT_ENHANCEMENT3: "Comfort Enhancement 3 / Comfort Plus3 app",
@@ -938,6 +942,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_SIMMONS_BLUE: "Simmons Blue app",
     BED_TYPE_RESIDENT: "Resident Adjustable Base app",
     BED_TYPE_SLEEPTIME: "Sleeptime Australia app",
+    BED_TYPE_SLEEPTONE: "Sleeptone app (S5000)",
     BED_TYPE_MORPHEUS: "Morpheus Bed app",
     "askona": "Askona app",
     "enso": "Enso Remote",
@@ -1042,6 +1047,8 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_ORTHO_TITAN: "Ortho Titan app",
     BED_TYPE_ORTHO_TITAN_10: "Ortho Titan app (older)",
     BED_TYPE_SYMPHONY: "Symphony Sleep Sense app",
+    "myisense": "myisense app (adjustable base)",
+    "myisense_pump": "myisense app (mattress pump)",
     BED_TYPE_ORMATEK: "OrmatekTechnoSmart app",
     BED_TYPE_JEROME_ADJUSTABLE_BASE: "Jerome's Adjustable Base app",
     BED_TYPE_MYSIDE: "My Side app",
@@ -1088,6 +1095,7 @@ BED_TYPE_DISPLAY_NAMES: dict[str, str] = {
     BED_TYPE_LINAK: "Linak (Bed Control, Bed Connect and Performance Series apps)",
     BED_TYPE_AMBIENT: "M3 Ambient app",
     BED_TYPE_DUROFLEX_WAVE: "Duroflex Wave app",
+    BED_TYPE_AVANTI_MOTION: "Avanti Motion app",
     BED_TYPE_NEOMOTION: "NeomotionF app",
     BED_TYPE_PROGRESSIVE_SLEEP: "Progressive Sleep app",
     BED_TYPE_DREAMOTION_SMART: "Dreamotion Smart (DreamMotion Pro app)",
@@ -1350,6 +1358,7 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_QMS_TRIMIX,
         BED_TYPE_BANVILLE,
         BED_TYPE_FLEXX_LINK,
+        "myisense",
         BED_TYPE_HASTENS,
         BED_TYPE_ZINUS,
         BED_TYPE_DAUPHIN,
@@ -1364,8 +1373,9 @@ PRODUCT_QUESTION_BED_TYPES: Final = frozenset(
         BED_TYPE_MPE_V2,
         BED_TYPE_DUROFLEX_WAVE,
         BED_TYPE_NEOMOTION,
+        BED_TYPE_AVANTI_MOTION,
         BED_TYPE_DUNLOPILLO, BED_TYPE_DYNASTY_BASE_A, BED_TYPE_MOVITA, "softide", "ergosportive", BED_TYPE_ALYA, BED_TYPE_RONCO_MOTION, BED_TYPE_AMBIENT, BED_TYPE_RESTONIC, BED_TYPE_FLEXISPOT, "kingkoil", "konfurt", BED_TYPE_ENSO2, BED_TYPE_LIKIMIO, BED_TYPE_NORDIC_ERGO, "flexx_motion", "awmotion", "dreamsense", "muuegm", "saatva", "majestichome", BED_TYPE_LEVA, BED_TYPE_LINX, BED_TYPE_JUNASLEEP, BED_TYPE_SOMOS, "bobpowerbase", BED_TYPE_COMFORT_ENHANCEMENT3, BED_TYPE_ORMATEK_SMARTBED, BED_TYPE_SYMPHONY_SLEEP, BED_TYPE_YAMADA, BED_TYPE_MYSIDE, BED_TYPE_RICHMAT_APP, BED_TYPE_RICHMAT_APP_SLEEP, BED_TYPE_GALAXY, BED_TYPE_MLILY, BED_TYPE_MLILY0, BED_TYPE_MLILY_CLASSIC, BED_TYPE_MLILY_REMOTE, BED_TYPE_OKIMIKI, "luuna", BED_TYPE_GOODVIBE, BED_TYPE_HJBED, BED_TYPE_CASPER_BASE, BED_TYPE_COMFORT_ENHANCEMENTS, BED_TYPE_COMFORTBASE, "sleep_evolution", "wsilver_legacy", "zero_g", "personal_comfort", "instant_comfort"}
-).union({"sven", "roewa", "intellibed", BED_TYPE_PURELY_SLEEP, "motionflex", BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_HARLEQUIN, "sealy_posturematic", "askona", "mattresspoint"})
+).union({"sven", "roewa", "intellibed", BED_TYPE_PURELY_SLEEP, "motionflex", BED_TYPE_BETTERLIVING2, BED_TYPE_JEROME_ADJUSTABLE_BASE, BED_TYPE_SLEEPTIME, BED_TYPE_SLEEPTONE, BED_TYPE_HARLEQUIN, "sealy_posturematic", "askona", "mattresspoint"})
 # Routes named after their protocol, not an app or brand. They stay off the
 # bed-type list and are reached through detection, the brand list and Configure.
 PROTOCOL_ROUTES: Final = frozenset(
@@ -2191,6 +2201,16 @@ def _detect_with_first_pass(
         for signal in result.signals
     ):
         result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), "instant_comfort"]))
+    # Neither a shared air service nor an i4/i5 name identifies this app.
+    if not any(signal.startswith("excluded:") or signal == "name:suta_accessory" for signal in result.signals):
+        for app, found in (("myisense", first.name("myisense")),
+                           ("myisense_pump", first.service("myisense_pump"))):
+            if not found or result.bed_type == app:
+                continue
+            if result.bed_type is None:
+                result = DetectionResult(app, 0.3, [f"{app}:app_candidate", *result.signals])
+            else:
+                result.ambiguous_types = list(dict.fromkeys([*(result.ambiguous_types or ()), app]))
     # Resident's platform-name filter admits these shared receiver names. Keep
     # existing protocol detection and ask the user to identify the app.
     device_name = getattr(getattr(service_info, "device", None), "name", None)
@@ -2422,6 +2442,24 @@ def _detect_shared_app_candidates(
                 *(result.ambiguous_types or ()), BED_TYPE_CHEERS_SMART_BUTLER,
             ]))
         result.signals.append("advertisement:cheers_smart_butler_candidate")
+
+    # The shared Nordic UART alone says nothing about the app. BOX24 has
+    # a name prefix. Offer BOX15 alongside a generic Keeson receiver only.
+    shared_box15 = (
+        result.bed_type == BED_TYPE_KEESON and platform_name and first.service(BED_TYPE_SLEEPTONE)
+    )
+    if (
+        (first.name(BED_TYPE_SLEEPTONE) or shared_box15)
+        and result.confidence < 0.8
+        and not any(signal.startswith("excluded:") for signal in result.signals)
+    ):
+        if result.bed_type is None:
+            result.bed_type, result.confidence = BED_TYPE_SLEEPTONE, 0.3
+        elif result.bed_type != BED_TYPE_SLEEPTONE:
+            result.ambiguous_types = list(dict.fromkeys([
+                *(result.ambiguous_types or ()), BED_TYPE_SLEEPTONE,
+            ]))
+        result.signals.append("hint:sleeptone_app_candidate")
 
     # The shared Okin service offers this app as a choice. It proves no handset.
     if (
@@ -4484,7 +4522,8 @@ def _detect_bed_type_detailed(
         return DetectionResult(
             bed_type=BED_TYPE_JIECANG, confidence=1.0, signals=signals,
             ambiguous_types=[
-                app for app in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION) if first.service(app)
+                app for app in (BED_TYPE_DUROFLEX_WAVE, BED_TYPE_NEOMOTION, BED_TYPE_AVANTI_MOTION)
+                if first.service(app)
             ] or None,
         )
 

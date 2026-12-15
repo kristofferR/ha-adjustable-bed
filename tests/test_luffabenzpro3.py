@@ -116,9 +116,13 @@ async def test_manual_setup_requires_address_confirmation_and_live_verification(
     assert admission.LUFFABENZPRO3_RECEIVER.is_confirmed(create.await_args.kwargs["data"], ADDRESS)
 
 
+@pytest.mark.parametrize(("app_type", "confirmation_key"), [
+    (BED_TYPE, CONFIRMED_ADDRESS),
+    (const.BED_TYPE_OKIN_COWAY, const.CONF_OKIN_COWAY_CONFIRMED_ADDRESS),
+])
 @pytest.mark.parametrize("right_service", [True, False])
 async def test_reconfigure_checks_the_endpoint_without_writing(
-    hass, enable_custom_integrations, monkeypatch, mock_bleak_client, right_service,
+    hass, enable_custom_integrations, monkeypatch, mock_bleak_client, right_service, app_type, confirmation_key,
 ):
     entry = MockConfigEntry(
         domain=const.DOMAIN, version=5, unique_id=ADDRESS,
@@ -145,12 +149,13 @@ async def test_reconfigure_checks_the_endpoint_without_writing(
     result = await manager.async_init(
         const.DOMAIN, context={"source": SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
     )
-    result = await manager.async_configure(result["flow_id"], {const.CONF_BED_TYPE: BED_TYPE})
-    result = await manager.async_configure(result["flow_id"], {CONFIRMED_ADDRESS: ADDRESS})
+    result = await manager.async_configure(result["flow_id"], {const.CONF_BED_TYPE: app_type})
+    result = await manager.async_configure(result["flow_id"], {confirmation_key: ADDRESS})
     result = await _advance_progress(hass, result)
     assert result["step_id"] == ("migration_confirm" if right_service else "migration_check_failed")
     if not right_service:
-        assert "command and status channels" in result["description_placeholders"]["detail"]
+        expected = "command and status channels" if app_type == BED_TYPE else "write channel"
+        assert expected in result["description_placeholders"]["detail"]
     assert entry.data[const.CONF_BED_TYPE] == const.BED_TYPE_JALON_BED
     manager.async_abort(result["flow_id"])
     assert establish.await_args.kwargs["use_services_cache"] is False
