@@ -307,8 +307,8 @@ def build(route: Route) -> Recipe | None:
         "wake:add": method("configure_alarm", {"alarm": alarm}),
         "wake:edit": method("configure_alarm", {"alarm": {**alarm, "minute": 30}}),
         "wake:disable": method("change_wake", slot, "disable"),
-        "wake:enable": method("change_wake", slot, "enable"),
-        "wake:delete": method("change_wake", slot, "delete"),
+        "wake:enable": method("change_wake", slot, "enable", confirmed=position in ("M1", "M2")),
+        "wake:delete": method("change_wake", slot, "delete", confirmed=True),
     }
     if remote["system_underbed"]:
         extra["light:hold"] = method("hold_control", "light", 225)

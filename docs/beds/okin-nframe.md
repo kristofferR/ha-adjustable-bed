@@ -7812,11 +7812,16 @@ preceded by a separator. Massage comes first, followed by light and position.
 Only positions carry a nonzero hold on their effect frame. Editing clears the
 selected slot before programming its replacement. If Stop interrupts the
 replacement, the action reports an error and the cleared slot stays disabled.
-Disabling and deleting send the same zeroed slot frame. Home Assistant
-retains wake-ups locally for
-re-enabling at the originally requested local time. Reconnect leaves the
-stored wake programs on the bed alone. The local wake-massage handoff runs
+Disabling and deleting send the same zeroed slot frame. Disabling keeps the
+saved settings for reuse at the originally requested local time. Deleting
+removes them. Set `confirmed: true` to delete a wake-up or re-enable one
+that moves the bed to Memory 1 or Memory 2. Reconnect leaves the stored
+wake programs on the bed alone. The local wake-massage handoff runs
 only while its original Bluetooth session is still connected.
+
+#### Evidence
+
+Based on OrmatekSmartBed 1.0.0 (2) for Android.
 
 
 ### Alya Smart Furnishing (N-frame P3/P4)

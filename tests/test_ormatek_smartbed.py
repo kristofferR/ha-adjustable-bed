@@ -321,8 +321,36 @@ async def test_failed_massage_stop_keeps_expiry_and_can_be_retried(bed, hass, ex
         if expiry_fails:
             assert _published(coordinator)[app.MASSAGE_ACTIVE] is None
             client.write_gatt_char.side_effect = None
+            client.write_gatt_char.reset_mock()
+            with pytest.raises(ServiceValidationError):
+                await c.step_massage()
+            client.write_gatt_char.assert_not_awaited()
+            assert _published(coordinator)[app.MASSAGE_ACTIVE] is None
+            assert _published(coordinator)[app.MASSAGE_END] == end
             await c.set_massage(False)
+            assert client.write_gatt_char.await_count == 4
         assert _published(coordinator)[app.MASSAGE_ACTIVE] is False
+        c.on_disconnect()
+
+
+async def test_reconnect_after_expiry_rejects_intensity_step_with_stale_ticks(bed, monkeypatch):
+    c, coordinator, client = await bed(3)
+    with virtual_clock():
+        end = NOW.astimezone(UTC) + timedelta(seconds=2)
+        c._start_countdown(c._live(), app.Massage(), end, 2)
+        client.write_gatt_char.side_effect = BleakError("stop failed")
+        with pytest.raises(BleakError):
+            await c.set_massage(False)
+        c.on_disconnect()
+        monkeypatch.setattr(dt_util, "utcnow", lambda: end)
+        client.write_gatt_char.side_effect = None
+        await c.async_discover_capabilities()
+        await c.async_on_connect(SimpleNamespace(async_start_notify=AsyncMock()))
+        client.write_gatt_char.reset_mock()
+        with pytest.raises(ServiceValidationError):
+            await c.step_massage()
+        client.write_gatt_char.assert_not_awaited()
+        assert _published(coordinator)[app.MASSAGE_ACTIVE] is None
         c.on_disconnect()
 
 
@@ -591,6 +619,50 @@ async def test_only_motor_buttons_repeat_with_movement_per_tap(bed):
     )
 
 
+@pytest.mark.parametrize("operation", ("enable", "delete"))
+async def test_saved_memory_wake_requires_confirmation_before_writing(
+    hass, wake_services, operation
+):
+    _, controller, client, data = wake_services
+    with virtual_clock():
+        await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
+        saved = controller.persisted_app_state
+        client.write_gatt_char.reset_mock()
+        with pytest.raises(ServiceValidationError) as error:
+            await hass.services.async_call(
+                const.DOMAIN,
+                "ormatek_smartbed_change_wake_up",
+                {"device_id": "receiver", "slot": 12, "operation": operation},
+                blocking=True,
+            )
+        assert error.value.translation_key == "confirmation_required"
+        client.write_gatt_char.assert_not_awaited()
+        assert controller.persisted_app_state == saved
+
+
+async def test_stop_during_wake_service_import_prevents_deletion(hass, wake_services, monkeypatch):
+    from custom_components.adjustable_bed.beds.ormatek_smartbed import services
+
+    coordinator, controller, client, data = wake_services
+
+    async def import_with_stop(*_args):
+        scheduler = coordinator.command_scheduler
+        scheduler.finish_stop(scheduler.request_stop())
+
+    with virtual_clock():
+        await hass.services.async_call(const.DOMAIN, "set_alarm", data, blocking=True)
+        client.write_gatt_char.reset_mock()
+        monkeypatch.setattr(services, "async_import_modules", import_with_stop)
+        await hass.services.async_call(
+            const.DOMAIN,
+            "ormatek_smartbed_change_wake_up",
+            {"device_id": "receiver", "slot": 12, "operation": "delete", "confirmed": True},
+            blocking=True,
+        )
+        client.write_gatt_char.assert_not_awaited()
+        assert controller.persisted_app_state["wakes"]["12"]["enabled"]
+
+
 async def test_set_alarm_and_saved_wake_actions_use_the_normal_ha_dispatch(
     hass, wake_services, monkeypatch
 ):
@@ -623,7 +695,7 @@ async def test_set_alarm_and_saved_wake_actions_use_the_normal_ha_dispatch(
         await hass.services.async_call(
             const.DOMAIN,
             "ormatek_smartbed_change_wake_up",
-            {"device_id": "receiver", "slot": 12.0, "operation": "enable"},
+            {"device_id": "receiver", "slot": 12.0, "operation": "enable", "confirmed": True},
             blocking=True,
         )
         clear = bytes.fromhex("0b0d1200000000000000000000")
@@ -633,10 +705,11 @@ async def test_set_alarm_and_saved_wake_actions_use_the_normal_ha_dispatch(
         await hass.services.async_call(
             const.DOMAIN,
             "ormatek_smartbed_change_wake_up",
-            {"device_id": "receiver", "slot": 12, "operation": "delete"},
+            {"device_id": "receiver", "slot": 12, "operation": "delete", "confirmed": True},
             blocking=True,
         )
         assert _bytes(client) == (clear,)
+        assert "12" not in controller.persisted_app_state["wakes"]
 
 
 @pytest.mark.parametrize("operation", ("edit", "enable"))
@@ -660,7 +733,7 @@ async def test_stop_interrupting_a_wake_service_is_reported(
             service = "set_alarm"
         else:
             service = "ormatek_smartbed_change_wake_up"
-            data = {"device_id": "receiver", "slot": 12, "operation": "enable"}
+            data = {"device_id": "receiver", "slot": 12, "operation": "enable", "confirmed": True}
         with pytest.raises(HomeAssistantError, match="interrupted"):
             await hass.services.async_call(const.DOMAIN, service, data, blocking=True)
         assert not controller.persisted_app_state["wakes"]["12"]["enabled"]

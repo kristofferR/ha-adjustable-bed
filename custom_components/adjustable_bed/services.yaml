@@ -6617,3 +6617,7 @@ ormatek_smartbed_change_wake_up:
             - enable
             - disable
             - delete
+    confirmed:
+      default: false
+      selector:
+        boolean: {}

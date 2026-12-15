@@ -17427,6 +17427,10 @@
         "operation": {
           "name": "Operation",
           "description": "Enable using the saved settings, disable, or delete the wake-up."
+        },
+        "confirmed": {
+          "name": "Confirm deletion or movement to a saved position",
+          "description": "Required to delete a wake-up or enable one that moves the bed to Memory 1 or Memory 2. Check that the saved position is safe before enabling it."
         }
       }
     }

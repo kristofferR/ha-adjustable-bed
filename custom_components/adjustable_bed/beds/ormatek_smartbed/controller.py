@@ -508,6 +508,9 @@ class OrmatekSmartBedController(OkinWakeController):
         elif end is None:
             self._massage = replace(settings, level=level)
             self._publish()
+        elif self._massage_remaining == 0 or end <= dt_util.utcnow():
+            # A failed stop retains the end time, and disconnect pauses the tick counter.
+            raise invalid("option_unavailable")
         else:
             await self._run_massage(replace(settings, level=level), end, self._massage_remaining)
 
@@ -648,16 +651,26 @@ class OrmatekSmartBedController(OkinWakeController):
         else:
             await self.change_wake(alarm.slot, "disable")
 
-    def validate_wake_change(self, slot: int, operation: str) -> None:
+    def validate_wake_change(self, slot: int, operation: str, *, confirmed: bool = False) -> None:
         if type(slot) is not int or not 1 <= slot <= p.WAKE_SLOTS:
             raise invalid("ormatek_smartbed_wake_unavailable")
-        if operation == "enable" and slot not in self._wakes:
-            raise invalid("ormatek_smartbed_wake_unavailable")
-        if operation not in ("enable", "disable", "delete"):
+        if operation == "enable":
+            wake = self._wakes.get(slot)
+            if wake is None:
+                raise invalid("ormatek_smartbed_wake_unavailable")
+            if not confirmed and any(
+                wake.preset == p.WAKE_PRESETS[action]
+                for action in self.alarm_capability.confirm_actions
+            ):
+                raise invalid("confirmation_required", action="wake the bed at its saved position")
+        elif operation == "delete":
+            if not confirmed:
+                raise invalid("confirmation_required", action="delete the stored alarm")
+        elif operation != "disable":
             raise invalid("option_unavailable")
 
-    async def change_wake(self, slot: int, operation: str) -> None:
-        self.validate_wake_change(slot, operation)
+    async def change_wake(self, slot: int, operation: str, *, confirmed: bool = False) -> None:
+        self.validate_wake_change(slot, operation, confirmed=confirmed)
         wake = self._wakes.get(slot)
         if operation == "enable":
             assert wake is not None

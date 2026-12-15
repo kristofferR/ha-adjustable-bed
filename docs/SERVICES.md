@@ -600,7 +600,7 @@ refused with a message naming it. An empty `weekdays` list, `massage: false`
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
 | `gentle_wake` | Use gentle wake where the receiver supports it |
 | `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's |
-| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Jerome's power base and Dream Sense Bed |
+| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Jerome's power base, Dream Sense Bed and OrmatekSmartBed |
 | `side` | Side of a combined bed |
 
 ```yaml
@@ -671,7 +671,7 @@ data:
 | [OkimattMotion](beds/keeson.md#okimattmotion) | `none`, `wake_mode_1` | One clock setting with optional `sleep_timer` of 10, 20 or 30 minutes |
 | OkinComfortBed II (bed) | `none`, `memory_1`, `memory_2`, `massage` | `weekdays` |
 | OkinComfortBed II (Jalon) | By app version | `weekdays` |
-| OrmatekSmartBed | Depends on the remote: `zero_g`, `tv`, `anti_snore`, `memory_1`, `memory_2`, `none` | `slot` 1–99, `light`, `massage` with zone, intensity and 10/20/30-minute duration. One wake-up, on a quarter-hour in the next 24 hours. |
+| OrmatekSmartBed | Depends on the remote: `zero_g`, `tv`, `anti_snore`, `memory_1`, `memory_2`, `none`. Saved positions need `confirm_custom_position: true`. | `slot` 1–99, `light`, `massage` with zone, intensity and 10/20/30-minute duration. One wake-up, on a quarter-hour in the next 24 hours. |
 | OrmatekTechnoSmart | New: `massage`, `memory_1`, `flat`. Lite: `zero_g`, `tv` | Daily, one alarm |
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
@@ -2612,12 +2612,14 @@ data:
 The `enable` operation uses the saved position, light and massage settings at the
 next occurrence of the saved local time. `disable` clears the bed slot and keeps
 the configuration. `delete` clears the slot and removes the saved configuration.
+Set `confirmed: true` to delete a wake-up or to enable one that moves the bed
+to Memory 1 or Memory 2. Check the saved position before enabling it.
 Use [Set alarm](#set_alarm) to add or edit a wake-up.
 
-For Wave, `massage_intensity` sets the level used by the live controls after
-the wake-up. All three levels schedule a single Wave command. The default
-is 3. After the handoff, **Step massage intensity** steps down from 3 to 2
-to 1, then turns massage off.
+For Wave, all three levels schedule a single Wave command. After the wake-up,
+**Step massage intensity** starts from the selected `massage_intensity`
+(default 3). Each press lowers the level by one. At level 1, the next press
+turns massage off.
 
 ```yaml
 action: adjustable_bed.ormatek_smartbed_change_wake_up
