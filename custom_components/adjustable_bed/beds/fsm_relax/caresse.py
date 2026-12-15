@@ -1,8 +1,9 @@
-"""Caresse's keyboard on the shared Limoss DD session."""
+"""Caresse and stawett Remote keyboards on the shared Limoss DD session."""
 
 from __future__ import annotations
 
 import asyncio
+from abc import abstractmethod
 from functools import partial
 from itertools import count
 from typing import TYPE_CHECKING
@@ -18,7 +19,14 @@ from ...const import (
     CONF_REVERSE_MOTORS,
 )
 from ...errors import BedNotConnectedError, invalid
-from ...profiles.limoss import CARESSE, CARESSE_CONTROLS
+from ...profiles.limoss import (
+    CARESSE,
+    CARESSE_CONTROLS,
+    STAWETT_CHAIR_CONTROLS,
+    STAWETT_CONTROLS,
+    STAWETT_REMOTE,
+    STAWETT_TWO_KEY_BED,
+)
 from ..base import CONTROLLER_GESTURE_RELEASE, BedController, require_controller
 from ..catalog_buttons import Kind, catalog_button, unique_buttons
 from ..entity_specs import ControllerButtonSpec, ControllerHoldSpec
@@ -33,20 +41,20 @@ if TYPE_CHECKING:
     from ..lifecycle import ControllerSession
 
 _COUNTER = count()
-_RELEASE = "caresse_release"
+_STAWETT_COUNTER = count()
 
 
 async def _press(key: str, controller: BedController) -> None:
-    bed = require_controller(controller, CaresseController)
+    bed = require_controller(controller, KeyboardController)
     await bed.hold_control(key, bed._default_hold_ms())
 
 
 async def _calibrate(controller: BedController) -> None:
-    await require_controller(controller, CaresseController).calibrate(confirmed=True)
+    await require_controller(controller, KeyboardController).calibrate(confirmed=True)
 
 
-class CaresseController(FsmRelaxController):
-    profile = CARESSE
+class KeyboardController(FsmRelaxController):
+    _prefix: str
     _release_after_empty_hold = False
     _calibrating = False
 
@@ -58,44 +66,37 @@ class CaresseController(FsmRelaxController):
     def memory_programming_requires_confirmation(self) -> bool:
         return True
 
-    @staticmethod
-    def _control_key(opcode: int) -> str:
-        return CARESSE_CONTROLS[opcode][0]
+    @abstractmethod
+    def _control(self, opcode: int) -> tuple[str, str]:
+        """Return the held action key and its label for the selected layout."""
 
-    def _motor_label(self, opcode: int, label: str) -> str:
-        direction = "up" if opcode % 2 == 0 else "down"
-        if self.setup.layout == "chair":
-            if opcode in (0x12, 0x13):
-                return f"Footrest {direction}"
-            if opcode in (0x22, 0x23):
-                return f"Chair back {direction}"
-        if self.key_count == 2 and opcode in (0x12, 0x13):
-            return f"Whole bed {direction}"
-        return label
+    def _control_key(self, opcode: int) -> str:
+        return self._control(opcode)[0]
 
     @property
     def controller_button_specs(self) -> tuple[ControllerButtonSpec, ...]:
         controls = []
+        release = f"{self._prefix}_release"
         for opcode in self.action_opcodes:
-            key, label = CARESSE_CONTROLS[opcode]
+            key, label = self._control(opcode)
             kind = Kind.MOTOR
             if opcode == codec.LIGHT:
                 kind = Kind.LIGHT
             elif opcode in codec.MASSAGE_ZONES:
                 kind = Kind.MASSAGE
             controls.append(catalog_button(
-                f"caresse_{key}", self._motor_label(opcode, label), partial(_press, key),
-                kind=kind, hold=ControllerHoldSpec(key, release_button_key=_RELEASE),
+                f"{self._prefix}_{key}", label, partial(_press, key),
+                kind=kind, hold=ControllerHoldSpec(key, release_button_key=release),
             ))
         if self.memory_slot_count:
             controls.append(ControllerButtonSpec(
-                "caresse_calibrate", "Calibrate the bed", _calibrate,
+                f"{self._prefix}_calibrate", "Calibrate the bed", _calibrate,
                 translation_key="catalog_action", translation_placeholders={"action": "Calibrate the bed"},
                 requires_confirmation=True, enforce_confirmation=True,
             ))
         if controls:
             controls.append(ControllerButtonSpec(
-                _RELEASE, "Release held control", lambda ctrl: ctrl.stop_all(),
+                release, "Release held control", lambda ctrl: ctrl.stop_all(),
                 translation_key="aminach_release", release_only=True, card=CARD_HIDDEN,
             ))
         return unique_buttons(controls)
@@ -103,17 +104,12 @@ class CaresseController(FsmRelaxController):
     def _remember_capabilities(self, body: bytes) -> None:
         self._coordinator.remember_limoss_keyboard_capabilities(body)
 
-    def _role(self) -> BleakGATTCharacteristic:
-        role = super()._role()
-        if "write-without-response" not in role.properties or "notify" not in role.properties:
-            raise BedNotConnectedError("bed_missing_service")
-        return role
-
     async def async_read_device_info(self, session: ControllerSession) -> bool:
         return True
 
     def _encode(self, command: bytes) -> bytes:
-        return codec.frame(command, next(_COUNTER))
+        sequence = _STAWETT_COUNTER if self.profile is STAWETT_REMOTE else _COUNTER
+        return codec.frame(command, next(sequence))
 
     async def _write_frame(
         self, client: BleakClient, role: BleakGATTCharacteristic, command: bytes,
@@ -181,11 +177,55 @@ class CaresseController(FsmRelaxController):
         self._calibrating = False
 
 
-async def build_controller(ctx: BuildContext) -> CaresseController:
+class CaresseController(KeyboardController):
+    profile = CARESSE
+    _prefix = "caresse"
+
+    def _control(self, opcode: int) -> tuple[str, str]:
+        key, label = CARESSE_CONTROLS[opcode]
+        return key, self._motor_label(opcode, label)
+
+    def _motor_label(self, opcode: int, label: str) -> str:
+        direction = "up" if opcode % 2 == 0 else "down"
+        if self.setup.layout == "chair":
+            if opcode in (0x12, 0x13):
+                return f"Footrest {direction}"
+            if opcode in (0x22, 0x23):
+                return f"Chair back {direction}"
+        if self.key_count == 2 and opcode in (0x12, 0x13):
+            return f"Whole bed {direction}"
+        return label
+
+    def _role(self) -> BleakGATTCharacteristic:
+        role = super()._role()
+        if "write-without-response" not in role.properties or "notify" not in role.properties:
+            raise BedNotConnectedError("bed_missing_service")
+        return role
+
+
+class StawettRemoteController(KeyboardController):
+    profile = STAWETT_REMOTE
+    _prefix = "stawett"
+
+    def _accept_body(self, body: bytes) -> None:
+        super()._accept_body(body)
+        if body[0] == codec.ACKNOWLEDGE:
+            self._publish({"recall_reply_raw": int.from_bytes(body[1:], "big", signed=True)})
+
+    def _control(self, opcode: int) -> tuple[str, str]:
+        if self.setup.layout == "chair":
+            return STAWETT_CHAIR_CONTROLS[opcode]
+        if self.key_count == 2 and opcode in STAWETT_TWO_KEY_BED:
+            return STAWETT_TWO_KEY_BED[opcode]
+        return STAWETT_CONTROLS[opcode]
+
+
+async def build_controller(ctx: BuildContext) -> KeyboardController:
     coordinator = ctx.coordinator
     data = {**ctx.data, **coordinator.entry.options}
     reversals = tuple(data.get(key, False) for key in CONF_REVERSE_MOTORS)
-    return CaresseController(
+    controller = StawettRemoteController if ctx.bed_type == STAWETT_REMOTE.key else CaresseController
+    return controller(
         coordinator,
         setup=FsmRelaxSetup(
             data.get(CONF_PRODUCT_TYPE, "bed"),
@@ -193,6 +233,6 @@ async def build_controller(ctx: BuildContext) -> CaresseController:
             data.get(CONF_HAS_MASSAGE, False),
             (reversals[0], reversals[1], reversals[2], reversals[3]),
         ),
-        session=app_session(coordinator.hass, coordinator.address, (CARESSE.key,), FsmRelaxSession),
+        session=app_session(coordinator.hass, coordinator.address, (controller.profile.key,), FsmRelaxSession),
         names=validate_names(data.get(CONF_FSM_RELAX_MEMORY_NAMES, [""] * 8)),
     )

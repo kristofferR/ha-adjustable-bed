@@ -243,7 +243,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
     from custom_components.adjustable_bed.beds.dreamsense.likimio import LikimioController
     from custom_components.adjustable_bed.beds.dreamsense.muuegm import MuuegmController
     from custom_components.adjustable_bed.beds.ergobq.controller import ErgoBQController
-    from custom_components.adjustable_bed.beds.fsm_relax.caresse import CaresseController
+    from custom_components.adjustable_bed.beds.fsm_relax.caresse import KeyboardController
     from custom_components.adjustable_bed.beds.fsm_relax.controller import FsmRelaxSetup
     from custom_components.adjustable_bed.beds.harlequin import HarlequinController
     from custom_components.adjustable_bed.beds.keeson.enso import EnsoController
@@ -360,7 +360,7 @@ def runtime_variants(controllers: Iterable[BedController]) -> Iterator[BedContro
             sleep = HarlequinController(controller._coordinator, harlequin.PROFILES["xiaobao_split"])
             sleep._settings.slow_supported = True
             yield sleep
-        if isinstance(controller, CaresseController):
+        if isinstance(controller, KeyboardController):
             for keys in (2, 4, 6, 8):
                 capabilities = bytes((2, keys, 1, 0, 8))
                 yield variant(controller, _capabilities=capabilities, setup=FsmRelaxSetup("chair"))

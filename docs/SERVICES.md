@@ -127,6 +127,7 @@ For named raise/lower/stop voice commands and Apple Home controls, see
 | [`octo_enroll_pin`](#octo_enroll_pin) | Receiver: set PIN | Set a new four-digit PIN on one unlocked OCTO or Cosyworld Smart Control receiver. Enter the same PIN twice. Home Assistant saves it for reconnects after sending the command. |
 | [`octo_reset_defaults`](#octo_reset_defaults) | Receiver: reset settings | Restore receiver defaults after explicit confirmation. The receiver disconnects five seconds after the reset command. |
 | [`okimiki`](#okimiki) | Okimiki: settings | Press or save a control, set the light, or read and set the alarms of the selected Okimiki product. Set the clock with Set bed clock. |
+| [`ormatek_smartbed_change_wake_up`](#ormatek_smartbed_change_wake_up) | OrmatekSmartBed: change saved wake-up | Enables, disables or deletes a previously programmed wake-up slot. |
 | [`bobpowerbase`](#bobpowerbase) | Power Bob Base: settings | Sets the repeating alarms and the light of a Power Bob Base, when the bed reports them. Set the clock with Set bed clock. |
 | [`rmcontrol_anti_snore`](#rmcontrol_anti_snore) | RMControl: anti-snore | Turns anti-snore on or off, or sets how it responds to snoring. |
 | [`reverie_pairlink_alarm_comfort`](#reverie_pairlink_alarm_comfort) | Reverie: set alarm comfort | Sets every comfort value the Pairlink alarm uses, including the ones that stay the same. |
@@ -224,11 +225,12 @@ receivers, select one side's device. See [support capture](GETTING_HELP.md#gener
 
 `preset` is a memory slot from 1 up to the number of memory slots the bed has;
 a slot the bed does not have is refused. Named presets such as Flat or Zero G
-are buttons where the bed has them. `save_preset` changes the memory stored in
-the bed.
+are buttons where the bed has them. On [Limoss](beds/limoss.md) receivers,
+`save_preset` stores the motor positions in Home Assistant for that receiver.
+Other beds can store the memory in the bed itself.
 
 `goto_preset` accepts an optional `duration`, 0.1 to 60 seconds, on beds that
-recall a memory by holding its button, such as Bedgear, FSM Relax, Limoss
+recall a memory by holding its button, such as Bedgear, Caresse (Limoss), FSM Relax, stawett Remote, Limoss
 Remote, M Line, MoodBase, MotoMotion, Nerum, Octo, Paramount, Sealy and Symphony Sleep.
 Other beds refuse it before any bed moves. Leave it unset to use the bed's own
 recall.
@@ -467,6 +469,7 @@ entities, including the light colors, are separate.
 | [Svane Remote](beds/svane.md) | `head_up`, `head_down`, `feet_up`, `feet_down`, the four `head_*_feet_*` combinations, `light_adjust` | See [Svane Remote held controls](#svane-remote-held-controls) |
 | [Limoss Remote](beds/limoss.md#limoss-remote) | The controls of the remote's layout | |
 | [Relax Motion](beds/relax-motion.md) | The motors your model has: `back_up/down`, `legs_up/down`, `lumbar_up/down` or `all_motors_up/down` | |
+| [stawett Remote](beds/limoss.md#stawett-remote) | The [held controls](beds/limoss.md#stawett-remote-controls) on your bed or chair layout | Release ends the active key. Memory recall has its own release. |
 | [FSM Relax](beds/limoss.md#fsm-relax) | `command_` plus an opcode from your configuration's row in the [FSM Relax key tables](beds/limoss.md#fsm-relax-key-tables), such as `command_12` | The bed does not confirm that it moved |
 | [TiMOTION AHF](beds/timotion-ahf.md) | `control_1_up`/`control_1_down` through `control_5_up`/`control_5_down`, `night`, `light`, `chair` | |
 
@@ -600,7 +603,7 @@ refused with a message naming it. An empty `weekdays` list, `massage: false`
 | `light`, `sound` | Turn on the light or play a sound at the alarm, where available |
 | `gentle_wake` | Use gentle wake where the receiver supports it |
 | `mattress_side` | Set the alarm of a vibrating mattress topper on that side instead of the bed's |
-| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Jerome's power base and Dream Sense Bed |
+| `confirm_custom_position` | Required for SIMMONS saved custom positions and saved-memory wake actions on BANVILLE, Minamoto Bed P2, Shuda, Jerome's power base, Dream Sense Bed and OrmatekSmartBed |
 | `side` | Side of a combined bed |
 
 ```yaml
@@ -672,6 +675,7 @@ data:
 | [OkimattMotion](beds/keeson.md#okimattmotion) | `none`, `wake_mode_1` | One clock setting with optional `sleep_timer` of 10, 20 or 30 minutes |
 | OkinComfortBed II (bed) | `none`, `memory_1`, `memory_2`, `massage` | `weekdays` |
 | OkinComfortBed II (Jalon) | By app version | `weekdays` |
+| OrmatekSmartBed | Depends on the remote: `zero_g`, `tv`, `anti_snore`, `memory_1`, `memory_2`, `none`. Saved positions need `confirm_custom_position: true`. | `slot` 1–99, `light`, `massage` with zone, intensity and 10/20/30-minute duration. One wake-up, on a quarter-hour in the next 24 hours. |
 | OrmatekTechnoSmart | New: `massage`, `memory_1`, `flat`. Lite: `zero_g`, `tv` | Daily, one alarm |
 | Richmat app beds | From the model's alarm page | Once (the bed counts down), `slot` 1–3 on three-alarm models, `massage` with zone. `mattress_side` sets the vibrating mattress alarm, once or every day, with intensity 1–3 |
 | [Langjue](beds/langjue.md#clock-and-alarm) | From the bed's preset list, required to turn on | One-time or repeating on `weekdays`. For sequential pairs, set each side in a separate action. |
@@ -2604,6 +2608,31 @@ data:
   report_kind: day
   date: "2026-11-03"
 ```
+
+## OrmatekSmartBed
+
+<a id="ormatek_smartbed_change_wake_up"></a>
+**`ormatek_smartbed_change_wake_up`** changes a saved wake-up for a bed and slot.
+The `enable` operation uses the saved position, light and massage settings at the
+next occurrence of the saved local time. `disable` clears the bed slot and keeps
+the configuration. `delete` clears the slot and removes the saved configuration.
+Set `confirmed: true` to delete a wake-up or to enable one that moves the bed
+to Memory 1 or Memory 2. Check the saved position before enabling it.
+Use [Set alarm](#set_alarm) to add or edit a wake-up.
+
+For Wave, all three levels schedule a single Wave command. After the wake-up,
+**Step massage intensity** starts from the selected `massage_intensity`
+(default 3). Each press lowers the level by one. At level 1, the next press
+turns massage off.
+
+```yaml
+action: adjustable_bed.ormatek_smartbed_change_wake_up
+data:
+  device_id: YOUR_BED_DEVICE_ID
+  slot: 2
+  operation: enable
+```
+
 
 ## Personal Comfort
 

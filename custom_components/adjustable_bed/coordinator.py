@@ -94,6 +94,7 @@ from .const import (
     BED_TYPE_LIMOSS,
     BED_TYPE_LIMOSS_REMOTE,
     BED_TYPE_LINAK,
+    BED_TYPE_LOWRIDER,
     BED_TYPE_MALOUF_LEGACY_OKIN,
     BED_TYPE_MALOUF_NEW_OKIN,
     BED_TYPE_MATTRESS1ST,
@@ -116,6 +117,7 @@ from .const import (
     BED_TYPE_SLEEP_NUMBER_MCR,
     BED_TYPE_SOLACE,
     BED_TYPE_STARCODE_ABM5_4,
+    BED_TYPE_STAWETT_REMOTE,
     BED_TYPE_VIBRADORM_APP,
     BED_TYPE_VMATBASIC,
     CONF_BACK_MAX_ANGLE,
@@ -1488,7 +1490,7 @@ class AdjustableBedCoordinator(
 
     def remember_limoss_keyboard_capabilities(self, body: bytes) -> None:
         """Persist the selected keyboard app's capability reply for offline entities."""
-        if self._bed_type not in (BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS):
+        if self._bed_type not in (BED_TYPE_FSM_RELAX, BED_TYPE_CARESSE_LIMOSS, BED_TYPE_STAWETT_REMOTE):
             raise ValueError("The capability reply belongs to a Limoss keyboard app")
         capabilities = dict(self.entry.data.get("capabilities") or {})
         if capabilities.get(self._bed_type) == body.hex():
@@ -1991,6 +1993,10 @@ class AdjustableBedCoordinator(
                     try:
                         if runtime is not None:
                             await runtime.async_shutdown()
+                        # Offline app timers can outlive the last BLE connection.
+                        for owner in tuple(self._app_state_slots):
+                            if owner.retain_live_controller_offline:
+                                owner.on_app_state_replaced()
                     finally:
                         await self._app_state_store.async_save()
 
@@ -2054,7 +2060,7 @@ class AdjustableBedCoordinator(
 
     def has_active_sequential_release(self) -> bool:
         """Keep a submitted release eligible for paired STOP after link loss."""
-        if self._bed_type != BED_TYPE_CHEERS_SMART_BED:
+        if self._bed_type not in (BED_TYPE_CHEERS_SMART_BED, BED_TYPE_LOWRIDER):
             return self.has_active_dr_oz_release()
         active = self.command_scheduler.active
         return (

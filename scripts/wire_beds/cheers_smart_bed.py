@@ -1,8 +1,8 @@
-"""CHEERS Smart Bed P1, uni.UNIEBB7B09 1.3.0 and uni.UNI98B6645 1.0.1.
+"""CHEERS Smart Bed P1 and CHEERS 5-Star Mattress (com.manwah.wxcd 1.3.0).
 
-The two ANALYSIS.md command tables and reproduce.py vectors describe one
-FFF3 press and its matching release. Only 1.0.1 initializes the session.
-Both apps inherit the characteristic write type. Properties, press duration
+The frozen command tables describe one FFF3 press and its matching release.
+Smart Bed 1.0.1 and 5-Star Mattress initialize each saved-address session.
+All apps inherit the characteristic write type. Properties, press duration
 and link loss are synthetic. No read, acknowledgement, position report or
 global STOP is defined for the ordinary bed screen. A lost release records
 uncertainty, without assuming that the hardware stopped.
@@ -104,29 +104,29 @@ class StorageBed:
 
 
 def build(route: Route) -> Recipe | None:
-    older = route.variant == "storage_101"
-    parts = ("storage_platform",) if older else ("storage_platform", "bed_movement")
+    initialize = route.variant in ("storage_101", "five_star")
+    parts = ("storage_platform",) if initialize else ("storage_platform", "bed_movement")
     chars = route.layout.get("services", {}).get(_SERVICE, ())
     props = route.layout.get("properties", {})
     writable = {"write", "write-without-response"}
     drop = route.receiver_options.get("drop_during_lower") is True
     if (
         route.bed_type != "cheers_smart_bed"
-        or route.variant not in (None, "auto", "storage_101")
+        or (not initialize and route.variant not in (None, "auto"))
         or route.entry_data.get("product_type", "storage_platform") not in parts
         or chars.count(_WRITE) != 1
         or not writable.intersection(props.get(_WRITE, props.get("*", writable)))
-        or (route.receiver_options and not (older and drop and len(route.receiver_options) == 1))
+        or (route.receiver_options and not (initialize and drop and len(route.receiver_options) == 1))
     ):
         return None
     extra = {}
     if drop:
         extra["fault:link_loss"] = method("hold_control", "lift_down", 500)
         extra["after_reconnect:blocked"] = method("hold_control", "lift_up", 500)
-    elif not older:
+    elif route.variant != "storage_101":
         extra["stop:before_press"] = stop(cover("lift", "open"), False, 0.05)
     return Recipe(
-        StorageBed(older, drop),
+        StorageBed(initialize, drop),
         lease_control="lift_up",
         renew=(1200, 800),
         loss_after_ms=150 if drop else None,
