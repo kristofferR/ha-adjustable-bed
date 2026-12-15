@@ -51,6 +51,7 @@ from custom_components.adjustable_bed.const import (
     CONF_RICHMAT_REMOTE,
     DOMAIN,
     KAIDI_VARIANT_SEAT_1,
+    LEGGETT_GEN2_READ_CHAR_UUID,
     LEGGETT_GEN2_WRITE_CHAR_UUID,
     LINAK_POSITION_MASK_UUID,
     LINAK_POSITION_SERVICE_UUID,
@@ -2889,14 +2890,16 @@ class TestLightEntities:
         assert state.state == STATE_ON
         assert state.attributes["rgb_color"] == (255, 0, 128)
 
+    @pytest.mark.parametrize("repeat_on", [False, True])
     async def test_leggett_gen2_light_turn_off(
         self,
         hass: HomeAssistant,
         mock_coordinator_connected,
         mock_bleak_client: MagicMock,
         enable_custom_integrations,
+        repeat_on: bool,
     ):
-        """Leggett Gen2 light turn_off should send the toggle (UBL TOGGLE)."""
+        """An ON report during UBL TOGGLE wins over the entity's assumed OFF."""
         del mock_coordinator_connected, enable_custom_integrations
         entry = MockConfigEntry(
             domain=DOMAIN,
@@ -2934,6 +2937,20 @@ class TestLightEntities:
             blocking=True,
         )
 
+        assert hass.states.get(entity_id).state == STATE_ON
+        if repeat_on:
+            notify = next(
+                args[1] for args, _ in mock_bleak_client.start_notify.await_args_list
+                if args[0] == LEGGETT_GEN2_READ_CHAR_UUID
+            )
+            on = bytearray.fromhex("00000000000001ffffffff")
+            notify(None, on)
+
+            async def repeat_during_write(*_args, **_kwargs):
+                notify(None, on)
+
+            mock_bleak_client.write_gatt_char.side_effect = repeat_during_write
+
         mock_bleak_client.write_gatt_char.reset_mock()
         await hass.services.async_call(
             "light",
@@ -2950,6 +2967,7 @@ class TestLightEntities:
                 response=True,
             )
         ]
+        assert hass.states.get(entity_id).state == (STATE_ON if repeat_on else STATE_OFF)
 
     async def test_leggett_gen2_light_turn_off_reconnects_after_idle_disconnect(
         self,

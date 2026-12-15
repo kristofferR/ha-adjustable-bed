@@ -320,8 +320,9 @@ def test_control_gen2_axis_release_and_light_reports(cases: dict[str, Trace]) ->
             "light_color", b"RGBSET 0:FF8000FF", STATE, bytes.fromhex("00000000000001ff8000ff")
         )["under_bed_lights_rgb"] == [255, 128, 0]
         bed.writes("button:save_light_default", TX, (0, b"RGD 0,4286578943"))
-    for name in ("lights_toggle", "lights_on", "lights_off"):
-        normal.writes(name, TX, (0, b"UBL TOGGLE"))
+    for bed in (normal, early):
+        for name in ("lights_toggle", "lights_on", "lights_off"):
+            bed.writes(name, TX, (0, b"UBL TOGGLE"))
     # The alias also exercises an off report arriving within the toggle write.
     assert early.report(
         "lights_toggle", b"UBL TOGGLE", STATE, bytes.fromhex("00000000000004ffffffff")
