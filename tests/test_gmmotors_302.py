@@ -15,7 +15,7 @@ from bleak.exc import BleakError
 from custom_components.adjustable_bed.alarm import AlarmRequest
 from custom_components.adjustable_bed.const import BED_TYPE_GMMOTORS_302 as APP
 from custom_components.adjustable_bed.controller_factory import create_controller
-from custom_components.adjustable_bed.detection import detect_bed_type_detailed
+from custom_components.adjustable_bed.detection import detect_bed_type, detect_bed_type_detailed
 from custom_components.adjustable_bed.profile_id import resolve_profile_id
 from custom_components.adjustable_bed.profiles import gmmotors_302 as app
 from tests.entity_sends import layouts, wire_snapshot
@@ -112,6 +112,7 @@ def test_registered_prefixes_suggest_the_app_without_capturing_shared_names():
         )
         result = detect_bed_type_detailed(info)
         assert result.bed_type == APP or APP in (result.ambiguous_types or ()), prefix
+        assert detect_bed_type(info) != APP, prefix
     assert "TEST" not in app.PREFIXES
     assert app.prefix_key(" gmrm") not in app.PREFIXES
 
