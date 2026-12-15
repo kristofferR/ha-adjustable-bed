@@ -171,6 +171,12 @@ def _service(call: Description, start: datetime.datetime) -> Operation:
         from custom_components.adjustable_bed.beds.taly.temperature import TemperatureAction
 
         return TemperatureAction(**data).execute
+    if name == "mline.history_ack":
+        async def acknowledge(ctrl: Any) -> None:
+            history = await ctrl.read_history(**data)
+            await ctrl.acknowledge_history(history["transfer"])
+
+        return acknowledge
     if name == "ai_bed.request":
         from custom_components.adjustable_bed.beds.ai_bed.requests import Request
 

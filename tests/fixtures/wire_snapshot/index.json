@@ -1522,7 +1522,9 @@
     ],
     "meise_motion": [
       "meise_motion",
-      "meise_motion:okin:six"
+      "meise_motion:okin:four",
+      "meise_motion:okin:six",
+      "meise_motion:sleep:six"
     ],
     "meisemobell": [
       "meisemobell",
