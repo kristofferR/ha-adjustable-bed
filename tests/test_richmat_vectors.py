@@ -608,6 +608,30 @@ def test_super_colchones_complete_frozen_wire_corpus():
         assert actual == bytes.fromhex(row["expected_bytes"]), row["id"]
 
 
+def test_gmmotors_302_frozen_frames() -> None:
+    """The first glyph and the two hex slices are independent operands."""
+    from custom_components.adjustable_bed.profiles import gmmotors_302 as app
+
+    vectors = json.loads((Path(__file__).parent / "fixtures/gmmotors_302.json").read_text())
+    for token, cases in vectors["tokens"].items():
+        if "P1" in cases:
+            assert app.frame(token, raw=True).hex() == cases["P1"]
+        if "P2" in cases:
+            assert app.frame(token, raw=False).hex() == cases["P2"]
+    assert app.ALARM_QUERY.hex() == "6e08010178"
+    assert app.ALARM_ACTIONS.keys() == vectors["alarms"].keys()
+    for model, rows in vectors["alarms"].items():
+        for _now, _target, wake, massage, minutes, first, second in rows:
+            actions = app.V4RM_WITH_MASSAGE if massage else app.ALARM_ACTIONS[model]
+            assert [f.hex() for f in codec.countdown(minutes, actions[wake])] == [first, second]
+    assert app.READY.hex() == "6e02010071"
+    assert app.RECOVER.hex() == "6e03010072"
+    assert app.CLEAR[0].hex() == "6e05000073"
+    assert app.CLEAR[1].hex() == "6e06000074"
+    assert codec.frame(codec.BED, 5, 0x77, 0).hex() == "6e057700ea"
+    assert codec.frame(codec.BED, 6, 0x12, 0x34).hex() == "6e061234ba"
+
+
 def test_avocado_plus_vectors() -> None:
     """All 52 cases on each encoding, including repeated gestures and switch variants."""
     from datetime import datetime

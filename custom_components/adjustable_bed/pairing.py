@@ -51,6 +51,7 @@ from .const import (
     BED_TYPE_GARDAFLEX,
     BED_TYPE_GLIDEAWAY_MOTION,
     BED_TYPE_GMMOTOR,
+    BED_TYPE_GMMOTORS_302,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HJBED,
@@ -260,6 +261,7 @@ KEY_SINGLE_ADDRESS_ORIGIN_ENTITY_UNIQUE_IDS: Final = (
 )
 PAIR_LAYOUT_CAPABILITY_KEY: Final = "pair_layout"
 _STANDALONE_ONLY_APP_NAMES: Final = {
+    BED_TYPE_GMMOTORS_302: "Germany Motions GM Bed Control 3.0.2",
     "myisense_pump": "myisense mattress pump",
     BED_TYPE_ORMATEK_SMARTBED: "OrmatekSmartBed",
     "taly": "Taly Sleep",

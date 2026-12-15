@@ -633,6 +633,8 @@
         "title": "{profile} settings",
         "description": "Answer what Home Assistant can't learn from the bed for **{profile}**. Settings the app sets itself, such as its motor count and timing, aren't asked.",
         "data": {
+          "gmmotors_302_code": "Remote name or QR scan result",
+          "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "richmat_thomas_motor_group": "Motor group",
           "softide_sensors": "Sleep sensor selection",
           "dandy_home_confirmed_address": "Stock app compatibility",
@@ -1304,6 +1306,7 @@
       "moteck_tba5_verification_required": "Verify the MOTECK TBA5 Bluetooth connection before saving this receiver.",
       "beyosa_verification_required": "Home Assistant needs to verify the selected Beyosa receiver before it can save these controls.",
       "ergoguest_receiver_mismatch": "The Bluetooth device lacks a channel ErgoGuest needs. Check the selected device, the app and its sleep sensor choice.",
+      "gmmotors_302_receiver_mismatch": "The Bluetooth device does not match the selected GM Bed Control remote. Check the address and remote name.",
       "emons_receiver": "Home Assistant could not verify the selected Emons receiver.",
       "qms_trimix_receiver": "Home Assistant could not verify the selected Adjustable bed receiver.",
       "softide_335_receiver_mismatch": "Home Assistant could not verify the connected Softide receiver's Bluetooth name and control channels.",
@@ -1619,6 +1622,8 @@
           "motion_bed_movement": "Movement layout",
           "ble_device_name": "Exact Bluetooth name",
           "softide_335_yoga": "Yoga program",
+          "gmmotors_302_code": "Remote name or QR scan result",
+          "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "motion_bed_restored": "Use a profile restored by the app",
           "starcode_lift_entries": "Independently addressed lifts",
@@ -1947,6 +1952,8 @@
           "sleeptracker_restricted": "Restricted session",
           "sleeptracker_processor_type": "Processor type",
           "richmat_classic_third_service": "Bed without the app's usual connection",
+          "gmmotors_302_code": "Remote name or QR scan result",
+          "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "furnimove_remote": "FurniMove handset ID",
           "has_light": "Enable light controls",
@@ -2249,6 +2256,8 @@
           "sleeptracker_restricted": "Restricted session",
           "sleeptracker_processor_type": "Processor type",
           "richmat_classic_third_service": "Bed without the app's usual connection",
+          "gmmotors_302_code": "Remote name or QR scan result",
+          "gmmotors_302_child": "Remote for a ZRS0 or ZRS1 code",
           "enso2_property_fallback": "Property-based Bluetooth receiver",
           "furnimove_remote": "FurniMove handset ID",
           "has_light": "Enable light controls",
@@ -9899,6 +9908,9 @@
       "maxprime_alarm_enabled": {
         "name": "Alarm enabled"
       },
+      "gmmotors_302_alarm": {
+        "name": "Alarm enabled"
+      },
       "enso2_light_on": {
         "name": "Bed light"
       },
@@ -16104,6 +16116,46 @@
         }
       }
     },
+    "gmmotors_302_key": {
+      "name": "Press a GM Bed Control remote button",
+      "description": "Press a numbered button on the selected GM Bed Control 3.0.2 remote. A memory button recalls its position.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The adjustable bed to control."
+        },
+        "key": {
+          "name": "Button number",
+          "description": "Use the number for this remote in the GM Bed Control table. A button can move the bed."
+        }
+      }
+    },
+    "gmmotors_302_recording": {
+      "name": "Control a GM Bed Control recording",
+      "description": "Build or play a TE00 movement sequence. Play resumes at the paused step and stops after the requested number of seconds.",
+      "fields": {
+        "device_id": {
+          "name": "Bed",
+          "description": "The adjustable bed to control."
+        },
+        "operation": {
+          "name": "Operation",
+          "description": "Start recording, add steps, finish the list or control playback."
+        },
+        "confirmed": {
+          "name": "Confirm replacement",
+          "description": "Required to start a new recording or erase the current one."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Whole seconds recorded for a step, or the playback limit from 1 to 30 seconds."
+        },
+        "gap": {
+          "name": "Pause before the step",
+          "description": "Seconds at rest between steps, or after the last step when finishing."
+        }
+      }
+    },
     "enso2_light_color": {
       "name": "Set bed light color",
       "description": "Set the RGB color on a bed that reports a color light.",
@@ -19979,6 +20031,24 @@
     "enso_gatt_missing": {
       "message": "The bed must expose writable and notification characteristics. Check the selected device."
     },
+    "gmmotors_302_gatt": {
+      "message": "This receiver does not expose the Bluetooth controls required by GM Bed Control 3.0.2."
+    },
+    "gmmotors_302_layout": {
+      "message": "Choose the four-character remote layout shown in GM Bed Control 3.0.2."
+    },
+    "gmmotors_302_key": {
+      "message": "This control is unavailable for the selected remote, receiver or recording state."
+    },
+    "gmmotors_302_alarm": {
+      "message": "Choose a wake action supported by the selected GM Bed Control remote."
+    },
+    "gmmotors_302_alarm_time": {
+      "message": "Choose a different minute for the alarm. The current minute cannot be scheduled."
+    },
+    "gmmotors_302_alarm_unavailable": {
+      "message": "The receiver has not confirmed alarm support on this Bluetooth connection."
+    },
     "enso2_gatt_missing": {
       "message": "The receiver does not expose the Bluetooth characteristics required by this app."
     },
@@ -21672,6 +21742,7 @@
         "avocado_plus": "Avocado Adjustable Base (Plus)",
         "atlas_lift": "Atlas Lift (Cama Lift)",
         "purely_sleep": "Purely Sleep app",
+        "gmmotors_302": "Germany Motions GM Bed Control 3.0.2",
         "enso2": "ENSO Sleep Control (Enso 2)",
         "rmcontrol": "RMControl app",
         "revive": "Revive Control app",
@@ -22233,6 +22304,29 @@
         "lounge": "Lounge",
         "tv": "TV",
         "zero_g": "Zero gravity"
+      }
+    },
+    "gmmotors_302_operation": {
+      "options": {
+        "record": "Record",
+        "finish": "Finish",
+        "play": "Play",
+        "pause": "Pause",
+        "stop": "Stop",
+        "clear": "Clear",
+        "head_up": "Head up",
+        "head_down": "Head down",
+        "pillow_up": "Pillow up",
+        "pillow_down": "Pillow down",
+        "foot_up": "Foot up",
+        "foot_down": "Foot down",
+        "flat": "Flat",
+        "lumbar_up": "Lumbar up",
+        "lumbar_down": "Lumbar down",
+        "head_massage_up": "Head massage up",
+        "head_massage_down": "Head massage down",
+        "foot_massage_up": "Foot massage up",
+        "foot_massage_down": "Foot massage down"
       }
     },
     "gmmotor_operation": {

@@ -307,7 +307,7 @@ async def test_base_stop_ends_massage_without_resetting_preferences_on_restart(m
         write.assert_not_awaited()
 
 
-@pytest.mark.parametrize(("model", "program", "failure"), [("l5", "Memory", 1), ("l7", "Relax", 2)])
+@pytest.mark.parametrize(("model", "program", "failure"), [("l5", "Memory", 1), ("l7", "Reading", 2)])
 async def test_program_retires_timer_only_after_zero_strengths(model, program, failure):
     co, mattress = receiver()
     bed = Electric(co, model)
@@ -334,6 +334,76 @@ async def test_program_retires_timer_only_after_zero_strengths(model, program, f
         assert bed.timer == -1 and expiry.cancelled()
         assert bed.levels["back"] == 3
         co.handle_controller_state_update.assert_called_once_with(MASSAGE_TIMER_MINUTES, 0)
+
+
+@pytest.mark.parametrize(
+    ("model", "program", "frequency"),
+    [("l5", "Relax", 1), ("l7", "Leisure", 1), ("l7", "Health", 2)],
+)
+async def test_program_starts_timed_massage_and_enables_live_adjustments(model, program, frequency):
+    co, mattress = receiver()
+    bed = Electric(co, model)
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+    write = co.client.write_gatt_char
+    with virtual_clock():
+        await bed.set_level("back", 3)
+        await bed.set_level("legs", 0)
+        await bed.set_level("frequency", 4)
+        await bed.program(program)
+        assert write.await_args_list[2].args[1] == aidi.massage(1, 1, frequency, 0)
+        assert bed.timer == 0 and bed._expiry is not None
+        assert bed.levels == {"back": 1, "legs": 1, "frequency": frequency}
+        updates = co.handle_controller_state_updates.call_args.args
+        assert {update.key: update.value for update in updates} == {
+            MASSAGE_TIMER_MINUTES: 10,
+            "heka_back": 1,
+            "heka_legs": 1,
+            "heka_frequency": frequency,
+        }
+        await bed.set_level("back", 2)
+        assert write.await_args.args[1] == aidi.massage_level("back", 2)
+        await asyncio.sleep(601)
+        assert bed.timer == -1
+
+
+async def test_program_disconnect_discards_countdown_before_reconnecting():
+    co, mattress = receiver()
+    bed = Electric(co, "l7")
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+    with virtual_clock():
+        await bed.program("Relax")
+        expiry = bed._expiry
+        assert expiry is not None
+        co.handle_controller_state_update.reset_mock()
+        bed.on_disconnect()
+        await asyncio.sleep(0)
+        assert bed.timer == -1 and expiry.cancelled()
+        co.handle_controller_state_update.assert_called_once_with(MASSAGE_TIMER_MINUTES, 0)
+
+        _, other = receiver()
+        bed._link = other.live()
+        co.client = bed._link.client
+        await bed.startup(bed.live())
+        co.client.write_gatt_char.reset_mock()
+        await bed.set_level("back", 2)
+        co.client.write_gatt_char.assert_not_awaited()
+
+
+async def test_failed_program_massage_start_keeps_preferences_and_timer_off():
+    co, mattress = receiver()
+    bed = Electric(co, "l5")
+    co.controller = co.capability_controller = bed
+    bed._link = mattress._link
+    with virtual_clock():
+        await bed.set_level("back", 3)
+        co.client.write_gatt_char.side_effect = [None, None, RuntimeError("Start failed"), None, None]
+        with pytest.raises(RuntimeError, match="Start failed"):
+            await bed.program("Relax")
+        assert bed.timer == -1 and bed._expiry is None
+        assert bed.levels["back"] == 3
+        co.handle_controller_state_updates.assert_not_called()
 
 
 def test_samples_and_base_notifications():

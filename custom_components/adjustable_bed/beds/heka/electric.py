@@ -156,6 +156,7 @@ class Electric(Receiver):
         axis: str | None = None,
         *,
         stop_timer: int | None = None,
+        program_frequency: int | None = None,
     ) -> None:
         start = asyncio.get_running_loop().time()
         submitted = False
@@ -174,6 +175,28 @@ class Electric(Receiver):
         async with self.releasing(release):
             if axis is None or self.timer < 0:
                 await self._stop(link, cleanup=False, timer=stop_timer)
+            if program_frequency is not None:
+                await self.pause(link, start + 0.4 - asyncio.get_running_loop().time())
+
+                def started() -> None:
+                    if self.owns(link):
+                        self._stopping = False
+                        self.levels.update(back=1, legs=1, frequency=program_frequency)
+                        self._set_timer(0)
+
+                with self.sent_state(
+                    _LEVELS["back"](1),
+                    _LEVELS["legs"](1),
+                    _LEVELS["frequency"](program_frequency),
+                    MASSAGE_TIMER_MINUTES(app.TIMERS[0]),
+                    is_current=lambda: self.owns(link),
+                ):
+                    await self.send(
+                        link,
+                        aidi.massage(1, 1, program_frequency, 0),
+                        on_submit=moving,
+                        on_write=started,
+                    )
             for at, frame in frames:
                 await self.pause(link, start + at / 1000 - asyncio.get_running_loop().time())
                 await self.send(link, frame, on_submit=moving)
@@ -211,9 +234,12 @@ class Electric(Receiver):
             frames = [
                 (at, aidi.target(axis, app.SPEED, angle)) for at, axis, angle in app.steps(name)
             ]
-            if self.supports_massage and (frequency := app.PROGRAM_FREQUENCY.get(name)):
-                frames.insert(0, (400, aidi.massage(1, 1, frequency, 0)))
-        await self._move(link, frames, stop_timer=None if name == "Flat" else -1)
+        await self._move(
+            link,
+            frames,
+            stop_timer=None if name == "Flat" else -1,
+            program_frequency=app.PROGRAM_FREQUENCY.get(name) if self.supports_massage else None,
+        )
 
     async def preset_flat(self) -> None:
         await self.program("Flat")
@@ -296,7 +322,9 @@ class Electric(Receiver):
 
     def on_disconnect(self) -> None:
         super().on_disconnect()
-        self._set_timer(-1)
+        if self.timer >= 0:
+            self._set_timer(-1)
+            self.forward_controller_state_update(MASSAGE_TIMER_MINUTES, 0)
         self._stopping = False
         self._settled.clear()
 

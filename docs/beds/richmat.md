@@ -59,6 +59,7 @@ Brands using Richmat actuators:
 - [AW MOTION](#aw-motion) (SilentNight SN300/SN500 and HighClare HC800)
 - [Dream Sense Bed](#dream-sense-bed)
 - [Likimio ABM10](#likimio)
+- [Germany Motions GM Bed Control](#germany-motions-gm-bed-control)
 - [Nordic-Ergo](#nordic-ergo) (AFEG200 and AFEG300)
 - [Saatva](#saatva)
 - Lucid L300
@@ -97,6 +98,7 @@ Bluetooth name does not tell which layout a bed has, so you pick it in setup (se
 | ✅ | [Dream Sense Bed](https://play.google.com/store/apps/details?id=com.richmat.dreamsense) 1.0.4 | `com.richmat.dreamsense` | [Dream Sense Bed](#dream-sense-bed) |
 | Partial | [MUUEGM](https://play.google.com/store/apps/details?id=com.richmat.muuegm) 1.0.2 | `com.richmat.muuegm` | [MUUEGM](#muuegm) |
 | Partial | Likimio 1.0.2 (10201) | `com.richmat.likomio` | [Likimio](#likimio) |
+| Partial | Germany Motions GM Bed Control 3.0.2 (5) | `com.desarketing.gmmotors` | [Germany Motions GM Bed Control](#germany-motions-gm-bed-control) |
 | Partial | Nordic-Ergo 1.0.0 (10001) | `com.richmat.nordicergo` | [Nordic-Ergo](#nordic-ergo) |
 | ✅ | [Jerome's Adjustable Base](https://play.google.com/store/apps/details?id=com.richmat.jeromesadjustablebase) 1.0.3 | `com.richmat.jeromesadjustablebase` | [Jerome's Adjustable Base](#jeromes-adjustable-base) |
 | Partial | [Aminach Control](https://play.google.com/store/apps/details?id=com.richmat.aminachcontrol) 1.0.1 | `com.richmat.aminachcontrol` | [Aminach Control](#aminach-control) |
@@ -27438,3 +27440,1729 @@ the bed's Notify stream.
 
 Based on Nordic-Ergo Android 1.0.0 (10001). Vector tests cover
 both encoders, clock and countdown writes, and the supported receive frames.
+
+### Germany Motions GM Bed Control
+
+**App:** [Germany Motions GM Bed Control](https://play.google.com/store/apps/details?id=com.desarketing.gmmotors) 3.0.2 (5), `com.desarketing.gmmotors`
+
+**Status:** Not yet tested
+
+#### Setup
+
+Choose **Germany Motions GM Bed Control 3.0.2** and check the remote against
+the app. This profile controls one standalone receiver. Several apps recognize
+the same names. The first four characters of the Bluetooth device name
+select a remote, ignoring ASCII case. Suffixes have no effect. The name
+must match during setup verification and on the live connection. If a mixed-case
+name does not trigger discovery, add the address manually. ZRS0 and ZRS1 ask
+for a second choice from the list below. For QRRM, enter the remote name or
+paste the successful scan result. Both use the first four characters after
+trimming spaces and control characters from the ends. Manual entry requires
+four characters. A code that opens a ZRS list also needs the matching child
+remote. Only the resolved choice is saved from this input.
+
+On each connection the app looks up the third discovered service by its
+runtime UUID. If its second characteristic has Write, commands go there as
+text and the first characteristic receives reports. Otherwise, the first
+characteristic must be writable and takes framed commands, with the second
+receiving reports. No fixed service or characteristic UUID selects this app.
+Home Assistant requests a write response where Write is available. It uses
+Notify when offered. Only a successful framed subscription sends the ready
+query. After an unexpected loss of an established framed session, reconnecting
+sends a separate recovery query after service discovery, even if the receiver
+lacks Notify. Opening a new link after an idle release skips that query.
+
+#### Controls
+
+Look up your remote and key below. The key number is local to the remote.
+Use a named control when available. **Button** means the app supplies a
+command without establishing what it moves or changes. Check your remote
+before using a numbered action. GM1 through GM6 follow the button artwork.
+Empty text attempts have no command byte. A single character without hex
+digits gives zero parameters on a framed receiver, so different keys can
+produce identical writes.
+
+An arrow separates down and release. A slash separates alternatives in
+the following order.
+
+- GVRM starts with **Head**. Select **Head** or **Legs** before the next key.
+- U3RM up and down follow the most recent memory selection. They start
+  with **Head and lumbar**. The second pair follows **Zero gravity**, **Tilt**
+  or **Anti-snore**. The third follows **Lounge**.
+- I1RM and U5RM alternate the two light inputs locally. IBRM always uses
+  the second. The app does not report which input turns the light on.
+- T1RM uses the first choice unless **Set next choice** is armed. The second
+  choice consumes the arm. Pressing Set again cancels it. It also expires
+  after four one-second timer ticks.
+
+Prefix gestures send the prefix once, immediately before the repeated
+write. On framed receivers those gestures and T1RM choices would reuse
+old command data, so the integration disables them. The two similar V4RM
+and V8RM keys retain their different framed parameters. The appearance of a
+minute label in the app does not establish a timer duration for a key.
+
+<!-- generated:gmmotors-302 -->
+<!-- Generated by scripts/generate_codec_docs.py from the codec and profile data. Edit those, not this block. -->
+
+Bed type `gmmotors_302`. Each hold repeats the down write every 100 ms plus write
+time. On memory buttons poll 31 suppresses recall and poll 32 stores. Memory
+gestures finish with `6E` on text receivers only.
+
+| Receiver or event | Write or report |
+|---|---|
+| Framed subscription ready | `6E 02 01 00 71` |
+| Framed service recovery | `6E 03 01 00 72` |
+| Check alarm support | `6E 08 01 01 78` |
+| Clear alarm | `6E 05 00 00 73` then `6E 06 00 00 74` |
+| Receiver status 5 | `6E 09 01 00 78` |
+| Alarm set | `6E 07 01 01 77` |
+| Alarm cleared | `6E 07 01 02 78` |
+
+Both receiver types use binary alarm writes. The support check samples status up
+to 50 times at 100 ms intervals, starting immediately. Set and clear wait 50 ms
+after the first write returns. The examples show a 315-minute delay. The first
+write carries the low byte, the second the high byte and wake choice.
+
+| Remote | Wake action | Add massage | First write | Second write |
+|---|---|---|---|---|
+| IDRM | `zero_g` | No | `6E 05 3B 00 AE` | `6E 06 01 00 75` |
+| IDRM | `tv` | No | `6E 05 3B 00 AE` | `6E 06 01 00 75` |
+| V4RM | `zero_g` | No | `6E 05 3B 00 AE` | `6E 06 01 45 BA` |
+| V4RM | `tv` | No | `6E 05 3B 00 AE` | `6E 06 01 58 CD` |
+| V4RM | `anti_snore` | No | `6E 05 3B 00 AE` | `6E 06 01 46 BB` |
+| V4RM | `massage` | No | `6E 05 3B 00 AE` | `6E 06 01 5D D2` |
+| X1RM | `zero_g` | No | `6E 05 3B 00 AE` | `6E 06 01 45 BA` |
+| X1RM | `anti_snore` | No | `6E 05 3B 00 AE` | `6E 06 01 46 BB` |
+| ZR10 | `zero_g` | No | `6E 05 3B 00 AE` | `6E 06 01 45 BA` |
+| ZR10 | `tv` | No | `6E 05 3B 00 AE` | `6E 06 01 58 CD` |
+| V4RM | `tv` | Yes | `6E 05 3B 00 AE` | `6E 06 01 77 EC` |
+| V4RM | `anti_snore` | Yes | `6E 05 3B 00 AE` | `6E 06 01 78 ED` |
+| V4RM | `zero_g` | Yes | `6E 05 3B 00 AE` | `6E 06 01 79 EE` |
+
+| Selector | Remote choices |
+|---|---|
+| ZRS0 | B8TT, B9TT |
+| ZRS1 | ZRI0, I4RM, I5RM |
+
+| TE00 recording step | Text | Framed |
+|---|---|---|
+| `stop` | `6E` | `6E 01 00 00 6F` |
+| `head_up` | `24` | `6E 01 00 24 93` |
+| `head_down` | `25` | `6E 01 00 25 94` |
+| `pillow_up` | `3F` | `6E 01 00 3F AE` |
+| `pillow_down` | `40` | `6E 01 00 40 AF` |
+| `foot_up` | `26` | `6E 01 00 26 95` |
+| `foot_down` | `27` | `6E 01 00 27 96` |
+| `flat` | `31` | `6E 01 00 31 A0` |
+| `lumbar_up` | `71` | `6E 01 00 71 E0` |
+| `lumbar_down` | `72` | `6E 01 00 72 E1` |
+| `head_massage_up` | `4C` | `6E 01 00 4C BB` |
+| `head_massage_down` | `4D` | `6E 01 00 4D BC` |
+| `foot_massage_up` | `4E` | `6E 01 00 4E BD` |
+| `foot_massage_down` | `4F` | `6E 01 00 4F BE` |
+
+| Remote | Key | Control | Gesture | Text | Framed |
+|---|---|---|---|---|---|
+| 6BRM | 1 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| 6BRM | 2 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| 6BRM | 3 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| 6BRM | 4 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| 6BRM | 5 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| 6BRM | 6 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 1 | Memory slot 1 | memory | `30` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| A2RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 3 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 8 | Button | tap | `33` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 9 | Button | tap | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 10 | Button | tap | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 11 | Button | tap | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 12 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| A2RM | 13 | Memory slot 3 | memory | `2F` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| A2RM | 14 | Button | tap | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 15 | Button | tap | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 16 | Button | tap | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 17 | Button | tap | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A2RM | 18 | Button | tap | `3A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 1 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 2 | Button | hold | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 3 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 4 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 5 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 6 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 7 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 8 | Memory slot 1 | memory | `42` or save `43` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| A3RM | 9 | Memory slot 2 | memory | `44` or save `45` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| A3RM | 10 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 11 | Button | tap | `4A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 12 | Button | tap | `4B` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 13 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 14 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 15 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 16 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 17 | Button | tap | `46` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 18 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 19 | Lounge | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A3RM | 20 | Button | hold | `33` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A6RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A6RM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A6RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A6RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A6RM | 5 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A6RM | 6 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| A7RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A7RM | 2 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A7RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A7RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A7RM | 5 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| A7RM | 6 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| B1RM | 1 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 2 | Button | hold | `5A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 3 | Button | hold | `33` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 4 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 5 | Button | hold | `68` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 6 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 7 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 8 | Button | hold | `67` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 9 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 10 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B1RM | 11 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B2RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B2RM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RM | 5 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RU | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RU | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RU | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RU | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RU | 5 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B6RU | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B7RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B7RM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B7RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B7RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B7RM | 5 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B7RM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B7RM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B8RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B8RM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B8RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B8RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B8RM | 5 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B8RM | 6 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| B8RM | 7 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B8RM | 8 | Button | tap | `4B` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| B8TT | 1 | Head up | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| B8TT | 2 | Foot up | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| B8TT | 3 | Head down | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| B8TT | 4 | Foot down | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| B8TT | 5 | Flat | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| B8TT | 6 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| B8TT | 7 | Foot massage up | tap | `4E` → `6E` | `6E 01 00 4E BD` → `6E 01 00 00 6F` |
+| B8TT | 8 | Foot massage down | tap | `4F` → `6E` | `6E 01 00 4F BE` → `6E 01 00 00 6F` |
+| B9TT | 1 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| B9TT | 2 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| B9TT | 3 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| B9TT | 4 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| B9TT | 5 | Button | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| B9TT | 6 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| B9TT | 7 | Button | tap | `62` → `6E` | `6E 01 00 62 D1` → `6E 01 00 00 6F` |
+| B9TT | 8 | Button | tap | `4E` → `6E` | `6E 01 00 4E BD` → `6E 01 00 00 6F` |
+| B9TT | 9 | Button | tap | `4F` → `6E` | `6E 01 00 4F BE` → `6E 01 00 00 6F` |
+| B9TT | 10 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| B9TT | 11 | Memory slot 3 | memory | `5D` or save `47` | `6E 01 00 5D CC` or save `6E 01 00 47 B6` |
+| BERM | 1 | Button (text only) | prefix | `6D` then `35` → `6E` | Unavailable |
+| BERM | 2 | Button (text only) | prefix | `6D` then `31` → `6E` | Unavailable |
+| BERM | 3 | Button (text only) | prefix | `6D` then `37` → `6E` | Unavailable |
+| BERM | 4 | Button (text only) | prefix | `6D` then `33` → `6E` | Unavailable |
+| BERM | 5 | Button (text only) | prefix | `6D` then `42` → `6E` | Unavailable |
+| BERM | 6 | Button (text only) | prefix | `6D` then `32` → `6E` | Unavailable |
+| BERM | 7 | Button (text only) | prefix | `6D` then `44` → `6E` | Unavailable |
+| BERM | 8 | Button (text only) | prefix | `6D` then `46` → `6E` | Unavailable |
+| BERM | 9 | Button (text only) | prefix | `6D` then `47` → `6E` | Unavailable |
+| BERM | 10 | Button (text only) | prefix | `6D` then `48` → `6E` | Unavailable |
+| BERM | 11 | Button (text only) | prefix | `6D` then `49` → `6E` | Unavailable |
+| BERM | 12 | Button (text only) | prefix | `6D` then `4A` → `6E` | Unavailable |
+| BERM | 13 | Button (text only) | prefix | `6D` then `4B` → `6E` | Unavailable |
+| BERM | 14 | Button (text only) | prefix | `6D` then `36` → `6E` | Unavailable |
+| BERM | 15 | Button (text only) | prefix | `6D` then `38` → `6E` | Unavailable |
+| BERM | 16 | Button (text only) | prefix | `6D` then `41` → `6E` | Unavailable |
+| BERM | 17 | Button (text only) | prefix | `6D` then `43` → `6E` | Unavailable |
+| BERM | 18 | Button (text only) | prefix | `6D` then `45` → `6E` | Unavailable |
+| BERM | 19 | Button (text only) | prefix | `6D` then `34` → `6E` | Unavailable |
+| BERM | 20 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BERM | 21 | Button (text only) | prefix | `6D` then `5F` → `6E` | Unavailable |
+| BERM | 22 | Button (text only) | prefix | `6D` then `63` → `6E` | Unavailable |
+| BERM | 23 | Button (text only) | prefix | `6D` then `61` → `6E` | Unavailable |
+| BZRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| BZRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 3 | Button | hold | `70` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 6 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 8 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| BZRM | 9 | Memory slot 3 | memory | `30` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| BZRM | 10 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| BZRM | 11 | Button | hold | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 12 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 13 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 14 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 15 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 16 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 17 | Memory slot 5 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| BZRM | 18 | Memory slot 6 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| BZRM | 19 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| BZRM | 20 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 1 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 2 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 3 | Button | hold | `58` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 4 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 5 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 6 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 7 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 8 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 9 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 10 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 11 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 12 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 13 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| D2RM | 14 | Button | hold | `45` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D2RM | 15 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| D2RM | 16 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 1 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 3 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 6 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 8 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| D4RM | 9 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 10 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 11 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 12 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 13 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 14 | Button | hold | `45` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 15 | Button | hold | `46` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 16 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| D4RM | 17 | Button | hold | `58` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 18 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| D4RM | 19 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GMRM | 1 | GM1 | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GMRM | 2 | GM2 | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GMRM | 3 | GM3 | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GMRM | 4 | GM4 | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GMRM | 5 | GM5 | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GMRM | 6 | GM6 | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 1 | Button | hold | `37` / `39` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 2 | Button | hold | `42` / `42` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 3 | Button | hold | `31` / `33` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 4 | Button | hold | `35` / `36` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 5 | Button | hold | `43` / `43` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 6 | Button | hold | `44` / `44` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 7 | Button | hold | `38` / `41` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 8 | Button | hold | `45` / `45` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 9 | Button | hold | `46` / `46` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 10 | Button | hold | `47` / `47` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| GVRM | 11 | Button | hold | `32` / `34` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 1 | Memory slot 1 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I1RM | 2 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I1RM | 3 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 6 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 7 | Memory slot 3 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I1RM | 8 | Memory slot 4 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I1RM | 9 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 10 | Memory slot 5 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I1RM | 11 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 12 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 13 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 14 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 15 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 16 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 17 | Light | tap | `3C` / `75` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I1RM | 18 | Button | tap | `5E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 1 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I2RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 4 | Memory slot 2 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I2RM | 5 | Memory slot 3 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I2RM | 6 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I2RM | 7 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 8 | Memory slot 5 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I2RM | 9 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 10 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 11 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 12 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 13 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 14 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 15 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 16 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I2RM | 17 | Button | tap | `5D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I3RM | 1 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I3RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I3RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I3RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I3RM | 5 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I3RM | 6 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I3RM | 7 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I3RM | 8 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I3RM | 9 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I3RM | 10 | Memory slot 3 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I3RM | 11 | Memory slot 4 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I3RM | 12 | Memory slot 5 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I3RM | 13 | Memory slot 6 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I4RM | 1 | Button | tap | `3C` → `6E` | `6E 01 00 3C AB` → `6E 01 00 6E DD` |
+| I4RM | 2 | Button | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 6E DD` |
+| I4RM | 3 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 6E DD` |
+| I4RM | 4 | Button | hold | `3F` → `6E` | `6E 01 00 3F AE` → `6E 01 00 6E DD` |
+| I4RM | 5 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 6E DD` |
+| I4RM | 6 | Button | tap | `4D` → `6E` | `6E 01 00 4D BC` → `6E 01 00 6E DD` |
+| I4RM | 7 | Button | tap | `4F` → `6E` | `6E 01 00 4F BE` → `6E 01 00 6E DD` |
+| I4RM | 8 | Button | tap | `4C` → `6E` | `6E 01 00 4C BB` → `6E 01 00 6E DD` |
+| I4RM | 9 | Button | tap | `4E` → `6E` | `6E 01 00 4E BD` → `6E 01 00 6E DD` |
+| I4RM | 10 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 6E DD` |
+| I4RM | 11 | Button | hold | `40` → `6E` | `6E 01 00 40 AF` → `6E 01 00 6E DD` |
+| I4RM | 12 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 6E DD` |
+| I4RM | 13 | Button | tap | Empty → `6E` | `6E 01 00 00 6F` → `6E 01 00 6E DD` |
+| I4RM | 14 | Button | tap | `62` → `6E` | `6E 01 00 62 D1` → `6E 01 00 6E DD` |
+| I4RM | 15 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 46 B5` or save `6E 01 00 69 D8` |
+| I4RM | 16 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| I4RM | 17 | Memory slot 3 | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| I4RM | 18 | Memory slot 4 | memory | `39` or save `47` | `6E 01 00 39 A8` or save `6E 01 00 47 B6` |
+| I5RM | 1 | Button | tap | `3C` → `6E` | `6E 01 00 3C AB` → `6E 01 00 00 6F` |
+| I5RM | 2 | Button | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| I5RM | 3 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| I5RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| I5RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| I5RM | 6 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| I5RM | 7 | Button | hold | `3F` → `6E` | `6E 01 00 3F AE` → `6E 01 00 00 6F` |
+| I5RM | 8 | Button | hold | `40` → `6E` | `6E 01 00 40 AF` → `6E 01 00 00 6F` |
+| I5RM | 9 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| I5RM | 10 | Memory slot 2 | memory | `46` or save `69` | `6E 01 00 46 B5` or save `6E 01 00 69 D8` |
+| I5RM | 11 | Button | tap | `4D` → `6E` | `6E 01 00 4D BC` → `6E 01 00 00 6F` |
+| I5RM | 12 | Button | tap | `4C` → `6E` | `6E 01 00 4C BB` → `6E 01 00 00 6F` |
+| I5RM | 13 | Button | tap | `4F` → `6E` | `6E 01 00 4F BE` → `6E 01 00 00 6F` |
+| I5RM | 14 | Button | tap | `4E` → `6E` | `6E 01 00 4E BD` → `6E 01 00 00 6F` |
+| I5RM | 15 | Memory slot 3 | memory | `39` or save `47` | `6E 01 00 39 A8` or save `6E 01 00 47 B6` |
+| I5RM | 16 | Memory slot 4 | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| I5RM | 17 | Button | tap | `62` → `6E` | `6E 01 00 62 D1` → `6E 01 00 00 6F` |
+| I5RM | 18 | Button | tap | Empty → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I5RM | 19 | Memory slot 5 | memory | `2F` or save `2C` | `6E 01 00 2F 9E` or save `6E 01 00 2C 9B` |
+| I5RM | 20 | Button | hold | `41` → `6E` | `6E 01 00 41 B0` → `6E 01 00 00 6F` |
+| I5RM | 21 | Button | hold | `42` → `6E` | `6E 01 00 42 B1` → `6E 01 00 00 6F` |
+| I6RM | 1 | Button | hold | Empty → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I6RM | 2 | Button | hold | Empty → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I6RM | 3 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I6RM | 4 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I7RM | 1 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I7RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 6 | Button | tap | `2E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 7 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I7RM | 8 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 9 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 10 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 11 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 12 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I7RM | 13 | Button | tap | `5D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 5 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I8RM | 6 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 7 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 8 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 9 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 10 | Button | tap | `5D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 11 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 12 | Memory slot 2 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I8RM | 13 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I8RM | 14 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I9RM | 1 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I9RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I9RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I9RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I9RM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I9RM | 6 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| I9RM | 7 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| I9RM | 8 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IARM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 3 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 8 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IARM | 9 | Memory slot 3 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IARM | 10 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 11 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IARM | 12 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 13 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 14 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 15 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IARM | 16 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 1 | Memory slot 1 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IBRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 6 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 7 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IBRM | 8 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 9 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 10 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 11 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 12 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 13 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 14 | Light | tap | `75` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 15 | Button | tap | `5E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IBRM | 16 | Memory slot 3 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IBRM | 17 | Memory slot 4 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| ICRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 5 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 6 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 7 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 8 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 9 | Button | tap | `5D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 10 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 11 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| ICRM | 12 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 13 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ICRM | 14 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| ICRM | 15 | Memory slot 3 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IDRM | 1 | Memory slot 1 (Zero gravity) | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IDRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IDRM | 3 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IDRM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IDRM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IDRM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IDRM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IDRM | 8 | Memory slot 2 (TV) | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IDRM | 9 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IDRM | 10 | Flat | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IDRM | 11 | Memory slot 3 (Memory 1) | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IERM | 1 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IERM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 6 | Button | tap | `2E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 7 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| IERM | 8 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 9 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 10 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 11 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 12 | Button | tap | `5D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 13 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| IERM | 14 | Button | tap | `5E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M3RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 3 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 6 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 8 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M3RM | 9 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M3RM | 10 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 11 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 12 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 13 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 14 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 15 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 16 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 17 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M3RM | 18 | Memory slot 5 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M3RM | 19 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M3RM | 20 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 1 | Memory slot 1 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M5RM | 2 | Memory slot 2 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M5RM | 3 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M5RM | 4 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 5 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 6 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 7 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 8 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 9 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 10 | Memory slot 4 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M5RM | 11 | Memory slot 5 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M5RM | 12 | Memory slot 6 | memory | `30` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M5RM | 13 | Button | hold | `72` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 14 | Button | hold | `74` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 15 | Button | hold | `71` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 16 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M5RM | 17 | Button | hold | `73` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M9RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M9RM | 2 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M9RM | 3 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M9RM | 4 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M9RM | 5 | Memory slot 2 | memory | `6B` or save `6A` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| M9RM | 6 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M9RM | 7 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| M9RM | 8 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 1 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| MLRM | 2 | Memory slot 2 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| MLRM | 3 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| MLRM | 4 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 5 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 6 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 7 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 8 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 9 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 10 | Button | hold | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 11 | Button | hold | `4F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 12 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 13 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 14 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 15 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 16 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 17 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MLRM | 18 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 1 | Button | hold | `33` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 2 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 3 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 4 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 5 | Button | hold | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 6 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 7 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 8 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 9 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 10 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 11 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 12 | Button | hold | `45` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 13 | Button | hold | `43` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 14 | Button | hold | `49` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 15 | Button | hold | `46` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 16 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 17 | Button | hold | `4A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 18 | Button | hold | `4B` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 19 | Light | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 20 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 21 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MMRM | 22 | Button | hold | `44` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| MRRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| MRRM | 7 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| MRRM | 8 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 9 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 10 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 11 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 12 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 13 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 14 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 15 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| MRRM | 16 | Memory slot 5 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| MRRM | 17 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 18 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 19 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| MRRM | 20 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O1RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O1RM | 7 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O1RM | 8 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 9 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 10 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 11 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 12 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 13 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 14 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 15 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O1RM | 16 | Memory slot 5 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O1RM | 17 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 18 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 19 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O1RM | 20 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 1 | Button | hold | `58` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 2 | Button | hold | `59` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 3 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 4 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 6 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 7 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 8 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 9 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O2RM | 10 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O2RM | 11 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 12 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 13 | Button | tap | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 14 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 15 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 16 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 17 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 18 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 19 | Button | tap | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O2RM | 20 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O3RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 2 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 5 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 6 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 7 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 8 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 9 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 10 | Memory slot 1 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O3RM | 11 | Memory slot 2 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O3RM | 12 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 13 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 14 | Memory slot 3 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O3RM | 15 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O3RM | 16 | Memory slot 5 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O3RM | 17 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 18 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 19 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O3RM | 20 | Memory slot 6 | memory | `30` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O4RM | 1 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 2 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O4RM | 3 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| O4RM | 4 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 5 | Button | tap | `58` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 6 | Button | tap | `46` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 7 | Button | tap | `45` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 8 | Button | tap | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 9 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 10 | Button | tap | `4F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 11 | Button | tap | `47` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 12 | Button | tap | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 13 | Button | tap | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 14 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 15 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 16 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 17 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 18 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| O4RM | 19 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 1 | Button | tap | `21` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 6 | Button | tap | `2E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 7 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 8 | Button | tap | `2B` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 9 | Button | tap | `3A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 10 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 11 | Button | tap | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 12 | Button | tap | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 13 | Button | tap | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 14 | Button | tap | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 15 | Button | tap | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 16 | Button | tap | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 17 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 18 | Button | hold | `33` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 19 | Button | tap | `22` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OMRM | 20 | Button | tap | `23` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 1 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 2 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 3 | Button | hold | `33` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 4 | Button | hold | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 5 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 6 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 7 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 8 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 9 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 10 | Button | hold | `43` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 11 | Button | hold | `44` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 12 | Button | hold | `45` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 13 | Button | hold | `46` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 14 | Button | hold | `47` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 15 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 16 | Button | hold | `49` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 17 | Button | hold | `4A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 18 | Button | hold | `4B` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 19 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ONRM | 20 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OORM | 1 | Button | tap | `21` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OORM | 2 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| OORM | 3 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| OORM | 4 | Button | tap | `34` → `6E` | `6E 01 00 34 A3` → `6E 01 00 00 6F` |
+| OORM | 5 | Button | tap | `32` → `6E` | `6E 01 00 32 A1` → `6E 01 00 00 6F` |
+| OORM | 6 | Button | tap | `35` → `6E` | `6E 01 00 35 A4` → `6E 01 00 00 6F` |
+| OORM | 7 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| OORM | 8 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| OORM | 9 | Button | tap | `36` → `6E` | `6E 01 00 36 A5` → `6E 01 00 00 6F` |
+| OORM | 10 | Button | tap | `37` → `6E` | `6E 01 00 37 A6` → `6E 01 00 00 6F` |
+| OORM | 11 | Button | tap | `33` → `6E` | `6E 01 00 33 A2` → `6E 01 00 00 6F` |
+| OORM | 12 | Button | tap | `3C` → `6E` | `6E 01 00 3C AB` → `6E 01 00 00 6F` |
+| OORM | 13 | Button | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| OORM | 14 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| OORM | 15 | Button | hold | `38` → `6E` | `6E 01 00 38 A7` → `6E 01 00 00 6F` |
+| OORM | 16 | Button | hold | `39` → `6E` | `6E 01 00 39 A8` → `6E 01 00 00 6F` |
+| OORM | 17 | Button | hold | `3A` → `6E` | `6E 01 00 3A A9` → `6E 01 00 00 6F` |
+| OORM | 18 | Button | tap | `23` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| OORM | 19 | Button | tap | `22` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| P9RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| P9RM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| P9RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| P9RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| P9RM | 5 | Memory slot 1 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| P9RM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| P9RM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 1 | Button | hold | `33` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 2 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 3 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 4 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 5 | Button | hold | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 6 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 7 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 8 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 9 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 10 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 11 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 12 | Button | hold | `45` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 13 | Button | hold | `43` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 14 | Button | hold | `49` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 15 | Button | hold | `46` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 16 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 17 | Button | hold | `4A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 18 | Button | hold | `50` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 19 | Button | hold | `4B` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 20 | Light | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 21 | Button | hold | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 22 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R2RM | 23 | Button | hold | `44` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| R5RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 3 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 8 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| R5RM | 9 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| R5RM | 10 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 11 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 12 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 13 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 14 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 15 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 16 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 17 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| R5RM | 18 | Memory slot 5 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| R5RM | 19 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R5RM | 20 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 1 | Memory slot 1 | memory | `30` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| R6RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 3 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 8 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 9 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 10 | Button | hold | `33` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 11 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 12 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 13 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| R6RM | 14 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| R6RM | 15 | Button | hold | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 16 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 17 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 18 | Button | hold | `3A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| R6RM | 19 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| S9RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| S9RM | 2 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| S9RM | 3 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| S9RM | 4 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| S9RM | 5 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| S9RM | 6 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| S9RM | 7 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| S9RM | 8 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 1 | Choice 1 (text only) | choice | `2E` / `2B` → `6E` | Unavailable |
+| T1RM | 2 | Choice 2 (text only) | choice | `2F` / `2C` → `6E` | Unavailable |
+| T1RM | 3 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 6 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 7 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 8 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 9 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 10 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| T1RM | 11 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| THRM | 1 | Button (text only) | prefix | `6D` then `31` → `6E` | Unavailable |
+| THRM | 2 | Button (text only) | prefix | `6D` then `32` → `6E` | Unavailable |
+| THRM | 3 | Button (text only) | prefix | `6D` then `33` → `6E` | Unavailable |
+| THRM | 4 | Button (text only) | prefix | `6D` then `35` → `6E` | Unavailable |
+| THRM | 5 | Button (text only) | prefix | `6D` then `34` → `6E` | Unavailable |
+| THRM | 6 | Button (text only) | prefix | `6D` then `36` → `6E` | Unavailable |
+| THRM | 7 | Button (text only) | prefix | `6D` then `37` → `6E` | Unavailable |
+| THRM | 8 | Button (text only) | prefix | `6D` then `41` → `6E` | Unavailable |
+| THRM | 9 | Button (text only) | prefix | `6D` then `42` → `6E` | Unavailable |
+| THRM | 10 | Button (text only) | prefix | `6D` then `43` → `6E` | Unavailable |
+| THRM | 11 | Button (text only) | prefix | `6D` then `44` → `6E` | Unavailable |
+| THRM | 12 | Button (text only) | prefix | `6D` then `45` → `6E` | Unavailable |
+| THRM | 13 | Button (text only) | prefix | `6D` then `46` → `6E` | Unavailable |
+| THRM | 14 | Button (text only) | prefix | `6D` then `47` → `6E` | Unavailable |
+| THRM | 15 | Button (text only) | prefix | `6D` then `48` → `6E` | Unavailable |
+| THRM | 16 | Button (text only) | prefix | `6D` then `49` → `6E` | Unavailable |
+| THRM | 17 | Button (text only) | prefix | `6D` then `4A` → `6E` | Unavailable |
+| THRM | 18 | Button (text only) | prefix | `6D` then `4B` → `6E` | Unavailable |
+| THRM | 19 | Button (text only) | prefix | `6D` then `38` → `6E` | Unavailable |
+| THRM | 20 | Button (text only) | prefix | `6D` then `39` → `6E` | Unavailable |
+| TLRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TLRM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TLRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TLRM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TLRM | 5 | Button | tap | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TLRM | 6 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TLRM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TWRM | 1 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TWRM | 2 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TWRM | 3 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TWRM | 4 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TWRM | 5 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TWRM | 6 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TWRM | 7 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TWRM | 8 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TZRM | 1 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TZRM | 2 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TZRM | 3 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TZRM | 4 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TZRM | 5 | Button | hold | `43` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TZRM | 6 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| TZRM | 7 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 1 | Button | hold | `58` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 2 | Button | hold | `59` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 3 | Memory slot 1 | memory | `45` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U1RM | 4 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 5 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 6 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 7 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 8 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 9 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 10 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U1RM | 11 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U1RM | 12 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 13 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 14 | Button | tap | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 15 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 16 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 17 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 18 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 19 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U1RM | 20 | Button | tap | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 1 | Memory slot 1 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U2RM | 2 | Memory slot 2 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U2RM | 3 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U2RM | 4 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 5 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 6 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 7 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 8 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 9 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 10 | Memory slot 4 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U2RM | 11 | Memory slot 5 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U2RM | 12 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 13 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 14 | Button | hold | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 15 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 16 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 17 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 18 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 19 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U2RM | 20 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 1 | Memory slot 1 (Lounge) | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U3RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 3 | Selected motor up | hold | `3F` / `41` / `71` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 6 | Selected motor down | hold | `40` / `42` / `72` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 8 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U3RM | 9 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 10 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 11 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 12 | Memory slot 3 (Zero gravity) | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U3RM | 13 | Memory slot 4 (Tilt) | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U3RM | 14 | Memory slot 5 (Head and lumbar) | memory | `6B` or save `6A` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U3RM | 15 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 16 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 17 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 18 | Memory slot 6 | memory | `31` or save `62` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U3RM | 19 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 20 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U3RM | 21 | Memory slot 7 (Anti-snore) | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U5RM | 1 | Memory slot 1 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U5RM | 2 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U5RM | 3 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 4 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 6 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 7 | Memory slot 3 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U5RM | 8 | Memory slot 4 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U5RM | 9 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 10 | Memory slot 5 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U5RM | 11 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 12 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 13 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 14 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 15 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 16 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 17 | Button | tap | `5E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 18 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 19 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 20 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 21 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U5RM | 22 | Light | tap | `3C` / `75` → `6E` | `6E 01 00 00 6F` / `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U7RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U7RM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U7RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U7RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U7RM | 5 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U7RM | 6 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U7RM | 7 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U7RM | 8 | Memory slot 3 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U7RM | 9 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U7RM | 10 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U8RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U8RM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U8RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U8RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U8RM | 5 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U8RM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U8RM | 7 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U8RM | 8 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U8RM | 9 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U8RM | 10 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U8RM | 11 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 1 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 2 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| U9RM | 3 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 4 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 6 | Button | hold | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 7 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 8 | Button | hold | `4F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 9 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 10 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 11 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 12 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 13 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 14 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 15 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 16 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 17 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| U9RM | 18 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 1 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 2 | Flat | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 3 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 4 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 6 | Memory slot 1 | memory | `39` or save `47` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UARM | 7 | Button | hold | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 8 | Button | hold | `4F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 9 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 10 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 11 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 12 | Memory slot 2 (Zero gravity) | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UARM | 13 | Memory slot 3 (Anti-snore) | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UARM | 14 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 15 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 16 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 17 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 18 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UARM | 19 | Button | tap | Empty → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 1 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 2 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 3 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 4 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 6 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 7 | Button | hold | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 8 | Button | hold | `4F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 9 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 10 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 11 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 12 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UBRM | 13 | Memory slot 2 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UBRM | 14 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 15 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 16 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 17 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 18 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UBRM | 19 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UCRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UCRM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UCRM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UCRM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UCRM | 5 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UCRM | 6 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UCRM | 7 | Memory slot 1 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UCRM | 8 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UCRM | 9 | Memory slot 3 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UCRM | 10 | Memory slot 4 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UCRM | 11 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UERM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 3 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 6 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 8 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UERM | 9 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UERM | 10 | Memory slot 4 | memory | `30` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UERM | 11 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 12 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 13 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 14 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 15 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 16 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 17 | Memory slot 5 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UERM | 18 | Memory slot 6 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UERM | 19 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UERM | 20 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UFRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 3 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 8 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UFRM | 9 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UFRM | 10 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 11 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 12 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 13 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 14 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 15 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 16 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 17 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UFRM | 18 | Memory slot 5 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UFRM | 19 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UFRM | 20 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UGRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UGRM | 7 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UGRM | 8 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 9 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 10 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 11 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 12 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 13 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 14 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 15 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UGRM | 16 | Memory slot 5 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UGRM | 17 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 18 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 19 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UGRM | 20 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UHRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 6 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 8 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 9 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 10 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 11 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 12 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 13 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 14 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 15 | Memory slot 2 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UHRM | 16 | Memory slot 3 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UHRM | 17 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 18 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 19 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UHRM | 20 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UIRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UIRM | 2 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UIRM | 3 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UIRM | 4 | Memory slot 3 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UIRM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UIRM | 6 | Memory slot 4 | memory | `59` or save `65` | `6E 01 00 59 C8` or save `6E 01 00 65 D4` |
+| UIRM | 7 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UIRM | 8 | Memory slot 5 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UIRM | 9 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UIRM | 10 | Memory slot 6 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UIRM | 11 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 1 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 2 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 3 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 5 | Memory slot 1 | memory | `39` or save `47` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UJRM | 6 | Button | hold | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 7 | Button | hold | `4F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 8 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 9 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 10 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 11 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UJRM | 12 | Memory slot 3 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UJRM | 13 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 14 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 15 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 16 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 17 | Button | tap | Empty → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 18 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UJRM | 19 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 1 | Button | tap | `45` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 3 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 8 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UKRM | 9 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UKRM | 10 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 11 | Button | tap | `35` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 12 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 13 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 14 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 15 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 16 | Button | tap | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 17 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UKRM | 18 | Button | double | `46` twice then `6E` | `6E 01 00 00 6F` twice |
+| UKRM | 19 | Memory slot 3 | memory | `30` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UKRM | 20 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| ULRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 3 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 5 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 7 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 8 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| ULRM | 9 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| ULRM | 10 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 11 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 12 | Button | tap | `47` → `6E` | `6E 01 00 47 B6` → `6E 01 00 00 6F` |
+| ULRM | 13 | Memory slot 4 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| ULRM | 14 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 15 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 16 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ULRM | 17 | Memory slot 5 | memory | `30` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UMRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| UMRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| UMRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| UMRM | 4 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| UMRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| UMRM | 6 | Memory slot 2 | memory | `58` or save `64` | `6E 01 00 58 C7` or save `6E 01 00 64 D3` |
+| UMRM | 7 | Memory slot 3 | memory | `59` or save `65` | `6E 01 00 59 C8` or save `6E 01 00 65 D4` |
+| UMRM | 8 | Memory slot 4 | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| UMRM | 9 | Memory slot 5 | memory | `2F` or save `2C` | `6E 01 00 2F 9E` or save `6E 01 00 2C 9B` |
+| UMRM | 10 | Button | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| UMRM | 11 | Button | hold | `3C` → `6E` | `6E 01 00 3C AB` → `6E 01 00 00 6F` |
+| UNRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 4 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 6 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UNRM | 7 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 8 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 9 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 10 | Memory slot 2 (Zero gravity) | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| UNRM | 11 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 12 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 13 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 14 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 15 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 16 | Memory slot 3 (Anti-snore) | memory | `46` or save `69` | `6E 01 00 46 B5` or save `6E 01 00 69 D8` |
+| UNRM | 17 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 18 | Head and lumbar | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 19 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| UNRM | 20 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| UNRM | 21 | Memory slot 5 | memory | `58` or save `64` | `6E 01 00 53 C2` or save `6E 01 00 64 D3` |
+| V1RM | 1 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V1RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V1RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V1RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V1RM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V1RM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V1RM | 7 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V1RM | 8 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V2RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 6 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 8 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 9 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 10 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 11 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 12 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 13 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 14 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 15 | Memory slot 2 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V2RM | 16 | Memory slot 3 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V2RM | 17 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 18 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 19 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V2RM | 20 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V3RM | 1 | Button | hold | `38` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V3RM | 2 | Button | hold | `39` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V3RM | 3 | Button | hold | `36` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V3RM | 4 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V3RM | 5 | Button | hold | `34` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V3RM | 6 | Button | hold | `37` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V3RM | 7 | Button | hold | `2E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V3RM | 8 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V4RM | 1 | Memory slot 1 (Zero gravity) | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| V4RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| V4RM | 3 | Button | hold | `29` → `6E` | `6E 01 00 29 98` → `6E 01 00 00 6F` |
+| V4RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| V4RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| V4RM | 6 | Button | hold | `2A` → `6E` | `6E 01 00 2A 99` → `6E 01 00 00 6F` |
+| V4RM | 7 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| V4RM | 8 | Memory slot 2 (Memory 1) | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| V4RM | 9 | Memory slot 3 (Memory 2) | memory | `2F` or save `2C` | `6E 01 00 2F 9E` or save `6E 01 00 2C 9B` |
+| V4RM | 10 | Flat | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| V4RM | 11 | Button | tap | `48` → `6E` | `6E 01 00 48 B7` → `6E 01 00 00 6F` |
+| V4RM | 12 | Button | tap | `5F` → `6E` | `6E 01 00 5F CE` → `6E 01 00 00 6F` |
+| V4RM | 13 | Button | tap | `63` → `6E` | `6E 01 00 63 D2` → `6E 01 00 00 6F` |
+| V4RM | 14 | Button | tap | `61` → `6E` | `6E 01 00 61 D0` → `6E 01 00 00 6F` |
+| V4RM | 15 | Button | tap | `4C` → `6E` | `6E 01 00 4C BB` → `6E 01 00 00 6F` |
+| V4RM | 16 | Button | tap | `4E` → `6E` | `6E 01 00 4E BD` → `6E 01 00 00 6F` |
+| V4RM | 17 | Memory slot 4 (TV) | memory | `58` or save `64` | `6E 01 00 58 C7` or save `6E 01 00 64 D3` |
+| V4RM | 18 | Memory slot 5 (Anti-snore) | memory | `46` or save `69` | `6E 01 00 46 B5` or save `6E 01 00 69 D8` |
+| V4RM | 19 | Button | tap | `3C` → `6E` | `6E 01 00 3C AB` → `6E 01 00 00 6F` |
+| V4RM | 20 | Button | tap | `5F` → `6E` | `6E 01 00 5F CE` → `6E 01 00 00 6F` |
+| V5RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V5RM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V5RM | 3 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V5RM | 4 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V5RM | 5 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V5RM | 6 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V5RM | 7 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 5 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V6RM | 6 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 8 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 9 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V6RM | 10 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 11 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 12 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V6RM | 13 | Button | hold | `47` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 1 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 3 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 5 | Memory slot 1 | memory | `39` or save `47` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V7RM | 6 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 7 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 8 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 9 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 10 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 11 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V7RM | 12 | Memory slot 3 | memory | `30` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V7RM | 13 | Button | hold | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 14 | Button | hold | `4F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 15 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V7RM | 16 | Memory slot 5 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V7RM | 17 | Memory slot 6 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V7RM | 18 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 19 | Button | tap | Empty → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V7RM | 20 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V8RM | 1 | Button | tap | `45` → `6E` | `6E 01 00 45 B4` → `6E 01 00 00 6F` |
+| V8RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| V8RM | 3 | Button | hold | `3F` → `6E` | `6E 01 00 3F AE` → `6E 01 00 00 6F` |
+| V8RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| V8RM | 5 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| V8RM | 6 | Button | hold | `40` → `6E` | `6E 01 00 40 AF` → `6E 01 00 00 6F` |
+| V8RM | 7 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| V8RM | 8 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| V8RM | 9 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 2F 9E` or save `6E 01 00 2C 9B` |
+| V8RM | 10 | Button | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| V8RM | 11 | Button | tap | `48` → `6E` | `6E 01 00 48 B7` → `6E 01 00 00 6F` |
+| V8RM | 12 | Button | tap | `5F` → `6E` | `6E 01 00 5F CE` → `6E 01 00 00 6F` |
+| V8RM | 13 | Button | tap | `63` → `6E` | `6E 01 00 63 D2` → `6E 01 00 00 6F` |
+| V8RM | 14 | Button | tap | `61` → `6E` | `6E 01 00 62 D1` → `6E 01 00 00 6F` |
+| V8RM | 15 | Button | tap | `4C` → `6E` | `6E 01 00 4C BB` → `6E 01 00 00 6F` |
+| V8RM | 16 | Button | tap | `4E` → `6E` | `6E 01 00 4E BD` → `6E 01 00 00 6F` |
+| V8RM | 17 | Button | tap | `58` → `6E` | `6E 01 00 53 C2` → `6E 01 00 00 6F` |
+| V8RM | 18 | Button | tap | `59` → `6E` | `6E 01 00 59 C8` → `6E 01 00 00 6F` |
+| V8RM | 19 | Button | tap | `3C` → `6E` | `6E 01 00 3C AB` → `6E 01 00 00 6F` |
+| V8RM | 20 | Button | tap | `5F` → `6E` | `6E 01 00 5F CE` → `6E 01 00 00 6F` |
+| V9RM | 1 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V9RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 4 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 5 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 6 | Button | tap | `5D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 7 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 8 | Memory slot 2 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V9RM | 9 | Memory slot 3 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V9RM | 10 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V9RM | 11 | Memory slot 5 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| V9RM | 12 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 13 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 14 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 15 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 16 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| V9RM | 17 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VARM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VARM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VARM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VARM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VARM | 5 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VARM | 6 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VARM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VARM | 8 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VARM | 9 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VARM | 10 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 2 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VBRM | 3 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VBRM | 4 | Memory slot 3 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VBRM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 6 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 7 | Memory slot 4 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VBRM | 8 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 9 | Memory slot 5 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VBRM | 10 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 11 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 12 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 13 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 14 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 15 | Button | tap | `5E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VBRM | 16 | Memory slot 6 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VCRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VCRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VCRM | 7 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VCRM | 8 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 9 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 10 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 11 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 12 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 13 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 14 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VCRM | 15 | Memory slot 5 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VCRM | 16 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 17 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 18 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 19 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VCRM | 20 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VDRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VDRM | 7 | Memory slot 3 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VDRM | 8 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 9 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VDRM | 10 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 11 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 12 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 13 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 14 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 15 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VDRM | 16 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 5 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VERM | 6 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 7 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VERM | 8 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 9 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 10 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 11 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 12 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 13 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 14 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 15 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VERM | 16 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VERM | 17 | Memory slot 5 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VERM | 18 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VERM | 19 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VFRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 6 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 7 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 8 | Button | tap | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 9 | Button | tap | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 10 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 11 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 12 | Memory slot 2 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VFRM | 13 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 14 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 15 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 16 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 17 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 18 | Memory slot 3 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VFRM | 19 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VFRM | 20 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VGRM | 1 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VGRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VGRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VGRM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VGRM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VGRM | 6 | Button | hold | `32` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VGRM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VGRM | 8 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VHRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VHRM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VHRM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VHRM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VHRM | 5 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VHRM | 6 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VHRM | 7 | Memory slot 2 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VHRM | 8 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VHRM | 9 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VIRM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VIRM | 2 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 3 | Memory slot 2 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VIRM | 4 | Memory slot 3 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VIRM | 5 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 6 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 7 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 8 | Button | tap | `5D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 9 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 10 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 11 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 12 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 13 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 14 | Button | hold | `41` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 15 | Button | hold | `42` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 16 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VIRM | 17 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VJRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VJRM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VJRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VJRM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VJRM | 5 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VJRM | 6 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VKRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 2 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VKRM | 3 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VKRM | 4 | Memory slot 3 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VKRM | 5 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 6 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 7 | Memory slot 4 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VKRM | 8 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 9 | Memory slot 5 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VKRM | 10 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 11 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 12 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 13 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 14 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 15 | Button | tap | `5E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VKRM | 16 | Button | tap | `62` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 2 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VLRM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 4 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 5 | Memory slot 2 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VLRM | 6 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 7 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VLRM | 8 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 9 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 10 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 11 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 12 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 13 | Button | tap | `5E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 14 | Memory slot 4 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VLRM | 15 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VLRM | 16 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VMRM | 1 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VMRM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VMRM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VMRM | 4 | Memory slot 2 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VMRM | 5 | Memory slot 3 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VMRM | 6 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VMRM | 7 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VMRM | 8 | Memory slot 4 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VMRM | 9 | Memory slot 5 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VMRM | 10 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VMRM | 11 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VMRM | 12 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VMRM | 13 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 1 | Memory slot 1 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VNRM | 2 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 3 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 4 | Memory slot 2 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VNRM | 5 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 6 | Button | tap | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 7 | Memory slot 3 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VNRM | 8 | Memory slot 4 | memory | `46` or save `69` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| VNRM | 9 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 10 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 11 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 12 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 13 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 14 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 15 | Button | tap | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| VNRM | 16 | Button | tap | `5D` → `6E` | `6E 01 00 5D CC` → `6E 01 00 00 6F` |
+| W2RM | 1 | Memory slot 1 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| W2RM | 2 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 4 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 5 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 6 | Memory slot 2 | memory | `2E` or save `2B` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| W2RM | 7 | Memory slot 3 | memory | `2F` or save `2C` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| W2RM | 8 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 9 | Button | hold | `48` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 10 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 11 | Button | hold | `63` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 12 | Button | hold | `61` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 13 | Button | hold | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 14 | Button | hold | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 15 | Memory slot 4 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| W2RM | 16 | Memory slot 5 | memory | `59` or save `65` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| W2RM | 17 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 18 | Button | hold | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 19 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| W2RM | 20 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| X1RM | 1 | Flat | hold | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| X1RM | 2 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| X1RM | 3 | Head up | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| X1RM | 4 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| X1RM | 5 | Memory slot 1 (Zero gravity) | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| X1RM | 6 | Memory slot 2 (Anti-snore) | memory | `46` or save `69` | `6E 01 00 46 B5` or save `6E 01 00 69 D8` |
+| X1RM | 7 | Head down | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| Y2RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y2RM | 2 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y2RM | 3 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y2RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y2RM | 5 | Button | hold | `6F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y2RM | 6 | Button | hold | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y2RM | 7 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y2RM | 8 | Memory slot 1 | memory | `45` or save `2D` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| Y3RM | 1 | Button | hold | `24` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 2 | Button | hold | `26` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 3 | Button | hold | `25` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 4 | Button | hold | `27` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 5 | Button | hold | `3F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 6 | Button | hold | `40` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 7 | Button | tap | `3C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 8 | Button | tap | `4F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 9 | Button | tap | `4C` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 10 | Button | tap | `4E` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 11 | Memory slot 1 | memory | `58` or save `64` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| Y3RM | 12 | Button | tap | `5F` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 13 | Button | tap | `4D` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 14 | Button | hold | `29` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 15 | Button | hold | `2A` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| Y3RM | 16 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 00 6F` or save `6E 01 00 00 6F` |
+| Y3RM | 17 | Button | hold | `31` → `6E` | `6E 01 00 00 6F` → `6E 01 00 00 6F` |
+| ZR10 | 1 | Memory slot 1 (Zero gravity) | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| ZR10 | 2 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| ZR10 | 3 | Button | hold | `29` → `6E` | `6E 01 00 29 98` → `6E 01 00 00 6F` |
+| ZR10 | 4 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| ZR10 | 5 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| ZR10 | 6 | Button | hold | `2A` → `6E` | `6E 01 00 2A 99` → `6E 01 00 00 6F` |
+| ZR10 | 7 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| ZR10 | 8 | Memory slot 2 (TV) | memory | `58` or save `64` | `6E 01 00 58 C7` or save `6E 01 00 64 D3` |
+| ZR10 | 9 | Button | tap | `3C` → `6E` | `6E 01 00 3C AB` → `6E 01 00 00 6F` |
+| ZR10 | 10 | Flat | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 00 6F` |
+| ZR10 | 11 | Memory slot 3 (Memory 1) | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| ZR20 | 1 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| ZR20 | 2 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| ZR20 | 3 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| ZR20 | 4 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| ZR20 | 5 | Button | hold | `29` → `6E` | `6E 01 00 29 98` → `6E 01 00 00 6F` |
+| ZR20 | 6 | Button | hold | `2A` → `6E` | `6E 01 00 2A 99` → `6E 01 00 00 6F` |
+| ZR30 | 1 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 00 6F` |
+| ZR30 | 2 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 00 6F` |
+| ZR30 | 3 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 00 6F` |
+| ZR30 | 4 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 00 6F` |
+| ZR30 | 5 | Button | hold | `29` → `6E` | `6E 01 00 29 98` → `6E 01 00 00 6F` |
+| ZR30 | 6 | Button | hold | `2A` → `6E` | `6E 01 00 2A 99` → `6E 01 00 00 6F` |
+| ZRI0 | 1 | Button | tap | `3C` → `6E` | `6E 01 00 3C AB` → `6E 01 00 6E DD` |
+| ZRI0 | 2 | Button | tap | `31` → `6E` | `6E 01 00 31 A0` → `6E 01 00 6E DD` |
+| ZRI0 | 3 | Button | hold | `24` → `6E` | `6E 01 00 24 93` → `6E 01 00 6E DD` |
+| ZRI0 | 4 | Button | hold | `3F` → `6E` | `6E 01 00 3F AE` → `6E 01 00 6E DD` |
+| ZRI0 | 5 | Button | hold | `26` → `6E` | `6E 01 00 26 95` → `6E 01 00 6E DD` |
+| ZRI0 | 6 | Button | tap | `4D` → `6E` | `6E 01 00 4D BC` → `6E 01 00 6E DD` |
+| ZRI0 | 7 | Button | tap | `4F` → `6E` | `6E 01 00 4F BE` → `6E 01 00 6E DD` |
+| ZRI0 | 8 | Button | tap | `4C` → `6E` | `6E 01 00 4C BB` → `6E 01 00 6E DD` |
+| ZRI0 | 9 | Button | tap | `4E` → `6E` | `6E 01 00 4E BD` → `6E 01 00 6E DD` |
+| ZRI0 | 10 | Button | hold | `25` → `6E` | `6E 01 00 25 94` → `6E 01 00 6E DD` |
+| ZRI0 | 11 | Button | hold | `40` → `6E` | `6E 01 00 40 AF` → `6E 01 00 6E DD` |
+| ZRI0 | 12 | Button | hold | `27` → `6E` | `6E 01 00 27 96` → `6E 01 00 6E DD` |
+| ZRI0 | 13 | Button | tap | Empty → `6E` | `6E 01 00 00 6F` → `6E 01 00 6E DD` |
+| ZRI0 | 14 | Button | tap | `62` → `6E` | `6E 01 00 62 D1` → `6E 01 00 6E DD` |
+| ZRI0 | 15 | Memory slot 1 | memory | `46` or save `69` | `6E 01 00 46 B5` or save `6E 01 00 69 D8` |
+| ZRI0 | 16 | Memory slot 2 | memory | `45` or save `66` | `6E 01 00 45 B4` or save `6E 01 00 66 D5` |
+| ZRI0 | 17 | Memory slot 3 | memory | `2E` or save `2B` | `6E 01 00 2E 9D` or save `6E 01 00 2B 9A` |
+| ZRI0 | 18 | Memory slot 4 | memory | `39` or save `47` | `6E 01 00 39 A8` or save `6E 01 00 47 B6` |
+<!-- /generated -->
+
+#### Timing
+
+A tap sends once, a hold repeats, and both end on the original connection.
+Use **Movement per tap** to set the repeat count. For a memory, the numbered
+key recalls the slot. A confirmed save waits through the store threshold.
+Releasing on the preceding poll suppresses both operations. UKRM's double
+gesture sends the same key on down and up. The alarm clear steps are
+separated by 50 ms.
+
+On TE00, recording stores steps locally. Only playback sends their movement
+commands. Each duration and intervening stop lasts the entered number of
+one-second ticks plus one. Each tick selects a command for the faster hold
+loop. At the end the previous command stays selected until the next pass
+starts 100 ms later. Each playback request has a time limit and releases the
+bed on exit. Pause keeps the time left in the current tick. Stop rewinds
+the sequence. Clear erases the recording. Recording Flat adds a step to the list.
+
+#### Notifications
+
+The complete value must match one row above. Alarm set and cleared update
+the optional **Alarm enabled** binary sensor. Only a status 5 report on
+the current subscription admits alarm writes. A previous report on that
+subscription still counts. The remote has no verified position report.
+
+#### Services
+
+Use [the numbered key and recording actions](../SERVICES.md#gm-bed-control-302)
+for the selected layout. Use `hold_control` with `key_N` for a hold or prefix
+gesture. `goto_preset` and `save_preset` use the memory slot in the table.
+For IDRM, V4RM, X1RM and ZR10, use `set_alarm` with a wake action from the
+alarm table. Home Assistant converts local clock time to a one-time delay
+of 1 to 1,439 minutes. Earlier times wrap to tomorrow. The current minute
+is invalid. The countdown uses wall-clock minutes without adjusting for
+daylight saving. Use `enabled: false` to clear it. On IDRM both choices
+send the same zero selector, so the resulting wake position is unknown.
+V4RM can schedule massage alone or add it to a wake position.
+
+#### Evidence
+
+Based on Germany Motions GM Bed Control 3.0.2 (5). The command sequences
+describe the app. Physical effects and receiver compatibility are unverified.
