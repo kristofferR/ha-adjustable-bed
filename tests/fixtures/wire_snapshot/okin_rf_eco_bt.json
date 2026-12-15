@@ -4,8 +4,10 @@
 "chars": {"62741525": "62741525-52f9-8864-b1ab-3b3a8d65950b"},
 "scenarios": {
 "okin_rf_eco_bt": {
-"info": {"bed_type":"okin_rf_eco_bt","controller":"OkinRfEcoBtController","module":"okin_rf_eco_bt","no_lease":"Controller declares no renewable hold","plan_end_ms":4543,"pulse":[10,100],"receiver":"fixed","second":{"commands":{},"instant":1},"setup":{"cache_updates":false,"entry_data":{},"factory_kwargs":{},"gatt":{"services":[["0000ffff-0000-1000-8000-00805f9b34fb",["62741525-52f9-8864-b1ab-3b3a8d65950b","0000ffe4-0000-1000-8000-00805f9b34fb"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
-"device": [],
+"info": {"bed_type":"okin_rf_eco_bt","controller":"OkinRfEcoBtController","interrupted_writes":[[61,9656]],"module":"okin_rf_eco_bt","no_lease":"Controller declares no renewable hold","plan_end_ms":10626,"pulse":[10,100],"receiver":"model","second":{"commands":{},"instant":1},"setup":{"cache_feedback":true,"entry_data":{},"environment":{"motor_count":1},"factory_kwargs":{},"gatt":{"properties":{"*":["write"]},"services":[["62741523-52f9-8864-b1ab-3b3a8d65950b",["62741525-52f9-8864-b1ab-3b3a8d65950b"]],["90311623-25fa-3346-12ef-3cfb7a2556ac",["90311625-25fa-3346-12ef-3cfb7a2556ac"]]]},"layout_id":null,"pair_primary":null,"properties":null,"protocol_variant":null,"stop_during_timed_move":false},"time_controls":[],
+"device": [
+[9652,"before:fault:link_loss","disconnect","-","","link_loss"]
+],
 "published": []},
 "commands": {
 "connect": {"at_ms":0,"call":{"start":["async_discover_capabilities","start_notify"]},"status":"no_writes","step":0},
@@ -16,8 +18,8 @@
 "tilt_down": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"move_tilt_down"},"status":"no_writes","step":5},
 "tilt_stop": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"move_tilt_stop"},"status":"no_writes","step":6},
 "stop_all": {"at_ms":1940,"call":{"args":[],"expect":"supported","kwargs":{},"method":"stop_all"},"status":"no_writes","step":7},
-"preset_zero_g": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"preset_zero_g"},"detail":"Contract Test Bed does not support the Zero G preset.","error":"ServiceValidationError","status":"error","step":8,"writes":[]},
-"preset_anti_snore": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"preset_anti_snore"},"detail":"Contract Test Bed does not support the Anti-snore preset.","error":"ServiceValidationError","status":"error","step":9,"writes":[]},
+"preset_zero_g": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"preset_zero_g"},"detail":"Contract Test Bed does not support the Zero G preset.","error":"ServiceValidationError","intended":"This single-actuator staircase offers only open, close and stop.","status":"error","step":8,"writes":[]},
+"preset_anti_snore": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"preset_anti_snore"},"detail":"Contract Test Bed does not support the Anti-snore preset.","error":"ServiceValidationError","intended":"This single-actuator staircase offers only open, close and stop.","status":"error","step":9,"writes":[]},
 "lights_toggle": {"at_ms":1940,"call":{"args":[],"kwargs":{},"method":"lights_toggle"},"status":"ok","step":10,"writes":[[0,"62741525",true,"040200020000",1,0]]},
 "lights_on": {"at_ms":1947,"call":{"args":[],"kwargs":{},"method":"lights_on"},"status":"ok","step":11,"writes":[[0,"62741525",true,"040200020000",1,0]]},
 "lights_off": {"at_ms":1954,"call":{"args":[],"kwargs":{},"method":"lights_off"},"status":"ok","step":12,"writes":[[0,"62741525",true,"040200020000",1,0]]},
@@ -26,7 +28,7 @@
 "cover:stair_open": {"at_ms":1961,"call":{"action":"open","entity":"cover","expect":"write","key":"stair"},"status":"ok","step":15,"writes":[[0,"62741525",true,"040200000001",10,107]]},
 "cover:stair_close": {"at_ms":2931,"call":{"action":"close","entity":"cover","expect":"write","key":"stair"},"status":"ok","step":16,"writes":[[0,"62741525",true,"040200000002",10,107]]},
 "cover:stair_stop": {"at_ms":3901,"call":{"action":"stop","entity":"cover","expect":"supported","key":"stair"},"status":"no_writes","step":17},
-"child_lock_toggle": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"child_lock_toggle"},"detail":"Contract Test Bed does not support the child lock.","error":"ServiceValidationError","status":"error","step":18,"writes":[]},
+"child_lock_toggle": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"child_lock_toggle"},"detail":"Contract Test Bed does not support the child lock.","error":"ServiceValidationError","intended":"This single-actuator staircase offers only open, close and stop.","status":"error","step":18,"writes":[]},
 "massage_foot_down": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_foot_down"},"status":"no_writes","step":19},
 "massage_foot_toggle": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_foot_toggle"},"status":"no_writes","step":20},
 "massage_foot_up": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_foot_up"},"status":"no_writes","step":21},
@@ -35,8 +37,13 @@
 "massage_head_up": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_head_up"},"status":"no_writes","step":24},
 "massage_mode_step": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"massage_mode_step"},"status":"no_writes","step":25},
 "read_positions": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"read_positions"},"status":"no_writes","step":26},
-"sync_positions": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"sync_positions"},"detail":"Contract Test Bed does not support syncing both sides.","error":"ServiceValidationError","status":"error","step":27,"writes":[]},
+"sync_positions": {"at_ms":3901,"call":{"args":[],"kwargs":{},"method":"sync_positions"},"detail":"Contract Test Bed does not support syncing both sides.","error":"ServiceValidationError","intended":"This single-actuator staircase offers only open, close and stop.","status":"error","step":27,"writes":[]},
 "stop:stair_open": {"at_ms":3901,"call":{"expect":"write","move":{"action":"open","entity":"cover","key":"stair"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":28,"writes":[[0,"62741525",true,"040200000001",3,107]]},
-"stop:stair_close": {"at_ms":4222,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"stair"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":29,"writes":[[0,"62741525",true,"040200000002",3,107]]}
+"stop:stair_close": {"at_ms":4222,"call":{"expect":"write","move":{"action":"close","entity":"cover","key":"stair"},"scheduled":false,"stop_after_ms":300},"status":"ok","step":29,"writes":[[0,"62741525",true,"040200000002",3,107]]},
+"lease:expire": {"at_ms":4543,"before_release":6,"call":{"action":"up","ceiling_ms":null,"duration_ms":550,"end_after_ms":550,"expect":"write","lease":"expire","mode":"finite_probe","move":{"action":"open","entity":"cover","key":"stair"}},"ended_ms":550,"status":"ok","step":30,"writes":[[0,"62741525",true,"040200000001",6,107]]},
+"lease:stop": {"at_ms":7185,"before_release":3,"call":{"action":"up","ceiling_ms":null,"duration_ms":550,"end_after_ms":250,"expect":"write","lease":"stop","mode":"finite_probe","move":{"action":"open","entity":"cover","key":"stair"}},"ended_ms":250,"status":"ok","step":31,"writes":[[0,"62741525",true,"040200000001",3,107]]},
+"fault:link_loss": {"at_ms":9435,"call":{"action":"open","entity":"cover","expect":"supported","key":"stair"},"detail":"GATT link lost during write","elapsed_ms":221,"error":"ConnectionError","intended":"The link dropped during the third stair-out write.","status":"error","step":32,"writes":[[0,"62741525",true,"040200000001",3,107]]},
+"reconnect:fault:link_loss": {"at_ms":9656,"call":{"after":"fault:link_loss","first_handle":257,"reconnect":["async_discover_capabilities","start_notify"]},"handles":[[258,"62741525-52f9-8864-b1ab-3b3a8d65950b"],[260,"90311625-25fa-3346-12ef-3cfb7a2556ac"]],"status":"no_writes","step":33},
+"after_reconnect:stair_close": {"at_ms":9656,"call":{"action":"close","entity":"cover","expect":"supported","key":"stair"},"status":"ok","step":34,"writes":[[0,"62741525",true,"040200000002",10,107]]}
 }}
 }}
