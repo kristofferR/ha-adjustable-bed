@@ -66,6 +66,7 @@ Devices & services > Adjustable Bed** and choose **Reconfigure**.
 | eShine | [eShine E2000 to E5000](beds/okin-nframe.md#eshine), [eShine E6000](beds/richmat.md#eshine) |
 | Flexispot | [Flexispot](beds/flexispot.md) |
 | Floyd | [Kaidi](beds/kaidi.md) |
+| Germany Motions | [GM Bed Control](beds/richmat.md#gm-bed-control) |
 | GhostBed | [Keeson](beds/keeson.md), [GhostBed app](beds/flexispot.md#ghostbed) |
 | Glideaway | [Jiecang](beds/jiecang.md), [Keeson](beds/keeson.md) |
 | GM Control | [GM Control](beds/gmmotor.md) |

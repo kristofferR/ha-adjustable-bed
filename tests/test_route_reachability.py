@@ -60,6 +60,26 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+def gmcontrol_cases() -> Iterator[Case]:
+    """All GM Bed Control screens, including the second press of the local light toggle."""
+    from tests.gmcontrol_vectors import EVENTS, SCREENS, sid
+
+    def alternate_light(controller: Any) -> Iterator[Operation]:
+        light = next(s for s in controller.controller_button_specs if s.key == "gmcontrol_under_bed_light")
+        yield "button:light_again", lambda: light.press_fn(controller)
+
+    for code, controls in SCREENS.items():
+        yield Case(
+            "gmcontrol", code, scenario(sid(code)),
+            {
+                f"{key}:{ref}:{byte}": bytes.fromhex(byte)
+                for key, refs in controls.items()
+                for ref in refs for byte in EVENTS[ref][2].split()
+            },
+            family_actions=alternate_light if code in {"I1RM", "U5RM"} else None,
+        )
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -321,6 +341,7 @@ def mlily_remote_cases() -> Iterator[Case]:
 
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
+    gmcontrol_cases,
     bedtech_cases,
     keeson_layout_app_cases,
     flexispot_cases,

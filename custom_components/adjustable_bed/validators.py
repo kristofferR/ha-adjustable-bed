@@ -47,6 +47,7 @@ from .const import (
     BED_TYPE_FLEXX_LINK,
     BED_TYPE_GALAXY,
     BED_TYPE_GLIDEAWAY_MOTION,
+    BED_TYPE_GMCONTROL,
     BED_TYPE_GOODVIBE,
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
@@ -152,6 +153,7 @@ from .profiles.enso2 import LAYOUT_CHOICES as ENSO2_LAYOUT_CHOICES
 from .profiles.ergosportive import VARIANTS as ERGOSPORTIVE_CHOICES
 from .profiles.flexx_link import CHOICES as FLEXX_LINK_CHOICES
 from .profiles.flexx_motion import CHOICES as FLEXX_CHOICES
+from .profiles.gmcontrol import CHOICES as GMCONTROL_CHOICES
 from .profiles.harlequin import CHOICES as HARLEQUIN_VARIANTS
 from .profiles.hush import HUSH_BASE_VARIANTS
 from .profiles.instant_comfort import ROUTES as INSTANT_COMFORT_ROUTES
@@ -263,6 +265,7 @@ VARIANTS_BY_BED_TYPE: dict[str, dict[str, str]] = {
     "intellibed": {"old": "Old / white remote", "hhc": "HHC / silver remote"},
     BED_TYPE_AMBIENT: AMBIENT_LAYOUTS,
     "berun": {key: f"Version {profile.version}" for key, profile in BERUN_PROFILES.items()},
+    BED_TYPE_GMCONTROL: GMCONTROL_CHOICES,
     BED_TYPE_SLEEPTIME: dict(SLEEPTIME_SELECTORS),
     "mattresspoint": {"BOX2422": "BOX2422", "BOX2442": "BOX2442"},
     BED_TYPE_PURELY_SLEEP: dict(PURELY_SLEEP_PRODUCTS),

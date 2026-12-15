@@ -20091,6 +20091,9 @@
     "svenson_settings": {
       "message": "Choose an available lamp or aroma setting and provide all its values."
     },
+    "gmcontrol_gatt": {
+      "message": "The Bluetooth device lacks the writable channel GM Bed Control needs. Check the device and selected app."
+    },
     "sven_gatt": {
       "message": "No writable bed characteristic was found. Check that this is the correct Bluetooth device."
     },
