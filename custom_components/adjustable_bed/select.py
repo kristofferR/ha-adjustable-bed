@@ -463,6 +463,13 @@ class AdjustableBedMassageTimerSelect(AdjustableBedEntity, SelectEntity):
         self.async_write_ha_state()
 
     @property
+    def available(self) -> bool:
+        controller = self._coordinator.capability_controller
+        return super().available and (
+            controller is None or self.entity_description.key not in controller.unavailable_controller_entity_keys
+        )
+
+    @property
     def current_option(self) -> str | None:
         """Return the last published timer, unknown until the controller publishes one."""
         side = massage_state_side(
