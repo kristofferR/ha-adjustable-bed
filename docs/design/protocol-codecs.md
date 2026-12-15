@@ -830,3 +830,12 @@ The profile owns twenty keyboard tables, a process-wide frame counter and
 its separate keyboard and memory release bursts. The shared keyboard
 controller handles current-link admission, ordered queries, local raw memories
 and playback. See [Caresse (Limoss)](../beds/limoss.md#caresse-limoss).
+
+## HomeLink
+
+The LinkJapan electric bed exchanges manufacturer advertisements in both
+directions. Its channel whitening, two envelope sizes, address bitmap, session
+sequence and keyed reply format require [their own codec](../beds/homelink.md#wire-codec).
+A GATT writer or a peripheral offering GATT services cannot reproduce these
+values. The entry owns a local advertiser and a filtered HA scan subscription.
+The ordinary command scheduler still serializes presses, release and Stop.

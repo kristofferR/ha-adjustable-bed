@@ -176,6 +176,9 @@
       ]
     },
     {
+      "manufacturer_id": 65520
+    },
+    {
       "manufacturer_id": 65535,
       "manufacturer_data_start": [
         192,

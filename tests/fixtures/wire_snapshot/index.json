@@ -1140,6 +1140,12 @@
       "hjbed:props_wwr",
       "hjbed:restored_rfrn_nordic"
     ],
+    "homelink": [
+      "homelink",
+      "homelink:boundary",
+      "homelink:extended",
+      "homelink:high"
+    ],
     "hush_base": [
       "hush_base",
       "hush_base:props_write",

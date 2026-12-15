@@ -99,6 +99,7 @@ class DiscoveryLog:
                     manufacturer_data={
                         f"0x{company_id:04X}": bytes(value).hex()
                         for company_id, value in (manufacturer_data or {}).items()
+                        if company_id != 0xFFF0
                     },
                     bed_type=bed_type,
                     confidence=round(confidence, 3),

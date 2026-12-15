@@ -1962,6 +1962,12 @@ class AdjustableBedCoordinator(
             }
         )
 
+    async def async_start_local_controller(self, controller: BedController) -> None:
+        """Bind a scanner-backed controller without inventing a GATT connection."""
+        self._controller = controller
+        self.cache_capability_controller()
+        await controller.start_notify(self._handle_position_update)
+
     async def async_shutdown(self) -> None:
         """Stop background tasks and disconnect the coordinator."""
         self._shutting_down = True
@@ -1982,6 +1988,12 @@ class AdjustableBedCoordinator(
                             if runtime._sdk_exit_callback is not None:
                                 await runtime._sdk_exit_callback()
                     finally:
+                        if (
+                            self._controller is not None
+                            and self._controller.requires_disconnected_transport is True
+                            and runtime is None
+                        ):
+                            self._controller.on_disconnect()
                         await self.async_disconnect()
                 finally:
                     runtime = self._pairlink_runtime

@@ -123,6 +123,7 @@ from .bed_traits import (
     store_read_positions,
     supports_passive_position_reconciliation,
 )
+from .beds.homelink import setup as homelink
 from .beds.kaidi.metadata import add_kaidi_entry_metadata, resolve_kaidi_advertisement
 from .beds.octo.auth import OctoPinStatus, async_verify_octo_pin
 from .beds.remacro.discovery import remacro_entry_problem, remacro_manufacturer_data
@@ -236,6 +237,7 @@ from .const import (
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
     BED_TYPE_HJBED,
+    BED_TYPE_HOMELINK,
     BED_TYPE_IFIT,
     BED_TYPE_ISLEEP,
     BED_TYPE_JD_JINGZAO,
@@ -3093,6 +3095,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     ) -> ConfigFlowResult:
         """Stage a guided app or layout change without changing the working entry."""
         entry = self._get_reconfigure_entry()
+        if entry.data.get(CONF_BED_TYPE) == BED_TYPE_HOMELINK:
+            return self.async_abort(reason="homelink_new_entry")
         if self._migration is None and (reason := self._stage_reconfigure(entry)) is not None:
             return await self._async_show_split(reason)
         self._previous_setup = await async_previous_setup(self.hass, entry)
@@ -3301,6 +3305,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         """Return why this bed cannot change to a chosen app, as an error key."""
         assert self._manual_data is not None
         data = self._manual_data
+        if bed_type == BED_TYPE_HOMELINK:
+            return "homelink_new_entry"
         # An app that does not list the bed's model would only trade its
         # controls for the fallback ones.
         if bed_type == BED_TYPE_REMACRO and variant is not None:
@@ -4777,6 +4783,8 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
     @staticmethod
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
         """Get the options flow for this handler."""
+        if config_entry.data.get(CONF_BED_TYPE) == BED_TYPE_HOMELINK:
+            return homelink.ScenesFlow()
         return AdjustableBedOptionsFlow(config_entry)
 
     def __init__(self) -> None:
@@ -5329,7 +5337,7 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
         _LOGGER.debug("  Address: %s", discovery_info.address)
         _LOGGER.debug("  Name: %s", discovery_info.name)
         _LOGGER.debug("  Service UUIDs: %s", discovery_info.service_uuids)
-        _LOGGER.debug("  Manufacturer data: %s", discovery_info.manufacturer_data)
+        _LOGGER.debug("  Manufacturer IDs: %s", list(discovery_info.manufacturer_data or {}))
         _LOGGER.debug("  Service data: %s", discovery_info.service_data)
 
         # Normalize address to uppercase to prevent duplicates from case mismatches
@@ -5653,6 +5661,9 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
                 return await self.async_step_select_app(errors={"base": "svenson_probe_release"})
 
         self._reset_family_state()
+        if bed_type == BED_TYPE_HOMELINK:
+            self._manual_data = data
+            return await self.async_step_homelink()
         self._journey_set = set()
         self._final_settings_pending = True
         pairing_step: Literal["bluetooth_pairing", "manual_pairing"] = (
@@ -5993,6 +6004,78 @@ class AdjustableBedConfigFlow(BluetoothOperationMixin, ConfigFlow, domain=DOMAIN
             )
             notes["report_note"] = "\n\n" + report.format(url=url)
         return notes
+
+    _homelink_request: homelink.Request | None = None
+    _homelink_register = False
+
+    @callback
+    def async_remove(self) -> None:
+        super().async_remove()
+        if self._homelink_request is not None:
+            homelink.release(self.hass, self.flow_id)
+
+    async def async_step_homelink(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        assert self._manual_data is not None
+        mac = self._manual_data[CONF_ADDRESS]
+        if not (sources := homelink.adapters(self.hass)):
+            return self.async_abort(reason="homelink_adapter")
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            try:
+                request = await homelink.reserve(self.hass, self.flow_id, mac, user_input)
+            except ValueError:
+                errors["base"] = "homelink_invalid"
+            else:
+                self._homelink_request = request
+                if request.did is not None:
+                    return await self.async_step_homelink_register()
+                self.async_begin_operation(address=mac, action=SetupAction.READING_CAPABILITIES)
+                return await self.async_step_homelink_progress()
+        return self.async_show_form(
+            step_id="homelink",
+            data_schema=homelink.setup_schema(sources),
+            description_placeholders={"address": mac},
+            errors=errors,
+        )
+
+    async def async_step_homelink_register(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        assert self._homelink_request is not None
+        target = self._homelink_request.target
+        if user_input is not None:
+            if user_input["register"] is not True:
+                return self.async_abort(reason="homelink_cancelled")
+            self._homelink_register = True
+            self.async_begin_operation(address=target.mac, action=SetupAction.LOCATING)
+            return await self.async_step_homelink_progress()
+        return self.async_show_form(
+            step_id="homelink_register",
+            data_schema=vol.Schema({vol.Required("register", default=False): bool}),
+            description_placeholders={"address": target.mac, "number": str(target.address)},
+        )
+
+    async def async_step_homelink_progress(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        request = self._homelink_request
+        assert request is not None
+        return await self.async_run_operation_step(
+            step_id="homelink_progress",
+            worker=lambda: homelink.verify(self.hass, request, register=self._homelink_register),
+            next_step_id="homelink_result",
+        )
+
+    async def async_step_homelink_result(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        result = self.operation.result
+        if result is None or not result.succeeded:
+            return self.async_abort(reason="homelink_failed")
+        self._abort_if_unique_id_configured()
+        return self.async_create_entry(title="HomeLink bed", data=with_profile_ids(result.payload))
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle the user step to pick discovered device or manual entry."""

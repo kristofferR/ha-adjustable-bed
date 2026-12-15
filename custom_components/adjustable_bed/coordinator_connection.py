@@ -86,6 +86,7 @@ from .const import (
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
+    BED_TYPE_HOMELINK,
     BED_TYPE_JD_JINGZAO,
     BED_TYPE_JENSEN,
     BED_TYPE_LATTOFLEX,
@@ -1091,7 +1092,8 @@ class CoordinatorConnectionMixin:
             )
             return False
         if (
-            self._bed_type == BED_TYPE_REVERIE_PAIRLINK
+            self._bed_type == BED_TYPE_HOMELINK
+            or self._bed_type == BED_TYPE_REVERIE_PAIRLINK
             and self.entry.options.get(
                 CONF_PAIRLINK_ROLE, self.entry.data.get(CONF_PAIRLINK_ROLE)
             ) == PAIRLINK_ROLE_PERIPHERAL

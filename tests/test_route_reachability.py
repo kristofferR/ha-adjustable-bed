@@ -60,6 +60,16 @@ class Case:
         return f"{self.family}:{self.model}"
 
 
+def homelink_cases() -> Iterator[Case]:
+    """Each targeted command in the same layouts as the signed advertising values."""
+    from custom_components.adjustable_bed.codec.homelink import angles
+    from custom_components.adjustable_bed.profiles.homelink import DIRECTIONS, PRESETS, STOP
+
+    rows = {**DIRECTIONS, "stop": STOP, **{name: angles(*pair) for name, pair in PRESETS.items()}}
+    for key in scenario_ids("homelink"):
+        yield Case("homelink", key, scenario(key), rows)
+
+
 def bedtech_cases() -> Iterator[Case]:
     """BedTech: every model's reachable UI routes, each command a frozen frame."""
     from tests.bedtech_vectors import ROUTES, VECTORS
@@ -322,6 +332,7 @@ def mlily_remote_cases() -> Iterator[Case]:
 
 FAMILIES: tuple[Callable[[], Iterator[Case]], ...] = (
     bedtech_cases,
+    homelink_cases,
     keeson_layout_app_cases,
     flexispot_cases,
     alya_cases,
@@ -346,6 +357,13 @@ async def unreached(case: Case) -> tuple[list[str], list[str]]:
         family_actions=case.family_actions,
     )
     sent = {send.payload for send in drive.sends}
+    if case.family == "homelink":
+        from scripts.wire_beds.homelink import command
+
+        target = drive.controller.session.target
+        sent = {
+            action for packet in sent if (action := command(packet, target.key, target.address))
+        }
     rows = case.rows(drive.controller) if callable(case.rows) else case.rows
     missing = sorted(
         label

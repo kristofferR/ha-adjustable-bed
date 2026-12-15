@@ -86,6 +86,7 @@ from .const import (
     BED_TYPE_HARLEQUIN,
     BED_TYPE_HASTENS,
     BED_TYPE_HILDING_ANDERS,
+    BED_TYPE_HOMELINK,
     BED_TYPE_HUGEL,
     BED_TYPE_KEESON,
     BED_TYPE_LANGJUE,
@@ -3452,6 +3453,13 @@ async def handle_generate_support_bundle(call: ServiceCall) -> None:
         raise invalid("missing_target")
 
     assert address is not None
+
+    if any(
+        candidate.data.get(CONF_BED_TYPE) == BED_TYPE_HOMELINK
+        and candidate.data.get(CONF_ADDRESS) == address
+        for candidate in hass.config_entries.async_entries(DOMAIN)
+    ):
+        raise invalid("homelink_capture")
 
     # Probe the log file before capturing. The capture runs for minutes, and a
     # bundle without logs is missing the evidence that matters most for

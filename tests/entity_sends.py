@@ -359,7 +359,7 @@ def _frames(recorder: Any, source: str) -> list[Send]:
     return [
         Send(source, uuid, bytes(payload))
         for _t, uuid, kind, payload in recorder.events
-        if kind in (True, False, None)
+        if kind in (True, False, None, "advertise")
     ]
 
 
@@ -424,7 +424,7 @@ async def _drive(
         sends += [
             Send("background", uuid, bytes(payload))
             for _t, uuid, kind, payload in recorder.background
-            if kind in (True, False, None)
+            if kind in (True, False, None, "advertise")
         ]
     return Drive(sends, failures, controller)
 
