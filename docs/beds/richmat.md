@@ -19593,7 +19593,7 @@ on every route.
 | Pillow up | yellow, NUPG400 | `3F` | `6E 01 00 3F AE` | none | First tick 100 ms, then every 100 ms; STOP after delivery |
 | Pillow down | yellow, NUPG400 | `40` | `6E 01 00 40 AF` | none | First tick 100 ms, then every 100 ms; STOP after delivery |
 | Sleep aid | AFEG300, AFEG300-SH | `86` | `6E 01 00 86 F5` | none | Once; no STOP |
-| Synchronization on | AFEG300-SH, E3RM | `BC` | `6E 01 00 BC 2B` | none | Once; STOP after delivery |
+| Synchronization on | AFEG300-SH, E3RM | `BC` | `6E 01 00 BC 2B` | none | Once; no STOP |
 | Lumbar up | PB450 | `41` | `6E 01 00 41 B0` | none | First tick 100 ms, then every 100 ms; STOP after delivery |
 | Lumbar down | PB450 | `42` | `6E 01 00 42 B1` | none | First tick 100 ms, then every 100 ms; STOP after delivery |
 | Flat | BJRN, HZRM, JGRM, JHRM, JJRM, KZRM, L2RM | `31` | `6E 01 00 31 A0` | none | First tick 100 ms, then every 100 ms; STOP after delivery |
@@ -19602,7 +19602,7 @@ on every route.
 | Storage lift down | BYRN | `25` | `6E 01 00 25 94` | none | First tick 100 ms, then every 100 ms; STOP after delivery |
 | Tilt up | E3RM | `5B` | `6E 01 00 5B CA` | none | First tick 100 ms, then every 100 ms; STOP after delivery |
 | Tilt down | E3RM | `5C` | `6E 01 00 5C CB` | none | First tick 100 ms, then every 100 ms; STOP after delivery |
-| Synchronization off | E3RM | `BD` | `6E 01 00 BD 2C` | none | Once; STOP after delivery |
+| Synchronization off | E3RM | `BD` | `6E 01 00 BD 2C` | none | Once; no STOP |
 | Memory 4 | E3RM | `B2` | `6E 01 00 B2 21` | `6E 01 00 B3 22` | Once; no STOP |
 | TV | HZRM, JGRM, JHRM, JJRM, KZRM, L2RM | `58` | `6E 01 00 58 C7` | none | Once; no STOP |
 | Zero gravity | HZRM, JGRM, JHRM, KZRM, L2RM | `45` | `6E 01 00 45 B4` | none | Once; no STOP |

@@ -212,19 +212,18 @@ def test_clock_calendar_and_local_countdowns(snapshot: wire_store.Snapshot, inst
         assert _published(trace, "dreamsense_alarm_ack")[-2:] == ["alarm_added", "alarm_cancelled"]
 
 
-def test_sync_buttons_record_the_existing_release_discrepancy(
-    snapshot: wire_store.Snapshot,
+@pytest.mark.parametrize("instant", [0, 1])
+def test_sync_callbacks_send_one_frame_without_a_movement_stop(
+    snapshot: wire_store.Snapshot, instant: int
 ) -> None:
-    # Dream Sense's command table describes a single sync callback without
-    # STOP. The current controller adds a release. Keep that difference visible.
-    for product, key, frame, stop in (
-        ("E3RM", "switch:dreamsense_sync=on", "6e0100bc2b", "6e01006edd"),
-        ("E3RM", "switch:dreamsense_sync=off", "6e0100bd2c", "6e01006edd"),
-        ("AFEG300-SH", "button:SyncOn", "6e0100bc2b", "6e01006edd"),
-        ("AFEG300-SH", "right:SyncOn", "6e0101bc2c", "6e01016ede"),
+    for product, key, frame in (
+        ("E3RM", "switch:dreamsense_sync=on", "6e0100bc2b"),
+        ("E3RM", "switch:dreamsense_sync=off", "6e0100bd2c"),
+        ("AFEG300-SH", "button:SyncOn", "6e0100bc2b"),
+        ("AFEG300-SH", "right:SyncOn", "6e0101bc2c"),
     ):
-        assert _writes(_timeline(snapshot, f"dreamsense:{product}"), key) == [frame, stop]
-        assert _writes(_timeline(snapshot, f"flexx_motion:{product}:gatt:1"), key) == [frame]
+        for sid in (f"dreamsense:{product}", f"flexx_motion:{product}:gatt:1"):
+            assert _writes(_timeline(snapshot, sid, instant), key) == [frame]
 
 
 def test_probes_gates_and_model_specific_frames(snapshot: wire_store.Snapshot) -> None:
